@@ -378,6 +378,25 @@ to every type in the environment.
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Reorg-Subtype-Exists],
+      $Alpha subset.eq Gamma.#kw("live") quad Alpha inter Gamma.#kw("frozen") = emptyset$,
+      $forall (alpha <= beta) in Gamma.#kw("constraints"), thin
+        alpha != beta arrow.r.double alpha in.not Alpha and beta in.not Alpha$,
+      $Beta inter (#plfts($Gamma$) union #plfts($Omega$)) = emptyset
+        quad C subset.eq {lambda <= beta | lambda in Gamma.#kw("live") without Alpha, beta in Beta}$,
+      $Gamma_1 = #lxtriple($
+        {#kw("live") = Gamma.#kw("live") union Beta, thin
+          #kw("frozen") = Gamma.#kw("frozen"), thin
+          #kw("constraints") = Gamma.#kw("constraints") union C}$, $Alpha union Beta$, $emptyset$)$,
+      $#jxsubenv($cal(D)$, $Delta$, $Gamma_1$, $Omega$, $Omega'$)$,
+      $Gamma'' = {#kw("live") = (Gamma.#kw("live") without Alpha) union Beta, thin
+        #kw("frozen") = Gamma.#kw("frozen"),$,
+      $#kw("constraints") = {(alpha <= beta) in Gamma.#kw("constraints") | alpha in.not Alpha and beta in.not Alpha} union C}$,
+      $forall (x arrow.r.bar tau') in Omega', thin #jallvalid($Gamma''$, $tau'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma''$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Reorg-FreshSymbolic],
       $s in.not #symbof($Omega$)
         quad #jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_"lit"$, $pi$)$,

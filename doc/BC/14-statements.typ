@@ -135,11 +135,13 @@ We give the rules for statement evaluation below.
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
+      $forall k, thin #jinstexists($Gamma$, $Omega$, $pi$,
+        $#dconsexists($T_d$, $n_k$).#kw("length")$, $#ov($gamma^?$)_k$, $Gamma_k$)$,
       $forall k, thin #jwrite($Omega$, $pi$,
         tcons($Tau$, $n_k$, $#ov($tau$)$,
-          $(#dfieldtypes($T_d$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$))$),
+          $(#dfieldtypes($T_d$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($gamma^?$)_k$))$),
         $Omega_k$)
-        and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+        and #jevalblock($cal(D)$, $Delta$, $Gamma_k$, $Omega_k$,
           $b_k$, $#kw("Out")_k$) and #kw("Out")_k subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$,
@@ -227,9 +229,88 @@ We give the rules for statement evaluation below.
   caption: [Statement evaluation rules],
 ) <fig-statement-eval>
 
+*Existential lifetimes at a path:* we write $#psharedloans($Omega$, $pi$)$ for the
+lifetimes of the shared loans entered along the path $pi$, and
+$#ppathmode($Gamma$, $Omega$, $pi$)$ for the mode (@sec-extended-subtyping) reached at
+the end of $pi$ (it is $#mregular$ if and only if $pi$ dereferences no shared borrow):
+#[
+  #show math.equation: set block(breakable: true)
+$
+  #psharedloans($Omega$, $#tpath($i$, $Pi$)$) &::= #psharedloansty($#elookup($Omega$, $i$)$, $Pi$) \
+  #psharedloansty($tau$, $#pempty$) &::= emptyset \
+  #psharedloansty($#tbox($tau$)$, $* :: Pi$) &::= #psharedloansty($tau$, $Pi$) \
+  #psharedloansty($#tmutb($alpha^?$, $tau_p$, $tau_c$)$, $* :: Pi$) &::= #psharedloansty($tau_c$, $Pi$) \
+  #psharedloansty($#tshrb($alpha^?$, $tau$)$, $* :: Pi$) &::= #psharedloansty($tau$, $Pi$) \
+  #psharedloansty($#tshrl($alpha^?$, $tau$)$, $#ploan :: Pi$) &::= {alpha^?} union #psharedloansty($tau$, $Pi$) \
+  #psharedloansty($#tmutl($alpha^?$, $tau$)$, $#ploan :: Pi$) &::= #psharedloansty($tau$, $Pi$) \
+  #psharedloansty($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $#ploan :: Pi$)
+    &::= #psharedloansty($tau_c$, $Pi$) \
+  #psharedloansty($(#ov($tau_i$))$, $.i :: Pi$) &::= #psharedloansty($tau_i$, $Pi$) \
+  #psharedloansty($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$)$, $.f :: Pi$)
+    &::= #psharedloansty($upsilon_f$, $Pi$)
+$
+$
+  #ppathmode($Gamma$, $Omega$, $#tpath($i$, $Pi$)$) &::=
+    #ppathmodety($Gamma$, $#mregular$, $#elookup($Omega$, $i$)$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $tau$, $#pempty$) &::= m \
+  #ppathmodety($Gamma$, $m$, $#tbox($tau$)$, $* :: Pi$) &::= #ppathmodety($Gamma$, $m$, $tau$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$, $* :: Pi$)
+    &::= #ppathmodety($Gamma$, $#pcross($Gamma$, $m$, $alpha^?$)$, $tau_c$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $#tshrb($alpha^?$, $tau$)$, $* :: Pi$)
+    &::= #ppathmodety($Gamma$, $#pxshare($m$, $alpha^?$)$, $tau$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $#tshrl($alpha^?$, $tau$)$, $#ploan :: Pi$)
+    &::= #ppathmodety($Gamma$, $m$, $tau$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $#tmutl($alpha^?$, $tau$)$, $#ploan :: Pi$)
+    &::= #ppathmodety($Gamma$, $#pstrict($m$)$, $tau$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $#ploan :: Pi$)
+    &::= #ppathmodety($Gamma$, $#pcross($Gamma$, $m$, $alpha^?$)$, $tau_c$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $(#ov($tau_i$))$, $.i :: Pi$) &::= #ppathmodety($Gamma$, $m$, $tau_i$, $Pi$) \
+  #ppathmodety($Gamma$, $m$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$)$, $.f :: Pi$)
+    &::= #ppathmodety($Gamma$, $m$, $upsilon_f$, $Pi$)
+$
+]
+
+The judgement $#jinstexists($Gamma$, $Omega$, $pi$, $n$, $#ov($gamma^?_l$)$, $Gamma'$)$
+instantiates $n$ existential lifetimes of a constructor unfolded at path $pi$:
+with fresh lifetimes (with constraints making them outlive the crossed shared loans)
+if $pi$ dereferences no shared borrow, with $rho^?$ if the mode reached is
+$#msharedexists($rho^?$)$; constructors with existential lifetimes cannot be matched in
+$#msharedstrict$ mode (we lift $#plfts($dot$)$ pointwise to environments).
+
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [InstExists-Reveal],
+      $#ppathmode($Gamma$, $Omega$, $pi$) = #mregular
+        quad #pfreshv($n$, $#ov($gamma_l$)$, $#plfts($Gamma$) union #plfts($Omega$)$)$,
+      $C subset.eq {lambda <= gamma_l | lambda in Gamma.#kw("live"), l < n}
+        quad Gamma' = #lextend($Gamma$, $#ov($gamma_l$)$, $C$)$,
+      $forall rho^? in #psharedloans($Omega$, $pi$). thin forall l < n. thin Gamma' tack.r rho^? <= gamma_l$,
+      $#jinstexists($Gamma$, $Omega$, $pi$, $n$, $#ov($gamma_l$)$, $Gamma'$)$,
+    ) $,
+    $ #nrule(
+      name: [InstExists-View],
+      $#ppathmode($Gamma$, $Omega$, $pi$) = #msharedexists($rho^?$)
+        quad #ov($gamma^?_l$).#kw("length") = n
+        quad forall l. thin gamma^?_l = rho^?$,
+      $#jinstexists($Gamma$, $Omega$, $pi$, $n$, $#ov($gamma^?_l$)$, $Gamma$)$,
+    ) $,
+    $ #nrule(
+      name: [InstExists-None],
+      $$,
+      $#jinstexists($Gamma$, $Omega$, $pi$, $0$, $[]$, $Gamma$)$,
+    ) $,
+  ),
+  caption: [Instantiation of existential lifetimes],
+) <fig-inst-exists>
+
 #info[#link(<fig-statement-eval>)[_Eval-Match-Adt_]
 updates the expanded constructor application at $pi$:
 in the branches we are refining the knowledge we have of the ADT.
+The existential lifetimes of the constructors are instantiated as described in
+@fig-inst-exists.
 When the constructor is known, we can use _Eval-Match-Cons_ to directly select
 the proper branch. Note that it is perfectly fine to forbid using _Eval-Match-Cons_
 to force borrow-checking all branches, as rustc does: we can always fold a constructor

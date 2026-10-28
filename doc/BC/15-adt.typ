@@ -3,7 +3,7 @@
 
 A type declaration binds a list of lifetimes and a list of type variables, each
 annotated with a _variance_, and consists in a list of constructors, where
-every constructor has a list of fields.
+every constructor binds a list of existential lifetimes and has a list of fields.
 A #kw("where") block gathers the constraints that the lifetime and type
 variables must satisfy (the lifetime constraints, and the _forgettability_ clauses).
 It also has an optional moveability clause (if it is present, it means the type is
@@ -15,7 +15,8 @@ constructor.
 $
   #kw("type") thin Tau chevron.l #ov($alpha^#kw("variance")$),
     #ov($a^#kw("variance")$) chevron.r
-    &= C_0 (#ov($tau$)) | C_1 (#ov($tau$)) | ... | C_m (#ov($tau$)) \
+    &= C_0 chevron.l #ov($gamma$) chevron.r (#ov($tau$))
+      | ... | C_m chevron.l #ov($gamma$) chevron.r (#ov($tau$)) \
   & #grid(
     columns: (auto, auto),
     column-gutter: 1em,
@@ -86,7 +87,9 @@ Given a type declaration $T_d$ we write:
   $#dat($T_d$, "constructors", $n$)$ is its $n$-th constructor, for which we use
   the shorthand $#dcons($T_d$, $n$)$. Given a constructor $#dcons($T_d$, $n$)$ we
   write $#dfield($#dcons($T_d$, $n$)$, "fields")$ for its list of fields (a list of
-  types) and $#dconsfield($T_d$, $n$, $k$)$ for its $k$-th field.
+  types) and $#dconsfield($T_d$, $n$, $k$)$ for its $k$-th field, and
+  $#dconsexists($T_d$, $n$)$ for its existential lifetimes
+  ($#dconsexistsat($T_d$, $n$, $l$)$ is the $l$-th one).
 - $#dfield($T_d$, "lifetimes")$: the lifetimes bound in $T_d$, and
   $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime of index $i$.
 - $#dfield($T_d$, "typeVars")$: the type variables bound in $T_d$, and
@@ -107,13 +110,15 @@ the type variables of $T_d$, carrying the #kw("Move") constraints of its move
 clause (if any) and the #kw("Forget") constraints of its forget clause.
 
 We also write, for a declaration $T_d$ instantiated at the arguments
-$#ov($alpha^?_i$)$ and $#ov($tau_j$)$,
+$#ov($alpha^?_i$)$ and $#ov($tau_j$)$, and the existential lifetimes of its $n$-th
+constructor instantiated at $#ov($gamma^?_l$)$,
 $
-  #dfieldtypes($T_d$, $n$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$) &::=
+  #dfieldtypes($T_d$, $n$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $#ov($gamma^?_l$)$) &::=
     #tsubst($sigma$, $#dfield(dcons($T_d$, $n$), "fields")$) \
   #text(style: "italic")[where] quad sigma &=
     {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
-      #dat($T_d$, "typeVars", $j$) |-> tau_j}
+      #dat($T_d$, "typeVars", $j$) |-> tau_j,
+      #dconsexistsat($T_d$, $n$, $l$) |-> gamma^?_l}
 $
 for the *instantiated* types of the fields of the $n$-th constructor of $T_d$.
 
@@ -137,7 +142,12 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 
 - all the free lifetimes and type variables referred to by the constructor fields and by
   the clauses (including the lifetime constraints) are bound in
+  $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$,
+  except that the fields of a constructor may also refer to its existential lifetimes;
+- the existential lifetimes of every constructor are pairwise distinct and distinct
+  from the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
+- the lifetime constraints do not mention existential lifetimes;
 - no empty lifetime appears in the constructor fields;
 - no symbolic identifier occurs in the type declaration, including signature,
   constructor fields or clauses, ignoring layout annotations;
@@ -348,12 +358,13 @@ type, and we should never need a promised type to be moveable.
 
 == Well-formed forgettability conditions
 
-Let $C = #dfield($T_d$, "forget")$. Posing
-$Gamma := #dfield($T_d$, "lifetimes") union
-  #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
-$#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
+Let $C = #dfield($T_d$, "forget")$. For every constructor
+$#dcons($T_d$, $n$)$, posing
+$Gamma_n := #dfield($T_d$, "lifetimes") union #dconsexists($T_d$, $n$) union
+  #dfield($T_d$, "lifetimeConstraints")$ (all these lifetimes are live), we require
+that for every declared field $tau_k$ of that constructor:
 $
-#jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$, $Gamma$, $emptyset$, $#kw("false")$, $tau_k$)
+#jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$, $Gamma_n$, $emptyset$, $#kw("false")$, $tau_k$)
 $
 (all the fields of all the constructors are forgettable,
 assuming that the selected type variables are themselves forgettable, and
@@ -422,12 +433,58 @@ forall n thin k. quad #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) subset.
   {#dat($T_d$, "typeVars", $j$) | #dat($T_d$, "callable", $j$)}
 $
 
+== Well-formed existential lifetimes
+
+We write $#pfnlfts($cal(D)$, $tau$)$ for the free lifetimes that (may) be used in a
+function pointer in $tau$, layout annotations excluded:
+#[
+  #show math.equation: set block(breakable: true)
+$
+& #pfnlfts($cal(D)$, $tau_"lit"$) = #pfnlfts($cal(D)$, $a$) = #pfnlfts($cal(D)$, $#tbot($tau$)$)
+  = #pfnlfts($cal(D)$, $#tsymb($s$, $tau_"lit"$)$) = emptyset \
+& #pfnlfts($cal(D)$, $(#ov($tau_i$))$) = union.big_i #pfnlfts($cal(D)$, $tau_i$) \
+& #pfnlfts($cal(D)$, $#tbox($tau$)$) = #pfnlfts($cal(D)$, $#tshrb($alpha^?$, $tau$)$)
+  = #pfnlfts($cal(D)$, $#tmutl($alpha^?$, $tau$)$)
+  = #pfnlfts($cal(D)$, $#tshrl($alpha^?$, $tau$)$) = #pfnlfts($cal(D)$, $tau$) \
+& #pfnlfts($cal(D)$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+  = #pfnlfts($cal(D)$, $tau_p$) union #pfnlfts($cal(D)$, $tau_c$) \
+& #pfnlfts($cal(D)$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+  = #pfnlfts($cal(D)$, $tau_p$) union #pfnlfts($cal(D)$, $tau_f$) \
+& #pfnlfts($cal(D)$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+  = #pfnlfts($cal(D)$, $tau_p$) union #pfnlfts($cal(D)$, $tau_c$) union #pfnlfts($cal(D)$, $tau_f$) \
+& #pfnlfts($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$)
+  = #pfnlfts($cal(D)$, $tau_0$) union #pfnlfts($cal(D)$, $tau_1$) \
+& #pfnlfts($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) =
+  #plfts($#ov($alpha^?_i$)$) union union.big_j (#kw("if") thin #dat($T_d$, "callable", $j$)
+  thin #kw("then") thin #plfts($tau_j$)
+  thin #kw("else") thin #pfnlfts($cal(D)$, $tau_j$))
+  quad #text[where] #dlookup($cal(D)$, $Tau$) = T_d \
+& #pfnlfts($cal(D)$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
+  = union.big_k #pfnlfts($cal(D)$, $upsilon_k$) \
+& #pfnlfts($cal(D)$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
+  = #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
+$
+]
+Every lifetime argument of an ADT counts. We require that no existential lifetime
+of a constructor be used in a function pointer in its fields:
+$
+forall n thin k. quad {#dconsexists($T_d$, $n$)} inter
+  #pfnlfts($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) = emptyset
+$
+
+#info[
+This condition could be made more precise by marking lifetime parameters with
+#kw("Callable") clauses (identifying the lifetime parameters that may be used inside
+function pointers), as we do for type parameters.
+]
+
 == Well-formed type declaration
 
 Finally, a type declaration is *well formed*, written
 $#pwfdecl($cal(D)$, $T_d$)$, when it satisfies all the conditions above:
 consistency, well-formed constructors, well-formed variance conditions, well-formed
-moveability conditions, well-formed forgettability conditions and well-formed callability conditions.
+moveability conditions, well-formed forgettability conditions, well-formed callability
+conditions and well-formed existential lifetimes.
 
 #info[
 The rules above (and some of the ADT rules of the previous sections) are a

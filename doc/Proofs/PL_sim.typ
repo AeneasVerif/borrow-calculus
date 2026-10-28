@@ -46,7 +46,8 @@ $
 The local conditions check ADT arities and field layouts, and the layouts
 annotating CMB, RL and CRL. ADT values do not record lifetime arguments, so the
 fields are checked against the field types at some lifetime arguments of the
-declared arity:
+declared arity, the existential lifetimes of the constructor being instantiated
+with $emptyset$:
 $
   #kw("local_layout")_cal(D)(#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v_i$)$)) &:=
     exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
@@ -55,7 +56,7 @@ $
   &quad exists #ov($alpha^?$). thin
     #ov($alpha^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length") and \
   &quad #kw("let") #ov($upsilon_i$) =
-    #dfield($T_d$, "fieldTypes") (c, #ov($alpha^?$), #ov($tau$)) #kw("in") \
+    #dfield($T_d$, "fieldTypes") (c, #ov($alpha^?$), #ov($tau$), #ov($emptyset$)) #kw("in") \
   &quad m = #ov($v_i$).#kw("length") = #ov($upsilon_i$).#kw("length")
     and forall i < m. thin #compat($v_i$, $upsilon_i$) \
   #kw("local_layout")_cal(D)(#vcmb($ell$, $tau$, $v$)) &:=

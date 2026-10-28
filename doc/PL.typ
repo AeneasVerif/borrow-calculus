@@ -268,7 +268,8 @@ duplicate the value as is, even if the value contains $bot$.
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $forall k < m. thin #evalop($S$, $o p_k$, $v_k$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j,
+        #dconsexistsat($T_d$, $n$, $l$) |-> emptyset}$,
       $forall k < m. thin #compat($#layout($v_k$)$,
         $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
       $#evalop($S$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
@@ -276,6 +277,10 @@ duplicate the value as is, even if the value contains $bot$.
   ),
   caption: [Operand evaluation rules],
 )
+
+In _Op-Cons_, $sigma$ instantiates the existential lifetimes of the constructor with $emptyset$:
+$#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$ is the $k$-th type of
+$#dfieldtypes($T_d$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($emptyset$)$)$.
 
 Rvalues are allowed to abort (binops like division are rvalues).
 They may allocate blocks, so their judgement updates the state.

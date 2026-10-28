@@ -6,7 +6,10 @@
 #let fv(g, al, a, y, i, v) = jforgetvy($cal(D)$, $Delta$, g, al, a, y, i, v)
 #let pn(g, a, m, t1, t2) = ppin($cal(D)$, $Delta$, g, a, m, t1, t2)
 #let ex(g) = $#g.#kw("exists")$
+#let cs(g) = $#g.#kw("consumed")$
+#let cf(g, al, a, y, i, t) = $#box[#raw("chain_forget")$(cal(D), Delta, #g, #al, #a, #y, #i, #t)$]$
 #let ch(g, y, a, m, t1, t2) = pxchain($cal(D)$, $Delta$, g, y, a, m, t1, t2)
+#let ht(g, a, y, v, t) = jhastypey($cal(D)$, $Delta$, g, a, y, v, t)
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
 Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$) for the same reason (we sometimes want to type a value as a mutable loan).
@@ -363,9 +366,9 @@ $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, if:
   $#ov($eta$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length")$, or $#ov($eta$) = []$ and
   $#kw("cons")$ is true;
 - the lifetimes of the hidden lists of the ADT values of $Omega$ are pairwise distinct
-  (within a list and between lists), and $#phiddenadt($Omega$) subset.eq #lhidden($Gamma$)$ (the
-  other hidden lifetimes were hidden only in BC types; the retained lists of DMB, ARL and GH values are
-  not constrained);
+  (within a list and between lists), and $#phiddenof($Omega$) subset.eq #lhidden($Gamma$)$ (as sets): the
+  retained lists of DMB, ARL and GH values hold hidden lifetimes too, possibly repeated (the other
+  hidden lifetimes were hidden only in BC types);
 - the hidden lifetimes only occur where BC does not see them: for every named binding
   $x |-> w$ of $Omega$, in every frame,
   $#plftsnl($#tobc($w$)$) inter #lhidden($Gamma$) = emptyset$ (in particular, they may occur in
@@ -1235,12 +1238,153 @@ the steps $#xs($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $Alpha$, $m
 $X$ (unrestricted binding: pinned views are type-level links through which no value is typed).
 
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
-The value is converted exactly, then its BC type may be widened by a chain binding hidden
-lifetimes of the value ($Gamma$ stands for its lifetime context):
+A typing binds hidden lifetimes positionally: a part of the value binds only lifetimes hidden in
+its own subtree or left unused by its ancestors, never those of a sibling. The judgement
+$#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$ types $v$ with the budget $Y$ (a finite multiset), where
+$Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$). HasType-Tail binds lifetimes
+of the budget by a chain, and HasType-Bot by forgettability. Tuples and constructor
+applications split and fund the budget as in Forgettable-Tuple and Forgettable-Adt, and, as in
+the split of extended subtyping, each component sees the budgets allotted to its siblings as
+consumed; a multiset used as a set stands for its support, so a lifetime lying in the budgets of
+two siblings (a retained duplicate) is consumed for both. The other values (in particular the folded ADT
+values) are typed by HasType-Exact, which uses the list $#pown($v$)$ held by the root of $v$
+($without$ is the multiset difference):
+$
+  #pown($#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$)$) &::= #ov($eta$) \
+  #pown($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#ov($eta$)$)$) &::= #ov($eta$) \
+  #pown($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$, $#ov($eta$)$)$) &::= #ov($eta$) \
+  #pown($#avgh($v$, $#ov($eta$)$)$) &::= #ov($eta$) \
+  #pown($v$) &::= [] quad "otherwise"
+$
+The typing of a value uses its hidden lifetimes as budget:
 $
   #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$) ::=
-    #ch($Gamma$, $#phiddenof($v$)$, $Alpha$, $#mregular$, $#tobc($v$)$, $tau$).
+    #ht($Gamma$, $Alpha$, $#phiddenof($v$)$, $v$, $tau$).
 $
+
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [HasType-Exact],
+      $#phiddenof($v$) without #pown($v$) subset.eq Y$,
+      $#pnoforbidden($Gamma$, $#tobc($v$)$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $v$, $#tobc($v$)$)$,
+    ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-Tail],
+      $#ht($Gamma$, $Alpha$, $Y_1$, $v$, $tau$)
+        quad #ch($Gamma$, $Y_2$, $Alpha$, $#mregular$, $tau$, $tau'$)$,
+      $Y_1 union.plus Y_2 subset.eq Y
+        quad Y_2 inter #cs($Gamma$) = emptyset
+        quad #pnoforbidden($Gamma$, $tau'$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau'$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-Tuple],
+      $#ov($tau_i$).#kw("length") = #ov($v_i$).#kw("length")$,
+      $union.plus.big_i Y_i subset.eq Y
+        quad forall i. thin #phiddenof($v_i$) subset.eq Y_i$,
+      $forall i. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) Y_j$)$,
+        $Alpha$, $Y_i$, $v_i$, $tau_i$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $(#ov($v_i$))$, $(#ov($tau_i$))$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-Cons],
+      $#ov($tau'_k$).#kw("length") = #ov($upsilon_k$).#kw("length")$,
+      $union.plus.big_k Y_k subset.eq Y
+        quad forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k$,
+      $forall k. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != k) Y_j$)$,
+        $Alpha$, $Y_k$, $upsilon_k$, $tau'_k$)$,
+      $#ht($Gamma$, $Alpha$, $Y$,
+        $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$)$,
+        $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($tau'_k$)$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-MutableBorrow],
+      $Gamma tack.r alpha^? >= beta^? quad alpha^?, beta^? in.not #lforbidden($Gamma$)$,
+      $#xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
+        quad #pnoforbidden($Gamma$, $tau_p$) quad #pnoforbidden($Gamma$, $tau'_p$)$,
+      $Y_c subset.eq Y
+        quad Y_c inter ({alpha^?, beta^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$)) = emptyset$,
+      $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $v_c$, $tau'_c$)$,
+      $#ht($Gamma$, $Alpha$, $Y$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
+        $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-ReservedLoan],
+      $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?
+        quad alpha^?, alpha'^?, beta^?, beta'^? in.not #lforbidden($Gamma$)$,
+      $#xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
+        quad #xs($#lxseal($Gamma$)$, $Alpha$, $#mregular$, $#platest($tau_f$, $tau_s$)$, $tau'_f$)$,
+      $#pnoforbidden($Gamma$, $tau_p$) quad #pnoforbidden($Gamma$, $tau'_p$)$,
+      $#pnoforbidden($Gamma$, $#platest($tau_f$, $tau_s$)$) quad #pnoforbidden($Gamma$, $tau'_f$)$,
+      $Y_c subset.eq Y
+        quad Y_c inter ({alpha^?, alpha'^?, beta^?, beta'^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$) \
+          quad union #plftsnl($#platest($tau_f$, $tau_s$)$) union #plftsnl($tau'_f$)) = emptyset$,
+      $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $v_c$, $tau'_c$)$,
+      $#ht($Gamma$, $Alpha$, $Y$,
+        $#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    $ #nrule(
+      name: [HasType-SharedLoan-Hidden],
+      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [HasType-Ghost],
+      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $#avgh($v$, $#ov($eta$)$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [HasType-Box],
+      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $#avbox($v$)$, $#tbox($tau$)$)$,
+    ) $,
+    [],
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-Bot],
+      $X subset.eq Y quad X inter #cs($Gamma$) = emptyset
+        quad #xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $emptyset$, $Alpha$, $#kw("false")$, $#tobc($v$)$)$,
+      $#fv($Gamma$, $emptyset$, $Alpha$, $Y$, $#kw("false")$, $v$)
+        quad cal(D) tack.r v ~ tau_b quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $v$, $#tbot($tau_b$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-IfThenElse-True],
+      $Y_v subset.eq Y quad Y_v inter #plftsnl($tau$) = emptyset
+        quad #pnoforbidden($Gamma$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y_v$, $v$, $tau'$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$,
+        $#tite($s$, $tau'$, $tau$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-IfThenElse-False],
+      $Y_v subset.eq Y quad Y_v inter #plftsnl($tau$) = emptyset
+        quad #pnoforbidden($Gamma$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y_v$, $v$, $tau'$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$,
+        $#tite($s$, $tau$, $tau'$)$)$,
+    ) $),
+  ),
+  caption: [Positional typing of #llbca values],
+  ) <fig-llbca-has-type>
+]
 
 *Definition (an #llbca value has valid lifetimes):*\
 We overload BC's validity notation $#jallvalid($Gamma$, $tau$)$ ("every lifetime
@@ -1378,6 +1522,15 @@ forgotten: forgetting an ADT value, we may assume that its hidden lifetimes outl
 (Forgettable-Adt). It checks what dropping the value physically loses: a dead mutable borrow and
 the borrow half of an activated reserved loan hold no content. We write $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$
 for $#fv($Gamma$, $emptyset$, $Alpha$, $#phiddenof($v$)$, $#kw("inside")$, $v$)$.
+The leaves check BC forgettability of their image after a chain, both binding lifetimes paid from
+the budget, as in HasType-Tail and HasType-Bot:
+$
+  & #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $tau$) ::= \
+  & quad exists Y_1, X, tau'. thin Y_1 union.plus X subset.eq Y
+    and (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
+    and #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $tau$, $tau'$) \
+  & quad and #xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $mu^?$, $Alpha$, $#kw("inside")$, $tau'$).
+$
 
 *Definition (shared subtyping of an #llbca value as a BC type):*\
 The judgement $#st($Gamma$, $m$, $v$, $tau$)$, where
@@ -1957,9 +2110,12 @@ value is composed with BC shared subtyping, which needs closed types).
       $Gamma tack.r alpha^? >= beta^?
         quad #xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
         quad #xs($Gamma$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$,
+          $Lambda union {ell}$, $v_c$, $v'_c$)
+        quad #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
-        $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau'_p$, $tau_(c,0)$, $tau'_c$, $v_c$)$)$,
+        $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau'_p$, $tau_(c,0)$, $tau'_c$, $v'_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -2005,8 +2161,8 @@ value is composed with BC shared subtyping, which needs closed types).
       $#pprefix($tau_s$, $tau'_s$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
-      $#ch($#lkill($Gamma$, $alpha_0$)$, $#phiddenof($v'$)$, $Alpha$, $#mregular$, $#tobc($v'$)$, $tau_f$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$)$,
+      $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha_0$)$, $Alpha$, $v'$, $tau_f$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $#avvml($alpha_0$, $beta$, $v'$, $tau_f$, $tau'_s$)$)$,
@@ -2135,9 +2291,11 @@ value is composed with BC shared subtyping, which needs closed types).
         quad #pprefix($tau_s$, $tau'_s$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
+        $Lambda union {ell}$, $v_c$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
-        $#avcrl($#kw("vis")'$, $ell$, $Alpha_c$, $beta_0$, $beta'$, $tau_f$, $tau'_s$, $v_c$)$)$,
+        $#avcrl($#kw("vis")'$, $ell$, $Alpha_c$, $beta_0$, $beta'$, $tau_f$, $tau'_s$, $v'_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -2232,8 +2390,8 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-VirtualMutableLoan-Right],
       $Gamma tack.r alpha$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$)$,
-      $#ch($#lkill($Gamma$, $alpha$)$, $#phiddenof($v'$)$, $Alpha$, $#mregular$, $#tobc($v'$)$, $tau_f$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'$)$,
+      $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha$)$, $Alpha$, $v'$, $tau_f$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau_s$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
         $#avvml($alpha$, $alpha$, $v'$, $tau_f$, $tau_s$)$)$,
@@ -2371,7 +2529,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
@@ -2379,7 +2537,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicMutableLoan],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $beta^?$, $tau_f$, $tau_s$)$)$,
@@ -2387,15 +2545,16 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $#ch($Gamma$, $#phiddenof($v_c$)$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
-      $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#phiddenof($v_c$)$, $#kw("true")$, $v_c$)$,
+      $Y_1 subset.eq Y quad Y_1 inter #cs($Gamma$) = emptyset
+        quad #ch($Gamma$, $Y_1$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
+      $#fv($Gamma$, $alpha^?$, $Alpha_c$, $Y$, $#kw("true")$, $v_c$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
@@ -2435,7 +2594,9 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedBorrow],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#kw("res") arrow.r.double #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+        $#tresb($alpha$, $#platest($tau_p$, $tau_s$)$, $beta^?$, $tau_f$)$)$,
+      $not #kw("res") arrow.r.double #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
@@ -2444,16 +2605,16 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ActivatedReservedBorrow],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $#phiddenof($v_b$)$, $#kw("inside")$, $v_b$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v_b$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedBorrow],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
@@ -2461,10 +2622,11 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $#ch($#lkill($Gamma$, $alpha^?$)$, $Y$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
-      $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y$, $#kw("true")$, $v_c$)$,
-      $#xf($Gamma$, $mu^?$,
-        $Alpha$, $#kw("inside")$,
+      $Y_1 subset.eq Y quad Y_1 inter #cs($Gamma$) = emptyset
+        quad #ch($#lkill($Gamma$, $alpha^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
+      $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $Y$, $#kw("true")$, $v_c$)$,
+      $#cf($Gamma$, $mu^?$,
+        $Alpha$, $Y$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
@@ -2474,8 +2636,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
       $alpha^? in.not #lforbidden($Gamma$)$,
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $#phiddenof($v_l$)$, $#kw("inside")$, $v_l$)$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v_l$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$, $#ov($eta$)$)$)$,
     ) $),
@@ -2487,7 +2649,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedLoan],
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
@@ -2504,15 +2666,16 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         $#avbot($v^?$, $tau$)$)$,
     ) $,
 
+    grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-Tuple],
       $union.plus.big_i Y_i subset.eq Y
         quad forall i. thin #phiddenof($v_i$) subset.eq Y_i$,
-      $forall i. quad #fv($Gamma$, $mu^?$, $Alpha$, $Y_i$, $#kw("inside")$, $v_i$)$,
+      $forall i. quad #fv($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) Y_j$)$,
+        $mu^?$, $Alpha$, $Y_i$, $#kw("inside")$, $v_i$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $(#ov($v_i$))$)$,
-    ) $,
-    [],
+    ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-FnPtr],
@@ -2523,8 +2686,9 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $#ch($#lkill($Gamma$, $beta^?$)$, $Y$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
-      $#fv($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $Y$, $#kw("true")$, $v_c$)$,
+      $Y_1 subset.eq Y quad Y_1 inter #cs($Gamma$) = emptyset
+        quad #ch($#lkill($Gamma$, $beta^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
+      $#fv($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $Y$, $#kw("true")$, $v_c$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
     ) $),
@@ -2539,14 +2703,15 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
           #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $not #kw("cons") arrow.r.double
         exists #ov($alpha^?$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) and
-        #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and
-        #xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$,
+        #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
+        #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
       $Gamma' = #lextendc($Gamma$, ${mu^? <= eta_l | l}$)$,
       $(#kw("cons") arrow.r.double union.plus.big_k Y_k subset.eq Y and
           forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k)
         quad (not #kw("cons") arrow.r.double forall k. thin Y_k = #phiddenof($upsilon_k$))$,
-      $forall k. quad #fv($Gamma'$, $mu^?$, $Alpha$, $Y_k$, $#kw("inside")$, $upsilon_k$)$,
+      $forall k. quad #fv($#lxwith($Gamma'$, "consumed", $#cs($Gamma'$) union union.plus.big_(j != k) Y_j$)$,
+        $mu^?$, $Alpha$, $Y_k$, $#kw("inside")$, $upsilon_k$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$))$,
     ) $),
@@ -2554,7 +2719,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-IfThenElse],
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$,
-      $#xf($Gamma$, $mu^?$, $Alpha$, $#kw("inside")$, $tau$)$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $tau$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
         $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $),),
@@ -3917,7 +4082,8 @@ every lifetime stored directly in an #llbca value (including the initial lifetim
 hidden lists of ADT values and the retained lists) and every free lifetime of its
 embedded BC types (bound lifetimes are left unchanged).
 We write $#jrehide($Y$, $Omega$, $Omega'$)$ when $Omega'$ is $Omega$ where the hidden lists of some ADT
-values have been replaced, and where some values at typed hidden positions have been wrapped in ghost
+values have been replaced, where some retained lists have been replaced by sublists, and where
+some values at typed hidden positions have been wrapped in ghost
 holders $#avgh($v$, $#ov($eta$)$)$ with ${#ov($eta$)} subset.eq Y$. The typed hidden positions (which BC
 places cannot reach) are the content of a CMB, the fields of a folded ADT value, the content of a VML,
 an RL or a CRL, the content $v_b$ of an ARB and the part $v_l$ of an ARL. Reorg-Subtype-Exists simulates the BC rule of the same name: it hides
@@ -3931,6 +4097,15 @@ $sigma(Omega)$ except that the layout annotations (the type $tau$ of $#avbot($v^
 type arguments of the ADT values whose $#kw("cons")$ is true and, in BC types, the bottom
 annotations and the type arguments of unfolded constructors) are left unchanged. The notation $sigma(Omega)$ applies this operation to every bound value,
 while preserving binders, frames and loan identifiers.
+Reorg-UnwrapGhost only unwraps a ghost holder whose list no typing of an enclosing typed hidden
+position uses: $#pghostunused($cal(D)$, $Delta$, $Omega$, $pi$, $Omega'$)$ holds if, for every
+typed hidden position $pi_c$ that is a prefix of $pi$ (possibly $pi$ itself),
+$
+  forall c, c', Gamma', Alpha', tau. thin & #jread($Omega$, $pi_c$, $c$)
+    and #jread($Omega'$, $pi_c$, $c'$)
+    and #phas_type($cal(D)$, $Delta$, $Gamma'$, $Alpha'$, $c$, $tau$) \
+  & arrow.r.double #phas_type($cal(D)$, $Delta$, $Gamma'$, $Alpha'$, $c'$, $tau$).
+$
 
 #[
   #show figure: set block(breakable: true)
@@ -3994,6 +4169,7 @@ while preserving binders, frames and loan identifiers.
       $#jread($Omega$, $pi$, $#avgh($v$, $#ov($eta$)$)$)
         quad {#ov($eta$)} inter #plftsnl($#tobc($v$)$) = emptyset$,
       $#jwrite($Omega$, $pi$, $v$, $Omega'$)$,
+      $#pghostunused($cal(D)$, $Delta$, $Omega$, $pi$, $Omega'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -4974,6 +5150,7 @@ instantiation of the existential lifetimes of the constructor of the ADT value a
 BC's _Eval-Match-Adt_: either the hidden lifetimes of the value are revealed (they keep
 their names, and their hidden constraints are replaced by constraints $C$ that entail them),
 or the value is seen through a shared borrow and we record hidden constraints $C_H$.
+$#pstripret($Omega$, $X$)$ removes the lifetimes of $X$ from every retained list of $Omega$.
 
 #figure(
   grid(
@@ -4987,7 +5164,8 @@ or the value is seen through a shared borrow and we record hidden constraints $C
       $#kw("constraints") = {(alpha <= beta) in Gamma.#kw("constraints") | beta in.not {#ov($eta_l$)}} union C,
         thin #kw("hidden") = #lhidden($Gamma$) without {#ov($eta_l$)}}$,
       $forall (lambda <= eta_l) in Gamma.#kw("constraints"). thin Gamma' tack.r lambda <= eta_l$,
-      $#jwrite($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $[]$)$, $Omega'$)$,
+      $#jwrite($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $[]$)$, $Omega_1$)
+        quad Omega' = #pstripret($Omega_1$, ${#ov($eta_l$)}$)$,
       $#jinstexistsv($Gamma$, $Omega$, $pi$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(

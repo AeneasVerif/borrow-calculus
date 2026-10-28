@@ -23,6 +23,7 @@
 #include "BC/04-lifetimes.typ"
 #include "BC/05-compatibility.typ"
 #include "BC/06-subtyping.typ"
+#include "BC/07-extended-subtyping.typ"
 #include "BC/08-path.typ"
 #include "BC/09-place.typ"
 #include "BC/10-operand.typ"

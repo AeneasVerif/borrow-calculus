@@ -208,10 +208,11 @@ $
       thin #kw("where") thin ...
     && "function declaration" \
     & #kw("type") Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r
-      = C_0 (#ov($tau$)) | ... | C_m (#ov($tau$)) thin #kw("where") thin ...
+      = C_0 chevron.l #ov($gamma$) chevron.r (#ov($tau$)) | ... | C_m chevron.l #ov($gamma$) chevron.r (#ov($tau$)) thin #kw("where") thin ...
     && "type declaration" \
 $
 
+The lifetimes $#ov($gamma$)$ of a constructor are existentially quantified in its fields.
 We defer the complete definition of type and function declarations (type variable
 and lifetime constraints, well-formedness conditions, etc.)
 to @sec-type-declarations and @sec-function-declarations, respectively.
