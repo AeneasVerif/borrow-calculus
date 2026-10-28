@@ -62,6 +62,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       out.hardCount Α ≤ current.hardCount Α)
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out)
     (hfrozen : ¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out)
+    (hretained : out.retained = current.retained)
     (hnoVar : PathElem.var ∉ π_b.projs)
     (hcurNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω' out,
@@ -247,19 +248,20 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         hloan hborrow hdisj hwLoan hwBorrow hsequence hto hlinks
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
       hiddenInv := (by
-          have hrest : out.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
-              Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+          have hrestCov : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧
+              Ω₂.TransportHiddenFree := by
             -- TODO(exadt-w3): after resolving a cyclic reservation
-            -- (ReorgEnd-CyclicReservedBorrow): (1) the resolved value has no retained lifetime
-            -- outside the hidden lifetimes of the loan's current value (LLBCα subtyping adds
-            -- retained lifetimes only by Subtype-ActivatedReservedLoan-Right, which the backward
-            -- transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` from
-            -- `transportSubtypeBackwardCoreH`); (2) the cyclic-set coverage and (3) the transport
+            -- (ReorgEnd-CyclicReservedBorrow): (1) the cyclic-set coverage and (2) the transport
             -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
             -- subtyped to the promised views, so the pairs read inside it have new paths and
             -- subtyped heads; the new mutable pair's transport clause needs the loan's future views
             -- `f_l :: ts_l` free of `hidden_adt(current)` (clause 6 of the cyclic reserved loan).
             exact sorry
+          have hrest : out.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
+              Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+            refine ⟨?_, hrestCov⟩
+            rw [hretained]
+            exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
           have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
             have h := hloan.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
             simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
@@ -310,10 +312,10 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr⟩ :=
     hinv.restore_cyclicResBorrow_at hloan hborrow hcurrent
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar hcurNoHard
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hnoVar hcurNoHard
 
 /-- No-hard current support discharges the restored sequence without generic
     ending transport; both same-ID updated reads and all preservation fields
@@ -341,10 +343,10 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
       EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr⟩ :=
     hinv.restore_cyclicResBorrow_at_noHard hloan hborrow hcurrent hnh
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar (fun _ => hnh)
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hnoVar (fun _ => hnh)
 
 /-- A hard disjoint cyclic reservation first resolves, then gives back the
     resulting ordinary borrow. Only the second phase must decrease hardCount. -/
@@ -420,7 +422,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hcurrentNoHard := hhard.read hborrow
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
       v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
-      hfrozen_r⟩ :=
+      hfrozen_r, hretEq_r⟩ :=
     hinv.restore_cyclicMutBorrow_at_noHard hborrow hcurrentNoHard
   /- The partner loan the no-hard restorer finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
@@ -553,12 +555,8 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
       hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hwrite_l
       hvalid₂ hfrozen₂ htarget₂ (by
-        -- TODO(exadt-w3): the restored value has no retained lifetime outside the hidden
-        -- lifetimes of the cyclic borrow's retained value. LLBCα subtyping may add retained
-        -- lifetimes only by Subtype-ActivatedReservedLoan-Right (arbitrary `η⃗`), which the
-        -- backward transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` as a
-        -- conclusion of `transportSubtypeBackwardCoreH` (threaded to the restore lemma).
-        exact sorry)
+        rw [hretEq_r]
+        exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _)))
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hdeadNoHard :

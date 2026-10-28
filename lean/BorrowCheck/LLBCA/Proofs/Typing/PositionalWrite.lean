@@ -2456,7 +2456,9 @@ theorem HasTypeY.bot_write_back_grow {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     growth form of `HasType.write_back_of_step`. A write adding the hidden lifetimes `S` at
     every node of the path keeps `has_type`: the funding grows by `S` along the path
     (`HasTypeY.write_back_grow`), and the binding budget, unchanged below, is raised to the new
-    root budget `hidden(out) = hidden(v) ⊎ S` at the root. -/
+    root budget `hidden(out) = hidden(v) ⊎ S` at the root. When `v` and `out` have
+    pairwise-distinct hidden lists, `Write.hiddenOf_grow_path` provides `hgrow` with
+    `S = hidden(new) ∖ hidden(old)`. -/
 theorem HasType.write_back_grow_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {old new : Value} {S : Multiset Lifetime}
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},

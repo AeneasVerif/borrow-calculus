@@ -221,7 +221,8 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet cut v_p ∧
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_p v_f ∧
       v_f.hardCountIn (Γ.killSet Alpha) ≤ cut.hardCountIn (Γ.killSet Alpha) ∧
-      cut.hardCountIn (Γ.killSet Alpha) < current.hardCountIn (Γ.killSet Alpha) := by
+      cut.hardCountIn (Γ.killSet Alpha) < current.hardCountIn (Γ.killSet Alpha) ∧
+      v_f.retained = current.retained := by
   have hD := hinv.wellFormed.declsWf
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hrBorrow := hloan.append (.cyclicResLoan rfl rfl hborrow)
@@ -270,7 +271,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
       exact Finset.union_subset_union
         (Finset.union_subset_union (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
           subset_rfl) subset_rfl)
-  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, hhp⟩ := transportSubtypeSequenceBackwardHidden hD
+  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, hhp, hrp⟩ := transportSubtypeSequenceBackwardHidden hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
     Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
       (by
@@ -294,7 +295,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     · exact hlLoan.2.2.2.2.2 t ht
   have hfreeFut := hinv.hiddenInv.transportFree.2.2.2.2.2.1 hloan
   have hhidP : v_p.hiddenAdt ⊆ current.hiddenAdt := hhidCut ▸ hhp
-  obtain ⟨v_f, hsf, htf, hwf, hlf, hcf⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨v_f, hsf, htf, hwf, hlf, hcf, hrf⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
     Finset.subset_union_left Finset.subset_union_right hwp.of_empty_alpha rfl hlp hlF hseqF
       (by
@@ -313,7 +314,9 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     simp [Value.hardCountIn, Value.endingLifetimes, hn]
   exact ⟨cut, v_p, v_f, hwrite, hcut, hsp, hsf, htp', htf', hwf, hlf,
     subtypedValSequence.links hD hcut.wellFormed hsp,
-    subtypedValSequence.links hD hwp.of_empty_alpha hsf, hmass, hcutMass⟩
+    subtypedValSequence.links hD hwp.of_empty_alpha hsf, hmass, hcutMass,
+    hrf.trans (hrp.trans (hwrite.retained_congr hborrow
+      (by simp only [Value.retained, Multiset.coe_nil])))⟩
 
 private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {β : Lifetime} {f target : BC.Value}
