@@ -1563,7 +1563,7 @@ forgettability; as in the typing, the multiset $Y$ is the budget funding the hid
 $v$ and $U subset.eq Y$ the binding budget its chains may bind, both split
 between the parts of a value as BC splits $#kw("exists")$. As in BC, $mu^?$ is the lifetime of the innermost mutable borrow being
 forgotten: forgetting an ADT value, we may assume that its hidden lifetimes outlive $mu^?$
-(Forgettable-Adt). It checks what dropping the value physically loses: a dead mutable borrow and
+(Forgettable-Adt), whose folded fields ($not #kw("cons")$) are funded as roots and checked with nothing consumed. It checks what dropping the value physically loses: a dead mutable borrow and
 the borrow half of an activated reserved loan hold no content. We write
 $#fvy($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$ for
 $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $Y$, $#kw("inside")$, $v$)$, and $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$
@@ -2681,6 +2681,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-ReservedLoan],
       $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
         quad #ch($#lkill($Gamma$, $alpha^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
+      $#pnoforbidden($#lkill($Gamma$, $alpha^?$)$, $#tobc($v_c$)$)$,
       $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $Y$, $U$, $#kw("true")$, $v_c$)$,
       $#cf($Gamma$, $mu^?$,
         $Alpha$, $U$, $#kw("inside")$,
@@ -2747,6 +2748,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-MutableBorrow],
       $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
         quad #ch($#lkill($Gamma$, $beta^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
+      $#pnoforbidden($#lkill($Gamma$, $beta^?$)$, $#tobc($v_c$)$)$,
       $#fv($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $Y$, $U$, $#kw("true")$, $v_c$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
@@ -2771,7 +2773,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
           forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k)
         quad (not #kw("cons") arrow.r.double forall k. thin Y_k = #phiddenof($upsilon_k$))$,
       $forall k. thin U_k subset.eq Y_k$,
-      $forall k. quad #fv($#lxwith($Gamma'$, "consumed", $#cs($Gamma'$) union union.plus.big_(j != k) U_j$)$,
+      $C_k = (#kw("if") #kw("cons") #kw("then") #cs($Gamma'$) union union.plus.big_(j != k) U_j #kw("else") emptyset)$,
+      $forall k. quad #fv($#lxwith($Gamma'$, "consumed", $C_k$)$,
         $mu^?$, $Alpha$, $Y_k$, $U_k$, $#kw("inside")$, $upsilon_k$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$))$,
