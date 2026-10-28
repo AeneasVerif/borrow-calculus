@@ -724,12 +724,9 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
   obtain ⟨Α, hwf_vc⟩ :=
     hinv.wellFormed.wellFormed_read
       (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-  have hresult :=
-    Value.endHardShrBorrows_result (Ξ := Γ.killSet Alpha)
-      hinv.wellFormed.declsWf hdead hwf_vc
-      (hinv.allValid.read (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
-  exact HasType.ofSubtypeBack_at hresult.subtypeBack
-    (Value.endHardShrBorrows_hiddenOf _ _).ge htype
+  have hD := hinv.wellFormed.declsWf
+  exact HasType.endHardShrBorrows hD (hwf_vc.weak hD)
+    (hwf_vc.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) htype
 
 private theorem Value.endHardShrBorrows_symbolic_inv
     {Ξ : BC.LftCtx} {v : Value} {s : SymbolId} {transparent : Bool} {lv : Literal}
@@ -1644,12 +1641,11 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := hinv.wellFormed.crlToCrb hs
       have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf
         (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-      have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
-        (hinv.allValid.read (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
+      have hD := hinv.wellFormed.declsWf
       refine ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb.endHardShrBorrows, ?_, hf⟩
       rw [hc]
-      exact ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hresult.subtypeBack
-        (Value.endHardShrBorrows_hiddenOf _ _).ge hp.1, hp.2⟩
+      exact ht.imp fun _ hp => ⟨HasType.endHardShrBorrows hD (hw.weak hD)
+        (hw.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) hp.1, hp.2⟩
     crbToCrl := by
       intro π ℓ A β₀ β f₀ f p ts hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
@@ -1658,11 +1654,10 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, ht, hf⟩ := hinv.wellFormed.crbToCrl hs
       have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf
         (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-      have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
-        (hinv.allValid.read (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
+      have hD := hinv.wellFormed.declsWf
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
-        hl.endHardShrBorrows, ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hresult.subtypeBack
-          (Value.endHardShrBorrows_hiddenOf _ _).ge hp.1, hp.2⟩, hf⟩
+        hl.endHardShrBorrows, ht.imp fun _ hp => ⟨HasType.endHardShrBorrows hD (hw.weak hD)
+          (hw.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) hp.1, hp.2⟩, hf⟩
     mlToMb := by
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=
@@ -1730,12 +1725,11 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb, ht⟩ := hinv.wellFormed.crlContent hs
       have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf
         (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-      have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
-        (hinv.allValid.read (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
+      have hD := hinv.wellFormed.declsWf
       refine ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb.endHardShrBorrows, ?_⟩
       rw [hc]
-      exact HasType.ofSubtypeBack_at hresult.subtypeBack
-        (Value.endHardShrBorrows_hiddenOf _ _).ge ht
+      exact HasType.endHardShrBorrows hD (hw.weak hD)
+        (hw.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) ht
     loanUnique := by
       intro π π' ℓ v v' hread hread' hid hid'
       obtain ⟨source, hsource, hvalue⟩ :=
