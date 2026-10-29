@@ -598,12 +598,23 @@ theorem SharedSubtypeVT.trans_lower {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : B
     (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some ρ)) v τ₀)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow ρ τ₀) (.shrBorrow ρ' τ)) :
     SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some ρ')) v τ := by
-  -- TODO(exadt-w3): mode lowering of shared typing, in each context of the views up to
-  -- saturation (the hidden constraints below `ρ'` are those needed). Invert `h'` (ExtSubtype-SharedBorrow
-  -- steps chained by ExtSubtype-Trans, contents in `shared-exists` of the intermediate
-  -- borrow lifetimes), then induction on `h`: the `-View` rules instantiate existential
-  -- lifetimes with `ρ`, which a content step in `shared-exists(ρ')` re-instantiates at
-  -- `ρ'` (`Γ ⊢ ρ' ≤ ρ`); the other rules compose as in `SharedSubtypeVT.trans`.
+  /- TODO(exadt-w1): FALSE as stated (owner decision pending, reports/exadt-par-w1.md
+     session 26): mode lowering of shared typing from `shared-exists(ρ)` to `shared-exists(ρ')`
+     fails, reachably, in two ways.
+     (i) SharedSubtype-Adt-View instantiates the existential lifetimes with the mode lifetime:
+     `x` a constructor value of `struct S<α> { ∃η. f : &α mut (&η mut (&η u32 | &η u32)
+     | &η mut (&η u32 | &η u32)) }` whose fields are typed at `ρ` (not hidden), seen at
+     `S<α>` in `shared-exists(ρ)` after ExtSubtype-Shared-Cons-Adt-View folds `&ρ cons …` to
+     `&ρ S<α>`; with `ρ' < ρ` and `α`, `ρ'` incomparable, the view at `S<α>` in
+     `shared-exists(ρ')` needs (-Adt-View at `ρ'`) the field at
+     `&α mut (&ρ' mut (&ρ' u32 | …) | …)`, crossed in `shared-strict`, i.e. `&ρ' u32 ≤ &ρ u32`
+     (`ρ' ≥ ρ`); SharedSubtype-Adt does not apply (no hidden list).
+     (ii) `cross` is not monotone in the view lifetime: `x : &β₁ mut (&β₂ mut (&κ u32 | …) | …)`
+     with `β₁ ≤ ρ` and `β₁`, `ρ'`, and the initial lifetime of the outer borrow incomparable
+     with `ρ'`: BC weakens the inner promise to `&∅ u32` by MutableBorrow-Exists in
+     `cross(ρ, β₁) = shared-exists(β₁)`; in `shared-exists(ρ')` the crossing is `shared-strict`
+     and the promise is compared contravariantly. Both are reachable by a reborrow
+     `&ρ' *r` (premise of LLBCα Rv-SharedBorrow-Borrow) or a copy after `&ρ S ≤ &ρ' S`. -/
   exact sorry
 
 theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
