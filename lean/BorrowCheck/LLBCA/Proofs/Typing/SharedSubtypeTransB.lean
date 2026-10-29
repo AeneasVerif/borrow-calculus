@@ -128,29 +128,61 @@ private theorem ModeOk.view {mx mv : BC.ExtSubtypeMode} (h : ModeOk mx mv)
 /-- `ShcOk` for a bounded view (proof-side auxiliary for `SharedSubtypeVTB.trans`): the hidden
     constraints recorded for `v` below the mode `m` hold in `Γ` (`Value.SatBelowMode`) and, while
     the view is in a `shared-exists` mode, those recorded below every mode bounded by `U`
-    (`Value.SatBelowModes`, used at a SharedSubtype-Lower node). The second conjunct is not
-    required in `shared-strict`, where no SharedSubtype-Lower node occurs. -/
+    (`Value.SatBelowModes`, used at a SharedSubtype-Lower node), and the lifetimes stored in
+    `v` are live (`Value.AllValidLifetimes`, used to lower the BC premise of a loan rule at a
+    SharedSubtype-Lower node). The last two conjuncts are not required in `shared-strict`,
+    where no SharedSubtype-Lower node occurs. -/
 private def ShcOkB (Γ : LftCtx) (U : List (Option Lifetime)) (m : BC.ExtSubtypeMode)
     (v : Value) : Prop :=
-  Value.SatBelowMode Γ ∅ m v ∧ ∀ ρ, m = .sharedExists ρ → Value.SatBelowModes Γ ∅ U v
+  Value.SatBelowMode Γ ∅ m v ∧ (∀ ρ, m = .sharedExists ρ → Value.SatBelowModes Γ ∅ U v) ∧
+    ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v
+
+/-- Discharges `Value.AllValidLifetimes Γ v → Value.AllValidLifetimes Γ w` for a value `v`
+    wrapping `w`. -/
+local macro "avl_child" : tactic =>
+  `(tactic| (intro h; simp only [Value.AllValidLifetimes] at h; first | exact h | exact h.1 | exact h.2 | exact h.2.1 | exact h.2.2 | exact h.2.2.1 | exact h.2.2.2 | exact h.2.2.2.1 | exact h.2.2.2.2 | exact h.2.2.2.2.1 | exact h.2.2.2.2.2.1))
+
+private theorem avlTupleGet {Γ : LftCtx} {vs : List Value} (i : Nat) (hi : i < vs.length)
+    (h : Value.AllValidLifetimes Γ (.tuple vs)) : Value.AllValidLifetimes Γ vs[i] := by
+  simp only [Value.AllValidLifetimes] at h
+  exact Values.AllValidLifetimes.get h i hi
+
+private theorem avlAdtGet {Γ : LftCtx} {T : String} {n : Nat} {b : Bool}
+    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime} (k : Nat) (hk : k < vs.length)
+    (h : Value.AllValidLifetimes Γ (.adt T n b αs? τs vs ηs)) :
+    Value.AllValidLifetimes Γ vs[k] := by
+  cases αs? with
+  | none =>
+      simp only [Value.AllValidLifetimes] at h
+      exact Values.AllValidLifetimes.get h.1 k hk
+  | some αs =>
+      simp only [Value.AllValidLifetimes] at h
+      exact Values.AllValidLifetimes.get h.2.2.1 k hk
 
 private theorem ShcOkB.strict {Γ : LftCtx} {U : List (Option Lifetime)} {v : Value} :
     ShcOkB Γ U .sharedStrict v :=
-  ⟨Value.SatBelowMode.sharedStrict, fun _ h => by cases h⟩
+  ⟨Value.SatBelowMode.sharedStrict, fun _ h => (by cases h), fun _ h => (by cases h)⟩
 
 private theorem ShcOkB.sub {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode}
     {v w : Value}
     (hsub : ∀ m', Value.sharedHiddenConstraints Γ m' w ⊆ Value.sharedHiddenConstraints Γ m' v)
-    (h : ShcOkB Γ U m v) : ShcOkB Γ U m w :=
-  ⟨Value.SatBelowMode.sub (fun _ => hsub _) h.1, fun ρ hm => (h.2 ρ hm).sub (fun _ => hsub _)⟩
+    (h : ShcOkB Γ U m v)
+    (hal : Value.AllValidLifetimes Γ v → Value.AllValidLifetimes Γ w := by avl_child) :
+    ShcOkB Γ U m w :=
+  ⟨Value.SatBelowMode.sub (fun _ => hsub _) h.1, fun ρ hm => (h.2.1 ρ hm).sub (fun _ => hsub _),
+    fun ρ hm => hal (h.2.2 ρ hm)⟩
 
 private theorem ShcOkB.child {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode}
     {v w : Value}
     (heq : ∀ m', m' ≠ .sharedStrict →
       Value.sharedHiddenConstraints Γ m' v = Value.sharedHiddenConstraints Γ m' w)
-    (h : ShcOkB Γ U m v) : ShcOkB Γ U m w :=
+    (h : ShcOkB Γ U m v)
+    (hal : Value.AllValidLifetimes Γ v → Value.AllValidLifetimes Γ w := by avl_child) :
+    ShcOkB Γ U m w :=
   ⟨Value.SatBelowMode.child (fun _ => heq _ (fun h => by cases h)) h.1,
-    fun ρ hm => (h.2 ρ hm).sub (fun _ => (heq _ (fun h => by cases h)).symm.subset)⟩
+    fun ρ hm => (h.2.1 ρ hm).sub (fun _ => (heq _ (fun h => by cases h)).symm.subset),
+    fun ρ hm => hal (h.2.2 ρ hm)⟩
 
 /-- The recorded constraints of `v` in its own mode. -/
 private theorem ShcOkB.shc {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode}
@@ -162,7 +194,8 @@ private theorem ShcOkB.shc {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.Ex
 private theorem ShcOkB.lower {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode}
     {v : Value} {ρ ρ' : Option Lifetime} (h : ShcOkB Γ U m v) (hm : m = .sharedExists ρ')
     (hU : ∀ u ∈ U, LftLe Γ ρ u) : ShcOkB Γ U (.sharedExists ρ) v :=
-  ⟨(h.2 ρ' hm).at hU (fun _ _ => Finset.notMem_empty _), fun _ _ => h.2 ρ' hm⟩
+  ⟨(h.2.1 ρ' hm).at hU (fun _ _ => Finset.notMem_empty _), fun _ _ => h.2.1 ρ' hm,
+    fun _ _ => h.2.2 ρ' hm⟩
 
 /-- Bounded shared typing with the value and the type as indices (the bounded copy of `VTI`,
     proof-side auxiliary for `SharedSubtypeVTB.trans`): case analysis then only produces the
@@ -175,7 +208,8 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
   | absorb {v : Value} {τ : BC.Value} :
       (∀ {τ' : BC.Value}, BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ τ' →
         SharedSubtypeVTB U D Δ Γ m v τ') →
-      (∀ {ρ ρ' : Option Lifetime} {τ' : BC.Value}, D.WellFormed → BC.Value.WellFormed D Δ.toBC τ →
+      (∀ {ρ ρ' : Option Lifetime} {τ' : BC.Value}, Value.AllValidLifetimes Γ v →
+        D.WellFormed → BC.Value.WellFormed D Δ.toBC τ →
         m = .sharedExists ρ → LftLe Γ ρ' ρ → (∀ u ∈ U, LftLe Γ ρ u) →
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') τ τ' →
         SharedSubtypeVTB U D Δ Γ (.sharedExists ρ') v τ') →
@@ -504,50 +538,52 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
   | deadShrBorrow hv ht hα hs => subst hv ht; exact .base <| .deadShrBorrow rfl hα hs
   | mutLoan hv hα hmem hs =>
       exact .base <| .absorb (fun hstep => .mutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-MutableLoan with a dead lifetime `β`:
-               the BC premise may expose the loan's content by a Dead-Left step, after which a
-               MutableBorrow-Exists crossing in the (ii) configuration does not lower from
-               `ρ` to `ρ'`. -/
-            sorry
+          · -- The initial lifetime `α₀ ≤ β` of the loan is live.
+            subst hv
+            simp only [Value.AllValidLifetimes] at hal
+            exact absurd hal.1 (hd.leDead hα).not_live
           · exact .mutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | mutLoanExists hv hm hα hmem hs =>
       subst hm
       exact .base <| .absorb (fun hstep => .mutLoanExists hv rfl hα hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           cases hm'
           exact .mutLoanExists hv rfl (BC.LftLe.trans hle hα) hmem
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hα⟩) hle hs) hstep))
   | virtualMutLoan hv hα hmem hs =>
       exact .base <| .absorb (fun hstep => .virtualMutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-VirtualMutableLoan with a dead lifetime `β`:
-               the BC premise may expose the loan's content by a Dead-Left step, after which a
-               MutableBorrow-Exists crossing in the (ii) configuration does not lower from
-               `ρ` to `ρ'`. -/
-            sorry
+          · -- The initial lifetime `α₀ ≤ β` of the loan is live.
+            subst hv
+            simp only [Value.AllValidLifetimes] at hal
+            exact absurd hal.1 (hd.leDead hα).not_live
           · exact .virtualMutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | virtualMutLoanExists hv hm hα hmem hs =>
       subst hm
       exact .base <| .absorb
         (fun hstep => .virtualMutLoanExists hv rfl hα hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           cases hm'
           exact .virtualMutLoanExists hv rfl (BC.LftLe.trans hle hα) hmem
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hα⟩) hle hs) hstep))
   | cyclicMutLoan hv hmem hs =>
       exact .base <| .absorb (fun hstep => .cyclicMutLoan hv hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-CyclicMutableLoan with a dead lifetime `β`:
-               the BC premise may expose the loan's content by a Dead-Left step, after which a
-               MutableBorrow-Exists crossing in the (ii) configuration does not lower from
-               `ρ` to `ρ'`. -/
+          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-CyclicMutableLoan with a dead lifetime `β`
+               (the usual case: the borrow of a cyclic loan has ended). The rule does not relate `β`
+               to a live lifetime of the value, and the BC premise may expose the content
+               `τ_f = (A, B)` by MutableLoan-Dead-Left and then take a step on `A` that only holds
+               in `shared-exists(ρ)` (a MutableBorrow-Exists crossing in the (ii) configuration),
+               while the new step on `B` only holds in `shared-exists(ρ')` (a Cons-Adt-View fold at
+               `ρ'`). The loan is atomic, so no mode serves both: the statement is false for this
+               rule without a rule change (owner decision, see the w1 report, Session 35). -/
             sorry
           · exact .cyclicMutLoan hv hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | fakeMutLoan hv ht hα hi => subst hv ht; exact .base <| .fakeMutLoan rfl hα hi
@@ -565,20 +601,19 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
   | shrLoan hv ht hi => subst hv ht; exact .base <| .shrLoan rfl hi
   | resBorrow hv ha hb hmem hf hs =>
       exact .base <| .absorb (fun hstep => .resBorrow hv ha hb hmem hf (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           subst hm'
           rcases lowerResBorrowLive hD hτ hle hs with hd | hs'
-          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-ReservedBorrow with a dead lifetime `α'`:
-               the BC premise may activate the borrow (ReservedBorrow-Activate), after which a
-               MutableBorrow-Exists crossing in the (ii) configuration does not lower from
-               `ρ` to `ρ'`. -/
-            sorry
+          · -- The initial lifetime `α₀ ≤ α'` of the reserved borrow is live.
+            subst hv
+            simp only [Value.AllValidLifetimes] at hal
+            exact absurd hal.1 (hd.leDead ha).not_live
           · exact .resBorrow hv ha hb hmem hf (BC.ExtSubtype.trans_ext hs' hstep))
   | resBorrowExists hv hm ha hb hmem hf hs =>
       subst hm
       exact .base <| .absorb
         (fun hstep => .resBorrowExists hv rfl ha hb hmem hf (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           cases hm'
           exact .resBorrowExists hv rfl (BC.LftLe.trans hle ha) hb hmem hf
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inr ⟨_, _, _, _, rfl, Or.inl ha⟩) hle hs) hstep))
@@ -594,37 +629,45 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
   | resBorrowRight ht hi => subst ht; exact .base <| .resBorrowRight rfl rfl hi
   | resLoan hv ha hb hp hc hmem hs =>
       exact .base <| .absorb (fun hstep => .resLoan hv ha hb hp hc hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun _ _ _ _ _ _ => by
+        (fun _ _ _ _ _ _ _ => by
           /- TODO(exadt-w1): absorb lowering for SharedSubtype-ReservedLoan: its BC premise in
              `shared-exists(ρ)` must hold in `shared-exists(ρ')` (`ρ' ≤ ρ ≤ U`); a
              Shared-ReservedLoan-Exists step crosses the content at `cross(ρ, α'')`, which does not
-             lower in the (ii) configuration. -/
+             lower in the (ii) configuration. Planned route: rebuild the view by
+             SharedSubtype-ReservedLoan-Exists at `ρ'` with `μ = ρ`, the content steps of the
+             reserved-loan prefix of the premise absorbed into the content view (each step at
+             `cross(ρ, α_i)`, followed by a Lower node to the next crossing, bounded by `α₀`), and
+             the remaining suffix lowered by `ExtSubtype.lower_loanHead`. This needs the statement
+             for the content (a smaller value, at the bound `some α₀ :: U`) inside this closure,
+             i.e. `trans` generalized over the bound and passed to `VTIB0.absorb`, a BC inversion
+             of the premise into that prefix and suffix, and `ρ' ≤ β'` at the end of the prefix,
+             which the premise does not give. -/
           sorry)
   | resLoanExists hv hm hμ hok ha hb hp hc hmem hs =>
       exact .base <| .absorb
         (fun hstep => .resLoanExists hv hm hμ hok ha hb hp hc hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun _ _ _ _ _ _ => by
+        (fun _ _ _ _ _ _ _ => by
           /- TODO(exadt-w1): absorb lowering for SharedSubtype-ReservedLoan-Exists: the premise
              `ρ ≤ β'` lowers, but a Shared-ReservedLoan-Exists step of the BC premise crosses the
              content at `cross(ρ, α'')`, which does not lower in the (ii) configuration; the
-             content steps should rather be absorbed into the content view at `μ`. -/
+             content steps should rather be absorbed into the content view at `μ` (same route as
+             for SharedSubtype-ReservedLoan above, with `μ` kept). -/
           sorry)
   | cyclicResLoan hv hb hmem hs =>
       exact .base <| .absorb (fun hstep => .cyclicResLoan hv hb hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-CyclicReservedLoan with a dead lifetime `β'`:
-               the BC premise may expose the loan's content by a Dead-Left step, after which a
-               MutableBorrow-Exists crossing in the (ii) configuration does not lower from
-               `ρ` to `ρ'`. -/
-            sorry
+          · -- The initial lifetime `β₀ ≤ β'` of the loan is live.
+            subst hv
+            simp only [Value.AllValidLifetimes] at hal
+            exact absurd hal.1 (hd.leDead hb).not_live
           · exact .cyclicResLoan hv hb hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | cyclicResLoanExists hv hm hb hmem hs =>
       subst hm
       exact .base <| .absorb
         (fun hstep => .cyclicResLoanExists hv rfl hb hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle _ hstep => by
           cases hm'
           exact .cyclicResLoanExists hv rfl (BC.LftLe.trans hle hb) hmem
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hb⟩) hle hs) hstep))
@@ -690,7 +733,8 @@ private theorem VTIB0.push {Δ : TyVarCtx} {Γ : LftCtx} {U : List (Option Lifet
     {ρ ρ' : Option Lifetime} {mv : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hwτ : BC.Value.WellFormed D Δ.toBC τ)
     (hτ : PushShape τ) (hm : mv = .sharedExists ρ') (hle : LftLe Γ ρ' ρ)
-    (hU : ∀ u ∈ U, LftLe Γ ρ u) (h : VTIB0 D Δ Γ U (.sharedExists ρ) v τ) :
+    (hU : ∀ u ∈ U, LftLe Γ ρ u) (hal : Value.AllValidLifetimes Γ v)
+    (h : VTIB0 D Δ Γ U (.sharedExists ρ) v τ) :
     VTIB0 D Δ Γ U mv v τ := by
   subst hm
   have lw : ∀ {w : Value} {σ : BC.Value}, SharedSubtypeVTB U D Δ Γ (.sharedExists ρ) w σ →
@@ -698,10 +742,10 @@ private theorem VTIB0.push {Δ : TyVarCtx} {Γ : LftCtx} {U : List (Option Lifet
     fun hi => .lower rfl hle hU hi
   cases h with
   | absorb habs hlow =>
-      exact .absorb (fun hs => hlow hD hwτ rfl hle hU hs)
-        (fun hD hwτ hm' hle' _ hs => by
+      exact .absorb (fun hs => hlow hal hD hwτ rfl hle hU hs)
+        (fun hal' hD hwτ hm' hle' _ hs => by
           cases hm'
-          exact hlow hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs)
+          exact hlow hal' hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs)
   | skip hi hlt hw hsk hwrap => exact .skip (lw hi) hlt hw hsk hwrap
   | lit => nomatch hτ
   | var hc => exact .var hc
@@ -1111,6 +1155,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
     (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
     (hsat : Value.SatBelowMode Γ ∅ m v)
     (hsatU : Value.SatBelowModes Γ ∅ U v)
+    (hal : ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v)
     (h : SharedSubtypeVTB U D Δ Γ m v τ)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α m τ τ') :
     SharedSubtypeVTB U D Δ Γ m v τ' := by
@@ -1508,7 +1553,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.shrLoan h₀ h₁ ‹_› ‹_› hs)
             subst h₀ h₁
@@ -1530,7 +1575,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.shrLoanSubsumed h₀ h₁ hne hmem hle hnf hs)
             subst h₀ h₁
@@ -1548,7 +1593,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.box h₀ h₁ hs)
             subst h₀ h₁
@@ -1608,7 +1653,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.shrLoanDeadLeft h₀ h₁ hne hdead hs)
             subst h₀ h₁
@@ -1664,7 +1709,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.tuple h₀ h₁ hlen hsplit hlenΓ hs)
             subst h₀ h₁
@@ -1678,7 +1723,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                 rw [ext_split hsplit i (by omega)] at hsi
                 exact ihs' hok.1 (hi i hiv) (Value.getElem_size_lt _ i hiv)
                   (Values.WellFormed.get hwf i hiv)
-                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_tuple_subset i hiv) hshc) (hok.view hD (hτwf (Values.WellFormed.get hwf i hiv) (hi i hiv)) hΓ hsi)
+                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_tuple_subset i hiv) hshc (avlTupleGet i hiv)) (hok.view hD (hτwf (Values.WellFormed.get hwf i hiv) (hi i hiv)) hΓ hsi)
         | adt h₀ h₁ hd hlenα hlenτ hlft hnfα hnfτ hargs =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
@@ -1724,7 +1769,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     simp only [Value.adt.sizeOf_spec]
                     omega)
                   (Values.WellFormed.get hwf.2.1 k hk)
-                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hfs _ k (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'))
+                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hfs _ k (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'))
             | adtView hαv hm₀ hd' hlenα' hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
                 rw [BC.LftVar.map_ofOpt_inj] at hαv
                 subst hαv hf₀
@@ -1740,12 +1785,12 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     simp only [Value.adt.sizeOf_spec]
                     omega)
                   (Values.WellFormed.get hwf.2.1 k hk)
-                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hfs _ k (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'))
+                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hfs _ k (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'))
         | cons h₀ h₁ hlenτ hcompat hlenυ hsplit hlenΓ hs _ =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.cons h₀ h₁ hlenτ hcompat hlenυ hsplit hlenΓ hs)
@@ -1766,13 +1811,13 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     simp only [Value.adt.sizeOf_spec]
                     omega)
                   (Values.WellFormed.get hwf.2.1 k hk)
-                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
+                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
         | consAdt h₀ h₁ hd hlenα hlenτ hcompat hnc hγlen hγsub hnodup hnfα hnfτ hf hlenυ
             hsplit hlenΓ hs _ =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.consAdt h₀ h₁ hd hlenα hlenτ hcompat hnc hγlen hγsub hnodup hnfα
@@ -1807,7 +1852,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     simp only [Value.adt.sizeOf_spec]
                     omega)
                   (Values.WellFormed.get hwf.2.1 k hk)
-                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
+                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
         | adtStruct h₀ h₁ hd hlenα hone hlenτ hcompat hγlen hγsub hnodup hnfα hnfτ hf hlenυ
             hsplit hlenΓ hs _ =>
             intro Γ mv hΓ hok hshc hv
@@ -1824,10 +1869,10 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                 subst hγ
                 cases hvi with
                 | absorb habs hlow =>
-                    exact .absorb (fun hs => hlow hD hwτ rfl hle hU hs)
-                      (fun hD hwτ hm' hle' _ hs => by
+                    exact .absorb (fun hs => hlow (hshc.2.2 _ rfl) hD hwτ rfl hle hU hs)
+                      (fun hal' hD hwτ hm' hle' _ hs => by
                         cases hm'
-                        exact hlow hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs)
+                        exact hlow hal' hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs)
                 | skip hi hlt hw hsk hwrap => exact .skip (.lower rfl hle hU hi) hlt hw hsk hwrap
                 | adt hαv hd' hlenα' hlenτ₀ hcompat₀ hn₀ hη hηρ hf₀ hlen hi =>
                     exact .adt hαv hd' hlenα' hlenτ₀ hcompat₀ hn₀ hη
@@ -1885,7 +1930,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     have := Values.getElem_sizeOf_lt _ k hk
                     simp only [Value.adt.sizeOf_spec]
                     omega)
-                  hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hok.view hD (hτwf hwk (hi k hk (by omega))) hΓ hsk)
+                  hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hok.view hD (hτwf hwk (hi k hk (by omega))) hΓ hsk)
             | adtView hαv hm hd' _ hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
                 rw [BC.LftVar.map_ofOpt_inj] at hαv
                 subst hαv
@@ -1906,7 +1951,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     have := Values.getElem_sizeOf_lt _ k hk
                     simp only [Value.adt.sizeOf_spec]
                     omega)
-                  hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hok.view hD (hτwf hwk (hi k hk (by omega))) hΓ hsk)
+                  hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hok.view hD (hτwf hwk (hi k hk (by omega))) hΓ hsk)
         | fnPtr hnf hnf' hγ hΓ' hsrc htgt hlen hfresh hcl hΓ'' hδ hΓ''' hιlen hιlive hcl'
             hsat hargs hres _ _ =>
             intro Γ mv hΓ hok hshc hv
@@ -1938,7 +1983,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.symbolicSubtype h₀ h₁ hne hs)
             subst h₀ h₁
@@ -1953,7 +1998,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.ifThenElse h₀ h₁ hs₀ hs₁)
             subst h₀ h₁
@@ -1974,7 +2019,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+              (fun hm _ hle hU _ hvi hb => hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.sharedShrLoanLeft h₀ h₁ hm hs)
             subst h₀ h₁
@@ -2064,10 +2109,10 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                 subst hρ'
                 cases hvi with
                 | absorb habs hlow =>
-                    exact hb hok hshc hv (.absorb (fun hs => hlow hD hwτ rfl hle hU hs)
-                      (fun hD hwτ hm' hle' _ hs => by
+                    exact hb hok hshc hv (.absorb (fun hs => hlow (hshc.2.2 _ rfl) hD hwτ rfl hle hU hs)
+                      (fun hal' hD hwτ hm' hle' _ hs => by
                         cases hm'
-                        exact hlow hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs))
+                        exact hlow hal' hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs))
                 | skip hi hlt hw hsk hwrap =>
                     exact hb hok hshc hv (.skip (.lower rfl hle hU hi) hlt hw hsk hwrap)
                 | mutBorrow hβ hα hp₀ hc₀ => exact hb hok hshc hv (.mutBorrow hβ hα hp₀ hc₀)
@@ -2192,7 +2237,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             subst hΔx hΓx
             refine viaBase hok hshc hv
               (fun hm _ hle hU _ hvi hb =>
-                hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+                hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.sharedResLoanExists h₀ h₁ hm ha hb hnf hpc hc hf)
@@ -2257,10 +2302,10 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                 cases hmx
                 cases hvi with
                 | absorb habs hlow =>
-                    exact hb hok hshc hv (.absorb (fun hs => hlow hD hwτ rfl hle hU hs)
-                      (fun hD hwτ hm' hle' _ hs => by
+                    exact hb hok hshc hv (.absorb (fun hs => hlow (hshc.2.2 _ rfl) hD hwτ rfl hle hU hs)
+                      (fun hal' hD hwτ hm' hle' _ hs => by
                         cases hm'
-                        exact hlow hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs))
+                        exact hlow hal' hD hwτ rfl (BC.LftLe.trans hle' hle) hU hs))
                 | skip hi hlt hw hsk hwrap =>
                     exact hb hok hshc hv (.skip (.lower rfl hle hU hi) hlt hw hsk hwrap)
                 | adt hαv hd' hlenα' hlenτ₀ hcompat₀ hn₀ hη hηρ hf₀ hlen hi =>
@@ -2301,7 +2346,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                         have := Values.getElem_sizeOf_lt _ k hk
                         simp only [Value.adt.sizeOf_spec]
                         omega)
-                      hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc)
+                      hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk))
                       hlow)
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
@@ -2348,7 +2393,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     have := Values.getElem_sizeOf_lt _ k hk
                     simp only [Value.adt.sizeOf_spec]
                     omega)
-                  hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) hlow
+                  hwk (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) hlow
             | adtView hαv hm' hd' _ hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
                 rw [BC.LftVar.map_ofOpt_inj] at hαv
                 subst hαv
@@ -2363,7 +2408,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             subst hΔx hΓx
             refine viaBase hok hshc hv
               (fun hm _ hle hU _ hvi hb =>
-                hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU hvi))
+                hb hok hshc hv (VTIB0.push hD (hτwf hwf hv) (by subst_vars; trivial) hm hle hU (hshc.2.2 _ hm) hvi))
               (fun {mv} hok hshc hv hvi => ?_)
             have hstep := hok.view hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.sharedConsAdtView h₀ h₁ hm hd hnc hlenα hlenτ hcompat hnfα hnfτ hnfρ
@@ -2389,6 +2434,6 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                     simp only [Value.adt.sizeOf_spec]
                     omega)
                   (Values.WellFormed.get hwf.2.1 k hk)
-                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
+                  (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf h' (BC.Ctx.Le.refl _) ⟨hm, Or.inl rfl⟩
-    ⟨hsat, fun _ _ => hsatU⟩ h
+    ⟨hsat, fun _ _ => hsatU, hal⟩ h
