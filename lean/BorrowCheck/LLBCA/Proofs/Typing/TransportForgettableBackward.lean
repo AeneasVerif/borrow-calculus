@@ -213,21 +213,24 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           refine .tupleY rfl (Ys := vs.map Value.hiddenOf)
             (by simp) (by unfold lftBudgetSum; rw [← hdist.hiddenOf_tuple]; exact hY)
             (fun i hi hi' => by simp only [List.getElem_map]; exact le_refl _) (fun i hi _ => ?_)
-          /- TODO(exadt-w3): Forgettable-Tuple now checks the component `vs[i]` in the context
-             consuming its siblings' binding budgets (here, at `U = Y`, their budgets), `⟨Γ, ∅, ⊎_{j≠i} hidden(vs[j])⟩`, while the
-             induction (and the BC forgettability `xf_tuple_inv hf i`) is in `ext(Γ)`. Needs the
-             induction generalized to contexts with consumed lifetimes, i.e. that the leaf
-             premises built from `ext(Γ)` (empty chains, BC forgettability of sub-images) stay
-             valid when the siblings' hidden lifetimes are consumed (hidden-distinctness of
-             `v`, and the images avoiding them). FALSE without the latter (session 2026-10-28,
-             par-w1): `v = (ML(vis, ℓ, β₀, η, τ_f, []), GH(x, [η]))` with `η` live is
-             hidden-distinct, but the first component's `chain_forget` of `mutLoan η …` ends in
-             BC forgettability at consumed `{η}`, where ExtForgettable-MutableLoan needs `η` not
-             forbidden and no chain removes a live loan (`BC.ExtSubtype.liveLoanSpine`). Needs
-             the hypotheses `lifetimes(toBC v) ∩ hidden(v) = ∅` and `Α ∩ hidden(v) = ∅` (as
-             under `hidden_wf`), then a BC lemma adding consumed lifetimes that the image and
-             the index avoid. -/
-          sorry
+          have hiv : i < vs.length := hi
+          have hlt : sizeOf vs[i] < n := by
+            have := Values.getElem_sizeOf_lt vs i hiv
+            simp only [Value.tuple.sizeOf_spec] at hs
+            omega
+          have hsumY : lftBudgetSum (vs.map Value.hiddenOf) ≤ Y := by
+            unfold lftBudgetSum
+            rw [← hdist.hiddenOf_tuple]
+            exact hY
+          have hiS : ∀ a ∈ vs[i].hiddenOf, a ∈ S := fun a ha => by
+            refine hS a (Multiset.mem_of_le hsumY (Multiset.mem_of_le
+              (lftBudgetSum_ge (i := i) (by simpa using hiv)) ?_))
+            simpa only [List.getElem_map] using ha
+          have hfi := xf_tuple_inv hf i (by simpa using hiv)
+          rw [List.getElem_map] at hfi
+          simp only [List.getElem_map]
+          exact ih hlt (Values.WellFormed.get hwf i hiv) hret hiS (le_refl _)
+            (hdist.read (.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl))) hfi
       | mutLoan vis ℓ α₀ α τ_f τs =>
           cases vis with
           | true =>
@@ -460,11 +463,20 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 · refine le_trans ?_ hY
                   rw [hdist.hiddenOf_adt]
                   exact Multiset.le_add_left _ _
-                /- TODO(exadt-w3): as in the tuple case, Forgettable-Adt checks the field `vs[k]`
-                   in the context consuming its siblings' budgets, while the induction (and
-                   `hfields k`) is in `ext(Γ)`: needs the induction generalized to contexts with
-                   consumed lifetimes. -/
-                sorry
+                have hsumY : lftBudgetSum (vs.map Value.hiddenOf) ≤ Y := by
+                  refine le_trans ?_ hY
+                  rw [hdist.hiddenOf_adt]
+                  exact Multiset.le_add_left _ _
+                have hkS : ∀ a ∈ vs[k].hiddenOf, a ∈ S := fun a ha => by
+                  refine hS a (Multiset.mem_of_le hsumY (Multiset.mem_of_le
+                    (lftBudgetSum_ge (i := k) (by simpa using hk)) ?_))
+                  simpa only [List.getElem_map] using ha
+                have hfk := hfields k (by simpa using hk)
+                rw [List.getElem_map] at hfk
+                rw [hΓ']
+                simp only [List.getElem_map, ↓reduceIte]
+                exact ih (hvs k hk) (hwk k hk) hret hkS (le_refl _)
+                  (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) hfk
             | false =>
                 obtain ⟨lfts, rfl⟩ : ∃ lfts, αs = some lfts := by
                   cases αs with
