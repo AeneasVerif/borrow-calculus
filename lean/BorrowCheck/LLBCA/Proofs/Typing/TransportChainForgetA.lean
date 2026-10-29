@@ -81,8 +81,9 @@ end TransportSide
     Also FALSE at a constructor application (`cons = true`; session 2026-10-29, exadt/w4):
     ExtForgettable-Cons-Exists may bind the existential lifetimes of the constructor to hidden
     lifetimes `γ⃗` of the budget and assume `μ^? ≤ γ⃗` in the fields, which Forgettable-Adt only
-    assumes for the hidden list of the value. Counterexample in the `cons` case of
-    `HasTypeY.forgetA` (TransportHasTypeForget.lean).
+    assumes for the hidden list of the value. Counterexample at the Cons-Exists case of
+    `ConsSpine.xf` (ChainForgetCons.lean), whose decomposition `ChainTransportW.consAdt`
+    (TransportHasTypeForget.lean) uses.
     Proof-only. -/
 def ChainTransportW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ (μ : Option Lifetime) (Α Αw : BC.LftSet) (S : Finset Lifetime) (F Z : Multiset Lifetime)
