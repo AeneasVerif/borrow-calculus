@@ -49,7 +49,10 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         hcp, hpf, hseq.mono_ext hD hΓ hf, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
-      exact ⟨hΓ.lftDead hd, ht.mono_equiv hΓ hΓ', hforget.mono hΓ hΓ'⟩
+      exact ⟨hΓ.lftDead hd, ht.mono_equiv hΓ hΓ',
+        (hforget.mono hΓ hΓ').change_alpha_core (AlphaRetargetHidden.filterLe_ctxLe hΓ)
+          (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+          (fun _ ha => Multiset.mem_toFinset.mpr ha) (fun _ ha => Multiset.mem_toFinset.mpr ha)⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),

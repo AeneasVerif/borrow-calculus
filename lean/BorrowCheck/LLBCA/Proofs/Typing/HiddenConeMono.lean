@@ -785,7 +785,12 @@ theorem Value.WellFormed.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
               (ih hDeadBack hvc hc (by simp at hsize; omega)).change_alpha_core
                 (AlphaRetargetHidden.filterLe_ctxLe hΓΓ'), hcp, hpf, hs.mono_ext hD hΓΓ' hf,
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, tyT hΓΓ' hcone hc hvc (hh hv).2.1,
-                fgT hc hvc (hh hv).2.2⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf,
+                (fgT hc hvc (hh hv).2.2).change_alpha_core
+                  (AlphaRetargetHidden.filterLe_ctxLe hΓΓ')
+                  (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+                  (fun _ ha => Multiset.mem_toFinset.mpr ha)
+                  (fun _ ha => Multiset.mem_toFinset.mpr ha)⟩,
+              fun hv => hΓΓ'.lftDead (hvis hv), hp, hf,
               hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf

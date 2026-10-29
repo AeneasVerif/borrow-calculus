@@ -2831,6 +2831,18 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         rcases β with _ | b
         · exact absurd trivial hlβ
         · exact .inl (.mem hlβ))
+  have fgToValid : ∀ {w : Value} {Α' : BC.LftSet} {ins : Bool},
+      Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) Α' ins w →
+      Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) (BC.LftSet.validIn (Γ.killSet Alpha) Α') ins w :=
+    fun h => h.change_alpha_core (.of_kept fun β hβ => by
+        by_cases hlβ : BC.LftLiveOpt (Γ.killSet Alpha) β
+        case pos => exact .inr (BC.LftSet.mem_validIn.mpr ⟨hβ, hlβ⟩)
+        case neg =>
+          rcases β with _ | b
+          · exact absurd trivial hlβ
+          · exact .inl (.mem hlβ))
+      (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+      (fun _ ha => Multiset.mem_toFinset.mpr ha) (fun _ ha => Multiset.mem_toFinset.mpr ha)
   induction hend generalizing Α allowDead with
     | ifThenElse hs ht hi hi₀ ho ih =>
         subst_vars
@@ -2870,7 +2882,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           exact ⟨hd',
             HasType.endLifetimesCtx hD hctx hΑempty htype hcWf.bcWellFormed hnone.2.2.2.2 hc hp,
             Forgettable.endLifetimesStructural₀ hD hctx hc hforget hnone.2.2.2.2 hcWf.bcWellFormed ((hcWf).weak hD)
-              hvalid.2.2.2.2.1 hΑempty⟩
+              hvalid.2.2.2.2.1 (hΑfilter _ _)⟩
         · intro hv
           have hd := hctx.lftDead (hvis hv)
           rwa [BC.endLifetime_eq_self' hnone.2.2.2.1] at hd
@@ -2909,7 +2921,8 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         refine ⟨hb', ?_,
           subtypeSequence.endLifetimesCtx hD hctx hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
           ih (hΑvalid _) (htoValid hvalid.2.2.1 hcWf) hnone.2.2 hvalid.2.2.2.1,
-          Forgettable.endLifetimesTerminal hD hΑempty hcWf.bcWellFormed ((hcWf).weak hD) hnone.2.2 hforget hc
+          Forgettable.endLifetimesTerminal hD (hΑvalid _) hcWf.bcWellFormed ((hcWf).weak hD) hnone.2.2
+            (fgToValid hforget) hc
             hvalid.2.2.2.1,
           hf.wf_fwd hD hfWf,
           BCValues.wellFormed_endLifetimes hD (List.Forall₂.of_get hn hseq) hseqWf⟩
@@ -3158,8 +3171,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               current' τ'_f := by
           rwa [BC.endLifetime_free_eq_self hnone.1] at htype
         have hforget :=
-          Forgettable.endLifetimesTerminal hD (Α := ∅)
-            (fun β hβ => absurd hβ (Finset.notMem_empty β))
+          Forgettable.endLifetimesTerminal hD hΑ
             hwf.1.bcWellFormed ((hwf.1).weak hD) hnone.2.2
             hwf.2.2.2.2.1 hcurrent hvalid.2.2.1
         exact ⟨hcurrentWf, hle', htype',

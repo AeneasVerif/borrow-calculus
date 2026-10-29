@@ -2584,7 +2584,11 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               obtain ⟨hd, ht, hf⟩ := h.2.2.2.2.2.2.2.1 he
               refine ⟨BC.LftDead.substLifetimesTight σ hd, ?_, ?_⟩
               · simpa only [Finset.image_empty] using HasType.substLifetimes σ ht
-              · simpa only [Finset.image_empty] using Forgettable.substLifetimes σ hf
+              · exact (Forgettable.substLifetimes σ hf).change_alpha_core
+                  (filterLe_image_subst_retargetHidden σ)
+                  (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+                  (fun _ ha => Multiset.mem_toFinset.mpr ha)
+                  (fun _ ha => Multiset.mem_toFinset.mpr ha)
             · intro t ht
               obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
               exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2.2.2.2.2.2 t hmem)
@@ -2784,7 +2788,6 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact hty
             have hforgetInner :=
               Forgettable.substLifetimes σ h.2.2.2.2.1
-            simp only [Finset.image_empty] at hforgetInner
             refine ⟨ih v Α _ (by simp_all; omega) hval.2.2.1 h.1,
               BC.LftLe.substLifetimesTight σ h.2.1,
               hty,

@@ -897,7 +897,8 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hparts := hw
   obtain ⟨hα, hβ, hαβ, hwc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
   have hi : (Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true :=
-    Value.activationCyclicResLoan_wellFormed hβ hvis hseq hc.of_empty_alpha hforget hwf hwts
+    Value.activationCyclicResLoan_wellFormed hβ hvis hseq hc.of_empty_alpha
+      (hforget.mono_alpha (Finset.empty_subset _)) hwf hwts
   cases res with
   | false => exact hi
   | true =>

@@ -2500,7 +2500,12 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
   have hDw := hinv.wellFormed.declsWf
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf
   cases res with
-  | false => exact (hw.2.2.2.2.2.2.2.1 rfl).2
+  | false =>
+      obtain ⟨-, ht, hf⟩ := hw.2.2.2.2.2.2.2.1 rfl
+      exact ⟨ht, hf.change_alpha_core
+        (.of_kept fun _ h => Or.inl (BC.LftSet.dead_of_mem_filterLe hd h))
+        (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+        (fun _ ha => Multiset.mem_toFinset.mpr ha) (fun _ ha => Multiset.mem_toFinset.mpr ha)⟩
   | true =>
       have he := hinv.endableEvidence_of_deadReal hhid hr hd (fun hf => hf.1) (fun h => h.1)
       have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)

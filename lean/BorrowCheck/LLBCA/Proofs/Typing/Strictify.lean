@@ -579,13 +579,13 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | virtualMutLoan α₀ α c f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.1 hl.2.2.1 hi rfl
-          have hf : Forgettable₀ D Δ (.ext Γ) ∅ true c.strictView :=
+          have hf : Forgettable₀ D Δ (.ext Γ) Α true c.strictView :=
             hw.2.2.2.2.1.strictView.of_hiddenOf_eq (Value.strictView_hiddenOf _)
           have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f :=
             hw.2.2.1.strictView
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
             fun Λ => .virtualMutLoan rfl rfl (BC.LftLe.refl rfl) ⟨[], by simp⟩ (hs Λ)
-              hw.2.2.2.1 (HasType.kill_ctx (Γ₀ := Γ.toLftCtx) ht) hf.of_empty_alpha⟩
+              hw.2.2.2.1 (HasType.kill_ctx (Γ₀ := Γ.toLftCtx) ht) hf⟩
       | fakeMutLoan α c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl.2 hi rfl
           exact ⟨hc, fun Λ => .fakeMutLoan rfl rfl (BC.LftLe.refl rfl) (hs Λ)⟩
@@ -614,7 +614,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
           have hhidden : res = false → BC.LftDead Γ α ∧
               HasType D Δ Γ ∅ c.strictView p ∧
-                Forgettable₀ D Δ (.ext Γ) ∅ true c.strictView := by
+                Forgettable₀ D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some α₀) Α) true
+                  c.strictView := by
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, ht.strictView,

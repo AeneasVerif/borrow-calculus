@@ -106,7 +106,8 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih Α' hΑ
     exact .resLoan hs ht ha hb hp (ih _ (BC.LftSet.filterLe_mono hΑ)) hpre
-      (hseq.mono_alpha hΑ) hd hf hty hvis
+      (hseq.mono_alpha hΑ) hd (fun hr => (hf hr).mono_alpha (BC.LftSet.filterLe_mono hΑ)) hty
+      hvis
   case resBorrow =>
     intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hs ht ha hb hpre hseq hf hd
       Α' hΑ
@@ -176,7 +177,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     exact .virtualMutLoan hsource htarget hle hprefix
       (ih Α' hΑ) (hseq.mono_alpha hΑ)
       (hbase.mono_alpha hΑ)
-      hforget
+      (hforget.mono_alpha hΑ)
   case fakeMutLoan =>
     intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih Α' hΑ
@@ -246,7 +247,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro Α Λ source target inner inner' α τ_f τs
       hsource htarget hlive hinner hforget hbase hseq ih Α' hΑ
     exact .virtualMutLoanRight hsource htarget hlive (ih Α' hΑ)
-      hforget
+      (hforget.mono_alpha hΑ)
       (hbase.mono_alpha hΑ)
       (hseq.mono_alpha hΑ)
   case fakeMutLoanRight =>

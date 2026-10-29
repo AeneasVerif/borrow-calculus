@@ -283,27 +283,29 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
             simp only [Value.virtualMutLoan.sizeOf_spec] at hs
             omega
           refine .virtualMutLoan rfl (chainForget_ext hf) ?_
+          have hinY : inner.hiddenOf ≤ Y :=
+            budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY
+          have hinS : ∀ a ∈ inner.hiddenOf, a ∈ S := fun a ha => hS a (Multiset.mem_of_le hinY ha)
           cases inside with
           | true =>
               by_cases hμ : BC.LftDead (Γ : BC.LftCtx) μ
               · case pos =>
-                  exact ((Forgettable.none_mu_dead hμ hwf.2.2.2.2.1).of_empty_alpha).mono_budget
-                    (budget_of_hiddenOf_le
-                      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
+                  exact ((Forgettable.none_mu_dead hμ hwf.2.2.2.2.1).change_alpha_core hret
+                    (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hinS hinS).mono_budget hinY
               · case neg =>
                   -- TODO(exadt-w3): `μ^?` live: `inner` forgettable at `μ^?` inside a borrow from
-                  -- its stored forgettability `Forgettable₀ (ext Γ) ∅ true inner`
-                  -- (`hwf.2.2.2.2.1`; the index moves by `Forgettable.of_empty_alpha`): changing
+                  -- its stored forgettability `Forgettable₀ (ext Γ) Αw true inner`
+                  -- (`hwf.2.2.2.2.1`; the index moves by `change_alpha_core hret`): changing
                   -- `none` into a live `μ^?` strengthens the contexts `Γ ∪ {μ^? ≤ η⃗}` of
                   -- Forgettable-Adt (one-way transport, generalized `MonoLe`). The previous route
                   -- through the BC image (`Forgettable.toBC`) was FALSE.
                   sorry
           | false =>
               -- TODO(exadt-w3): `inner` forgettable at `inside = false` from its stored
-              -- forgettability `Forgettable₀ (ext Γ) ∅ true inner` (`hwf.2.2.2.2.1`): needs the
+              -- forgettability `Forgettable₀ (ext Γ) Αw true inner` (`hwf.2.2.2.2.1`): needs the
               -- `inside = false` loan conditions of `inner` (from `hf`: `α`, hence `α₀`, dead,
-              -- and the typing `hwf.2.2.1` in `kill(Γ, α₀) = Γ`) and the `∅ → μ^?` change of the
-              -- `inside = true` case. (The N3 route through the typing alone is FALSE, session
+              -- and the typing `hwf.2.2.1` in `kill(Γ, α₀) = Γ`) and the `none → μ^?` change of
+              -- the `inside = true` case. (The N3 route through the typing alone is FALSE, session
               -- 2026-10-27d.)
               sorry
       | fakeMutLoan α inner =>
@@ -393,7 +395,10 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY
               exact .resLoan rfl hYc (by simp [BC.ExtLftCtx.ext]) hchain
                 (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
-                ((Forgettable.none_mu_dead hdead hfc.of_empty_alpha).mono_budget hYc)
+                ((Forgettable.none_mu_dead hdead (hfc.change_alpha_core (hret.filterLe (some α₀))
+                  (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+                  (fun a ha => hS a (Multiset.mem_of_le hYc ha))
+                  (fun a ha => hS a (Multiset.mem_of_le hYc ha)))).mono_budget hYc)
                 (chainForget_ext hfuture)
           | true =>
               simp only [Value.toBC] at hf

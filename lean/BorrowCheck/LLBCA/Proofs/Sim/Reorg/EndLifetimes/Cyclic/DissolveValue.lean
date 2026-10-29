@@ -1661,14 +1661,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
                 hocc.toUnique ∅
             have hsideR : Value.DissolveSide Γ ℓ₀ (Value.dissolveAt ℓ₀ v_f c).hiddenOf.toFinset
-                (BC.LftSet.filterLe Γ (some a₀) Α) ∅ c := by
-              -- TODO(exadt-w3): the reserved loan (`res = false`) stores its content's
-              -- forgettability at `∅` while the content is well formed at `filter(Γ, α₀, Α)`
-              -- (the D-RLF mismatch): needs `AlphaRetargetHidden Γ hidden(dissolveAt ℓ₀ v_f c)
-              -- filter(Γ, α₀, Α) ∅` (every lifetime of the filter dead) or `ℓ₀` absent from `c`;
-              -- neither follows from the invariant (D-α). Option (iii) of D-RLF: the clause also
-              -- stores the typing of `c` at `∅` (`ht`), from which N3 recovers the forgettability.
-              sorry
+                (BC.LftSet.filterLe Γ (some a₀) Α) (BC.LftSet.filterLe Γ (some a₀) Α) c := .tied
             exact ⟨hd, HasType.ofSubtypeBack_at hc0
               (Value.HiddenGrows.dissolveAt ℓ₀ v_f _).le ht,
               ihf (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc hsideR rfl
@@ -1709,14 +1702,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have hi := ihwT (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl hdc
             hval.2.2.2.1
           have hsideC : Value.DissolveSide Γ ℓ₀
-              (Value.dissolveAt ℓ₀ v_f current).hiddenOf.toFinset Α_c ∅ current := by
-            -- TODO(exadt-w3): the cyclic reserved loan stores its content's forgettability at
-            -- `∅` while the content is well formed at `Α_c` (the D-RLF mismatch): needs
-            -- `AlphaRetargetHidden Γ hidden(dissolveAt ℓ₀ v_f current) Α_c ∅` (every lifetime of
-            -- `Α_c` dead) or `ℓ₀` absent from `current`; neither follows from the invariant
-            -- (D-α: the restored value's witnesses in `Α_c` are lost at `∅`). Option (iii) of
-            -- D-RLF: recover the forgettability at `∅` from a typing at `∅` through N3.
-            sorry
+              (Value.dissolveAt ℓ₀ v_f current).hiddenOf.toFinset Α_c Α_c current := .tied
           have hforget := ihfGen (sizeOf current) (by simp at hsize; omega)
             (fun _ => rfl) hwf.2.2.2.1 hocc hsideC rfl
             (LftMultiset.ShiftLe.root _ _) hdc hwf.2.2.2.2.1 hval.2.2.2.1
@@ -1893,15 +1879,9 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               (hinner.2.mono (LftCtx.kill_toLftCtx Γ _ ▸ BC.Ctx.Le.kill_self Γ _))
               (Value.HiddenGrows.dissolveAt ℓ₀ v_f _).le hwf.2.2.1
           have hsideV : Value.DissolveSide Γ ℓ₀
-              (Value.dissolveAt ℓ₀ v_f inner).hiddenOf.toFinset Α ∅ inner := by
-            -- TODO(exadt-w3): the virtual mutable loan stores its content's forgettability at
-            -- `∅` while the content is well formed at `Α` (the D-RLF mismatch): needs
-            -- `AlphaRetargetHidden Γ hidden(dissolveAt ℓ₀ v_f inner) Α ∅` (every lifetime of `Α`
-            -- dead) or `ℓ₀` absent from `inner`; neither follows from the invariant (D-α: the
-            -- restored value's witnesses in `Α` are lost at `∅`).
-            sorry
+              (Value.dissolveAt ℓ₀ v_f inner).hiddenOf.toFinset Α Α inner := .tied
           have hforget :
-              Forgettable₀ D Δ (.ext Γ) ∅ true (Value.dissolveAt ℓ₀ v_f inner) :=
+              Forgettable₀ D Δ (.ext Γ) Α true (Value.dissolveAt ℓ₀ v_f inner) :=
             ihf (sizeOf inner) (by simp at hsize ⊢; omega)
               hinnerWf
               (fun hread => hunique (.virtualMutLoan rfl rfl hread))

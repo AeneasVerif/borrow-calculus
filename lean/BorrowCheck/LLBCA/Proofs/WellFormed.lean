@@ -2718,7 +2718,10 @@ theorem Value.WellFormed.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
             exact ⟨ha, hb, hab,
               ih hc hS (hΑ.filterLe _) (by simp at hsize; omega),
               hcp, hpf, hs.retarget_alpha hΑw,
-              hh, hvis, hp, hf, hts⟩
+              fun hr => ⟨(hh hr).1, (hh hr).2.1,
+                (hh hr).2.2.change_alpha_core (hΑ.filterLe _)
+                  (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hS hS⟩,
+              hvis, hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
             exact ⟨ha, hb, hab, hres,
@@ -2758,7 +2761,9 @@ theorem Value.WellFormed.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
               hwf.2.2.1.retarget_alpha_hidden hS
                 (hΑ.ctxLe (BC.Ctx.Le.kill_self Γ (some α₀))),
               hwf.2.2.2.1.retarget_alpha hΑw,
-              hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
+              hwf.2.2.2.2.1.change_alpha_core hΑ
+                (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hS hS,
+              hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | fakeMutLoan α w =>
             simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained] at hS
             change w.WellFormed D Δ Γ Α allowDead at hwf
@@ -3733,7 +3738,12 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               (ih hDeadBack hc (by simp at hsize; omega)).change_alpha_core
                 (AlphaRetargetHidden.filterLe_ctxLe hΓΓ'), hcp, hpf, hs.mono_ext hD hΓΓ' hf,
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, ((hh hv).2.1.mono hΓΓ' hΓ'Γ),
-                (hh hv).2.2.mono hΓΓ' hΓ'Γ⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf,
+                ((hh hv).2.2.mono hΓΓ' hΓ'Γ).change_alpha_core
+                  (AlphaRetargetHidden.filterLe_ctxLe hΓΓ')
+                  (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+                  (fun _ ha => Multiset.mem_toFinset.mpr ha)
+                  (fun _ ha => Multiset.mem_toFinset.mpr ha)⟩,
+              fun hv => hΓΓ'.lftDead (hvis hv), hp, hf,
               hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf

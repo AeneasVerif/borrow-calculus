@@ -1050,7 +1050,8 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         obtain ⟨hle, hvis, hseq, hwfc, hforget, hbf, hbs⟩ := hwf
         exact ⟨hle, hvis, hseq,
           (ih hcs hwfc hu (hh.child (e := .loan) rfl rfl (fun _ => rfl))).mono_alpha hsub,
-          hforget.of_eraseCyclicSets_root hu (Value.CmbSetsGrow.child (e := .loan) hh.2.1 rfl rfl), hbf, hbs⟩
+          (hforget.of_eraseCyclicSets_root hu
+            (Value.CmbSetsGrow.child (e := .loan) hh.2.1 rfl rfl)).mono_alpha hsub, hbf, hbs⟩
     | box c =>
         simp only [Value.eraseCyclicSets] at he
         obtain ⟨u, rfl, hu⟩ := Value.eq_box_of_eraseCyclicSets he

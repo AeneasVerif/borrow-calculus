@@ -974,9 +974,8 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} :
       exact .virtualMutLoan rfl rfl (.refl rfl) (List.prefix_rfl)
         (Subtype.dropDeadHidden w h.1) h.2.2.2.1
         (HasType.kill_ctx (Γ₀ := Γ.toLftCtx) (α := some a₀) (HasType.dropDeadHidden h.2.2.1))
-        (Forgettable.of_empty_alpha
-          ((Forgettable.dropDeadHidden w h.2.2.2.2.1).of_hiddenOf_eq
-            (Value.hiddenOf_dropDeadHidden w)))
+        ((Forgettable.dropDeadHidden w h.2.2.2.2.1).of_hiddenOf_eq
+          (Value.hiddenOf_dropDeadHidden w))
   | .tuple vs, Α, Λ, h => by
       refine .tuple (vs' := Values.dropDeadHidden vs) rfl rfl
         (by simp) (fun i hi => ?_)

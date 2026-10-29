@@ -1970,7 +1970,7 @@ theorem Env.WellFormed.crlCurrentForgettable
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c)) :
-    Forgettable₀ D Δ (.ext Γ) ∅ true v_c := by
+    Forgettable₀ D Δ (.ext Γ) Α_c true v_c := by
   obtain ⟨Α, hw⟩ := hwf.readValue hread
   exact hw.2.2.2.2.1
 
