@@ -448,7 +448,14 @@ theorem callee_directReorg
       -- `callee_reorg_subtype` for Reorg-Subtype): the extended environment subtyping in
       -- `⟨Ξ ∪ C, Α ∪ Β, ∅⟩` instantiated by `σ` into `liftContext Γ (Ξ ∪ C) σ`, with `σ(Α)`,
       -- `σ(Β)` fresh for the caller (off-signature lifetimes, `SubstFresh`), and the result
-      -- context `liftContext Γ Γ'' σ`.
+      -- context `liftContext Γ Γ'' σ`. Missing: extended subtyping/forgettability under the
+      -- callee instantiation, i.e. (a) a non-injective lifetime morphism `σ.applyLft`
+      -- (signature lifetimes, frozen in `Ξ`, collapse onto caller lifetimes; only permutations
+      -- are covered, `ExtSubtype.substLifetimes`) — the extended counterpart of
+      -- `Subtype.substDeclCS` (BC/Proofs/Substitution.lean), including `kill` and the
+      -- exists/consumed sets; (b) the lift `σ(Ξ) ⊆ liftContext Γ Ξ σ` (`ExtSubtype.mono_gen_rp`);
+      -- (c) the type-variable substitution in the lifted context (`ExtSubtype.refl`/ExtForgettable
+      -- at `σ(a)`, from the caller's forgettability).
       sorry
 /-- Compatibility name for prepared direct checking transport. -/
 alias callee_directReorg_checking := callee_directReorg

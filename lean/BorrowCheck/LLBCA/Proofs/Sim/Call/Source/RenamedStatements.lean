@@ -234,9 +234,18 @@ theorem DirectReorg.layoutEquivalent
         .refl Ω'⟩
   | subtypeExists =>
       -- TODO(exadt-w3): BC Reorg-Subtype-Exists along a layout equivalence of the source
-      -- environment (as Reorg-Subtype with `subtype_leftV`): the extended environment
-      -- subtyping counterpart of `LayoutEquivalent.subtype_leftV`, and the freshness of `Β`
-      -- for `Ω_a` (layout-equivalent environments need not have the same lifetimes).
+      -- environment (as Reorg-Subtype with `subtype_leftV`, taking `Ω'` itself as the result).
+      -- Missing, and not suppliable by the callers (the split contexts are existential inside
+      -- `ExtEnvSubtype`, the step is BC's): (a) the extended counterpart of
+      -- `LayoutEquivalent.subtype_leftV` for a layout-equivalent left endpoint. The `ExpandRel`
+      -- induction (`ExtRenameSymbols`, identity renaming) needs the left endpoint free of
+      -- forbidden lifetimes in its split context, which fails in general: ExtSubtype-Bot and
+      -- -Shared-Bot accept any left endpoint, e.g. a binding mentioning a lifetime hidden by
+      -- another binding, retargeted to `⊥`; a dedicated induction is needed. (b) `Β` fresh for
+      -- `Ω_a`: layout-equivalent environments agree on non-layout lifetimes, but `Ω_a`'s layout
+      -- annotations may mention `β ∈ Β`; then the step cannot be replayed with the same `Β`,
+      -- and the result context `Γ'` (which contains `Β`) would have to change: the statement
+      -- needs a renamed `Β` and a lifetime renaming of the result.
       sorry
   | equiv hle hge hΩ =>
       subst Ω'
