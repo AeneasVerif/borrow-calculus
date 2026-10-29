@@ -640,16 +640,51 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               exact .resBorrow rfl (fun _ => chainForget_ext hf') (fun h => by cases h)
       | activatedResBorrow α τ_p β τ_f v_b =>
           simp only [Value.toBC] at hf
-          -- TODO(exadt-w3): N3 at the ARB payload: `fv(ext Γ, μ^?, Α, Y, inside, v_b)` from the
-          -- typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw` (`hwf.2.2`, retargeted into `Α` by
-          -- `hret`, witnesses outside `S ⊇ Y`) prefixed to a `chain_forget` of `&β mut τ_f τ_p`
-          -- obtained from the BC forgettability `hf` of the image `resBorrow α τ_p β τ_f`
-          -- (`chainForget.mutBorrow_of_resBorrow_deadNorm` needs `α` dead, which the ARB clause of
-          -- `Value.WellFormed` does not record; otherwise the chain keeps the reserved borrow
-          -- and the mutable-borrow head decomposition must handle ExtSubtype-ReservedBorrow).
-          -- Needs the backward transport of `chain_forget` and its mutable-borrow / tuple /
-          -- constructor head decompositions (ChainForgetBorrow, D-TUP).
-          exact .activatedResBorrow rfl (chainForget_ext hf) sorry
+          refine .activatedResBorrow rfl (chainForget_ext hf) ?_
+          have hbY : v_b.hiddenOf ≤ Y :=
+            budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY
+          have hbS : ∀ a ∈ v_b.hiddenOf, a ∈ S := fun a ha => hS a (Multiset.mem_of_le hbY ha)
+          have hbV : v_b.hiddenOf ≤ (Value.activatedResBorrow α τ_p β τ_f v_b).hiddenOf := by
+            simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+          -- the payload from its stored typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw`
+          -- (`HasTypeY.forgetA`) and the `chain_forget` of `&β mut τ_f τ_p`: the image's (binding
+          -- nothing), prefixed by ExtSubtype-ReservedBorrow-Right (as in the ARB case of
+          -- `chainTransportW`), when the context is `Γ` itself
+          by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧ TransportSide Γ v_b
+          · case pos =>
+              obtain ⟨rfl, hb, hside⟩ := hok
+              have nf := BC.ExtLftCtx.notForbidden_ext (Γ : BC.LftCtx)
+              have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular
+                  (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f) :=
+                Chain.of_ext (.resBorrowRight rfl rfl ⟨nf _, nf _⟩)
+              have hc := chainForget.prepend hpre (chainForget_ext (Y := 0) hf)
+              rw [zero_add] at hc
+              have hbH : ∀ a ∈ v_b.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hbV hHH
+              have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) v_b.hiddenOf.toFinset Αw Α :=
+                fun γ hγ => by
+                  rcases hret γ hγ with hd | hm | ⟨δ, hδ, hout, hle⟩
+                  case inl => exact Or.inl hd
+                  case inr.inl => exact Or.inr (Or.inl hm)
+                  case inr.inr =>
+                    exact Or.inr (Or.inr ⟨δ, hδ, fun a ha has =>
+                      hout a ha (hbS a (Multiset.mem_toFinset.mp has)), hle⟩)
+              have hfb := HasTypeY.forgetA hD hwf.2.2 rfl rfl
+                (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+                v_b.hiddenOf.toFinset 0 inside allowDead hwf.2.1 hret' hret'
+                (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
+                (fun a ha => Multiset.mem_toFinset.mpr ha) hb hbH hside
+                (hdist.read (.activatedResBorrow rfl rfl (.base rfl rfl))) le_rfl
+                (fun a ha => hbH a (Multiset.mem_toFinset.mp ha)) hc
+              rw [add_zero] at hfb
+              exact hfb.mono_budget hbY
+          · case neg =>
+              -- TODO(exadt-w4): N3 at the ARB payload, closed above when (i) `Γ₀ = Γ`, (ii)
+              -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ v_b`. Missing otherwise, as
+              -- for the virtual-mutable-loan content at `inside = false`: (i) below an ADT field
+              -- the BC forgettability is only in `Γ₀`, the stored typing only in `Γ`
+              -- (`HasTypeY.forgetA` over a weakening of the LLBCα context, or the typing moved
+              -- under an unrecorded cone condition); (ii), (iii) are not recorded by `_aux`.
+              sorry
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
           simp only [Value.toBC] at hf
           exact .cyclicResBorrow rfl (chainForget_ext hf)
@@ -733,17 +768,49 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (budget_of_hiddenOf_le hle hY)
                 (hdist.read (.resLoan rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
                 hconec hc.change_alpha_inside
-      | activatedResLoan α τ_p τ_c β τ_f v_l =>
+      | activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
           simp only [Value.toBC] at hf
           obtain ⟨-, hloan⟩ := xf_resLoan_inv hf
           refine .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) (chainForget_ext hloan) ?_
-          -- TODO(exadt-w3): N3 at the ARL payload: `fv(ext Γ, μ^?, Α, Y, inside, v_l)` from the
-          -- typing `has_type(v_l, mutLoan β τ_f)` at `Αw` (`hwf.2.2.2`, retargeted into `Α` by
-          -- `hret`, witnesses outside `S ⊇ Y`) prefixed to the BC forgettability `hloan` of
-          -- `mutLoan β τ_f` (an empty `chain_forget`). Needs the backward transport of
-          -- `chain_forget` and its mutable-borrow / tuple / constructor head decompositions
-          -- (ChainForgetBorrow, D-TUP).
-          sorry
+          have hlV : v_l.hiddenOf ≤ (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).hiddenOf := by
+            simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
+            exact Multiset.le_add_right _ _
+          have hlY : v_l.hiddenOf ≤ Y := budget_of_hiddenOf_le hlV hY
+          have hlS : ∀ a ∈ v_l.hiddenOf, a ∈ S := fun a ha => hS a (Multiset.mem_of_le hlY ha)
+          -- the payload from its stored typing `has_type(v_l, mutLoan β τ_f)` at `Αw`
+          -- (`HasTypeY.forgetA`) and the empty `chain_forget` of the BC forgettability `hloan` of
+          -- `mutLoan β τ_f`, when the context is `Γ` itself
+          by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧ TransportSide Γ v_l
+          · case pos =>
+              obtain ⟨rfl, hb, hside⟩ := hok
+              have hc : chainForget D Δ (.ext Γ) μ Α 0 inside (.mutLoan β τ_f) :=
+                chainForget_ext hloan
+              have hlH : ∀ a ∈ v_l.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hlV hHH
+              have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) v_l.hiddenOf.toFinset Αw Α :=
+                fun γ hγ => by
+                  rcases hret γ hγ with hd | hm | ⟨δ, hδ, hout, hle⟩
+                  case inl => exact Or.inl hd
+                  case inr.inl => exact Or.inr (Or.inl hm)
+                  case inr.inr =>
+                    exact Or.inr (Or.inr ⟨δ, hδ, fun a ha has =>
+                      hout a ha (hlS a (Multiset.mem_toFinset.mp has)), hle⟩)
+              have hfl := HasTypeY.forgetA hD hwf.2.2.2 rfl rfl
+                (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+                v_l.hiddenOf.toFinset 0 inside allowDead hwf.2.2.1 hret' hret'
+                (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
+                (fun a ha => Multiset.mem_toFinset.mpr ha) hb hlH hside
+                (hdist.read (.activatedResLoan rfl rfl (.base rfl rfl))) le_rfl
+                (fun a ha => hlH a (Multiset.mem_toFinset.mp ha)) hc
+              rw [add_zero] at hfl
+              exact hfl.mono_budget hlY
+          · case neg =>
+              -- TODO(exadt-w4): N3 at the ARL payload, closed above when (i) `Γ₀ = Γ`, (ii)
+              -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ v_l`. Missing otherwise, as
+              -- for the virtual-mutable-loan content at `inside = false`: (i) below an ADT field
+              -- the BC forgettability is only in `Γ₀`, the stored typing only in `Γ`
+              -- (`HasTypeY.forgetA` over a weakening of the LLBCα context, or the typing moved
+              -- under an unrecorded cone condition); (ii), (iii) are not recorded by `_aux`.
+              sorry
       | ghost v_l ηs =>
           simp only [Value.toBC] at hf
           have hle : v_l.hiddenOf ≤ (Value.ghost v_l ηs).hiddenOf := by
