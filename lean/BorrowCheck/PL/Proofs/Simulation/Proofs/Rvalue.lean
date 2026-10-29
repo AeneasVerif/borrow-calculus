@@ -60,7 +60,7 @@ theorem shrPlace_sim {S : State} {Ω : LLBC.Env} {σ : IdSubst}
   exact ⟨v_p, π_p, hpl, hloc', hpl.read hx, (hrel' 1).localOK.1,
     PlaceEval.reach hpe hreach hrd, LLBC.PlaceEval.read_at_output hpe hrd⟩
 
-theorem EvalRv.simV (hD : D.WellFormed)
+theorem EvalRv.simV
     {S : State} {tmp : String} {Ω Ω₁ : LLBC.Env} {rv : BC.Rvalue} {v : LLBC.Value}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
@@ -71,7 +71,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
   cases hrv with
   | op hrv hop =>
       subst hrv
-      obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       exact ⟨v_l, S, φ, .operand rfl hev rfl, rfl, hφ, hvi⟩
   | @mutBorrow _ _ p _ v_c π ℓ τ hrv hplace hfresh hc hw hv =>
       subst hrv hv
@@ -155,7 +155,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
       exact ⟨_, S, φ, .shrBorrow rfl (hpl.append hpe') hτp rfl rfl rfl, rfl, hφ, hvi⟩
   | boolNot hrv hop hv =>
       subst hrv hv
-      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       have hvl := hvi.rootLit
       subst hvl
       obtain ⟨φ', hφ', hvi'⟩ := (VInv.init (tmp := tmp) hvi.popLit).pushLit (.bool _)
@@ -164,11 +164,11 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -178,11 +178,11 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -192,11 +192,11 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -204,7 +204,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
       exact ⟨_, S, φ', .binOpBoolCmp rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
   | intNot hrv hop hv =>
       subst hrv hv
-      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       have hvl := hvi.rootLit
       subst hvl
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -212,7 +212,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
       exact ⟨_, S, φ', .intNot rfl hev rfl rfl, rfl, hφ', hvi'⟩
   | intNeg hrv hop hsigned hv =>
       subst hrv hv
-      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       have hvl := hvi.rootLit
       subst hvl
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -222,11 +222,11 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -236,11 +236,11 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -250,11 +250,11 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -262,7 +262,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
       exact ⟨_, S, φ', .binOpShift rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
   | intCast hrv hop hv =>
       subst hrv hv
-      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       have hvl := hvi.rootLit
       subst hvl
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -270,7 +270,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
       exact ⟨_, S, φ', .intCast rfl hev rfl rfl, rfl, hφ', hvi'⟩
   | boolCast hrv hop hv =>
       subst hrv hv
-      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       have hvl := hvi.rootLit
       subst hvl
       obtain ⟨φ', hφ', hvi'⟩ :=
@@ -278,7 +278,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
       exact ⟨_, S, φ', .boolCast rfl hev rfl rfl, rfl, hφ', hvi'⟩
   | new hrv hop hfresh hv =>
       subst hrv hv
-      obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init hinv) hx
       obtain ⟨σ, hn⟩ := hvi.nInv
       obtain ⟨τ_op, _, hτ, _, _⟩ := NInv.rootLay hn
       obtain ⟨φ', hφ', hvi'⟩ := VInv.boxWrap hvi hfresh hτ
@@ -291,7 +291,7 @@ theorem EvalRv.simV (hD : D.WellFormed)
 
 /-- An aborting LLBC rvalue evaluation is simulated by an aborting PL one: the
     operands evaluate to the same literals. -/
-theorem EvalRvAbort.simV (hD : D.WellFormed)
+theorem EvalRvAbort.simV
     {S : State} {tmp : String} {Ω : LLBC.Env} {rv : BC.Rvalue}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
@@ -302,11 +302,11 @@ theorem EvalRvAbort.simV (hD : D.WellFormed)
       subst hrv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
-      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hop₀ (m := 0) (VInv.init hinv) hx₀
       have hvl₀ := hvi₀.rootLit
       subst hvl₀
       obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
-        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+        EvalOp.simV hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
       exact .binOpAbort rfl hev₀ hev₁ hab

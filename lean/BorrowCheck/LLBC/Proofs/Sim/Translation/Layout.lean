@@ -10,13 +10,13 @@ namespace BorrowCheck.LLBCA
 
 /-- Declaration field instantiation commutes with the ordinary operand substitution. -/
 theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
-    {T_d : BC.TypeDecl} {n : Nat} {αs : List Lifetime} {τs : List BC.Value}
+    {T_d : BC.TypeDecl} {n : Nat} {τs : List BC.Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length ≤ τs.length) :
-    (T_d.fieldTypes n (αs.map some) τs).map (BC.Value.subst σ) =
-      T_d.fieldTypes n ((αs.map σ.lft).map some) (τs.map (BC.Value.subst σ)) := by
-  rw [Call.fieldTypes_subst hD hd hlen, List.map_map, List.map_map]
-  rfl
+    (T_d.fieldTypes n T_d.emptyLftArgs τs).map (BC.Value.subst σ) =
+      T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst σ)) := by
+  rw [Call.fieldTypes_subst hD hd hlen]
+  simp [BC.TypeDecl.emptyLftArgs]
 
 private theorem rename_id_opt (α : Option BC.LftVar) : α.map (BC.LftVar.rename id) = α := by
   cases α with

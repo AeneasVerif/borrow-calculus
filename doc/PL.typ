@@ -262,16 +262,15 @@ duplicate the value as is, even if the value contains $bot$.
     $ #nrule(name: [Op-Cons],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#ov($alpha_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
-        quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $m = #ov($o p_k$).#kw("length") = #ov($v_k$).#kw("length")
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $forall k < m. thin #evalop($S$, $o p_k$, $v_k$)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k < m. thin #compat($#layout($v_k$)$,
         $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
-      $#evalop($S$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
+      $#evalop($S$, $#ocons($Tau$, $n$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
         $#pvadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$)$) $),
   ),
   caption: [Operand evaluation rules],

@@ -218,7 +218,7 @@ private theorem operandWithSymbols_id (op : BC.Operand) :
     intro ops ih
     simp only [operandWithSymbols, ih]
   case cons =>
-    intro T c αs τs ops ih
+    intro T c τs ops ih
     simp only [operandWithSymbols, ih]
   case nil => rfl
   case cons =>

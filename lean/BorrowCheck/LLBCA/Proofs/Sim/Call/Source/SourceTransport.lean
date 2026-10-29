@@ -115,7 +115,7 @@ private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅
   case copy => intro p; simp only [operandSymbols]
   case lit => intro lv; simp only [operandSymbols]
   case tuple => intro ops ih; simpa only [operandSymbols] using ih
-  case cons => intro T n αs τs ops ih; simpa only [operandSymbols] using ih
+  case cons => intro T n τs ops ih; simpa only [operandSymbols] using ih
   case nil => rfl
   case cons =>
     intro op ops ih ihs

@@ -26,8 +26,8 @@ inductive Statement where
   | abort : Statement
   /-- `free p`: free a box. -/
   | free : Place → Statement
-  /-- `p := f⟨α⃗, τ⃗⟩(op⃗)`: a call to the function `f`. As for `Operand.cons`, the
-      lifetime arguments are *concrete*: a call never passes an empty lifetime. -/
+  /-- `p := f⟨α⃗, τ⃗⟩(op⃗)`: a call to the function `f`. The lifetime arguments
+      are *concrete*: a call never passes an empty lifetime. -/
   | call : Place → String → List Lifetime → List Value → List Operand → Statement
   /-- `p := op⟨α⃗⟩(op⃗)`: a call through the function pointer given by `op`,
       instantiating the lifetimes bound by its type with `α⃗`. -/

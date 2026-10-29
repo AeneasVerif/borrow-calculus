@@ -140,7 +140,7 @@ theorem observe_operand (δ σ ρ : BC.Subst) (op : BC.Operand)
       apply List.map_congr_left
       intro op hop
       exact observe_operand δ σ ρ op (support_of_mem ht hop)
-  | cons T tag αs ts ops =>
+  | cons T tag ts ops =>
       simp only [BC.Operand.typeVars, Finset.mem_union, or_imp] at ht
       simp only [BC.Operand.subst, eraseOp, List.map_map, Function.comp_def]
       congr 1

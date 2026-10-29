@@ -140,7 +140,7 @@ syntax (name := opCopy) &"copy" bc_place : bc_op
 syntax (name := opLit) bc_lit : bc_op
 syntax (name := opTuple) "(" bc_op,* ")" : bc_op
 syntax (name := opTuple1) "(" bc_op "," ")" : bc_op
-/-- A name path `T::<'a, τ>::C(op⃗)`, `S::<'a, τ>(op⃗)`, `f::<'a, τ>(op⃗)`, …: a
+/-- A name path `T::<τ>::C(op⃗)`, `S::<τ>(op⃗)`, `f::<'a, τ>(op⃗)`, …: a
     constructor application, a call or a function pointer, depending on what
     the head names (`Elab.lean`). -/
 syntax (name := opNamePath) ident (bcTurbofish)? (atomic("::" ident))? ("(" bc_op,* ")")? : bc_op

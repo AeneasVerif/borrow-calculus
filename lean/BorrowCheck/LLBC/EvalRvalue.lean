@@ -95,15 +95,14 @@ inductive EvalOp (D : BC.DeclCtx) : Env → BC.Operand → Value → Env → Pro
       EvalOp D Ω op v Ω'
   | cons : ∀ {Ω Ω' : Env} {op : BC.Operand} {v : Value}
       {T : String} {n : Nat} {T_d : BC.TypeDecl}
-      {αs : List BC.Lifetime} {τs τ_f : List BC.Value}
+      {τs τ_f : List BC.Value}
       {ops : List BC.Operand} {vs : List Value},
-      op = .cons T n αs τs ops →
+      op = .cons T n τs ops →
       D.HasTypeDecl T T_d →
       n < T_d.constructors.length →
-      T_d.lifetimes.length = αs.length →
       T_d.typeVars.length = τs.length →
       EvalOps D Ω ops vs Ω' →
-      T_d.fieldTypes n (αs.map Option.some) τs = τ_f →
+      T_d.fieldTypes n T_d.emptyLftArgs τs = τ_f →
       (hlen : vs.length = τ_f.length) →
       (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
       v = .adt T n τs vs →

@@ -14,8 +14,8 @@ def operandWithSymbols (ν : SymbolId → SymbolId) : BC.Operand → BC.Operand
   | .copy p => .copy p
   | .lit lv => .lit lv
   | .tuple ops => .tuple (ops.map (operandWithSymbols ν))
-  | .cons T n αs τs ops =>
-      .cons T n αs τs (ops.map (operandWithSymbols ν))
+  | .cons T n τs ops =>
+      .cons T n τs (ops.map (operandWithSymbols ν))
 
 def rvalueWithSymbols (ν : SymbolId → SymbolId) : BC.Rvalue → BC.Rvalue
   | .op op => .op (operandWithSymbols ν op)
@@ -69,7 +69,7 @@ end
 def operandSymbols : BC.Operand → Finset SymbolId
   | .move _ | .copy _ | .lit _ => ∅
   | .tuple ops => ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
-  | .cons _ _ _ _ ops => ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
+  | .cons _ _ _ ops => ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
 
 def rvalueSymbols : BC.Rvalue → Finset SymbolId
   | .op op | .unOp _ op | .new op | .cast op _ => operandSymbols op
@@ -195,9 +195,8 @@ def instantiateOperandWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
   | .copy p => .copy p
   | .lit lv => .lit lv
   | .tuple ops => .tuple (ops.map (instantiateOperandWithSymbols ν σ))
-  | .cons T n αs τs ops =>
-      .cons T n (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
-        (ops.map (instantiateOperandWithSymbols ν σ))
+  | .cons T n τs ops =>
+      .cons T n (τs.map (BC.Value.subst σ)) (ops.map (instantiateOperandWithSymbols ν σ))
 
 def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
     BC.Rvalue → BC.Rvalue

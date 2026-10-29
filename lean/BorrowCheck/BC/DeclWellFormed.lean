@@ -65,7 +65,7 @@ def Value.tyvars : Value → Finset String
 def Operand.typeVars : Operand → Finset String
   | .move _ | .copy _ | .lit _ => ∅
   | .tuple ops => ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-  | .cons _ _ _ τs ops =>
+  | .cons _ _ τs ops =>
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
         ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
 

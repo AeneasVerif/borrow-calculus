@@ -637,10 +637,10 @@ theorem evalOp_renameSymbols_layout
           simpa only [List.getElem_ofFn, List.getElem_map] using
             (hPs ⟨i, by simpa only [List.length_ofFn] using hi⟩).2
       · simpa only [hlast] using (hRs ⟨ops.length, by omega⟩).2
-  | cons hop hτ hd hn hα hty hαlive hargsWF
+  | cons hop hτ hd hn hty hargsWF
       henv hzero hlast htypes hs hf hlenf hcompat ih =>
       subst hop; subst hτ
-      rename_i Ω Ω' T n αs τargs ops vs τf Ωs T_d
+      rename_i Ω Ω' T n τargs ops vs τf Ωs T_d
       have hstates := env_chain_wellFormed henv (hzero ▸ hw)
         (fun k hk hwk => (evalOp_wellFormed hD (hs k hk) hwk).2)
       have hvals : ∀ k (hk : k < vs.length), vs[k].WellFormedV D Δ := by
@@ -668,7 +668,7 @@ theorem evalOp_renameSymbols_layout
       refine ⟨.cons T n τargs (List.ofFn ts), Es ⟨ops.length, by omega⟩, ?_, ?_, ?_⟩
       · simp only [operandWithSymbols]
         refine .cons (Ωs := List.ofFn Es) (τf := τf)
-          rfl rfl hd hn hα hty hαlive hargsWF ?_ ?_ ?_ ?_ ?_ hf ?_ ?_
+          rfl rfl hd hn hty hargsWF ?_ ?_ ?_ ?_ ?_ hf ?_ ?_
         · simp only [List.length_ofFn, List.length_map]
         · simpa using hEs
         · simp only [List.getElem_ofFn, List.length_map]
@@ -765,7 +765,7 @@ theorem operandWithSymbols_eq_self (ρ : SymbolId → SymbolId) (op : BC.Operand
     intro ops ih
     simp only [operandWithSymbols, ih]
   case cons =>
-    intro T n αs τs ops ih
+    intro T n τs ops ih
     simp only [operandWithSymbols, ih]
   case nil => rfl
   case cons =>
@@ -783,9 +783,6 @@ theorem rvalueWithSymbols_eq_self (ρ : SymbolId → SymbolId) (rv : BC.Rvalue) 
 theorem instantiateOperandWithSymbols_eq_subst
     (ν : SymbolId → SymbolId) (σ : BC.Subst) (op : BC.Operand) :
     instantiateOperandWithSymbols ν σ op = op.subst σ := by
-  have hl : σ.applyLft = σ.lft := by
-    funext α
-    simp only [BC.Subst.applyLft]
   apply BC.Operand.rec
     (motive_1 := fun op => instantiateOperandWithSymbols ν σ op = op.subst σ)
     (motive_2 := fun ops =>
@@ -798,8 +795,8 @@ theorem instantiateOperandWithSymbols_eq_subst
     intro ops ih
     simp only [instantiateOperandWithSymbols, BC.Operand.subst, ih]
   case cons =>
-    intro T n αs τs ops ih
-    simp only [instantiateOperandWithSymbols, BC.Operand.subst, ih, hl]
+    intro T n τs ops ih
+    simp only [instantiateOperandWithSymbols, BC.Operand.subst, ih]
   case nil => rfl
   case cons =>
     intro op ops ih ihs

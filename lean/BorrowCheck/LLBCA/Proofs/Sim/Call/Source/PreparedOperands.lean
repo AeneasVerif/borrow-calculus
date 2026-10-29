@@ -208,10 +208,10 @@ theorem evalOp_symbols_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       intro v hv
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hv
       exact (ih k (by omega)).1.trans (hstates k (by omega))
-  | cons hop ht hd hn hα hty hαlive hargsWF
+  | cons hop ht hd hn hty hargsWF
       henv hzero hlast htypes hs hf hlenf hcompat ih =>
       subst hop; subst ht
-      rename_i Ω Ω' T n αs ts ops vs τf Ωs T_d
+      rename_i Ω Ω' T n ts ops vs τf Ωs T_d
       have hstart : Ωs[0].symbols ⊆ Ω.symbols := by rw [hzero]
       have hstates := env_chain_symbols henv hstart
         (fun k hk => (ih k hk).2)
@@ -463,10 +463,10 @@ theorem evalOp_instantiateWithSymbols_layout
         obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hv
         exact (hPs i).2.2
       · exact (hRs ⟨ops.length, by omega⟩).1
-  | cons hop ht hd hn hα hty hαlive hargsWF
+  | cons hop ht hd hn hty hargsWF
       henv hzero hlast htypes hs hf hlenf hcompat ih =>
       subst hop; subst ht
-      rename_i Ω Ω' T n αs τargs ops vs τf Ωs T_d
+      rename_i Ω Ω' T n τargs ops vs τf Ωs T_d
       have hstates := env_chain_wellFormed henv (hzero ▸ hw)
         (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove
           (fun υ υ' hc => ⟨_, hcopy υ υ' hc, .refl rfl⟩) (hs k hk) hwk).choose_spec.2.2.2)
@@ -498,24 +498,18 @@ theorem evalOp_instantiateWithSymbols_layout
         have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compatV hD (hPs ⟨i, by omega⟩).2.2.toL
           (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwv)).symm
         exact hc₀.trans (hc₁.trans hc₂)
-      have hf' : T_d.fieldTypes n ((αs.map σ.applyLft).map some) (τargs.map (BC.Value.subst σ)) =
+      have hf' : T_d.fieldTypes n T_d.emptyLftArgs (τargs.map (BC.Value.subst σ)) =
           τf.map (BC.Value.subst σ) := by
-        have he := fieldTypes_subst (σ := σ) (n := n) (αs := αs.map some)
-          hD hd (Nat.le_of_eq hty)
-        simp only [List.map_map, Function.comp_def, Option.map_some, hf] at he
-        simpa only [List.map_map, Function.comp_def, BC.Subst.applyLft] using he.symm
+        rw [← hf, fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty)]
+        simp [BC.TypeDecl.emptyLftArgs]
       have heval : BC.EvalOp D Δ Γ Ω_a
-          (instantiateOperandWithSymbols ν σ (.cons T n αs τargs ops))
+          (instantiateOperandWithSymbols ν σ (.cons T n τargs ops))
           (.cons T n (τargs.map (BC.Value.subst σ)) (List.ofFn ts))
           (Es ⟨ops.length, by omega⟩) := by
         simp only [instantiateOperandWithSymbols]
         refine .cons (Ωs := List.ofFn Es) (τf := τf.map (BC.Value.subst σ))
-          rfl rfl hd hn ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hf' ?_ ?_
-        · simpa only [List.length_map] using hα
+          rfl rfl hd hn ?_ ?_ ?_ ?_ ?_ ?_ ?_ hf' ?_ ?_
         · simpa only [List.length_map] using hty
-        · intro α ha
-          obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
-          exact hlive β (hαlive β hb)
         · intro υ hυ
           obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
           exact hσ v (hargsWF v hv)
@@ -543,10 +537,10 @@ theorem evalOp_instantiateWithSymbols_layout
       · simpa only [hlast] using (hRs ⟨ops.length, by omega⟩).2
       · have hfold : BC.Compat D
             (.cons T n (τargs.map (BC.Value.subst σ)) (List.ofFn ts))
-            (.adt T (((αs.map σ.applyLft).map some).map BC.LftVar.ofOpt)
+            (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt)
               (τargs.map (BC.Value.subst σ))) := by
           refine .consAdt rfl rfl hd ?_ rfl (fun _ _ => .refl rfl) hn hf' ?_ ?_
-          · simp [Function.comp_def, hα]
+          · simp [BC.TypeDecl.emptyLftArgs]
           · simp only [List.length_map, List.length_ofFn]
             omega
           · intro i hi
@@ -561,7 +555,7 @@ theorem evalOp_instantiateWithSymbols_layout
         refine ⟨hconsC, ?_⟩
         apply (hfold.wellFormedL_iff hD hconsC).mpr
         simp only [BC.Value.WellFormedL]
-        refine ⟨⟨T_d, hd, by simp [Function.comp_def, hα],
+        refine ⟨⟨T_d, hd, by simp [BC.TypeDecl.emptyLftArgs],
           by simpa only [List.length_map] using hty⟩, ?_⟩
         intro υ hυ
         obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ

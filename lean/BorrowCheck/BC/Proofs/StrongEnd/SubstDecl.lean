@@ -130,8 +130,8 @@ private theorem Value.substDecl_endLifetimesRec :
       (Value.shape_substDecl hok.shape _)
   have hfree : ∀ {a : Option LftVar}, LftVar.ClosedIn [] a → ∃ b, a = LftVar.ofOpt b :=
     fun h => LftVar.closed_iff_exists_ofOpt.mp h
-  refine Value.induct_open ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct_open ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cSymbolic =>
       intro s l T_d Γ _ _ _ _ Δ αs τs τs' _ _ _ _
       simp only [Value.substDecl]

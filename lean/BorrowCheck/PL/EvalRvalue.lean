@@ -8,11 +8,6 @@ public import BorrowCheck.BC.Substitution
 
 namespace BorrowCheck.PL
 
-@[typst "plCtorSubst" [true, true, true] false]
-def TypeDecl.operandSubst (T_d : BC.TypeDecl) (αs : List BC.Lifetime)
-    (τs : List BC.Value) : BC.Subst :=
-  BC.Subst.ofParams (T_d.lifetimes.map (·.name)) (T_d.typeVars.map (·.name)) αs τs
-
 @[rules "PL operand evaluation rules", "Op",
   typst "plEvalOp" [true, true, true, true] false]
 inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop where
@@ -30,20 +25,18 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       EvalOp D S op v
   | cons : ∀ {S : State} {op : BC.Operand} {v : Value}
       {T : String} {n : Nat} {T_d : BC.TypeDecl}
-      {αs : List BC.Lifetime} {τs : List BC.Value}
-      {ops : List BC.Operand} {vs : List Value} {σ : BC.Subst},
-      op = .cons T n αs τs ops →
+      {τs τ_f : List BC.Value}
+      {ops : List BC.Operand} {vs : List Value},
+      op = .cons T n τs ops →
       D.HasTypeDecl T T_d →
       n < T_d.constructors.length →
-      αs.length = T_d.lifetimes.length →
       τs.length = T_d.typeVars.length →
       (hops : ops.length = vs.length) →
       (hfields : vs.length = (T_d.ctor n).fields.length) →
       (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs[k]) →
-      σ = TypeDecl.operandSubst T_d αs τs →
-      (∀ k (hk : k < vs.length),
-        vs[k].Compatible D (((T_d.ctor n).types[k]'(by
-          simp only [BC.Constructor.types, List.length_map]; omega)).subst σ)) →
+      T_d.fieldTypes n T_d.emptyLftArgs τs = τ_f →
+      (hlen : vs.length = τ_f.length) →
+      (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
       v = .adt T n τs vs →
       EvalOp D S op v
 

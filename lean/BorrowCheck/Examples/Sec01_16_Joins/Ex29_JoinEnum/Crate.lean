@@ -3,8 +3,7 @@
   a different variant in each branch. The two branches are joined into the
   state of the document (`'a = 'a1 = 'a0`, `'b = 'b1 = 'b0`,
   `x ↦ mut_loan 'a u32`, `y ↦ mut_loan 'b u32`, `e ↦ E<'a1, 'b1, u32>`), from
-  which the rest of the function is evaluated once. The lifetime arguments of
-  the constructors are the "meta-variables" of the document (`'b0`, resp. `'a0`).
+  which the rest of the function is evaluated once.
 -/
 import BorrowCheck.BC.Syntax.Elab
 
@@ -24,10 +23,10 @@ crate BorrowCheck.Examples.Sec01_16_Joins.Ex29_JoinEnum begin
     y = 1u32;
     if b {
       r = &mut x;
-      e = E::<'a, 'b0, u32>::Left(move r);
+      e = E::<u32>::Left(move r);
     } else {
       r = &mut y;
-      e = E::<'a0, 'b, u32>::Right(move r);
+      e = E::<u32>::Right(move r);
     }
     match e {
       E::Left => {

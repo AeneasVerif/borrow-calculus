@@ -175,8 +175,8 @@ theorem BC.Value.AllFrozen.toDeep :
   have hcomp : ∀ {A : List Nat} {τs : List BC.Value}, BC.Values.ClosedIn A τs →
       ∀ τ ∈ τs, τ.ClosedIn A := fun h => BC.Values.LC_iff.mp h
   refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx},
-      τ.Closed → τ.AllFrozen Γ → BCValueAllFrozenDeep Γ τ) ?lit ?var ?tuple ?mutBorrow ?shrBorrow
-    ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+      τ.Closed → τ.AllFrozen Γ → BCValueAllFrozenDeep Γ τ) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow
+    ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BCValueAllFrozenDeep]
   case var => intros; simp only [BCValueAllFrozenDeep]
   case bot => intros; simp only [BCValueAllFrozenDeep]

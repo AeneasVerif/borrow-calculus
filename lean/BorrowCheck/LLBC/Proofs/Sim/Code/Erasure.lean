@@ -24,8 +24,8 @@ def eraseOp : BC.Operand → BC.Operand
   | .copy p => .copy p
   | .lit lv => .lit lv
   | .tuple ops => .tuple (ops.map eraseOp)
-  | .cons T n αs τs ops =>
-      .cons T n (αs.map fun _ => erasedLft) (τs.map BC.Value.eraseLifetimes) (ops.map eraseOp)
+  | .cons T n τs ops =>
+      .cons T n (τs.map BC.Value.eraseLifetimes) (ops.map eraseOp)
 
 /-- Erase the lifetimes of an rvalue. -/
 def eraseRv : BC.Rvalue → BC.Rvalue
@@ -159,8 +159,7 @@ theorem operand_erasure_inv {op op' : BC.Operand}
     | .lit l => op' = .lit l
     | .tuple ops => ∃ ops', op' = .tuple ops' ∧
         ops.map eraseOp = ops'.map eraseOp
-    | .cons T n αs ts ops => ∃ βs ts' ops', op' = .cons T n βs ts' ops' ∧
-        αs.length = βs.length ∧
+    | .cons T n ts ops => ∃ ts' ops', op' = .cons T n ts' ops' ∧
         ts.map BC.Value.eraseLifetimes = ts'.map BC.Value.eraseLifetimes ∧
         ops.map eraseOp = ops'.map eraseOp := by
   cases op with
@@ -191,13 +190,12 @@ theorem operand_erasure_inv {op op' : BC.Operand}
           simp only [eraseOp, BC.Operand.tuple.injEq] at h
           exact ⟨ops', rfl, h⟩
       | move | copy | lit | cons => simp [eraseOp] at h
-  | cons T n αs ts ops =>
+  | cons T n ts ops =>
       cases op' with
-      | cons U m βs ts' ops' =>
+      | cons U m ts' ops' =>
           simp only [eraseOp, BC.Operand.cons.injEq] at h
-          obtain ⟨rfl, rfl, hα, ht, hops⟩ := h
-          exact ⟨βs, ts', ops', rfl,
-            by simpa only [List.length_map] using congrArg List.length hα, ht, hops⟩
+          obtain ⟨rfl, rfl, ht, hops⟩ := h
+          exact ⟨ts', ops', rfl, ht, hops⟩
       | move | copy | lit | tuple => simp [eraseOp] at h
 
 theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}

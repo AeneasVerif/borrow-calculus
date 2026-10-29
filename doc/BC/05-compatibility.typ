@@ -141,11 +141,11 @@ end(x);
       $#ov($gamma$).#kw("length") = n
         quad #ov($gamma'$).#kw("length") = n'
         quad #ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
-      $#pclosed($#topen($#ov($gamma$)$, $C$)$)
-        quad #pclosed($#topen($#ov($gamma'$)$, $C'$)$)$,
+      $#pclosed($#topen($#ov($gamma$)$, $cal(C)$)$)
+        quad #pclosed($#topen($#ov($gamma'$)$, $cal(C)'$)$)$,
       $forall k. quad jcompat(cal(D), #topen($#ov($gamma$)$, $tau_k$), #topen($#ov($gamma'$)$, $tau'_k$))
         quad jcompat(cal(D), #topen($#ov($gamma$)$, $tau$), #topen($#ov($gamma'$)$, $tau'$))$,
-      $jcompat(cal(D), #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$), #tfnptr($n'$, $C'$, $#ov($tau'_k$)$, $tau'$))$,
+      $jcompat(cal(D), #tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$), #tfnptr($n'$, $cal(C)'$, $#ov($tau'_k$)$, $tau'$))$,
     ) $),
     $ #nrule(
       name: [Compat-Symbolic],

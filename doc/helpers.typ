@@ -160,8 +160,8 @@
 /// Boxed type: bottom(τ)
 #let tbot(t) = $bot(#t)$
 
-/// Function pointer type: for⟨n⟩ fn(τ⃗) → τ where C
-/// (binds n lifetimes, subject to the lifetime constraints C)
+/// Function pointer type: for⟨n⟩ fn(τ⃗) → τ where 𝒞
+/// (binds n lifetimes, subject to the lifetime constraints 𝒞)
 #let tfnptr(n, c, ts, t) = $#kw("for") chevron.l #n chevron.r thin #kw("fn") (#ts) arrow.r #t thin #kw("where") thin #c$
 #let tfnptrnowhere(n, c, ts, t) = $#kw("for") chevron.l #n chevron.r thin #kw("fn") (#ts) arrow.r #t$
 
@@ -191,7 +191,7 @@
 /// Closed type (no dangling bound lifetimes): closed(τ)
 #let pclosed(t) = $#box[#raw("closed")$(#t)$]$
 
-/// Extension of a lifetime context with opened lifetimes and constraints: Γ ∪ {β⃗, C}
+/// Extension of a lifetime context with opened lifetimes and constraints: Γ ∪ {β⃗, 𝒞}
 #let lextend(g, bs, c) = $#g union {#bs, #c}$
 
 /// Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}: Γ with a fresh live lifetime γ placed below every live
@@ -202,7 +202,7 @@
 /// are unchanged): replace_dead(Γ, γ, τ)
 #let preplacedead(g, c, t) = $#box[#raw("replace_dead")$(#g, #c, #t)$]$
 
-/// Ending the dead lifetimes of a set of lifetime constraints: end_Γ(C)
+/// Ending the dead lifetimes of a set of lifetime constraints: end_Γ(𝒞)
 #let pendc(g, c) = $#kw("end")_(#g) (#c)$
 
 /// Instantiated signature of a function: sig_𝒟(f, γ⃗, α⃗^?, τ⃗)
@@ -440,8 +440,8 @@
 /// Immutable (shared) borrow expression: & p
 #let ebrw(p) = $\& #p$
 
-/// Reserved (two-phase) borrow expression: &reserved p
-#let erbrw(p) = $\& #kw("reserved") #p$
+/// Reserved (two-phase) borrow expression: &res p
+#let erbrw(p) = $\& #kw("res") #p$
 
 /// Alias: two-phase borrow = reserved borrow
 #let tpbrw = erbrw
@@ -467,10 +467,10 @@
 /// Operand metavariable
 #let kop = $o p$
 
-/// Ownership transfer: move p
+/// Move: move p
 #let emove(p) = $#kw("move") #p$
 
-/// Scalar copy: copy p
+/// Copy: copy p
 #let ecopy(p) = $#kw("copy") #p$
 
 /// Boolean literal constants
@@ -930,8 +930,8 @@
 
 #let otuple(ops) = $\(#ops\)$
 
-/// A constructor operand: T.C_n<l, t>(ops)
-#let ocons(adt, n, l, t, ops) = $#dcons(adt, n) chevron.l #l, #t chevron.r \(#ops\)$
+/// A constructor operand: T.C_n<t>(ops)
+#let ocons(adt, n, t, ops) = $#dcons(adt, n) chevron.l #t chevron.r \(#ops\)$
 
 #let rop(o) = $#o$
 
@@ -1240,8 +1240,6 @@
 #let plProgramValue(v) = v
 #let signatureSubst(lparams, tparams, ls, ts) = $
   {#lparams [i] |-> #ls [i], #tparams [j] |-> #ts [j]}$
-#let plCtorSubst(td, ls, ts) = signatureSubst(
-  dfield(td, "lifetimes"), dfield(td, "typeVars"), ls, ts)
 
 // Link to an example of `BC/00-examples.typ`; plain text in documents without the examples
 // (e.g. `BC-rules.typ`).

@@ -307,12 +307,12 @@ their declared variance. The variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-FnPtr],
-      $#pfreshv($n$, $#ov($beta$)$, $#dfield($T_d$, "lifetimes") union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)$,
+      $#pfreshv($n$, $#ov($beta$)$, $#dfield($T_d$, "lifetimes") union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$)$,
       $forall k. quad #pwfvariance($cal(D)$, $#vreverse($p$)$, $T_d$, $#topen($#ov($beta$)$, $tau_k$)$)$,
       $#pwfvariance($cal(D)$, $p$, $T_d$, $#topen($#ov($beta$)$, $tau$)$)$,
-      $forall (gamma^? <= gamma'^?) in #topen($#ov($beta$)$, $C$). quad #pwfvarlft($T_d$, $gamma^?$, $#vreverse($p$)$)
+      $forall (gamma^? <= gamma'^?) in #topen($#ov($beta$)$, $cal(C)$). quad #pwfvarlft($T_d$, $gamma^?$, $#vreverse($p$)$)
         and #pwfvarlft($T_d$, $gamma'^?$, $p$)$,
-      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Bottom],
@@ -396,8 +396,8 @@ $
   quad #text[where] #dlookup($cal(D)$, $Tau$) = T_d \
 & #pfnvars($cal(D)$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
   = union.big_k #pfnvars($cal(D)$, $upsilon_k$) \
-& #pfnvars($cal(D)$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
-  = #ptyvars($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
+& #pfnvars($cal(D)$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
+  = #ptyvars($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
 $
 ]
 We require that every such type variable be marked #kw("Call"):

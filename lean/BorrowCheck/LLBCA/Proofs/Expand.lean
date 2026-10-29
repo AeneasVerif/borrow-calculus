@@ -248,8 +248,8 @@ theorem BCValueAllFrozenDeep.expandFn (s : SymbolId) (b : Bool)
     (τ : BC.Value) : ∀ {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
       BCValueAllFrozenDeep Γ (τ.expandFn s b) := by
   refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
-      BCValueAllFrozenDeep Γ (τ.expandFn s b)) ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan
-    ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
+      BCValueAllFrozenDeep Γ (τ.expandFn s b)) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan
+    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit =>
     intros
     simp only [BC.Value.expandFn, BCValueAllFrozenDeep]

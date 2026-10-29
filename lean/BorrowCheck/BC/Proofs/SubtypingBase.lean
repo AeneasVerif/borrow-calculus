@@ -165,8 +165,8 @@ theorem Value.shape_substDecl {T_d : TypeDecl}
         simp only [List.map_cons, List.cons.injEq]
         exact ⟨ih v (by simp) αs αs' τs τs' hτ,
           ihTail (fun w hw => ih w (by simp [hw]))⟩
-  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cLit => intro _ _ _ _ _ _; simp only [Value.substDecl]
   case cVar =>
       intro a αs αs' τs τs' hτ

@@ -997,8 +997,8 @@ theorem subst_allValid_of_support :
     intro xs x hx a ha
     exact ((forall_foldl_union (fun b => b ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅)
       BC.Value.typeVars xs ∅).mp (fun b hb => hb)).2 x hx a ha
-  refine BC.Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro l Γ σ _ _ _; simp only [BC.Value.subst]; exact .lit rfl
   case symbolic => intro s l Γ σ _ _ _; simp only [BC.Value.subst]; exact .symbolic rfl
   case bot => intro τ _ Γ σ _ _ _; simp only [BC.Value.subst]; exact .bot rfl

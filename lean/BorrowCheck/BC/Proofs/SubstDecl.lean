@@ -109,8 +109,8 @@ private theorem Values.ArityOk.map {D : DeclCtx} {f : Value → Value} {vs : Lis
 /-- The arity invariant is closed under shifting bound lifetimes. -/
 private theorem Value.ArityOk.shiftLft {D : DeclCtx} :
     ∀ τ : Value, ∀ c, τ.ArityOk D → (τ.shiftLft c).ArityOk D := by
-  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cLit => intro _ _ _; simp only [Value.shiftLft, Value.ArityOk]
   case cVar => intro _ _ _; simp only [Value.shiftLft, Value.ArityOk]
   case cSymbolic => intro _ _ _ _; simp only [Value.shiftLft, Value.ArityOk]
@@ -171,8 +171,8 @@ private theorem Values.ArityOk.map_iff {D : DeclCtx} {f : Value → Value} {vs :
 /-- Opening bound lifetimes does not affect the arity invariant. -/
 theorem Value.ArityOk.openLft_iff {D : DeclCtx} (βs : List (Option Lifetime)) :
     ∀ τ : Value, ∀ k, (τ.openLft k βs).ArityOk D ↔ τ.ArityOk D := by
-  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cLit | cVar | cSymbolic => intros; simp only [Value.openLft]
   case cTuple =>
       intro vs ih k
@@ -213,8 +213,8 @@ theorem Value.ArityOk.openLft_iff {D : DeclCtx} (βs : List (Option Lifetime)) :
 /-- Lifetime maps do not change arities. -/
 theorem Value.ArityOk.mapOptLifetimes_iff {D : DeclCtx} (g : Option Lifetime → Option Lifetime) :
     ∀ τ : Value, (τ.mapOptLifetimes g).ArityOk D ↔ τ.ArityOk D := by
-  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cLit | cVar | cSymbolic => intros; simp only [Value.mapOptLifetimes]
   case cTuple =>
       intro vs ih
@@ -323,8 +323,8 @@ theorem Value.WellFormedLayout.arityOk {D : DeclCtx} {Δ : TyVarCtx} {τ : Value
 private theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl} :
     ∀ τ : Value, ∀ (αs : List (Option LftVar)) (τs : List Value),
       Values.ArityOk D τs → τ.ArityOk D → (τ.substDecl T_d αs τs).ArityOk D := by
-  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cSymbolic => intro s l _ _ _ _; simp only [Value.substDecl, Value.ArityOk]
   case cIfThenElse =>
       intro s τ₀ τ₁ ih₀ ih₁ αs τs hargs h
@@ -832,8 +832,8 @@ theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
 /-- The recursive part of well-formedness is closed under shifting. -/
 theorem Value.WellFormedL.shiftLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
     ∀ τ : Value, ∀ c, τ.WellFormedL D Δ → (τ.shiftLft c).WellFormedL D Δ := by
-  refine Value.induct_open ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+  refine Value.induct_open ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
+    ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cLit | cVar | cSymbolic => intros; simpa only [Value.shiftLft]
   case cTuple =>
       intro vs ih c h
@@ -1166,8 +1166,8 @@ theorem Value.substTy_openLft {T_d : TypeDecl} {τs : List Value}
     (hτs : ∀ v ∈ τs, v.Closed) (ws : List (Option Lifetime)) :
     ∀ (τ : Value) (k : Nat),
       (τ.openLft k ws).substTy T_d τs = (τ.substTy T_d τs).openLft k ws := by
-  refine Value.induct ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro _ _; simp only [Value.openLft, Value.substTy]
   case symbolic => intro _ _ _; simp only [Value.openLft, Value.substTy]
   case var =>
@@ -1229,8 +1229,8 @@ theorem Value.substTy_shiftLft {T_d : TypeDecl} {τs : List Value}
     (hτs : ∀ v ∈ τs, v.Closed) :
     ∀ (τ : Value) (c : Nat),
       (τ.shiftLft c).substTy T_d τs = (τ.substTy T_d τs).shiftLft c := by
-  refine Value.induct ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro _ _; simp only [Value.shiftLft, Value.substTy]
   case symbolic => intro _ _ _; simp only [Value.shiftLft, Value.substTy]
   case var =>
@@ -1555,8 +1555,8 @@ theorem Value.WellFormedLayout.substTy_of {D : DeclCtx} (hD : D.WellFormed) {T_d
   have hτs : ∀ v ∈ τs, v.Closed := fun v hv => (hargs v hv).closed
   have harity : ∀ {x : Value} {Δ' : TyVarCtx}, x.WellFormedLayout D Δ' → x.ArityOk D :=
     fun h => h.arityOk
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro _ _; simp [Value.substTy]
   case symbolic => intro _ _ _; simp [Value.substTy]
   case var =>
@@ -1731,8 +1731,8 @@ theorem Value.WellFormed.substTy {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDe
 /-- Well-formed layouts are monotone in the names of the type-variable context. -/
 theorem Value.WellFormedLayout.names_mono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hn : Δ.names ⊆ Δ'.names) : ∀ v : Value, v.WellFormedLayout D Δ → v.WellFormedLayout D Δ' := by
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.WellFormedLayout.lit_iff]
   case var => intro a h; rw [Value.WellFormedLayout.var_iff] at h ⊢; exact hn h
   case symbolic => intros; simp only [Value.WellFormedLayout.symbolic_iff]
@@ -2098,8 +2098,8 @@ theorem Value.WellFormed.compat_of_eraseFree {D : DeclCtx} {Δ : TyVarCtx} {X : 
 /-- Erasing commutes with a type-only instantiation. -/
 theorem Value.eraseFree_substTy {T_d : TypeDecl} {τs : List Value} :
     ∀ τ : Value, (τ.substTy T_d τs).eraseFree = τ.eraseFree.substTy T_d (τs.map Value.eraseFree) := by
-  refine Value.induct ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro _; simp only [Value.eraseFree, Value.substTy, Value.mapOptLifetimes]
   case symbolic => intro _ _; simp only [Value.eraseFree, Value.substTy, Value.mapOptLifetimes]
   case var =>

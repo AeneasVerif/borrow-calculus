@@ -134,7 +134,7 @@ crate X begin
     n = (-128i8);
     b = Box::new(List::<u32>::Cons(3u32, move b));
     l = List::<u32>::Cons(0u32, move b);
-    pr = Pair::<'a, u32>(copy r, 0u32);
+    pr = Pair::<u32>(copy r, 0u32);
     pp = &mut pr;
     pp = &two_phase pr;
     r = &(*pp).1;
@@ -304,7 +304,7 @@ fn ops<'a>(r: &'a u32, b: Box<List<u32>>, s: (List<u32>, Box<Box<Shape>>), q: fn
   n = (-128i8);
   b = Box::new(List::<u32>::Cons(3u32, move b));
   l = List::<u32>::Cons(0u32, move b);
-  pr = Pair::<'a, u32>(copy r, 0u32);
+  pr = Pair::<u32>(copy r, 0u32);
   pp = &mut pr;
   pp = &two_phase pr;
   r = &(*pp).1;
@@ -493,7 +493,7 @@ crate Y begin
     n = (-128i8);
     b = Box::new(List::<u32>::Cons(3u32, move b));
     l = List::<u32>::Cons(0u32, move b);
-    pr = Pair::<'a, u32>(copy r, 0u32);
+    pr = Pair::<u32>(copy r, 0u32);
     pp = &mut pr;
     pp = &two_phase pr;
     r = &(*pp).1;
@@ -702,7 +702,7 @@ fn ops<'a>(r: &'a u32, b: Box<List<u32>>, s: (List<u32>, Box<Box<Shape>>), q: fn
   n = (-128i8);
   b = Box::new(List::<u32>::Cons(3u32, move b));
   l = List::<u32>::Cons(0u32, move b);
-  pr = Pair::<'a, u32>(copy r, 0u32);
+  pr = Pair::<u32>(copy r, 0u32);
   pp = &mut pr;
   pp = &two_phase pr;
   r = &(*pp).1;
@@ -979,6 +979,23 @@ end
 #guard_msgs in
 crate E19 begin
   struct S<+T>(T) has Copy if T: Copy, has Copy;
+end
+
+/-! Constructors take no lifetime arguments. -/
+/-- error: 'P' takes 0 lifetime and 1 type arguments -/
+#guard_msgs in
+crate E20 begin
+  struct P<+'a, +T: Forget + Call>(&'a T) has Move;
+
+  fn f<'a>(x: &'a u32) -> P<'a, &'a u32> { @out = P::<'a, &'a u32>(copy x); return; }
+end
+
+/-- error: 'I' takes no generic arguments -/
+#guard_msgs in
+crate E21 begin
+  struct I<='a>(u32) has Move;
+
+  fn f<'a>() -> I<'a> { @out = I::<'a>(0u32); return; }
 end
 
 /-! The keywords of `has` clauses are not reserved: `and` is still an identifier. -/

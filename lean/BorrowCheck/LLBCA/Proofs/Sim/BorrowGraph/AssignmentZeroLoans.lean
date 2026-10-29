@@ -259,7 +259,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Values.AllValidLifetimes.get hal i hi)
         (hc.read_without_cycle
           (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
-  | cons hop hv hdecl hn hlfts htys hlive hwfArgs henvs hfirst hlast
+  | cons hop hv hdecl hn htys hwfArgs henvs hfirst hlast
       hvalues hsteps hfields hlenf hcompat ih =>
       subst hv
       apply Values.zeroLoans_eq_nil_iff.mpr

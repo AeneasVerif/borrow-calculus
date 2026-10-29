@@ -68,9 +68,8 @@ def Operand.fmt : Operand → String
   | .copy p => s!"copy {p.fmt}"
   | .lit l => l.fmt
   | .tuple ops => s!"({String.intercalate ", " (ops.map Operand.fmt)})"
-  | .cons T n αs τs ops =>
-      let args := (αs.map toString) ++ (τs.map Value.fmt)
-      s!"{T}.C{n}⟨{String.intercalate ", " args}⟩({String.intercalate ", " (ops.map Operand.fmt)})"
+  | .cons T n τs ops =>
+      s!"{T}.C{n}⟨{String.intercalate ", " (τs.map Value.fmt)}⟩({String.intercalate ", " (ops.map Operand.fmt)})"
 
 instance : Repr Operand where
   reprPrec o _ := o.fmt

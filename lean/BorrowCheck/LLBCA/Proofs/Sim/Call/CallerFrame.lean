@@ -242,7 +242,7 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))
-  | cons _ _ _ _ _ _ _ _ henvs h0 hlast _ _ _ _ _ ih =>
+  | cons _ _ _ _ _ _ henvs h0 hlast _ _ _ _ _ ih =>
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))

@@ -70,8 +70,8 @@ theorem Value.AllValidLifetimes.mapOpt_live {Γ Γ' : LftCtx}
       (∀ a : Option Lifetime, LftLiveOpt Γ a → LftLiveNonempty Γ' (g a)) →
       τ.AllValidLifetimes Γ → (τ.mapOptLifetimes g).AllLiveLifetimes Γ' from
     fun τ => h τ Γ Γ' g hg
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp [Value.mapOptLifetimes, Value.AllLiveLifetimes_lit]
   case var => intros; simp [Value.mapOptLifetimes, Value.AllLiveLifetimes_var]
   case symbolic => intros; simp [Value.mapOptLifetimes, Value.AllLiveLifetimes_symbolic]
