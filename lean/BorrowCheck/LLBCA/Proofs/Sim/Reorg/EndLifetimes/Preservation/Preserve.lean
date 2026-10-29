@@ -30,6 +30,7 @@ theorem extForgettable_of_subtype_left {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hb : BC.ExtForgettable D Δ (.ext Γ) μ Α inside b) :
     BC.ExtForgettable D Δ (.ext Γ) μ Α inside a :=
   (BC.ExtForgettable.of_extSubtype hD (hwa.toWF hlc) h.toExt
+    (fun β hβ => Or.inr (Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩))
     (hb.mu_plain ⟨rfl, rfl⟩ none)).mu_plain ⟨rfl, rfl⟩ μ
 
 /-! ### Inverting LLBCα forgettability at a fixed value shape
