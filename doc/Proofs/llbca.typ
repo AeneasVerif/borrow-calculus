@@ -1313,7 +1313,7 @@ $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau$)$ types $v$ with the budget $Y$ (a f
 which funds the hidden lifetimes of $v$, and the binding budget $U subset.eq Y$, the lifetimes the
 derivation may bind, where
 $Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$). HasType-Tail binds lifetimes
-of the binding budget by a chain, and HasType-Bot by a chain followed by forgettability. Tuples and constructor
+of the binding budget by a chain, and HasType-Bot by a chain followed by forgettability (checked with nothing consumed). Tuples and constructor
 applications split and fund the budgets as in Forgettable-Tuple and Forgettable-Adt, and, unlike them but as in
 the split of extended subtyping, each component sees the binding budgets allotted to its siblings as
 consumed (a sibling only needs to avoid what the others bind, not what merely funds them); a
@@ -1446,7 +1446,7 @@ $
         quad #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $#tobc($v$)$, $tau'$)$,
       $#xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $emptyset$, $Alpha$, $#kw("false")$, $tau'$)
         quad #jcompat($cal(D)$, $tau'$, $tau_b$)$,
-      $#fv($Gamma$, $emptyset$, $Alpha$, $Y$, $U$, $#kw("false")$, $v$)
+      $#fv($#lxext($#lxctx($Gamma$)$)$, $emptyset$, $Alpha$, $Y$, $U$, $#kw("false")$, $v$)
         quad cal(D) tack.r v ~ tau_b quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $#tbot($tau_b$)$)$,
     ) $),
@@ -1610,7 +1610,9 @@ $v$ and $U subset.eq Y$ the binding budget its chains may bind, both split
 between the parts of a value; unlike in the typing, a part does not see the binding budgets of
 its siblings as consumed. As in BC, $mu^?$ is the lifetime of the innermost mutable borrow being
 forgotten: forgetting an ADT value, we may assume that its hidden lifetimes outlive $mu^?$
-(Forgettable-Adt), whose folded fields ($not #kw("cons")$) are funded as roots and checked with nothing consumed. It checks what dropping the value physically loses: a dead mutable borrow and
+(Forgettable-Adt), and so do the lifetimes $#ov($gamma_l$)$ that a constructor application binds from the
+binding budget, as in ExtForgettable-Cons-Exists; folded fields ($not #kw("cons")$) are funded as roots and checked with nothing consumed. A cyclic mutable borrow
+funds its content with the content's hidden lifetimes on top of its own budgets, as its typing does ($#pown($v$)$). It checks what dropping the value physically loses: a dead mutable borrow and
 the borrow half of an activated reserved loan hold no content. We write
 $#fvy($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$ for
 $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $Y$, $#kw("inside")$, $v$)$, and $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$
@@ -2662,7 +2664,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-CyclicMutableBorrow],
       $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
         quad #ch($Gamma$, $Y_1$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
-      $#fv($Gamma$, $alpha^?$, $Alpha_c$, $Y$, $U$, $#kw("true")$, $v_c$)$,
+      $#fv($Gamma$, $alpha^?$, $Alpha_c$, $#phiddenof($v_c$) union.plus Y$,
+        $#phiddenof($v_c$) union.plus U$, $#kw("true")$, $v_c$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
     ) $),
@@ -2825,9 +2828,14 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
         #cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-      $Gamma' = #lextendc($Gamma$, ${mu^? <= eta_l | l}$)$,
+      $(not #kw("cons") arrow.r.double #ov($gamma_l$) = [])
+        quad (#ov($gamma_l$) != [] arrow.r.double
+          #ov($gamma_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length")
+          and #pnodup($#ov($gamma_l$)$))
+        quad {#ov($gamma_l$)} inter #cs($Gamma$) = emptyset$,
+      $Gamma' = #lextendc($Gamma$, ${mu^? <= eta_l | l} union {mu^? <= gamma_l | l}$)$,
       $(#kw("cons") arrow.r.double union.plus.big_k Y_k subset.eq Y and
-          union.plus.big_k U_k subset.eq U and
+          #ov($gamma_l$) union.plus union.plus.big_k U_k subset.eq U and
           forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k)
         quad (not #kw("cons") arrow.r.double forall k. thin Y_k = #phiddenof($upsilon_k$))$,
       $forall k. thin U_k subset.eq Y_k$,
