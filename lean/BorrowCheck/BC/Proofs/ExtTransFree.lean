@@ -978,28 +978,6 @@ theorem ExtSubtype.guidedErase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : 
   -- regular-mode extended subtyping in `ext(Γ)`.
   sorry
 
-/-- **Field types are monotone in the arguments of an ADT, for regular-mode extended
-    subtyping in `ext(Γ)`**: the extended counterpart of `TypeDecl.fieldTypes_subtype_exists`
-    (the existential lifetimes are instantiated with the same `γ⃗` on both sides). -/
-theorem TypeDecl.fieldTypes_extSubtype_regular {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {T : String} {T_d : TypeDecl}
-    (hd : D.HasTypeDecl T T_d) {n : Nat}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value} (γs : List (Option Lifetime))
-    (hlenα : αs.length = αs'.length)
-    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
-    (hlen : T_d.typeVars.length = τs.length) (hlenτ : τs.length = τs'.length)
-    (hτ : ∀ j (hj : j < τs.length),
-      ExtSubtypeV D Δ (.ext Γ) (T_d.extAdtMode j .regular) (T_d.tyVarVariance j)
-        τs[j] τs'[j])
-    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
-      ExtSubtype D Δ (.ext Γ) Α .regular (T_d.fieldTypes n αs τs γs)[k]
-        ((T_d.fieldTypes n αs' τs' γs)[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  -- TODO(exadt-w3): regular-mode counterpart of `TypeDecl.fieldTypes_extSubtype`
-  -- (ExtFieldTypes.lean); needs regular-mode arguments to be read in the shared modes
-  -- below shared borrows of the declared field types.
-  sorry
 
 end BorrowCheck.BC
 
