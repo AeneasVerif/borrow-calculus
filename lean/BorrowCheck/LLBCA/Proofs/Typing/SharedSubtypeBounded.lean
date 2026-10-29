@@ -5,7 +5,9 @@
   `SharedSubtypeVTB U` is `SharedSubtypeVT` in which every SharedSubtype-Lower node, from
   `shared-exists(ρ)` to a shorter mode, requires `Γ ⊢ ρ ≤ u` for every bound `u ∈ U`, and in which
   crossing a mutable borrow (SharedSubtype-MutableBorrow-Exists) or a reserved loan
-  (SharedSubtype-ReservedLoan-Exists) of initial lifetime `α₀` adds `α₀` to the bounds. For the
+  (SharedSubtype-ReservedLoan-Exists) of initial lifetime `α₀` adds `α₀` to the bounds. The
+  content lifetime `μ` of a SharedSubtype-ReservedLoan-Exists node, and the longer mode
+  `shared-exists(μ)` of a pinned step (`PinB`), are bounded by `U` as well. For the
   view of the content of a shared loan, `U` holds the lifetime of a shared loan above it and the
   initial lifetimes of the mutable borrows and reserved loans crossed in between: the hidden
   constraints a Lower node relies on are then admissible as in `hidden_constraints_valid`, so the
@@ -23,6 +25,18 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SatBelowMode
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftDead LftGe LftLe)
+
+/-- Lean-only: the pinned relation `Pin` whose steps in a longer mode `shared-exists(μ)`
+    (when `m = shared-exists(ρ)`, `ρ ≤ μ`) are bounded by `U`: `Γ ⊢ μ ≤ u` for every `u ∈ U`.
+    Proof-only. -/
+def PinB (U : List (Option Lifetime)) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx)
+    (Α : BC.LftSet) (m : BC.ExtSubtypeMode) (τ_a τ_b : BC.Value) : Prop :=
+  Relation.ReflTransGen
+    (fun τ τ' => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode),
+      (m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ ∧
+        ∀ u ∈ U, LftLe Γ.ctx μ u) ∧
+      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' τ τ')
+    τ_a τ_b
 
 /-- Lean-only: `SharedSubtypeVT` whose SharedSubtype-Lower nodes are bounded by `U` (see the
     module docstring). Proof-only. -/
@@ -75,7 +89,7 @@ inductive SharedSubtypeVTB :
       m = .sharedExists ρ →
       LftGe Γ α β →
       BC.Compat D τ_p_0 τ'_p →
-      Pin D Δ (.ext Γ) ∅ m (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
+      PinB U D Δ (.ext Γ) ∅ m (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
       SharedSubtypeVTB U D Δ Γ m v τ
   /-- SharedSubtype-DeadMutableBorrow (bounded copy) -/
   | deadMutBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {ηs : List Lifetime},
@@ -92,7 +106,7 @@ inductive SharedSubtypeVTB :
       m = .sharedExists ρ →
       LftGe Γ α β →
       BC.Compat D τ_p_0 τ'_p →
-      Pin D Δ (.ext Γ) ∅ m (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
+      PinB U D Δ (.ext Γ) ∅ m (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
       SharedSubtypeVTB U D Δ Γ m v τ
   /-- SharedSubtype-SharedBorrow (bounded copy) -/
   | shrBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {τ_b τ' : BC.Value},
@@ -211,7 +225,7 @@ inductive SharedSubtypeVTB :
       LftGe Γ (some β₀) β' →
       τ_view ∈ τ_p :: τs →
       BC.Compat D τ_f_0 τ'_f →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutBorrow (some β₀) τ_f_0 τ_view) (.mutBorrow β' τ'_f τ'_c) →
+      PinB U D Δ (.ext Γ) ∅ m (.mutBorrow (some β₀) τ_f_0 τ_view) (.mutBorrow β' τ'_f τ'_c) →
       SharedSubtypeVTB U D Δ Γ m v τ
   /-- SharedSubtype-ActivatedReservedBorrow (bounded copy) -/
   | activatedResBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_b : Value} {τ τ_p τ'_p τ_f τ'_f : BC.Value} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
@@ -240,13 +254,15 @@ inductive SharedSubtypeVTB :
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α' τ'_p τ'_c β' τ_view) τ →
       SharedSubtypeVTB U D Δ Γ m v τ
   /-- SharedSubtype-ReservedLoan-Exists (bounded copy) -/
-  | resLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_c : Value} {ρ : Option Lifetime} {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
+  | resLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_c : Value} {ρ : Option Lifetime} {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime} {μ : Option Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       m = .sharedExists ρ →
+      LftLe Γ ρ μ →
+      (∀ u ∈ U, LftLe Γ μ u) →
       LftGe Γ (some α₀) α' →
       LftLe Γ ρ β' →
       BC.Compat D τ_p τ'_p →
-      SharedSubtypeVTB (some α₀ :: U) D Δ Γ (BC.ExtSubtypeMode.cross Γ m α') v_c τ'_c →
+      SharedSubtypeVTB (some α₀ :: U) D Δ Γ (BC.ExtSubtypeMode.cross Γ (.sharedExists μ) α') v_c τ'_c →
       τ_view ∈ τ_f :: τs →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α' τ'_p τ'_c β' τ_view) τ →
       SharedSubtypeVTB U D Δ Γ m v τ
@@ -418,15 +434,51 @@ inductive SharedSubtypeVTB :
       source = .ifThenElse s true v τ_i_0 τ →
       target = .ifThenElse s τ'₀ τ'₁ →
       SharedSubtypeVTB U D Δ Γ m v τ'₀ →
-      Pin D Δ (.ext Γ) ∅ m τ_i_0 τ'₁ →
+      PinB U D Δ (.ext Γ) ∅ m τ_i_0 τ'₁ →
       SharedSubtypeVTB U D Δ Γ m source target
   /-- SharedSubtype-IfThenElse-False (bounded copy) -/
   | ifThenElseFalse : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {source v : Value} {target τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
       source = .ifThenElse s false v τ_i_0 τ →
       target = .ifThenElse s τ'₀ τ'₁ →
-      Pin D Δ (.ext Γ) ∅ m τ_i_0 τ'₀ →
+      PinB U D Δ (.ext Γ) ∅ m τ_i_0 τ'₀ →
       SharedSubtypeVTB U D Δ Γ m v τ'₁ →
       SharedSubtypeVTB U D Δ Γ m source target
+
+/-- A bounded pinned relation is a pinned relation. -/
+theorem PinB.toPin {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (h : PinB U D Δ Γ Α m a b) : Pin D Δ Γ Α m a b := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm, hX⟩ := hs
+    refine ih.tail ⟨X, m', ?_, hX⟩
+    rcases hm with hm | ⟨ρ, μ, h1, h2, h3, -⟩
+    case inl => exact Or.inl hm
+    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3⟩
+
+/-- Weakening the bounds of a bounded pinned relation. -/
+theorem PinB.weaken {U₁ U₂ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (hU : U₂ ⊆ U₁) (h : PinB U₁ D Δ Γ Α m a b) : PinB U₂ D Δ Γ Α m a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm, hX⟩ := hs
+    refine ih.tail ⟨X, m', ?_, hX⟩
+    rcases hm with hm | ⟨ρ, μ, h1, h2, h3, h4⟩
+    case inl => exact Or.inl hm
+    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3, fun u hu => h4 u (hU hu)⟩
+
+/-- Outside `shared-exists`, a pinned relation is bounded by any bounds. -/
+theorem Pin.toPinB_of_ne {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {a b : BC.Value} (hne : ∀ ρ, m ≠ .sharedExists ρ)
+    (h : Pin D Δ Γ Α m a b) (U : List (Option Lifetime)) : PinB U D Δ Γ Α m a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm, hX⟩ := hs
+    exact ih.tail ⟨X, m', Or.inl (Pin.StepMode.eq_of_ne hne hm), hX⟩
 
 /-- A bounded view is a view. -/
 theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -444,11 +496,11 @@ theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
   | cyclicMutBorrow h0 h1 h2 h3 h4 =>
       exact .cyclicMutBorrow h0 h1 h2 h3 h4
   | cyclicMutBorrowExists h0 h1 h2 h3 h4 h5 =>
-      exact .cyclicMutBorrowExists h0 h1 h2 h3 h4 h5
+      exact .cyclicMutBorrowExists h0 h1 h2 h3 h4 h5.toPin
   | deadMutBorrow h0 h1 h2 h3 h4 =>
       exact .deadMutBorrow h0 h1 h2 h3 h4
   | deadMutBorrowExists h0 h1 h2 h3 h4 h5 =>
-      exact .deadMutBorrowExists h0 h1 h2 h3 h4 h5
+      exact .deadMutBorrowExists h0 h1 h2 h3 h4 h5.toPin
   | shrBorrow h0 h1 h2 h3 =>
       exact .shrBorrow h0 h1 h2 h3
   | deadShrBorrow h0 h1 h2 h3 =>
@@ -480,7 +532,7 @@ theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
   | cyclicResBorrow h0 h1 h2 h3 h4 h5 =>
       exact .cyclicResBorrow h0 h1 h2 h3 h4 h5
   | cyclicResBorrowExists h0 h1 h2 h3 h4 h5 h6 =>
-      exact .cyclicResBorrowExists h0 h1 h2 h3 h4 h5 h6
+      exact .cyclicResBorrowExists h0 h1 h2 h3 h4 h5 h6.toPin
   | activatedResBorrow h0 h1 h2 ih2 =>
       exact .activatedResBorrow h0 h1 ih2
   | activatedResBorrowSkip h0 h1 ih1 =>
@@ -489,8 +541,8 @@ theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
       exact .resBorrowRight h0 ih1
   | resLoan h0 h1 h2 h3 h4 h5 h6 ih4 =>
       exact .resLoan h0 h1 h2 h3 ih4 h5 h6
-  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 ih5 =>
-      exact .resLoanExists h0 h1 h2 h3 h4 ih5 h6 h7
+  | resLoanExists h0 h1 h2 _ h3 h4 h5 h6 h7 h8 ih6 =>
+      exact .resLoanExists h0 h1 h2 h3 h4 h5 ih6 h7 h8
   | cyclicResLoan h0 h1 h2 h3 =>
       exact .cyclicResLoan h0 h1 h2 h3
   | cyclicResLoanExists h0 h1 h2 h3 h4 =>
@@ -538,9 +590,9 @@ theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
   | symbolicSubtype h0 h1 h2 ih2 =>
       exact .symbolicSubtype h0 h1 ih2
   | ifThenElseTrue h0 h1 h2 h3 ih2 =>
-      exact .ifThenElseTrue h0 h1 ih2 h3
+      exact .ifThenElseTrue h0 h1 ih2 h3.toPin
   | ifThenElseFalse h0 h1 h2 h3 ih3 =>
-      exact .ifThenElseFalse h0 h1 h2 ih3
+      exact .ifThenElseFalse h0 h1 h2.toPin ih3
 
 /-- A strict view is bounded by any bounds (no SharedSubtype-Lower node occurs in
     `shared-strict`). -/
@@ -632,7 +684,7 @@ theorem SharedSubtypeVT.toVTB_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   | resLoan h0 h1 h2 h3 h4 h5 h6 ih4 =>
       intro hm U
       exact .resLoan h0 h1 h2 h3 (ih4 (by subst hm; rfl) U) h5 h6
-  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 ih5 =>
+  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 h8 ih6 =>
       intro hm _
       cases h1.symm.trans hm
   | cyclicResLoan h0 h1 h2 h3 =>
@@ -706,10 +758,12 @@ theorem SharedSubtypeVT.toVTB_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       exact .symbolicSubtype h0 h1 (ih2 (by subst hm; rfl) U)
   | ifThenElseTrue h0 h1 h2 h3 ih2 =>
       intro hm U
-      exact .ifThenElseTrue h0 h1 (ih2 (by subst hm; rfl) U) h3
+      exact .ifThenElseTrue h0 h1 (ih2 (by subst hm; rfl) U)
+        (h3.toPinB_of_ne (fun _ h => by subst hm; cases h) U)
   | ifThenElseFalse h0 h1 h2 h3 ih3 =>
       intro hm U
-      exact .ifThenElseFalse h0 h1 h2 (ih3 (by subst hm; rfl) U)
+      exact .ifThenElseFalse h0 h1 (h2.toPinB_of_ne (fun _ h => by subst hm; cases h) U)
+        (ih3 (by subst hm; rfl) U)
 
 /-- Fewer bounds: a view bounded by `U₁` is bounded by every `U₂ ⊆ U₁`. -/
 theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -734,13 +788,13 @@ theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
       exact .cyclicMutBorrow h0 h1 h2 h3 h4
   | cyclicMutBorrowExists h0 h1 h2 h3 h4 h5 =>
       intro U₂ hU
-      exact .cyclicMutBorrowExists h0 h1 h2 h3 h4 h5
+      exact .cyclicMutBorrowExists h0 h1 h2 h3 h4 (h5.weaken hU)
   | deadMutBorrow h0 h1 h2 h3 h4 =>
       intro U₂ hU
       exact .deadMutBorrow h0 h1 h2 h3 h4
   | deadMutBorrowExists h0 h1 h2 h3 h4 h5 =>
       intro U₂ hU
-      exact .deadMutBorrowExists h0 h1 h2 h3 h4 h5
+      exact .deadMutBorrowExists h0 h1 h2 h3 h4 (h5.weaken hU)
   | shrBorrow h0 h1 h2 h3 =>
       intro U₂ hU
       exact .shrBorrow h0 h1 h2 h3
@@ -788,7 +842,7 @@ theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
       exact .cyclicResBorrow h0 h1 h2 h3 h4 h5
   | cyclicResBorrowExists h0 h1 h2 h3 h4 h5 h6 =>
       intro U₂ hU
-      exact .cyclicResBorrowExists h0 h1 h2 h3 h4 h5 h6
+      exact .cyclicResBorrowExists h0 h1 h2 h3 h4 h5 (h6.weaken hU)
   | activatedResBorrow h0 h1 h2 ih2 =>
       intro U₂ hU
       exact .activatedResBorrow h0 h1 (ih2 U₂ hU)
@@ -801,9 +855,10 @@ theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
   | resLoan h0 h1 h2 h3 h4 h5 h6 ih4 =>
       intro U₂ hU
       exact .resLoan h0 h1 h2 h3 (ih4 U₂ hU) h5 h6
-  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 ih5 =>
+  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 ih7 =>
       intro U₂ hU
-      exact .resLoanExists h0 h1 h2 h3 h4 (ih5 (_ :: U₂) (List.cons_subset_cons _ hU)) h6 h7
+      exact .resLoanExists h0 h1 h2 (fun u hu => h3 u (hU hu)) h4 h5 h6
+        (ih7 (_ :: U₂) (List.cons_subset_cons _ hU)) h8 h9
   | cyclicResLoan h0 h1 h2 h3 =>
       intro U₂ hU
       exact .cyclicResLoan h0 h1 h2 h3
@@ -875,10 +930,10 @@ theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
       exact .symbolicSubtype h0 h1 (ih2 U₂ hU)
   | ifThenElseTrue h0 h1 h2 h3 ih2 =>
       intro U₂ hU
-      exact .ifThenElseTrue h0 h1 (ih2 U₂ hU) h3
+      exact .ifThenElseTrue h0 h1 (ih2 U₂ hU) (h3.weaken hU)
   | ifThenElseFalse h0 h1 h2 h3 ih3 =>
       intro U₂ hU
-      exact .ifThenElseFalse h0 h1 h2 (ih3 U₂ hU)
+      exact .ifThenElseFalse h0 h1 (h2.weaken hU) (ih3 U₂ hU)
 
 /-- Lean-only: the hidden constraints justified inside `v` (as in `hidden_constraints_valid`)
     below every lifetime which is not in `H` and below every bound of `U` are entailed by `Γ'`:
