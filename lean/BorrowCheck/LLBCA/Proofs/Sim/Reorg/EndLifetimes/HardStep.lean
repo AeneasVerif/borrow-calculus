@@ -237,7 +237,22 @@ private theorem chainForget.mutLoan_none {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ
          The lowering needs it only for ExtSubtype-ReservedLoan-Dead-Right
          (`mutl(β, τ_f) ≤ resl(∅, τ_p, τ_c, β, τ_f)`), which does not check `no_forbidden(τ_f)`;
          without it the lowering is false (`BC.ExtSubtype.mutLoan_lower_none`). Every other
-         first step checks `τ` itself. -/
+         first step checks `τ` itself.
+         Missing fact: nothing in scope constrains `X₀`, and the `no_forbidden` premises of
+         Forgettable-MutableBorrow / -ReservedLoan constrain the content image only at the
+         borrow node (not a loan whose image is dropped below a hidden shared loan or a ghost,
+         nor — until the removal of the affine split of Forgettable-Tuple / -Adt is mirrored —
+         the siblings' budgets those rules consume). Closing it needs one of:
+         (A) hidden-lifetime freshness — the lifetimes bound by a chain step (`X₀`) and the
+         binding budgets consumed in `Γ` (by HasType-Tuple / -Cons above the HasType-Bot node)
+         never occur in the content type of a loan reached by the forgettability derivation
+         (no invariant states this today); or (B) a whole-chain
+         lowering — replace the first step by `mutl(∅, τ) ≤ …` and re-derive the remaining
+         steps, allowing ExtSubtype-ReservedLoan-Dead-Right to be replaced by a step that keeps
+         `β = ∅` along the chain (unproved; it changes every later step's source). The
+         alternative of prepending `mutl(∅, τ) ≤ mutl(α, τ)` needs `no_forbidden(Γ, mutl(α, τ))`
+         at the leaf, which is false in general (a loan inside an existential ADT may mention
+         the ADT's hidden lifetime, consumed by a sibling). -/
       sorry
     have h0' : τs (Fin.castSucc 0) = .mutLoan (some α) τ := h0
     have hlow := BC.ExtSubtype.mutLoan_lower_none (β := some α) (h0' ▸ hsteps 0) hσ
