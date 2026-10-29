@@ -487,6 +487,74 @@ private theorem SimpleEndPair.hiddenRBs {Γk : BC.LftCtx} {Γ : LftCtx} {old new
       | var => rfl | deref => rfl | loan => rfl | cycle => rfl | bot => rfl | field => rfl
       | ifThenElse => rfl))
 
+private theorem SimpleEndPair.childAt {Γk : BC.LftCtx} {old new : Value}
+    (h : SimpleEndPair Γk old new) : ∀ e c, new.childAt e = some c → old.childAt e = some c := by
+  have hsame : ∀ {old new : Value}, (∀ e, new.childAt e = old.childAt e) →
+      ∀ e c, new.childAt e = some c → old.childAt e = some c := fun h => childAt_same h
+  cases h with
+  | resLoanKeep hold hnew _ | resBorrowKeep hold hnew _ | cyclicResBorrowKeep hold hnew _
+  | shrLoan hold hnew _ | mutBorrowKeep hold hnew _ | cyclicMutBorrowKeep hold hnew _
+  | cyclicMutLoan hold hnew _ =>
+    subst hold hnew
+    exact hsame (fun e => by cases e with
+      | var => rfl | deref => rfl | loan => rfl | cycle => rfl | bot => rfl | field => rfl
+      | ifThenElse => rfl)
+  | activatedResLoan hold hnew | activatedResBorrow hold hnew | deadMutBorrow hold hnew
+  | deadShrBorrow hold hnew | shrBorrowKeep hold hnew | fakeMutLoan hold hnew =>
+    subst hold hnew
+    exact hsame (fun e => by cases e with
+      | var => rfl | deref => rfl | loan => rfl | cycle => rfl | bot => rfl | field => rfl
+      | ifThenElse => rfl)
+
+/-- A simple ending step keeps the reserved borrows of the rewritten value, with their `α₀`, at
+    their paths. -/
+private theorem SimpleEndPair.rbsWithin {Γk : BC.LftCtx} {old new : Value}
+    (h : SimpleEndPair Γk old new) : new.RBsWithin old := by
+  intro P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  cases P with
+  | nil =>
+    have he := hr.det (.base rfl rfl)
+    cases h with
+    | resBorrowKeep hold hnew _ =>
+      subst hold hnew
+      simp only [Value.resBorrow.injEq] at he
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, -, rfl, rfl⟩ := he
+      exact ⟨[], _, _, _, _, _, _, _, _, _, rfl, .base rfl rfl⟩
+    | resLoanKeep _ hnew _ | cyclicResBorrowKeep _ hnew _ | shrLoan _ hnew _
+    | mutBorrowKeep _ hnew _ | cyclicMutBorrowKeep _ hnew _ | cyclicMutLoan _ hnew _ =>
+      subst hnew; cases he
+    | activatedResLoan _ hnew | activatedResBorrow _ hnew | deadMutBorrow _ hnew
+    | deadShrBorrow _ hnew | shrBorrowKeep _ hnew | fakeMutLoan _ hnew =>
+      subst hnew; cases he
+  | cons e P' =>
+    obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+    exact ⟨e :: P', res, ℓ, α, τ_p, τ_s, β₀, β, τ_f_0, τ_f, rfl,
+      Read.cons_iff.mpr ⟨c, h.childAt e c hc, hrc⟩⟩
+
+private theorem endLftOpt_eq_or_none (Γ : BC.LftCtx) (β : Option Lifetime) :
+    endLftOpt Γ β = β ∨ endLftOpt Γ β = none := by
+  unfold endLftOpt
+  split
+  case isTrue => exact Or.inr rfl
+  case isFalse => exact Or.inl rfl
+
+/-- A view holder rewritten by a simple ending step is a shell of the original one. -/
+private theorem SimpleEndPair.shellOf {Γk : BC.LftCtx} {old new : Value}
+    (h : SimpleEndPair Γk old new) (hx : new.ViewHolder) : old.ShellOf new := by
+  cases h with
+  | resLoanKeep hold hnew _ => subst hold hnew; exact .resLoan rfl rfl .refl
+  | resBorrowKeep hold hnew _ => subst hold hnew; exact .resBorrow rfl rfl
+  | cyclicResBorrowKeep hold hnew _ => subst hold hnew; exact .cyclicResBorrow rfl rfl
+  | activatedResBorrow hold hnew =>
+    subst hold hnew
+    exact .activatedResBorrow rfl rfl (endLftOpt_eq_or_none _ _) .refl
+  | mutBorrowKeep hold hnew _ => subst hold hnew; exact .mutBorrow rfl rfl .refl
+  | cyclicMutBorrowKeep hold hnew _ => subst hold hnew; exact .cyclicMutBorrow rfl rfl .refl
+  | cyclicMutLoan hold hnew _ => subst hold hnew; exact .cyclicMutLoan rfl rfl
+  | activatedResLoan _ hnew | deadMutBorrow _ hnew | deadShrBorrow _ hnew
+  | shrBorrowKeep _ hnew | shrLoan _ hnew _ | fakeMutLoan _ hnew =>
+    subst hnew; simp [Value.ViewHolder] at hx
+
 private theorem optLftSet_cons_none_subset (α : Option Lifetime) (l : List (Option Lifetime)) :
     optLftSet (none :: l) ⊆ optLftSet (α :: l) := by
   intro x hx
@@ -981,12 +1049,17 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hiddenRBs := hinv.hiddenInv.hiddenRBs.write
         (hpair.hiddenRBs (hinv.hiddenInv.hiddenRBs.read hread)) hwrite
       futureViews := by
-        -- TODO(exadt-w3): the future-view conjunct through a simple ending step: the ancestors
-        -- of `π` are shells (`EnvWrite.shell_cases`, the reserved borrows of `new` are those of
-        -- `old` with the same `α₀`), but the rewritten holder itself only changes fields the
-        -- conjunct does not read (and an ARB's `β?` to `∅`, whose image is trivially fine);
-        -- `Value.ShellOf` needs metadata-changing constructors for it.
-        sorry }⟩,
+        refine Env.HiddenFutureViews.of_shells (fun {σ x} hr hx => ?_) hinv.hiddenInv.futureViews
+        rcases hwrite.shell_cases hread hpair.rbsWithin hr hx with ⟨S, hrS⟩ | hsh
+        · cases S with
+          | nil =>
+            obtain rfl := hrS.det (.base rfl rfl)
+            exact ⟨π, old, hread, hpair.shellOf hx⟩
+          | cons e S' =>
+            obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hrS
+            exact ⟨⟨π.pos, π.projs ++ e :: S'⟩, x,
+              hread.append (Read.cons_iff.mpr ⟨c, hpair.childAt e c hc, hrc⟩), .same rfl⟩
+        · exact hsh }⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

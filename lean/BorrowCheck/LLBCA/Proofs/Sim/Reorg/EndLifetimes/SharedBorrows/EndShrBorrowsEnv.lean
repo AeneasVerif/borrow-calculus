@@ -155,27 +155,23 @@ private theorem Value.endHardShrBorrows_shellOf {Ξ : BC.LftCtx} (w : Value)
   | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow =>
       exact .same (by simp only [Value.endHardShrBorrows])
   | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
-      exact .mutBorrow (v := c.endHardShrBorrows Ξ) rfl
-        (by simp only [Value.endHardShrBorrows]) c.endHardShrBorrows_rbsWithin
+      simp only [Value.endHardShrBorrows]
+      exact .mutBorrow rfl rfl c.endHardShrBorrows_rbsWithin
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c =>
-      exact .cyclicMutBorrow (v := c.endHardShrBorrows Ξ) rfl
-        (by simp only [Value.endHardShrBorrows])
-        c.endHardShrBorrows_rbsWithin
+      simp only [Value.endHardShrBorrows]
+      exact .cyclicMutBorrow rfl rfl c.endHardShrBorrows_rbsWithin
   | virtualMutLoan α₀ α c τ_f τs =>
-      exact .virtualMutLoan (v := c.endHardShrBorrows Ξ) rfl
-        (by simp only [Value.endHardShrBorrows])
-        c.endHardShrBorrows_rbsWithin
+      simp only [Value.endHardShrBorrows]
+      exact .virtualMutLoan rfl rfl c.endHardShrBorrows_rbsWithin
   | resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs =>
-      exact .resLoan (v := c.endHardShrBorrows Ξ) rfl
-        (by simp only [Value.endHardShrBorrows]) c.endHardShrBorrows_rbsWithin
+      simp only [Value.endHardShrBorrows]
+      exact .resLoan rfl rfl c.endHardShrBorrows_rbsWithin
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c =>
-      exact .cyclicResLoan (v := c.endHardShrBorrows Ξ) rfl
-        (by simp only [Value.endHardShrBorrows])
-        c.endHardShrBorrows_rbsWithin
+      simp only [Value.endHardShrBorrows]
+      exact .cyclicResLoan rfl rfl c.endHardShrBorrows_rbsWithin
   | activatedResBorrow α τ_p β τ_f c =>
-      exact .activatedResBorrow (v := c.endHardShrBorrows Ξ) rfl
-        (by simp only [Value.endHardShrBorrows])
-        c.endHardShrBorrows_rbsWithin
+      simp only [Value.endHardShrBorrows]
+      exact .activatedResBorrow rfl rfl (Or.inl rfl) c.endHardShrBorrows_rbsWithin
   | shrBorrow ℓ α₀ τ₀ α τ =>
       by_cases hh : ¬ BC.LftLive Ξ α₀
       · simp [Value.endHardShrBorrows, hh, Value.ViewHolder] at hx
