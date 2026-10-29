@@ -323,7 +323,7 @@ theorem Env.SimInvariant.envAccess_hiddenFree {Δ : TyVarCtx} {Γ : LftCtx}
           | named y =>
               simp only [Option.some.injEq] at hb
               subst hb
-              have h3 := hinv.hiddenWf.2.2 y v
+              have h3 := hinv.hiddenWf.2.2.1 y v
                 (mem_consAnonList_of_mem (Env.mem_bindings_of_mem_curFrame hm))
               have hx' : x ∈ v.toBC.lifetimes := by
                 have hsub := BC.Access.lifetimes_subset ha hx
@@ -346,7 +346,8 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       BC.Literal.Val.toType, BC.Value.substSymbols])⟩
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
-    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]),
+    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
+      (Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr),
     hhcv.consAnon _,
     hcsc.consAnon Read.lit_not_cyclic, hshc.consAnon_lit⟩
   · simpa [Env.consAnonList] using
@@ -378,7 +379,8 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon, hfrozen⟩,
     hclosed.consAnon Value.ClosedCycles.lit,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
-    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]),
+    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
+      (Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr),
     hhcv.consAnon _,
     hcsc.consAnon Read.lit_not_cyclic, hshc.consAnon_lit⟩
 
@@ -1175,6 +1177,70 @@ theorem Copy.noAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ghost hv hQ hinner =>
           cases hv
           exact ih _ _ _ _ _ _ _ _ hinner
+      | _ => simp only [reduceCtorEq] at *
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | botSkip _ _ ih =>
+      exact ih
+
+/-- A copied value holds no reserved borrow: `Copy` has no reserved-borrow clause. -/
+theorem Copy.noResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') :
+    ∀ Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
+      ¬ Read v' Q (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) := by
+  induction h with
+  | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
+  | ifThenElseSkip hv hi ih => exact ih
+  | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' | fnPtr _ hv' =>
+      subst hv'
+      intro Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hread
+      cases hread with
+      | base _ hv => simp at hv
+      | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv ho hc hcompat hvalid ih =>
+      subst ho
+      intro Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+      cases hr with
+      | base hp he => cases he
+      | ifThenElse hv hp hi => cases hv; exact ih _ _ _ _ _ _ _ _ _ _ _ hi
+      | var hv | derefBox hv | derefMutBorrow hv
+      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+      | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv | ghost hv => cases hv
+  | var _ hv' _ _ ih =>
+      subst hv'
+      intro Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hread
+      cases hread with
+      | base _ hv => simp at hv
+      | var hv hQ hinner =>
+          injection hv with _ hv'
+          subst hv'
+          exact ih _ _ _ _ _ _ _ _ _ _ _ hinner
+      | _ => simp only [reduceCtorEq] at *
+  | shrBorrow _ hv' _ _ _ =>
+      subst hv'
+      intro Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hread
+      cases hread with
+      | base _ hv => simp at hv
+      | _ => simp only [reduceCtorEq] at *
+  | tuple _ hv' hlen _ ih =>
+      subst hv'
+      intro Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hread
+      cases hread with
+      | base _ hv => simp at hv
+      | @fieldTuple _ _ v_i vs' i _ _ hv hlookup hQ hinner =>
+          injection hv with hvs
+          subst hvs
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          exact ih i (by omega) _ _ _ _ _ _ _ _ _ _ _ (by rw [← hget] at hinner; exact hinner)
+      | _ => simp only [reduceCtorEq] at *
+  | ghost _ hv' _ ih =>
+      subst hv'
+      intro Q res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hread
+      cases hread with
+      | base _ hv => simp at hv
+      | ghost hv hQ hinner =>
+          cases hv
+          exact ih _ _ _ _ _ _ _ _ _ _ _ hinner
       | _ => simp only [reduceCtorEq] at *
   | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
   | botSkip _ _ ih =>
@@ -2816,7 +2882,10 @@ theorem Env.SimInvariant.unghost_head {Δ : TyVarCtx} {Γ : LftCtx} {held : List
       (Env.ClosedCycles.tail_consAnonList (held := [v]) hclosed) hcl
   · exact Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
       (Env.BorrowDepAcyclic.tail_consAnonList (held := [v]) hacyc) hnm
-  · exact HiddenWf.consAnon hadt (by rw [hhid]; simp) (HiddenWf.of_consAnon hhwf)
+  · refine HiddenWf.consAnon hadt (by rw [hhid]; simp) ?_ (HiddenWf.of_consAnon hhwf)
+    refine Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => ?_
+    rw [← Read.scalar_eq hs hr] at hs
+    exact hs
   · exact HiddenConstraintsValid.consAnon _ (HiddenConstraintsValid.of_consAnon
       (fun P vis ℓ ρ w hr => (hreadv hr).2 vis ℓ ρ w rfl)
       (fun _ _ _ _ _ _ _ _ _ hr => (hreadv hr).1 True.intro)
@@ -4588,7 +4657,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
         p .immut τ π := by
     simpa using hacc
   obtain ⟨v₀, π'₀, ρ₀, hpl₀, ⟨m, hm, hrel₀, -⟩, hread₀, hal₀⟩ :=
-    access_shared hwf (hsat.loansHiddenSat hhwf.2.1.2.2) hhwf.2.2 hacyc haccFull
+    access_shared hwf (hsat.loansHiddenSat hhwf.2.1.2.2) hhwf.2.2.1 hacyc haccFull
   obtain ⟨v, π', ρ, hpl, hrel, hread, hal, hng⟩ :=
     shared_place_peelGhost hpl₀ hrel₀ hread₀ hal₀
   obtain ⟨i, Pi⟩ := π
@@ -4598,7 +4667,8 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     Value.sharedCopy hwf.declsWf hm hwf hclosed hacyc hread hal hrel halτ hcp
   have hhwfTarget : HiddenWf D Γ (Env.consAnon target (Env.consAnonList held Ω)) :=
     HiddenWf.consAnon hcopy.noAdt
-      (hcopy.hiddenOf_subset.trans ((hread.hiddenOf_subset).trans hhwf.2.1.2.2)) hhwf
+      (hcopy.hiddenOf_subset.trans ((hread.hiddenOf_subset).trans hhwf.2.1.2.2))
+      (Value.HiddenRBs.of_not_read hcopy.noResBorrow) hhwf
   -- The premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy: the copy holds no shared loan, so the
   -- saturation of `Γ` carries over to the extended environment, where it implies the closure.
   have hshcCopy : ShcClosed Γ (Env.consAnon target (Env.consAnonList held Ω)) :=
