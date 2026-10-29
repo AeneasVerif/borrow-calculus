@@ -245,19 +245,6 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
             (Values.AllValidLifetimes.get hfields i hi)
             (Values.noLifetimeFor_get hnone i hi) rfl)
 
-/-- Killing a dead lifetime leaves an LLBC^α lifetime context unchanged. -/
-theorem LftCtx.kill_eq_of_dead {Γ : LftCtx} {α : Option Lifetime}
-    (h : BC.LftDead Γ α) : Γ.kill α = Γ := by
-  cases α with
-  | none => rfl
-  | some a =>
-      have hk : Γ.toLftCtx.killSet {a} = Γ.toLftCtx := BC.LftCtx.kill_eq_of_dead h
-      obtain ⟨Γ₀, hid, hl, hf, hc⟩ := Γ
-      simp only [LftCtx.kill, LftCtx.killSet] at hk ⊢
-      congr 1
-      · rw [hk]
-        exact Finset.inter_eq_left.mpr hl
-
 private theorem BC.LftCtx.killSet_kill_pending
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {α : Option Lifetime}

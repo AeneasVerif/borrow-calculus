@@ -371,6 +371,19 @@ theorem LftCtx.not_hidden_of_toBC_allValid {Γ : LftCtx} {τ : BC.Value}
     (h : τ.AllValidLifetimes Γ.toBC) : ∀ x ∈ τ.lifetimes, x ∉ Γ.hidden :=
   fun _ hx => (Finset.mem_sdiff.mp (BC.Value.AllValidLifetimes.live_of_mem τ h hx)).2
 
+/-- Killing a dead lifetime leaves an LLBC^α lifetime context unchanged. -/
+theorem LftCtx.kill_eq_of_dead {Γ : LftCtx} {α : Option BC.Lifetime}
+    (h : BC.LftDead Γ α) : Γ.kill α = Γ := by
+  cases α with
+  | none => rfl
+  | some a =>
+      have hk : Γ.toLftCtx.killSet {a} = Γ.toLftCtx := BC.LftCtx.kill_eq_of_dead h
+      obtain ⟨Γ₀, hid, hl, hf, hc⟩ := Γ
+      simp only [LftCtx.kill, LftCtx.killSet] at hk ⊢
+      congr 1
+      · rw [hk]
+        exact Finset.inter_eq_left.mpr hl
+
 end BorrowCheck.LLBCA
 
 end
