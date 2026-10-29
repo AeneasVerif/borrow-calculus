@@ -1785,7 +1785,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         -- carries no such hypothesis; threading it means a new `key` premise
                         -- re-established at every recursive call.
                         sorry)
-                      nofun he'
+                      he'
                       (hfe₀.change_alpha (Α' := BC.LftSet.filterLe Γ (some α₀) Α)
                         (fun _ _ => Or.inl rfl)).toExt
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
@@ -2127,7 +2127,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     -- TODO(exadt-w3): `hidden(v) ⊆ hidden(Γ)` (transport premise): `key`
                     -- carries no such hypothesis; threading it means a new `key` premise
                     -- re-established at every recursive call.
-                    sorry) nofun
+                    sorry)
                   hto hforget.toExt
               have hwfb := BC.Value.WellFormed.bot_iff.mp hwfτ'C
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
@@ -2179,7 +2179,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         -- carries no such hypothesis; threading it means a new `key` premise
                         -- re-established at every recursive call.
                         sorry)
-                      nofun hto
+                      hto
                       (hforget.change_alpha (Α' := Α) (fun _ _ => Or.inl rfl)).toExt
                   have ht : HasType D Δ (Γ.kill (some α)) Α v τ_inner :=
                     HasType.of_subtype

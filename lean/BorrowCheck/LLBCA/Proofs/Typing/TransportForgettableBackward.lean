@@ -341,13 +341,13 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                           (fun x hx => Multiset.mem_toFinset.mpr hx) ⟨_, _, _, hwf.1⟩
                       exact h₂.mono_budget hinY hinY
                   | false =>
-                      -- TODO(exadt-w3): `μ^?` hidden (reached only below a mutable borrow or
-                      -- reserved loan whose current lifetime is hidden; the root `μ^?` is not
-                      -- hidden): the cone condition of `ForgettableU.mono_cone_mu` (no hidden
-                      -- lifetime of `inner` below `μ^?`) needs the current lifetimes of the
-                      -- borrows of the value not hidden (`TransportSide`, from `hidden_wf` at the
-                      -- named bindings) — a further hypothesis of
-                      -- `transportForgettableBackward_budget(_w)`, owner decision.
+                      -- TODO(exadt-w3): `μ^?` hidden (at the root, or below a mutable borrow or
+                      -- reserved loan whose current lifetime is hidden): the cone condition of
+                      -- `ForgettableU.mono_cone_mu` (no hidden lifetime of `inner` below `μ^?`)
+                      -- needs `μ^?` and the current lifetimes of the borrows of the value not
+                      -- hidden (`TransportSide`; from `hidden_wf` at the named bindings only) — a
+                      -- further hypothesis of `transportForgettableBackward_budget(_w)`, owner
+                      -- decision.
                       sorry
           | false =>
               -- TODO(exadt-w3): `inner` forgettable at `inside = false` from its stored
@@ -627,13 +627,13 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                       (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
                       ⟨_, _, _, hwk k hk⟩
                 | false =>
-                    -- TODO(exadt-w3): `μ^?` live and hidden (reached only below a mutable borrow
-                    -- or reserved loan whose current lifetime is hidden; the root `μ^?` is not
-                    -- hidden) and some lifetime hidden: the fields must be forgotten in the
-                    -- stronger context `(ext Γ).extendC (leEach μ ηs)`; the cone condition of
+                    -- TODO(exadt-w3): `μ^?` live and hidden (at the root, or below a mutable
+                    -- borrow or reserved loan whose current lifetime is hidden) and some lifetime
+                    -- hidden: the fields must be forgotten in the stronger context
+                    -- `(ext Γ).extendC (leEach μ ηs)`; the cone condition of
                     -- `ForgettableU.mono_cone_mu` (no hidden lifetime of `v` below `μ^?`) needs
-                    -- the current lifetimes of the borrows of the value not hidden
-                    -- (`TransportSide`, from `hidden_wf` at the named bindings) — a further
+                    -- `μ^?` and the current lifetimes of the borrows of the value not hidden
+                    -- (`TransportSide`; from `hidden_wf` at the named bindings only) — a further
                     -- hypothesis of `transportForgettableBackward_budget(_w)`, owner decision.
                     sorry
           cases cons with
@@ -681,26 +681,6 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
                 hμ h₁) (chainForget_ext h₀)
 
-/-- BC (extended) forgettability of the exact functional image of a well-formed value implies
-    LLBCα forgettability, at a budget covering the hidden lifetimes of the value, whose
-    hidden lists are pairwise distinct (e.g. any value read from `Ω` under `hidden_wf`,
-    `HiddenWf.hiddenDistinct`) and hidden in `Γ`, with `μ^?` not hidden. -/
-theorem transportForgettableBackward_budget {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
-    {inside : Bool}
-    {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hY : v.hiddenOf ≤ Y) (hdist : v.HiddenDistinct)
-    (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) (hμ : ∀ a, μ = some a → a ∉ Γ.hidden)
-    (hto : v.toBC = τ)
-    (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
-    Forgettable D Δ (.ext Γ) μ Α Y inside v := by
-  subst hto
-  exact transportForgettableBackward_aux (S := Y.toFinset) hD (sizeOf v + 1)
-    (Nat.lt_succ_self _) hwf (.of_kept fun _ hβ => Or.inr hβ)
-    (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid (strict := true) (fun _ => hμ) hforget
-
 /-- `transportForgettableBackward_budget` with the well-formedness index `Αw` retargeted into
     the forgettability index `Α`: every lifetime of `Αw` is dead, kept in `Α`, or below a
     lifetime of `Α` that the budget does not bind. Without this hypothesis the statement is
@@ -714,13 +694,37 @@ theorem transportForgettableBackward_budget_w {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Αw allowDead)
     (hret : AlphaRetargetHidden Γ Y.toFinset Αw Α)
     (hY : v.hiddenOf ≤ Y) (hdist : v.HiddenDistinct)
-    (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) (hμ : ∀ a, μ = some a → a ∉ Γ.hidden)
+    (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
     Forgettable D Δ (.ext Γ) μ Α Y inside v := by
   subst hto
-  exact transportForgettableBackward_aux hD (sizeOf v + 1) (Nat.lt_succ_self _) hwf hret
-    (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid (strict := true) (fun _ => hμ)
+  by_cases hμ : ∀ a, μ = some a → a ∉ Γ.hidden
+  · case pos =>
+      exact transportForgettableBackward_aux hD (sizeOf v + 1) (Nat.lt_succ_self _) hwf hret
+        (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid (strict := true) (fun _ => hμ)
+        hforget
+  · case neg =>
+      exact transportForgettableBackward_aux hD (sizeOf v + 1) (Nat.lt_succ_self _) hwf hret
+        (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid (strict := false)
+        (fun h => by cases h) hforget
+
+/-- BC (extended) forgettability of the exact functional image of a well-formed value implies
+    LLBCα forgettability, at a budget covering the hidden lifetimes of the value, whose
+    hidden lists are pairwise distinct (e.g. any value read from `Ω` under `hidden_wf`,
+    `HiddenWf.hiddenDistinct`) and hidden in `Γ`. -/
+theorem transportForgettableBackward_budget {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool}
+    {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hY : v.hiddenOf ≤ Y) (hdist : v.HiddenDistinct)
+    (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden)
+    (hto : v.toBC = τ)
+    (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
+    Forgettable D Δ (.ext Γ) μ Α Y inside v :=
+  transportForgettableBackward_budget_w hD hwf (.of_kept fun _ hβ => Or.inr hβ) hY hdist hhid hto
     hforget
 
 end BorrowCheck.LLBCA

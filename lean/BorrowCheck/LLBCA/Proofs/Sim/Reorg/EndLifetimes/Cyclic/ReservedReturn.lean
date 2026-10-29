@@ -546,11 +546,10 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       LftMultiset.ShiftLe Y Y' (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).hiddenOf
         (if vis then Value.fakeMutLoan β'_l v_f else v_f).hiddenOf →
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).hiddenOf ≤ Y →
-      (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
         (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
-    intro μ Α' Y Y' inside hside hsh hcov hμ hf
+    intro μ Α' Y Y' inside hside hsh hcov hf
     have _hcf := hf.cyclicResLoan_future
     /- TODO(exadt-w3): invert `chain_forget` of `mutLoan β_l latest(f_l, τ⃗)` (`_hcf`) at a
        mutable-loan head: the BC forgettability of the future type `latest(f_l, τ⃗)` itself (not of
@@ -573,11 +572,11 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         exact (hinv.hiddenInv.hiddenDistinct.read hloan).read
           (.cyclicResLoan rfl rfl (.base rfl rfl))
       rcases hside with hins | hfrozen | hretarget
-      · exact transportForgettableBackward_budget_w hD hwf hins hY hdist hvfHidden hμ hto
+      · exact transportForgettableBackward_budget_w hD hwf hins hY hdist hvfHidden hto
           hinner
       · exact (hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · exact transportForgettableBackward_budget hD (hwf.change_alpha_core (.of_kept hretarget))
-          hY hdist hvfHidden hμ hto hinner
+          hY hdist hvfHidden hto hinner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) β'_l := by
       rcases hallow with hi | hd
       · exact .inl hi

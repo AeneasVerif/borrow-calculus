@@ -262,12 +262,11 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       LftMultiset.ShiftLe Y Y' (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).hiddenOf
         (if vis then Value.fakeMutLoan α_l restored else restored).hiddenOf →
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).hiddenOf ≤ Y →
-      (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
-    intro μ Α' Y Y' inside hside hsh _ hμ hf
+    intro μ Α' Y Y' inside hside hsh _ hf
     have _hcf := Forgettable.cyclicMutLoan_inv hf
     /- TODO(exadt-w3): invert `chain_forget` of `mutLoan α_l latest(τ_f, τ⃗)` (`_hcf`) at a
        mutable-loan head: the BC forgettability of the future type `latest(τ_f, τ⃗)` itself (not
@@ -289,12 +288,12 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       rcases hside with hins | hfrozen | hretarget
       · rw [halpha] at hins
         exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hins hY
-          hrestoredHid.1 hrestoredHidden hμ htoRestored hbcInner
+          hrestoredHid.1 hrestoredHidden htoRestored hbcInner
       · exact hfrozen.elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward_budget hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha_core (.of_kept hretarget)) hY hrestoredHid.1
-          hrestoredHidden hμ htoRestored hbcInner
+          hrestoredHidden htoRestored hbcInner
     cases vis with
     | true => exact .fakeMutLoan rfl hallow hrestoredForget
     | false => exact hrestoredForget
@@ -762,7 +761,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       (hinv.hiddenOf_live hhid)
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
-    · intro μ Α Y Y' inside hside hsh _ _ hf
+    · intro μ Α Y Y' inside hside hsh _ hf
       cases hf with
       | ifThenElse hv => cases hv
       | cyclicResLoan hv hf =>
@@ -818,7 +817,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · simpa only [CompatType, hto] using hw.2.2.1.symm
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout
-  · intro μ Α Y Y' inside hside hsh _ _ hf
+  · intro μ Α Y Y' inside hside hsh _ hf
     cases hf with
     | ifThenElse hv => cases hv
     | cyclicResBorrow hv hf =>

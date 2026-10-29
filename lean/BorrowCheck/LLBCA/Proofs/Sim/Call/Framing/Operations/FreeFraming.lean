@@ -104,7 +104,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
       (Read.hiddenOf_mem
         ((show HiddenWf D Γ Ω by simpa [Env.consAnonList] using hinv₀.hiddenWf).hiddenOf_hidden
           (place_envRead hpl)) (.derefBox rfl rfl (.base rfl rfl)))
-      nofun hto_v hdrop.toExt
+      hto_v hdrop.toExt
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup hreal

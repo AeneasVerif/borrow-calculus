@@ -338,12 +338,11 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       LftMultiset.ShiftLe Y Y' (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf
         (if vis then Value.fakeMutLoan α'_l restored else restored).hiddenOf →
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf ≤ Y →
-      (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
         (if vis then Value.fakeMutLoan α'_l restored else restored) := by
-    intro μ Α' Y Y' inside hside hsh _ hμ hf
+    intro μ Α' Y Y' inside hside hsh _ hf
     have _hcf := Forgettable.mutLoan_inv hf
     /- TODO(exadt-w3): invert `chain_forget` of `mutLoan α_l latest(τ_f, τ⃗)` (`_hcf`) at a
        mutable-loan head: the chain from the loan image keeps a mutable loan of lifetime `α_l`
@@ -366,13 +365,13 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       rcases hside with hins | hfrozen | hretarget
       · rw [halpha] at hins
         exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hins hY
-          hrestoredHid.1 hrestoredHidden hμ htoRestored hbcInner
+          hrestoredHid.1 hrestoredHidden htoRestored hbcInner
       · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
         exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward_budget hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha_core (.of_kept hretarget)) hY hrestoredHid.1
-          hrestoredHidden hμ htoRestored hbcInner
+          hrestoredHidden htoRestored hbcInner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) α'_l :=
       hallow.imp id (fun h => h.leDead hα_l)
     cases vis with

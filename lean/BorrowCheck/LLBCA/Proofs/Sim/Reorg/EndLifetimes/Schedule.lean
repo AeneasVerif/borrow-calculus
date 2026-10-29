@@ -2523,7 +2523,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
           (.resLoan rfl rfl (.base rfl rfl))
       exact ⟨HasType.of_subtype ht, Forgettable.of_toBC hinv.wellFormed.declsWf
         (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h)) hdist
-        hcurHidden nofun rfl (BC.Forgettable.toExt hf)⟩
+        hcurHidden rfl (BC.Forgettable.toExt hf)⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2937,7 +2937,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hforgetCut : Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true cut :=
           hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl
             (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
-            nofun hforgetCurrent
+            hforgetCurrent
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow
         have hlCut : cut.AllValidLifetimes Γ :=

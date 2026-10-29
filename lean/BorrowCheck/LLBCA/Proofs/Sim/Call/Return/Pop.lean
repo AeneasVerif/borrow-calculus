@@ -304,7 +304,7 @@ theorem current_droppable_of_binding_bottoms
   | anon => exact hd hm rfl
   | named x =>
       obtain ⟨τ, ht⟩ := hb x v hp
-      exact Forgettable.of_toBC hD (hw _ hm) (hdist _ hm) (hhid _ hm) nofun ht (.bot rfl)
+      exact Forgettable.of_toBC hD (hw _ hm) (hdist _ hm) (hhid _ hm) ht (.bot rfl)
 
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
