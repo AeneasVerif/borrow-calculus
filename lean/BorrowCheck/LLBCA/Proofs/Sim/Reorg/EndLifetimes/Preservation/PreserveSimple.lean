@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.DeadLifetimes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvWrite
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainDeadNorm
 
 @[expose] public section
 
@@ -355,21 +356,12 @@ private theorem endLftOpt_toFinset_subset {Γ : BC.LftCtx} (α : Option Lifetime
     simp at hx
   case isFalse => exact Finset.Subset.refl _
 
-/-- Lean-only: `α'^?` is `α^?`, or `∅` in place of a dead `α^?`. Proof-only. -/
-private def LftNorm (Γ : BC.LftCtx) (α' α : Option Lifetime) : Prop :=
-  α' = α ∨ (α' = none ∧ BC.LftDead Γ α)
-
-private theorem LftNorm.mono {Γ Γ' : BC.LftCtx} (hle : BC.Ctx.Le Γ Γ') {α' α : Option Lifetime}
-    (h : LftNorm Γ α' α) : LftNorm Γ' α' α := by
-  rcases h with h | ⟨h, hd⟩
-  case inl => exact Or.inl h
-  case inr => exact Or.inr ⟨h, hle.lftDead hd⟩
-
-private theorem LftNorm.endLftOpt {Γ Γ' : BC.LftCtx} (hle : BC.Ctx.Le Γ Γ') (α : Option Lifetime) :
-    LftNorm Γ' (endLftOpt Γ α) α := by
+/-- Ending an optional lifetime replaces it by `∅` when it is dead. -/
+private theorem lftDeadNorm_endLftOpt (Γ₀ : BC.LftCtx) (α : Option Lifetime) :
+    BC.LftDeadNorm Γ₀ (endLftOpt Γ₀ α) α := by
   unfold LLBCA.endLftOpt
   split
-  case isTrue hd => exact Or.inr ⟨rfl, hle.lftDead hd⟩
+  case isTrue hd => exact Or.inr ⟨rfl, hd⟩
   case isFalse => exact Or.inl rfl
 
 private theorem notForbidden_endLftOpt {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {α : Option Lifetime}
@@ -380,39 +372,6 @@ private theorem notForbidden_endLftOpt {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {
     intro a ha
     cases ha
   case isFalse => exact h
-
-/-- Lean-only: `τ₀` is `τ` with some of the lifetimes at the head of a mutable loan, a mutable
-    borrow or a reserved borrow replaced by `∅`, when they are dead. Proof-only. -/
-private inductive DeadHead (Γ : BC.LftCtx) (τ₀ τ : BC.Value) : Prop where
-  | mutLoan : ∀ {α' α : Option Lifetime} {σ : BC.Value},
-      τ₀ = .mutLoan α' σ → τ = .mutLoan α σ → LftNorm Γ α' α → DeadHead Γ τ₀ τ
-  | mutBorrow : ∀ {α' α : Option Lifetime} {σ_p σ_c : BC.Value},
-      τ₀ = .mutBorrow α' σ_p σ_c → τ = .mutBorrow α σ_p σ_c → LftNorm Γ α' α →
-      DeadHead Γ τ₀ τ
-  | resBorrow : ∀ {α' α β' β : Option Lifetime} {σ_p σ_f : BC.Value},
-      τ₀ = .resBorrow α' σ_p β' σ_f → τ = .resBorrow α σ_p β σ_f → LftNorm Γ α' α →
-      LftNorm Γ β' β → DeadHead Γ τ₀ τ
-
-/-- **`chain_forget` at a head whose dead lifetimes are replaced by `∅`**. -/
-private theorem chainForget.deadHead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool}
-    {τ₀ τ : BC.Value} (hd : DeadHead Γ.ctx τ₀ τ) (h : chainForget D Δ Γ μ Α U inside τ) :
-    chainForget D Δ Γ μ Α U inside τ₀ := by
-  /- TODO(exadt-w3): `chain_forget` of a mutable loan / mutable borrow / reserved borrow image
-     whose dead head lifetimes are replaced by `∅`. Prepending the step `τ₀ ≤ τ`
-     (`chainForget.cons`) needs ExtSubtype-Refl on the stored components (`σ ≤ σ` in `Γ°`),
-     i.e. `no_forbidden(Γ, σ)`, which fails when `Γ` consumes a hidden lifetime the stored types
-     mention (the contexts `LeafCtx` of the growth write-backs consume the siblings' binding
-     budgets; no premise of `chain_forget` excludes a consumed lifetime from a stored type that
-     only reaches ExtSubtype-Bot / -ReservedBorrow-Activate / -ReservedLoan-Dead-Right, which do
-     not check it). Without the prepended step, the chain must be replayed from `τ₀`: its
-     ExtSubtype-ReservedBorrow-Activate / -ReservedBorrow-Right / -ReservedLoan-Dead-Right steps
-     copy the dead head lifetime into the next type, and ExtSubtype-MutableLoan-Right / -Same /
-     -SharedLoan-Right then carry it below a new head, so the replay needs a simulation for the
-     replacement of dead lifetimes by `∅` at any position (a dead lifetime is not forbidden,
-     not bindable, and `LftEq` to `∅`), over the mutual recursion of `BC.ExtSubtype` /
-     `ExtSubtypeV` / `ExtForgettable` in both directions (contravariant premises). -/
-  sorry
 
 /-- Lean-only: the value-level replacement performed by one `DirectSimpleEnd` step, with the
     ended lifetime metadata dead in `Γ`. Proof-only. -/
@@ -507,8 +466,9 @@ private theorem filterLe_dead {Γ : BC.LftCtx} {α : Option Lifetime} (hd : BC.L
 
 /-- **The forgettability leaf of a metadata-only `ReorgEnd` write**, in a context reached by the
     growth write-backs. -/
-private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {old new : Value} (hpair : SimpleEndPair Γ₀ old new) {Γ : BC.ExtLftCtx}
+private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ₀ : BC.LftCtx} {old new : Value} (hpair : SimpleEndPair Γ₀ old new)
+    (hwf : old.WeakWellFormed D Δ) {Γ : BC.ExtLftCtx}
     (hle : BC.Ctx.Le Γ₀ Γ.ctx) {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
     {inside : Bool} (h : ForgettableU D Δ Γ μ Α Y U inside old) :
     ForgettableU D Δ Γ μ Α Y U inside new := by
@@ -528,14 +488,19 @@ private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
     | fnPtr hv | ghost hv | ifThenElse hv => cases hv
   | resBorrowKeep hold hnew hd =>
     subst hold hnew
-    have hd' := hle.lftDead hd
     cases h with
     | resBorrow hv hbT hbF =>
       cases hv
+      obtain ⟨hpf, hp, hf, -, -, hts⟩ := hwf
+      obtain ⟨hlw, hpl⟩ := weak_latestFutureWF hp hts
       exact .resBorrow rfl
-        (fun hr => (hbT hr).deadHead (.resBorrow (α' := some _) (α := some _) rfl rfl (Or.inl rfl)
-          (Or.inr ⟨rfl, hd'⟩)))
-        (fun hr => (hbF hr).deadHead (.mutBorrow rfl rfl (Or.inr ⟨rfl, hd'⟩)))
+        (fun hr => (hbT hr).deadNorm hD hle
+          (BC.Value.WellFormed.resBorrow_iff.mpr ⟨hpl.symm.trans hpf, hlw, hf, by simp, by simp⟩)
+          (.resBorrow (α₀ := some _) (α := some _) rfl rfl (.rfl' _) (Or.inr ⟨rfl, hd⟩))
+          (.rfl' _))
+        (fun hr => (hbF hr).deadNorm hD hle
+          (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hpf.symm.trans hpl, hf, hlw, by simp⟩)
+          (.mutBorrow rfl rfl (Or.inr ⟨rfl, hd⟩)) (.rfl' _))
     | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
     | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
     | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv
@@ -543,11 +508,14 @@ private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
     | fnPtr hv | ghost hv | ifThenElse hv => cases hv
   | cyclicResBorrowKeep hold hnew hd =>
     subst hold hnew
-    have hd' := hle.lftDead hd
     cases h with
     | cyclicResBorrow hv hb =>
       cases hv
-      exact .cyclicResBorrow rfl (hb.deadHead (.mutBorrow rfl rfl (Or.inr ⟨rfl, hd'⟩)))
+      obtain ⟨hfp, hf, -, -, hp, hts⟩ := hwf
+      obtain ⟨hlw, hpl⟩ := weak_latestFutureWF hp hts
+      exact .cyclicResBorrow rfl (hb.deadNorm hD hle
+        (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hfp.trans hpl, hf, hlw, by simp⟩)
+        (.mutBorrow rfl rfl (Or.inr ⟨rfl, hd⟩)) (.rfl' _))
     | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
     | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
     | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -558,8 +526,10 @@ private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
     cases h with
     | activatedResLoan hv hnf hloan hi =>
       cases hv
+      have hf := (BC.Value.WellFormed.resLoan_iff.mp hwf.1).2.2.2.2.1
       exact .activatedResLoan rfl (notForbidden_endLftOpt hnf)
-        (hloan.deadHead (.mutLoan rfl rfl (LftNorm.endLftOpt hle _))) hi
+        (hloan.deadNorm hD hle (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hf, by simp⟩)
+          (.mutLoan rfl rfl (lftDeadNorm_endLftOpt _ _) (.refl rfl)) (.rfl' _)) hi
     | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
     | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
     | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -571,7 +541,9 @@ private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
     | activatedResBorrow hv hm hi =>
       cases hv
       exact .activatedResBorrow rfl
-        (hm.deadHead (.resBorrow rfl rfl (LftNorm.endLftOpt hle _) (LftNorm.endLftOpt hle _))) hi
+        (hm.deadNorm hD hle hwf.1
+          (.resBorrow rfl rfl (lftDeadNorm_endLftOpt _ _) (lftDeadNorm_endLftOpt _ _)) (.rfl' _))
+        hi
     | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
     | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
     | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -652,11 +624,13 @@ private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
     | box hv | adt hv | bot hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
   | cyclicMutLoan hold hnew hd =>
     subst hold hnew
-    have hd' := hle.lftDead hd
     cases h with
     | cyclicMutLoan hv hbc =>
       cases hv
-      exact .cyclicMutLoan rfl (hbc.deadHead (.mutLoan rfl rfl (Or.inr ⟨rfl, hd'⟩)))
+      obtain ⟨hf, hts⟩ := hwf
+      exact .cyclicMutLoan rfl (hbc.deadNorm hD hle
+        (BC.Value.WellFormed.mutLoan_iff.mpr ⟨(weak_latestFutureWF hf hts).1, by simp⟩)
+        (.mutLoan rfl rfl (Or.inr ⟨rfl, hd⟩) (.refl rfl)) (.rfl' _))
     | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
     | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
     | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -688,7 +662,7 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + 0) U inside new :=
     fun hL hf => by
       rw [add_zero]
-      exact ForgettableU.simpleEnd hpair hL.2.1 hf
+      exact ForgettableU.simpleEnd hD hpair hwf hL.2.1 hf
   generalize hv : old = v at h
   induction h with
   | exact htgt hY hnf =>
@@ -815,7 +789,7 @@ private theorem SimpleEndPair.endWriteLeaf {D : BC.DeclCtx} (hD : D.WellFormed) 
     exact HasTypeY.simpleEnd hD hpair hwf hsame hoH
       (fun hL' hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC hL' hnf) hL hYH hUH ht
   · rw [hz, add_zero]
-    exact ForgettableU.simpleEnd hpair hL.2.1 hf
+    exact ForgettableU.simpleEnd hD hpair hwf hL.2.1 hf
 
 /-- One `ReorgEnd` step that rewrites a single value in place.
 
