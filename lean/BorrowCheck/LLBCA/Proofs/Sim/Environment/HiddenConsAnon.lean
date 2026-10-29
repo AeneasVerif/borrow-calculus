@@ -133,15 +133,16 @@ theorem HiddenWf.mono {D : BC.DeclCtx} {Γ Γ' : LftCtx} {Ω : Env}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ' Ω := by
   obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆, h₇⟩ := h
+  have hliveBC : Γ.toBC.live ⊆ Γ'.toBC.live := by
+    intro γ hγ
+    simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
+    exact ⟨hlive γ hγ.1, hhidden ▸ hγ.2⟩
   refine ⟨h₁, ⟨h₂, h₃, hhidden ▸ h₄⟩, fun x w hm => hhidden ▸ h₅ x w hm,
     fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => ?_,
     Env.HiddenFutureViews.mono (Γ := Γ) (fun hl => hle.lftLe hl) (fun hd => hle.lftDead hd)
-      hhidden.subset h₇⟩
-  refine HiddenRBOk.mono (Γ := Γ) (fun hl => hle.lftLe hl) (fun hl => hle.lftLe hl)
-    hhidden.subset ?_ (fun hd => hle.lftDead hd) (h₆ π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr)
-  intro γ hγ
-  simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
-  exact ⟨hlive γ hγ.1, hhidden ▸ hγ.2⟩
+      hhidden.subset hliveBC h₇⟩
+  exact HiddenRBOk.mono (Γ := Γ) (fun hl => hle.lftLe hl) (fun hl => hle.lftLe hl)
+    hhidden.subset hliveBC (fun hd => hle.lftDead hd) (h₆ π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr)
 
 /-- A value without reserved borrow satisfies the reserved-borrow conjunct. -/
 theorem Value.HiddenRBs.of_not_read {Γ : LftCtx} {v : Value}

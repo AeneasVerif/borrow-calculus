@@ -39,17 +39,24 @@ theorem HiddenWf.rbs {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} (h : HiddenWf D �
     Env.HiddenRBs Γ Ω :=
   h.2.2.2.1
 
+/-- The second item of `HiddenRBOk` (the condition on `β?`). -/
+def HiddenRBOkβ (Γ : LftCtx) (α₀ : Lifetime) (β : Option Lifetime) : Prop :=
+  (∀ b, β = some b → b ∈ Γ.hidden → b = α₀) ∧
+    (BC.LftDead Γ β ∨ BC.LftLe Γ (some α₀) β ∨
+      ∃ γ ∈ Γ.toBC.live, some γ ≠ β ∧ BC.LftLe Γ (some α₀) (some γ) ∧
+        BC.LftLe Γ β (some γ))
+
+theorem HiddenRBOk.β {Γ : LftCtx} {α₀ α : Lifetime} {β : Option Lifetime}
+    (h : HiddenRBOk Γ α₀ α β) : HiddenRBOkβ Γ α₀ β :=
+  h.2
+
 /-- The condition the future-view conjunct of `hidden_wf` imposes on the image `τ_r`, in a
     stored view, of a reserved borrow of initial reservation lifetime `α₀`: a reserved-borrow
     image satisfies `HiddenRBOk` with `α₀`, a mutable-borrow image its second item. -/
 def HiddenViewOk (Γ : LftCtx) (α₀ : Lifetime) (τ_r : BC.Value) : Prop :=
   (∀ (α' : Lifetime) τ'_p (β' : Option Lifetime) τ'_f,
     τ_r = .resBorrow (some α') τ'_p β' τ'_f → HiddenRBOk Γ α₀ α' β') ∧
-  (∀ (β' : Option Lifetime) τ'_p τ'_c, τ_r = .mutBorrow β' τ'_p τ'_c →
-    (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-    (BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β' ∨
-      ∃ γ ∈ Γ.toBC.live, some γ ≠ β' ∧ BC.LftLe Γ (some α₀) (some γ) ∧
-        BC.LftLe Γ β' (some γ)))
+  (∀ (β' : Option Lifetime) τ'_p τ'_c, τ_r = .mutBorrow β' τ'_p τ'_c → HiddenRBOkβ Γ α₀ β')
 
 /-- The future-view conjunct of `hidden_wf` for a content `v_c` and one of its stored views
     `τ_v`. -/
@@ -124,52 +131,6 @@ theorem Env.HiddenFutureViews.of_reads {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews Γ Ω' :=
   fun v_c τ_l hv => h v_c τ_l (hv.of_reads hall)
 
-/-- `HiddenViewOk` transfers to a lifetime context with fewer hidden lifetimes in which the
-    orderings from `α₀` and the deadness of lifetimes are kept. -/
-theorem HiddenViewOk.mono {Γ Γ' : LftCtx} {α₀ : Lifetime} {τ_r : BC.Value}
-    (hle : ∀ {y}, BC.LftLe Γ (some α₀) y → BC.LftLe Γ' (some α₀) y)
-    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
-    (hhid : Γ'.hidden ⊆ Γ.hidden) (h : HiddenViewOk Γ α₀ τ_r) : HiddenViewOk Γ' α₀ τ_r := by
-  obtain ⟨hrb, hmb⟩ := h
-  refine ⟨fun α' τ'_p β' τ'_f he => ?_, fun β' τ'_p τ'_c he => ?_⟩
-  · obtain ⟨h₁, h₂, h₃⟩ := hrb α' τ'_p β' τ'_f he
-    refine ⟨fun hm => h₁ (hhid hm), fun b hb hm => h₂ b hb (hhid hm), fun hm => ?_⟩
-    rcases h₃ (hhid hm) with hd | hl
-    · exact Or.inl (hdead hd)
-    · exact Or.inr (hle hl)
-  · obtain ⟨h₂, h₃⟩ := hmb β' τ'_p τ'_c he
-    refine ⟨fun b hb hm => h₂ b hb (hhid hm), fun hm => ?_⟩
-    rcases h₃ (hhid hm) with hd | hl
-    · exact Or.inl (hdead hd)
-    · exact Or.inr (hle hl)
-
-theorem Value.HiddenFutureView.mono {Γ Γ' : LftCtx} {v_c : Value} {τ_l : BC.Value}
-    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
-    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
-    (hhid : Γ'.hidden ⊆ Γ.hidden) (h : v_c.HiddenFutureView Γ τ_l) :
-    v_c.HiddenFutureView Γ' τ_l :=
-  fun Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht =>
-    (h Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht).mono hle hdead hhid
-
-theorem Env.HiddenFutureViews.mono {Γ Γ' : LftCtx} {Ω : Env}
-    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
-    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
-    (hhid : Γ'.hidden ⊆ Γ.hidden) (h : Env.HiddenFutureViews Γ Ω) :
-    Env.HiddenFutureViews Γ' Ω :=
-  fun v_c τ_l hv => (h v_c τ_l hv).mono hle hdead hhid
-
-/-- The reserved-borrow conjunct transfers to an environment whose reserved borrows are all
-    read in `Ω`. -/
-theorem Env.HiddenRBs.of_reads {Γ : LftCtx} {Ω Ω' : Env}
-    (hall : ∀ {π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f},
-      EnvRead Ω' π (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
-        ∃ π' res' ℓ' τ'_p τ'_s β'₀ τ'_f_0 τ'_f,
-          EnvRead Ω π' (.resBorrow res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f))
-    (h : Env.HiddenRBs Γ Ω) : Env.HiddenRBs Γ Ω' := by
-  intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
-  obtain ⟨π', res', ℓ', τ'_p, τ'_s, β'₀, τ'_f_0, τ'_f, hr'⟩ := hall hr
-  exact h π' res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f hr'
-
 /-- `HiddenRBOk` transfers to a lifetime context with more constraints, fewer hidden
     lifetimes, more lifetimes BC sees, and in which `β?` stays dead if it was (only the
     orderings from `α₀` and from `β?` need to transport). -/
@@ -186,6 +147,50 @@ theorem HiddenRBOk.mono {Γ Γ' : LftCtx} {α₀ α : Lifetime} {β : Option Lif
   · exact Or.inl (hdead hd)
   · exact Or.inr (Or.inl (hle hl))
   · exact Or.inr (Or.inr ⟨γ, hlive hγ, hne, hle h₁, hleβ h₂⟩)
+
+/-- `HiddenViewOk` transfers to a lifetime context with more constraints, fewer hidden
+    lifetimes, more lifetimes BC sees, and in which dead lifetimes stay dead. -/
+theorem HiddenViewOk.mono {Γ Γ' : LftCtx} {α₀ : Lifetime} {τ_r : BC.Value}
+    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
+    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
+    (hhid : Γ'.hidden ⊆ Γ.hidden) (hlive : Γ.toBC.live ⊆ Γ'.toBC.live)
+    (h : HiddenViewOk Γ α₀ τ_r) : HiddenViewOk Γ' α₀ τ_r := by
+  obtain ⟨hrb, hmb⟩ := h
+  refine ⟨fun α' τ'_p β' τ'_f he => ?_, fun β' τ'_p τ'_c he => ?_⟩
+  · exact (hrb α' τ'_p β' τ'_f he).mono hle hle hhid hlive hdead
+  · obtain ⟨h₂, h₃⟩ := hmb β' τ'_p τ'_c he
+    refine ⟨fun b hb hm => h₂ b hb (hhid hm), ?_⟩
+    rcases h₃ with hd | hl | ⟨γ, hγ, hne, h₁, h₄⟩
+    · exact Or.inl (hdead hd)
+    · exact Or.inr (Or.inl (hle hl))
+    · exact Or.inr (Or.inr ⟨γ, hlive hγ, hne, hle h₁, hle h₄⟩)
+
+theorem Value.HiddenFutureView.mono {Γ Γ' : LftCtx} {v_c : Value} {τ_v : BC.Value}
+    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
+    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
+    (hhid : Γ'.hidden ⊆ Γ.hidden) (hlive : Γ.toBC.live ⊆ Γ'.toBC.live)
+    (h : v_c.HiddenFutureView Γ τ_v) : v_c.HiddenFutureView Γ' τ_v :=
+  fun Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht =>
+    (h Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht).mono hle hdead hhid hlive
+
+theorem Env.HiddenFutureViews.mono {Γ Γ' : LftCtx} {Ω : Env}
+    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
+    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
+    (hhid : Γ'.hidden ⊆ Γ.hidden) (hlive : Γ.toBC.live ⊆ Γ'.toBC.live)
+    (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews Γ' Ω :=
+  fun v_c τ_v hv => (h v_c τ_v hv).mono hle hdead hhid hlive
+
+/-- The reserved-borrow conjunct transfers to an environment whose reserved borrows are all
+    read in `Ω`. -/
+theorem Env.HiddenRBs.of_reads {Γ : LftCtx} {Ω Ω' : Env}
+    (hall : ∀ {π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f},
+      EnvRead Ω' π (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
+        ∃ π' res' ℓ' τ'_p τ'_s β'₀ τ'_f_0 τ'_f,
+          EnvRead Ω π' (.resBorrow res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f))
+    (h : Env.HiddenRBs Γ Ω) : Env.HiddenRBs Γ Ω' := by
+  intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  obtain ⟨π', res', ℓ', τ'_p, τ'_s, β'₀, τ'_f_0, τ'_f, hr'⟩ := hall hr
+  exact h π' res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f hr'
 
 /-- The reserved borrows of a value read in `Ω` are reserved borrows of `Ω`. -/
 theorem Env.HiddenRBs.read {Γ : LftCtx} {Ω : Env} {π : Path} {old : Value}

@@ -893,10 +893,10 @@ private theorem ReadTy.layoutMap_inv (φ : Lifetime → Lifetime) {v τ : BC.Val
       exact ⟨τ₀', .ifThenElseElse rfl hp hr, he⟩
     | _ => simp [BCValue.layoutMap] at hv
 
-/-- The stored contents and latest views of `L_φ(Ω)` are the images of those of `Ω`. -/
+/-- The stored contents and views of `L_φ(Ω)` are the images of those of `Ω`. -/
 private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω : Env}
-    {v_c : Value} {τ_l : BC.Value} (h : StoredContentView (Ω.layoutMap φ) v_c τ_l) :
-    ∃ u_c τ₀, StoredContentView Ω u_c τ₀ ∧ u_c.layoutMap φ = v_c ∧ BCL φ τ₀ = τ_l := by
+    {v_c : Value} {τ_v : BC.Value} (h : StoredContentView (Ω.layoutMap φ) v_c τ_v) :
+    ∃ u_c τ₀, StoredContentView Ω u_c τ₀ ∧ u_c.layoutMap φ = v_c ∧ BCL φ τ₀ = τ_v := by
   cases h with
   | virtualMutLoan hr hτ =>
     obtain ⟨w, hw, he⟩ := EnvRead.layoutMap_inv φ hr
@@ -904,8 +904,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
     | virtualMutLoan a b u f fs =>
       simp only [Value.layoutMap, Value.virtualMutLoan.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := he
-      subst hτ
-      exact ⟨u, _, .virtualMutLoan hw rfl, rfl, (latestFuture_layoutMap φ f fs).symm⟩
+      obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+        (show _ ∈ (f :: fs).map (BCL φ) from hτ)
+      exact ⟨u, τ₀, .virtualMutLoan hw hm, rfl, rfl⟩
     | bot inner τ =>
       cases inner with
       | none => simp [Value.layoutMap] at he
@@ -919,8 +920,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
     | mutLoan vis ℓ a b f fs =>
       simp only [Value.layoutMap, Value.mutLoan.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-      subst hτ
-      exact ⟨u, _, .mutLoan hw hw' rfl, rfl, (latestFuture_layoutMap φ f fs).symm⟩
+      obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+        (show _ ∈ (f :: fs).map (BCL φ) from hτ)
+      exact ⟨u, τ₀, .mutLoan hw hw' hm, rfl, rfl⟩
     | bot inner τ =>
       cases inner with
       | none => simp [Value.layoutMap] at he
@@ -937,8 +939,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
       | cyclicMutLoan vis ℓ' A' a f fs =>
         simp only [Value.layoutMap, Value.cyclicMutLoan.injEq] at he
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-        subst hτ
-        exact ⟨u, _, .cyclicMutLoan hw hw' rfl, rfl, (latestFuture_layoutMap φ f fs).symm⟩
+        obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+          (show _ ∈ (f :: fs).map (BCL φ) from hτ)
+        exact ⟨u, τ₀, .cyclicMutLoan hw hw' hm, rfl, rfl⟩
       | bot inner τ =>
         cases inner with
         | none => simp [Value.layoutMap] at he
@@ -955,8 +958,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
     | resLoan res ℓ a₀ a p u vis b₀ b f fs =>
       simp only [Value.layoutMap, Value.resLoan.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-      subst hτ
-      exact ⟨u, _, .resLoan hw rfl, rfl, (latestFuture_layoutMap φ f fs).symm⟩
+      obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+        (show _ ∈ (f :: fs).map (BCL φ) from hτ)
+      exact ⟨u, τ₀, .resLoan hw hm, rfl, rfl⟩
     | bot inner τ =>
       cases inner with
       | none => simp [Value.layoutMap] at he
@@ -973,8 +977,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
       | resLoan res ℓ a₀ a pl u vis b₀ b fl fls =>
         simp only [Value.layoutMap, Value.resLoan.injEq] at he
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-        subst hτ
-        exact ⟨u, _, .resLoanResBorrow hw hw' rfl, rfl, (latestFuture_layoutMap φ p ps).symm⟩
+        obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+          (show _ ∈ (p :: ps).map (BCL φ) from hτ)
+        exact ⟨u, τ₀, .resLoanResBorrow hw hw' hm, rfl, rfl⟩
       | bot inner τ =>
         cases inner with
         | none => simp [Value.layoutMap] at he
@@ -991,8 +996,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
     | cyclicResLoan vis ℓ A b₀ b f fs u =>
       simp only [Value.layoutMap, Value.cyclicResLoan.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-      subst hτ
-      exact ⟨u, _, .cyclicResLoan hw rfl, rfl, (latestFuture_layoutMap φ f fs).symm⟩
+      obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+        (show _ ∈ (f :: fs).map (BCL φ) from hτ)
+      exact ⟨u, τ₀, .cyclicResLoan hw hm, rfl, rfl⟩
     | bot inner τ =>
       cases inner with
       | none => simp [Value.layoutMap] at he
@@ -1009,9 +1015,9 @@ private theorem StoredContentView.layoutMap_inv (φ : Lifetime → Lifetime) {Ω
       | cyclicResLoan vis ℓ A b₀ b fl fls u =>
         simp only [Value.layoutMap, Value.cyclicResLoan.injEq] at he
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-        subst hτ
-        exact ⟨u, _, .cyclicResLoanCyclicResBorrow hw hw' rfl, rfl,
-          (latestFuture_layoutMap φ p ps).symm⟩
+        obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
+          (show _ ∈ (p :: ps).map (BCL φ) from hτ)
+        exact ⟨u, τ₀, .cyclicResLoanCyclicResBorrow hw hw' hm, rfl, rfl⟩
       | bot inner τ =>
         cases inner with
         | none => simp [Value.layoutMap] at he
@@ -1059,7 +1065,7 @@ theorem Env.SimInvariant.layoutMap_of_core {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
       fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
       ?_⟩
     case refine_7 =>
-      intro v_c τ_l hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
+      intro v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
       obtain ⟨u_c, τ₀, hu, rfl, rfl⟩ := StoredContentView.layoutMap_inv φ hv
       obtain ⟨r₀, hr₀, hre⟩ := Read.layoutMap_inv φ _ hr
       obtain ⟨_, _, _, _, rfl⟩ := Value.layoutMap_eq_resBorrow hre
