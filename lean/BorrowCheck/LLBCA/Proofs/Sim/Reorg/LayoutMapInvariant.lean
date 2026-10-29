@@ -736,6 +736,372 @@ theorem BCValue.lifetimes_layoutMap (φ : Lifetime → Lifetime) :
     simp only [BCValue.layoutMap, BC.Value.lifetimes, BCValue.lifetimes_layoutMap φ τ₀,
       BCValue.lifetimes_layoutMap φ τ₁]
 
+/-! ### The structural conjuncts -/
+
+private theorem HiddenPathConds.layoutMap {φ : Lifetime → Lifetime} {Γ : BC.LftCtx}
+    {«λ» : Lifetime} {v : Value} {P : PathElems} (h : HiddenPathConds Γ «λ» v P) :
+    HiddenPathConds Γ «λ» (v.layoutMap φ) P := by
+  obtain ⟨hmb, hrl⟩ := h
+  refine ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb => ?_,
+    fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb => ?_⟩
+  case refine_1 =>
+    obtain ⟨w₀, hb₀, hw₀⟩ := Read.layoutMap_inv φ P₁ hb
+    obtain ⟨τ_p_0', τ_p', v_c', rfl, -⟩ := Value.layoutMap_eq_mutBorrow hw₀
+    exact hmb P₁ P₂ ℓ' α₀ α τ_p_0' τ_p' v_c' hP hb₀
+  case refine_2 =>
+    obtain ⟨w₀, hb₀, hw₀⟩ := Read.layoutMap_inv φ P₁ hb
+    obtain ⟨τ_p', v_c', τ_f', τs', rfl, -⟩ := Value.layoutMap_eq_resLoan hw₀
+    exact hrl P₁ P₂ res ℓ' α₀ α τ_p' v_c' vis' β₀ β τ_f' τs' hP hb₀
+
+variable {D : BC.DeclCtx}
+
+/-- **The structural conjuncts of the simulation invariant along `L_φ`**: given the core
+    invariant of `L_φ(Ω)`, every other conjunct transfers from `Ω`. -/
+theorem Env.SimInvariant.layoutMap_of_core {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (φ : Lifetime → Lifetime) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcore : Env.CoreSimInvariant D Δ Γ [] (Ω.layoutMap φ)) :
+    Env.SimInvariant D Δ Γ [] (Ω.layoutMap φ) := by
+  have hcc : Env.ClosedCycles Ω := hinv.closedCycles
+  have hacyc : Ω.BorrowDepAcyclic := hinv.borrowDepAcyclic
+  have hhwf : HiddenWf D Γ Ω := hinv.hiddenWf
+  have hhcv : HiddenConstraintsValid Γ Ω := hinv.hiddenConstraintsValid
+  have hcov : CyclicSetsCovered Γ Ω := hinv.cyclicSetsCovered
+  have hshc : ShcClosed Γ Ω := hinv.shcClosed
+  refine ⟨hcore, hcc.layoutMap φ, hacyc.layoutMap φ, ?_, ?_, ?_, ?_⟩
+  · -- `hidden_wf`: the ADT values of `L_φ(Ω)` are the images of those of `Ω`, with the same
+    -- declaration, constructor and hidden list.
+    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5⟩ := hhwf
+    refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
+    case refine_1 =>
+      obtain ⟨w, hr₀, hw⟩ := EnvRead.layoutMap_inv φ hr
+      obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.layoutMap_eq_adt hw
+      exact hw1 _ _ _ _ _ _ _ _ hr₀
+    case refine_2 =>
+      obtain ⟨w, hr₀, hw⟩ := EnvRead.layoutMap_inv φ hr
+      obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.layoutMap_eq_adt hw
+      exact hw2 _ _ _ _ _ _ _ _ hr₀
+    case refine_3 =>
+      obtain ⟨w, hr₀, hw⟩ := EnvRead.layoutMap_inv φ hr
+      obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.layoutMap_eq_adt hw
+      obtain ⟨w', hr₀', hw'⟩ := EnvRead.layoutMap_inv φ hr'
+      obtain ⟨τs₀', vs₀', rfl, -⟩ := Value.layoutMap_eq_adt hw'
+      exact hw3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hr₀ hr₀' hne
+    case refine_4 =>
+      change (Ω.layoutMap φ).hiddenOf.toFinset ⊆ _
+      rw [Env.hiddenOf_layoutMap]
+      exact hw4
+    case refine_5 =>
+      intro x w hmem
+      change (BC.Binder.named x, w) ∈ (Env.layoutMap φ Ω).bindings at hmem
+      rw [Env.bindings_layoutMap] at hmem
+      obtain ⟨⟨b, w₀⟩, hmem₀, he⟩ := List.mem_map.mp hmem
+      simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
+      exact hw5 x w₀ hmem₀
+  · -- `hidden_constraints_valid`: the justifying shared loan and logical read are mapped.
+    intro c hc
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
+      hhcv c hc
+    have hr' : EnvRead (Ω.layoutMap φ) π_l (.shrLoan vis ℓ ρ (v_l.layoutMap φ)) := by
+      simpa only [Value.layoutMap] using EnvRead.layoutMap φ hr
+    obtain ⟨x, hx, rfl⟩ := hlog.transport id (fun a a' => a' = a.layoutMap φ)
+      (fun a a' => a' = a.layoutMap φ) (fun _ h => h)
+      (fun {a a' r P} hR hread hP => by
+        subst hR
+        exact ⟨P, _, Read.layoutMap φ P hread, HiddenPathConds.layoutMap hP, rfl⟩)
+      (fun {vis ℓ Α α τ_f τs w'} hR => by
+        subst hR
+        simp only [Value.layoutMap]
+        exact ⟨_, _, _, _, _, rfl⟩)
+      (fun {π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c} hb => by
+        have h := EnvRead.layoutMap φ hb
+        simp only [Value.layoutMap] at h
+        exact ⟨π, _, _, _, _, _, _, _, h, rfl⟩)
+      (fun {ℓ Α β₀ β τ_f_0 τ_f τ_p τs w'} hR => by
+        subst hR
+        simp only [Value.layoutMap]
+        exact ⟨_, _, _, _, _, _, rfl⟩)
+      (fun {π vis ℓ Α β₀ β τ_f τs v_c} hl => by
+        have h := EnvRead.layoutMap φ hl
+        simp only [Value.layoutMap] at h
+        exact ⟨π, _, _, _, _, _, _, h, rfl⟩)
+      rfl
+    exact ⟨π_l, vis, ℓ, ρ, v_l.layoutMap φ, _, hr', hle,
+      ⟨T, n, cons, αs?, _, vs.map (Value.layoutMap φ), ηs, by simp only [Value.layoutMap]; exact rfl,
+        hη⟩, hx⟩
+  · -- `cyclic_sets_covered`: the cyclic pairs of `L_φ(Ω)` are the images of those of `Ω`, with
+    -- the same sets, and so are their anchor walks.
+    refine ⟨fun π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl => ?_,
+      fun π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb => ?_⟩
+    case refine_1 =>
+      obtain ⟨w_b, hb₀, hw_b⟩ := EnvRead.layoutMap_inv φ hb
+      obtain ⟨_, _, _, _, _, rfl, -⟩ := Value.layoutMap_eq_cyclicMutBorrow hw_b
+      obtain ⟨w_l, hl₀, hw_l⟩ := EnvRead.layoutMap_inv φ hl
+      obtain ⟨_, _, rfl, -⟩ := Value.layoutMap_eq_cyclicMutLoan hw_l
+      obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcover⟩ :=
+        hcov.1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ hb₀ hl₀
+      exact ⟨π_src, v_src.layoutMap φ, P_src, Α_l, EnvRead.layoutMap φ hsrc,
+        hwalk.layoutMap φ, hcover⟩
+    case refine_2 =>
+      obtain ⟨w_l, hl₀, hw_l⟩ := EnvRead.layoutMap_inv φ hl
+      obtain ⟨_, _, _, rfl, -⟩ := Value.layoutMap_eq_cyclicResLoan hw_l
+      obtain ⟨w_b, hb₀, hw_b⟩ := EnvRead.layoutMap_inv φ hb
+      obtain ⟨_, _, _, _, rfl, -⟩ := Value.layoutMap_eq_cyclicResBorrow hw_b
+      obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcover⟩ :=
+        hcov.2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hl₀ hb₀
+      exact ⟨π_src, v_src.layoutMap φ, P_src, Α_b, EnvRead.layoutMap φ hsrc,
+        hwalk.layoutMap φ, hcover⟩
+  · -- `shc_closed`: the shared borrows and loans of `L_φ(Ω)` are the images of those of `Ω`,
+    -- with the same lifetimes, and `L_φ` keeps the shared hidden constraints.
+    intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hh hl c hc
+    obtain ⟨w_b, hb₀, hw_b⟩ := EnvRead.layoutMap_inv φ hb
+    obtain ⟨τ₀', τ', rfl, -, -⟩ := Value.layoutMap_eq_shrBorrow hw_b
+    obtain ⟨w_l, hl₀, hw_l⟩ := EnvRead.layoutMap_inv φ hl
+    obtain ⟨u, rfl, rfl⟩ := Value.layoutMap_eq_shrLoan hw_l
+    rw [Value.sharedHiddenConstraints_layoutMap] at hc
+    exact hshc π_b ℓ α₀ τ₀' α τ' π_l vis ρ u hb₀ hh hl₀ c hc
+
+/-! ### Validity of the BC types along `L_φ` -/
+
+/-- `L_φ(τ)` only depends on `φ` on the lifetimes of `τ`. -/
+theorem BCValue.layoutMap_congr {φ ψ : Lifetime → Lifetime} :
+    ∀ τ : BC.Value, (∀ x ∈ τ.allLifetimes, φ x = ψ x) → BCL φ τ = BCL ψ τ
+  | .lit _, _ => by simp only [BCValue.layoutMap]
+  | .var _, _ => by simp only [BCValue.layoutMap]
+  | .tuple τs, h => by
+    simp only [BCValue.layoutMap]
+    congr 1
+    exact List.map_congr_left fun τ hτ => BCValue.layoutMap_congr τ fun x hx =>
+      h x (by simpa only [BC.Value.allLifetimes] using BC.Values.mem_foldl_allLifetimes hτ hx)
+  | .mutBorrow _ τ_p τ_c, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ_p fun x hx => h x (Or.inl (Or.inr hx)),
+      BCValue.layoutMap_congr τ_c fun x hx => h x (Or.inr hx)]
+  | .shrBorrow _ τ, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ fun x hx => h x (Or.inr hx)]
+  | .mutLoan _ τ, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ fun x hx => h x (Or.inr hx)]
+  | .shrLoan _ τ, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ fun x hx => h x (Or.inr hx)]
+  | .resBorrow _ τ_p _ τ_f, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap,
+      BCValue.layoutMap_congr τ_p fun x hx => h x (Or.inl (Or.inl (Or.inr hx))),
+      BCValue.layoutMap_congr τ_f fun x hx => h x (Or.inr hx)]
+  | .resLoan _ τ_p τ_c _ τ_f, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap,
+      BCValue.layoutMap_congr τ_p fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inr hx)))),
+      BCValue.layoutMap_congr τ_c fun x hx => h x (Or.inl (Or.inl (Or.inr hx))),
+      BCValue.layoutMap_congr τ_f fun x hx => h x (Or.inr hx)]
+  | .box τ, h => by
+    simp only [BC.Value.allLifetimes] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ h]
+  | .adt _ _ τs, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap]
+    congr 1
+    exact List.map_congr_left fun τ hτ => BCValue.layoutMap_congr τ fun x hx =>
+      h x (Or.inr (BC.Values.mem_foldl_allLifetimes hτ hx))
+  | .cons _ _ τs υs, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap]
+    congr 1
+    · exact List.map_congr_left fun τ hτ => BC.Value.substLifetimes_congr τ fun x hx =>
+        h x (Or.inl (BC.Values.mem_foldl_allLifetimes hτ hx))
+    · exact List.map_congr_left fun τ hτ => BCValue.layoutMap_congr τ fun x hx =>
+        h x (Or.inr (BC.Values.mem_foldl_allLifetimes hτ hx))
+  | .bot τ, h => by
+    simp only [BC.Value.allLifetimes] at h
+    simp only [BCValue.layoutMap, BC.Value.substLifetimes_congr τ h]
+  | .fnPtr _ _ τs τ, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ fun x hx => h x (Or.inr hx)]
+    congr 1
+    exact List.map_congr_left fun τ' hτ => BCValue.layoutMap_congr τ' fun x hx =>
+      h x (Or.inl (Or.inr (BC.Values.mem_foldl_allLifetimes hτ hx)))
+  | .symbolic _ _, _ => by simp only [BCValue.layoutMap]
+  | .ifThenElse _ τ₀ τ₁, h => by
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at h
+    simp only [BCValue.layoutMap, BCValue.layoutMap_congr τ₀ fun x hx => h x (Or.inl hx),
+      BCValue.layoutMap_congr τ₁ fun x hx => h x (Or.inr hx)]
+
+/-- Opening commutes with `L_φ` when `φ` fixes the opening lifetimes. -/
+theorem BCValue.layoutMap_openLft {φ : Lifetime → Lifetime} {βs : List (Option Lifetime)}
+    (hβ : βs.map (·.map φ) = βs) :
+    ∀ (τ : BC.Value) (k : Nat), BCL φ (τ.openLft k βs) = (BCL φ τ).openLft k βs
+  | .lit _, _ => by simp only [BC.Value.openLft, BCValue.layoutMap]
+  | .var _, _ => by simp only [BC.Value.openLft, BCValue.layoutMap]
+  | .tuple τs, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, List.map_map]
+    congr 1
+    exact List.map_congr_left fun τ _ => BCValue.layoutMap_openLft hβ τ k
+  | .mutBorrow _ τ_p τ_c, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ_p k,
+      BCValue.layoutMap_openLft hβ τ_c k]
+  | .shrBorrow _ τ, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ k]
+  | .mutLoan _ τ, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ k]
+  | .shrLoan _ τ, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ k]
+  | .resBorrow _ τ_p _ τ_f, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ_p k,
+      BCValue.layoutMap_openLft hβ τ_f k]
+  | .resLoan _ τ_p τ_c _ τ_f, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ_p k,
+      BCValue.layoutMap_openLft hβ τ_c k, BCValue.layoutMap_openLft hβ τ_f k]
+  | .box τ, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ k]
+  | .adt _ _ τs, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, List.map_map]
+    congr 1
+    exact List.map_congr_left fun τ _ => BCValue.layoutMap_openLft hβ τ k
+  | .cons _ _ τs υs, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, List.map_map]
+    congr 1
+    · refine List.map_congr_left fun τ _ => ?_
+      simp only [Function.comp_apply, BC.Value.substLifetimes_openLft, hβ]
+    · exact List.map_congr_left fun τ _ => BCValue.layoutMap_openLft hβ τ k
+  | .bot τ, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BC.Value.substLifetimes_openLft, hβ]
+  | .fnPtr _ _ τs τ, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, List.map_map,
+      BCValue.layoutMap_openLft hβ τ (k + 1)]
+    congr 1
+    exact List.map_congr_left fun τ _ => BCValue.layoutMap_openLft hβ τ (k + 1)
+  | .symbolic _ _, _ => by simp only [BC.Value.openLft, BCValue.layoutMap]
+  | .ifThenElse _ τ₀ τ₁, k => by
+    simp only [BC.Value.openLft, BCValue.layoutMap, BCValue.layoutMap_openLft hβ τ₀ k,
+      BCValue.layoutMap_openLft hβ τ₁ k]
+
+/-- **Validity ignores the layout annotations**: `Γ ⊢ valid(τ)` gives `Γ ⊢ valid(L_φ(τ))`. -/
+theorem BCValue.AllValidLifetimes.layoutMap :
+    ∀ (τ : BC.Value) (Γ : BC.LftCtx) (φ : Lifetime → Lifetime),
+      τ.AllValidLifetimes Γ → (BCL φ τ).AllValidLifetimes Γ := by
+  intro τ
+  induction τ using BC.Value.induct_open with
+  | lit | var | symbolic =>
+      intro Γ φ h
+      simpa only [BCValue.layoutMap] using h
+  | tuple τs ih =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_tuple] at h
+      simp only [BCValue.layoutMap, BC.Value.AllValidLifetimes_tuple, List.mem_map]
+      rintro _ ⟨τ, hτ, rfl⟩
+      exact ih τ hτ Γ φ (h τ hτ)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_mutBorrow] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_mutBorrow]
+      exact ⟨h.1, ihp Γ φ h.2.1, ihc Γ φ h.2.2⟩
+  | shrBorrow α τ ih =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_shrBorrow] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_shrBorrow]
+      exact ⟨h.1, ih Γ φ h.2⟩
+  | mutLoan α τ ih =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_mutLoan] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_mutLoan]
+      exact ⟨h.1, ih Γ φ h.2⟩
+  | shrLoan α τ ih =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_shrLoan] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_shrLoan]
+      exact ⟨h.1, ih Γ φ h.2⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_resLoan] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_resLoan]
+      exact ⟨h.1, h.2.1, ihp Γ φ h.2.2.1, ihc Γ φ h.2.2.2.1, ihf Γ φ h.2.2.2.2⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_resBorrow] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_resBorrow]
+      exact ⟨h.1, h.2.1, ihp Γ φ h.2.2.1, ihf Γ φ h.2.2.2⟩
+  | box τ ih =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_box] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_box]
+      exact ih Γ φ h
+  | adt T αs τs ih =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_adt] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_adt]
+      refine ⟨h.1, ?_⟩
+      simp only [List.mem_map]
+      rintro _ ⟨τ, hτ, rfl⟩
+      exact ih τ hτ Γ φ (h.2 τ hτ)
+  | cons T n τs υs _ ihυ =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_cons] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_cons]
+      simp only [List.mem_map]
+      rintro _ ⟨υ, hυ, rfl⟩
+      exact ihυ υ hυ Γ φ (h υ hυ)
+  | bot τ _ =>
+      intro Γ φ _
+      simp only [BCValue.layoutMap, BC.Value.AllValidLifetimes_bot]
+  | fnPtr n C τs τ _ _ ihopen =>
+      intro Γ φ h
+      classical
+      obtain ⟨ηs, hlenη, hnd, hfr⟩ := BC.Lifetime.exists_fresh_list
+        (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes ∪
+          (BCL φ (BC.Value.fnPtr n C τs τ)).allLifetimes) n
+      have hfr₀ : BC.Fresh n ηs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
+        ⟨hlenη, hnd, Finset.eq_empty_of_forall_notMem fun x hx => by
+          obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+          exact hfr x (List.mem_toFinset.mp hx₁) (Finset.mem_union_left _ hx₂)⟩
+      have hfr₁ : BC.Fresh n ηs (Γ.lifetimes ∪ (BCL φ (BC.Value.fnPtr n C τs τ)).allLifetimes) :=
+        ⟨hlenη, hnd, Finset.eq_empty_of_forall_notMem fun x hx => by
+          obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+          rcases Finset.mem_union.mp hx₂ with hx₂ | hx₂
+          · exact hfr x (List.mem_toFinset.mp hx₁)
+              (Finset.mem_union_left _ (Finset.mem_union_left _ hx₂))
+          · exact hfr x (List.mem_toFinset.mp hx₁) (Finset.mem_union_right _ hx₂)⟩
+      obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall hfr₀
+      let φ' : Lifetime → Lifetime := fun a => if a ∈ ηs then a else φ a
+      have hφ'η : (ηs.map some).map (·.map φ') = ηs.map some := by
+        simp only [List.map_map]
+        exact List.map_congr_left fun a ha => by simp [φ', ha]
+      have hcomp : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.allLifetimes,
+          a ∈ (BC.Value.fnPtr n C τs τ).allLifetimes := by
+        intro x hx a ha
+        simp only [BC.Value.allLifetimes, Finset.mem_union]
+        rcases hx with hx | rfl
+        · exact Or.inl (Or.inr (BC.Values.mem_foldl_allLifetimes hx ha))
+        · exact Or.inr ha
+      have hopen : ∀ x, (x ∈ τs ∨ x = τ) →
+          (BCL φ x).openBody (ηs.map some) = BCL φ' (x.openBody (ηs.map some)) := by
+        intro x hx
+        simp only [BC.Value.openBody]
+        rw [BCValue.layoutMap_openLft hφ'η]
+        congr 1
+        refine BCValue.layoutMap_congr x fun a ha => ?_
+        have ha' : a ∉ ηs := fun haη => hfr a haη
+          (Finset.mem_union_left _ (Finset.mem_union_right _ (hcomp x hx a ha)))
+        simp [φ', ha']
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_fnPtr]
+      refine ⟨ηs, ?_, hC, ?_, ?_⟩
+      · simpa only [BCValue.layoutMap] using hfr₁
+      · simp only [List.mem_map]
+        rintro _ ⟨τ', hτ', rfl⟩
+        rw [hopen τ' (Or.inl hτ')]
+        exact (ihopen 0 (ηs.map some)).1 τ' hτ' _ φ' (hτs τ' hτ')
+      · rw [hopen τ (Or.inr rfl)]
+        exact (ihopen 0 (ηs.map some)).2 _ φ' hτ
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Γ φ h
+      rw [BC.Value.AllValidLifetimes_ifThenElse] at h
+      rw [BCValue.layoutMap, BC.Value.AllValidLifetimes_ifThenElse]
+      exact ⟨ih₀ Γ φ h.1, ih₁ Γ φ h.2⟩
+
 end BorrowCheck.LLBCA
 
 end
