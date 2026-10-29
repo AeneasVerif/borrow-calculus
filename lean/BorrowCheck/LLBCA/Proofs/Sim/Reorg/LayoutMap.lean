@@ -342,29 +342,6 @@ theorem EnvRead.layoutMap_inv (φ : Lifetime → Lifetime) {Ω : Env} {π : Path
       obtain ⟨w₀, hread₀, hw⟩ := Read.layoutMap_inv φ _ hread
       exact ⟨w₀, .base hlook₀ hread₀, hw⟩
 
-variable {D : BC.DeclCtx}
-
-/-- **The simulation invariant ignores the lifetimes of the layout annotations**: renaming them
-    (`L_φ`) in a fixed lifetime context keeps it. Layout annotations are not validated, are
-    compared with each other only by equality (both renamed by `L_φ`), and with non-layout
-    types only up to compatibility (`Compat`, which only depends on the shapes), except in
-    ExtSubtype-Shared-Adt-Struct-View (`adt(T, α⃗, τ⃗) ≤ cons(T, 0, τ⃗, τ⃗_f)`). -/
-theorem Env.SimInvariant.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (φ : Lifetime → Lifetime) (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Env.SimInvariant D Δ Γ [] (Ω.layoutMap φ) := by
-  -- TODO(exadt-w3): each conjunct of the simulation invariant along `L_φ`, `Γ` fixed. Reads,
-  -- loans, borrows, hidden lists, retained lists and the non-layout lifetimes are unchanged, so
-  -- closedCycles, borrowDepAcyclic, hidden_wf, hidden_constraints_valid, cyclic_sets_covered,
-  -- shc_closed and the outer frames transfer through `EnvRead` along `L_φ`. The work is
-  -- `Env.WellFormedAndLive`: every BC and LLBCα judgement it stores is closed under `L_φ`
-  -- (one induction per judgement: Compat is shape-invariant, layout-to-layout equalities are
-  -- mapped alike). ExtSubtype-Shared-Adt-Struct-View instances, whose unfolded type arguments
-  -- become `φ(τ⃗)` while the folded ones become `L_φ(τ⃗)`, are re-derived by ExtSubtype-Trans
-  -- (sealed premises; `.ext Γ` is sealed) of the view and ExtSubtype-Cons (Compat on the type
-  -- arguments). Avoid the proof cases of the rules under change (shared variance premise of
-  -- ExtSubtype-Shared-Adt-Struct-View, SharedSubtype-Lower, InstExists-Reveal).
-  sorry
-
 end BorrowCheck.LLBCA
 
 end
