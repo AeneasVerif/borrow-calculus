@@ -1293,7 +1293,9 @@ theorem Env.SimInvariant.renameHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
     exact hsub
   case neg =>
     rw [Env.substLifetimesNL_eq_layoutMap hσ]
-    exact Env.SimInvariant.layoutMap (lftSwap η η') hsub
+    exact Env.SimInvariant.layoutMap (lftSwap η η')
+      ⟨{η, η'}, fun x hx => lftSwap_of_ne (fun h => hx (by simp [h]))
+        (fun h => hx (by simp [h]))⟩ hsub
 
 /-- `Reorg-UnwrapGhost` preserves the simulation invariant. -/
 theorem Env.SimInvariant.unwrapGhost {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
