@@ -825,12 +825,23 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
         -- scopes hidden lifetimes to their value); the moved anchors also need the restored
         -- value's cyclic covers to be live in `toBC(Γ)` (WF gives liveness only).
         exact sorry
-      have hcurRB : current.HiddenRBs Γ := (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
+      have hcurRB : current.HiddenRBs (Γ.killSet Alpha) := (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
         (Read.cons_iff.mpr ⟨current,
           (rfl : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).childAt .deref = some current),
           .base rfl rfl⟩)
-      have hresRB : restored.HiddenRBs Γ := hsequence.hiddenRBs hcurRB
-      have hnewRB : (if vis then Value.fakeMutLoan α'_l restored else restored).HiddenRBs Γ := by
+      have hresOk : restored.RBsHiddenOk (Γ.killSet Alpha) := by
+        -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
+        -- reference), at the reserved borrows of the latest stored view (`toBC` of the restored
+        -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
+        exact sorry
+      have hresOkβ : restored.RBsHiddenBorrowOk (Γ.killSet Alpha) := by
+        -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the restored reserved borrows
+        -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
+        -- conjunct (hidden-implication parts only); decision pending.
+        exact sorry
+      have hresRB : restored.HiddenRBs (Γ.killSet Alpha) := hsequence.hiddenRBs hcurRB hresOk hresOkβ
+      have hnewRB : (if vis then Value.fakeMutLoan α'_l restored else restored).HiddenRBs
+          (Γ.killSet Alpha) := by
         cases vis with
         | false => exact hresRB
         | true => exact Value.HiddenRBs.fakeMutLoan hresRB

@@ -252,7 +252,17 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
           obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan hborrow
             hdisj hs.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
           exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2,
-            hinv.hiddenInv.hiddenRBs.resBorrow_activation hloan hs hwLoan hwBorrow⟩) }, hnosb₂, ?_⟩
+            hinv.hiddenInv.hiddenRBs.resBorrow_activation (by
+              -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
+              -- reference), at the reserved borrows of the latest promised view (`toBC` of the returned
+              -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
+              exact sorry)
+            (by
+              -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the returned reserved borrows
+              -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
+              -- conjunct (hidden-implication parts only); decision pending.
+              exact sorry)
+              hloan hs hwLoan hwBorrow⟩) }, hnosb₂, ?_⟩
   have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan
   have hbalanceB := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hb₁ hwBorrow
   have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h

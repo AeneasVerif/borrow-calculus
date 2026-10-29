@@ -246,7 +246,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀))
     {Γv : LftCtx} (hval : current.AllValidLifetimes Γv)
     (hsrcHidden : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden)
-    (hrb : current.HiddenRBs Γ) :
+    (hrb : current.HiddenRBs (Γ.killSet Alpha)) :
     ∃ cut, Write current P
         (if res_b then
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -337,10 +337,10 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hnh : α_b ∉ (Γ.killSet Alpha).hidden ∧
         ∀ b, β_b = some b → b ∉ (Γ.killSet Alpha).hidden := by
       refine ⟨fun hm => ?_, fun b hb hm => ?_⟩
-      · have he := hαhid (Finset.mem_inter.mp hm).1
+      · have he := hαhid hm
         subst he
         exact hnotα₀ hm
-      · have he := hβhid b hb (Finset.mem_inter.mp hm).1
+      · have he := hβhid b hb hm
         subst he
         exact hnotα₀ hm
     refine ForgettableU.resBorrow_makeCyclic (fun _ => ⟨hnf ?_, hnf hnh.2⟩) hf
@@ -1046,10 +1046,10 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
       have hnh : α_b ∉ (Γ.killSet Alpha).hidden ∧
           ∀ b, β_b = some b → b ∉ (Γ.killSet Alpha).hidden := by
         refine ⟨fun hm => ?_, fun b hb hm => ?_⟩
-        · have he := hαhid (Finset.mem_inter.mp hm).1
+        · have he := hαhid hm
           subst he
           exact hnotα₀ hm
-        · have he := hβhid b hb (Finset.mem_inter.mp hm).1
+        · have he := hβhid b hb hm
           subst he
           exact hnotα₀ hm
       refine Value.EndWriteLeaf.of_step hinv.wellFormed.declsWf (hwB.weak hinv.wellFormed.declsWf)
@@ -1274,13 +1274,14 @@ theorem Value.HiddenRBs.activationCyclicResLoan {Γ : LftCtx} {vis : Bool} {ℓ 
     loan write holds no reserved borrow, and the borrow write holds the loan's current value
     moved along its subtyped sequence. -/
 theorem Env.HiddenRBs.resBorrow_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω₁ Ω₂ : Env}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value}
     {ts_l ts_b τs : List BC.Value} {current returned : Value}
-    (h : Env.HiddenRBs Γ Ω)
+    (h : Env.HiddenRBs Γ Ω) (hretOk : returned.RBsHiddenOk Γ)
+    (hretOkβ : returned.RBsHiddenBorrowOk Γ)
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
-    (hs : subtypedValSequence D Δ Γe Α Λ current τs returned)
+    (hs : subtypedValSequence D Δ (.ext Γ) Α Λ current τs returned)
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
@@ -1293,7 +1294,7 @@ theorem Env.HiddenRBs.resBorrow_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     Env.HiddenRBs Γ Ω₂ := by
   have hcur : current.HiddenRBs Γ :=
     (h.read hloan).of_read (.resLoan rfl rfl (.base rfl rfl))
-  have hret : returned.HiddenRBs Γ := hs.hiddenRBs hcur
+  have hret : returned.HiddenRBs Γ := hs.hiddenRBs hcur hretOk hretOkβ
   have hnewL : (if res then Value.activatedResLoan α_l p_l current.toBC β_l
       (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
     else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).HiddenRBs Γ := by
