@@ -560,11 +560,19 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c =>
       -- TODO(exadt-w3): N3 at the CMB content (Forgettable-CyclicMutableBorrow): `v_c` at
       -- `μ^? = β`, index `Α_c`, inside a borrow, from its stored typing `has_type(v_c, τ_c)` at
-      -- `∅` (`HasTypeY.forgetA`) and the `chain_forget` of `τ_c` given by the kill decomposition
-      -- of the image's `chain_forget`; `own(CMB) = hidden(v_c)` is not funded by `F`, so the
-      -- content needs `hidden(v_c) ≤ F ⊎ Z` (session 23), and the typing's chains bind lifetimes
-      -- of `hidden(v_c)`, for which `forgetA` needs `TransportSide Γ v_c` and
-      -- `hidden(v_c) ⊆ Γ.hidden`, not recorded by `ChainTransportW`.
+      -- `∅` (`HasTypeY.forgetA`, WF index `Α_c` kept) and the `chain_forget` of `τ_c` given by
+      -- the kill decomposition of the image's `chain_forget` (`β` is dead by WF, so the kill is
+      -- the identity, the `μ^?` side is free, and the content index `filterLe(Γ, β, Α)` is made
+      -- of dead lifetimes, hence retargets into `Α_c`). Two blockers (session 31):
+      -- (1) funding: `own(CMB) = hidden(v_c)` is not funded by `F`, and the content needs
+      --     `hidden(v_c) ≤ F ⊎ Z` (session 27 decision (2): `own'`, or a content transport not
+      --     routing the content's hidden lifetimes through the chain's binders);
+      -- (2) `HiddenBudget Γ β Α_c Z_c`: `Α_c` may hold a hidden lifetime (an enclosing shared
+      --     loan of a folded self-referential value). The approved restatement (index against
+      --     binding budget) must be stable under `filterLe`, i.e. "no lifetime of the budget is
+      --     below an index lifetime", and `forgetA` then needs it for `hidden(v_c) ⊎ Z_c`; a
+      --     hidden→hidden `x ≤ e` (`x ∈ hidden(v_c)`, `e ∈ Α_c`) is not excluded by the
+      --     current invariants.
       sorry
     | virtualMutLoan α₀ α inner τ_f τs =>
       intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
@@ -594,12 +602,45 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
             (fun x hx => Multiset.mem_toFinset.mpr hx) ⟨_, _, _, hwf.1⟩
         exact h₂.mono_budget hiF hiF
       | false =>
-        -- TODO(exadt-w3): N3 at the VML content at `inside = false`: the stored
-        -- forgettability `Forgettable₀ (ext Γ) Αw true inner` is at `inside = true`; the
-        -- `inside = false` loan conditions of `inner` (from `h`: `α`, hence `α₀`, dead) or its
-        -- stored typing `has_type(inner, τ_f)` in `kill(Γ, α₀) = Γ` (`HasTypeY.forgetA`, with
-        -- a `chain_forget` of `τ_f` from the image's) are needed.
-        sorry
+        -- the content from its stored typing `has_type(inner, τ_f)` in `kill(Γ, α₀) = Γ`
+        -- (`α`, hence `α₀`, is dead outside a borrow) by `HasTypeY.forgetA`, with the
+        -- `chain_forget` of `τ_f`: the image's, prefixed by the future-view sequence
+        have hlt : sizeOf inner < sizeOf (Value.virtualMutLoan α₀ α inner τ_f τs) := by
+          simp only [Value.virtualMutLoan.sizeOf_spec]
+          omega
+        have hαd : BC.LftDead (Γ : BC.LftCtx) (some α) := h.mutLoan_dead
+        have hα₀d : BC.LftDead (Γ : BC.LftCtx) (some α₀) := hαd.leDead hwf.2.1
+        have htype := hwf.2.2.1
+        rw [LftCtx.kill_eq_of_dead hα₀d] at htype
+        have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular τ_f
+            (latestFuture τ_f τs) :=
+          (Chain.of_ext hwf.2.2.2.1.baseToLatest).change_alpha_core hret
+            (fun a ha => by simp at ha)
+        have hc := chainForget.prepend hpre (chainForget.of_mutLoan_ext (β := some α) h)
+        rw [zero_add] at hc
+        have hr : Read (.virtualMutLoan α₀ α inner τ_f τs) [.loan] inner :=
+          .virtualMutLoan rfl rfl (.base rfl rfl)
+        let S' : Finset Lifetime := (inner.hiddenOf + Z).toFinset
+        have hS'S : S' ⊆ S := by
+          intro a ha
+          rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+          case inl => exact hH a (Multiset.mem_of_le hle ha)
+          case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
+        have hret' := hret.shrink hS'S
+        have hfb := HasTypeY.forgetA hD htype rfl rfl
+          (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z false allowDead hwf.1
+          hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
+          (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
+          (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
+          (fun a ha => by
+            rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+            case inl => exact hHH a (Multiset.mem_of_le hle ha)
+            case inr => exact hb.1 a ha) hc
+        have hbF : inner.hiddenOf ≤ F := by
+          have hF' := hF
+          simp only [Value.own, Multiset.coe_nil, tsub_zero] at hF'
+          exact le_trans hle hF'
+        exact hfb.mono_budget (add_le_add hbF le_rfl)
     | fakeMutLoan α inner =>
       exact .fakeMutLoan α (ihs _ (by simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
     | shrLoan vis ℓ α inner =>
