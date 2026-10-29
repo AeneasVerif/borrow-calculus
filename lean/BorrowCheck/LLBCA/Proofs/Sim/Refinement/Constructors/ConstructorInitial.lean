@@ -1094,14 +1094,20 @@ theorem SharedSubtypeVT.adt_constructor
     (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = []) :
     SharedSubtypeVT D Δ Γ m (.adt T c cons αs τs vs ηs)
       (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
-  cases h with
-  | resLoanDeadRight ht => cases ht
-  | resBorrowRight ht => cases ht
+  generalize hv₀ : Value.adt T c cons αs τs vs ηs = v at h
+  generalize ht₀ : BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs' = τ at h
+  induction h with
+  | resLoanDeadRight ht | resBorrowRight ht =>
+      subst ht₀
+      cases ht
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | resLoanExists hv | resBorrowExists hv | cyclicResLoanExists hv
-  | cyclicResBorrowExists hv | ghost hv => cases hv
+  | cyclicResBorrowExists hv | ghost hv =>
+      subst hv₀
+      cases hv
   | adt hv ht hd hlenα hlenτ hcompat hc hη hηρ hf hlen hs =>
+      subst hv₀ ht₀
       cases hv
       injection ht with _ hα hτ
       rw [BC.LftVar.map_ofOpt_inj] at hα
@@ -1113,6 +1119,7 @@ theorem SharedSubtypeVT.adt_constructor
       subst hf
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
   | adtView hv ht hm hd hlenα hlenτ hcompat hc hf hlen hs =>
+      subst hv₀ ht₀
       cases hv
       injection ht with _ hα hτ
       rw [BC.LftVar.map_ofOpt_inj] at hα
@@ -1123,9 +1130,7 @@ theorem SharedSubtypeVT.adt_constructor
       rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
       subst hf
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
-  | lower hm hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
-      sorry
+  | lower hm hle _ ih => exact .lower hm hle (ih hv₀ ht₀)
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
