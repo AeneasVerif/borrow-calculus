@@ -1000,7 +1000,7 @@ theorem SharedSubtypeVT.constructor_source
       subst hv
       have hd := BC.ExtSubtype.constructor_resLoan_dead hm hs htl hh
       exact ((BC.LftDead.leDead hd hb).not_live hvl.2.2.1).elim
-  | resLoanExists hv hρ ha hb hp hc hmem hs =>
+  | resLoanExists hv hρ _ ha hb hp hc hmem hs =>
       subst hv
       have hd := BC.ExtSubtype.constructor_resLoan_dead hm hs htl hh
       exact (hm.2 _ hρ (BC.LftDead.leDead hd hb)).elim
@@ -1315,7 +1315,7 @@ private theorem SharedSubtypeVT.resLoan_observer_absurd
       -- a reserved loan seen in a live shared mode as a reserved loan with a
       -- live observer and an empty future lifetime has a dead future lifetime.
       sorry
-  | resLoanExists he hρ hge hle hc hi hmem hs =>
+  | resLoanExists he hρ _ hge hle hc hi hmem hs =>
       -- TODO(exadt-w3): as for SharedSubtype-ReservedLoan (extended
       -- `resLoan_initial_cases`), the future lifetime being bounded below by `ρ^?`.
       sorry
@@ -1443,7 +1443,7 @@ private theorem SharedSubtypeVT.resBorrow_target_mutable
       subst he ht₀
       exact (((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle).not_live
         hvl.2.2.1).elim
-  | resLoanExists he hρ hge hle hc hi hmem hs =>
+  | resLoanExists he hρ _ hge hle hc hi hmem hs =>
       subst he ht₀
       exact (hm.2 _ hρ ((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
   | lit he ht | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
