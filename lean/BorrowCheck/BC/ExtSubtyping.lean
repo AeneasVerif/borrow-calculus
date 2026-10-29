@@ -656,8 +656,8 @@ inductive ExtSubtype :
       Compat D τ_f τ'_f →
       ExtSubtype D Δ Γ Α m v₀ v₁
   /-- ExtSubtype-Shared-Adt-Struct-View: unfolding a structure seen through a
-      shared borrow instantiates its existential lifetimes with `ρ^?`, provided they
-      are shared-covariant. -/
+      shared borrow instantiates its existential lifetimes with `ρ^?` (sound as the
+      existential lifetimes of well-formed declarations are shared-covariant). -/
   | sharedAdtStructView : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
       {m : ExtSubtypeMode} {v₀ v₁ : Value} {ρ : Option Lifetime} {T : String}
       {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Value},
@@ -666,7 +666,6 @@ inductive ExtSubtype :
       m = .sharedExists ρ →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
-      T_d.ExistsSharedCovariant D 0 →
       αs.length = T_d.lifetimes.length →
       τs.length = T_d.typeVars.length →
       (∀ i (hi : i < αs.length), Γ.NotForbidden αs[i]) →

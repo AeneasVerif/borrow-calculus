@@ -2,8 +2,9 @@
   BorrowCheck.BC.SharedVariance — Shared-covariant existential lifetimes
 
   See `doc/BC/15-adt.typ`, § Shared-covariant existential lifetimes, for the canonical
-  definitions: the mode states, the shared variance judgement `sv(𝒟, X, ς, τ)` and the
-  predicate `exists_shared_covariant(𝒟, T_d, n)`.
+  definitions: the mode states, the shared variance judgement `sv(𝒟, Α, m, τ)` and the
+  predicate `exists_shared_covariant(𝒟, T_d, n)`, required of every constructor
+  by the well-formedness of type declarations (`TypeDecl.WfSharedCovariant`).
 -/
 module
 
@@ -14,9 +15,9 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
-/-- The mode states `ς ∈ {E⁺, E, S}` of the shared variance judgement: `E⁺` stands for
-    `shared-exists(μ)` with `μ ≤ ρ^?`, `E` for `shared-exists(μ)` for an unknown `μ`,
-    and `S` for `shared-strict`. -/
+/-- The mode states `m ∈ {E⁺, E, S}` of the shared variance judgement, which abstract the
+    mode: `E⁺` stands for `shared-exists(μ)` with `μ ≤ ρ^?`, `E` for `shared-exists(μ)` for
+    an unknown `μ`, and `S` for `shared-strict`. -/
 inductive SvState where
   /-- `E⁺` -/
   | exLe
@@ -30,111 +31,158 @@ attribute [typst "svexle"] SvState.exLe
 attribute [typst "svex"] SvState.ex
 attribute [typst "svstrict"] SvState.strict
 
-/-- `α^? ∈ X`: the optional lifetime `α^?` belongs to the set of lifetimes `X` (`∅` never
+/-- `α^? ∈ Α`: the optional lifetime `α^?` belongs to the set of lifetimes `Α` (`∅` never
     does). -/
 @[typst "plftoptin" [true, true] false]
-def LftOptIn (α : Option Lifetime) (X : Finset Lifetime) : Prop :=
-  ∃ a, α = some a ∧ a ∈ X
+def LftOptIn (α : Option Lifetime) (Α : Finset Lifetime) : Prop :=
+  ∃ a, α = some a ∧ a ∈ Α
 
-/-- `α^? ∉ X`: the optional lifetime `α^?` does not belong to the set of lifetimes `X`
+/-- `α^? ∉ Α`: the optional lifetime `α^?` does not belong to the set of lifetimes `Α`
     (`∅` never does). -/
 @[typst "plftoptnotin" [true, true] false]
-def LftOptNotIn (α : Option Lifetime) (X : Finset Lifetime) : Prop :=
-  ∀ a, α = some a → a ∉ X
+def LftOptNotIn (α : Option Lifetime) (Α : Finset Lifetime) : Prop :=
+  ∀ a, α = some a → a ∉ Α
 
 open Classical in
-/-- The shared variance judgement `sv(𝒟, X, ς, τ)`: the lifetimes `X` are used
-    shared-covariantly in `τ`, in the mode state `ς`.
+/-- The shared variance judgement `sv(𝒟, Α, m, τ)`: the lifetimes `Α` are used
+    shared-covariantly in the declared field type `τ`, in the mode state `m`.
 
-    The premise `∀ j. if c_j then sv(𝒟, X, S, τ_j) else X ∩ lifetimes(τ_j) = ∅` of
-    SharedVariance-Adt is stated as the two premises `∀ j. c_j → sv(𝒟, X, S, τ_j)` and
-    `∀ j. ¬ c_j → X ∩ lifetimes(τ_j) = ∅`: Lean rejects the occurrence of the judgement
+    The premise `∀ j. if c_j then sv(𝒟, Α, S, τ_j) else Α ∩ lifetimes(τ_j) = ∅` of
+    SharedVariance-Adt is stated as the two premises `∀ j. c_j → sv(𝒟, Α, S, τ_j)` and
+    `∀ j. ¬ c_j → Α ∩ lifetimes(τ_j) = ∅`: Lean rejects the occurrence of the judgement
     being defined under an `if` (and under a conjunction), and the `if` cannot be split
     into one constructor per branch since it is under the quantifier `∀ j`. -/
 @[rules "Shared variance rules", "SharedVariance",
   typst "psv" [true, true, true, true]]
-inductive SharedVariance (D : DeclCtx) (X : Finset Lifetime) : SvState → Value → Prop where
+inductive SharedVariance (D : DeclCtx) (Α : Finset Lifetime) : SvState → Value → Prop where
   /-- SharedVariance-Free -/
-  | free : ∀ {ς : SvState} {τ : Value},
-      X ∩ τ.allLifetimes = ∅ →
-      SharedVariance D X ς τ
+  | free : ∀ {m : SvState} {τ : Value},
+      Α ∩ τ.allLifetimes = ∅ →
+      SharedVariance D Α m τ
+  /-- SharedVariance-Literal -/
+  | lit : ∀ {m : SvState} {τ : Value} {τ_lit : Literal.Ty},
+      τ = .lit τ_lit →
+      SharedVariance D Α m τ
+  /-- SharedVariance-Var -/
+  | var : ∀ {m : SvState} {τ : Value} {a : String},
+      τ = .var a →
+      SharedVariance D Α m τ
   /-- SharedVariance-Tuple -/
-  | tuple : ∀ {ς : SvState} {τ : Value} {τs : List Value},
+  | tuple : ∀ {m : SvState} {τ : Value} {τs : List Value},
       τ = .tuple τs →
-      (∀ i (hi : i < τs.length), SharedVariance D X ς τs[i]) →
-      SharedVariance D X ς τ
+      (∀ i (hi : i < τs.length), SharedVariance D Α m τs[i]) →
+      SharedVariance D Α m τ
   /-- SharedVariance-Box -/
-  | box : ∀ {ς : SvState} {v τ : Value},
+  | box : ∀ {m : SvState} {v τ : Value},
       v = .box τ →
-      SharedVariance D X ς τ →
-      SharedVariance D X ς v
-  /-- SharedVariance-IfThenElse -/
-  | ifThenElse : ∀ {ς : SvState} {τ : Value} {s : SymbolId} {τ₀ τ₁ : Value},
-      τ = .ifThenElse s τ₀ τ₁ →
-      SharedVariance D X ς τ₀ →
-      SharedVariance D X ς τ₁ →
-      SharedVariance D X ς τ
+      SharedVariance D Α m τ →
+      SharedVariance D Α m v
+  /-- SharedVariance-Bot -/
+  | bot : ∀ {m : SvState} {v τ : Value},
+      v = .bot τ →
+      SharedVariance D Α m v
   /-- SharedVariance-Cons -/
-  | cons : ∀ {ς : SvState} {τ : Value} {U : String} {n : Nat} {τs υs : List Value},
+  | cons : ∀ {m : SvState} {τ : Value} {U : String} {n : Nat} {τs υs : List Value},
       τ = .cons U n τs υs →
-      (∀ k (hk : k < υs.length), SharedVariance D X ς υs[k]) →
-      SharedVariance D X ς τ
+      (∀ k (hk : k < υs.length), SharedVariance D Α m υs[k]) →
+      SharedVariance D Α m τ
   /-- SharedVariance-SharedBorrow -/
-  | shrBorrow : ∀ {ς : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrBorrow : ∀ {m : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrBorrow α τ →
-      SharedVariance D X (if LftOptIn α X then .exLe else .ex) τ →
-      SharedVariance D X ς v
+      SharedVariance D Α (if LftOptIn α Α then .exLe else .ex) τ →
+      SharedVariance D Α m v
   /-- SharedVariance-MutBorrow-Exists -/
-  | mutBorrowExists : ∀ {ς : SvState} {τ : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrowExists : ∀ {m : SvState} {τ : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       τ = .mutBorrow α τ_p τ_c →
-      ς ∈ ({.exLe, .ex} : Set SvState) →
-      SharedVariance D X (if ς = .exLe ∧ LftOptIn α X then .exLe else .strict) τ_c →
-      SharedVariance D X ς τ
+      m ∈ ({.exLe, .ex} : Set SvState) →
+      SharedVariance D Α (if m = .exLe ∧ LftOptIn α Α then .exLe else .strict) τ_c →
+      SharedVariance D Α m τ
   /-- SharedVariance-MutBorrow-Strict -/
-  | mutBorrowStrict : ∀ {ς : SvState} {τ : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+  | mutBorrowStrict : ∀ {m : SvState} {τ : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       τ = .mutBorrow α τ_p τ_c →
-      ς = .strict →
-      X ∩ τ_p.allLifetimes = ∅ →
-      SharedVariance D X .strict τ_c →
-      SharedVariance D X ς τ
-  /-- SharedVariance-MutLoan -/
-  | mutLoan : ∀ {ς : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
-      v = .mutLoan α τ →
-      ς = .exLe ∨ LftOptNotIn α X →
-      SharedVariance D X .strict τ →
-      SharedVariance D X ς v
+      m = .strict →
+      Α ∩ τ_p.allLifetimes = ∅ →
+      SharedVariance D Α .strict τ_c →
+      SharedVariance D Α m τ
   /-- SharedVariance-SharedLoan -/
-  | shrLoan : ∀ {ς : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {m : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ →
-      SharedVariance D X ς τ →
-      SharedVariance D X ς v
+      SharedVariance D Α m τ →
+      SharedVariance D Α m v
+  /-- SharedVariance-MutLoan -/
+  | mutLoan : ∀ {m : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .mutLoan α τ →
+      m = .exLe ∨ LftOptNotIn α Α →
+      SharedVariance D Α .strict τ →
+      SharedVariance D Α m v
+  /-- SharedVariance-ReservedBorrow -/
+  | resBorrow : ∀ {m : SvState} {τ : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+      τ = .resBorrow α τ_p β τ_f →
+      LftOptNotIn α Α →
+      SharedVariance D Α .strict τ_p →
+      Α ∩ τ_f.allLifetimes = ∅ →
+      SharedVariance D Α m τ
+  /-- SharedVariance-ReservedBorrow-Exists -/
+  | resBorrowExists : ∀ {m : SvState} {τ : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+      τ = .resBorrow α τ_p β τ_f →
+      m = .exLe →
+      LftOptIn α Α →
+      SharedVariance D Α m τ
+  /-- SharedVariance-ReservedLoan -/
+  | resLoan : ∀ {m : SvState} {τ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      τ = .resLoan α τ_p τ_c β τ_f →
+      LftOptNotIn β Α →
+      SharedVariance D Α .strict τ_c →
+      SharedVariance D Α .strict τ_f →
+      SharedVariance D Α m τ
+  /-- SharedVariance-ReservedLoan-Exists -/
+  | resLoanExists : ∀ {m : SvState} {τ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      τ = .resLoan α τ_p τ_c β τ_f →
+      m = .exLe →
+      LftOptIn β Α →
+      SharedVariance D Α (if LftOptIn α Α then .exLe else .strict) τ_c →
+      SharedVariance D Α .strict τ_f →
+      SharedVariance D Α m τ
   /-- SharedVariance-Adt -/
-  | adt : ∀ {ς : SvState} {τ : Value} {U : String} {U_d : TypeDecl}
+  | adt : ∀ {m : SvState} {τ : Value} {U : String} {U_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value},
       τ = .adt U (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl U U_d →
       U_d.lifetimes.length = αs.length →
       U_d.typeVars.length = τs.length →
-      (∀ i (hi : i < αs.length), LftOptNotIn αs[i] X) →
+      (∀ i (hi : i < αs.length), LftOptNotIn αs[i] Α) →
       (∀ j (hj : j < τs.length),
         U_d.tyVarVariance j = .covariant ∧ ¬ U_d.callable[j]? = some true →
-          SharedVariance D X .strict τs[j]) →
+          SharedVariance D Α .strict τs[j]) →
       (∀ j (hj : j < τs.length),
         ¬ (U_d.tyVarVariance j = .covariant ∧ ¬ U_d.callable[j]? = some true) →
-          X ∩ τs[j].allLifetimes = ∅) →
-      SharedVariance D X ς τ
+          Α ∩ τs[j].allLifetimes = ∅) →
+      SharedVariance D Α m τ
+  /-- SharedVariance-FnPtr -/
+  | fnPtr : ∀ {m : SvState} {v : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Value} {τ : Value},
+      v = .fnPtr n C τs τ →
+      Α ∩ (Value.fnPtr n C τs τ).allLifetimes = ∅ →
+      SharedVariance D Α m v
 
 attribute [docRule "Free"] SharedVariance.free
+attribute [docRule "Literal"] SharedVariance.lit
+attribute [docRule "Var"] SharedVariance.var
 attribute [docRule "Tuple"] SharedVariance.tuple
 attribute [docRule "Box"] SharedVariance.box
-attribute [docRule "IfThenElse"] SharedVariance.ifThenElse
+attribute [docRule "Bot"] SharedVariance.bot
 attribute [docRule "Cons"] SharedVariance.cons
 attribute [docRule "SharedBorrow"] SharedVariance.shrBorrow
 attribute [docRule "MutBorrow-Exists"] SharedVariance.mutBorrowExists
 attribute [docRule "MutBorrow-Strict"] SharedVariance.mutBorrowStrict
-attribute [docRule "MutLoan"] SharedVariance.mutLoan
 attribute [docRule "SharedLoan"] SharedVariance.shrLoan
+attribute [docRule "MutLoan"] SharedVariance.mutLoan
+attribute [docRule "ReservedBorrow"] SharedVariance.resBorrow
+attribute [docRule "ReservedBorrow-Exists"] SharedVariance.resBorrowExists
+attribute [docRule "ReservedLoan"] SharedVariance.resLoan
+attribute [docRule "ReservedLoan-Exists"] SharedVariance.resLoanExists
 attribute [docRule "Adt"] SharedVariance.adt
+attribute [docRule "FnPtr"] SharedVariance.fnPtr
 
 /-- `exists_shared_covariant(𝒟, T_d, n) ::= ∀ k. sv(𝒟, {T_d.C_n.exists}, E⁺, T_d.C_n.fields[k])`:
     the existential lifetimes of the `n`-th constructor of `T_d` are shared-covariant. -/
