@@ -2521,8 +2521,8 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
         Read.hiddenOf_mem (fun _ ha => LftCtx.hidden_subset_killSet hhid
           (hinv.hiddenInv.hiddenSub (hr.hiddenOf_subset (Multiset.mem_toFinset.mpr ha))))
           (.resLoan rfl rfl (.base rfl rfl))
-      exact ⟨HasType.of_subtype ht, Forgettable.of_toBC hinv.wellFormed.declsWf
-        (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h)) hdist
+      exact ⟨HasType.of_subtype ht, transportForgettableBackward_budget hinv.wellFormed.declsWf
+        (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h)) le_rfl hdist
         hcurHidden rfl (BC.Forgettable.toExt hf)⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}

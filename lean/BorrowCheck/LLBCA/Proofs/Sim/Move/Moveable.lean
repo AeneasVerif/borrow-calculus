@@ -529,7 +529,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         have hsub := hstf.toSubtype
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
           fun hf => Forgettable.structMoveable hD hwf hal
-            (Forgettable.of_toBC hD hwf hdist hhid hto hf.toExt)
+            (transportForgettableBackward_budget hD hwf le_rfl hdist hhid hto hf.toExt)
         apply Value.toBC_cases hto
         case fnPtr =>
             intros
@@ -839,7 +839,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 (Read.hiddenOf_mem hhid (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
             · exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
                 (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk)
-                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
+                (transportForgettableBackward_budget hD (Values.WellFormed.get hwf.2.1 k hk) le_rfl
                   (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
                   (Read.hiddenOf_mem hhid (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
                   (htos k hk) hforg.toExt)
@@ -920,7 +920,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · rw [List.getElem_map] at hforg
               exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
                 (Values.AllValidLifetimes.get hal.2.2.1 k hk)
-                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
+                (transportForgettableBackward_budget hD (Values.WellFormed.get hwf.2.1 k hk) le_rfl
                   (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
                   (Read.hiddenOf_mem hhid (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
                   rfl hforg.toExt)

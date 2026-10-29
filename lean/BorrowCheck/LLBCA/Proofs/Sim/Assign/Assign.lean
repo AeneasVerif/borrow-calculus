@@ -227,7 +227,10 @@ theorem assign_sim_realization_of_namespace
               (hwf_dest.weak hD).toBC_closed hdrop
           have hforget_dest : Forgettable₀ D Δ (.ext Γ₁) ∅ false v_dest :=
             Forgettable.of_toBC hD hwf_dest (hinv₁.hiddenWf.hiddenDistinct hreadHeld)
-              (hinv₁.hiddenWf.hiddenOf_hidden hreadHeld) hto_dest hdrop_Γ.toExt
+              (hinv₁.hiddenWf.hiddenOf_hidden hreadHeld) (fun _ h => by cases h)
+              (hinv₁.envAccess_hiddenFree (ν := id)
+                (by simpa only [Env.toBCWithSymbols_id] using hacc))
+              hto_dest hdrop_Γ.toExt
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by
