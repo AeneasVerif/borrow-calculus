@@ -307,6 +307,20 @@ private theorem extForgettable_ext_mono {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D
     (by rw [hX]; exact h)
   rwa [hX] at h'
 
+/-- The field context `Γ₀ ∪ {μ^? ≤ η⃗}` of Forgettable-Adt gives no lifetime of `E` a new upper
+    bound when no lifetime of `E` is below `μ^?` in `Γ₀` and `η⃗ ⊆ E`. -/
+private theorem coneLe_extend_leEach {E : Finset Lifetime} {Γ₀ : BC.LftCtx}
+    {μ : Option Lifetime} {ηs : List Lifetime}
+    (hμ : ∀ x ∈ E, ¬ BC.LftLe Γ₀ (some x) μ) (hηs : ∀ η ∈ ηs, η ∈ E) :
+    ExtConeLe E (.ext Γ₀) (.ext (Γ₀.extend [] (BC.LftOptConstraint.leEach μ ηs))) := by
+  have hμE : MuChange E (.ext Γ₀) none μ := Or.inr ⟨.deadLe .empty, hμ⟩
+  have hE := (MuChange.extendC
+    (⟨rfl, rfl, rfl, BC.Ctx.Le.refl _, fun _ _ _ hδ => hδ⟩ : ExtConeLe E (.ext Γ₀) (.ext Γ₀))
+    hμE hηs).1
+  simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend_ext,
+    BC.LftCtx.extend_nil_leEach_none] at hE
+  exact hE
+
 private theorem mem_freeLifetimes_coe {a : Lifetime} :
     a ∈ BC.LftVar.freeLifetimes ((some a : Option Lifetime) : Option BC.LftVar) := by
   simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
@@ -961,16 +975,72 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                         -- context, or the typing moved under an unrecorded cone condition); (ii),
                         -- (iii) are not recorded by `_aux`.
                         sorry
-                | adt hv _ _ _ _ _ _ _ =>
-                    -- TODO(exadt-w4): field of a folded ADT forgotten by ExtForgettable-Adt:
-                    -- the declared field types `T_d.fieldTypes m lfts τs (ηs.map some)` are
-                    -- extended forgettable in `ext(Γ₀)` from `ExtAdtLftForgettable` and the
-                    -- extended forgettability of the type arguments
-                    -- (`BC.TypeDecl.fieldTypes_extForgettable_exists`, no condition on the
-                    -- hidden instantiation `η⃗`; then `ExtForgettable.mu_plain` and
-                    -- `extForgettable_ext_mono` into the field context); then, as in the struct
-                    -- case, N3 with the root retargeting `hret`.
-                    sorry
+                | adt hv hd' _ _ _ _ hlft hvars =>
+                    obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj hv
+                    rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
+                    subst hl
+                    obtain rfl := hd.unique hd'
+                    have hkf : k < (T_d.fieldTypes m lfts τs (ηs.map some)).length := by
+                      rw [← hlenf]
+                      exact hk
+                    -- N3 at a field of a folded ADT: `vs[k]` from its field typing `hty` and the
+                    -- empty `chain_forget` of the extended forgettability of its declared type
+                    -- (`BC.TypeDecl.fieldTypes_extForgettable_exists`, no condition on the hidden
+                    -- instantiation `η⃗`), in `Γ`; then moved into the field context
+                    -- `Γ ∪ {μ^? ≤ η⃗}`, which gives the hidden lifetimes of the ADT no new upper
+                    -- bound since `μ^?` is not hidden (`coneLe_extend_leEach`)
+                    by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧
+                        TransportSide Γ vs[k]
+                    · case pos =>
+                        obtain ⟨rfl, hb, hside⟩ := hok
+                        have hbc₀ := BC.TypeDecl.fieldTypes_extForgettable_exists hD hd hlenτ
+                          hwf.2.2 hlft (fun j hj hfj => by
+                            simpa only [BC.ExtLftCtx.seal_ext] using hvars j hj hfj) m
+                          (List.getElem_mem hkf)
+                        have hbcx := (hbc₀.mu_plain ⟨rfl, rfl⟩ μ).change_alpha (Α' := Α)
+                          (fun β hβ => absurd hβ (Finset.notMem_empty β))
+                        have hbc : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside
+                            (T_d.fieldTypes m lfts τs (ηs.map some))[k] := by
+                          cases inside with
+                          | false => exact hbcx
+                          | true => exact hbcx.inside_true
+                        have hc : chainForget D Δ (.ext Γ) μ Α 0 inside
+                            (T_d.fieldTypes m lfts τs (ηs.map some))[k] := chainForget_ext hbc
+                        have hkH : ∀ a ∈ vs[k].hiddenOf, a ∈ Γ.hidden :=
+                          hidden_of_hiddenOf_le (hkV k hk) hHH
+                        have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) vs[k].hiddenOf.toFinset
+                            Αw Α := fun β hβ => by
+                          rcases hret β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
+                          case inl => exact Or.inl hd
+                          case inr.inl => exact Or.inr (Or.inl hm)
+                          case inr.inr =>
+                            exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
+                              hout a ha (hkS a (Multiset.mem_toFinset.mp has)), hle⟩)
+                        have hfb := HasTypeY.forgetA hD (hty k hk hkf) rfl rfl
+                          (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
+                          Α Αw vs[k].hiddenOf.toFinset 0 inside allowDead (hwk k hk) hret' hret'
+                          (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
+                          (fun a ha => Multiset.mem_toFinset.mpr ha) hb hkH hside
+                          (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl
+                            (.base rfl rfl))) le_rfl
+                          (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
+                        rw [add_zero] at hfb
+                        have hR := coneLe_extend_leEach (E :=
+                            (Value.adt T m false (some lfts) τs vs ηs).hiddenOf.toFinset)
+                          (Γ₀ := (Γ : BC.LftCtx)) (μ := μ) (ηs := ηs)
+                          (fun x hx => LftCtx.not_le_of_hidden
+                            (hHH x (Multiset.mem_toFinset.mp hx)) hb.2.2)
+                          (fun η hη => Multiset.mem_toFinset.mpr (hηV η hη))
+                        exact Forgettable.mono_cone hD hfb hR (LLBCA.LftSet.Retarget.refl' _)
+                          (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
+                          (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
+                          ⟨_, _, _, hwk k hk⟩
+                    · case neg =>
+                        -- TODO(exadt-w4): N3 at a field of a folded ADT, closed above when
+                        -- (i) the field context is `Γ ∪ {μ^? ≤ η⃗}` (`Γ₀ = Γ`), (ii)
+                        -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ vs[k]`. Missing
+                        -- otherwise, as for a field of a folded struct.
+                        sorry
                 | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv
                 | mutLoan hv | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | cons hv
                 | consExists hv | symbolic hv | ifThenElse hv => cases hv

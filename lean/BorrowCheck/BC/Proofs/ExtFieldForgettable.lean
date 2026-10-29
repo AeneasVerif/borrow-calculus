@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.BC.Proofs.ExtMonoMu
 public import BorrowCheck.BC.Proofs.ExtSubtyping
+public import BorrowCheck.BC.Proofs.ExtForgetBackward
 
 @[expose] public section
 
@@ -225,35 +226,27 @@ theorem ExtAdtLftForgettable.toPlain {D : DeclCtx} {Γ : ExtLftCtx} {T : String}
     types** in `ext(Γ)`, for any constructor `n` and any instantiation `γ?⃗` of its existential
     lifetimes (with no condition on `γ?⃗`), at any `μ^?`. From ExtForgettable-Struct, the
     fields are forgotten as the premises say; from ExtForgettable-Adt, through the well-formed
-    forgettability conditions of the declaration (`TypeDecl.fieldTypes_forgettable_exists`).
-
-    The type arguments selected by the forget clause are required plainly forgettable
-    (`hplain`): ExtForgettable-Adt only gives their extended forgettability in `ext(Γ)`, which
-    does not imply the plain one (an extended kill chain may unfold a structure with existential
-    lifetimes through a shared borrow, ExtSubtype-Shared-Adt-Struct-View, which plain subtyping
-    cannot: `&β mut (&a S::0{&a int} | &a S)` with `struct S<∃e> { f: &'e int }`). Dropping
-    `hplain` needs the instantiation of a declared field's plain forgettability by arguments
-    that are only extended-forgettable (an extended counterpart of `Forgettable.substDeclCS`). -/
+    forgettability conditions of the declaration instantiated by the extended-forgettable type
+    arguments (`TypeDecl.fieldTypes_extForgettable_exists`). -/
 theorem ExtForgettable.adt_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α : LftSet} {inside : Bool} {T : String}
     {T_d : TypeDecl} {αs γs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d)
     (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
     (hf : ExtForgettable D Δ (.ext Γ) μ Α inside (.adt T (αs.map LftVar.ofOpt) τs))
-    (hplain : ∀ j (hj : j < τs.length),
-      T_d.forget[j]? = some true → Forgettable D Δ Γ ∅ false τs[j])
     (n : Nat) (μ' : Option Lifetime) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs γs) :
     ExtForgettable D Δ (.ext Γ) μ' Α inside τ := by
   obtain ⟨⟨T_d', hd', -, hlenτ⟩, hwτ, -⟩ := Value.WellFormed.adt_iff.mp hw
   obtain rfl := hd'.unique hd
   cases hf with
-  | adt hv _ _ _ _ _ hent _ =>
+  | adt hv hd₁ _ _ _ _ hent hvars =>
       injection hv with hT hα hτs
       rw [LftVar.map_ofOpt_inj] at hα
       subst hT hα hτs
-      have hp := TypeDecl.fieldTypes_forgettable_exists hD hd hlenτ.symm
-        (fun v hv => (hwτ v hv).toL) (fun v hv => (hwτ v hv).closed _) hent.toPlain hplain n hτ
-      have hx := (hp.toExt.mu_plain ⟨rfl, rfl⟩ μ').change_alpha (Α' := Α)
+      obtain rfl := hd.unique hd₁
+      have hp := TypeDecl.fieldTypes_extForgettable_exists hD hd hlenτ.symm hwτ hent
+        (fun j hj hfj => by simpa only [ExtLftCtx.seal_ext] using hvars j hj hfj) n hτ
+      have hx := (hp.mu_plain ⟨rfl, rfl⟩ μ').change_alpha (Α' := Α)
         (fun β hβ => absurd hβ (Finset.notMem_empty β))
       cases inside with
       | false => exact hx
