@@ -15,6 +15,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
+public import BorrowCheck.BC.Proofs.ExtLowerHead
 
 @[expose] public section
 
@@ -457,9 +458,8 @@ private theorem lowerHead {Δ : TyVarCtx} {Γ : LftCtx} {ρ ρ' : Option Lifetim
         τ₀ = .resBorrow α p β f ∧ LftLe Γ ρ α))
     (hle : LftLe Γ ρ' ρ)
     (hs : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ) τ₀ τ) :
-    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') τ₀ τ := by
-  -- TODO(exadt-w1): induction on `hs` with the head invariant (BC lemma).
-  sorry
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') τ₀ τ :=
+  BC.ExtSubtype.lower_loanHead hD hτ₀ hw hle hs
 
 /-- Classification of a bounded shared-typing derivation (see `VTIB`). -/
 private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVarCtx}
