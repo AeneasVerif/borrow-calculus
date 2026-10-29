@@ -150,7 +150,7 @@ theorem Env.ReorgInvariant.cyclicResLoan_retargetHidden {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
@@ -247,6 +247,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
         · exact hloanFrozen.2.2.2 t ht)
       hseq
       (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan) (hinv.hiddenInv.hiddenDistinct.read hroot)
+      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     v_f, hsequence, by simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
@@ -258,7 +259,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
@@ -270,7 +271,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
       RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, v_f, hsequence,
       hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, _, hret_f⟩ :=
-    hinv.restore_cyclicMutBorrow_at hborrow
+    hinv.restore_cyclicMutBorrow_at hhid hborrow
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _,
     v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hret_f⟩
 
@@ -280,7 +281,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
     inserting the result beneath an opaque variable preserves WF. -/
 theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
@@ -339,6 +340,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       · exact hfb.2.2.2.2.2.2 t ht)
     hseq
       (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hroot)
+      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
 
@@ -348,7 +350,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
@@ -407,6 +409,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfLoan.2.2.2 τ hτ)
     hseq
       (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan) (hinv.hiddenInv.hiddenDistinct.read hroot)
+      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
@@ -415,7 +418,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     sequence, retaining the original outer-frame lifetime support. -/
 theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
@@ -475,6 +478,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfBorrow.2.2.2.2.2.2 τ hτ)
     hseq
       (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hroot)
+      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
 

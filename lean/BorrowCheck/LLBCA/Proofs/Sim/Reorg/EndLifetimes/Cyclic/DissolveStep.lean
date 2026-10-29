@@ -316,7 +316,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
   obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr⟩ :=
-    hinv.restore_cyclicResBorrow_at hloan hborrow hcurrent
+    hinv.restore_cyclicResBorrow_at hhid hloan hborrow hcurrent
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hhid hnosb hloan hborrow
     hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hnoVar hcurNoHard
 
@@ -347,7 +347,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
   obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr⟩ :=
-    hinv.restore_cyclicResBorrow_at_noHard hloan hborrow hcurrent hnh
+    hinv.restore_cyclicResBorrow_at_noHard hhid hloan hborrow hcurrent hnh
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hhid hnosb hloan hborrow
     hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hnoVar (fun _ => hnh)
 
@@ -426,7 +426,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
       v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
       hfrozen_r, hretEq_r⟩ :=
-    hinv.restore_cyclicMutBorrow_at_noHard hborrow hcurrentNoHard
+    hinv.restore_cyclicMutBorrow_at_noHard hhid hborrow hcurrentNoHard
   /- The partner loan the no-hard restorer finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
   have hloanPath : π_l' = π_l := hwf.cmlUnique hloan₀ hloan

@@ -1023,10 +1023,11 @@ theorem BCEnvHiddenFree.of_toBC {Γ : LftCtx} {Ω : BC.Env}
 theorem Env.SimInvariant.named_hidden {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {x : String}
     {v : Value} {π : Path} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hmem : (BC.Binder.named x, v) ∈ Ω.bindings) (hread : EnvRead Ω π v) :
-    (∀ y ∈ v.toBC.lifetimes, y ∉ Γ.hidden) ∧ v.hiddenAdt ⊆ Γ.hidden ∧ v.HiddenDistinct := by
+    (∀ y ∈ v.toBC.lifetimes, y ∉ Γ.hidden) ∧ v.hiddenAdt ⊆ Γ.hidden ∧ v.HiddenDistinct ∧
+      (∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) := by
   have hwf : HiddenWf D Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-  refine ⟨fun y hy hh => ?_, ?_, hwf.hiddenDistinct_of_mem hmem⟩
+  refine ⟨fun y hy hh => ?_, ?_, hwf.hiddenDistinct_of_mem hmem, hwf.hiddenOf_hidden_of_mem hmem⟩
   · have h := hwf.2.2 x v hmem
     have : y ∈ v.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hy, hh⟩
     rw [h] at this
@@ -1119,7 +1120,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               have hmem : (BC.Binder.named x, v) ∈ Ω.bindings := by
                 rw [← hb]
                 exact List.mem_of_getElem? hget
-              obtain ⟨hτh, hvh, hdist⟩ := hinv.named_hidden hmem hread
+              obtain ⟨hτh, hvh, hdist, hhidΓ⟩ := hinv.named_hidden hmem hread
               obtain ⟨out, hsub_out, hto_out, hal_out,
                   hwt_out, hmut_out, hborrow_out, hshared_out, hkeep_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
@@ -1127,7 +1128,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                   rfl hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
                   hal_target hD (disjoint_hiddenAdt_of_not_hidden hτh hvh)
-                  (disjoint_hiddenAdt_of_not_hidden (hnh (x, τ') (by simp)) hvh) hdist
+                  (disjoint_hiddenAdt_of_not_hidden (hnh (x, τ') (by simp)) hvh) hdist hhidΓ
               have hsub_base : Subtype D Δ (.ext Γ) ∅ Ω.loanSet v out :=
                 hsub_out.narrowLoans hΩΛ
               have hbindings_tail :

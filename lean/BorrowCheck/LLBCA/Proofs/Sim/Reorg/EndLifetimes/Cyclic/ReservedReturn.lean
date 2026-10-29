@@ -266,8 +266,10 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         rcases hwBorrow.2.1 g hγ with hd | ⟨x, hx, -, hnd⟩
         · exact hd.2
         · exact absurd (BC.LftSet.dead_of_mem_filterLe hdead hx) hnd
+  have hcurHid : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+    Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl
   obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
-    hlLoan.2.2.2.1 (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
+    hlLoan.2.2.2.1 hcurHid
   have hlCut : cut.AllValidLifetimes Γ :=
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
@@ -297,6 +299,10 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
       (.cyclicResLoan rfl rfl (.base rfl rfl))
   have hhidCut : cut.hiddenAdt = current.hiddenAdt :=
     Write.hiddenAdt_congr hwrite hborrow (by simp only [Value.hiddenAdt])
+  have hcutHid : ∀ a ∈ cut.hiddenOf, a ∈ (Γ.killSet Alpha).hidden := by
+    rw [Write.hiddenOf_congr hwrite hborrow (by simp only [Value.hiddenAdt])
+      (by simp only [Value.retained, Multiset.coe_nil])]
+    exact fun a ha => hcurHid (Multiset.mem_toFinset.mpr ha)
   have hltCut : cut.toBC.lifetimes ⊆ current.toBC.lifetimes :=
     Write.toBC_lifetimes_subset hwrite hborrow (by
       simp only [Value.toBC, BC.Value.lifetimes]
@@ -311,7 +317,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         rw [hhidCut]
         rcases List.mem_cons.mp hσ with rfl | hσ
         · exact Disjoint.mono_left hltCut (hfreeCur _ List.mem_cons_self)
-        · exact hfreeCur σ (List.mem_cons_of_mem _ hσ)) hdistCut
+        · exact hfreeCur σ (List.mem_cons_of_mem _ hσ)) hdistCut hcutHid
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
   have htypeF : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha))
       (Ω.alphaAt (Γ.killSet Alpha) π_l) .regular v_p.toBC f_l := by
@@ -341,6 +347,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         show v_p.hiddenAdtM.Nodup
         rw [hsp.hiddenAdtM_eq]
         exact hdistCut)
+      (fun a ha => hcutHid a (Multiset.mem_of_le (Value.hiddenOf_le hhp hrp.le) ha))
   have htf' : v_f.toBC = latestFuture f_l ts_l := by simpa [latestFuture] using htf
   have hmass : v_f.hardCountIn (Γ.killSet Alpha) ≤ cut.hardCountIn (Γ.killSet Alpha) :=
     le_trans (Value.hardCountIn_le_of_forall hcf) (Value.hardCountIn_le_of_forall hcp)

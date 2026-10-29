@@ -155,7 +155,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
       (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
       (disjoint_hiddenAdt_of_not_hidden (htoEq ▸ hfacts.1) hfacts.2.1)
-      (disjoint_hiddenAdt_of_not_hidden hnh hfacts.2.1) hfacts.2.2
+      (disjoint_hiddenAdt_of_not_hidden hnh hfacts.2.1) hfacts.2.2.1 hfacts.2.2.2
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb hkeep
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles

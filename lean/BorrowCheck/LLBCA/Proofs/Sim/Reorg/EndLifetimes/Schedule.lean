@@ -2849,7 +2849,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         case neg =>
           obtain ⟨Ω₁, Ω₂, returned, hseq, hto, hw, hl, hlinks, hretained, hwLoan, hwBorrow, hstep,
               hstrict, htarget⟩ :=
-            hinv.resBorrow_activation_step hloan hborrow hdead hdisj hcurrent
+            hinv.resBorrow_activation_step hhid hloan hborrow hdead hdisj hcurrent
           have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
             Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
           have hlocal := hinv.resBorrow_activation_local hhid hloan hborrow hdead hdisj hw hto hl

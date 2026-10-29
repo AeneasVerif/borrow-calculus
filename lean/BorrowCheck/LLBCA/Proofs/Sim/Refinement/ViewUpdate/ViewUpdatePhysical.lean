@@ -163,11 +163,13 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact hal.2.2.2 η hη)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         have hside : Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt ∧
-            Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt ∧ vs[i].HiddenDistinct := by
+            Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt ∧ vs[i].HiddenDistinct ∧
+            (∀ a ∈ vs[i].hiddenOf, a ∈ Γ.hidden) := by
           -- TODO(exadt-w3): the hidden side conditions of `BC.Subtype.retargetValue` for a
           -- field of a folded ADT: `hidden_wf` (not among the hypotheses here, only
-          -- `Env.WellFormedAndLive`) makes the hidden lists distinct, and the field types are
-          -- instantiated at the parent's hidden lifetimes `ηs`, disjoint from the field's own.
+          -- `Env.WellFormedAndLive`) makes the hidden lists distinct and hidden in `Γ`, and the
+          -- field types are instantiated at the parent's hidden lifetimes `ηs`, disjoint from
+          -- the field's own.
           sorry
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget, hkeepTarget⟩ :=
@@ -182,7 +184,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Values.WellFormed.get hwfs i hiSource)
             (hΩ.mutBorrowLinked_of_envRead hr_i)
             (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
-            hside.1 hside.2.1 hside.2.2
+            hside.1 hside.2.1 hside.2.2.1 hside.2.2.2
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
         intro j hj hjSource hjTarget hjOut
         by_cases hji : j < i
