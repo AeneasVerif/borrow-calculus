@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeDerefB
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BoundAtTransport
 
 @[expose] public section
 
