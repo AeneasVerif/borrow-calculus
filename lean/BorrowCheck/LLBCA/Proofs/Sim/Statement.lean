@@ -422,8 +422,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             BC.PartialMap.getElem?_map_of_getElem? hget₀
           have hwrite := hwrites c _ hget
           obtain ⟨Γ_l, Ω₁, Ω', η, hinstL, hΓl, href, hi', hη, hagree, hlayout, hv'⟩ :=
-            Call.source_match_instExists (constructorBranchSymbols branches) hD hinj hinv hv
-              hacc hdecl hc hplace (hinst c _ hget) hwrite
+            Call.source_match_instExists (constructorBranchSymbols branches) hD hinj hinv
+              (hsat (fun _ h => by cases h)) hv hacc hdecl hc hplace (hinst c _ hget) hwrite
           have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
             blockWithSymbols_congr b₀
               (fun s hs => hagree s (Call.constructor_branch_symbols hget₀ hs))

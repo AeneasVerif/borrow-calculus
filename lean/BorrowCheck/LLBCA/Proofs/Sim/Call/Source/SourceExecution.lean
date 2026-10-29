@@ -67,22 +67,6 @@ theorem source_loop_entry
   · rw [hout]
     exact .refl _
 
-theorem _root_.BorrowCheck.LLBCA.LftCtx.extendC_empty (Γ : LftCtx) :
-    Γ.extendC ∅ = Γ.toLftCtx := by
-  simp [LftCtx.extendC, BC.LftCtx.extend, BC.LftCtx.killSet]
-
-/-- `InstExists` without instantiation: the view of the existential lifetimes, with no
-    added constraint, keeps the context and the environment (whose hidden constraints are
-    closed and valid). -/
-theorem _root_.BorrowCheck.LLBCA.InstExists.self {Γ : LftCtx} {Ω : Env} {π : Path} {T : String}
-    {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {υs : List Value} {ηs : List Lifetime}
-    (hr : EnvRead Ω π (.adt T n cons αs? τs υs ηs)) (hshc : ShcClosed Γ Ω)
-    (hhcv : HiddenConstraintsValid Γ Ω) : InstExists Γ Ω π Γ Ω :=
-  .view (C_H := ∅) (C'_H := ∅) hr (by simp) (by simp)
-    ⟨by rw [Finset.empty_union]; exact (LftCtx.extendC_empty Γ).symm,
-      (Finset.inter_eq_left.mpr Γ.hiddenLive).symm⟩ hshc hhcv rfl
-
 /-- The LLBCα context of a loop: the BC loop context `Ξf` of `toBC(Γ)`, with the hidden
     lifetimes of `Γ`. -/
 theorem _root_.BorrowCheck.LLBCA.LftCtx.loop_context {Γ : LftCtx} {Ξf : BC.LftCtx}
