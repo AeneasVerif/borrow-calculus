@@ -561,7 +561,7 @@ private theorem SnapErasure.pullback_varExt {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
   obtain ⟨a', ha, hs⟩ := hargs i hi hle F₁ G t' E
   exact ⟨a', ha.mono hF, hs⟩
 
-/-- The type-variable case of `SnapErasure.pullback_substDecl`, read off the
+/-- The type-variable case of `SnapErasure.pullback_substDeclExt`, read off the
     well-formedness bundle of the declared type. -/
 private theorem SnapErasure.pullback_var_wfExt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
