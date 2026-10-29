@@ -15,6 +15,8 @@ public import BorrowCheck.BC.Proofs.ExtInstantiateRec
 
 namespace BorrowCheck.BC
 
+open Classical
+
 /-! ### Type-only substitutions -/
 
 theorem optLftVar_map_rename_id (α : Option LftVar) : α.map (LftVar.rename id) = α := by
@@ -209,6 +211,254 @@ theorem ExtLftCtx.noForbidden_subst_id {Γ : ExtLftCtx} {θ : String → Value}
   rcases Value.mem_lifetimes_subst_id hθ v hx₁ with h | ⟨a, h⟩
   · exact Finset.notMem_empty x (hv ▸ Finset.mem_inter.mpr ⟨h, hx₂⟩)
   · exact Finset.notMem_empty x (hθF a ▸ Finset.mem_inter.mpr ⟨h, hx₂⟩)
+
+/-- **All the lifetimes of a type-substituted value** (layout annotations included). -/
+theorem Value.mem_allLifetimes_subst_id {θ : String → Value} (hθ : ∀ a, (θ a).ClosedIn [])
+    {x : Lifetime} (v : Value) (hx : x ∈ (v.subst ⟨id, θ⟩).allLifetimes) :
+    x ∈ v.allLifetimes ∨ ∃ a, x ∈ (θ a).allLifetimes := by
+  have hsh := Subst.shift_id_of_closed hθ
+  have hlist : ∀ vs : List Value, (∀ v ∈ vs, x ∈ (v.subst ⟨id, θ⟩).allLifetimes →
+      x ∈ v.allLifetimes ∨ ∃ a, x ∈ (θ a).allLifetimes) →
+      x ∈ (vs.map (Value.subst ⟨id, θ⟩)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ →
+      x ∈ vs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∨ ∃ a, x ∈ (θ a).allLifetimes := by
+    intro vs ih h
+    obtain ⟨_, hv', hx⟩ := (Values.mem_foldl_allLifetimes_iff.mp h).resolve_left
+      (Finset.notMem_empty x)
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hv'
+    rcases ih v hv hx with h | h
+    · exact Or.inl (Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨v, hv, h⟩))
+    · exact Or.inr h
+  revert hx
+  apply Value.rec
+    (motive_1 := fun v => x ∈ (v.subst ⟨id, θ⟩).allLifetimes →
+      x ∈ v.allLifetimes ∨ ∃ a, x ∈ (θ a).allLifetimes)
+    (motive_2 := fun vs => ∀ v ∈ vs, x ∈ (v.subst ⟨id, θ⟩).allLifetimes →
+      x ∈ v.allLifetimes ∨ ∃ a, x ∈ (θ a).allLifetimes)
+    (t := v)
+  case lit | symbolic => intros; simp_all [Value.subst, Value.allLifetimes]
+  case var => intro a h; exact Or.inr ⟨a, by simpa [Value.subst] using h⟩
+  case tuple =>
+    intro τs ih h
+    simp only [Value.subst, Value.allLifetimes] at h ⊢
+    exact hlist τs ih h
+  case mutBorrow =>
+    intro α p q ihp ihq h
+    simp only [Value.subst, Value.allLifetimes, optLftVar_map_rename_id, Finset.mem_union] at h ⊢
+    rcases h with (h | h) | h
+    · left; simp only [h, true_or]
+    · rcases ihp h with h' | h'
+      · left; simp only [h', true_or, or_true]
+      · exact Or.inr h'
+    · rcases ihq h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case shrBorrow | mutLoan | shrLoan =>
+    intro α p ih h
+    simp only [Value.subst, Value.allLifetimes, optLftVar_map_rename_id, Finset.mem_union] at h ⊢
+    rcases h with h | h
+    · left; simp only [h, true_or]
+    · rcases ih h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case box | bot =>
+    intro p ih h
+    simp only [Value.subst, Value.allLifetimes] at h ⊢
+    exact ih h
+  case resBorrow =>
+    intro α p β f ihp ihf h
+    simp only [Value.subst, Value.allLifetimes, optLftVar_map_rename_id, Finset.mem_union] at h ⊢
+    rcases h with ((h | h) | h) | h
+    · left; simp only [h, true_or]
+    · rcases ihp h with h' | h'
+      · left; simp only [h', true_or, or_true]
+      · exact Or.inr h'
+    · left; simp only [h, true_or, or_true]
+    · rcases ihf h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case resLoan =>
+    intro α p q β f ihp ihq ihf h
+    simp only [Value.subst, Value.allLifetimes, optLftVar_map_rename_id, Finset.mem_union] at h ⊢
+    rcases h with (((h | h) | h) | h) | h
+    · left; simp only [h, true_or]
+    · rcases ihp h with h' | h'
+      · left; simp only [h', true_or, or_true]
+      · exact Or.inr h'
+    · rcases ihq h with h' | h'
+      · left; simp only [h', true_or, or_true]
+      · exact Or.inr h'
+    · left; simp only [h, true_or, or_true]
+    · rcases ihf h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case adt =>
+    intro T αs τs ih h
+    simp only [Value.subst, Value.allLifetimes, Finset.mem_union] at h ⊢
+    rcases h with h | h
+    · left; left
+      simpa only [optLftVar_map_rename_id, List.map_id'] using h
+    · rcases hlist τs ih h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case cons =>
+    intro T n τs υs ih ihυ h
+    simp only [Value.subst, Value.allLifetimes, Finset.mem_union] at h ⊢
+    rcases h with h | h
+    · rcases hlist τs ih h with h' | h'
+      · left; simp only [h', true_or]
+      · exact Or.inr h'
+    · rcases hlist υs ihυ h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case fnPtr =>
+    intro n C τs τ ihs ih h
+    simp only [Value.subst, Value.allLifetimes, hsh, lftVarConstraints_rename_id,
+      Finset.mem_union] at h ⊢
+    rcases h with (h | h) | h
+    · left; simp only [h, true_or]
+    · rcases hlist τs ihs h with h' | h'
+      · left; simp only [h', true_or, or_true]
+      · exact Or.inr h'
+    · rcases ih h with h' | h'
+      · left; simp only [h', or_true]
+      · exact Or.inr h'
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ h
+    simp only [Value.subst, Value.allLifetimes, Finset.mem_union] at h ⊢
+    rcases h with h | h
+    · exact (ih₀ h).imp Or.inl id
+    · exact (ih₁ h).imp Or.inr id
+  case nil => intro v hv; cases hv
+  case cons =>
+    intro τ τs ih ihs v hv
+    rcases List.mem_cons.mp hv with rfl | hv
+    · exact ih
+    · exact ihs v hv
+
+/-! ### Contexts in which a substituted type variable stays forgettable -/
+
+/-- The bindable lifetimes of `Γ` are live, not consumed, and below no other lifetime.
+    Proof-only. -/
+def ExtLftCtx.Good (Γ : ExtLftCtx) : Prop :=
+  Γ.exists ⊆ Γ.ctx.live ∧ Γ.exists ∩ Γ.consumed = ∅ ∧ ∀ x ∈ Γ.exists, Γ.ctx.OnlyBelowSelf x
+
+/-- `Γ₂` is reached from `Γ`: its lifetime context weakens that of `Γ`, it forbids no more,
+    and it is good. Proof-only. -/
+def ExtLftCtx.Below (Γ Γ₂ : ExtLftCtx) : Prop :=
+  Ctx.Le Γ.ctx Γ₂.ctx ∧ Γ₂.forbidden ⊆ Γ.forbidden ∧ Γ₂.Good
+
+/-- The types `θ a` of the forgettable type variables are extended-forgettable in every context
+    reached from `Γ`. Proof-only. -/
+def TyForgetOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (θ : String → Value) (Γ : ExtLftCtx) : Prop :=
+  ∀ Γ₂, Γ.Below Γ₂ → ∀ a, TyVarForget Δ_d a → ∀ (μ : Option Lifetime) (Α : LftSet)
+    (inside : Bool), Γ₂.NotForbidden μ → ExtForgettable D Δ Γ₂ μ Α inside (θ a)
+
+namespace ExtLftCtx.Good
+
+variable {Γ : ExtLftCtx}
+
+theorem sealed (_ : Γ.Good) : Γ.seal.Good :=
+  ⟨Finset.empty_subset _, Finset.empty_inter _, fun x hx => absurd hx (Finset.notMem_empty x)⟩
+
+theorem of_exists_empty {Γ : ExtLftCtx} (h : Γ.exists = ∅) : Γ.Good := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [h]; exact Finset.empty_subset _
+  · rw [h]; exact Finset.empty_inter _
+  · intro x hx; rw [h] at hx; exact absurd hx (Finset.notMem_empty x)
+
+theorem restrict (h : Γ.Good) (α : Option Lifetime) : (Γ.restrict α).Good := by
+  refine ⟨fun x hx => h.1 (Finset.mem_filter.mp hx).1, ?_,
+    fun x hx => h.2.2 x (Finset.mem_filter.mp hx).1⟩
+  apply Finset.eq_empty_of_forall_notMem
+  intro x hx
+  simp only [ExtLftCtx.restrict, Finset.mem_inter, Finset.mem_union, Finset.mem_filter] at hx
+  rcases hx.2 with hc | hc
+  · exact Finset.notMem_empty x (h.2.1 ▸ Finset.mem_inter.mpr ⟨hx.1.1, hc⟩)
+  · exact hc.2 hx.1.2
+
+theorem withExists_diff (h : Γ.Good) (s : Finset Lifetime) :
+    (Γ.withExists (Γ.exists \ s)).Good := by
+  refine ⟨fun x hx => h.1 (Finset.mem_sdiff.mp hx).1, ?_,
+    fun x hx => h.2.2 x (Finset.mem_sdiff.mp hx).1⟩
+  apply Finset.eq_empty_of_forall_notMem
+  intro x hx
+  simp only [ExtLftCtx.withExists, Finset.mem_inter, Finset.mem_sdiff] at hx
+  exact Finset.notMem_empty x (h.2.1 ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+
+theorem kill (h : Γ.Good) (α : Option Lifetime) : (Γ.kill α).Good := by
+  refine ⟨fun x hx => (Finset.mem_inter.mp hx).2, ?_, fun x hx c hc hs => ?_⟩
+  · apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    simp only [ExtLftCtx.kill, Finset.mem_inter] at hx
+    exact Finset.notMem_empty x (h.2.1 ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+  · have hx' := (Finset.mem_inter.mp hx).1
+    rcases α with _ | a
+    · exact h.2.2 x hx' c hc hs
+    · exact h.2.2 x hx' c (Finset.mem_filter.mp hc).1 hs
+
+theorem split (h : Γ.Good) {Γs : List ExtLftCtx} (hs : Γ.Split Γs) (k : Nat)
+    (hk : k < Γs.length) : Γs[k].Good := by
+  have hsub : Γs[k].exists ⊆ Γ.exists := fun y hy =>
+    hs.2.1 (Finset.mem_biUnion.mpr ⟨⟨k, hk⟩, Finset.mem_univ _, hy⟩)
+  have hctx : Γs[k].ctx = Γ.ctx := by simpa using hs.1 ⟨k, hk⟩
+  have hcons : Γs[k].consumed = Γ.consumed ∪ (Γ.exists \ Γs[k].exists) := by
+    simpa using hs.2.2.2 ⟨k, hk⟩
+  refine ⟨fun x hx => by rw [hctx]; exact h.1 (hsub hx), ?_,
+    fun x hx => by rw [hctx]; exact h.2.2 x (hsub hx)⟩
+  apply Finset.eq_empty_of_forall_notMem
+  intro x hx
+  rw [hcons] at hx
+  simp only [Finset.mem_inter, Finset.mem_union, Finset.mem_sdiff] at hx
+  rcases hx.2 with hc | hc
+  · exact Finset.notMem_empty x (h.2.1 ▸ Finset.mem_inter.mpr ⟨hsub hx.1, hc⟩)
+  · exact hc.2 hx.1
+
+/-- The context of ExtForgettable-Cons-Exists, for `μ^?` not forbidden. -/
+theorem consExists (h : Γ.Good) {μ : Option Lifetime} (hμ : Γ.NotForbidden μ)
+    {γs : List Lifetime} :
+    ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)).Good := by
+  have hW := h.withExists_diff γs.toFinset
+  refine ⟨fun x hx => (Finset.mem_inter.mp hx).2, ?_, fun x hx c hc hs => ?_⟩
+  · apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, Finset.mem_inter] at hx
+    exact Finset.notMem_empty x (hW.2.1 ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+  · have hx' : x ∈ Γ.exists := (Finset.mem_sdiff.mp (Finset.mem_inter.mp hx).1).1
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists] at hc
+    rw [LftCtx.extend_eq_killSet] at hc
+    obtain ⟨u, v⟩ := c
+    simp only at hs
+    subst hs
+    rcases LftCtx.mem_extendPre_constraints (Finset.mem_filter.mp hc).1 with hc | ⟨⟨e, he, hu, -⟩, -⟩
+    · exact h.2.2 u hx' _ hc rfl
+    · exfalso
+      simp only [LftOptConstraint.leEach, List.mem_map] at he
+      obtain ⟨γ, -, rfl⟩ := he
+      exact hμ u hu (Finset.mem_union_left _ hx')
+
+end ExtLftCtx.Good
+
+namespace ExtLftCtx.Below
+
+theorem refl {Γ : ExtLftCtx} (h : Γ.Good) : Γ.Below Γ := ⟨Ctx.Le.refl _, subset_rfl, h⟩
+
+theorem trans {Γ Γ₁ Γ₂ : ExtLftCtx} (h₁ : Γ.Below Γ₁) (h₂ : Γ₁.Below Γ₂) : Γ.Below Γ₂ :=
+  ⟨h₁.1.trans h₂.1, h₂.2.1.trans h₁.2.1, h₂.2.2⟩
+
+end ExtLftCtx.Below
+
+namespace TyForgetOk
+
+variable {D : DeclCtx} {Δ Δ_d : TyVarCtx} {θ : String → Value} {Γ : ExtLftCtx}
+
+theorem mono (h : TyForgetOk D Δ Δ_d θ Γ) {Γ₁ : ExtLftCtx} (h₁ : Γ.Below Γ₁) :
+    TyForgetOk D Δ Δ_d θ Γ₁ := fun Γ₂ h₂ => h Γ₂ (h₁.trans h₂)
+
+theorem apply (h : TyForgetOk D Δ Δ_d θ Γ) (hg : Γ.Good) {a : String} (ha : TyVarForget Δ_d a)
+    {μ : Option Lifetime} (hμ : Γ.NotForbidden μ) (Α : LftSet) (inside : Bool) :
+    ExtForgettable D Δ Γ μ Α inside (θ a) := h Γ (.refl hg) a ha μ Α inside hμ
+
+end TyForgetOk
 
 end BorrowCheck.BC
 
