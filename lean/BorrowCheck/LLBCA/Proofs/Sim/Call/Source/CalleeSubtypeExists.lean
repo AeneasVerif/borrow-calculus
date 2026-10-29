@@ -80,8 +80,8 @@ theorem env_mem_allLifetimes {Ω : BC.Env} {x : Lifetime} :
 /-- **BC Reorg-Subtype-Exists in a callee body, instantiated into the caller.** The source
     instance has bindable lifetimes `Α ∪ Β` and constraints `C` (the contexts `Γ₁` and `Γ''` of
     the rule are given by their fields); the target instance in `liftContext Γ Ξ σ` uses their
-    images. The forgettable type arguments need the lifetime arguments `α⃗` live in the caller
-    (a premise of BC Eval-Call). -/
+    images. The forgettable type arguments need those lifetime arguments `α⃗` which occur in
+    them live in the caller (a premise of BC Eval-Call). -/
 theorem callee_reorg_subtypeExists
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
@@ -92,7 +92,7 @@ theorem callee_reorg_subtypeExists
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hαlive : ∀ α ∈ αs, BC.LftLive Γ α)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
@@ -326,8 +326,13 @@ theorem callee_reorg_subtypeExists
           · exact hxc hxl
           · by_cases hys : y ∈ f_d.lifetimes
             · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hys
-              exact hxc (hαlive _ (List.mem_of_getElem?
-                (hσlft i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))))
+              have hxα := List.mem_of_getElem?
+                (hσlft i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
+              rcases htyargs a with ⟨τ, hτ, he⟩ | he
+              · rw [he] at hx
+                exact hxc (hαlive τ hτ _ hx hxα)
+              · rw [he] at hx
+                simp [BC.Value.allLifetimes] at hx
             · exact hnotarg a y hys hx
           · exact hnotarg a y (hΒsig y hy) hx
       · intro h

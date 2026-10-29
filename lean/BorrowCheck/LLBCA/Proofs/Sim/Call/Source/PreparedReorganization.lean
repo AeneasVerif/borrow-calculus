@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 public import BorrowCheck.BC.Proofs.HR.ReorgLCv
 public import BorrowCheck.BC.Proofs.ExtRenameSymbols
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.CalleeSubtypeExists
 
 @[expose] public section
 
@@ -329,6 +330,7 @@ theorem callee_directReorg
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
@@ -443,20 +445,13 @@ theorem callee_directReorg
         hcl _ hZ hwθ hg
         (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL) (fun p hp => (hwΩ p hp).1) θ)
         (hfinish.substSymbols θ)
-  | subtypeExists =>
-      -- TODO(exadt-w3): BC Reorg-Subtype-Exists transported into the callee context (as
-      -- `callee_reorg_subtype` for Reorg-Subtype): the extended environment subtyping in
-      -- `⟨Ξ ∪ C, Α ∪ Β, ∅⟩` instantiated by `σ` into `liftContext Γ (Ξ ∪ C) σ`, with `σ(Α)`,
-      -- `σ(Β)` fresh for the caller (off-signature lifetimes, `SubstFresh`), and the result
-      -- context `liftContext Γ Γ'' σ`. Missing: extended subtyping/forgettability under the
-      -- callee instantiation, i.e. (a) a non-injective lifetime morphism `σ.applyLft`
-      -- (signature lifetimes, frozen in `Ξ`, collapse onto caller lifetimes; only permutations
-      -- are covered, `ExtSubtype.substLifetimes`) — the extended counterpart of
-      -- `Subtype.substDeclCS` (BC/Proofs/Substitution.lean), including `kill` and the
-      -- exists/consumed sets; (b) the lift `σ(Ξ) ⊆ liftContext Γ Ξ σ` (`ExtSubtype.mono_gen_rp`);
-      -- (c) the type-variable substitution in the lifted context (`ExtSubtype.refl`/ExtForgettable
-      -- at `σ(a)`, from the caller's forgettability).
-      sorry
+  | subtypeExists hΑlive hΑfrozen hcon hΒ hC hΓ₁ hsub hΓ'' hvalid hΓ' =>
+      subst hΓ₁ hΓ'' hΓ'
+      refine callee_reorg_subtypeExists hD hσlft hσty hfallback hfresh hsig hαlive hw hl hf hcl
+        (fun p hp => (hwθ p hp).toWF) hΑlive hΑfrozen hcon
+        (by rw [env_allLifetimes_substSymbols]; exact hΒ) hC rfl rfl rfl rfl
+        (extEnvSubtype_renameSymbols θ hD (by simp) hwΩ hsub) rfl rfl rfl
+        (env_allValid_substSymbols θ hvalid)
 /-- Compatibility name for prepared direct checking transport. -/
 alias callee_directReorg_checking := callee_directReorg
 
@@ -472,6 +467,7 @@ theorem callee_reorg_preserving_source
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
@@ -501,7 +497,7 @@ theorem callee_reorg_preserving_source
         intro hs hw₀
         obtain ⟨hr, hs', hw'⟩ := ih hs hw₀
         refine ⟨hr.tail (callee_directReorg hD hσlft hσty hfallback hfresh
-          hs' hw hl heargs hf hθ havoid hw' hstep), ?_,
+          hs' hαlive hw hl heargs hf hθ havoid hw' hstep), ?_,
           directReorg_wellFormed_full hD hstep hw'⟩
         intro α ha
         rw [directReorg_frozen_eq hstep]
@@ -518,6 +514,7 @@ theorem callee_reorg
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
@@ -529,7 +526,7 @@ theorem callee_reorg
     (h : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbols θ))
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ (Ω'.substSymbols θ)) :=
-  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hsig hαlive hw hl heargs hf
     hθ havoid hwΩ h).1
 
 /-- Compatibility name used by prepared statement transport. -/
@@ -549,6 +546,7 @@ theorem callee_prepared_reorg
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
@@ -592,7 +590,7 @@ theorem callee_prepared_reorg
       rw [← hη _ hmem]
       exact η.apply_symm_apply (ρ s)
     exact hρ.2.2 s (he ▸ Finset.mem_image.mpr ⟨θ s, hmem, rfl⟩)
-  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig hαlive hw hl heargs hf
     hθ havoid hwΩ h
   have hwraw : ∀ p ∈ (substEnv σ (Ω.substSymbols θ)).bindings,
       p.2.WellFormedV D Δ.toBC := by

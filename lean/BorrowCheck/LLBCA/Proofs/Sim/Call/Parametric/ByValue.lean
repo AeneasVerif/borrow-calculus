@@ -63,7 +63,11 @@ theorem parametric_sourceTransport
         rw [hT] at hj
         exact ⟨T, rfl, (Option.some.inj hj).symm⟩
   refine callee_sourceTransport hD hwf (by simpa using hlenτ) hσlft hσty hfallback hfresh
-    ?hw ?hsym ?hlive ?hend ?hmove ?hforget ?hcall hΓ₀
+    ?hαlive ?hw ?hsym ?hlive ?hend ?hmove ?hforget ?hcall hΓ₀
+  case hαlive =>
+    intro τ hτ x hx _
+    obtain ⟨T, -, rfl⟩ := hvar τ hτ
+    simp [BC.Value.allLifetimes] at hx
   case hw =>
     intro τ hτ
     obtain ⟨T, hT, rfl⟩ := hvar τ hτ

@@ -543,7 +543,7 @@ theorem call_frozen_induction_step
             ⟨hfresh.1, fun β hβ => ⟨fun hl => (hfresh.2 β hβ).1 (LftCtx.live_of_toBC_live hl),
               (hfresh.2 β hβ).2⟩⟩
           have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
-            hfreshBC hwargsRaw hτsym hlargsLiveBC heargsRaw hmoveRaw hforgetRaw hΓ₀
+            hfreshBC (fun _ _ x _ hx => hαs x hx) hwargsRaw hτsym hlargsLiveBC heargsRaw hmoveRaw hforgetRaw hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα

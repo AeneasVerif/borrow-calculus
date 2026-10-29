@@ -569,6 +569,7 @@ theorem callee_reorg_instantiateRenamed
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
@@ -589,7 +590,7 @@ theorem callee_reorg_instantiateRenamed
       exact Finset.mem_image.mpr ⟨θ s, hs, η.apply_symm_apply (ρ s)⟩
     rw [hη a] at hmem
     exact havoid s a hmem
-  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
+  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig hαlive
     hw hl heargs hf hθ havoidθ hwΩ he
   have hwraw := env_wellFormed_subst hσ (env_wellFormed_substSymbols θ hwΩ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
