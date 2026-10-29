@@ -280,6 +280,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero])
       (by simp only [Value.toBC, BC.Value.lifetimes, Finset.empty_inter])
       (Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ hr => by rw [Read.lit_eq hr]; exact id)
       hinv.hiddenWf
   · exact HiddenConstraintsValid.replace_head
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
@@ -765,7 +766,11 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
             (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
             (by simp [Value.toBC, BC.Value.lifetimes]) (by simp)
             (fun _ => Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by
-              cases Read.lit_eq hr) hwf₀
+              cases Read.lit_eq hr)
+            (Env.HiddenFutureViews.wrapAt (.base hl hread) hew
+              (.of_noRB fun _ _ _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+              (fun _ _ hr hx => by rw [Read.lit_eq hr] at hx; exact hx.elim) hwf₀.futureViews)
+            hwf₀
         simpa only [Env.consAnonList_nil] using hwf₁
       · have hcv₀ : HiddenConstraintsValid Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
@@ -1119,7 +1124,7 @@ private theorem namespaceRegression_invariant :
     refine ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
       ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
         fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
-      fun x w _ => by simp [LftCtx.ofBC], ?_⟩
+      fun x w _ => by simp [LftCtx.ofBC], ?_, ?_⟩
     · simp [Env.consAnonList, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
         Value.hiddenAdt, Value.hiddenOf, Value.retained, LftCtx.ofBC]
     · intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
@@ -1129,6 +1134,17 @@ private theorem namespaceRegression_invariant :
       · cases he
       · cases he
       · cases he
+    · intro v_c τ_l hv
+      rw [Env.consAnonList_nil] at hv
+      cases hv with
+      | virtualMutLoan hr _ | resLoan hr _ | cyclicResLoan hr _ | activatedResBorrow hr _
+      | mutLoan hr _ _ | cyclicMutLoan hr _ _ | resLoanResBorrow hr _ _
+      | cyclicResLoanCyclicResBorrow hr _ _ =>
+          rcases namespaceRegression_read hr with he | he | he | he
+          · cases he
+          · cases he
+          · cases he
+          · cases he
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]

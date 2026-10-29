@@ -539,6 +539,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | ghost he hc => exact reflect_ghost he hc
       | cyclicMutLoan he hmem hc =>
           subst v
+          -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
+          -- relation `pn` (reference 30384077). Missing: `Value.cyclicSnapshot_cml_observed` for a `Pin`.
+          have hc := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+            Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hc
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hmem hc
       | mutLoan he | virtualMutLoan he | mutLoanExists he | virtualMutLoanExists he =>
           subst v
@@ -598,6 +602,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | ghost he hc => exact reflect_ghost he hc
       | cyclicMutLoan he hmem hc =>
           subst v
+          -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
+          -- relation `pn` (reference 30384077). Missing: `Value.cyclicSnapshot_cml_observed` for a `Pin`.
+          have hc := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+            Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hc
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hmem hc
       | mutLoan he | virtualMutLoan he | mutLoanExists he | virtualMutLoanExists he =>
           subst v
@@ -704,6 +712,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | ghost he hc => exact reflect_ghost he hc
       | cyclicMutLoan he hmem hc =>
           subst v
+          -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
+          -- relation `pn` (reference 30384077). Missing: `Value.cyclicSnapshot_cml_observed` for a `Pin`.
+          have hc := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+            Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hc
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hmem hc
       | mutLoan he | virtualMutLoan he | mutLoanExists he | virtualMutLoanExists he
       | cyclicMutBorrow he | cyclicMutBorrowExists he | deadMutBorrow he
@@ -764,6 +776,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | ghost he hc => exact reflect_ghost he hc
       | cyclicMutLoan he hmem hc =>
           subst v
+          -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
+          -- relation `pn` (reference 30384077). Missing: `Value.cyclicSnapshot_cml_observed` for a `Pin`.
+          have hc := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+            Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hc
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hmem hc
       | mutLoan he | virtualMutLoan he | mutLoanExists he | virtualMutLoanExists he
       | deadShrBorrow he =>
@@ -859,6 +875,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | ghost he hc => exact reflect_ghost he hc
       | cyclicMutLoan he hmem hc =>
           subst v
+          -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
+          -- relation `pn` (reference 30384077). Missing: `Value.cyclicSnapshot_cml_observed` for a `Pin`.
+          have hc := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+            Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hc
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hmem hc
       | mutLoan he | virtualMutLoan he | mutLoanExists he | virtualMutLoanExists he =>
           subst v

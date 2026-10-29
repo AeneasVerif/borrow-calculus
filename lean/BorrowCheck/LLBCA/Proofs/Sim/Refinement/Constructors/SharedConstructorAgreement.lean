@@ -381,7 +381,8 @@ private theorem SharedSubtypeVT.cml_cons_future
   | cyclicMutLoan hv hm hs =>
       subst hv₀ ht₀
       cases hv
-      have ht := constructorTag_ext hs c (by simp only [constructorTag])
+      have ht := Pin.induction_back (fun x => constructorTag D x = some c) hs
+        (by simp only [constructorTag]) (fun _ _ _ _ _ hab hb => constructorTag_ext hab c hb)
       rw [constructorTag] at ht
       exact ⟨_, hm, ht⟩
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
@@ -558,7 +559,8 @@ theorem SharedSubtypeVT.cons_index_eq
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hc hΩ.declsWf
       have hbase := hΩ.toWellFormed.cml_payload_view hr hb hm
       have hbase' := hΩ.toWellFormed.cml_payload_view hr hb hm'
-      have ht := constructorTag_ext hs c (by simp only [constructorTag])
+      have ht := Pin.induction_back (fun x => constructorTag D x = some c) hs
+        (by simp only [constructorTag]) (fun _ _ _ _ _ hab hb => constructorTag_ext hab c hb)
       rw [constructorTag] at ht
       have hleft := constructorTag_shared hbase hΩ.declsWf hw.toBC_V c ht
       have hright := constructorTag_shared hbase' hΩ.declsWf hw.toBC_V n hs'

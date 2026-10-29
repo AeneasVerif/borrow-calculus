@@ -203,7 +203,7 @@ private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : E
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
     (hnamed : ∀ x w, (.named x, w) ∈ Ω'.bindings → (.named x, w) ∈ Ω.bindings)
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ Ω' := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamedH, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamedH, hrbs, hfv⟩ := h
   refine ⟨fun π T n cons αs τs vs ηs hr =>
       hdecl π T n cons αs τs vs ηs ((read_of_values_eq hv).mp hr),
     ⟨fun π T n cons αs τs vs ηs hr =>
@@ -214,7 +214,8 @@ private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : E
     (hiddenOf_of_values_eq hv).symm ▸ hsub⟩,
     fun x w hm => hnamedH x w (hnamed x w hm),
     fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr =>
-      hrbs π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f ((read_of_values_eq hv).mp hr)⟩
+      hrbs π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f ((read_of_values_eq hv).mp hr),
+    Env.HiddenFutureViews.of_reads (h := hfv) fun {π _} hr _ => ⟨π, (read_of_values_eq hv).mp hr⟩⟩
 
 /-- `hidden_constraints_valid` depends only on the values of the environment. -/
 private theorem hiddenConstraintsValid_of_values_eq {Γ : LftCtx} {Ω Ω' : Env}

@@ -1924,11 +1924,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hf₀
                   have htyped : BC.ExtSubtypeTF D Δ.toBC Γ Α inner.toBC (.mutLoan b f) ∧
                       Disjoint inner.toBC.lifetimes inner.hiddenAdt := by
-                    -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
-                    -- and use the `-Exists`/`-View` rules below shared borrows), while this
-                    -- transport inverts plain trans-free subtyping (`SubtypeTF`) and needs
-                    -- `inner.toBC` free of the hidden lifetimes of `inner`; it needs the
-                    -- extended counterpart of the transport (inversion of extended subtyping).
+                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
+                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
+                    -- a binding-free re-fold with the value's own hidden list is not always possible.
                     sorry
                   have hnhInner : Disjoint (BC.Value.mutLoan b f).lifetimes inner.hiddenAdt :=
                     Disjoint.mono (fun x hx => by
@@ -2109,11 +2107,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hf₀
                   have htyped : BC.ExtSubtypeTF D Δ.toBC Γ Α inner.toBC (.mutBorrow b f p) ∧
                       Disjoint inner.toBC.lifetimes inner.hiddenAdt := by
-                    -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
-                    -- and use the `-Exists`/`-View` rules below shared borrows), while this
-                    -- transport inverts plain trans-free subtyping (`SubtypeTF`) and needs
-                    -- `inner.toBC` free of the hidden lifetimes of `inner`; it needs the
-                    -- extended counterpart of the transport (inversion of extended subtyping).
+                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
+                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
+                    -- a binding-free re-fold with the value's own hidden list is not always possible.
                     sorry
                   have hnhInner : Disjoint (BC.Value.mutBorrow b f p).lifetimes inner.hiddenAdt :=
                     Disjoint.mono (fun x hx => by
@@ -3055,12 +3051,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
                           ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
                         have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                        -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
-                        -- and use the `-Exists`/`-View` rules below shared borrows), while this
-                        -- transport inverts plain trans-free subtyping (`SubtypeTF`); it needs the
-                        -- extended counterpart of the transport (inversion of extended subtyping), and
-                        -- `v_inner.toBC` and the stored futures `τ_f :: τs` free of the hidden lifetimes of
-                        -- `v_inner` (only the latest future is visible in the source type).
+                        -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
+                        -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
+                        -- a binding-free re-fold with the value's own hidden list is not always possible.
                         sorry
                       have hfullSeq :
                           subtypeSequence D Δ (.ext Γ) Α v_inner.toBC (τ_f :: τs) :=
@@ -3197,12 +3190,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
                             ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
                           have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                          -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
-                          -- and use the `-Exists`/`-View` rules below shared borrows), while this
-                          -- transport inverts plain trans-free subtyping (`SubtypeTF`); it needs the
-                          -- extended counterpart of the transport (inversion of extended subtyping), and
-                          -- `v_inner.toBC` and the stored futures `τ_f :: τs` free of the hidden lifetimes of
-                          -- `v_inner` (only the latest future is visible in the source type).
+                          -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
+                          -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
+                          -- a binding-free re-fold with the value's own hidden list is not always possible.
                           sorry
                         have hfullSeq :
                             subtypeSequence D Δ (.ext Γ) Α v_inner.toBC (τ_f :: τs) :=
@@ -4226,12 +4216,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
                       ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
                     have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                    -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
-                    -- and use the `-Exists`/`-View` rules below shared borrows), while this
-                    -- transport inverts plain trans-free subtyping (`SubtypeTF`); it needs the
-                    -- extended counterpart of the transport (inversion of extended subtyping), and
-                    -- `v_inner.toBC` and the stored futures `τ_f :: τs` free of the hidden lifetimes of
-                    -- `v_inner` (only the latest future is visible in the source type).
+                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
+                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
+                    -- a binding-free re-fold with the value's own hidden list is not always possible.
                     sorry
                   have hfullSeq :
                       subtypeSequence D Δ (.ext Γ) Α v_inner.toBC (τ_f :: τs) :=
@@ -5667,11 +5654,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have hiField :
                         i < (T_d.fieldTypes 0 lfts τs' []).length := by
                       rw [← hlenvf]; exact hi
-                    -- TODO(exadt-w3): `has_type` of the field is extended (it may bind hidden
-                    -- lifetimes of the field value), while this transport inverts plain
-                    -- subtyping of the fields and needs `vs[i].toBC` free of the hidden
-                    -- lifetimes of `vs[i]`; it needs the extended counterpart of the
-                    -- transport (inversion of extended subtyping).
+                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
+                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
+                    -- a binding-free re-fold with the value's own hidden list is not always possible.
                     sorry
                   have build : ∀ i, (hi : i ≤ vs.length) →
                       ∃ outs : List Value,

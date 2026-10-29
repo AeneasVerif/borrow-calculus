@@ -483,6 +483,11 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
          side. `Env.ZeroReach` plus `Env.BorrowDepAcyclic` pay for it. -/
       subst hv
       rw [← htarget] at hshared
+      -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
+      -- pinned relation `pn` (reference 30384077). Missing: the head inversion of a `Pin` at a
+      -- mutable-loan source (the argument below still uses a single extended-subtyping step).
+      have hshared := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+        Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hshared
       have hsub := extSubtype_mutLoan_adt_inv hmd hshared
       have hloanId :
           (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
@@ -701,6 +706,11 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | @cyclicMutLoan Γ m v target vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hs =>
         subst v
         rw [← htarget] at hs
+        -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
+        -- pinned relation `pn` (reference 30384077). Missing: the head inversion of a `Pin` at a
+        -- mutable-loan source (the argument below still uses a single extended-subtyping step).
+        have hs := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+          Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hs
         have hsub := (extSubtype_mutLoan_cons_inv hmd hs).2
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl

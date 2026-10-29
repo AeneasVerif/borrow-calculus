@@ -3356,8 +3356,16 @@ private theorem Value.sharedHiddenConstraints_congr_fresh {Γ Γ' : LftCtx} {α 
 private theorem HiddenWf.addLive {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α) (hΩ : α ∉ Ω.lifetimesNL)
     (h : HiddenWf D Γ Ω) : HiddenWf D (Γ.addLive α) Ω := by
-  obtain ⟨h₁, h₂, hnamed, hrbs⟩ := h
-  refine ⟨h₁, h₂, hnamed, ?_⟩
+  obtain ⟨h₁, h₂, hnamed, hrbs, hfv⟩ := h
+  refine ⟨h₁, h₂, hnamed, ?_, ?_⟩
+  rotate_right
+  · -- TODO(exadt-w3): the future-view conjunct of `hidden_wf` after adding the fresh live `α`
+    -- (`Env.HiddenFutureViews.mono`): the borrow lifetimes `β'?` of the views are lifetimes of
+    -- `Ω` (`ReadTy` only reads subterms of the latest view, a type stored in `Ω`), so
+    -- `β'? ≠ α` and their deadness transports (`BC.LftDead.addLive_of_ne`). Missing: the
+    -- lemmas `StoredContentView` ⇒ `τ_l.lifetimes ⊆ Ω.lifetimesNL` and `ReadTy` ⇒
+    -- `τ_r.lifetimes ⊆ τ_l.lifetimes`.
+    sorry
   intro π res ℓ α₀ α' τ_p τ_s β₀ β τ_f_0 τ_f hr
   have hsub := hr.lifetimesNL_subset
   have hα₀ : α₀ ≠ α := fun he => hΩ (hsub (by subst he; simp [Value.lifetimesNL]))

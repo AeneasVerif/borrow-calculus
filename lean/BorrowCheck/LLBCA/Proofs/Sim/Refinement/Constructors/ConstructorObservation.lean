@@ -407,6 +407,11 @@ theorem SharedSubtypeVT.cml_constructor_base
       have hb := BC.ExtSubtype.shared_change_alpha BC.ExtSubtypeMode.isShared_sharedStrict
         (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
           (hw.2.2.1.mem_subtype hmem)) ∅
+      -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
+      -- pinned relation `pn` (reference 30384077); this helper still concludes a single
+      -- extended-subtyping step. Missing: its `Pin` counterpart (and that of its consumers).
+      have hs := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+        Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hs
       refine BC.ExtSubtype.trans_ext ?_ hs
       refine .sharedMutLoanRight rfl rfl hm.1 (BC.ExtLftCtx.notForbidden_ext _ _) ?_
       rw [BC.ExtLftCtx.seal_kill_ext]

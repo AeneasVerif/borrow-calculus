@@ -27,7 +27,7 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
-    (hview : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ) :
+    (hview : Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ) :
     SharedSubtypeVT D Δ Γ m (.cyclicMutLoan vis ℓ Α_c α τ'_f (τs' ++ xs)) τ := by
   obtain ⟨σ, hmσ, hs⟩ := lower_member (.cons hbase hseq) hmem
   have hm' : σ ∈ τ'_f :: (τs' ++ xs) := by
@@ -41,7 +41,7 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     .mutLoan rfl rfl (BC.LftLe.refl rfl)
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
       (by rw [BC.ExtLftCtx.seal_ext]; exact BC.SharedSubtype.toExt hstrict hs)
-  exact .cyclicMutLoan rfl hm' (BC.ExtSubtype.trans_ext hstep hview)
+  exact .cyclicMutLoan rfl hm' (Pin.cons hstep hview)
 
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :

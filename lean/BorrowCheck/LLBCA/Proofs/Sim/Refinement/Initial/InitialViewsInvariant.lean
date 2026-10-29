@@ -345,12 +345,21 @@ theorem CyclicSetsCovered.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ 
     obtain ⟨w_src, hw_src, hrel⟩ := henv.read hsrc
     exact ⟨π_src, w_src, P_src, Α_b, hw_src, hwalk.initialViews henv hrel, hcov⟩
 
+/-- An initial-view refinement keeps the reserved borrows (same paths, same headers). -/
+theorem InitialViews.rbsWithin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c d : Value}
+    (h : InitialViews D Δ Γ c d) : d.RBsWithin c := by
+  intro P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  obtain ⟨y, hy, hrel⟩ := h.read_back hr
+  have he : y = _ := hrel.invert_back
+  subst he
+  exact ⟨P, res, ℓ, α, τ_p, τ_s, β₀, β, τ_f_0, τ_f, rfl, hy⟩
+
 /-- An initial-view refinement keeps `hidden_wf`: it keeps the ADT values (headers and hidden
     lists) at the same places, the hidden lifetimes of every binding and the BC views. -/
 theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
     {Ω Ω' : Env} (henv : Env.InitialViews D Δ Γv Ω Ω') (h : HiddenWf D Γ Ω) :
     HiddenWf D Γ Ω' := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := h
   have back : ∀ {π : Path} {T n cons αs? τs vs ηs},
       EnvRead Ω' π (.adt T n cons αs? τs vs ηs) →
         ∃ vs₀, EnvRead Ω π (.adt T n cons αs? τs vs₀ ηs) := by
@@ -359,7 +368,34 @@ theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
     obtain ⟨cs, rfl, -⟩ := hrel.invert_back
     exact ⟨cs, hv⟩
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+    Env.HiddenFutureViews.of_shells (h := hfv) fun {σ x} hr hx => ?_⟩
+  rotate_right
+  · obtain ⟨x₀, hx₀, hrel⟩ := henv.read_back hr
+    cases x with
+    | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow =>
+        have he : x₀ = _ := hrel.invert_back
+        exact ⟨σ, x₀, hx₀, .same he.symm⟩
+    | mutBorrow ℓ a₀ α p₀ p d =>
+        obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+        exact ⟨σ, _, hx₀, .mutBorrow rfl rfl hc.rbsWithin⟩
+    | cyclicMutBorrow ℓ Α_c β p₀ p t₀ t d =>
+        obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+        exact ⟨σ, _, hx₀, .cyclicMutBorrow rfl rfl hc.rbsWithin⟩
+    | virtualMutLoan a₀ α d f ts =>
+        obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+        exact ⟨σ, _, hx₀, .virtualMutLoan rfl rfl hc.rbsWithin⟩
+    | resLoan res ℓ a₀ α p d vis b₀ β f ts =>
+        obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+        exact ⟨σ, _, hx₀, .resLoan rfl rfl hc.rbsWithin⟩
+    | cyclicResLoan vis ℓ Α_c b₀ β f ts d =>
+        obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+        exact ⟨σ, _, hx₀, .cyclicResLoan rfl rfl hc.rbsWithin⟩
+    | activatedResBorrow α p β f d =>
+        obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+        exact ⟨σ, _, hx₀, .activatedResBorrow rfl rfl hc.rbsWithin⟩
+    | lit | var | tuple | deadMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | activatedResLoan | ghost | box | adt | bot | fnPtr | ifThenElse => exact hx.elim
   · obtain ⟨vs₀, hr₀⟩ := back hr
     exact hdecl π T n cons αs? τs vs₀ ηs hr₀
   · obtain ⟨vs₀, hr₀⟩ := back hr

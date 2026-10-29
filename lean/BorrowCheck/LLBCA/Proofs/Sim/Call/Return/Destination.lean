@@ -123,7 +123,11 @@ theorem store_held_result
                     hclosed.tail_consAnon hwrite) _⟩,
                   hclosedOut, hacyc, ?_, ?_, ?_, ?_⟩
                 · exact HiddenWf.swap (Q := []) (EnvRead.base hlook hread.toRead) (.base rfl rfl)
-                    hwrite hvh hinv.hiddenWf
+                    hwrite hvh
+                    -- TODO(exadt-w3): future-view conjunct of `hidden_wf` after writing the
+                    -- call's return value at the destination (as for Assign: the new reserved
+                    -- borrows may land in the content of a stored borrow above the place).
+                    sorry hinv.hiddenWf
                 · exact HiddenConstraintsValid.swap (Q := []) hlook hread (.base rfl rfl)
                     (fun S _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)
                     (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwrite hinv.hiddenConstraintsValid

@@ -307,20 +307,6 @@ private theorem extForgettable_ext_mono {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D
     (by rw [hX]; exact h)
   rwa [hX] at h'
 
-/-- The field context `Γ₀ ∪ {μ^? ≤ η⃗}` of Forgettable-Adt gives no lifetime of `E` a new upper
-    bound when no lifetime of `E` is below `μ^?` in `Γ₀` and `η⃗ ⊆ E`. -/
-private theorem coneLe_extend_leEach {E : Finset Lifetime} {Γ₀ : BC.LftCtx}
-    {μ : Option Lifetime} {ηs : List Lifetime}
-    (hμ : ∀ x ∈ E, ¬ BC.LftLe Γ₀ (some x) μ) (hηs : ∀ η ∈ ηs, η ∈ E) :
-    ExtConeLe E (.ext Γ₀) (.ext (Γ₀.extend [] (BC.LftOptConstraint.leEach μ ηs))) := by
-  have hμE : MuChange E (.ext Γ₀) none μ := Or.inr ⟨.deadLe .empty, hμ⟩
-  have hE := (MuChange.extendC
-    (⟨rfl, rfl, rfl, BC.Ctx.Le.refl _, fun _ _ _ hδ => hδ⟩ : ExtConeLe E (.ext Γ₀) (.ext Γ₀))
-    hμE hηs).1
-  simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend_ext,
-    BC.LftCtx.extend_nil_leEach_none] at hE
-  exact hE
-
 private theorem mem_freeLifetimes_coe {a : Lifetime} :
     a ∈ BC.LftVar.freeLifetimes ((some a : Option Lifetime) : Option BC.LftVar) := by
   simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
@@ -988,7 +974,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     -- (`BC.TypeDecl.fieldTypes_extForgettable_exists`, no condition on the hidden
                     -- instantiation `η⃗`), in `Γ`; then moved into the field context
                     -- `Γ ∪ {μ^? ≤ η⃗}`, which gives the hidden lifetimes of the ADT no new upper
-                    -- bound since `μ^?` is not hidden (`coneLe_extend_leEach`)
+                    -- bound since `μ^?` is not hidden (`ExtConeLe.ext_extend_leEach`)
                     by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧
                         TransportSide Γ vs[k]
                     · case pos =>
@@ -1025,7 +1011,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                             (.base rfl rfl))) le_rfl
                           (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
                         rw [add_zero] at hfb
-                        have hR := coneLe_extend_leEach (E :=
+                        have hR := ExtConeLe.ext_extend_leEach (E :=
                             (Value.adt T m false (some lfts) τs vs ηs).hiddenOf.toFinset)
                           (Γ₀ := (Γ : BC.LftCtx)) (μ := μ) (ηs := ηs)
                           (fun x hx => LftCtx.not_le_of_hidden

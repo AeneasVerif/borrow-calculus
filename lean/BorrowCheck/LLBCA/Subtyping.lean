@@ -380,7 +380,7 @@ inductive SharedSubtypeVT :
          direction: `Subtype-CyclicMutableLoan` raises it, which would shrink the
          admissible shared views. -/
       τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
+      Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
       SharedSubtypeVT D Δ Γ m v τ
   /-- SharedSubtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

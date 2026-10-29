@@ -6414,7 +6414,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
   · -- `hidden_wf`: the reads of `σ(Ω)` are the renamed reads of `Ω` and the hidden lists are
     -- renamed with them; `σ` is injective, so lengths, `Nodup`, disjointness and the
     -- disjointness of the named images from the hidden lifetimes are kept.
-    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6⟩ := hinv.hiddenWf
+    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6, -⟩ := hinv.hiddenWf
     have hinvAdt : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
         {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
         {ηs : List Lifetime}, EnvRead (Ω.substLifetimes σ) π (.adt T n cons αs? τs vs ηs) →
@@ -6425,7 +6425,14 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       obtain ⟨αs₀?, τs₀, vs₀, ηs₀, rfl, hη⟩ := Value.substLifetimes_eq_adt_hidden he
       exact ⟨αs₀?, τs₀, vs₀, ηs₀, hr₀, hη⟩
     refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+      ?_⟩
+    case refine_7 =>
+      -- TODO(exadt-w3): the future-view conjunct of `hidden_wf` under the injective renaming
+      -- `σ` (stored contents and latest views are both renamed; orderings and deadness
+      -- transport as in `refine_6`). Missing: `StoredContentView` and `ReadTy` along
+      -- `Value.substLifetimes` / `BC.Value.substLifetimes` (inverse images of reads).
+      sorry
     case refine_1 =>
       obtain ⟨_, _, _, ηs₀, hr₀, rfl⟩ := hinvAdt hr
       obtain ⟨T_d, hd, hlen⟩ := hw1 _ _ _ _ _ _ _ _ hr₀

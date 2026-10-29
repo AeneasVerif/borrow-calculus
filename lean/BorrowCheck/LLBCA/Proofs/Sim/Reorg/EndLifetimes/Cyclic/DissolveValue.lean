@@ -3267,7 +3267,13 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
                   (hexact.mono_of_wf hD hwfw (by
                     rw [LftCtx.kill_toLftCtx]
                     exact BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _))))
-                hshared)
+                -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through
+                -- the pinned relation `pn` (reference 30384077). Missing:
+                -- `SharedSubtypeVT.trans` along a `Pin` (its steps bind lifetimes and may use
+                -- longer shared-exists modes).
+                ((sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+                  Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b)
+                  hshared))
         split
         · exact .fakeMutLoanSkip rfl hsharedInner
         · exact hsharedInner

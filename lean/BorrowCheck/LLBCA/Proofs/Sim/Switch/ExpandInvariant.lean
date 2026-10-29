@@ -2146,7 +2146,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact h hd.of_expand
   · have hhw : HiddenWf D Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := hhw
+    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, -⟩ := hhw
     rw [Env.consAnonList_nil]
     have back : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
         {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
@@ -2157,7 +2157,15 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨π₀, y, hy, hx, hne, htr⟩ := EnvRead.of_expand hr
       obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.expand_eq_adt hx.symm hne
       exact ⟨π₀, τs₀, vs₀, hy, htr⟩
-    refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+    refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+    rotate_right
+    · -- TODO(exadt-w3): the future-view conjunct of `hidden_wf` through the expansion
+      -- `expand(Ω, s, c)`: the stored contents and their latest views are both expanded (the
+      -- `↓_if` steps of the contents are dropped, the conditional types of the views
+      -- resolved). Missing: a backward transport of `ReadTy` along `BC.Value.Expand` (each read
+      -- in the expanded view is the expansion of a read in the original view, at a path with
+      -- the same steps once `↓_if` steps are removed).
+      sorry
     · intro π T n cons αs? τs vs ηs hr
       obtain ⟨π₀, τs₀, vs₀, hr₀, -⟩ := back hr
       exact hdecl _ _ _ _ _ _ _ _ hr₀

@@ -572,20 +572,14 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
           exact .virtualMutLoanExists hv rfl (BC.LftLe.trans hle hα) hmem
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hα⟩) hle hs) hstep))
   | cyclicMutLoan hv hmem hs =>
-      exact .base <| .absorb (fun hstep => .cyclicMutLoan hv hmem (BC.ExtSubtype.trans_ext hs hstep))
+      exact .base <| .absorb (fun hstep => .cyclicMutLoan hv hmem (hs.snoc hstep))
         (fun hal hD hτ hm' hle _ hstep => by
           subst hm'
-          rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · /- TODO(exadt-w1): absorb lowering for SharedSubtype-CyclicMutableLoan with a dead lifetime `β`
-               (the usual case: the borrow of a cyclic loan has ended). The rule does not relate `β`
-               to a live lifetime of the value, and the BC premise may expose the content
-               `τ_f = (A, B)` by MutableLoan-Dead-Left and then take a step on `A` that only holds
-               in `shared-exists(ρ)` (a MutableBorrow-Exists crossing in the (ii) configuration),
-               while the new step on `B` only holds in `shared-exists(ρ')` (a Cons-Adt-View fold at
-               `ρ'`). The loan is atomic, so no mode serves both: the statement is false for this
-               rule without a rule change (owner decision, see the w1 report, Session 35). -/
-            sorry
-          · exact .cyclicMutLoan hv hmem (BC.ExtSubtype.trans_ext hs' hstep))
+          /- TODO(exadt-w1): absorb lowering for SharedSubtype-CyclicMutableLoan. Since reference
+             30384077 its premise is the pinned relation `pn`, whose steps may be taken in longer
+             shared-exists modes: this case should now close by concatenating pins
+             (`Pin.lowerExists` then `Pin.snoc` with `hstep`). -/
+          sorry)
   | fakeMutLoan hv ht hα hi => subst hv ht; exact .base <| .fakeMutLoan rfl hα hi
   | fakeMutLoanExists hv ht hm hα hi => subst hv ht; exact .base <| .fakeMutLoanExists rfl hm hα hi
   | virtualMutLoanSkip hv hi =>
@@ -862,7 +856,7 @@ theorem SharedSubtypeVTB.liftStrict {U U₂ : List (Option Lifetime)} {Δ : TyVa
       subst hms; cases hm
   | cyclicMutLoan hv hmem hs =>
       intro hshc
-      subst hms; exact .cyclicMutLoan hv hmem (up hs)
+      subst hms; exact .cyclicMutLoan hv hmem (Pin.strict_to_shared hmv hs)
   | fakeMutLoan hv ht hα hi =>
       intro hshc
       subst hms
