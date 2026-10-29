@@ -968,7 +968,10 @@ theorem transportForgettableBackward_budget_cone {D : BC.DeclCtx} {Δ : TyVarCtx
     forgettability, which binds nothing (`transportForgettableBackward_aux` at `C = False`).
     The only use of a cone condition left is the move of the payloads stored with an LLBCα
     derivation (virtual mutable loans, reserved loans with `res = false`) below the field of an
-    ADT into its field context (TODO(exadt-w4) in `transportForgettableBackward_aux`).
+    ADT into its field context (TODO(exadt-w4) in `transportForgettableBackward_aux`); the
+    contents of cyclic mutable borrows and of virtual mutable loans outside a borrow are forgotten
+    from their stored typings (`HasTypeY.forgetA`) only at `Γ₀ = Γ` under the side conditions of
+    N3 (TODO(exadt-w4) there).
 
     (Session 28 claimed this statement FALSE without the cone condition: `v` a folded
     `struct S<∃'e> { f: C<'e> }` hiding `[η]`, the field `C{ RB(…, β = η, current G{&x u32}) }`
