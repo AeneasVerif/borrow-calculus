@@ -63,6 +63,20 @@ end TransportSide
     HasType-Exact, the lifetimes `own(v)` held by the root of `v` need no funding (forgettability
     does not descend into them). The side conditions (`HiddenBudget`, `TransportSide`, the hidden
     lifetimes of `v` hidden in `Γ`) concern the chain's budget and the lifetimes read in `v`.
+
+    FALSE at a cyclic mutable borrow root as stated (session 2026-10-29, CMB route (b)):
+    `own(CMB) = hidden(v_c)` is exempt from `F`, but Forgettable-CyclicMutableBorrow checks the
+    content `v_c` at the node's budget `F ⊎ Z`. Counterexample: `e` hidden, `β` dead,
+    `F = Z = 0`, `μ^? = ∅`, `Α = ∅`,
+    ```
+    v = CMB(ℓ, Α_c, β, τ, τ, τ, τ, (GH(lit l, [e])))      τ = toBC((GH(lit l, [e]))) = (l)
+    ```
+    (well formed: `has_type(v_c, τ)` by HasType-Exact at `hidden(v_c) = [e]`; `hF`: `[e] - [e]
+    = 0 ≤ 0`; the image `&β mut (τ | τ)` is BC-forgettable with the empty chain). Forgettability
+    at `0` must use Forgettable-CyclicMutableBorrow, whose content premise is Forgettable-Tuple at
+    `0`, which funds `hidden(GH(lit l, [e])) = [e] ≤ Ys[0] ≤ 0`: impossible. The CMB case of
+    `chainTransportW` is proved when `hidden(v_c) ≤ F` (and the index `Α_c` is free of hidden
+    lifetimes); the remaining case is a TODO(exadt-w4) there.
     Proof-only. -/
 def ChainTransportW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ (μ : Option Lifetime) (Α Αw : BC.LftSet) (S : Finset Lifetime) (F Z : Multiset Lifetime)
