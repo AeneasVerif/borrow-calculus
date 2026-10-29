@@ -1,0 +1,613 @@
+/-
+  BorrowCheck.BC.Proofs.ExtTransFree — trans-free regular-mode extended subtyping in `ext(Γ)`.
+
+  `ExtSubtypeTF D Δ Γ Α τ τ'` mirrors `SubtypeTF` (BC/Proofs/TransFree.lean) for the
+  regular-mode extended subtyping `𝒟, Δ, ext(Γ), Α, regular ⊢^∃ τ ≤ τ'`. In `ext(Γ)` no lifetime
+  is bound or consumed: sealing, restricting and killing give back contexts of the form
+  `ext(Γ')`, every lifetime is non-forbidden, and ExtSubtype-Cons-Adt / -Adt-Struct bind no
+  lifetime. The regular-mode rules are then those of `Subtype`, except that
+
+    * the premise of ExtSubtype-SharedBorrow is read in the mode `shared-exists(β^?)`;
+    * the forgettability premises are extended forgettability;
+    * function pointer comparisons are extended (in `fnptr` mode, plain: `fnptr_toPlain`).
+
+  These premises are kept as opaque `ExtSubtype` / `ExtForgettable` facts: the trans-free
+  skeleton recurses only through the regular mode. Proof-only.
+
+  * `ExtSubtypeTF.toExtSubtype` : `ExtSubtypeTF … → ExtSubtype (ext Γ) … .regular …` (soundness)
+  * `SubtypeTF.toExtTF`         : `SubtypeTF … → ExtSubtypeTF …`
+-/
+module
+
+public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.ExtFieldTypes
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+mutual
+
+/-- Regular-mode extended subtyping in `ext(Γ)` without an unrestricted `ExtSubtype-Trans`
+    constructor: the rules of `SubtypeTF`, the premises read in a shared mode (below a shared
+    borrow), the forgettability premises, the reserved-loan activation guard and function
+    pointer comparisons being plain extended subtyping / forgettability facts in `ext(Γ)`. -/
+inductive ExtSubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → LftSet → Value → Value → Prop where
+  /-- Subtype-Refl -/
+  | refl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ : Value},
+      v₀ = τ →
+      ExtSubtypeTF D Δ Γ Α v₀ τ
+  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) → v₁ = lit.toType →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
+      ExtSubtypeTF D Δ Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value}
+      {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
+      ExtSubtypeTF D Δ Γ Α τ₀ τ'₀ → ExtSubtypeTF D Δ Γ Α τ₁ τ'₁ →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Focus symbolic elimination at the literal annotation of the source. -/
+  | symbolicLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      ExtSubtypeTF D Δ Γ Α (.lit τ_lit) w →
+      ExtSubtypeTF D Δ Γ Α v w
+  /-- Subtype-MutableBorrow -/
+  | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
+      v₀ = .mutBorrow α τ_p τ_c →
+      v₁ = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ α β →
+      ExtSubtypeTF D Δ Γ ∅ τ'_p τ_p →
+      ExtSubtypeTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      Value.WellFormed D Δ τ'_p →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedBorrow -/
+  | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrBorrow α τ →
+      v₁ = .shrBorrow β τ' →
+      LftGe Γ α β →
+      ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists β) τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan -/
+  | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .mutLoan α τ →
+      v₁ = .mutLoan β τ' →
+      LftLe Γ α β →
+      ExtSubtypeTF D Δ Γ Α τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan -/
+  | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = .shrLoan β τ' →
+      LftLe Γ α β →
+      ExtSubtypeTF D Δ Γ (insert β Α) τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | resLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
+      LftGe Γ α α' → LftLe Γ β β' →
+      ExtSubtypeTF D Δ Γ ∅ τ'_p τ_p →
+      ExtSubtypeTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      ExtSubtypeTF D Δ Γ Α τ_f τ'_f →
+      Value.WellFormed D Δ τ'_p →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f →
+      v₁ = .resBorrow α' τ'_p β' τ'_f →
+      LftLe Γ α α' → LftGe Γ β β' →
+      ExtSubtypeTF D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
+      ExtSubtypeTF D Δ Γ ∅ τ'_f τ_f →
+      Value.WellFormed D Δ τ'_f →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Focused activation after shortening the reservation to none. The current
+      is first relaxed (core `Subtype`, at the reservation's filter) to an
+      intermediate `e`, which carries the activation guard. -/
+  | resLoanLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      Compat D τ_p τ_c → Compat D τ_c τ_f →
+      ExtSubtype D Δ (.ext Γ) (LftSet.filterLe Γ α Α) .regular τ_c e → Compat D τ_c e →
+      ExtForgettable D Δ (.ext Γ) none ∅ false (.mutBorrow none τ_p e) →
+      ExtSubtypeTF D Δ Γ Α (.mutLoan β τ_f) v₁ →
+      Value.WellFormed D Δ τ_p →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | resBorrowLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f →
+      LftDead Γ α →
+      ExtSubtypeTF D Δ Γ Α (.mutBorrow β τ_f τ_p) v₁ →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  | resLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      v₁ = .resLoan α τ_p τ_c β τ_f →
+      LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
+      ExtSubtypeTF D Δ Γ Α v₀ (.mutLoan β τ_f) →
+      Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Reverse at none, followed by the permitted increase of reservation α. -/
+  | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_f : Value},
+      v₁ = .resBorrow α τ_p β τ_f →
+      ExtSubtypeTF D Δ Γ Α v₀ (.mutBorrow β τ_f τ_p) →
+      Value.WellFormed D Δ τ_f →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Subsumed -/
+  | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      β ∈ Α →
+      LftLe Γ α β →
+      ExtSubtypeTF D Δ Γ Α τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Box -/
+  | box : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value},
+      v₀ = .box τ →
+      v₁ = .box τ' →
+      ExtSubtypeTF D Δ Γ Α τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Tuple -/
+  | tuple : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τs τs' : List Value},
+      v₀ = .tuple τs →
+      v₁ = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        ExtSubtypeTF D Δ Γ Α τs[i] τs'[i]) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Bot -/
+  | bot : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
+      v₀ = τ →
+      v₁ = .bot τ_b →
+      ExtForgettable D Δ (.ext Γ) none Α false τ →
+      Compat D τ_b τ →
+      Value.WellFormed D Δ τ_b →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan-Dead-Left -/
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = .mutLoan α τ →
+      v₁ = τ' →
+      LftDead Γ α →
+      ExtSubtypeTF D Δ Γ Α τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Dead-Left -/
+  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      LftDead Γ α →
+      ExtSubtypeTF D Δ Γ Α τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan-Right -/
+  | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .mutLoan α τ' →
+      ExtSubtypeTF D Δ (Γ.kill α) Α τ τ' →
+      ExtForgettable D Δ (.ext Γ) none Α true τ →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan-Same -/
+  | mutLoanSame : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .mutLoan α τ' →
+      ExtSubtypeTF D Δ Γ Α τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Right -/
+  | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .shrLoan α τ' →
+      ExtSubtypeTF D Δ Γ (insert α Α) τ τ' →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Adt -/
+  | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length),
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length),
+        ExtSubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Cons -/
+  | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {n : Nat}
+      {τs τs' υs υs' : List Value},
+      v₀ = .cons T n τs υs →
+      v₁ = .cons T n τs' υs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), ExtSubtypeTF D Δ Γ Α υs[k] υs'[k]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Cons-Adt -/
+  | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl} {n : Nat}
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      n < T_d.constructors.length →
+      T_d.ctorExists n = [] →
+      T_d.fieldTypes n αs' τs' [] = τf →
+      (hlenυ : υs.length = τf.length) →
+      (∀ k (hk : k < υs.length), ExtSubtypeTF D Δ Γ Α υs[k] τf[k]) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Adt-Struct -/
+  | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .cons T 0 τs' υs →
+      D.HasTypeDecl T T_d →
+      αs.length = T_d.lifetimes.length →
+      T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      T_d.fieldTypes 0 αs τs [] = τf →
+      (hlenυ : τf.length = υs.length) →
+      (∀ k (hk : k < τf.length), ExtSubtypeTF D Δ Γ Α τf[k] υs[k]) →
+      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Proof-only folded comparison via a structure's unfold/refold round trip.
+      Metadata is compatible; instantiated fields carry the recursive comparison. -/
+  | adtStructAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
+      αs.length = T_d.lifetimes.length →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
+        ExtSubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs [])[k]
+          ((T_d.fieldTypes 0 αs' τs' [])[k]'(by
+            simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
+      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-FnPtr. Function pointer types are opaque to the trans-free normal
+      form: the comparison is a core derivation (at `∅`; the rule ignores the
+      index). -/
+  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n' C' τs' τ' →
+      ExtSubtype D Δ (.ext Γ) ∅ .regular v₀ v₁ →
+      ExtSubtypeTF D Δ Γ Α v₀ v₁
+
+/-- Trans-free mirror of `SubtypeV`. Like `SubtypeV` it carries no index; its
+    three constructors call `ExtSubtypeTF` at `∅`. -/
+inductive ExtSubtypeVTF (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Variance → Value → Value → Prop where
+  /-- SubtypeV-Covariant -/
+  | covariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      ExtSubtypeTF D Δ Γ ∅ τ τ' →
+      ExtSubtypeVTF D Δ Γ .covariant τ τ'
+  /-- SubtypeV-Contravariant -/
+  | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      ExtSubtypeTF D Δ Γ ∅ τ' τ →
+      ExtSubtypeVTF D Δ Γ .contravariant τ τ'
+  /-- SubtypeV-Invariant -/
+  | invariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      ExtSubtypeTF D Δ Γ ∅ τ τ' →
+      ExtSubtypeTF D Δ Γ ∅ τ' τ →
+      ExtSubtypeVTF D Δ Γ .invariant τ τ'
+
+end
+
+/-! ### Soundness — a trans-free derivation is an extended derivation -/
+
+private theorem nfE {Γ : LftCtx} (α : Option Lifetime) : (ExtLftCtx.ext Γ).NotForbidden α :=
+  ExtLftCtx.notForbidden_ext Γ α
+
+/-- `ExtSubtypeTF … → ExtSubtype (ext Γ) … .regular …`. -/
+theorem ExtSubtypeTF.toExtSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (h : ExtSubtypeTF D Δ Γ Α v₀ v₁) :
+    ExtSubtype D Δ (.ext Γ) Α .regular v₀ v₁ := by
+  refine ExtSubtypeTF.rec
+    (motive_1 := fun Γ Α v₀ v₁ _ => ExtSubtype D Δ (.ext Γ) Α .regular v₀ v₁)
+    (motive_2 := fun Γ q τ τ' _ => ExtSubtypeV D Δ (.ext Γ) .regular q τ τ')
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
+    ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihp ihc ihf
+      exact .resLoan he₀ he₁ hα hβ ⟨nfE _, nfE _, nfE _, nfE _⟩
+        (by rw [ExtLftCtx.seal_ext]; exact ihp) ihc (by rw [ExtLftCtx.seal_ext]; exact ihf)
+  case resBorrow =>
+      intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihf
+      exact .resBorrow he₀ he₁ hα hβ ⟨nfE _, nfE _, nfE _, nfE _⟩
+        (by rw [ExtLftCtx.seal_ext]; exact ihp) (by rw [ExtLftCtx.seal_ext]; exact ihf)
+  case resLoanLeft =>
+      intros; rename_i Γ Α v₀ v₁ τ_p τ_c τ_f e α β he _ hcf hs hce hguard _ _ ih
+      subst he
+      refine ExtSubtype.trans_ext
+        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) ⟨nfE _, nfE _, nfE _, nfE _⟩
+          (ExtSubtype.refl_ext _) hs (ExtSubtype.refl_ext _))
+        (ExtSubtype.trans_ext
+          (.resLoanActivate rfl rfl (by decide) .empty (.refl rfl) ⟨nfE _, nfE _⟩
+            (hce.symm.trans hcf) hguard (ExtSubtype.refl_ext _)) ih)
+  case resBorrowLeft =>
+      intros; rename_i he hd _ ih
+      exact ExtSubtype.trans_ext (.resBorrowActivate he rfl (by decide) hd (nfE _)) ih
+  case resLoanRight =>
+      intros; rename_i he hd hpc hcf _ _ _ ih
+      exact ExtSubtype.trans_ext ih
+        (.resLoanDeadRight rfl he (by decide) hd (nfE _)
+          (ExtLftCtx.noForbidden_ext _ _) (ExtLftCtx.noForbidden_ext _ _) hpc hcf)
+  case resBorrowRight =>
+      intros; rename_i he _ _ ih
+      exact ExtSubtype.trans_ext ih
+        (ExtSubtype.trans_ext (.resBorrowRight (α := none) rfl rfl ⟨nfE _, nfE _⟩)
+          (.resBorrow rfl he (.deadLe .empty) (.refl rfl) ⟨nfE _, nfE _, nfE _, nfE _⟩
+            (ExtSubtype.refl_ext _) (ExtSubtype.refl_ext _)))
+  case refl => intro _ _ _ _ he; exact .refl he rfl (ExtLftCtx.noForbidden_ext _ _)
+  case fnPtr =>
+      intros; rename_i h
+      exact ExtSubtype.retarget_alpha_ext h (fun β hβ => absurd hβ (Finset.notMem_empty β))
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim =>
+      intros; exact .symbolicElim (by assumption) (by assumption) (by decide)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih
+      exact .symbolicSubtype he₀ he₁ (by decide) ih
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁
+      exact .ifThenElse he₀ he₁ ih₀ ih₁
+  case symbolicLeft =>
+      intros; rename_i he hs ih
+      exact ExtSubtype.trans_ext (.symbolicElim he rfl (by decide)) ih
+  case mutBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ _ ihp ihc
+      exact .mutBorrow he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.seal_ext]; exact ihp) ihc
+  case shrBorrow =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft hss
+      exact .shrBorrow he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.seal_ext]; exact hss)
+  case mutLoan =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
+      exact .mutLoan he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.seal_ext]; exact ih)
+  case shrLoan =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
+      exact .shrLoan he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.restrict_ext]; exact ih)
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hlft _ ih
+      exact .shrLoanSubsumed he₀ he₁ (by decide) hmem hlft ⟨nfE _, nfE _⟩
+        (by rw [ExtLftCtx.restrict_ext]; exact ih)
+  case box =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih
+      exact .box he₀ he₁ ih
+  case tuple =>
+      intro Γ _ _ _ τs _ he₀ he₁ hlen _ ih
+      exact .tuple he₀ he₁ hlen (ExtLftCtx.split_replicate rfl τs.length) List.length_replicate
+        (fun i hi => by rw [List.getElem_replicate]; exact ih i hi)
+  case bot =>
+      intro _ _ _ _ _ _ he₀ he₁ hf hc _
+      exact .bot he₀ he₁ hf hc nofun
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
+      exact .mutLoanDeadLeft he₀ he₁ (by decide) hdead ih
+  case shrLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
+      exact .shrLoanDeadLeft he₀ he₁ (by decide) hdead (by rw [ExtLftCtx.restrict_ext]; exact ih)
+  case mutLoanRight =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih
+      exact .mutLoanRight he₀ he₁ (by decide) (nfE _)
+        (by rw [ExtLftCtx.seal_ext, ExtLftCtx.kill_ext]; exact ih) hf
+  case mutLoanSame =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih
+      exact .mutLoanSame he₀ he₁ (nfE _) (by rw [ExtLftCtx.seal_ext]; exact ih)
+  case shrLoanRight =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih
+      exact .shrLoanRight he₀ he₁ (nfE _) (by rw [ExtLftCtx.restrict_ext]; exact ih)
+  case adt =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ hfn _ _ ihτ
+      refine .adt he₀ he₁ hd hlenα hlenτ hα (fun i _ => ⟨nfE _, nfE _⟩)
+        (fun j _ => ⟨ExtLftCtx.noForbidden_ext _ _, ExtLftCtx.noForbidden_ext _ _⟩)
+        (fun j hj => ?_)
+      rw [ExtLftCtx.seal_ext]
+      unfold TypeDecl.extAdtMode
+      split
+      · exact (hfn j hj ‹_›).toExtV
+      · exact ihτ j hj
+  case cons =>
+      intro Γ _ _ _ _ _ _ _ υs _ he₀ he₁ hlenτ hcompat hlenυ _ _ ihυ
+      exact .cons he₀ he₁ hlenτ hcompat hlenυ (ExtLftCtx.split_replicate rfl υs.length)
+        List.length_replicate (fun k hk => by rw [List.getElem_replicate]; exact ihυ k hk)
+  case consAdt =>
+      intro Γ _ _ _ _ T_d n αs' τs τs' υs τf he₀ he₁ hd hlenα hlenτ hc _ hn hex hf hlenυ _ ih
+      refine .consAdt (γs := []) (Γs := List.replicate υs.length (.ext Γ)) he₀ he₁ hd hlenα
+        hlenτ hc hn (by simp [hex]) (by simp) List.nodup_nil (fun i _ => nfE αs'[i])
+        (fun j _ => ExtLftCtx.noForbidden_ext Γ τs'[j]) hf ?_ ?_ List.length_replicate
+        (fun k hk _ => ?_)
+      · rw [hlenυ, ← hf]
+        simp [TypeDecl.fieldTypes]
+      · rw [ExtLftCtx.ext_withExists_nil]
+        exact ExtLftCtx.split_replicate rfl υs.length
+      · rw [List.getElem_replicate]
+        exact ih k hk
+  case adtStruct =>
+      intro Γ _ _ _ _ T_d αs τs τs' υs τf he₀ he₁ hd hlenα hctor hex hlenτ hc hf hlenυ _ _ _ ih
+      refine .adtStruct (γs := []) (Γs := List.replicate υs.length (.ext Γ)) he₀ he₁ hd hlenα
+        hctor hlenτ hc (by simp [hex]) (by simp) List.nodup_nil (fun i _ => nfE αs[i])
+        (fun j _ => ExtLftCtx.noForbidden_ext Γ τs[j]) hf ?_ ?_ List.length_replicate
+        (fun k _ hk' => ?_)
+      · rw [← hlenυ, ← hf]
+        simp [TypeDecl.fieldTypes]
+      · rw [ExtLftCtx.ext_withExists_nil]
+        exact ExtLftCtx.split_replicate rfl υs.length
+      · rw [List.getElem_replicate]
+        exact ih k hk'
+  case adtStructAdt =>
+      intro Γ Α v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat _ _
+        _ ih
+      let τf := T_d.fieldTypes 0 αs τs []
+      have hu : ExtSubtype D Δ (.ext Γ) Α .regular v₀ (.cons T 0 τs τf) :=
+        .adtStruct (γs := []) (Γs := List.replicate τf.length (.ext Γ)) he₀ rfl hd hlenα hone
+          rfl (fun _ _ => .refl rfl) (by simp [hex]) (by simp) List.nodup_nil
+          (fun i _ => nfE αs[i]) (fun j _ => ExtLftCtx.noForbidden_ext Γ τs[j]) rfl
+          (by simp [τf, TypeDecl.fieldTypes])
+          (by rw [ExtLftCtx.ext_withExists_nil]; exact ExtLftCtx.split_replicate rfl _)
+          List.length_replicate
+          (fun k _ _ => by rw [List.getElem_replicate]; exact ExtSubtype.refl_ext _)
+      have hn : 0 < T_d.constructors.length := by omega
+      exact ExtSubtype.trans_ext hu
+        (.consAdt (γs := []) (Γs := List.replicate τf.length (.ext Γ)) rfl he₁ hd hlenα'
+          hlenτ hcompat hn (by simp [hex]) (by simp) List.nodup_nil
+          (fun i _ => nfE αs'[i]) (fun j _ => ExtLftCtx.noForbidden_ext Γ τs'[j]) rfl
+          (by simp [τf, TypeDecl.fieldTypes])
+          (by rw [ExtLftCtx.ext_withExists_nil]; exact ExtLftCtx.split_replicate rfl _)
+          List.length_replicate
+          (fun k hk _ => by rw [List.getElem_replicate]; exact ih k hk))
+  case covariant => intro _ _ _ _ ih; exact .covariant ih
+  case contravariant => intro _ _ _ _ ih; exact .contravariant ih
+  case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
+
+/-- The `ExtSubtypeVTF` companion of `ExtSubtypeTF.toExtSubtype`. -/
+theorem ExtSubtypeVTF.toExtSubtypeV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {q : Variance} {τ τ' : Value} (h : ExtSubtypeVTF D Δ Γ q τ τ') :
+    ExtSubtypeV D Δ (.ext Γ) .regular q τ τ' := by
+  cases h with
+  | covariant h => exact .covariant h.toExtSubtype
+  | contravariant h => exact .contravariant h.toExtSubtype
+  | invariant h h' => exact .invariant h.toExtSubtype h'.toExtSubtype
+
+/-! ### Embedding plain trans-free subtyping -/
+
+/-- Plain trans-free subtyping is trans-free extended subtyping in `ext(Γ)`. -/
+theorem SubtypeTF.toExtTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁) : ExtSubtypeTF D Δ Γ Α v₀ v₁ := by
+  refine SubtypeTF.rec
+    (motive_1 := fun Γ Α v₀ v₁ _ => ExtSubtypeTF D Δ Γ Α v₀ v₁)
+    (motive_2 := fun Γ q τ τ' _ => ExtSubtypeVTF D Δ Γ q τ τ')
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
+    ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+  case refl => intro _ _ _ _ he; exact .refl he
+  case literalValue => intro _ _ _ _ _ he₀ he₁; exact .literalValue he₀ he₁
+  case symbolicElim => intro _ _ _ _ _ _ he₀ he₁; exact .symbolicElim he₀ he₁
+  case symbolicSubtype =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih; exact .symbolicSubtype he₀ he₁ ih
+  case ifThenElse =>
+      intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih₀ ih₁; exact .ifThenElse he₀ he₁ ih₀ ih₁
+  case symbolicLeft => intro _ _ _ _ _ _ he _ ih; exact .symbolicLeft he ih
+  case mutBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ hwf ihp ihc
+      exact .mutBorrow he₀ he₁ hlft ihp ihc hwf
+  case shrBorrow =>
+      intro _ _ _ _ _ β _ _ he₀ he₁ hlft hss
+      exact .shrBorrow he₀ he₁ hlft (SharedSubtype.toExt (ExtSubtypeMode.isShared_sharedExists β) hss)
+  case mutLoan =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih; exact .mutLoan he₀ he₁ hlft ih
+  case shrLoan =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih; exact .shrLoan he₀ he₁ hlft ih
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ _ _ _ hwf ihp ihc ihf
+      exact .resLoan he₀ he₁ hα hβ ihp ihc ihf hwf
+  case resBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hα hβ _ _ hwf ihp ihf
+      exact .resBorrow he₀ he₁ hα hβ ihp ihf hwf
+  case resLoanLeft =>
+      intros; rename_i he hpc hcf hs hce hguard _ hwf ih
+      exact .resLoanLeft he hpc hcf hs.toExt hce hguard.toExt ih hwf
+  case resBorrowLeft =>
+      intro _ _ _ _ _ _ _ _ he hd _ ih; exact .resBorrowLeft he hd ih
+  case resLoanRight =>
+      intro _ _ _ _ _ _ _ _ _ he hd hpc hcf _ hwp hwc ih
+      exact .resLoanRight he hd hpc hcf ih hwp hwc
+  case resBorrowRight =>
+      intro _ _ _ _ _ _ _ _ he _ hwf ih; exact .resBorrowRight he ih hwf
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hlft _ ih
+      exact .shrLoanSubsumed he₀ he₁ hmem hlft ih
+  case box => intro _ _ _ _ _ _ he₀ he₁ _ ih; exact .box he₀ he₁ ih
+  case tuple => intro _ _ _ _ _ _ he₀ he₁ hlen _ ih; exact .tuple he₀ he₁ hlen ih
+  case bot =>
+      intro _ _ _ _ _ _ he₀ he₁ hf hc hwf; exact .bot he₀ he₁ hf.toExt hc hwf
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih; exact .mutLoanDeadLeft he₀ he₁ hdead ih
+  case shrLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih; exact .shrLoanDeadLeft he₀ he₁ hdead ih
+  case mutLoanRight =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih; exact .mutLoanRight he₀ he₁ ih hf.toExt
+  case mutLoanSame =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih; exact .mutLoanSame he₀ he₁ ih
+  case shrLoanRight =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih; exact .shrLoanRight he₀ he₁ ih
+  case adt =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ hfn hwf' hwf ihτ
+      exact .adt he₀ he₁ hd hlenα hα hlenτ ihτ hfn hwf' hwf
+  case cons =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlenτ hcompat hlenυ _ hwf ihυ
+      exact .cons he₀ he₁ hlenτ hcompat hlenυ ihυ hwf
+  case consAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ hc hwf hn hex hf hlenυ _ ih
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hc hwf hn hex hf hlenυ ih
+  case adtStruct =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hctor hex hlenτ hc hf hlenυ _ hwf hwf' ih
+      exact .adtStruct he₀ he₁ hd hlenα hctor hex hlenτ hc hf hlenυ ih hwf hwf'
+  case adtStructAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf' _ hwf ih
+      exact .adtStructAdt he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf' ih hwf
+  case fnPtr =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ h; exact .fnPtr he₀ he₁ h.toExt
+  case covariant => intro _ _ _ _ ih; exact .covariant ih
+  case contravariant => intro _ _ _ _ ih; exact .contravariant ih
+  case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
+
+/-! ### Completeness — trans elimination in `ext(Γ)` -/
+
+/-- **Trans elimination for regular-mode extended subtyping in `ext(Γ)`**: every derivation
+    between closed values with a well-formed source normalises to a trans-free one. -/
+theorem ExtSubtype.toExtTransFreeRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
+    (hl₀ : v₀.Closed) (hl₁ : v₁.Closed)
+    (h : ExtSubtype D Δ (.ext Γ) Α .regular v₀ v₁) : ExtSubtypeTF D Δ Γ Α v₀ v₁ := by
+  -- TODO(exadt-w3): trans elimination, adapting `Subtype.toTransFreeRec` (TransFree.lean).
+  sorry
+
+end BorrowCheck.BC
+
+end
