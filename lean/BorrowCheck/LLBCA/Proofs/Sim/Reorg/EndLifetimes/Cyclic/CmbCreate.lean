@@ -55,28 +55,58 @@ theorem Value.cmbCreate_step {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId} {α
   · exact hp γ hγ
   · exact hw γ hγ
 
-/-- **The forgettability of the created cyclic borrow** from that of the ended borrow. -/
-theorem ForgettableU.cmbCreate {D : BC.DeclCtx} {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId}
+private theorem kill_eq_self_of_dead {Γ : BC.ExtLftCtx} {α : Option Lifetime}
+    (hΓ : Γ.exists = ∅) (hd : BC.LftDead Γ.ctx α) : Γ.kill α = Γ := by
+  cases Γ with
+  | mk c e k =>
+    simp only at hΓ hd
+    subst hΓ
+    simp only [BC.ExtLftCtx.kill, BC.LftCtx.kill_eq_of_dead hd, Finset.empty_inter]
+
+/-- `filter(Γ, α₀, Α)` is empty when `α₀` is dead: its elements are live lifetimes below
+    `α₀`. -/
+private theorem filterLe_dead {Γ : BC.LftCtx} {α₀ : Lifetime} {Α : BC.LftSet}
+    (hd₀ : BC.LftDead Γ (some α₀)) : BC.LftSet.filterLe Γ (some α₀) Α = ∅ := by
+  simp only [BC.LftSet.filterLe]
+  refine Finset.image_eq_empty.mpr (Finset.filter_eq_empty_iff.mpr fun γ hγ hle => ?_)
+  exact (hd₀.leDead hle.1).not_live hγ
+
+/-- **The forgettability of the created cyclic borrow** from that of the ended borrow, in a
+    context binding nothing in which the borrow's lifetimes `α` and `α₀` are dead.
+    Forgettable-MutableBorrow gives a chain `tobc(v) ≤ τ_p` in `kill(Γ, α) = Γ` and the
+    forgettability of `v` at `(α, filter(Γ, α₀, Α))`; Forgettable-CyclicMutableBorrow takes the
+    chain with the step `tobc(w) ≤ tobc(v)` prepended and the forgettability of `w` at
+    `(∅, ∅)`: the `ML → CML` write-back of forgettability, `μ^? = α` dead is `∅`
+    (`ForgettableU.mu_dead_none`) and `filter(Γ, α₀, Α) = ∅` since `α₀` is dead. -/
+theorem ForgettableU.cmbCreate {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_f : BC.Value}
     {τs : List BC.Value} {v w : Value} {P : PathElems}
+    (hlw : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs))
     (hr : Read v P (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hw : Write v P (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) w)
     (hα' : α'_l = some α_l ∨ α'_l = none)
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
     {inside : Bool} (hΓ : Γ.exists = ∅) (hd : BC.LftDead Γ.ctx α)
+    (hd₀ : BC.LftDead Γ.ctx (some α₀))
     (h : ForgettableU D Δ Γ μ Α Y U inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)) :
     ForgettableU D Δ Γ μ Α Y U inside
       (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) := by
-  -- TODO(exadt-w3): Forgettable-MutableBorrow gives `Y₁ ⊆ U`, `Y₁ ∩ cs(Γ) = ∅`, a chain
-  -- `tobc(v) ≤ τ_p` in `kill(Γ, α)` and the forgettability of `v` at `(α, filter(Γ, α₀, Α),
-  -- inside = true)`; Forgettable-CyclicMutableBorrow needs the chain `tobc(w) ≤ τ_p` in `Γ`
-  -- (prepend the ML → CML step; `kill(Γ, α)` is `Γ` up to equivalence since `α` is dead) and
-  -- the forgettability of `w` at `(∅, Α_c = ∅, inside = true)`: the ML → CML write-back of
-  -- forgettability (`ForgettableU.cmlCreate_nf` at the leaf) and a transport of
-  -- forgettability from `(α, filter(Γ, α₀, Α))` to `(∅, ∅)` — `α` and `α₀` dead make the
-  -- assumptions `α ≤ η` of Forgettable-Adt and the filter vacuous, but shrinking the set to
-  -- `∅` must be checked against the guards consulting it below `inside = false`.
-  sorry
+  cases h with
+  | mutBorrow he hY hc hch hnf hf =>
+    injection he with hℓ hα₀ hα hp0 hp hv
+    subst hℓ hα₀ hα hp0 hp hv
+    rw [kill_eq_self_of_dead hΓ hd] at hch hnf
+    obtain ⟨hst, -⟩ := Write.extSubtype_back hw (fun _ hnf' => Value.cmlCreate_step hα' hnf')
+      hr (Α := ∅) hΓ hnf
+    refine .cyclicMutBorrow rfl hY hc (Chain.cons hst hch) ?_
+    have hfw := ForgettableU.write_back_nf (by simp only [Value.hiddenAdt])
+      (by simp only [Value.retained]) (fun _ hnf' => Value.cmlCreate_step hα' hnf')
+      (fun _ hf' => ForgettableU.cmlCreate_nf hD hlw hα' hf') hw hr hΓ hf
+    have hfn := hfw.mu_dead_none hd
+    rw [filterLe_dead hd₀] at hfn
+    exact hfn
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem mutBorrow_hiddenOf {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Value} {v : Value} :
@@ -104,11 +134,12 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       BC.ExtSubtype D Δ.toBC Γ Α .regular w.toBC v.toBC ∧ Γ.NoForbidden w.toBC)
     (hforget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
       {Y U : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ → BC.LftDead Γ.ctx α →
+      BC.LftDead Γ.ctx (some α₀) →
       ForgettableU D Δ Γ μ Α Y U inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
       ForgettableU D Δ Γ μ Α Y U inside
         (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 w.toBC w))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value}
-    (hΓ : Γ.exists = ∅) (hd : BC.LftDead Γ.ctx α)
+    (hΓ : Γ.exists = ∅) (hd : BC.LftDead Γ.ctx α) (hd₀ : BC.LftDead Γ.ctx (some α₀))
     (h : HasTypeY D Δ Γ Α Y U (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ) :
     HasTypeY D Δ Γ Α Y U (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 w.toBC w) τ := by
   have hexact : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} {Y' U' : Multiset Lifetime},
@@ -127,7 +158,7 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       hstepC hΓ hd hnf
     exact .tail (Y₁ := 0) (Y₂ := 0) (U₁ := 0) (hexact hnf') (Chain.of_ext hst)
       (Multiset.zero_le _) (Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih => exact .tail (ih hΓ hd hv) hch hY hU hU₁ hcons hnf
+  | tail _ hch hY hU hU₁ hcons hnf ih => exact .tail (ih hΓ hd hd₀ hv) hch hY hU hU₁ hcons hnf
   | @mutBorrow Γn Αn Yn Un Y_c U_c _ _ _ _ αn β _ τ_pn τ'_p τ'_c v_c hsrc htgt hge hnf hp
       hnfp hnfp' hYc hUc hUY hdisj hcont _ =>
     subst hv
@@ -174,7 +205,8 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       (fun hL hnf => Value.cmbCreate_step hstepC hL.1 (BC.Ctx.Le.lftDead hL.2.1 hd) hnf)
       (fun hL hf => by
         rw [add_zero]
-        exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hd) hf) hwf (.base rfl rfl)
+        exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hd) (BC.Ctx.Le.lftDead hL.2.1 hd₀) hf)
+        hwf (.base rfl rfl)
       (.base rfl rfl) ?_
       (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
         (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
@@ -215,7 +247,8 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     (hwML : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) w)
     (hα' : α'_l = some α_l ∨ α'_l = none)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {u out : Value} {τ : BC.Value} {R : PathElems}
-    (hdead : BC.LftDead Γ α) (hwf : u.WeakWellFormed D Δ) (h : HasType D Δ Γ Α u τ)
+    (hdead : BC.LftDead Γ α) (hdead₀ : BC.LftDead Γ (some α₀)) (hwf : u.WeakWellFormed D Δ)
+    (h : HasType D Δ Γ Α u τ)
     (hr : Read u R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hw : Write u R (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) out) :
     HasType D Δ Γ Α out τ := by
@@ -223,6 +256,8 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
   have hretW : w.retained = v.retained := hwML.retained_congr hrML (by simp [Value.retained])
   have hhid : w.hiddenOf = v.hiddenOf := by
     simp only [Value.hiddenOf, hadtW, hretW]
+  have hlw := Value.WeakWellFormed.mutLoan_latest
+    ((hwf.read hr).read (.derefMutBorrow rfl rfl hrML))
   have hstepC : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, Γ'.exists = ∅ →
       Γ'.NoForbidden v.toBC →
       BC.ExtSubtype D Δ.toBC Γ' Α' .regular w.toBC v.toBC ∧ Γ'.NoForbidden w.toBC :=
@@ -230,19 +265,20 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
       hrML hΓ' hnf
   have hforget : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α' : BC.LftSet}
       {Y U : Multiset Lifetime} {inside : Bool}, Γ'.exists = ∅ → BC.LftDead Γ'.ctx α →
+      BC.LftDead Γ'.ctx (some α₀) →
       ForgettableU D Δ Γ' μ Α' Y U inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
       ForgettableU D Δ Γ' μ Α' Y U inside
         (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) :=
-    fun hΓ' hd hf => ForgettableU.cmbCreate hrML hwML hα' hΓ' hd hf
+    fun hΓ' hd hd₀ hf => ForgettableU.cmbCreate hD hlw hrML hwML hα' hΓ' hd hd₀ hf
   refine HasType.write_back_grow_of_step_nf (S := 0) hD
     (fun hL ht => by
       rw [add_zero]
       exact HasTypeY.cmbCreate_leaf hD (hwf.read hr) hhid hstepC hforget hL.1
-        (BC.Ctx.Le.lftDead hL.2.1 hdead) ht)
+        (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) ht)
     (fun hL hnf => Value.cmbCreate_step hstepC hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) hnf)
     (fun hL hf => by
       rw [add_zero]
-      exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) hf)
+      exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) hf)
     hwf h hr hw ?_
   intro Q c R' c' hrc hQR hwc
   rw [← hQR] at hr

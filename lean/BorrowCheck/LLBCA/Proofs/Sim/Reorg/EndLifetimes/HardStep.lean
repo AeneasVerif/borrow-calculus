@@ -1125,7 +1125,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
           (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
       intro μ Α Y inside h
-      exact ForgettableU.cmbCreate hreadInner hwriteInner hα'opt rfl hαPending h
+      exact ForgettableU.cmbCreate hD
+        (Value.WeakWellFormed.mutLoan_latest (hvWeak.read hreadInner))
+        hreadInner hwriteInner hα'opt rfl hαPending hα₀ h
     have hlocal :=
       hwrite_b.endWrite_preserves hD
         hinv.wellFormed.bindingsWf hinv.endable

@@ -955,7 +955,7 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget_hasType
         subst mid'
         exact (Read.cyclicMutBorrow_child hi).2
       exact ⟨π, w, houter.read_written, .same rfl,
-        fun ht => HasType.cmbCreate_write_back hD hreadInner hwriteInner hα' hdeadα hwc ht hrMB
+        fun ht => HasType.cmbCreate_write_back hD hreadInner hwriteInner hα' hdeadα hfixed hwc ht hrMB
           hinnerWrite⟩
     · exact ⟨π, w_c, (hwrite.read_disjoint ⟨hprefix, hbelow⟩).mpr hread, .same rfl,
         fun ht => ht⟩
@@ -1001,7 +1001,7 @@ private theorem Env.cyclicPair_cyclicResLoanTarget_hasType
       (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) current)
     rw [he] at hout
     exact ⟨π', c', hout,
-      fun ht => HasType.cmbCreate_write_back hD hri hwi hα' hdeadα hcw ht hread hwrite⟩
+      fun ht => HasType.cmbCreate_write_back hD hri hwi hα' hdeadα hfixed hcw ht hread hwrite⟩
 
 /-! ### The cross-value fields of `Env.WellFormed` for `Ω₁` -/
 
