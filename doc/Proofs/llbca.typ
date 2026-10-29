@@ -1278,15 +1278,18 @@ the split of extended subtyping, each component sees the binding budgets allotte
 consumed (a sibling only needs to avoid what the others bind, not what merely funds them); a
 multiset used as a set stands for its support, so a lifetime lying in the binding budgets of
 two siblings is consumed for both. The other values (in particular the folded ADT
-values) are typed by HasType-Exact, which uses the list $#pown($v$)$ held by the root of $v$
-($without$ is the multiset difference):
+values and the cyclic mutable borrows) are typed by HasType-Exact, which uses the hidden
+lifetimes $#pown($v$)$ held by the root of $v$ ($without$ is the multiset difference):
 $
   #pown($#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$)$) &::= #ov($eta$) \
   #pown($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#ov($eta$)$)$) &::= #ov($eta$) \
   #pown($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$, $#ov($eta$)$)$) &::= #ov($eta$) \
   #pown($#avgh($v$, $#ov($eta$)$)$) &::= #ov($eta$) \
+  #pown($#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$) &::= #phiddenof($v_c$) \
   #pown($v$) &::= [] quad "otherwise"
 $
+A cyclic mutable borrow holds the hidden lifetimes of its content $v_c$, as the dead mutable borrow
+replacing it in ReorgEnd-CyclicMutableBorrow does: its image exposes $tau_c$, which may mention them.
 The typing of a value uses its hidden lifetimes as both budgets:
 $
   #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$) ::=
