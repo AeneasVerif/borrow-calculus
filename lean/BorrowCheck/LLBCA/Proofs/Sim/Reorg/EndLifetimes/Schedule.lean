@@ -2929,7 +2929,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
                     -- conjunct (hidden-implication parts only); decision pending.
                     exact sorry)
-                    hloan hseq hwLoan hwBorrow⟩) }
+                    hloan hseq hwLoan hwBorrow,
+                  -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a nested reserved return: needs the
+                  -- restoration tracking (restored reserved borrows against the views).
+                  sorry⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
@@ -3123,7 +3126,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                       | true =>
                           exact Value.HiddenRBs.activatedResLoan
                             (Value.HiddenRBs.activationCyclicResLoan hcutRB)
-                    exact hinv.hiddenInv.hiddenRBs.write hloanNew houterWrite)⟩) }
+                    exact hinv.hiddenInv.hiddenRBs.write hloanNew houterWrite),
+                  -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a cyclic cut (the loan's content moves
+                  -- into the activated loan; the new cyclic pair's views).
+                  sorry⟩) }
         have hrb : HiddenRBOk (Γ.killSet Alpha) α₀ α_b β_b :=
           hinv.hiddenInv.hiddenRBs _ _ _ _ _ _ _ _ _ _ _ hborrow
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
@@ -3314,7 +3320,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                       cases vis with
                       | false => exact hfRB
                       | true => exact Value.HiddenRBs.fakeMutLoan hfRB
-                    exact hinv.hiddenInv.hiddenRBs.write hnewRB houterWrite)⟩) }
+                    exact hinv.hiddenInv.hiddenRBs.write hnewRB houterWrite),
+                  -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a restoration: needs the restoration
+                  -- tracking (restored reserved borrows against the views).
+                  sorry⟩) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1

@@ -979,7 +979,14 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       cyclicCover := hcover
       transportFree := hfree
       hiddenRBs := hinv.hiddenInv.hiddenRBs.write
-        (hpair.hiddenRBs (hinv.hiddenInv.hiddenRBs.read hread)) hwrite }⟩,
+        (hpair.hiddenRBs (hinv.hiddenInv.hiddenRBs.read hread)) hwrite
+      futureViews := by
+        -- TODO(exadt-w3): the future-view conjunct through a simple ending step: the ancestors
+        -- of `π` are shells (`EnvWrite.shell_cases`, the reserved borrows of `new` are those of
+        -- `old` with the same `α₀`), but the rewritten holder itself only changes fields the
+        -- conjunct does not read (and an ARB's `β?` to `∅`, whose image is trivially fine);
+        -- `Value.ShellOf` needs metadata-changing constructors for it.
+        sorry }⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

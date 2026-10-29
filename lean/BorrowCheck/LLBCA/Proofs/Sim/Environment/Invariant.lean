@@ -1015,6 +1015,10 @@ structure Env.ReorgHiddenInv (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) 
       borrows of `Ω`, in the ending context `kill(Γ, Α)` (where the restorations' subtyping
       steps run, so that their orderings compose). -/
   hiddenRBs : Env.HiddenRBs (Γ.killSet Alpha) Ω
+  /-- The future-view conjunct of `hidden_wf` (`HiddenWf.futureViews`) for the stored contents
+      of `Ω` and every one of their views, in the ending context `kill(Γ, Α)` (where the
+      restorations along these views run). -/
+  futureViews : Env.HiddenFutureViews (Γ.killSet Alpha) Ω
 
 private theorem subset_foldl_union {α : Type} (f : α → Finset Lifetime) (l : List α)
     (s : Finset Lifetime) : s ⊆ l.foldl (fun acc a => acc ∪ f a) s := by

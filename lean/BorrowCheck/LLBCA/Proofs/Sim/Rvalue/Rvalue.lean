@@ -721,7 +721,8 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         -- TODO(exadt-w3): future-view conjunct of `hidden_wf` after Rv-MutableBorrow moves the
         -- borrowed value out (the fresh loan `ℓ` has no borrow yet, so it is in no stored pair;
         -- the ancestors of the place lose reserved borrows). Missing: freshness of `ℓ` in `Ω`
-        -- to exclude a pairing of the new loan.
+        -- to exclude a pairing of the new loan. (The final state is blocked anyway: see the new
+        -- pair below.)
         sorry
         (hhwf₀.consAnon_fv (fun _ _ _ _ _ _ _ _ hr => by cases Read.leaf_eq hloanLeaf hr)
           (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
@@ -748,10 +749,10 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         (fun S r hr hadt => Read.adt_of_oneChild (by intros; simp [target]) hch hr hadt)
         (by simp [target, Value.hiddenAdt]) (by simp [target, Value.retained])
         (Value.HiddenRBs.of_oneChild (by intros; simp [target]) hch)
-        -- TODO(exadt-w3): future-view conjunct for the new pair of Rv-MutableBorrow: the fresh
-        -- loan's view `τ_p` (the BC type of the place) against the reserved borrows of the
-        -- borrowed value `v_c` (L-RB of `v_c` and the typing of the place relate their
-        -- images; reserved borrows below loans of `v_c` meet the nested latest views).
+        -- TODO(exadt-w3): FALSE under the all-views future-view conjunct (f8e0fdd7), decision
+        -- needed: the promised type `τ_p` is any compatible type with valid lifetimes, so for
+        -- `v_c = RB(α₀ = a, …)` and `τ_p = &g res (…)` with `Γ ⊬ a ≤ g` the new pair breaks
+        -- `Γ ⊢ α₀ ≤ α'` (counterexample `Proofs/Tests/RvMutBorrowFutureViewCex.lean`).
         sorry h₁
   · have hcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hcvΩ
     cases hpl.read_at_output with
@@ -914,9 +915,10 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
           · exact hph a ha
           · exact hfh a ha)
         (Value.HiddenRBs.of_oneChild (by intros; simp [loan]) hch)
-        -- TODO(exadt-w3): future-view conjunct for the new reserved loan of
-        -- Rv-ReservedBorrow (its own view `τ_f` against the reserved borrows of the wrapped
-        -- `current`).
+        -- TODO(exadt-w3): FALSE under the all-views future-view conjunct (f8e0fdd7), decision
+        -- needed: the view `τ_f` of the new reserved loan is any compatible type with valid
+        -- lifetimes, unrelated to the reserved borrows of `current` (as for Rv-MutableBorrow,
+        -- `Proofs/Tests/RvMutBorrowFutureViewCex.lean`).
         sorry hhwf₀
     have htRB : target.HiddenRBs Γ := by
       intro S res ℓ' α₀' α' τ_p' τ_s' β₀' β' τ_f_0' τ_f' hr
@@ -935,8 +937,9 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     simpa [Env.consAnonList] using
       h₁.consAnon_fv (fun _ _ _ _ _ _ _ _ hr => absurd (Read.leaf_eq htLeaf hr) (by simp [target]))
         (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained]) htRB
-        -- TODO(exadt-w3): future-view conjunct for the reserved borrow of Rv-ReservedBorrow
-        -- paired with its new loan (promised view `τ_p` against the loan's content).
+        -- TODO(exadt-w3): FALSE under the all-views future-view conjunct (f8e0fdd7), decision
+        -- needed: the promised view `τ_p` is any compatible type with valid lifetimes, unrelated
+        -- to the reserved borrows of the loan's content (`Proofs/Tests/RvMutBorrowFutureViewCex`).
         sorry
   · have hcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hcvΩ
     cases hpl.read_at_output with

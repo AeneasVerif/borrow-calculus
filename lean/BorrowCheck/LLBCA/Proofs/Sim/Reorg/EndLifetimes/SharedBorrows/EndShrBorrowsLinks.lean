@@ -199,7 +199,7 @@ private theorem Read.endHardShrBorrows
       · exact hQ
       · exact ih
 
-private theorem Read.endHardShrBorrows_inv
+theorem Read.endHardShrBorrows_inv
     (Γ : BC.LftCtx) :
     ∀ {v r' : Value} {Q : PathElems},
       Read (v.endHardShrBorrows Γ) Q r' →

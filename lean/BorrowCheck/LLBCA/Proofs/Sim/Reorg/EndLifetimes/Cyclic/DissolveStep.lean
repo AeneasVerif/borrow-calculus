@@ -302,7 +302,10 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
                 exact sorry
               exact (hinv.hiddenInv.hiddenRBs.write
                 (Value.HiddenRBs.ghost Value.HiddenRBs.mutLoan) hwLoan).write
-                (Value.HiddenRBs.mutBorrow (hsequence.hiddenRBs hcur houtOk houtOkβ)) hwBorrow)⟩) },
+                (Value.HiddenRBs.mutBorrow (hsequence.hiddenRBs hcur houtOk houtOkβ)) hwBorrow),
+            -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after resolving a cyclic reservation: needs
+            -- the restoration tracking (restored reserved borrows against the views).
+            sorry⟩) },
     hn₂, hhard, hcount, hmass,
     ((hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written).append
       (.ghost rfl rfl (.base rfl rfl)),

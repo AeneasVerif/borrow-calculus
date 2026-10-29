@@ -161,6 +161,19 @@ theorem Env.HiddenRBs.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
   fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr =>
     (h π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr).killSet
 
+/-- The second item of the reserved-borrow conjunct holds in an ending context. -/
+theorem HiddenRBOkβ.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {α₀ : Lifetime}
+    {β : Option Lifetime} (h : HiddenRBOkβ Γ α₀ β) : HiddenRBOkβ (Γ.killSet Alpha) α₀ β :=
+  (HiddenRBOk.killSet (α := α₀) ⟨⟨.refl rfl, fun _ => rfl⟩, h⟩).β
+
+/-- The future-view conjunct of `hidden_wf` holds in an ending context. -/
+theorem Env.HiddenFutureViews.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews (Γ.killSet Alpha) Ω := by
+  intro v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
+  obtain ⟨hrb, hmb⟩ := h v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
+  exact ⟨fun α' τ'_p β' τ'_f he₁ => (hrb α' τ'_p β' τ'_f he₁).killSet,
+    fun β' τ'_p τ'_c he₁ => (hmb β' τ'_p τ'_c he₁).killSet⟩
+
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -299,7 +312,9 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         -- of named bindings; the stored views recorded before a lifetime became hidden are the
         -- open "check item" of `reports/exadt-retarget-hidden.md`.
         exact sorry,
-      Env.HiddenRBs.killSet (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.rbs)⟩⟩
+      Env.HiddenRBs.killSet (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.rbs),
+      Env.HiddenFutureViews.killSet
+        (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.futureViews)⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

@@ -847,7 +847,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
         | true => exact Value.HiddenRBs.fakeMutLoan hresRB
       exact ⟨hsub, hdistinct, hrest.1, hrest.2,
         (hinv.hiddenInv.hiddenRBs.write Value.HiddenRBs.deadMutBorrow hwrite_b).write hnewRB
-          hwrite_l⟩)⟩,
+          hwrite_l,
+        -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a give-back: needs the restoration tracking
+        -- (restored reserved borrows against the views).
+        sorry⟩)⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry

@@ -140,6 +140,54 @@ private theorem Value.endHardShrBorrows_resBorrow_inv
   | activatedResBorrow | cyclicResLoan | cyclicResBorrow | fnPtr | ghost =>
       simp [Value.endHardShrBorrows] at h
 
+/-- Ending the hard shared borrows keeps the reserved borrows at their paths. -/
+private theorem Value.endHardShrBorrows_rbsWithin {Ξ : BC.LftCtx} (v : Value) :
+    (v.endHardShrBorrows Ξ).RBsWithin v := by
+  intro P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  obtain ⟨r, hr₀, he⟩ := Read.endHardShrBorrows_inv Ξ hr
+  rw [Value.endHardShrBorrows_resBorrow_inv he.symm] at hr₀
+  exact ⟨P, res, ℓ, α, τ_p, τ_s, β₀, β, τ_f_0, τ_f, rfl, hr₀⟩
+
+/-- A view holder after ending the hard shared borrows is a shell of the original one. -/
+private theorem Value.endHardShrBorrows_shellOf {Ξ : BC.LftCtx} (w : Value)
+    (hx : (w.endHardShrBorrows Ξ).ViewHolder) : w.ShellOf (w.endHardShrBorrows Ξ) := by
+  cases w with
+  | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow =>
+      exact .same (by simp only [Value.endHardShrBorrows])
+  | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
+      exact .mutBorrow (v := c.endHardShrBorrows Ξ) rfl
+        (by simp only [Value.endHardShrBorrows]) c.endHardShrBorrows_rbsWithin
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c =>
+      exact .cyclicMutBorrow (v := c.endHardShrBorrows Ξ) rfl
+        (by simp only [Value.endHardShrBorrows])
+        c.endHardShrBorrows_rbsWithin
+  | virtualMutLoan α₀ α c τ_f τs =>
+      exact .virtualMutLoan (v := c.endHardShrBorrows Ξ) rfl
+        (by simp only [Value.endHardShrBorrows])
+        c.endHardShrBorrows_rbsWithin
+  | resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs =>
+      exact .resLoan (v := c.endHardShrBorrows Ξ) rfl
+        (by simp only [Value.endHardShrBorrows]) c.endHardShrBorrows_rbsWithin
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c =>
+      exact .cyclicResLoan (v := c.endHardShrBorrows Ξ) rfl
+        (by simp only [Value.endHardShrBorrows])
+        c.endHardShrBorrows_rbsWithin
+  | activatedResBorrow α τ_p β τ_f c =>
+      exact .activatedResBorrow (v := c.endHardShrBorrows Ξ) rfl
+        (by simp only [Value.endHardShrBorrows])
+        c.endHardShrBorrows_rbsWithin
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      by_cases hh : ¬ BC.LftLive Ξ α₀
+      · simp [Value.endHardShrBorrows, hh, Value.ViewHolder] at hx
+      · simp [Value.endHardShrBorrows, hh, Value.ViewHolder] at hx
+  | bot inner t =>
+      cases inner with
+      | none => simp [Value.endHardShrBorrows, Value.ViewHolder] at hx
+      | some => simp [Value.endHardShrBorrows, Value.ViewHolder] at hx
+  | lit | var | tuple | box | deadMutBorrow | deadShrBorrow | fakeMutLoan | shrLoan | adt
+  | activatedResLoan | fnPtr | ghost | ifThenElse =>
+      simp [Value.endHardShrBorrows, Value.ViewHolder] at hx
+
 private theorem Value.endHardShrBorrows_cyclicResLoan_inv
     {Ξ : BC.LftCtx} {v current : Value} {vis : Bool} {ℓ : LoanId}
     {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
@@ -1828,7 +1876,11 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
         obtain ⟨w, hw, heq⟩ := hr.endHardShrBorrows_inv
         rw [Value.endHardShrBorrows_resBorrow_inv heq.symm] at hw
-        exact hinv.hiddenInv.hiddenRBs _ _ _ _ _ _ _ _ _ _ _ hw }⟩
+        exact hinv.hiddenInv.hiddenRBs _ _ _ _ _ _ _ _ _ _ _ hw
+      futureViews := by
+        refine Env.HiddenFutureViews.of_shells (fun hr hx => ?_) hinv.hiddenInv.futureViews
+        obtain ⟨w, hw, rfl⟩ := hr.endHardShrBorrows_inv
+        exact ⟨_, w, hw, w.endHardShrBorrows_shellOf hx⟩ }⟩
 end BorrowCheck.LLBCA
 
 end
