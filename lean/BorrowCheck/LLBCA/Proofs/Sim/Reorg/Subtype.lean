@@ -2087,7 +2087,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hwf_l := hwf.wellTyped_of_envRead hrootLoan
   have hshared' : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
-    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l
+    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l hαU hU.boundsVisible
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
       Value.BoundAt Ω' (x :: U) v_l' := by
     -- TODO(exadt-w1): relocation of the bounds along Reorg-Subtype: the bounding shared loan of

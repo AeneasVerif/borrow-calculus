@@ -39,6 +39,189 @@ theorem Value.SatBelowModes.atAny {Γ' : LftCtx} {H : Finset Lifetime}
   exact h (some «λ») (fun u hu => hle.trans (hρ u hu))
     (fun r' hr' => by cases hr'; exact hlam) «λ» rfl «λ» hlam (LftLe.refl rfl) c hc
 
+/-- The mode lifetime of the content of a mutable borrow or a reserved loan of initial lifetime
+    `α₀` crossed at `γ ≤ α₀`, from a mode `shared-exists(μ)` bounded by `U`, is bounded by
+    `α₀ :: U`. -/
+theorem lftLe_bounds_cross {Γ' : LftCtx} {U : List (Option Lifetime)} {μ γ ρc : Option Lifetime}
+    {α₀ : Lifetime} (hμ : ∀ u ∈ U, BC.LftLe Γ' μ u) (hγ : BC.LftLe Γ' γ (some α₀))
+    (hc : BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ = .sharedExists ρc) :
+    ∀ u ∈ some α₀ :: U, BC.LftLe Γ' ρc u := by
+  simp only [BC.ExtSubtypeMode.cross] at hc
+  by_cases h₁ : BC.LftLe Γ' μ γ
+  case pos =>
+    rw [if_pos h₁] at hc
+    cases hc
+    intro u hu
+    rcases List.mem_cons.mp hu with rfl | hu
+    case inl => exact h₁.trans hγ
+    case inr => exact hμ u hu
+  case neg =>
+    rw [if_neg h₁] at hc
+    by_cases h₂ : BC.LftLe Γ' γ μ
+    case pos =>
+      rw [if_pos h₂] at hc
+      cases hc
+      intro u hu
+      rcases List.mem_cons.mp hu with rfl | hu
+      case inl => exact hγ
+      case inr => exact h₂.trans (hμ u hu)
+    case neg =>
+      rw [if_neg h₂] at hc
+      cases hc
+
+/-- Lean-only: the recorded constraints below every mode lifetime bounded by `U`
+    (`Value.SatBelowModes Γ' ∅ U v`) when the mode is `shared-exists`: the hypothesis of the
+    bounded view transports at their SharedSubtype-Lower nodes (a view in `shared-strict` has
+    none, so the hypothesis is void there, in particular in the killed contexts of the
+    mutable-loan rules). Proof-only. -/
+def Value.SatBelowModesIf (Γ' : LftCtx) (U : List (Option Lifetime)) (m : BC.ExtSubtypeMode)
+    (v : Value) : Prop :=
+  ∀ ρ, m = .sharedExists ρ → Value.SatBelowModes Γ' ∅ U v
+
+namespace Value.SatBelowModesIf
+
+variable {Γ' : LftCtx} {U : List (Option Lifetime)}
+
+theorem sharedStrict {v : Value} : Value.SatBelowModesIf Γ' U .sharedStrict v := by
+  intro ρ h
+  cases h
+
+theorem modeStrict {m : BC.ExtSubtypeMode} {v : Value} :
+    Value.SatBelowModesIf Γ' U m.strict v := by
+  intro ρ h
+  cases m with
+  | sharedExists _ => cases h
+  | regular => cases h
+  | fnptr => cases h
+  | sharedStrict => cases h
+
+theorem sub {m : BC.ExtSubtypeMode} {v w : Value}
+    (hsub : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w ⊆
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v)
+    (h : Value.SatBelowModesIf Γ' U m v) : Value.SatBelowModesIf Γ' U m w :=
+  fun ρ hm => (h ρ hm).sub hsub
+
+theorem child {m : BC.ExtSubtypeMode} {v w : Value}
+    (heq : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v =
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w)
+    (h : Value.SatBelowModesIf Γ' U m v) : Value.SatBelowModesIf Γ' U m w :=
+  h.sub (fun «λ» => (heq «λ»).symm.subset)
+
+/-- The hypothesis at the inner mode of a SharedSubtype-Lower node. -/
+theorem lower {ρ ρ' : Option Lifetime} {m : BC.ExtSubtypeMode} {v : Value}
+    (hm : m = .sharedExists ρ') (h : Value.SatBelowModesIf Γ' U m v) :
+    Value.SatBelowModesIf Γ' U (.sharedExists ρ) v :=
+  fun _ _ => h ρ' hm
+
+/-- The recorded constraints at the inner mode of a SharedSubtype-Lower node. -/
+theorem atLower {ρ ρ' : Option Lifetime} {m : BC.ExtSubtypeMode} {v : Value}
+    (hm : m = .sharedExists ρ') (h : Value.SatBelowModesIf Γ' U m v)
+    (hU : ∀ u ∈ U, BC.LftLe Γ' ρ u) : Value.SatBelowMode Γ' ∅ (.sharedExists ρ) v :=
+  (h ρ' hm).atAny hU
+
+/-- The content of a mutable borrow of initial lifetime `α₀`, with `α₀` added to the bounds. -/
+theorem crossMutBorrow {ρ : Option Lifetime} {m m' : BC.ExtSubtypeMode} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hm : m = .sharedExists ρ)
+    (h : Value.SatBelowModesIf Γ' U m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
+    Value.SatBelowModesIf Γ' (some α₀ :: U) m' v_c :=
+  fun _ _ => (h ρ hm).crossMutBorrow
+
+/-- The content of a reserved loan of initial lifetime `α₀`, with `α₀` added to the bounds. -/
+theorem crossResLoan {ρ : Option Lifetime} {m m' : BC.ExtSubtypeMode} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (hm : m = .sharedExists ρ)
+    (h : Value.SatBelowModesIf Γ' U m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
+    Value.SatBelowModesIf Γ' (some α₀ :: U) m' v_c :=
+  fun _ _ => (h ρ hm).crossResLoan
+
+/-- The recorded constraints of the content of a reserved loan of initial lifetime `α₀` at
+    the mode `cross(Γ', shared-exists(μ), γ)` of SharedSubtype-ReservedLoan-Exists, for a `μ`
+    bounded by `U` and `γ ≤ α₀`. -/
+theorem atCrossResLoan {ρ μ γ : Option Lifetime} {m : BC.ExtSubtypeMode} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (hm : m = .sharedExists ρ)
+    (h : Value.SatBelowModesIf Γ' U m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs))
+    (hμ : ∀ u ∈ U, BC.LftLe Γ' μ u) (hγ : BC.LftLe Γ' γ (some α₀)) :
+    Value.SatBelowMode Γ' ∅ (BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ) v_c := by
+  have hc := (h ρ hm).crossResLoan
+  generalize hcm : BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ = mc
+  intro r hr
+  subst hr
+  exact hc.atAny (lftLe_bounds_cross hμ hγ hcm) r rfl
+
+end Value.SatBelowModesIf
+
+/-- Lean-only: the hypothesis of the bounded view transports: the recorded constraints below the
+    mode (`Value.SatBelowMode Γ' ∅ m v`, the hypothesis of the unbounded ones) and below every
+    mode lifetime bounded by `U` (`Value.SatBelowModesIf Γ' U m v`). Proof-only. -/
+def Value.SatBelowModeB (Γ' : LftCtx) (U : List (Option Lifetime)) (m : BC.ExtSubtypeMode)
+    (v : Value) : Prop :=
+  Value.SatBelowMode Γ' ∅ m v ∧ Value.SatBelowModesIf Γ' U m v
+
+namespace Value.SatBelowModeB
+
+variable {Γ' : LftCtx} {U : List (Option Lifetime)}
+
+theorem sharedStrict {v : Value} : Value.SatBelowModeB Γ' U .sharedStrict v :=
+  ⟨Value.SatBelowMode.sharedStrict, Value.SatBelowModesIf.sharedStrict⟩
+
+theorem modeStrict {m : BC.ExtSubtypeMode} {v : Value} :
+    Value.SatBelowModeB Γ' U m.strict v :=
+  ⟨Value.SatBelowMode.modeStrict, Value.SatBelowModesIf.modeStrict⟩
+
+theorem sub {m : BC.ExtSubtypeMode} {v w : Value}
+    (hsub : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w ⊆
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v)
+    (h : Value.SatBelowModeB Γ' U m v) : Value.SatBelowModeB Γ' U m w :=
+  ⟨h.1.sub hsub, h.2.sub hsub⟩
+
+theorem child {m : BC.ExtSubtypeMode} {v w : Value}
+    (heq : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v =
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w)
+    (h : Value.SatBelowModeB Γ' U m v) : Value.SatBelowModeB Γ' U m w :=
+  ⟨h.1.child heq, h.2.child heq⟩
+
+/-- The hypothesis at the inner mode of a SharedSubtype-Lower node. -/
+theorem lower {ρ ρ' : Option Lifetime} {m : BC.ExtSubtypeMode} {v : Value}
+    (hm : m = .sharedExists ρ') (hU : ∀ u ∈ U, LftLe Γ' ρ u)
+    (h : Value.SatBelowModeB Γ' U m v) : Value.SatBelowModeB Γ' U (.sharedExists ρ) v :=
+  ⟨h.2.atLower hm hU, h.2.lower hm⟩
+
+/-- The content of a mutable borrow of initial lifetime `α₀`, crossed at `γ ≤ α₀`, with `α₀`
+    added to the bounds (SharedSubtype-MutableBorrow-Exists). -/
+theorem crossMutBorrow {ρ γ : Option Lifetime} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hm : m = .sharedExists ρ) (hγ : LftLe Γ' γ (some α₀))
+    (h : Value.SatBelowModeB Γ' U m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
+    Value.SatBelowModeB Γ' (some α₀ :: U) (BC.ExtSubtypeMode.cross Γ' m γ) v_c :=
+  ⟨h.1.crossMutBorrow hm hγ, h.2.crossMutBorrow hm⟩
+
+/-- The content of a reserved loan of initial lifetime `α₀` at the mode
+    `cross(Γ', shared-exists(μ), γ)` of SharedSubtype-ReservedLoan-Exists, for a `μ` bounded by
+    `U` and `γ ≤ α₀`, with `α₀` added to the bounds. -/
+theorem crossResLoan {ρ μ γ : Option Lifetime} {m : BC.ExtSubtypeMode} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (hm : m = .sharedExists ρ)
+    (hμ : ∀ u ∈ U, LftLe Γ' μ u) (hγ : LftLe Γ' γ (some α₀))
+    (h : Value.SatBelowModeB Γ' U m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
+    Value.SatBelowModeB Γ' (some α₀ :: U)
+      (BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ) v_c :=
+  ⟨h.2.atCrossResLoan hm hμ hγ, h.2.crossResLoan hm⟩
+
+/-- Along a subtyping step (which records no new hidden constraint). -/
+theorem subtype {m : BC.ExtSubtypeMode} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γx Α Λ v v') (h : Value.SatBelowModeB Γ' U m v) :
+    Value.SatBelowModeB Γ' U m v' :=
+  h.sub (fun «λ» => hsub.sharedHiddenConstraints_subset Γ' (.sharedExists (some «λ»)))
+
+end Value.SatBelowModeB
+
 /-- `SharedSubtypeVT.mono_strict` for a bounded view in `shared-strict`. -/
 theorem SharedSubtypeVTB.mono_sharedStrict {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (hD : D.WellFormed)

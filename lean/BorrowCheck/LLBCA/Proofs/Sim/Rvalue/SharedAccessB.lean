@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeDerefB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BoundAtTransport
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransportB
 
 @[expose] public section
 
@@ -17,11 +18,6 @@ provenance of the inner mode of a SharedSubtype-Lower node. -/
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLe)
-
-/-- Lean-only: no hidden lifetime is below every bound of `U` (e.g. `U` holds `∅` or a lifetime
-    which is not hidden: hidden lifetimes are closed upwards). Proof-only. -/
-def Value.BoundsVisible (Γ : LftCtx) (U : List (Option Lifetime)) : Prop :=
-  ∀ r : Lifetime, (∀ u ∈ U, LftLe Γ (some r) u) → r ∉ Γ.hidden
 
 /-- Lean-only: `v` is saturated below every lifetime which is not hidden and is below every bound
     of `U` (`Value.ShcProv` for the bounds). Proof-only. -/
@@ -51,30 +47,6 @@ def Env.SbToSlB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop
 theorem Value.HiddenSatBelow.of_dead {Γ : LftCtx} {Ω : Env} {ρ : Lifetime} {v : Value}
     (hd : BC.LftDead Γ (some ρ)) : Value.HiddenSatBelow Γ Ω ρ v :=
   fun _ _ _ hlam _ _ => .deadLe (hd.leDead hlam)
-
-theorem Value.BoundsVisible.cons {Γ : LftCtx} {U : List (Option Lifetime)}
-    (h : Value.BoundsVisible Γ U) (x : Option Lifetime) : Value.BoundsVisible Γ (x :: U) :=
-  fun r hr => h r (fun u hu => hr u (List.mem_cons_of_mem _ hu))
-
-/-- A bound list holding a lifetime which is not hidden: hidden lifetimes are closed upwards. -/
-theorem Value.BoundsVisible.of_mem {Γ : LftCtx} {U : List (Option Lifetime)} {ρ_o : Lifetime}
-    (hmem : some ρ_o ∈ U) (hvis : ρ_o ∉ Γ.hidden) : Value.BoundsVisible Γ U :=
-  fun _ hr => LftCtx.not_hidden_of_le (hr _ hmem) hvis
-
-/-- A bound list holding `∅`: only dead lifetimes are below it. -/
-theorem Value.BoundsVisible.of_mem_none {Γ : LftCtx} {U : List (Option Lifetime)}
-    (hmem : Option.none ∈ U) : Value.BoundsVisible Γ U := by
-  intro r hr hh
-  have hd : BC.LftDead Γ (some r) := BC.LftDead.leDead .empty (hr Option.none hmem)
-  cases hd with
-  | mem hn => exact hn (Γ.hiddenLive hh)
-
-/-- Only dead lifetimes are below `∅`. -/
-theorem Value.BoundsVisible.ofNone (Γ : LftCtx) : Value.BoundsVisible Γ [Option.none] := by
-  intro r hr hh
-  have hd : BC.LftDead Γ (some r) := BC.LftDead.leDead .empty (hr Option.none List.mem_cons_self)
-  cases hd with
-  | mem hn => exact hn (Γ.hiddenLive hh)
 
 theorem Value.ShcProvU.ofNone (Γ : LftCtx) (Ω : Env) (v : Value) : Value.ShcProvU Γ Ω [Option.none] v :=
   fun _ _ hr => .of_dead (BC.LftDead.leDead .empty (hr Option.none List.mem_cons_self))
@@ -123,24 +95,6 @@ theorem Value.BoundAt.shcProvU {Γ : LftCtx} {Ω : Env} (hsatL : Env.LoansHidden
   intro ρ hρ hρU lam η x hlam hlog hadt
   obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hw⟩ := h
   exact hsatL hl (hρU ρ_o hρo) hρ lam η x hlam (((hw Γ ρ hρU).lowerLam hlam).trans hlog) hadt
-
-/-- The bounds of a value below a shared loan are visible: no hidden lifetime lies below all of
-    them. -/
-theorem Value.BoundAt.boundsVisible {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)}
-    {v : Value} (hb : Value.BoundAt Ω U v) : Value.BoundsVisible Γ U := by
-  obtain ⟨-, -, -, ρ_o, -, -, hρo, -⟩ := hb
-  cases ρ_o with
-  | none => exact Value.BoundsVisible.of_mem_none hρo
-  | some r_o =>
-      by_cases hr_o : r_o ∈ Γ.hidden
-      case neg => exact Value.BoundsVisible.of_mem hρo hr_o
-      case pos =>
-        -- TODO(exadt-w3): (G2) the bounding shared loan of `Value.BoundAt` has a hidden lifetime
-        -- `r_o`, so a hidden lifetime may lie below every bound of `U` (`Value.BoundsVisible`
-        -- fails) and `Env.LoansHiddenSat` gives no recorded constraint at the SharedSubtype-Lower
-        -- nodes of the view whose inner lifetime is hidden (needed when a shared borrow is
-        -- dereferenced). No invariant excludes a shared loan with a hidden lifetime.
-        sorry
 
 /-- **The bounded view of a shared loan's content at a saturated state**, with the recorded
     constraints below its bounds (the hypotheses of `SharedSubtypeVTB.shrBorrow_deref` and
