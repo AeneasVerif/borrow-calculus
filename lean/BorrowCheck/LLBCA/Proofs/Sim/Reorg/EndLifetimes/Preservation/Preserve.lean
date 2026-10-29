@@ -4059,7 +4059,7 @@ theorem Value.LoanViewTransport.upToSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     {v v' : Value} {α₀ : Lifetime} {τ : BC.Value} (h : Value.LoanViewTransport D Δ Γ v v')
     (hv : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ) :
     SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v' τ :=
-  hv.transport h.2 h.1
+  hv.transport h.2 (fun hm hle hsat _ hview => h.1 hm hle hsat hview)
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where

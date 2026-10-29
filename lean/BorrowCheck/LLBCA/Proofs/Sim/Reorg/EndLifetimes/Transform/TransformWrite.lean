@@ -1389,7 +1389,8 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     subtypeBack := .refl (by simp only [Value.toBC])
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
-    sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ hview
+    sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ
+      (Value.SatBelowMode.of_empty (fun _ => Value.sharedHiddenConstraints_var _)) hview
     shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_var _)
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1435,7 +1436,9 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
         subst out
         exact ⟨.var name target, π, .base hP rfl,
           fun _ => ⟨⟨Α, htargetWf⟩,
-            fun hm _ hview => hshared.sharedView hm (BC.Ctx.Le.refl Γ) hview⟩⟩
+            fun hm _ hview => hshared.sharedView hm (BC.Ctx.Le.refl Γ)
+              (Value.SatBelowMode.of_empty (fun _ => Value.sharedHiddenConstraints_var _))
+              hview⟩⟩
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
@@ -1880,7 +1883,8 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     subtypeBack := ?_
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
-    sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ hview
+    sharedView := Value.ifThenElse_sharedView_of hD (h.toSharedTransform hD).shape source
+      h.sharedView s b other₀ other hs ht
     shcRev := h.shcRev.transparent
       (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
       (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
@@ -1913,8 +1917,9 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.ifThenElse s b target other₀ other, π, .base hP rfl,
-          fun _ => ⟨⟨Α, ht⟩, fun hm _ hview =>
-            hshared.sharedView hm (BC.Ctx.Le.refl Γ) hview⟩⟩
+          fun _ => ⟨⟨Α, ht⟩, fun hm hsat hview =>
+            Value.ifThenElse_sharedView_of hD (h.toSharedTransform hD).shape source
+              h.sharedView s b other₀ other hs ht hm (BC.Ctx.Le.refl Γ) hsat hview⟩⟩
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | enterGhost hv => cases hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv

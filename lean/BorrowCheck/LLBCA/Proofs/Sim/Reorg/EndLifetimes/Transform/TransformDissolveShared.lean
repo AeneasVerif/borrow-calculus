@@ -1072,7 +1072,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
           hnodup₂)
         hvf (hval.read hrootLoan)
       exact hshared.transport (fun hle hs => hresult.satBelow_rev hle hs)
-        (fun hm hle _ hview => hresult.sharedView hm hle hview)
+        (fun hm hle _ _ hview => hresult.sharedView hm hle hview)
   | inner _ _ hsteps' =>
       exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩
 

@@ -65,7 +65,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             (by simp only [ReservedShell.wrap, Value.retained])
             (by simp only [ReservedShell.wrap, Value.retained]) h.hiddenGrows
       | activatedLoan => exact Value.HiddenGrows.activatedResLoan h.hiddenGrows
-    sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ hview
+    sharedView := s.sharedView_of hD (s.shape (h.toSharedTransform hD)) source h.sharedView hs ht
     shcRev := by
       cases s with
       | loan res ℓ α₀ α p vis β₀ β f ts =>
@@ -119,8 +119,9 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     | base hP hout =>
         subst out
         exact ⟨s.wrap target, π, .base hP rfl,
-          fun _ => ⟨⟨Α, ht⟩, fun hm _ hview =>
-            hshared.sharedView hm (BC.Ctx.Le.refl Γ) hview⟩⟩
+          fun _ => ⟨⟨Α, ht⟩, fun hm hsat hview =>
+            s.sharedView_of hD (s.shape (h.toSharedTransform hD)) source h.sharedView hs ht hm
+              (BC.Ctx.Le.refl Γ) hsat hview⟩⟩
     | enterReservedLoan hv hcap hi =>
         cases s with
         | loan =>

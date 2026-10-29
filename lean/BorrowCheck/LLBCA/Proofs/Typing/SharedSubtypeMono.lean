@@ -836,8 +836,8 @@ theorem SharedSubtypeVT.UpToSat.transport {Δ : TyVarCtx} {Γ : LftCtx} {v v' : 
     (hrev : ∀ {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}, BC.Ctx.Le Γ Γ' →
       Value.SatBelow Γ' H m v' → Value.SatBelow Γ' H m v)
     (hview : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-      BC.Ctx.Le Γ Γ' → Value.SatBelowMode Γ' ∅ m v → SharedSubtypeVT D Δ Γ' m v τ →
-      SharedSubtypeVT D Δ Γ' m v' τ)
+      BC.Ctx.Le Γ Γ' → Value.SatBelowMode Γ' ∅ m v → Value.SatBelowMode Γ' ∅ m v' →
+      SharedSubtypeVT D Δ Γ' m v τ → SharedSubtypeVT D Δ Γ' m v' τ)
     (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ) :
     SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v' τ := by
   intro hw Γ' hle hnew hs
@@ -854,7 +854,7 @@ theorem SharedSubtypeVT.UpToSat.transport {Δ : TyVarCtx} {Γ : LftCtx} {v v' : 
     exact sorry
   case neg =>
     exact hview (BC.ExtSubtypeMode.isShared_sharedExists _) hle (hs₀.toSatBelowMode_empty hα)
-      (h hw Γ' hle hnew hs₀)
+      (hs.toSatBelowMode_empty hα) (h hw Γ' hle hnew hs₀)
 
 end BorrowCheck.LLBCA
 

@@ -208,6 +208,24 @@ theorem Value.sharedHiddenConstraints_cyclicResLoan (vis : Bool) (ℓ : LoanId) 
 
 end Equations
 
+theorem Value.sharedHiddenConstraints_tuple_set_subset {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {vs : List Value} {i : Nat} (hi : i < vs.length) (t : Value) :
+    Value.sharedHiddenConstraints Γ m t ⊆
+      Value.sharedHiddenConstraints Γ m (.tuple (vs.set i t)) := by
+  have h := Value.sharedHiddenConstraints_tuple_subset (Γ := Γ) (m := m) (vs := vs.set i t) i
+    (by simpa using hi)
+  simpa using h
+
+theorem Value.sharedHiddenConstraints_adt_set_subset {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {i : Nat} (hi : i < vs.length)
+    (t : Value) :
+    Value.sharedHiddenConstraints Γ m t ⊆
+      Value.sharedHiddenConstraints Γ m (.adt T n cons αs? τs (vs.set i t) ηs) := by
+  have h := Value.sharedHiddenConstraints_adt_subset (Γ := Γ) (m := m) (T := T) (n := n)
+    (cons := cons) (αs? := αs?) (τs := τs) (vs := vs.set i t) (ηs := ηs) i (by simpa using hi)
+  simpa using h
+
 /-- Two wrappers recording, in each mode, the constraints of their contents in that same mode. -/
 theorem Value.ShcRev.transparent {Γ : LftCtx} {s t s' t' : Value}
     (hs : ∀ (Γ' : LftCtx) (m : BC.ExtSubtypeMode),
@@ -280,6 +298,59 @@ private theorem foldl_set_rev {Γ : LftCtx} {Γ' : LftCtx} (hle : BC.Ctx.Le Γ �
     exact List.mem_iff_getElem.mpr ⟨k, by simpa using hk,
       List.getElem_set_ne (fun heq => hki heq.symm) _⟩
 
+/-- Lists of components related componentwise. -/
+private theorem foldl_all_rev {Γ : LftCtx} {Γ' : LftCtx} (hle : BC.Ctx.Le Γ Γ')
+    {m : BC.ExtSubtypeMode} {vs vs' : List Value} (hlen : vs.length = vs'.length)
+    (h : ∀ i (hi : i < vs.length), Value.ShcRev Γ vs[i] (vs'[i]'(hlen ▸ hi)))
+    {c : BC.LftConstraint}
+    (hc : c ∈ vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' m w) ∅) :
+    c ∈ vs'.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' m w) ∅ ∨
+      BC.LftLe Γ' (some c.shorter) (some c.longer) := by
+  obtain ⟨w, hw, hcw⟩ := foldl_shc_mem.mp hc
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+  rcases (h k hk).rev hle m c hcw with ht | hent
+  case inl => exact Or.inl (foldl_shc_mem.mpr ⟨_, List.getElem_mem _, ht⟩)
+  case inr => exact Or.inr hent
+
+theorem Value.ShcRev.tuples {Γ : LftCtx} {vs vs' : List Value} (hlen : vs.length = vs'.length)
+    (h : ∀ i (hi : i < vs.length), Value.ShcRev Γ vs[i] (vs'[i]'(hlen ▸ hi))) :
+    Value.ShcRev Γ (.tuple vs) (.tuple vs') := by
+  refine ⟨fun {Γ'} hle m c hc => ?_⟩
+  by_cases hm : m = .sharedStrict
+  case pos =>
+    subst hm
+    simp [Value.sharedHiddenConstraints] at hc
+  case neg =>
+    have heq : ∀ ws : List Value, Value.sharedHiddenConstraints Γ' m (.tuple ws) =
+        ws.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' m w) ∅ := by
+      intro ws
+      simp only [Value.sharedHiddenConstraints]
+    rw [heq] at hc
+    rw [heq]
+    exact foldl_all_rev hle hlen h hc
+
+theorem Value.ShcRev.adts {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool}
+    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs vs' : List Value}
+    {ηs : List Lifetime} (hlen : vs.length = vs'.length)
+    (h : ∀ i (hi : i < vs.length), Value.ShcRev Γ vs[i] (vs'[i]'(hlen ▸ hi))) :
+    Value.ShcRev Γ (.adt T n cons αs? τs vs ηs) (.adt T n cons αs? τs vs' ηs) := by
+  refine ⟨fun {Γ'} hle m c hc => ?_⟩
+  cases m with
+  | sharedExists ρ =>
+      cases ρ with
+      | none => simp [Value.sharedHiddenConstraints] at hc
+      | some ρ =>
+          simp only [Value.sharedHiddenConstraints, Finset.mem_union] at hc ⊢
+          rcases hc with hη | hc
+          case inl => exact Or.inl (Or.inl hη)
+          case inr =>
+            rcases foldl_all_rev hle hlen h hc with ht | hent
+            case inl => exact Or.inl (Or.inr ht)
+            case inr => exact Or.inr hent
+  | sharedStrict => simp [Value.sharedHiddenConstraints] at hc
+  | regular => simp [Value.sharedHiddenConstraints] at hc
+  | fnptr => simp [Value.sharedHiddenConstraints] at hc
+
 theorem Value.ShcRev.tupleSet {Γ : LftCtx} {vs : List Value} {i : Nat} {s t : Value}
     (hlookup : vs[i]? = some s) (h : Value.ShcRev Γ s t) :
     Value.ShcRev Γ (.tuple vs) (.tuple (vs.set i t)) := by
@@ -319,6 +390,15 @@ theorem Value.ShcRev.adtSet {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool}
   | regular => simp [Value.sharedHiddenConstraints] at hc
   | fnptr => simp [Value.sharedHiddenConstraints] at hc
 
+/-- A value recording nothing satisfies the hypothesis of the view transports. -/
+theorem Value.SatBelowMode.of_empty {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {v : Value}
+    (h : ∀ «λ» : Lifetime, Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v = ∅) :
+    Value.SatBelowMode Γ' H m v := by
+  intro ρ _ «λ» _ _ c hc
+  rw [h «λ»] at hc
+  exact absurd hc (Finset.notMem_empty c)
+
 /-- Values recording nothing in any mode. -/
 theorem Value.ShcRev.of_empty {Γ : LftCtx} {s t : Value}
     (h : ∀ (Γ' : LftCtx) (m : BC.ExtSubtypeMode), Value.sharedHiddenConstraints Γ' m s = ∅) :
@@ -326,6 +406,72 @@ theorem Value.ShcRev.of_empty {Γ : LftCtx} {s t : Value}
   refine ⟨fun {Γ'} _ m c hc => ?_⟩
   rw [h Γ' m] at hc
   exact absurd hc (Finset.notMem_empty c)
+
+theorem Value.sharedHiddenConstraints_mutLoan {Γ : LftCtx} {m : BC.ExtSubtypeMode} (vis : Bool)
+    (ℓ : LoanId) (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
+    Value.sharedHiddenConstraints Γ m (.mutLoan vis ℓ α₀ α τ_f τs) = ∅ := by
+  cases m with
+  | sharedStrict | sharedExists | regular | fnptr => simp [Value.sharedHiddenConstraints]
+
+theorem Value.sharedHiddenConstraints_shrBorrow {Γ : LftCtx} {m : BC.ExtSubtypeMode} (ℓ : LoanId)
+    (α₀ : Lifetime) (τ₀ : BC.Value) (α : Option Lifetime) (τ : BC.Value) :
+    Value.sharedHiddenConstraints Γ m (.shrBorrow ℓ α₀ τ₀ α τ) = ∅ := by
+  cases m with
+  | sharedStrict | sharedExists | regular | fnptr => simp [Value.sharedHiddenConstraints]
+
+theorem Value.sharedHiddenConstraints_cyclicResBorrow {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime) (β : Option Lifetime) (τ_f_0 τ_f τ_p : BC.Value)
+    (τs : List BC.Value) :
+    Value.sharedHiddenConstraints Γ m (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) = ∅ := by
+  cases m with
+  | sharedStrict | sharedExists | regular | fnptr => simp [Value.sharedHiddenConstraints]
+
+/-- Every constraint recorded below a mutable borrow whose initial lifetime is dead is
+    entailed: its shorter lifetime lies below the dead initial lifetime. -/
+theorem Value.ShcRev.of_deadMutBorrow {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c t : Value}
+    (hdead : BC.LftDead Γ (some α₀)) :
+    Value.ShcRev Γ (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) t := by
+  refine ⟨fun {Γ'} hle m c hc => Or.inr ?_⟩
+  obtain ⟨ρ, -, -, P, T, n, cons, αs?, τs, vs, ηs, hr, -, hP⟩ :=
+    Value.sharedHiddenConstraints_witness _ m c hc
+  cases P with
+  | nil => cases hr.det (.base rfl rfl)
+  | cons e P =>
+      have hα : BC.LftLe Γ' (some c.shorter) (some α₀) := by
+        cases e with
+        | deref => exact hP.1 [] P ℓ α₀ α τ_p_0 τ_p v_c rfl (.base rfl rfl)
+        | var | loan | cycle | bot | field | ifThenElse =>
+            obtain ⟨w, hw, -⟩ := Read.cons_iff.mp hr
+            simp [Value.childAt] at hw
+      exact .deadLe ((hle.lftDead hdead).leDead hα)
+
+theorem Value.sharedHiddenConstraints_resBorrow {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    (res : Bool) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p : BC.Value) (τs : List BC.Value)
+    (β₀ : Lifetime) (β : Option Lifetime) (τ_f_0 τ_f : BC.Value) :
+    Value.sharedHiddenConstraints Γ m (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) = ∅ := by
+  cases m with
+  | sharedStrict | sharedExists | regular | fnptr => simp [Value.sharedHiddenConstraints]
+
+/-- Every constraint recorded below a reserved loan whose initial lifetime is dead is entailed. -/
+theorem Value.ShcRev.of_deadResLoan {Γ : LftCtx} {res vis : Bool} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value}
+    {v_c t : Value} (hdead : BC.LftDead Γ (some α₀)) :
+    Value.ShcRev Γ (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) t := by
+  refine ⟨fun {Γ'} hle m c hc => Or.inr ?_⟩
+  obtain ⟨ρ, -, -, P, T, n, cons, αs?, τs', vs, ηs, hr, -, hP⟩ :=
+    Value.sharedHiddenConstraints_witness _ m c hc
+  cases P with
+  | nil => cases hr.det (.base rfl rfl)
+  | cons e P =>
+      have hα : BC.LftLe Γ' (some c.shorter) (some α₀) := by
+        cases e with
+        | loan =>
+            exact hP.2 [] P res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl (.base rfl rfl)
+        | var | deref | cycle | bot | field | ifThenElse =>
+            obtain ⟨w, hw, -⟩ := Read.cons_iff.mp hr
+            simp [Value.childAt] at hw
+      exact .deadLe ((hle.lftDead hdead).leDead hα)
 
 end BorrowCheck.LLBCA
 

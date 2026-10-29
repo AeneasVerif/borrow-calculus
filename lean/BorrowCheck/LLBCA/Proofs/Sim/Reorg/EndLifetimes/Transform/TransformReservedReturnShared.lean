@@ -104,28 +104,9 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨∅, hn⟩
     shape := by simp only [Value.toBC, BC.Value.shape]
-    sharedView := fun hm hΓ hs => hs.cut_crb_view hD hw hd hm rfl hΓ
-    placeDeref := ?_ }
-  intro Ω π π_out Q δ out hδ hp
-  cases hp with
-  | ifThenElse hv => cases hv
-  | base hQ ho =>
-      cases ho
-      exact ⟨_, π, .base hQ rfl,
-        fun _ => ⟨⟨∅, hn⟩, fun hm hs => hs.cut_crb_view hD hw hd hm rfl (.refl Γ)⟩⟩
-  | cyclicResBorrow hv hQ hcap hl hi =>
-      cases hv
-      rcases hcap with hm | hi | hn | ⟨γ, he, hle⟩
-      · cases hm
-      · cases hi
-      · cases hn
-      · cases he
-        exact ((BC.LftDead.leDead hd hle).not_live hδ).elim
-  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv | enterVirtualMutLoan hv
-  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
-  | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
-  | enterGhost hv => cases hv
+    sharedView := fun hm hΓ _ hs => hs.cut_crb_view hD hw hd hm rfl hΓ
+    shcRev := Value.ShcRev.of_empty
+      (fun _ _ => Value.sharedHiddenConstraints_cyclicResBorrow _ _ _ _ _ _ _ _) }
 
 private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
@@ -245,25 +226,12 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hwNew⟩
     shape := ?_
-    sharedView := fun hm hΓ hs => hs.return_crl_view hD hw hwReturned hto hviews hm rfl hΓ
-    placeDeref := ?_ }
+    sharedView := fun hm hΓ _ hs => hs.return_crl_view hD hw hwReturned hto hviews hm rfl hΓ
+    shcRev := Value.ShcRev.of_empty
+      (fun _ _ => Value.sharedHiddenConstraints_cyclicResLoan _ _ _ _ _ _ _) }
   · cases vis with
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
     | true => simp only [↓reduceIte, Value.toBC, hto, BC.Value.shape]
-  · intro Ω π π_out Q δ out hδ hp
-    cases hp with
-    | ifThenElse hv => cases hv
-    | base hQ ho =>
-        cases ho
-        exact ⟨_, π, .base hQ rfl,
-          fun _ => ⟨⟨Α, hwNew⟩,
-            fun hm hs => hs.return_crl_view hD hw hwReturned hto hviews hm rfl (.refl Γ)⟩⟩
-    | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-    | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
-    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
-    | cyclicResBorrow hv | enterGhost hv => cases hv
-
 private def returnValueEnv (v : Value) : Env := ⟨[.binding (.named "value") v]⟩
 
 private theorem returnValueEnv_bindings {D Δ Γ v} {Α : BC.LftSet}
