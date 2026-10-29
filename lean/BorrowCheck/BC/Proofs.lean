@@ -84,6 +84,7 @@ public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.BC.Proofs.ExtScalarView
 public import BorrowCheck.BC.Proofs.ExistsFields
 public import BorrowCheck.BC.Proofs.ExtModeChange
+public import BorrowCheck.BC.Proofs.ExtLowerHead
 public import BorrowCheck.BC.Proofs.ExtFieldTypes
 public import BorrowCheck.BC.Proofs.ExtSharedVariance
 public import BorrowCheck.BC.Proofs.ExtCollapse
