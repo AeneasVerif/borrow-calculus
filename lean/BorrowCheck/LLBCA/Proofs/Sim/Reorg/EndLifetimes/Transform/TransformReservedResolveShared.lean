@@ -294,7 +294,7 @@ private theorem resolve_target_absent {π : Path} {v : Value} (hr : EnvRead Ω�
   intro P w d hread hd
   obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
     Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique
-      hl hb hdisj hwl (Multiset.coe_toList _).ge hwb hto hlinks (hr.append hread) hd
+      hl hb hdisj hwl hwb hto hlinks (hr.append hread) hd
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
           (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   have hi : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1

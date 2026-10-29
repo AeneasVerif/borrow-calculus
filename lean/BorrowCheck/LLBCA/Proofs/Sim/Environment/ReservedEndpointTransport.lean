@@ -38,6 +38,34 @@ theorem Value.ContentRel.compatTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   fun hp => CompatType.reservedPayload
     (BC.Compat.trans (h.weak_compat hD hw).2.symm (HasType.reservedCompat hD hw hp))
 
+/-- A value whose image is BC-below that of a weakly well-formed value transports the reserved
+    pairing payload: compatibility ignores lifetimes, and the image of the new value types it
+    (`HasType.refl`). -/
+theorem Value.CompatTransport.of_subtypeBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Γ' : BC.LftCtx} {Α : BC.LftSet} {v w : Value} (hD : D.WellFormed)
+    (hw : v.WeakWellFormed D Δ) (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC v.toBC) :
+    Value.CompatTransport D Δ Γ v w :=
+  fun hp => CompatType.reservedPayload
+    ((hsub.toCompatRec_target hD (hw.toBC hD) hw.toBC_closed).trans
+      (HasType.reservedCompat hD hw hp))
+
+/-- The current types of two well-formed cyclic mutable borrows are compatible when the image of
+    the second retained value is BC-below that of the first: compatibility ignores lifetimes. -/
+theorem Value.cyclicMutBorrow_compat_of_subtypeBack {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Γ'' : BC.LftCtx} {Α Α' Α'' : BC.LftSet} {allowDead allowDead' : Bool}
+    {ℓ ℓ' : LoanId} {Α_c Α'_c : BC.LftSet} {β β' : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v v' : Value}
+    (hD : D.WellFormed)
+    (hwb : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v).WellFormed D Δ Γ Α allowDead)
+    (hwb' : (Value.cyclicMutBorrow ℓ' Α'_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c v').WellFormed
+      D Δ Γ' Α' allowDead')
+    (hsub : BC.Subtype D Δ.toBC Γ'' Α'' v'.toBC v.toBC) : BC.Compat D τ_c τ'_c := by
+  have hw := hwb.2.2.2.1.weak hD
+  have hw' := hwb'.2.2.2.1.weak hD
+  exact (hwb.2.2.1.wf_compat hD hw.toBCWF).symm.trans
+    ((hsub.toCompatRec_target hD (hw.toBC hD) hw.toBC_closed).symm.trans
+      (hwb'.2.2.1.wf_compat hD hw'.toBCWF))
+
 /-- The retained value recorded by the reserved descriptor of a weakly well-formed value is
     weakly well formed. -/
 theorem Value.WeakWellFormed.reservedCurrent {D : BC.DeclCtx} {Δ : TyVarCtx} {w v : Value}

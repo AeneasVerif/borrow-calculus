@@ -3263,7 +3263,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           sorry
         have hreserved := Env.returnReserved_reservedPairs hloan hinner hwrite hlinks houterWrite
           (hcontents := hcontents)
-          hbackCut hbackRoot hgrowF hinv.wellFormed
+          hbackCut hbackRoot hinv.wellFormed
         have hcutShared : cut.SharedLoanUnique :=
           Env.returnReserved_cut_sharedLoanUnique hloan hwrite hinv.wellFormed
         have hreturnedShared : v_f.SharedLoanUnique :=
@@ -3322,9 +3322,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             mlToMb := Env.returnReserved_mlToMb hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             mbToMl := Env.returnReserved_mbToMl hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             cmlToCmb := Env.returnReserved_cmlToCmb hloan hinner hwrite hlinks houterWrite
-              hbackCut hbackRoot hgrowF hinv.wellFormed hlocal.bindingsWf
+              hbackCut hbackRoot hinv.wellFormed hlocal.bindingsWf
             cmbToCml := Env.returnReserved_cmbToCml hloan hinner hwrite hlinks houterWrite
-              hbackCut hbackRoot hgrowF hinv.wellFormed hlocal.bindingsWf
+              hbackCut hbackRoot hinv.wellFormed hlocal.bindingsWf
             rlToRb := hreserved.rlToRb
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb

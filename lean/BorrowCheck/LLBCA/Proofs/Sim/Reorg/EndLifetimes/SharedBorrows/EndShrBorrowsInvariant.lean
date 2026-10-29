@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrows
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.DeadLifetimes
 
@@ -480,6 +480,18 @@ theorem Forgettable.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀
     Forgettable D Δ Γ μ Α Y inside (v.endHardShrBorrows Ξ) :=
   ForgettableU.endHardShrBorrows h hΓ hstep
 
+/-- The shared borrows of a well-formed value ended by `Value.endHardShrBorrows Ξ` have their
+    current lifetimes dead, in any context weakening `Γ`. -/
+theorem Value.WellFormed.endHardShr_dead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {Ξ : BC.LftCtx} {v : Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α)) {Γ' : BC.LftCtx}
+    (hle : BC.Ctx.Le Γ.toLftCtx Γ') :
+    ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
+      {τ' : BC.Value}, Read v P (.shrBorrow ℓ α₀ τ₀ α τ') → ¬ BC.LftLive Ξ α₀ →
+        BC.LftDead Γ' α :=
+  fun hr hl => hle.lftDead (.leDead (hdead _ hl) (hwf.read_at hr hD).2.1)
+
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     {Γ : LftCtx} {Ξ : BC.LftCtx}
     (hD : D.WellFormed)
@@ -530,8 +542,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (hf.endHardShrBorrows ⟨Γ, rfl, BC.Ctx.Le.refl _⟩
               (hstepOf (by simp at hsize ⊢; omega) hc hval.2.2.2.2.1)).of_hiddenOf_eq
               (Value.endHardShrBorrows_hiddenOf _ _)
-          exact ⟨hd, HasType.ofSubtypeBack hcurrent.subtypeBack
-            (Value.endHardShrBorrows_hiddenOf _ _).ge ht, hf'⟩
+          exact ⟨hd, HasType.endHardShrBorrows hD (hc.weak hD)
+            (hc.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) ht, hf'⟩
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
           (.loan res ℓ α₀ α p vis β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
         cases res with
@@ -565,8 +577,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.activatedResLoan α p c β f (current.endHardShrBorrows Ξ) ηs).WellFormed
               D Δ Γ Α allowDead :=
           ⟨hwf.1, hwf.2.1, hcurrent.wellFormed,
-            HasType.ofSubtypeBack hcurrent.subtypeBack
-              (Value.endHardShrBorrows_hiddenOf _ _).ge hwf.2.2.2⟩
+            HasType.endHardShrBorrows hD (hwf.2.2.1.weak hD)
+              (hwf.2.2.1.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) hwf.2.2.2⟩
         exact ⟨htarget, .refl (by simp only [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.reservedShell (.activatedLoan α p c β f ηs) hD
             hwf.to_allowDead htarget.to_allowDead⟩
@@ -585,8 +597,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.activatedResBorrow α p β f (current.endHardShrBorrows Ξ)).WellFormed
               D Δ Γ Α allowDead :=
           ⟨hwf.1, hcurrent.wellFormed,
-            HasType.ofSubtypeBack hcurrent.subtypeBack
-              (Value.endHardShrBorrows_hiddenOf _ _).ge hwf.2.2⟩
+            HasType.endHardShrBorrows hD (hwf.2.1.weak hD)
+              (hwf.2.1.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) hwf.2.2⟩
         exact ⟨htarget, .refl (by simp only [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.reservedShell (.activatedBorrow α p β f) hD
             hwf.to_allowDead htarget.to_allowDead⟩
@@ -666,8 +678,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.2.2.2.1 hval.2.2.2.2.2.2 rfl
         have htype :=
-          HasType.ofSubtypeBack hcurrent.subtypeBack
-              (Value.endHardShrBorrows_hiddenOf _ _).ge hwf.2.2.1
+          HasType.endHardShrBorrows hD (hwf.2.2.2.1.weak hD)
+            (hwf.2.2.2.1.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) hwf.2.2.1
         have htargetWf :
             (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=
@@ -702,13 +714,11 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have htyped' :
             HasType D Δ (Γ.kill (some α₀)) Α
               (inner.endHardShrBorrows Ξ) τ_f :=
-          HasType.ofSubtypeBack_at
-              ((hinner.subtypeBack.mono
-                (by
-                  rw [LftCtx.kill_toLftCtx]
-                  exact BC.Ctx.Le.kill_self Γ.toLftCtx _)).of_empty_alpha)
-              (Value.endHardShrBorrows_hiddenOf _ _).ge
-              hwf.2.2.1
+          HasType.endHardShrBorrows hD (hwf.1.weak hD)
+            (hwf.1.endHardShr_dead hD hdead (by
+              rw [LftCtx.kill_toLftCtx]
+              exact BC.Ctx.Le.kill_self Γ.toLftCtx _))
+            hwf.2.2.1
         have hforget :
             Forgettable₀ D Δ (.ext Γ) ∅ true
               (inner.endHardShrBorrows Ξ) :=
@@ -846,7 +856,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (vs.map (Value.endHardShrBorrows Ξ)) ηs).WellFormed
               D Δ Γ Α allowDead := by
           obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
-            hnnlt, hηs, hctor⟩, _, hwfa⟩ := hwf
+            hnnlt, hηs, hctor⟩, hfw, hwfa⟩ := hwf
           simp only [Value.WellFormed]
           refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, hηs, ?_⟩,
             hfieldsWf, hwfa⟩
@@ -871,9 +881,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                     vs[k].endHardShrBorrows Ξ := by
                 simp only [List.getElem_map]
               rw [hset]
-              have hback := (hresults k hkSource).subtypeBack
-              exact HasType.ofSubtypeBack_at hback.of_empty_alpha
-                (Value.endHardShrBorrows_hiddenOf _ _).ge hsub_v
+              have hkw := Values.WellFormed.get hfw k hkSource
+              exact HasType.endHardShrBorrows hD (hkw.weak hD)
+                (hkw.endHardShr_dead hD hdead (BC.Ctx.Le.refl _)) hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

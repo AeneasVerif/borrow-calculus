@@ -630,13 +630,11 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     hdisj hwrite_b hwrite_l hdata_b hdata_l
-    (.of_retained (by simp only [Value.hiddenAdt]) (by
-      simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret))
-    (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (hlinks.returned_reservedRecords vis α'_l)
     (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)
     (Env.AnnotationsWf.of_wellFormed hbindings₁)
     (fun q hq => (hinv.wellFormed.bindingsWf q hq).weak hinv.wellFormed.declsWf)
+    (fun q hq => (hbindings₁ q hq).weak hinv.wellFormed.declsWf)
     hinv.wellFormed.declsWf
   have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
     -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after giving back a mutable borrow (its loan is replaced by the returned value):

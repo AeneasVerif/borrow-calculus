@@ -606,8 +606,6 @@ theorem Env.resolveReserved_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
-    (hgrowLoan : Value.HiddenGrows (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
-      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs))
     (hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π vis' k Α' α f ts}, EnvRead Ω₂ π (.cyclicMutLoan vis' k Α' α f ts) →
       ∃ π' β promise₀ promise stored₀ stored child,
@@ -617,7 +615,7 @@ theorem Env.resolveReserved_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   have hD := hwf.declsWf
   obtain ⟨π₀, vis₀, α₀, ts₀, hsource⟩ := Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
   obtain ⟨π₀b, β, promise₀, promise, stored₀, stored, child, hborrow, htype⟩ := hwf.cmlToCmb hsource
-  obtain ⟨π', β', promise'₀, promise', stored'₀, stored', child', htarget, hsub, hgrow⟩ :=
+  obtain ⟨π', β', promise'₀, promise', stored'₀, stored', child', htarget, hsub, -⟩ :=
     Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hborrow
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   refine ⟨π', β', promise'₀, promise', stored'₀, stored', child', htarget, ?_⟩
@@ -625,8 +623,7 @@ theorem Env.resolveReserved_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   have hwb₂ := Env.wellFormed_read_at hbindings₂ htarget
   have hcur : BC.Compat D stored stored' := by
     rcases hsub with hsub | hrel
-    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
-        (HasType.ofSubtypeBack_at hsub (hgrow hgrowLoan).le hwb₀.2.2.1)
+    · exact Value.cyclicMutBorrow_compat_of_subtypeBack hD hwb₀ hwb₂ hsub
     · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
   exact hcur.symm.trans htype
 
@@ -642,8 +639,6 @@ theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
-    (hgrowLoan : Value.HiddenGrows (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
-      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs))
     (hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π k Α' β promise₀ promise stored₀ stored child},
       EnvRead Ω₂ π (.cyclicMutBorrow k Α' β promise₀ promise stored₀ stored child) →
@@ -651,7 +646,7 @@ theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         BC.Compat D stored f := by
   intro π k Α' β promise₀ promise stored₀ stored child hr
   have hD := hwf.declsWf
-  obtain ⟨π₀, β₀, p₀₀, p₀, c₀₀, c₀, child₀, hsource, hsub, hgrow⟩ :=
+  obtain ⟨π₀, β₀, p₀₀, p₀, c₀₀, c₀, child₀, hsource, hsub, -⟩ :=
     Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   obtain ⟨π₀l, vis₀, α, f, ts, hloan, htype⟩ := hwf.cmbToCml hsource
@@ -661,8 +656,7 @@ theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   have hwb₂ := Env.wellFormed_read_at hbindings₂ hr
   have hcur : BC.Compat D c₀ stored := by
     rcases hsub with hsub | hrel
-    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
-        (HasType.ofSubtypeBack_at hsub (hgrow hgrowLoan).le hwb₀.2.2.1)
+    · exact Value.cyclicMutBorrow_compat_of_subtypeBack hD hwb₀ hwb₂ hsub
     · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
   exact hcur.symm.trans htype
 
@@ -701,15 +695,22 @@ private theorem Env.WellFormed.reserved_ne_consumed
   · rw [he] at howner
     exact hnb (hborrowUnique hb hr rfl howner)
 
-/-- The loan write of the resolution keeps the hidden lifetimes when the ghost holder retains
-    those of the cyclic reserved loan's current value. -/
-private theorem resolve_loan_hiddenGrows {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+/-- The bindings stay weakly well formed after the loan write of the resolution (the ghost
+    mutable loan has the future types of the cyclic reserved loan and the same image). -/
+private theorem Env.resolveReserved_mid_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω₁ : Env} {ηs : List Lifetime} {π_l : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
-    {ηs : List Lifetime} (hηs : current.hiddenOf ≤ (ηs : Multiset Lifetime)) :
-    Value.HiddenGrows (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
-      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs) :=
-  .of_retained (by simp only [Value.hiddenAdt]) (by
-    simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained, zero_add] using hηs)
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hwl : EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs) Ω₁)
+    (hbackL : BC.Subtype D Δ.toBC Γ ∅
+      (Value.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs).toBC
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
+    ∀ q ∈ Ω₁.bindings, q.2.WeakWellFormed D Δ := by
+  have hlw := EnvRead.weakWellFormed_of_bindings hΩw hl
+  refine EnvWrite.weakWellFormed_bindings hD hΩw hl hwl ?_ hbackL
+  simp only [Value.WeakWellFormed] at hlw ⊢
+  exact ⟨hlw.2.1, hlw.2.2⟩
 
 theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {ηs : List Lifetime} {π_l π_b π : Path} {vis : Bool} {ℓ : LoanId}
@@ -723,7 +724,6 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hwl : EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs) Ω₁)
-    (hηs : current.hiddenOf ≤ (ηs : Multiset Lifetime))
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
@@ -761,8 +761,8 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         (show Value.AnnotationsWf D Δ.toBC (.mutLoan vis ℓ β₀ β_l f_l ts_l) from
           (hΩa hl).cyclicResLoan_mutLoan)) hwl
   rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, mid, hmid, hw⟩
-  · obtain ⟨v₀, d₀, hsource, hd₀, hrel⟩ := hwl.reserved_ghostLeaf_origin hbackL (resolve_loan_hiddenGrows hηs) hl rfl
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd hΩa
+  · obtain ⟨v₀, d₀, hsource, hd₀, hrel⟩ := hwl.reserved_ghostLeaf_origin hbackL hl rfl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd hΩa hD hΩw
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel,
       Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hsource hd₀ hnl hnb⟩
   · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := out)
@@ -788,7 +788,8 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hs).reservedCurrent hd₀ hc) hrel,
         Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hs hd₀ hnl₀ hnb₀⟩
   · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
-    have hrel := hw.reserved_types_transport hbackB (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hlocal hn (hΩ₁a hmid)
+    have hrel := hw.reserved_types_transport hbackB hlocal hn (hΩ₁a hmid) hD
+      (EnvRead.weakWellFormed_of_bindings (Env.resolveReserved_mid_weak hl hwl hbackL hΩw hD) hmid)
     rw [hd] at hrel
     have hmidDesc : ∃ d₁, mid.reservedDescriptor = some d₁ ∧
         ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d := by
@@ -799,8 +800,8 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
           cases hrel with
           | some hrel => exact ⟨d₁, rfl, hrel⟩
     obtain ⟨d₁, hd₁, hrel₁⟩ := hmidDesc
-    obtain ⟨v₀, d₀, hsource, hd₀, hrel₀⟩ := hwl.reserved_ghostLeaf_origin hbackL (resolve_loan_hiddenGrows hηs) hl rfl
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd₁ hΩa
+    obtain ⟨v₀, d₀, hsource, hd₀, hrel₀⟩ := hwl.reserved_ghostLeaf_origin hbackL hl rfl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd₁ hΩa hD hΩw
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel₀.trans_types hrel₁,
       Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hsource hd₀ hnl hnb⟩
 
@@ -891,7 +892,6 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hwl : EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs) Ω₁)
-    (hηs : current.hiddenOf ≤ (ηs : Multiset Lifetime))
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
@@ -917,8 +917,8 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
         (show Value.AnnotationsWf D Δ.toBC (.mutLoan vis ℓ β₀ β_l f_l ts_l) from
           (hΩa hl).cyclicResLoan_mutLoan)) hwl
   rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, mid, hmid, hw⟩
-  · obtain ⟨v₀, d₀, hsource, hd₀, hrel⟩ := hwl.reserved_ghostLeaf_origin hbackL (resolve_loan_hiddenGrows hηs) hl rfl
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd hΩa
+  · obtain ⟨v₀, d₀, hsource, hd₀, hrel⟩ := hwl.reserved_ghostLeaf_origin hbackL hl rfl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd hΩa hD hΩw
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel, Or.inl rfl⟩
   · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := out)
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
@@ -932,7 +932,8 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
           (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hs).reservedCurrent hd₀ hc) hrel,
         Or.inr ⟨Q₀, R, rfl, by rw [hπ, hQ], hsource, hread⟩⟩
   · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
-    have hrel := hw.reserved_types_transport hbackB (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hlocal hn (hΩ₁a hmid)
+    have hrel := hw.reserved_types_transport hbackB hlocal hn (hΩ₁a hmid) hD
+      (EnvRead.weakWellFormed_of_bindings (Env.resolveReserved_mid_weak hl hwl hbackL hΩw hD) hmid)
     rw [hd] at hrel
     have hmidDesc : ∃ d₁, mid.reservedDescriptor = some d₁ ∧
         ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d := by
@@ -943,8 +944,8 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
           cases hrel with
           | some hrel => exact ⟨d₁, rfl, hrel⟩
     obtain ⟨d₁, hd₁, hrel₁⟩ := hmidDesc
-    obtain ⟨v₀, d₀, hsource, hd₀, hrel₀⟩ := hwl.reserved_ghostLeaf_origin hbackL (resolve_loan_hiddenGrows hηs) hl rfl
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd₁ hΩa
+    obtain ⟨v₀, d₀, hsource, hd₀, hrel₀⟩ := hwl.reserved_ghostLeaf_origin hbackL hl rfl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hmid hd₁ hΩa hD hΩw
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel₀.trans_types hrel₁, Or.inl rfl⟩
 
 theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -955,7 +956,6 @@ theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hwl : EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs) Ω₁)
-    (hηs : current.hiddenOf ≤ (ηs : Multiset Lifetime))
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
@@ -988,7 +988,7 @@ theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     exact ⟨π_b ++ (.deref :: Q'), v', d', hwb.read_written.append (.derefMutBorrow rfl rfl htarget),
       hd', ReservedDescriptor.RelR.of_steps_weak hD
         (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hr).reservedCurrent hd hc) hrel⟩
-  · obtain ⟨mid, d₁, hmid, hd₁, hrel₁⟩ := hwl.reserved_target_outside hbackL (resolve_loan_hiddenGrows hηs) hl hr hd hp hΩa
+  · obtain ⟨mid, d₁, hmid, hd₁, hrel₁⟩ := hwl.reserved_target_outside hbackL hl hr hd hp hΩa hD hΩw
     have hid : d.loan = d₁.loan := congrArg (fun key => key.2.1) hrel₁.1
     have hn₁ : d₁.loan ≠ ℓ := fun he => hne (hid.trans he)
     have hb₁ := (hwl.read_disjoint hdisj).mpr hb
@@ -1003,7 +1003,8 @@ theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       exact hn₁ rfl
     have hnp := EnvRead.leaf_not_prefix hb₁ hmid
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hv
-    obtain ⟨v', d', htarget, hd', hrel₂⟩ := hwb.reserved_target_outside hbackB (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hb₁ hmid hd₁ hnp hΩ₁a
+    obtain ⟨v', d', htarget, hd', hrel₂⟩ := hwb.reserved_target_outside hbackB hb₁ hmid hd₁ hnp hΩ₁a hD
+      (Env.resolveReserved_mid_weak hl hwl hbackL hΩw hD)
     exact ⟨π, v', d', htarget, hd', hrel₁.trans_types hrel₂⟩
 
 theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1015,7 +1016,6 @@ theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hwl : EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs) Ω₁)
-    (hηs : current.hiddenOf ≤ (ηs : Multiset Lifetime))
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
@@ -1024,17 +1024,17 @@ theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   apply hwf.reservedPairs.transport_except (consumed := ℓ) (hcontent := hcontents.2)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
-      Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hηs hwb hto hlinks hr hd
+      Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hwb hto hlinks hr hd
         (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
         (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
     exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
   · intro π v d hr hd hn
-    exact Env.resolveReserved_reserved_target hl hb hdisj hwl hηs hwb hto hlinks hr hd hn
+    exact Env.resolveReserved_reserved_target hl hb hdisj hwl hwb hto hlinks hr hd hn
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
         (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
-      Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hηs hwb hto hlinks hr hd
+      Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hwb hto hlinks hr hd
         (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
         (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
     have hid : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
