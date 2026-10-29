@@ -679,21 +679,38 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
     hcorr.sharedBorrowOrigin hborrow'
-  obtain ⟨π_ls, vis_s, β, v_l, hloans, hα₀β, -⟩ :=
+  obtain ⟨π_ls, vis_s, β, v_l, hloans, hα₀β, U, hαU, hU, hshared⟩ :=
     hwf.sbToSl hsource
   have hα₀Live : BC.LftLive Γ α₀ := hlive hsource hborrow'
   have husable : UsableSharedLifetime Γ β := ⟨α₀, hα₀Live, hα₀β⟩
-  obtain ⟨π_l', vis_t, γ, v_l', hloan', hβγ, -⟩ :=
+  obtain ⟨π_l', vis_t, γ, v_l', hloan', hβγ, hvcorr⟩ :=
     hcorr.sharedLoanTarget hloans husable
-  refine ⟨π_l', vis_t, γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
-  -- TODO(exadt-w1): the bounded view and its bounds along the dissolution of a cyclic pair. The
-  -- view: as for the VT view before the bounded switch, by cases on the loan correspondence
-  -- (`outer`: `Value.dissolveAt_result`'s `.satBelow_rev`/`.sharedView`; `inner`: the subtyping
-  -- steps, `SharedSubtypeVTB.UpToSat.subtypeSteps`), with `.sharedView` restated on
-  -- `SharedSubtypeVTB U` and the reverse transport of `Value.SatBelowBound`. The bounds:
-  -- `Value.BoundAt` relocated along the dissolution (the bounding shared loan is kept with a
-  -- larger lifetime, the logical read is transported).
-  sorry
+  have hrootLoan := hloans.append (.shrLoan rfl rfl (.base rfl rfl))
+  have hwfl := Env.wellFormed_read_at hwf.bindingsWf hrootLoan hwf.declsWf
+  have hshared' : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+    cases hvcorr with
+    | outer heq =>
+        subst heq
+        have hresult := Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfl
+          (Env.dissolve_occ_of_read hwf hloan hrootLoan)
+          (Multiset.nodup_of_le (hloan'.append (.shrLoan rfl rfl (.base rfl rfl))).hiddenAdtM_le
+            hnodup₂)
+          hvf (hval.read hrootLoan)
+        exact hshared.transport hαU hU.boundsVisible (fun hle hs => hresult.satBelow_rev hle hs)
+          (fun hle hs => Value.SatBelowBound.rev_of_satBelow
+            (fun ht => hresult.satBelow_rev hle ht) hs)
+          (fun hm hle _ hsat' hview => hresult.sharedView hm hle hsat' hview)
+    | inner _ _ hsteps' =>
+        exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩ hαU hU.boundsVisible
+  obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
+      Value.BoundAt Ω₂ (x :: U) v_l' := by
+    -- TODO(exadt-w1): the bounds of a shared loan's content along the dissolution of a cyclic
+    -- pair: `Value.BoundAt Ω U v_l` relocated to `Ω₂` (the bounding shared loan, of a lifetime
+    -- above `α₀` hence usable, is kept with a larger lifetime `x`, `sharedLoanTarget`, and the
+    -- logical read is transported along the dissolution).
+    sorry
+  exact ⟨π_l', vis_t, γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
+    lftLe_bounds_cons hαU hu₀ hx, hU', hshared'.addBound hu₀ hx⟩
 
 end BorrowCheck.LLBCA
 

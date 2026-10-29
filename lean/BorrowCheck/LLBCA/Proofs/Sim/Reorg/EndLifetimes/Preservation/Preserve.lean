@@ -4531,7 +4531,7 @@ theorem Value.LoanViewTransport.upToSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v' τ :=
   hv.transport hαU hvis h.2
     (fun hle hs => Value.SatBelowBound.rev_of_satBelow (fun ht => h.2 hle ht) hs)
-    (fun hm hle hsat hview => h.1 hm hle hsat hview)
+    (fun hm hle hsat _ hview => h.1 hm hle hsat hview)
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where

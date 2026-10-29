@@ -161,7 +161,7 @@ theorem SharedSubtypeVTB.UpToSat.transport {U : List (Option Lifetime)} {D : BC.
     (hrevU : ∀ {Γ' : LftCtx} {H : Finset Lifetime}, BC.Ctx.Le Γ Γ' →
       Value.SatBelowBound Γ' H U v' → Value.SatBelowBound Γ' H U v)
     (hview : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-      BC.Ctx.Le Γ Γ' → Value.SatBelowModeB Γ' U m v →
+      BC.Ctx.Le Γ Γ' → Value.SatBelowModeB Γ' U m v → Value.SatBelowModeB Γ' U m v' →
       SharedSubtypeVTB D Δ U Γ' m v τ → SharedSubtypeVTB D Δ U Γ' m v' τ)
     (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ) :
     SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v' τ := by
@@ -169,8 +169,10 @@ theorem SharedSubtypeVTB.UpToSat.transport {U : List (Option Lifetime)} {D : BC.
   have hs₀ := hrev hle hs
   have hsU₀ := hrevU hle hsU
   have hmodes := hsU₀.toSatBelowModes_vis (hvis.newHidden hnew)
+  have hmodes' := hsU.toSatBelowModes_vis (hvis.newHidden hnew)
+  have hαU' : ∀ u ∈ U, LftLe Γ' (some α₀) u := fun u hu => hle.lftLe (hαU u hu)
   exact hview (BC.ExtSubtypeMode.isShared_sharedExists _) hle
-    ⟨hmodes.atAny (fun u hu => hle.lftLe (hαU u hu)), fun _ _ => hmodes⟩
+    ⟨hmodes.atAny hαU', fun _ _ => hmodes⟩ ⟨hmodes'.atAny hαU', fun _ _ => hmodes'⟩
     (h hw Γ' hle hnew hs₀ hsU₀)
 
 end BorrowCheck.LLBCA

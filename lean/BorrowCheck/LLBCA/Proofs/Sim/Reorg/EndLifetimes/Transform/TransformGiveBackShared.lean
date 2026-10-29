@@ -57,6 +57,18 @@ theorem Value.SharedTransform.refl {Δ : TyVarCtx}
   shcRev := Value.ShcRev.refl v
 }
 
+/-- The bounded views up to saturation of a shared loan's content, in a mode below visible
+    bounds, are transported by a shared transform. -/
+theorem Value.SharedTransform.upToSat {Δ : TyVarCtx} {Γ : LftCtx}
+    {U : List (Option Lifetime)} {v v' : Value} {α₀ : Lifetime} {τ : BC.Value}
+    (h : Value.SharedTransform D Δ Γ v v') (hαU : ∀ u ∈ U, BC.LftLe Γ (some α₀) u)
+    (hvis : Value.BoundsVisible Γ U)
+    (hv : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ) :
+    SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v' τ :=
+  hv.transport hαU hvis (fun hle hs => h.shcRev.satBelow hle hs)
+    (fun hle hs => h.shcRev.satBelowBound hle hs)
+    (fun hm hle _ hsat' hview => h.sharedView hm hle hsat' hview)
+
 theorem Value.SharedTransform.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : Value.SharedTransform D Δ Γ v₀ v₁)
