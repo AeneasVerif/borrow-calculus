@@ -243,7 +243,7 @@ private theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
     `TypeDecl.WfForgettable` forbids contravariant forget-selected parameters
     precisely so that `Forgettable-Adt`'s clause premise can travel along the
     header transport. -/
-private theorem le_compose_of_ne_contra {p q r : Variance}
+theorem le_compose_of_ne_contra {p q r : Variance}
     (hq : q ≠ .contravariant) (h : r ≤ p) : r ≤ p.compose q := by
   cases q with
   | covariant => rwa [Variance.compose_covariant]
@@ -450,7 +450,7 @@ theorem Value.InFnVars.mutLoan_inv {α : Option LftVar} {τ : Value} {a : String
   | cons he => nomatch he
   | fnPtr he => nomatch he
 
-private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
+theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gc gf : Value}
     (h : WfDeclTy D p T_d (.resLoan α gp gc β gf)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
@@ -488,7 +488,7 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
             (by simp) hx.mutLoan_inv)⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
-private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
+theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gf : Value}
     (h : WfDeclTy D p T_d (.resBorrow α gp β gf)) :
     WfDeclTy D p T_d (.mutBorrow β gf gp) := by
