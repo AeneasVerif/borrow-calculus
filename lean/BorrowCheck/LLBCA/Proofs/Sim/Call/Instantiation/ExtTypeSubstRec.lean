@@ -14,6 +14,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.ExtTypeSubst
+public import BorrowCheck.BC.Proofs.ExtMonoMu
 
 @[expose] public section
 
@@ -957,6 +958,116 @@ theorem ExtSubtype.substTy_all {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFo
     rw [Value.WellFormed.ifThenElse_iff] at hw
     simp only [Value.subst]
     exact .ifThenElse rfl (ih₀ hw.2.1 hg hμ θ hθc hθF hT) (ih₁ hw.2.2 hg hμ θ hθc hθF hT)
+
+/-! ### Forgettable type arguments of a caller -/
+
+/-- **A type forgettable in the caller stays forgettable in the reached extended contexts**:
+    `θ a` is forgettable in the plain caller context `Γ_c` whose orderings hold in `Γ`, and
+    every lifetime of `θ a` is live in `Γ_c` or dead in `Γ`, and not forbidden in `Γ`. The
+    caller-dead lifetimes are sent to fresh dead lifetimes of the reached context, the
+    derivation is instantiated (`ExtSubtype.inst_all`), and the innermost forgotten borrow is
+    moved from `∅` (`ExtForgettable.none_mu`). -/
+theorem TyForgetOk.of_caller {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
+    {Γ_c : LftCtx} {Γ : ExtLftCtx} {θ : String → Value}
+    (hord : ∀ c ∈ Γ_c.constraints, LftLe Γ.ctx (some c.shorter) (some c.longer))
+    (hlive : ∀ x ∈ Γ_c.live, x ∉ Γ.forbidden)
+    (hθ : ∀ a, TyVarForget Δ_d a →
+      Forgettable D Δ Γ_c ∅ false (θ a) ∧ (θ a).WellFormed D Δ ∧
+        ∀ x ∈ (θ a).allLifetimes, (x ∈ Γ_c.live ∨ x ∉ Γ.ctx.live) ∧ x ∉ Γ.forbidden) :
+    TyForgetOk D Δ Δ_d θ Γ := by
+  intro Γ₂ hB a ha μ Α inside hμ
+  obtain ⟨hle, hF, hg₂⟩ := hB
+  obtain ⟨hf, hw, hY⟩ := hθ a ha
+  set S := Γ₂.ctx.lifetimes ∪ Γ₂.forbidden with hS
+  set T := S \ Γ_c.live with hT
+  have hxs : Fresh T.toList.length T.toList Γ_c.live := by
+    refine ⟨rfl, Finset.nodup_toList T, ?_⟩
+    apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+    rw [List.mem_toFinset, Finset.mem_toList] at hx₁
+    exact (Finset.mem_sdiff.mp hx₁).2 hx₂
+  obtain ⟨ys, hylen, hynd, hys⟩ := Lifetime.exists_fresh_list (S ∪ Γ_c.live ∪ T) T.toList.length
+  have hys' : Fresh T.toList.length ys Γ_c.live := by
+    refine ⟨hylen, hynd, ?_⟩
+    apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+    exact hys x (List.mem_toFinset.mp hx₁) (by simp [hx₂])
+  obtain ⟨ρ, hρ, hρfix, -⟩ := hxs.exists_perm_supp hys'
+  let f : Lifetime → Lifetime := fun x => if x ∈ T then ρ x else x
+  have hfT : ∀ x ∈ T, f x ∈ ys := fun x hx => by
+    simp only [f, hx, if_true]
+    rw [← hρ]
+    exact List.mem_map_of_mem (Finset.mem_toList.mpr hx)
+  have hfnT : ∀ x, x ∉ T → f x = x := fun x hx => by simp only [f, hx, if_false]
+  have hysS : ∀ y ∈ ys, y ∉ S := fun y hy h => hys y hy (by simp [h])
+  have hP3 : ∀ x, f x ∈ S → x ∈ Γ_c.live := fun x hx => by
+    by_cases hxT : x ∈ T
+    · exact absurd hx (hysS _ (hfT x hxT))
+    · rw [hfnT x hxT] at hx
+      by_contra hn
+      exact hxT (Finset.mem_sdiff.mpr ⟨hx, hn⟩)
+  have hlive₂ : ∀ x, x ∈ Γ₂.ctx.live → x ∈ S := fun x hx =>
+    Finset.mem_union_left _ (by simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx))
+  have hliveT : ∀ x ∈ Γ_c.live, x ∉ T := fun x hx h => (Finset.mem_sdiff.mp h).2 hx
+  have hm : LftMorph (Option.map f) Γ_c Γ₂.ctx := by
+    refine ⟨fun k hk => ?_, fun x hx => ?_, rfl, ?_⟩
+    · have hl := Γ_c.liveValid k hk
+      simp only [Option.map_some, hfnT _ (hliveT _ hl.1), hfnT _ (hliveT _ hl.2)]
+      exact hle.lftLe (hord k hk)
+    · simp only [Option.map_some]
+      refine .mem fun h => hx ?_
+      exact hP3 x (hlive₂ _ h)
+    · refine ⟨T ∪ ys.toFinset, fun x hx => ?_⟩
+      simp only [Finset.mem_union, List.mem_toFinset, not_or] at hx
+      refine ⟨by simp only [Option.map_some, hfnT x hx.1], fun o ho => ?_⟩
+      rcases o with _ | y
+      · cases ho
+      · simp only [Option.map_some, Option.some.injEq] at ho
+        by_cases hyT : y ∈ T
+        · exact absurd (ho ▸ hfT y hyT) hx.2
+        · rw [hfnT y hyT] at ho
+          rw [ho]
+  have hnF : ∀ x, f x ∉ Γ₂.forbidden := fun x hx => by
+    have hxl := hP3 x (Finset.mem_union_right _ hx)
+    rw [hfnT x (hliveT x hxl)] at hx
+    exact hlive x hxl (hF hx)
+  have hI : ExtLftCtx.InstOk f (.ext Γ_c) Γ₂ :=
+    { morph := hm
+      exists_map := fun x hx => absurd hx (Finset.notMem_empty x)
+      consumed_refl := fun x hx => absurd (Finset.mem_union_right _ hx) (hnF x)
+      exists_refl := fun x hx => absurd (Finset.mem_union_left _ hx) (hnF x)
+      inj := fun x hx => absurd hx (Finset.notMem_empty x)
+      live := hg₂.1
+      onlyBelow := fun x hx => absurd hx (Finset.notMem_empty x)
+      disj := hg₂.2.1
+      src_live := Finset.empty_subset _ }
+  have hfix : (θ a).substLifetimes f = θ a := by
+    apply Value.substLifetimes_eq_self
+    intro x hx
+    apply hfnT x
+    intro hxT
+    obtain ⟨hxS, hxc⟩ := Finset.mem_sdiff.mp hxT
+    rcases (hY x hx).1 with h | h
+    · exact hxc h
+    · rcases Finset.mem_union.mp hxS with hxS | hxS
+      · cases hle.2 x h with
+        | mem hn => exact hn (LftCtx.mem_live_of_mem_lifetimes hxS)
+      · exact (hY x hx).2 (hF hxS)
+  have hext := (ExtSubtype.inst_all hD).2 hf.toExt hw (fun _ h => by cases h) f Γ₂ Α hI
+    (.empty_image _ _)
+  rw [hfix] at hext
+  simp only [Option.map_none] at hext
+  have hin : ExtForgettable D Δ Γ₂ none Α inside (θ a) := by
+    cases inside with
+    | false => exact hext
+    | true => exact hext.inside_true
+  refine ExtForgettable.none_mu hD hw (fun x hx hc =>
+    Finset.notMem_empty x (hg₂.2.1 ▸ Finset.mem_inter.mpr ⟨hx, hc⟩)) ?_ hin
+  intro x hx hle'
+  have he := (hg₂.2.2 x hx).le_eq (hg₂.1 hx) hle' rfl
+  exact hμ x he (Finset.mem_union_left _ hx)
 
 end BorrowCheck.BC
 
