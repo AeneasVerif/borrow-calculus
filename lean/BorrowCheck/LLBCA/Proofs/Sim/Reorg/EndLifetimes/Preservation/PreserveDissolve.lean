@@ -910,16 +910,37 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       (by simp only [Value.hiddenAdtM, houtM, zero_add, add_zero, le_refl])
   have hleafBorrow : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
       (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b) (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) := by
-    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-CyclicReservedBorrow's borrow write, in
-       a context `Γ'` with `LeafCtx`: a positional typing of the cyclic reserved borrow
-       `CRB(ℓ, Α_c, β₀, β_b, τ_(f,0), τ_f, τ_p, τ⃗)` (HasType-Exact / -Tail / -Bot) gives one of
-       `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, v)` at the funding raised by `hidden(v)` (HasType-Exact
-       owning nothing, the image step `toBC(MB) ≤ toBC(CRB)`, `v` typed at its own hidden
-       lifetimes), and the reserved borrow's forgettability gives Forgettable-MutableBorrow's
-       chain from `toBC(v) = latest(τ_p, τ⃗)` (as the `ext` transport below does).
-       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
-       complete. -/
-    sorry
+    /- The written value has the cyclic reserved borrow's image, so the positional typings
+       follow from `Value.EndWriteLeaf.of_step` (HasType-Exact funded by `hidden(out)`). -/
+    obtain ⟨_, hwfB⟩ := hinv.wellFormed.wellFormed_read hborrow
+    have h0 : (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).hiddenOf = 0 := by
+      simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+    refine Value.EndWriteLeaf.of_step hD (hwfB.weak hD) (by rw [h0]; exact Multiset.zero_le _)
+      (by
+        rw [h0]
+        simp only [Value.own, Multiset.coe_nil, tsub_zero, zero_add]
+        exact le_rfl)
+      trivial (by rw [h0]; simp) (BCOriginStep.refl (by simp only [Value.toBC, hto]))
+      (Value.newBC_of_subset (by
+        simp only [Value.toBC, hto]
+        exact subset_rfl)) ?_
+    intro Γ' μ Α Y U inside _ hf
+    cases hf with
+    | cyclicResBorrow hv hcf =>
+        cases hv
+        /- TODO(exadt-w3): Forgettable-MutableBorrow of `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, out)` in the
+           leaf context `Γ'` (consuming hidden lifetimes of `kill(Γ, Α)`), at the budget raised by
+           `hidden(out)`, from `hcf`, the `chain_forget` of the image
+           `mutBorrow β_b τ_f latest(τ_p, τ⃗)`: invert the chain at the mutable-borrow head and
+           transport the content's forgettability back to `out` (`ChainTransportA.mutBorrow`,
+           TransportChainForgetA.lean). Deferred until w4's `ChainTransportA` covers every value
+           form and leaf contexts. -/
+        exact (fun _ => sorry) hcf
+    | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
+    | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
+    | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
+    | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+    | cyclicResLoan hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
   refine EnvWrite.endWrite_preserves_transport_var hD hlocal₁.bindingsWf
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
