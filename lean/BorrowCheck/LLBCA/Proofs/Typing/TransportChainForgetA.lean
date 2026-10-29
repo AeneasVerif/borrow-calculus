@@ -26,42 +26,30 @@ Proof-only. -/
 namespace BorrowCheck.LLBCA
 
 /-- The side conditions of N3 read at every node of `v`: the current lifetime of every mutable
-    borrow and of every reserved loan (`res = true`) is not hidden and below every lifetime of the
-    chain budget `Z` (the content of such a node at `inside = true` is decomposed by
-    `chainForget.spine_content`, which needs the budget above the borrow lifetime), and the
-    lifetime of every visible shared loan is not hidden (it enters the index). Trivial at
-    `Z = ∅` for the lifetime comparisons. Proof-only. -/
-def TransportSide (Γ : LftCtx) (Z : Multiset Lifetime) (v : Value) : Prop :=
+    borrow and of every reserved loan (`res = true`) is not hidden (the budget is then not below
+    it), and the lifetime of every visible shared loan is not hidden (it enters the index).
+    Proof-only. -/
+def TransportSide (Γ : LftCtx) (v : Value) : Prop :=
   ∀ P w, Read v P w →
     (∀ ℓ α₀ α τ_p_0 τ_p v_c, w = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
-      (∀ a, α = some a → a ∉ Γ.hidden) ∧ ∀ x ∈ Z, BC.LftLe (Γ : BC.LftCtx) α (some x)) ∧
+      ∀ a, α = some a → a ∉ Γ.hidden) ∧
     (∀ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs, w = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      (∀ a, α = some a → a ∉ Γ.hidden) ∧ ∀ x ∈ Z, BC.LftLe (Γ : BC.LftCtx) α (some x)) ∧
+      ∀ a, α = some a → a ∉ Γ.hidden) ∧
     (∀ ℓ α v_c, w = .shrLoan true ℓ α v_c → ∀ a, α = some a → a ∉ Γ.hidden)
 
 namespace TransportSide
 
-variable {Γ : LftCtx} {Z : Multiset Lifetime} {v : Value}
+variable {Γ : LftCtx} {v : Value}
 
-theorem read {P : PathElems} {c : Value} (h : TransportSide Γ Z v) (hr : Read v P c) :
-    TransportSide Γ Z c :=
+theorem read {P : PathElems} {c : Value} (h : TransportSide Γ v) (hr : Read v P c) :
+    TransportSide Γ c :=
   fun _ w hr' => h _ w (hr.append hr')
 
-theorem mono {Z' : Multiset Lifetime} (h : TransportSide Γ Z v) (hZ : Z' ≤ Z) :
-    TransportSide Γ Z' v := by
-  intro P w hr
-  obtain ⟨h₁, h₂, h₃⟩ := h P w hr
-  refine ⟨fun ℓ α₀ α τ_p_0 τ_p v_c hw => ?_, fun ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hw => ?_, h₃⟩
-  · obtain ⟨hα, hab⟩ := h₁ ℓ α₀ α τ_p_0 τ_p v_c hw
-    exact ⟨hα, fun x hx => hab x (Multiset.mem_of_le hZ hx)⟩
-  · obtain ⟨hα, hab⟩ := h₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hw
-    exact ⟨hα, fun x hx => hab x (Multiset.mem_of_le hZ hx)⟩
-
-theorem here (h : TransportSide Γ Z v) :
+theorem here (h : TransportSide Γ v) :
     (∀ ℓ α₀ α τ_p_0 τ_p v_c, v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
-      (∀ a, α = some a → a ∉ Γ.hidden) ∧ ∀ x ∈ Z, BC.LftLe (Γ : BC.LftCtx) α (some x)) ∧
+      ∀ a, α = some a → a ∉ Γ.hidden) ∧
     (∀ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs, v = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      (∀ a, α = some a → a ∉ Γ.hidden) ∧ ∀ x ∈ Z, BC.LftLe (Γ : BC.LftCtx) α (some x)) ∧
+      ∀ a, α = some a → a ∉ Γ.hidden) ∧
     (∀ ℓ α v_c, v = .shrLoan true ℓ α v_c → ∀ a, α = some a → a ∉ Γ.hidden) :=
   h [] v (.base rfl rfl)
 
@@ -80,7 +68,7 @@ def ChainTransportW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) :
     (inside allowDead : Bool),
     v.WellFormed D Δ Γ Αw allowDead → AlphaRetargetHidden Γ S Αw Α →
     (∀ a ∈ F + Z, a ∈ S) → (∀ a ∈ v.hiddenOf, a ∈ S) →
-    HiddenBudget Γ μ Α Z → TransportSide Γ Z v →
+    HiddenBudget Γ μ Α Z → TransportSide Γ v →
     v.hiddenOf - (v.own : Multiset Lifetime) ≤ F → v.HiddenDistinct →
       chainForget D Δ (.ext Γ) μ Α Z inside v.toBC →
         Forgettable D Δ (.ext Γ) μ Α (F + Z) inside v
@@ -103,7 +91,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- A one-budget transport is a transport with the funding kept apart, the budget growing from
     `Z` to `F ⊎ Z`. -/
 theorem of_chainTransport {v : Value} (h : ChainTransport D Δ Γ v) : ChainTransportW D Δ Γ v :=
-  fun μ Α _ _ F Z inside _ _ _ _ _ hb _ _ _ hc =>
+  fun μ Α _ _ _ Z inside _ _ _ _ _ hb _ _ _ hc =>
     (h μ Α Z inside hb hc).mono_budget (Multiset.le_add_left _ _)
 
 /-- The cover of a wrapper's hidden lifetimes covers its child's. -/
@@ -177,7 +165,7 @@ theorem tuple (hD : D.WellFormed) {vs : List Value}
       .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
     refine ih i hi μ Α Αw S vs[i].hiddenOf Zs[i] inside allowDead
       (Values.WellFormed.get hwf i hi) hret (fun a ha => ?_) (child_cover hHi hH)
-      (hb.mono hZi) ((hside.read hr).mono hZi) (Multiset.sub_le_self _ _) (hdist.read hr) hci
+      (hb.mono hZi) (hside.read hr) (Multiset.sub_le_self _ _) (hdist.read hr) hci
     rcases Multiset.mem_add.mp ha with ha | ha
     · exact hH a (Multiset.mem_of_le hHi ha)
     · exact hS a (Multiset.mem_add.mpr (Or.inr (Multiset.mem_of_le hZi ha)))
@@ -291,21 +279,14 @@ theorem mutBorrow (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Op
   have hw : (BC.Value.mutBorrow α τ_p v_c.toBC).WellFormed D Δ.toBC := by
     simpa only [Value.toBC] using Value.WellFormed.toBC_wf hD hwf
   have hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀) := hwf.1
-  obtain ⟨hα, habove⟩ := hside.here.1 ℓ α₀ α τ_p_0 τ_p v_c rfl
+  have hα := hside.here.1 ℓ α₀ α τ_p_0 τ_p v_c rfl
   simp only [Value.toBC] at h
   have hkill := chainForget.mutBorrow_kill hD h hw (budget_hidden_kill hb.1 hα)
   have hnb : ∀ x ∈ Z, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α :=
     fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hα
   have hc : chainForget D Δ (.ext Γ) α (BC.LftSet.filterLe (Γ : BC.LftCtx) (some α₀) Α) Z true
-      v_c.toBC := by
-    cases inside with
-    | true => exact chainForget.mutBorrow_content hD _ h hw habove hnb
-    | false =>
-      refine chainForget.change_alpha_core (S := Z.toFinset)
-        (chainForget.spine_content_out hD (.mutBorrow rfl) h hw hnb)
-        (.of_kept fun γ hγ => Or.inr (BC.LftSet.filterLe_le Α hle hγ))
-        (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
-        (fun _ ha => Multiset.mem_toFinset.mpr ha)
+      v_c.toBC :=
+    chainForget.mutBorrow_content hD _ (fun _ hγ => BC.LftSet.filterLe_le Α hle hγ) h hw hnb
   have hlec : v_c.hiddenOf ≤ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).hiddenOf := by
     simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
   have hr : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) [.deref] v_c :=
@@ -329,22 +310,15 @@ theorem resLoan (hD : D.WellFormed) {ℓ : LoanId} {α₀ β₀ : Lifetime} {α 
     obtain ⟨-, -, -, -, hτf, -, hβ⟩ := BC.Value.WellFormed.resLoan_iff.mp hw
     exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hτf, hβ⟩
   have hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀) := hwf.1
-  obtain ⟨hα, habove⟩ := hside.here.2.1 ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl
+  have hα := hside.here.2.1 ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl
   simp only [Value.toBC] at h
   obtain ⟨hlive, hΑY, hnbμ⟩ := hb.side
   have hkill := chainForget.resLoan_kill hD h hw (budget_hidden_kill hb.1 hα)
   have hnb : ∀ x ∈ Z, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α :=
     fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hα
   have hc : chainForget D Δ (.ext Γ) α (BC.LftSet.filterLe (Γ : BC.LftCtx) (some α₀) Α) Z true
-      v_c.toBC := by
-    cases inside with
-    | true => exact chainForget.resLoan_content hD _ h hw habove hnb
-    | false =>
-      refine chainForget.change_alpha_core (S := Z.toFinset)
-        (chainForget.spine_content_out hD (.resLoanCore rfl) h hw hnb)
-        (.of_kept fun γ hγ => Or.inr (BC.LftSet.filterLe_le Α hle hγ))
-        (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
-        (fun _ ha => Multiset.mem_toFinset.mpr ha)
+      v_c.toBC :=
+    chainForget.resLoan_content hD _ (fun _ hγ => BC.LftSet.filterLe_le Α hle hγ) h hw hnb
   have hlec : v_c.hiddenOf ≤ (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).hiddenOf := by
     simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
   have hr : Read (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) [.loan] v_c :=

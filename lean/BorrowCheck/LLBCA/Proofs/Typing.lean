@@ -25,7 +25,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportChainForget
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportChainForgetA
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportHasTypeForget
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrow
-public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrowOut
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrowIn
 
 @[expose] public section
 
