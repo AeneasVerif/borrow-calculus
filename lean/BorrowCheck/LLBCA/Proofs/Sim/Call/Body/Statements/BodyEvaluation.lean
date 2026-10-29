@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyBlockComposition
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyLoopComposition
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySwitchComposition
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyMatchComposition
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcome
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.ExpandSubtyping

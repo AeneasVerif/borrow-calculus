@@ -79,35 +79,6 @@ theorem finish_constructor_caller_image
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc,
     (congrArg Env.toBC hout).trans (preparation_caller_image h)⟩
 
-
-/-- The actual selected Match refinement has the original caller BC image.
-Shared access may alter caller representation during preparation; its final
-current-view write is nevertheless at the original current-frame variable. -/
-theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
-    {τs τs₀ : List BC.Value}
-    {vs : List Value} {ηs : List Lifetime} {π_v : Path} {γs : List (Option Lifetime)}
-    (hD : D.WellFormed)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
-    (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
-    (hwr : BC.EnvWrite Ω.toBC π
-      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
-      Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
-  rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
-  · obtain ⟨Ω_l, hr, hi, he, π_w, w, hfind, hwrite⟩ := hphysical.refines hT hinv
-    have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind) hwrite
-    exact ⟨Ω_l, hr, hi, he, congrArg Env.toBC hout⟩
-  · -- TODO(exadt-w3): shared case, as in `refinePlace_sim`: the wrapper views of the
-    -- selected shared borrow are moded (`shared-exists(α₀)`, extended link `hlocal.2.1`),
-    -- `shared_access_preparation` must be applied in that mode (certificate migration
-    -- pending), then `finish_constructor_caller_image` as before the migration (git HEAD).
-    sorry
-
 end BorrowCheck.LLBCA.Call
 
 end
