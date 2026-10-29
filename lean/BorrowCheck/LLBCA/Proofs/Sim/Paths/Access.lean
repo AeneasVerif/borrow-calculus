@@ -726,7 +726,7 @@ theorem Env.SimInvariant.image_allValid_toBC_held {Δ : TyVarCtx} {Γ : LftCtx}
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      have hfree : v.toBC.lifetimes ∩ Γ.hidden = ∅ := hi.hiddenWf.2.2 x v hmem
+      have hfree : v.toBC.lifetimes ∩ Γ.hidden = ∅ := hi.hiddenWf.2.2.1 x v hmem
       refine (allValidLifetimes_substSymbols ν Γ.toBC v.toBC).mpr
         (BC.Value.AllValidLifetimes.of_both v.toBC (fun α h₁ h₂ => ?_) (toBC_allLive hw hl rfl)
           (BC.Value.allValid_own hw.toBC_closed))

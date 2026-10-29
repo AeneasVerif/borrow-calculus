@@ -13,6 +13,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ShcClosed
+public import BorrowCheck.LLBCA.Proofs.HiddenRB
 public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
