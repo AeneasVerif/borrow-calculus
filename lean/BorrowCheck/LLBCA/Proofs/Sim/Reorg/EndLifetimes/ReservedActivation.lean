@@ -894,7 +894,8 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂)
-    (hretM : returned.hiddenAdtM = current.hiddenAdtM) :
+    (hretM : returned.hiddenAdtM = current.hiddenAdtM)
+    (hretained : returned.retained = current.retained) :
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ := by
   have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
   have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
@@ -961,6 +962,22 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         case inr.inl =>
           exact (hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfr.1)).elim
         case inr.inr => exact .of_kept hk
+      have hcurH : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+        Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl
+      have hHH : ∀ a ∈ returned.hiddenOf, a ∈ (Γ.killSet Alpha).hidden := by
+        intro a ha
+        apply hcurH
+        rw [Multiset.mem_toFinset]
+        simp only [Value.hiddenOf, Multiset.mem_add, Finset.mem_val] at ha ⊢
+        rcases ha with h | h
+        case inl =>
+          left
+          rw [← Value.mem_hiddenAdtM, ← hretM, Value.mem_hiddenAdtM]
+          exact h
+        case inr =>
+          right
+          rw [← hretained]
+          exact h
       /- TODO(exadt-w4): the remaining side conditions of N3 at the mutable borrow
          (`Forgettable.mutBorrow_of_resBorrow`): the budget `Y` and the index `Α'` are those of
          an arbitrary Forgettable of the reserved borrow (`EnvWrite.activation_local`'s
@@ -968,14 +985,10 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
          `HiddenBudget(kill(Γ, Α), μ^?, Α', Y)` (`Y` hidden, `Α'` and `μ^?` not hidden) and
          `TransportSide` of the new mutable borrow (`β_b` and the lifetimes of the borrows /
          reserved loans / visible shared loans of `returned` not hidden) need the callback
-         restricted to the positions where `endWrite_preserves_transport_side` applies it;
-         `hidden(returned) ⊆ hidden(kill(Γ, Α))` needs
-         `retained(returned) ⊆ hidden(current)` (proved at the Schedule call site, not passed
-         here). -/
-      have hsides : (∀ a ∈ returned.hiddenOf, a ∈ (Γ.killSet Alpha).hidden) ∧
-          HiddenBudget (Γ.killSet Alpha) μ Α' Y ∧
+         restricted to the positions where `endWrite_preserves_transport_side` applies it. -/
+      have hsides : HiddenBudget (Γ.killSet Alpha) μ Α' Y ∧
           TransportSide (Γ.killSet Alpha) (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned) := sorry
-      obtain ⟨hHH, hbud, hside⟩ := hsides
+      obtain ⟨hbud, hside⟩ := hsides
       exact (hf.resBorrow_activate hinv.wellFormed.declsWf hwm hto hretHid.1 le_rfl hret'
         (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_of_le hsum ha))
         (fun a ha => Multiset.mem_toFinset.mpr

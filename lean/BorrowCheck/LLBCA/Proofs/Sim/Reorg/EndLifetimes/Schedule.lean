@@ -2853,7 +2853,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
             Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
           have hlocal := hinv.resBorrow_activation_local hhid hloan hborrow hdead hdisj hw hto hl
-            hwLoan hwBorrow hseq.hiddenAdtM_eq
+            hwLoan hwBorrow hseq.hiddenAdtM_eq hretained
           refine ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
             ?_, hnosb₂, hstrict, htarget⟩
           have hlLoan := hinv.allValid.read hloan
