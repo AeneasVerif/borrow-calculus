@@ -761,8 +761,10 @@ private theorem Value.own_expandFn (s : SymbolId) (c : Bool) :
   | .ifThenElse _ _ _ _ _ => Or.inr rfl
   | .adt _ _ true _ _ _ _ => Or.inl (by simp only [Value.expandFn, Value.own, if_true])
   | .adt _ _ false _ _ _ _ => Or.inl (by simp only [Value.expandFn, Value.own])
+  | .cyclicMutBorrow .. =>
+      Or.inl (by simp only [Value.expandFn, Value.own, Value.hiddenOf_expandFn])
   | .bot none _ | .bot (some _) _ | .var .. | .tuple .. | .mutBorrow .. | .cyclicMutLoan ..
-  | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
+  | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .activatedResBorrow .. | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan ..
   | .ghost .. | .cyclicResLoan .. | .box .. | .lit .. | .mutLoan .. | .shrBorrow ..
   | .deadMutBorrow .. | .deadShrBorrow .. | .resBorrow .. | .fnPtr .. =>

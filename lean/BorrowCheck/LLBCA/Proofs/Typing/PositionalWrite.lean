@@ -73,21 +73,44 @@ theorem Write.inv_cons {source new out : Value} {e : PathElem} {Pi : PathElems}
       cases hP
       exact ⟨_, _, hi, hout, hw⟩
 
-/-- A write below the root keeps the list held by the root. -/
-theorem Write.own_eq_of_ne_nil {source new out : Value} {P : PathElems}
-    (h : Write source P new out) (hP : P ≠ []) : out.own = source.own := by
+/-- The hidden lifetimes of a cyclic mutable borrow are those of its retained value, and it
+    holds them all (`own(CMB) = hidden(v_c)`). -/
+theorem Value.cyclicMutBorrow_hiddenOf_sub_own {ℓ : LoanId} {Α_c : BC.LftSet}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value} :
+    (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).hiddenOf -
+      ((Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).own : Multiset Lifetime) = 0 := by
+  simp only [Value.own, Multiset.coe_toList, Value.hiddenOf, Value.hiddenAdt, Value.retained]
+  exact (Multiset.sub_le_iff_le_add.mpr (by simp)).antisymm (Multiset.zero_le _)
+
+/-- **The funding of the root along a write below it**: when the hidden lifetimes grow by `S`,
+    the part not held by the root grows by at most `S` (the list held by the root is unchanged,
+    except at a cyclic mutable borrow, which holds all of its hidden lifetimes). -/
+theorem Write.hiddenSubOwn_le {source new out : Value} {P : PathElems} {S : Multiset Lifetime}
+    (h : Write source P new out) (hP : P ≠ []) (hg : out.hiddenOf = source.hiddenOf + S) :
+    out.hiddenOf - (out.own : Multiset Lifetime) ≤
+      source.hiddenOf - (source.own : Multiset Lifetime) + S := by
+  have hsame : out.own = source.own →
+      out.hiddenOf - (out.own : Multiset Lifetime) ≤
+        source.hiddenOf - (source.own : Multiset Lifetime) + S := by
+    intro he
+    rw [hg, he, add_comm source.hiddenOf S, add_comm _ S]
+    exact add_tsub_le_assoc
   cases h with
   | base hP' _ => exact absurd hP' hP
+  | cyclicMutBorrow hv _ hout _ =>
+      subst source out
+      rw [Value.cyclicMutBorrow_hiddenOf_sub_own]
+      exact Multiset.zero_le _
   | var hv _ hout _ | derefBox hv _ hout _ | derefMutBorrow hv _ hout _
-  | cyclicMutBorrow hv _ hout _ | virtualMutLoan hv _ hout _ | fakeMutLoan hv _ hout _
+  | virtualMutLoan hv _ hout _ | fakeMutLoan hv _ hout _
   | bot hv _ hout _ | shrLoan hv _ hout _ | activatedResBorrow hv _ hout _
   | resLoan hv _ hout _ | activatedResLoan hv _ hout _ | ghost hv _ hout _
   | cyclicResLoan hv _ hout _ | ifThenElse hv _ hout _ | fieldTuple hv _ _ hout _ =>
       subst source out
-      rfl
+      exact hsame rfl
   | fieldAdt hv _ _ hout _ =>
       subst source out
-      exact Value.own_adt_congr
+      exact hsame Value.own_adt_congr
 
 private theorem toBC_set_eq {vs : List Value} {i : Nat} {old new : Value}
     (hget : vs[i]? = some old) (heq : new.toBC = old.toBC) :
@@ -390,8 +413,9 @@ private theorem HasTypeY.write_congr_aux
     intro P out _ hr hw hP
     have hbc' := hw.toBC_congr hr hbc
     refine .exact (htgt.trans hbc'.symm) ?_ (hbc' ▸ hnf)
-    rw [hw.hiddenOf_congr hr hadt hret, hw.own_eq_of_ne_nil hP]
-    exact hY
+    have h0 := hw.hiddenSubOwn_le (S := 0) hP (by rw [hw.hiddenOf_congr hr hadt hret, add_zero])
+    rw [add_zero] at h0
+    exact h0.trans hY
   | tail _ hch hY hU hU₁ hcons hnf ih =>
     intro P out hok hr hw hP
     exact .tail (ih hok hr hw hP) hch hY hU hU₁ hcons hnf
@@ -613,8 +637,9 @@ private theorem HasTypeY.write_back_aux
     subst htgt
     obtain ⟨hst, hnf'⟩ := hstep hok hr hw hP hΓ hnf
     have hY' : out.hiddenOf - (out.own : Multiset Lifetime) ≤ Yn := by
-      rw [hw.hiddenOf_congr hr hadt hret, hw.own_eq_of_ne_nil hP]
-      exact hY
+      have h0 := hw.hiddenSubOwn_le (S := 0) hP (by rw [hw.hiddenOf_congr hr hadt hret, add_zero])
+      rw [add_zero] at h0
+      exact h0.trans hY
     refine .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
       (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
   | tail _ hch hY hU hU₁ hcons hnf ih =>
@@ -2318,8 +2343,7 @@ private theorem HasTypeY.write_back_grow_aux
     subst htgt
     obtain ⟨hst, hnf'⟩ := hstep hok hr hw hP ⟨hΓ, hle, hΓK⟩ hnf
     have hY' : out.hiddenOf - (out.own : Multiset Lifetime) ≤ Yn + S := by
-      rw [hgrow hok hr hw, hw.own_eq_of_ne_nil hP]
-      exact exactBudget_grow hY
+      exact (hw.hiddenSubOwn_le hP (hgrow hok hr hw)).trans (add_le_add_left hY S)
     exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
       (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
   | tail _ hch hY hU hU₁ hcons hnf ih =>

@@ -440,12 +440,15 @@ theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.V
 /-- Erasing the stored cyclic sets keeps the list held by the root. -/
 theorem Value.own_eraseCyclicSets : ∀ v : Value, v.eraseCyclicSets.own = v.own
   | .adt _ _ true _ _ _ _ | .adt _ _ false _ _ _ _ | .bot none _ | .bot (some _) _
-  | .var .. | .tuple .. | .mutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
+  | .var .. | .tuple .. | .mutBorrow .. | .cyclicMutLoan ..
   | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan .. | .activatedResBorrow ..
   | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan .. | .ghost .. | .cyclicResLoan ..
   | .box .. | .ifThenElse .. | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow ..
   | .deadShrBorrow .. | .resBorrow .. | .fnPtr .. => by
       simp only [Value.eraseCyclicSets, Value.own]
+  | .cyclicMutBorrow .. => by
+      simp only [Value.eraseCyclicSets, Value.own, Value.hiddenOf, Value.hiddenAdt_eraseCyclicSets,
+        Value.retained_eraseCyclicSets]
 
 theorem Value.own_eq_of_eraseCyclicSets {u v : Value}
     (h : u.eraseCyclicSets = v.eraseCyclicSets) : u.own = v.own := by
