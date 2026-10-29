@@ -58,8 +58,8 @@ theorem prepare_initial_access_supported
     hsub.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco
       hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans (BC.ExtSubtypeMode.isShared_sharedExists _) hwf.declsWf
-    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) (Γs := Γ)
-    hsatΓ.1.shc hv
+    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf)
+    hsatΓ.1 hv
     (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists _) he)
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
     intro R id γ₀ initial γ current hread

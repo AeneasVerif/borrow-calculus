@@ -1421,8 +1421,8 @@ theorem SharedSubtypeVT.constructor_pullback
         have hwi := (BC.Value.WellFormedV.mutLoan_iff.mp hw).1
         have hb := BC.SubtypeM.transRule
           (BC.SubtypeM.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl)) hbase
-        have hs := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-            hprov.shc
+        have hs := SharedSubtypeVT.trans hm.1 hD hvw
+            hprov.satBelowMode
             hold
           (BC.SharedSubtype.toExt hm.1
             (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
@@ -1431,8 +1431,8 @@ theorem SharedSubtypeVT.constructor_pullback
         have hc' : BC.ConstructorRefines D (.mutLoan none inner) (.mutLoan none ζ) := by
           rw [BC.ConstructorRefines]
           exact hc
-        exact ⟨_, hc', SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-            hprov.shc hs
+        exact ⟨_, hc', SharedSubtypeVT.trans hm.1 hD hvw
+            hprov.satBelowMode hs
             (BC.SharedSubtype.toExt hm.1
               (BC.SubtypeM.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))),
           .mutLoanDeadLeft (α := none) rfl rfl (by decide) (.empty) ht⟩
@@ -1442,8 +1442,8 @@ theorem SharedSubtypeVT.constructor_pullback
     have hwi := (BC.Value.WellFormedV.shrLoan_iff.mp hw).1
     have hb := BC.SubtypeM.transRule
       (BC.SubtypeM.shrLoanRight rfl rfl (.refl rfl)) hbase
-    have hs := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-        hprov.shc
+    have hs := SharedSubtypeVT.trans hm.1 hD hvw
+        hprov.satBelowMode
         hold
       (BC.SharedSubtype.toExt hm.1 (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
     obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1509,8 +1509,8 @@ theorem SharedSubtypeVT.constructor_pullback
     obtain ⟨ζ, hc, hζ, ht⟩ :=
       BC.ExtSubtype.constructor_pullback hm hD hwF hicl hli hlb hbc hbase hctor hs ht
           ((SharedSubtypeVT.reservedViewBase (m := m) he hvw).wellFormedWF hD hvw)
-    exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-        hprov.shc
+    exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw
+        hprov.satBelowMode
         (.reservedViewBase he hvw) hζ, ht⟩
   by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
       (∃ α p β f, initial = .resBorrow α p β f)
@@ -1528,8 +1528,8 @@ theorem SharedSubtypeVT.constructor_pullback
                     (hh.1.symm.trans hh.2.1))
               have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
                 (.refl rfl)).toShared hwF
-              have hs := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-                  hprov.shc
+              have hs := SharedSubtypeVT.trans hm.1 hD hvw
+                  hprov.satBelowMode
                   hold (BC.SharedSubtype.toExt hm.1 hback)
               obtain ⟨ζ, hc, hv, ht⟩ := constructor_pullback hwf hr hm hprov hh.2.2.2.2.1
                 hli.unfoldStep.2.2.2.2 hlb hbc (.transRule hforward hbase) hctor hs hnew
@@ -1538,8 +1538,8 @@ theorem SharedSubtypeVT.constructor_pullback
               have hcf := (hh.1.symm.trans hh.2.1).trans hcomp.symm
               exact ⟨_, hc.resLoan_future,
                 .resLoanDeadRight (α := none) (β := none) rfl .empty hh.1 hcf
-                  (SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-                      hprov.shc
+                  (SharedSubtypeVT.trans hm.1 hD hvw
+                      hprov.satBelowMode
                       hv (BC.SharedSubtype.toExt hm.1
                     (BC.SubtypeM.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl)))),
                 .transRule (.sharedResLoanActivate rfl (α := none) (β := none) rfl rfl .empty hh.1
@@ -1689,8 +1689,8 @@ theorem SharedSubtypeVT.constructor_pullback
           have hold' := BC.SubtypeM.transRule (hc.sharedSubtypeRec hD hproxyF) hproxy
           obtain ⟨ζ, hζ, hs, ht⟩ :=
             BC.SharedSubtype.constructor_pullback hD hwF hicl hli hlb hbc hbase hctor hold' ht (hv.wellFormedWF hD hvw)
-          exact ⟨ζ, hζ, SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-              hprov.shc
+          exact ⟨ζ, hζ, SharedSubtypeVT.trans hm.1 hD hvw
+              hprov.satBelowMode
               hv (BC.SharedSubtype.toExt hm.1 hs), ht⟩
   have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
   have hsi : ∀ α v, initial ≠ .shrLoan α v := fun α v he => hshrI ⟨α, v, he⟩
@@ -1790,14 +1790,14 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨ζ, hc, hs, ht⟩ :=
         BC.ExtSubtype.constructor_pullback hm hD hwF hicl hli hlb hbc hbase hctor' hsI hsT
           (hview.wellFormedWF hD hvw)
-      exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-          hprov.shc
+      exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw
+          hprov.satBelowMode
           hview hs, ht⟩
   case h_4 =>
       have hb := BC.SubtypeM.transRule hbase
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl))
-      have ht := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-          hprov.shc
+      have ht := SharedSubtypeVT.trans hm.1 hD hvw
+          hprov.satBelowMode
           hnew (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) (.empty) (.refl rfl)))
       obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1809,8 +1809,8 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨b₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hbc.1
       have hb := BC.SubtypeM.transRule hbase
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
-      have ht := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-          hprov.shc
+      have ht := SharedSubtypeVT.trans hm.1 hD hvw
+          hprov.satBelowMode
           hnew (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
       obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1861,8 +1861,8 @@ theorem SharedSubtypeVT.constructor_pullback
         hbase.cons_pullback_form hD hwF hmi hsi hri (BC.SubtypeM.refl rfl) hbase hwF
       obtain ⟨cons, αv, τv, values, ηs, rfl⟩ :=
         hnew.constructor_source hm hvw hvl hlt hheadT hnc hncy hna hnb hconditional hng
-      have hold' := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-          hprov.shc
+      have hold' := SharedSubtypeVT.trans hm.1 hD hvw
+          hprov.satBelowMode
           hold (BC.SharedSubtype.toExt hm.1 hnorm)
       have hw' := hform.wellFormed hD hwF
       have hli' := (hform.initial_supportRec hD hw).1 Γ hli
@@ -1956,8 +1956,8 @@ theorem SharedSubtypeVT.constructor_pullback
           have hback :=
             (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
               (.refl rfl)).toShared hwtF
-          have hn := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
-              hprov.shc
+          have hn := SharedSubtypeVT.trans hm.1 hD hvw
+              hprov.satBelowMode
               hnew (BC.SharedSubtype.toExt hm.1 hback)
           obtain ⟨ν, hc, hv, ht⟩ :=
             constructor_pullback hwf hr hm hprov hw hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor hold hn

@@ -601,7 +601,7 @@ private inductive VTC :
       SharedSubtypeVT D Δ Γ m v_inner τ' →
       VTC D Δ Γ m (.shrLoan vis ℓ α v_inner) τ
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {m : BC.ExtSubtypeMode} 
+      {m : BC.ExtSubtypeMode}
       {τ τ_p τ_f_0 τ_f τ'_f τ_view : BC.Value} {τs : List BC.Value}
       {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {α' : Option Lifetime}
       {β : Option Lifetime} {β' : Option Lifetime},
@@ -1346,13 +1346,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             Value.sharedHiddenConstraints Γ' m' v_inner) →
           SharedSubtypeVT D Δ Γ' m w τ := by
         intro β τ_view hview w ad hwfa htoa hwH
-        have hexact := hwfa.shared_toBC Γ' BC.ExtSubtypeMode.isShared_sharedStrict hD
-          Value.sharedHiddenConstraints_sharedStrict_hyp
+        have hexact := hwfa.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+          Value.SatBelowMode.sharedStrict
         rw [htoa] at hexact
-        have hshcw : ∀ c ∈ Value.sharedHiddenConstraints Γ' m w,
-            BC.LftLe Γ' (some c.shorter) (some c.longer) :=
-          (hHv.sub (fun _ => hwH _)).shc
-        exact SharedSubtypeVT.trans hm hD hwfa hshcw
+        exact SharedSubtypeVT.trans hm hD hwfa (hHv.sub (fun _ => hwH _))
           (.mutLoanRight rfl (hexact.mono_of_wf hD hwfa (hPkill Γ' β hP).2)) hview
       cases hc with
       | virtualMutLoan hge hmem hview =>

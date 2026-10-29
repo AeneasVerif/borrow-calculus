@@ -237,7 +237,7 @@ theorem source_symbolicPlace
   obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL
     (by simpa [Env.consAnonList] using hi.hiddenWf.2.2) hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
-  have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv (Γs := Γ) hprovS.shc hs
+  have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv hprovS.satBelowMode hs
     (BC.ExtSubtype.symbolicElim (Α := ∅) rfl rfl (by
       rintro rfl
       rcases hm.1 with h | ⟨_, h⟩

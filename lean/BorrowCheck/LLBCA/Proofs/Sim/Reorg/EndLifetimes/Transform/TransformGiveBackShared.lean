@@ -404,14 +404,11 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
             hΓΓ'' hwf (hsatChain i (Nat.le_of_lt hi)) (hsubs i hi))
         (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) (fun _ hβ => Or.inr hβ) hcurrentWf hmem
         (fun hwf hto hsub => by
-          have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
-            Value.sharedHiddenConstraints_sharedStrict_hyp
+          have hexact := hwf.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+            Value.SatBelowMode.sharedStrict
           rw [hto] at hexact
-          exact SharedSubtypeVT.trans hm'' hD hwf (Γs := Γ'')
-            (fun c hc => by
-              rcases hrev.rev hΓΓ'' m'' c (hsub m'' hc) with ht | hent
-              case inl => exact hsatT.shc c ht
-              case inr => exact hent)
+          exact SharedSubtypeVT.trans hm'' hD hwf
+            ((hrev.satBelowMode hΓΓ'' hsatT).sub (fun _ => hsub _))
             (.mutLoanRight rfl
               (hexact.mono_of_wf hD hwf (LftCtx.kill_toLftCtx Γ'' _ ▸
                 BC.Ctx.Le.trans hΓΓ'' (BC.Ctx.Le.kill_self _ _))))

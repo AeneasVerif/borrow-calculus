@@ -95,8 +95,8 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
         (BC.ExtSubtype.refl_ext _)
       have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
-      refine SharedSubtypeVT.trans hmI hD hn (Γs := Γ)
-        (fun c hc => by simp [hshcT] at hc) ?_ hs
+      refine SharedSubtypeVT.trans hmI hD hn
+        (Value.SatBelowMode.of_empty (fun _ => hshcT _ _)) ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1)
         (hviews hmI hΓ (Or.inl hβ) hm)
   | resLoanExists hv hρ hα hβ hpc hcur hm hs =>
@@ -108,8 +108,8 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
         (BC.ExtSubtype.refl_ext _)
       have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
-      refine SharedSubtypeVT.trans hmI hD hn (Γs := Γ)
-        (fun c hc => by simp [hshcT] at hc) ?_ hs
+      refine SharedSubtypeVT.trans hmI hD hn
+        (Value.SatBelowMode.of_empty (fun _ => hshcT _ _)) ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1)
         (hviews hmI hΓ (Or.inr ⟨_, hρ, hβ⟩) hm)
   | mutLoanRight ht hs ih =>
@@ -214,12 +214,13 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
       intro hmI he hΓ
       cases hv
       cases he
-      refine SharedSubtypeVT.trans hmI hD hn (Γs := Γ)
-        (Value.sharedHiddenConstraints_hyp_cases hmI (fun ρ hρ => by
+      refine SharedSubtypeVT.trans hmI hD hn
+        (by
           /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
-             `shared_hidden_constraints(Γ, m, ·)` (`m = shared-exists(ρ)`) in the view
+             below the mode (`Value.SatBelowMode`: `shared_hidden_constraints(Γ,
+             shared-exists(λ), ·)` for every `λ ≤ ρ`, `m = shared-exists(ρ)`) in the view
              context, which the activation does not carry. -/
-          sorry)) ?_ hs
+          sorry) ?_ hs
       cases res_b with
       | false => exact .resBorrowRight rfl (hviews hmI hΓ hβ hm hcf)
       | true => exact .activatedResBorrow rfl rfl (hviews hmI hΓ hβ hm hcf)
@@ -529,11 +530,11 @@ theorem Env.activateReserved_wellFormed
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ .sharedStrict returned t := by
     intro t hm
     have hsm := BC.ExtSubtypeMode.isShared_sharedStrict
-    have hv₁ := SharedSubtypeVT.trans_hasType hsm hD hwCurrent (Γs := Γ)
-      Value.sharedHiddenConstraints_sharedStrict_hyp
-      (hwCurrent.shared_toBC Γ hsm hD Value.sharedHiddenConstraints_sharedStrict_hyp) hcurrent
-    have hv := SharedSubtypeVT.trans hsm hD hwCurrent (Γs := Γ)
-      Value.sharedHiddenConstraints_sharedStrict_hyp hv₁
+    have hv₁ := SharedSubtypeVT.trans_hasType hsm hD hwCurrent
+      Value.SatBelowMode.sharedStrict
+      (hwCurrent.shared_toBC hsm hD Value.SatBelowMode.sharedStrict) hcurrent
+    have hv := SharedSubtypeVT.trans hsm hD hwCurrent
+      Value.SatBelowMode.sharedStrict hv₁
       (BC.ExtSubtype.regular_to_shared hsm (hwB.2.2.2.2.1.mem_subtype hm))
     exact hseq.subtypeSteps.sharedSubtype hD hsm ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {b t f'}, m.IsShared →

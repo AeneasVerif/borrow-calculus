@@ -131,8 +131,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole, hprov⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := _)
-          hprov.shc
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr
+          hprov.satBelowMode
           hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs', hprov⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
@@ -174,8 +174,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole, hprov⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := _)
-          hprov.shc
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr
+          hprov.satBelowMode
           hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs', hprov⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
@@ -246,11 +246,11 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf Γ
-              Value.sharedHiddenConstraints_sharedStrict_hyp hwc
+            HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
+              Value.SatBelowMode.sharedStrict hwc
               hwb.2.2.2.2.1 hm hty
           have hview' := SharedSubtypeVT.trans BC.ExtSubtypeMode.isShared_sharedStrict
-            hwf.declsWf hwc (Value.sharedHiddenConstraints_sharedStrict_hyp (Γ₀ := Γ₀)) hview (hmd.1.strict_eq ▸ hc)
+            hwf.declsWf hwc Value.SatBelowMode.sharedStrict hview (hmd.1.strict_eq ▸ hc)
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hsatL hacyc hVempty hCardEmpty hi hcap c (.of_strict hview') _ rfl _ rfl
             (π_l ++ [PathElem.loan]) _ (hwf.allLive_read hrc) halσ.unfoldStep.2.2 hrc Env.ZeroReach.empty
@@ -617,8 +617,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hprovC : Value.ShcProv Γc Ω mc v_c := hprov.cml_content hborrow
       have hviewC :=
-        HasType.sharedView hmd.1 hwf.declsWf _
-          hprovC.shc
+        HasType.sharedView hmd.1 hwf.declsWf
+          hprovC.satBelowMode
           hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread hborrow)
       rcases hshared.mutLoan_source_inv hmd with
@@ -644,8 +644,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             rcases hcase with hsub | hsub
             · obtain ⟨v_a, π', hpe, hrelA, halA⟩ :=
                 decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hsatL hacyc hVempty hCardEmpty hinner hcap v_c
-                  ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := _)
-                    hprovC.shc
+                  ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC
+                    hprovC.satBelowMode
                     hviewC hsub, hprovC⟩
                   P₀ rfl _ rfl
                   (π_b ++ [PathElem.cycle]) (π_b ++ [PathElem.cycle])
@@ -735,8 +735,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
            strictly shrinks `|Ω.loanSet| - |V|`. The hypothesis is
            re-established at the jump target by `Env.ZeroReach.jump`. -/
         have hrelC : SharedSubtypeVTSat D Δ _ _ v_c _ :=
-          ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := _)
-            hprovC.shc
+          ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC
+            hprovC.satBelowMode
             hviewC hsub, hprovC⟩
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
@@ -1082,8 +1082,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole, hprov⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := _)
-          hprov.shc
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr
+          hprov.satBelowMode
           hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs', hprov⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
@@ -1106,8 +1106,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole, hprov⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := _)
-          hprov.shc
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr
+          hprov.satBelowMode
           hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs', hprov⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
@@ -1171,7 +1171,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hstep := hb.trans_ext (.mutLoanDeadLeft rfl rfl hmd.1.ne_fnptr hdead
             (BC.ExtSubtype.refl_ext _))
           have hinner' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hvWf
-            (Γs := _) hprov.shc
+            hprov.satBelowMode
             hinner hstep
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hsatL hacyc hVempty hCardEmpty haccInner hcap _ ⟨_, hmd, hinner', hprov⟩
@@ -1257,8 +1257,8 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   intro hk pre ρ hto hal halB hread
   subst k
   exact placeEval_shared_subtype hwf hsatL hacyc hacc (.immut rfl rfl) v
-    (.of_strict (hwf.sharedSubtype_refl Γ BC.ExtSubtypeMode.isShared_sharedStrict
-      Value.sharedHiddenConstraints_sharedStrict_hyp hread hto))
+    (.of_strict (hwf.sharedSubtype_refl BC.ExtSubtypeMode.isShared_sharedStrict
+      Value.SatBelowMode.sharedStrict hread hto))
     _ rfl _ rfl pre ρ hal (hto ▸ halB) hread
 
 theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}

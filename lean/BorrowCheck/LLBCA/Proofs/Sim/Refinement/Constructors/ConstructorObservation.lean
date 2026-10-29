@@ -855,15 +855,14 @@ theorem PlaceEval.constructor_observation_forward
       have hcw := Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf
       have himage := hwf.toWellFormed.cml_payload_view hr hb List.mem_cons_self
       have hbound := BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm.1 himage) hbase
-      refine ih hP hrchild (SharedSubtypeVT.trans hm.1 hwf.declsWf hcw (Γs := Γ) ?hshc
-        (hwf.sharedSubtype_refl Γ hm.1 ?hshc hrchild rfl) hbound)
+      refine ih hP hrchild (SharedSubtypeVT.trans hm.1 hwf.declsWf hcw ?hshc
+        (hwf.sharedSubtype_refl hm.1 ?hshc hrchild rfl) hbound)
       case hshc =>
-        exact Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
-          /- TODO(exadt-w3): S-ADT. The cyclic content's shared view in the observation mode
-             `m = shared-exists(ρ)` needs `Γ ⊢ η ≥ ρ` for the folded ADT values of the content
-             (`shared_hidden_constraints(Γ, m, ·)`); not carried by the observation's
-             hypotheses. -/
-          sorry)
+        /- TODO(exadt-w3): S-ADT. The cyclic content's shared view in the observation mode
+           `m = shared-exists(ρ)` needs the recorded constraints of the content below the mode
+           (`Value.SatBelowMode`: `shared_hidden_constraints(Γ, shared-exists(λ), ·)` for
+           every `λ ≤ ρ`); not carried by the observation's hypotheses. -/
+        sorry
 
 end BorrowCheck.LLBCA
 
