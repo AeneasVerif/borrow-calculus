@@ -941,7 +941,7 @@ theorem SharedSubtypeVT.constructor_source
         ∃ ℓ α₀ initial α current, v = .shrBorrow ℓ α₀ initial α current
     | .cons T c _ _ => ∃ cons αs τs fields ηs, v = .adt T c cons αs τs fields ηs
     | _ => True := by
-  cases h with
+  induction h with
   | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
   | fnPtr hv ht => cases ht; trivial
@@ -956,13 +956,15 @@ theorem SharedSubtypeVT.constructor_source
   | tuple hv ht hlen hs => cases ht; exact ⟨_, hv⟩
   | box hv ht hs => cases ht; exact ⟨_, hv⟩
   | cons hv ht hlenτ hc hlen hs => cases ht; exact ⟨_, _, _, _, _, hv⟩
-  | mutBorrow hv ht hge hc hs =>
+  | mutBorrow hv ht hge hc hs ih =>
+      clear ih
       cases ht
       rename_i ℓ α₀ α β promise₀ promise promise' target child
       cases β with
       | none => trivial
       | some β => exact .inl ⟨ℓ, α₀, α, promise₀, promise, child, hv⟩
-  | mutBorrowExists hv ht hρ hgeγ hge hc hs hb =>
+  | mutBorrowExists hv ht hρ hgeγ hge hc hs hb ih =>
+      clear ih
       cases ht
       rename_i ρ ℓ α₀ α γ β promise₀ promise promise'' child' promise' target child
       cases β with
@@ -995,15 +997,15 @@ theorem SharedSubtypeVT.constructor_source
       | none => trivial
       | some β' => exact .inr (.inr ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, hv⟩)
   | resLoan hv ha hb hp hc hmem hs =>
-      subst v
+      subst hv
       have hd := BC.ExtSubtype.constructor_resLoan_dead hm hs htl hh
       exact ((BC.LftDead.leDead hd hb).not_live hvl.2.2.1).elim
   | resLoanExists hv hρ ha hb hp hc hmem hs =>
-      subst v
+      subst hv
       have hd := BC.ExtSubtype.constructor_resLoan_dead hm hs htl hh
       exact (hm.2 _ hρ (BC.LftDead.leDead hd hb)).elim
-  | resBorrow hv ha hb hmem hc hs =>
-      subst v
+  | @resBorrow _ _ _ τ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv ha hb hmem hc hs =>
+      subst hv
       cases τ with
       | symbolic | ifThenElse => trivial
       | box | tuple | cons =>
@@ -1022,8 +1024,8 @@ theorem SharedSubtypeVT.constructor_source
               have hd := BC.ExtSubtype.constructor_resBorrow_dead hm hs htl trivial
               exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot | fnPtr => trivial
-  | resBorrowExists hv hρ ha hb hmem hc hs =>
-      subst v
+  | @resBorrowExists _ _ _ _ τ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hρ ha hb hmem hc hs =>
+      subst hv
       cases τ with
       | symbolic | ifThenElse => trivial
       | box | tuple | cons =>
@@ -1043,11 +1045,11 @@ theorem SharedSubtypeVT.constructor_source
               exact (hm.2 _ hρ (BC.LftDead.leDead hd ha)).elim
       | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot | fnPtr => trivial
   | cyclicResLoan hv hb hmem hs =>
-      subst v
+      subst hv
       have hd := BC.ExtSubtype.constructor_mutLoan_dead hm hs htl hh
       exact ((BC.LftDead.leDead hd hb).not_live hvl.1).elim
   | cyclicResLoanExists hv hρ hb hmem hs =>
-      subst v
+      subst hv
       have hd := BC.ExtSubtype.constructor_mutLoan_dead hm hs htl hh
       exact (hm.2 _ hρ (BC.LftDead.leDead hd hb)).elim
   | activatedResLoan hv ht hd hp hc hs | activatedResLoanSkip hv hs =>
@@ -1064,62 +1066,83 @@ theorem SharedSubtypeVT.constructor_source
       | none => trivial
       | some β => exact ⟨ℓ, α₀, initial, α, current, hv⟩
   | deadMutBorrow hv ht hge hc hs =>
-      subst v
+      subst hv
       cases ht
       rename_i α β promise₀ promise current₀ current promise' target ηs
       cases β with
       | none => trivial
       | some β =>
-          have hd : BC.LftDead Γ α := hw.2.1
+          have hd : BC.LftDead _ α := hw.2.1
           exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp htl.unfoldStep.1)
             (BC.LftDead.leDead hd hge)).elim
   | deadMutBorrowExists hv ht hρ hge hc hs =>
-      subst v
+      subst hv
       cases ht
       rename_i ρ α β promise₀ promise current₀ current promise' target ηs
       cases β with
       | none => trivial
       | some β =>
-          have hd : BC.LftDead Γ α := hw.2.1
+          have hd : BC.LftDead _ α := hw.2.1
           exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp htl.unfoldStep.1)
             (BC.LftDead.leDead hd hge)).elim
   | deadShrBorrow hv ht hge hs =>
-      subst v
+      subst hv
       cases ht
       rename_i α β initial target child
       cases β with
       | none => trivial
       | some β =>
-          have hd : BC.LftDead Γ α := by
-            exact hw.2.1
+          have hd : BC.LftDead _ α := hw.2.1
           exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp htl.unfoldStep.1)
             (BC.LftDead.leDead hd hge)).elim
   | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs =>
       exact (hchild _ _ (by rw [hv]; rfl)).elim
   | mutLoan hv hle hmem hs | virtualMutLoan hv hle hmem hs =>
-      subst v
+      subst hv
       have hd := BC.ExtSubtype.constructor_mutLoan_dead hm hs htl hh
       exact (not_dead_of_live_le hvl.1 hle hd).elim
   | mutLoanExists hv hρ hle hmem hs | virtualMutLoanExists hv hρ hle hmem hs =>
-      subst v
+      subst hv
       have hd := BC.ExtSubtype.constructor_mutLoan_dead hm hs htl hh
       exact (hm.2 _ hρ (BC.LftDead.leDead hd hle)).elim
   | cyclicMutLoan hv hmem hs => exact (hcyclic _ _ _ _ _ _ hv).elim
   | ghost hv hs => exact (hghost _ _ hv).elim
-  | lower hρ hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type, still live as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
-      sorry
+  | @lower _ _ _ τ _ _ hρ hle _ ih =>
+      have hmρ : ExtModeLive _ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hm.2 _ hρ (hd.leDead hle)⟩
+      have H := ih hmρ hw hvl htl hh hchild hcyclic hactivatedLoan hactivatedBorrow hconditional
+        hghost
+      -- The conclusion mentions the derivation only through the `match`: reduce it on `τ`.
+      cases τ with
+      | mutBorrow α p c =>
+          cases α with
+          | none => trivial
+          | some => exact H
+      | shrBorrow α c =>
+          cases α with
+          | none => trivial
+          | some => exact H
+      | box | tuple | cons => exact H
+      | lit | var | mutLoan | shrLoan | resBorrow | resLoan | adt | bot | fnPtr | symbolic
+      | ifThenElse => trivial
 
 theorem SharedSubtypeVT.box_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
     {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ m (.box v) (.box τ)) :
     SharedSubtypeVT D Δ Γ m v τ := by
-  cases h with
+  generalize hv₀ : Value.box v = w at h
+  generalize ht₀ : BC.Value.box τ = σ at h
+  induction h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
-  | box hv ht hs => cases hv; cases ht; exact hs
+  | box hv ht hs =>
+      subst hv₀ ht₀
+      cases hv
+      cases ht
+      exact hs
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
@@ -1131,9 +1154,7 @@ theorem SharedSubtypeVT.box_components
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
   | activatedResLoanSkip | resLoanDeadRight | fnPtr | ghost =>
       simp_all only [reduceCtorEq]
-  | lower hρ hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (then the Lower rule on the component), which this `cases`-based inversion cannot do.
-      sorry
+  | lower hρ hle _ ih => exact .lower hρ hle (ih hv₀ ht₀)
 
 theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
@@ -1268,6 +1289,175 @@ private theorem extSubtype_mutLoan_resLoan_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift]
     exact fun hdead => (hd hdead).elim)
   exact hb.1.not_live hl
+
+/-- A value that is not a transparent wrapper, a reserved-view base, a cyclic mutable loan or
+    an activated loan or borrow is not seen in a live shared mode as a reserved loan with a
+    live observer and an empty future lifetime. -/
+private theorem SharedSubtypeVT.resLoan_observer_absurd
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    {p c f : BC.Value} {observer : Lifetime}
+    (hm : ExtModeLive Γ m) (hvl : v.AllValidLifetimes Γ) (hobs : BC.LftLive Γ observer)
+    (hactiveL : ¬∃ α p c β f child ηs, v = Value.activatedResLoan α p c β f child ηs)
+    (hactiveB : ¬∃ α p β f child, v = Value.activatedResBorrow α p β f child)
+    (hghost : ¬∃ child ηs, v = Value.ghost child ηs)
+    (hchild : ¬∃ e child, v.preparationChild = some (e, child))
+    (hcyclic : ¬∃ vis ℓ A α future suffix, v = Value.cyclicMutLoan vis ℓ A α future suffix)
+    (hreservedBase : ¬∃ σ, v.reservedViewBase = some σ)
+    (hold : SharedSubtypeVT D Δ Γ m v (.resLoan (some (.free observer)) p c none f)) : False := by
+  generalize ht₀ : BC.Value.resLoan (some (.free observer)) p c none f = τ at hold
+  induction hold with
+  | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+  | ifThenElseFalse he ht =>
+      subst ht₀
+      cases ht
+  | resLoan he hge hle hc hi hmem hs =>
+      -- TODO(exadt-w3): extended counterpart of `BC.SharedSubtype.resLoan_initial_cases`:
+      -- a reserved loan seen in a live shared mode as a reserved loan with a
+      -- live observer and an empty future lifetime has a dead future lifetime.
+      sorry
+  | resLoanExists he hρ hge hle hc hi hmem hs =>
+      -- TODO(exadt-w3): as for SharedSubtype-ReservedLoan (extended
+      -- `resLoan_initial_cases`), the future lifetime being bounded below by `ρ^?`.
+      sorry
+  | mutLoan he hle hmem hs | virtualMutLoan he hle hmem hs
+  | cyclicResLoan he hle hmem hs =>
+      subst he ht₀
+      exact (((extSubtype_mutLoan_resLoan_dead hm hobs hs).leDead hle).not_live
+        hvl.1).elim
+  | mutLoanExists he hρ hle hmem hs | virtualMutLoanExists he hρ hle hmem hs
+  | cyclicResLoanExists he hρ hle hmem hs =>
+      subst he ht₀
+      exact (hm.2 _ hρ ((extSubtype_mutLoan_resLoan_dead hm hobs hs).leDead hle)).elim
+  | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
+      subst he
+      exact (hreservedBase ⟨_, rfl⟩).elim
+  | cyclicMutLoan he hmem hs =>
+      subst he
+      exact (hcyclic ⟨_, _, _, _, _, _, rfl⟩).elim
+  | activatedResLoan he ht hd hc hs hi | activatedResLoanSkip he hi =>
+      subst he
+      exact (hactiveL ⟨_, _, _, _, _, _, _, rfl⟩).elim
+  | activatedResBorrowSkip he hi =>
+      subst he
+      exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
+  | virtualMutLoanSkip he hi
+  | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+      subst he
+      exact (hchild ⟨_, _, rfl⟩).elim
+  | ghost he hi =>
+      subst he
+      exact (hghost ⟨_, _, rfl⟩).elim
+  | resLoanDeadRight ht hd hc hf hi =>
+      subst ht₀
+      injection ht with h₁
+      rw [BC.LftVar.some_free_eq_monadLift] at h₁
+      subst h₁
+      exact (hd.not_live hobs).elim
+  | lit he ht | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
+  | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
+  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht
+  | fakeMutLoanExists he ht | shrLoan he ht
+  | cyclicResBorrow he ht | cyclicResBorrowExists he ht | activatedResBorrow he ht
+  | box he ht | tuple he ht
+  | botBot he ht | adt he ht | adtView he ht | cons he ht | fnPtr he ht =>
+      subst ht₀
+      cases ht
+  | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
+  | shrLoanRight ht =>
+      subst ht₀
+      cases ht
+  | lower hρ hle _ ih =>
+      have hmρ : ExtModeLive _ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hm.2 _ hρ (hd.leDead hle)⟩
+      exact ih hmρ hvl hobs hactiveL hactiveB hghost hchild hcyclic hreservedBase ht₀
+
+/-- A value that is not a transparent wrapper, a reserved-view base, a cyclic mutable loan or
+    an activated loan or borrow, seen in a live shared mode as a reserved borrow with a live
+    future lifetime, is seen as the corresponding mutable borrow. -/
+private theorem SharedSubtypeVT.resBorrow_target_mutable
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    {a : Option BC.LftVar} {p f : BC.Value} {β : Lifetime}
+    (hm : ExtModeLive Γ m) (hvl : v.AllValidLifetimes Γ) (hβl : BC.LftLive Γ β)
+    (hactiveL : ¬∃ α p c β f child ηs, v = Value.activatedResLoan α p c β f child ηs)
+    (hactiveB : ¬∃ α p β f child, v = Value.activatedResBorrow α p β f child)
+    (hghost : ¬∃ child ηs, v = Value.ghost child ηs)
+    (hchild : ¬∃ e child, v.preparationChild = some (e, child))
+    (hcyclic : ¬∃ vis ℓ A α future suffix, v = Value.cyclicMutLoan vis ℓ A α future suffix)
+    (hreservedBase : ¬∃ σ, v.reservedViewBase = some σ)
+    (hold : SharedSubtypeVT D Δ Γ m v (.resBorrow a p (some (.free β)) f)) :
+    SharedSubtypeVT D Δ Γ m v (.mutBorrow (some (.free β)) f p) := by
+  generalize ht₀ : BC.Value.resBorrow a p (some (.free β)) f = τ at hold
+  induction hold with
+  | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+  | ifThenElseFalse he ht =>
+      subst ht₀
+      cases ht
+  | resBorrowRight ht hi =>
+      subst ht₀
+      injection ht with h₁ h₂ h₃ h₄
+      rw [BC.LftVar.some_free_eq_monadLift] at h₃
+      subst h₂ h₃ h₄
+      exact hi
+  | resBorrowRightExists ht hρ hi hs₁ =>
+      /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: `v ⊑ τ₁` with
+         `τ₁ ≤ &β^? res_borrow(…)` in `shared-exists(ρ)`; needs "an extended subtype of a
+         reserved borrow in a live shared mode comes from a mutable-borrow view" to
+         recover `v ⊑ &β mut (f | p)` (as for MutableLoan-Right-Exists). -/
+      sorry
+  | lower hρ hle _ ih =>
+      have hmρ : ExtModeLive _ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hm.2 _ hρ (hd.leDead hle)⟩
+      exact .lower hρ hle
+        (ih hmρ hvl hβl hactiveL hactiveB hghost hchild hcyclic hreservedBase ht₀)
+  | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
+      subst he
+      exact (hreservedBase ⟨_, rfl⟩).elim
+  | cyclicMutLoan he hmem hs =>
+      subst he
+      exact (hcyclic ⟨_, _, _, _, _, _, rfl⟩).elim
+  | activatedResLoanSkip he hi =>
+      subst he
+      exact (hactiveL ⟨_, _, _, _, _, _, _, rfl⟩).elim
+  | activatedResBorrow he ht hi | activatedResBorrowSkip he hi =>
+      subst he
+      exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
+  | virtualMutLoanSkip he hi
+  | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+      subst he
+      exact (hchild ⟨_, _, rfl⟩).elim
+  | ghost he hi =>
+      subst he
+      exact (hghost ⟨_, _, rfl⟩).elim
+  | mutLoan he hle hmem hs | virtualMutLoan he hle hmem hs
+  | cyclicResLoan he hle hmem hs =>
+      subst he ht₀
+      exact (((extSubtype_mutLoan_resBorrow_dead hm hβl hs).leDead hle).not_live
+        hvl.1).elim
+  | mutLoanExists he hρ hle hmem hs | virtualMutLoanExists he hρ hle hmem hs
+  | cyclicResLoanExists he hρ hle hmem hs =>
+      subst he ht₀
+      exact (hm.2 _ hρ ((extSubtype_mutLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
+  | resLoan he hge hle hc hi hmem hs =>
+      subst he ht₀
+      exact (((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle).not_live
+        hvl.2.2.1).elim
+  | resLoanExists he hρ hge hle hc hi hmem hs =>
+      subst he ht₀
+      exact (hm.2 _ hρ ((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
+  | lit he ht | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
+  | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
+  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht
+  | fakeMutLoanExists he ht | shrLoan he ht
+  | cyclicResBorrow he ht | cyclicResBorrowExists he ht | activatedResLoan he ht
+  | box he ht | tuple he ht
+  | botBot he ht | adt he ht | adtView he ht | cons he ht | fnPtr he ht =>
+      subst ht₀
+      cases ht
+  | resLoanDeadRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht =>
+      subst ht₀
+      cases ht
 
 /-- Extended counterpart of `BC.SharedSubtype.constructor_pullback`: constructor
     information pulls back into an initial view of a common source in a live shared
@@ -1566,65 +1756,8 @@ theorem SharedSubtypeVT.constructor_pullback
           | some observer =>
               obtain ⟨observer, rfl⟩ := BC.LftVar.free_of_LC_nil hw.1.1
               have hobs : BC.LftLive Γ observer := BC.LftLiveOptV_free.mp hli.unfoldStep.1
-              cases hold with
-              | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
-              | ifThenElseFalse he ht => cases ht
-              | resLoan he hge hle hc hi hmem hs =>
-                  -- TODO(exadt-w3): extended counterpart of `BC.SharedSubtype.resLoan_initial_cases`:
-                  -- a reserved loan seen in a live shared mode as a reserved loan with a
-                  -- live observer and an empty future lifetime has a dead future lifetime.
-                  sorry
-              | resLoanExists he hρ hge hle hc hi hmem hs =>
-                  -- TODO(exadt-w3): as for SharedSubtype-ReservedLoan (extended
-                  -- `resLoan_initial_cases`), the future lifetime being bounded below by `ρ^?`.
-                  sorry
-              | mutLoan he hle hmem hs | virtualMutLoan he hle hmem hs
-              | cyclicResLoan he hle hmem hs =>
-                  subst v
-                  exact (((extSubtype_mutLoan_resLoan_dead hm hobs hs).leDead hle).not_live
-                    hvl.1).elim
-              | mutLoanExists he hρ hle hmem hs | virtualMutLoanExists he hρ hle hmem hs
-              | cyclicResLoanExists he hρ hle hmem hs =>
-                  subst v
-                  exact (hm.2 _ hρ ((extSubtype_mutLoan_resLoan_dead hm hobs hs).leDead hle)).elim
-              | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
-                  subst v
-                  exact (hreservedBase ⟨_, rfl⟩).elim
-              | cyclicMutLoan he hmem hs =>
-                  subst v
-                  exact (hcyclic ⟨_, _, _, _, _, _, rfl⟩).elim
-              | activatedResLoan he ht hd hc hs hi | activatedResLoanSkip he hi =>
-                  subst v
-                  exact (hactiveL ⟨_, _, _, _, _, _, _, rfl⟩).elim
-              | activatedResBorrowSkip he hi =>
-                  subst v
-                  exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
-              | virtualMutLoanSkip he hi
-              | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
-                  subst v
-                  exact (hchild ⟨_, _, rfl⟩).elim
-              | ghost he hi =>
-                  subst v
-                  exact (hghost ⟨_, _, rfl⟩).elim
-              | resLoanDeadRight ht hd hc hf hi =>
-                  injection ht with h₁
-                  rw [BC.LftVar.some_free_eq_monadLift] at h₁
-                  subst h₁
-                  exact (hd.not_live hobs).elim
-              | lit he ht => cases ht
-              | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
-              | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
-              | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht
-              | fakeMutLoanExists he ht | shrLoan he ht
-              | cyclicResBorrow he ht | cyclicResBorrowExists he ht | activatedResBorrow he ht
-              | box he ht | tuple he ht
-              | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
-              | fnPtr he ht => cases ht
-              | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
-              | shrLoanRight ht => cases ht
-              | lower hρ hle hi =>
-                  -- TODO(exadt-w3): SharedSubtype-Lower case: the old view of `v` at the reserved loan is in `shared-exists(ρ)`; refuting it needs this `cases`-based inversion again.
-                  sorry
+              exact (hold.resLoan_observer_absurd hm hvl hobs hactiveL hactiveB hghost hchild
+                hcyclic hreservedBase).elim
     · cases β with
       | none => exact hheadI.elim
       | some β =>
@@ -1635,70 +1768,9 @@ theorem SharedSubtypeVT.constructor_pullback
             | none => simp [BC.LftVar.ofOpt]
             | some a => simp only [BC.LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
           have hβl : BC.LftLive Γ β := BC.LftLiveOptV_free.mp hli.unfoldStep.2.1
-          have hmutable : SharedSubtypeVT D Δ Γ m v (.mutBorrow (some β) f p) := by
-            cases hold with
-            | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
-            | ifThenElseFalse he ht => cases ht
-            | resBorrowRight ht hi =>
-                injection ht with h₁ h₂ h₃ h₄
-                rw [BC.LftVar.some_free_eq_monadLift] at h₃
-                subst h₂ h₃ h₄
-                exact hi
-            | resBorrowRightExists ht hρ hi hs₁ =>
-                /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: `v ⊑ τ₁` with
-                   `τ₁ ≤ &β^? res_borrow(…)` in `shared-exists(ρ)`; needs "an extended subtype of a
-                   reserved borrow in a live shared mode comes from a mutable-borrow view" to
-                   recover `v ⊑ &β mut (f | p)` (as for MutableLoan-Right-Exists). -/
-                sorry
-            | lower hρ hle hi =>
-                -- TODO(exadt-w3): SharedSubtype-Lower case: the view `v ⊑ &β^? res_borrow(…)` in `shared-exists(ρ)` must be inverted again (to recover `v ⊑ &β mut (f | p)`), which this `cases`-based inversion cannot do.
-                sorry
-            | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
-                subst v
-                exact (hreservedBase ⟨_, rfl⟩).elim
-            | cyclicMutLoan he hmem hs =>
-                subst v
-                exact (hcyclic ⟨_, _, _, _, _, _, rfl⟩).elim
-            | activatedResLoanSkip he hi =>
-                subst v
-                exact (hactiveL ⟨_, _, _, _, _, _, _, rfl⟩).elim
-            | activatedResBorrow he ht hi | activatedResBorrowSkip he hi =>
-                subst v
-                exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
-            | virtualMutLoanSkip he hi
-            | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
-                subst v
-                exact (hchild ⟨_, _, rfl⟩).elim
-            | ghost he hi =>
-                subst v
-                exact (hghost ⟨_, _, rfl⟩).elim
-            | mutLoan he hle hmem hs | virtualMutLoan he hle hmem hs
-            | cyclicResLoan he hle hmem hs =>
-                subst v
-                exact (((extSubtype_mutLoan_resBorrow_dead hm hβl hs).leDead hle).not_live
-                  hvl.1).elim
-            | mutLoanExists he hρ hle hmem hs | virtualMutLoanExists he hρ hle hmem hs
-            | cyclicResLoanExists he hρ hle hmem hs =>
-                subst v
-                exact (hm.2 _ hρ ((extSubtype_mutLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
-            | resLoan he hge hle hc hi hmem hs =>
-                subst v
-                exact (((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle).not_live
-                  hvl.2.2.1).elim
-            | resLoanExists he hρ hge hle hc hi hmem hs =>
-                subst v
-                exact (hm.2 _ hρ ((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
-            | lit he ht => cases ht
-            | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
-            | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
-            | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht
-            | fakeMutLoanExists he ht | shrLoan he ht
-            | cyclicResBorrow he ht | cyclicResBorrowExists he ht | activatedResLoan he ht
-            | box he ht | tuple he ht
-            | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
-            | fnPtr he ht => cases ht
-            | resLoanDeadRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht
-            | shrLoanRight ht => cases ht
+          have hmutable : SharedSubtypeVT D Δ Γ m v (.mutBorrow (some β) f p) :=
+            hold.resBorrow_target_mutable hm hvl hβl hactiveL hactiveB hghost hchild hcyclic
+              hreservedBase
           have hproxy : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some β) f p)
               (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) p (some β) f) := by
             exact .transRule (.resBorrowRight (α := none) (β := some β) rfl rfl)

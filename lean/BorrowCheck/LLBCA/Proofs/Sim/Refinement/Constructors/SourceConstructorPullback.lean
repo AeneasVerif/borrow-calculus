@@ -587,7 +587,9 @@ theorem SharedSubtypeVT.pending_current
       BC.LftLe Γ (some b₀) b ∧ BC.Compat D p promise ∧
       (∃ mc, ExtModeLive Γ mc ∧ SharedSubtypeVT D Δ Γ mc v_c current) ∧
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict view future := by
-  cases hs with
+  generalize hv₀ : Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts = v at hs
+  generalize ht₀ : BC.Value.resLoan (some a) promise current b future = τ at hs
+  induction hs with
   | resLoan hv hα hβ hp hc hmem hs =>
       -- TODO(exadt-w3): needs the extended counterpart of
       -- `SharedSubtype.live_reserved_current` (inversion of
@@ -601,28 +603,37 @@ theorem SharedSubtypeVT.pending_current
       -- `live_reserved_current`), the child view being in `cross(Γ, m, α')`.
       sorry
   | resLoanDeadRight ht hd hp hc hi =>
+      subst ht₀
       injection ht with h₁
       rw [BC.LftVar.some_free_eq_monadLift] at h₁
       subst h₁
       exact (hd.not_live ha).elim
-  | resBorrowRight ht => cases ht
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
+  | ifThenElseFalse hv =>
+      subst hv₀
+      cases hv
   | lit hv | var hv | tuple hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv
   | deadShrBorrow hv
   | mutLoan hv | mutLoanExists hv | virtualMutLoan hv | virtualMutLoanExists hv | cyclicMutLoan hv
   | fakeMutLoan hv | fakeMutLoanExists hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv
   | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | adtView hv | cons hv | bot hv
+  | box hv | botBot hv | botEnter hv | adt hv | adtView hv | cons hv
   | shrLoanLeft hv | resBorrow hv | resBorrowExists hv | cyclicResLoan hv
   | cyclicResLoanExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv | ghost hv => cases hv
-  | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht => cases ht
-  | lower hρ hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type, still live as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
-      sorry
+  | activatedResBorrowSkip hv | fnPtr hv | ghost hv =>
+      subst hv₀
+      cases hv
+  | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
+  | shrLoanRight ht =>
+      subst ht₀
+      cases ht
+  | lower hρ hle _ ih =>
+      have hm' : ExtModeLive _ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hm.2 _ hρ (hd.leDead hle)⟩
+      exact ih hm' hw hl ha hv₀ ht₀
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared

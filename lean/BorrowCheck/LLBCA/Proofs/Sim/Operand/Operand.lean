@@ -3792,8 +3792,14 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubt
     {lv : Literal} {ty : BC.Literal.Ty}
     (h : SharedSubtypeVT D Δ Γ m (.lit none lv) (.lit ty)) :
     ty = .val lv.lit ∨ ty = lv.lit.ty := by
-  cases h with
-  | lit hv ht hs => cases hv; cases ht; exact hs.literal_view
+  generalize hv₀ : Value.lit none lv = v at h
+  generalize ht₀ : BC.Value.lit ty = τ at h
+  induction h with
+  | lit hv ht hs =>
+      subst hv₀ ht₀
+      cases hv
+      cases ht
+      exact hs.literal_view
   | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
@@ -3804,12 +3810,14 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubt
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
   | fnPtr hv | mutBorrowExists hv | cyclicMutBorrowExists hv | deadMutBorrowExists hv
   | mutLoanExists hv | virtualMutLoanExists hv | fakeMutLoanExists hv | resBorrowExists hv
-  | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv | ghost hv => cases hv
+  | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv | ghost hv =>
+      subst hv₀
+      cases hv
   | bot ht | mutLoanRight ht | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
-  | resLoanDeadRight ht | resBorrowRight ht => cases ht
-  | lower hm hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
-      sorry
+  | resLoanDeadRight ht | resBorrowRight ht =>
+      subst ht₀
+      cases ht
+  | lower _ _ _ ih => exact ih hv₀ ht₀
 
 
 private theorem Value.ExactCopyResult.ifThenElse
@@ -3878,8 +3886,12 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨Α, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
   have hviewWf := hrel.wellFormed hD hsourceWf
   have hviewCl := hrel.closed hD hsourceWf
-  cases hrel with
+  generalize hΓ₀ : Γ = Γ₁ at hrel
+  generalize hv₀ : v = w at hrel
+  generalize hτ₀ : τ = σ at hrel
+  induction hrel with
   | ifThenElseTrue hv ht hinner hpin =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst ht
       have hother := (pinned_toCompatRec hD hsourceWf.2.2.2.1 hsourceWf.2.2.2.2.toL).symm.trans
@@ -3903,6 +3915,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               (by apply Prod.Lex.left; simp; omega))
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | fnPtr hs => cases hs
   | ifThenElseFalse hv ht hpin hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst ht
       have hother := (pinned_toCompatRec hD hsourceWf.2.2.2.1 hsourceWf.2.2.2.2.toL).symm.trans
@@ -3925,7 +3938,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               hal.1 hinner halτ.unfoldStep.2 hc₁
               (by apply Prod.Lex.left; simp; omega))
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | fnPtr hs => cases hs
-  | symbolicElim hv ht hinner =>
+  | symbolicElim hv ht hinner ih =>
+      clear ih
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst ht
       rename_i s vis lv ty
@@ -3949,7 +3964,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp only [Value.toBC, Literal.toBC],
               wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
       | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
-  | symbolicSubtype hv ht hinner =>
+  | symbolicSubtype hv ht hinner ih =>
+      clear ih
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst ht
       rename_i s vis lv ty
@@ -3972,68 +3989,81 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 (by intro t visible he; cases he; exact ⟨vis, rfl⟩)⟩
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | ifThenElse hs | fnPtr hs => cases hs
   | resLoanDeadRight ht hd hp hf hi =>
+      subst hΓ₀ hv₀ hτ₀
       subst ht
       cases hcp with
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs =>
           cases hs
   | resBorrowRight ht hi =>
+      subst hΓ₀ hv₀ hτ₀
       subst ht
       cases hcp with
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs =>
           cases hs
   | resLoan hv ha hb hp hc hmem hs =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
       exact ((ExtReservedRoot.resLoan hm hnotDead hs).copy halτ hcp).elim
   | resLoanExists hv hmρ ha hb hp hc hmem hs =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hb)
       exact ((ExtReservedRoot.resLoan hm hnotDead hs).copy halτ hcp).elim
   | resBorrow hv ha hb hmem hf hs =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hal.1
       exact ((ExtReservedRoot.resBorrow (current := .tuple []) hm hnotDead hs).copy halτ hcp).elim
   | resBorrowExists hv hmρ ha hb hmem hc hs =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd ha)
       exact ((ExtReservedRoot.resBorrow (current := .tuple []) hm hnotDead hs).copy halτ hcp).elim
   | cyclicResLoan hv hb hmem hs =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
       exact (BC.ExtSubtype.usableMutLoan_not_copy hm hnotDead hs halτ hcp).elim
   | cyclicResLoanExists hv hmρ hb hmem hs =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hb)
       exact (BC.ExtSubtype.usableMutLoan_not_copy hm hnotDead hs halτ hcp).elim
   | cyclicResBorrow hv ht hb hm hf hc | activatedResBorrow hv ht hi =>
+      subst hΓ₀ hv₀ hτ₀
       subst ht
       cases hcp with
       | lit hv | var hv | tuple hv | shrBorrow hv | shrLoan hv | symbolic hv | ifThenElse hv | fnPtr hv =>
           cases hv
   | activatedResLoan hv ht hd hp hc hl =>
+      subst hΓ₀ hv₀ hτ₀
       subst ht
       cases hcp with
       | lit hv | var hv | tuple hv | shrBorrow hv | shrLoan hv | symbolic hv | ifThenElse hv | fnPtr hv =>
           cases hv
   | activatedResLoanSkip hv hi =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, hto, hwf'⟩ := recurse hm hwf hclosed hacyc
         (hread.append (.activatedResLoan rfl rfl (.base rfl rfl))) hal.2.2.1 hi halτ hcp
         (by apply Prod.Lex.left; simp; omega)
       exact ⟨target, .activatedResLoanSkip rfl hcopy, hto, hwf'⟩
   | activatedResBorrowSkip hv hi =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, hto, hwf'⟩ := recurse hm hwf hclosed hacyc
         (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hal.2.2.1 hi halτ hcp
         (by apply Prod.Lex.left; simp; omega)
       exact ⟨target, .activatedResBorrowSkip rfl hcopy, hto, hwf'⟩
   | lit hv hτ hscalar =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst hτ
       cases hcp with
@@ -4056,6 +4086,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs =>
           cases hs
   | @fnPtr _ _ _ _ f τs τ_fn τ_fn_0 n C' τs' τ'_out hv hτv hs =>
+      subst hΓ₀ hv₀ hτ₀
       /- BC copies the shared view `τ` of the pointer, a function-pointer type
          above its pinned initial visible type; the copy `τ'` is that type, and
          `Copy-FnPtr` re-annotates with it. -/
@@ -4094,6 +4125,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact wf_consAnon_loanFree hwf rfl hw ⟨hτs, hvalid, hval₀⟩
         (fun hr' => by cases leaf hr') (fun hr' => by cases leaf hr')
   | var hv hτ hcontains =>
+      subst hΓ₀ hv₀ hτ₀
       rename_i name inner
       obtain ⟨target, hcopy, htoTarget, _,
           hinvariant⟩ :=
@@ -4101,7 +4133,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           (by simpa only [hv, Value.toBC] using hτ.symm) hcp
           (sizeOf v + 1) (Nat.lt_succ_self _)
       exact ⟨target, hcopy, htoTarget, hinvariant⟩
-  | tuple hv hτ hlenShared hrels =>
+  | tuple hv hτ hlenShared hrels ih =>
+      clear ih
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst hτ
       rename_i vs τs
@@ -4205,6 +4239,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | shrLoan hsource hinner => simp at hsource
   | @shrBorrow _ _ _ _ ℓ α₀ τ₀ α β τ_b τ
       hv hτ hge hshared =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst hτ
       cases hcp with
@@ -4254,6 +4289,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | shrLoan hsource hinner => simp at hsource
   | @shrLoan _ _ _ _ visL ℓ α β v_inner τ
       hv hτ hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst hτ
       cases hcp with
@@ -4274,6 +4310,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | shrBorrow hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource
   | botEnter hv hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
         recurse hm hwf hclosed hacyc
@@ -4283,6 +4320,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨target, .botSkip rfl hcopy,
         htoTarget, hinvariant⟩
   | shrLoanLeft hv hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
         recurse hm hwf hclosed hacyc
@@ -4292,6 +4330,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨target, .shrLoan rfl hcopy,
         htoTarget, hinvariant⟩
   | virtualMutLoanSkip hv hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
         recurse hm hwf hclosed hacyc
@@ -4301,6 +4340,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨target, .virtualMutLoanSkip rfl hcopy,
         htoTarget, hinvariant⟩
   | fakeMutLoanSkip hv hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
         recurse hm hwf hclosed hacyc
@@ -4310,6 +4350,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨target, .fakeMutLoanSkip rfl hcopy,
         htoTarget, hinvariant⟩
   | ghost hv hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
         recurse hm hwf hclosed hacyc
@@ -4319,6 +4360,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨.ghost target _, .ghost rfl rfl hcopy,
         by simpa only [Value.toBC] using htoTarget, wf_consAnon_ghost hinvariant⟩
   | shrLoanRight hτ hinner =>
+      subst hΓ₀ hv₀ hτ₀
       subst hτ
       cases hcp with
       | fnPtr hsource _ => cases hsource
@@ -4335,6 +4377,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | shrBorrow hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource
   | deadShrBorrow hv hτ hge hshared =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       subst hτ
       cases hcp with
@@ -4355,12 +4398,14 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | tuple hsource htarget hlen hcomponents => simp at hsource
       | shrLoan hsource hinner => simp at hsource
   | mutLoan hv hle hmem hshared =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
       exact (BC.ExtSubtype.usableMutLoan_not_copy hm
         hnotDead hshared halτ hcp).elim
   | mutLoanExists hv hmρ hle hmem hshared
   | virtualMutLoanExists hv hmρ hle hmem hshared =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hle)
@@ -4368,6 +4413,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         hnotDead hshared halτ hcp).elim
   | @virtualMutLoan _ _ _ _ α₀ α β v_inner
       τ_f τ_view τ_seq hv hle hmem hshared =>
+      subst hΓ₀ hv₀ hτ₀
       subst hv
       have hα₀live : BC.LftLive Γ α₀ := by
         simpa [BC.LftLiveOpt] using hal.1
@@ -4375,6 +4421,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       exact (BC.ExtSubtype.usableMutLoan_not_copy hm
         hnotDead hshared halτ hcp).elim
   | cyclicMutLoan hv hmem hshared =>
+      subst hΓ₀ hv₀ hτ₀
       /- `SharedSubtype-CyclicMutableLoan` puts no lower bound on the shared
          view's lifetime, so — unlike `mutLoan`/`virtualMutLoan` above — it
          cannot be refuted through `usableMutLoan_not_copy`. WF-CYCLE plus the
@@ -4385,17 +4432,14 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hm.2 hshared halτ
         (copyable_of_copy hcp)).elim
-  | mutBorrow hv hτ hge hcompat hinner
-  | cyclicMutBorrow hv hτ hge hcompat hshared
-  | deadMutBorrow hv hτ hge hcompat hshared
-  | fakeMutLoan hv hτ hle hinner
-  | box hv hτ hinner
-  | botBot hv hτ hcompat
-  | bot hτ hcompat
-  | mutLoanRight hτ hinner
-  | mutBorrowExists hv hτ | cyclicMutBorrowExists hv hτ | deadMutBorrowExists hv hτ
-  | cyclicResBorrowExists hv hτ | fakeMutLoanExists hv hτ | mutLoanRightExists hτ
-  | resBorrowRightExists hτ =>
+  | mutBorrow hv hτ hge hcompat hinner ih
+  | fakeMutLoan hv hτ hle hinner ih
+  | box hv hτ hinner ih
+  | mutLoanRight hτ hinner ih
+  | mutBorrowExists hv hτ _ _ _ _ _ _ ih | fakeMutLoanExists hv hτ _ _ _ ih
+  | mutLoanRightExists hτ _ _ _ ih | resBorrowRightExists hτ _ _ _ ih =>
+      clear ih
+      subst hΓ₀ hv₀ hτ₀
       clear recurse
       cases hcp with
       | var hsource htarget hconstraint => simp_all
@@ -4405,16 +4449,37 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | shrLoan _ _ => simp_all
       | symbolic hs | ifThenElse hs => subst_vars; simp_all
       | fnPtr _ _ => simp_all
-  | lower hmρ hle hinner =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the inner view in `shared-exists(ρ)` (live, as `ρ' ≤ ρ`) has the same value and type, so `recurse` (measure `(sizeOf v, sizeOf τ)`) does not apply.
-      sorry
+  | cyclicMutBorrow hv hτ hge hcompat hshared
+  | deadMutBorrow hv hτ hge hcompat hshared
+  | botBot hv hτ hcompat
+  | bot hτ hcompat
+  | cyclicMutBorrowExists hv hτ | deadMutBorrowExists hv hτ
+  | cyclicResBorrowExists hv hτ =>
+      subst hΓ₀ hv₀ hτ₀
+      clear recurse
+      cases hcp with
+      | var hsource htarget hconstraint => simp_all
+      | lit _ _ => simp_all
+      | shrBorrow _ _ => simp_all
+      | tuple _ _ _ _ => simp_all
+      | shrLoan _ _ => simp_all
+      | symbolic hs | ifThenElse hs => subst_vars; simp_all
+      | fnPtr _ _ => simp_all
+  | lower hmρ hle _ ih =>
+      subst hΓ₀
+      have hm' : ExtModeLive Γ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hm.2 _ hmρ (hd.leDead hle)⟩
+      exact ih hm' rfl hv₀ hτ₀
   | adt hv hτ | adtView hv hτ =>
+      subst hΓ₀ hv₀ hτ₀
       -- The shared view is a folded ADT, which `BC.Copy` cannot consume.
       clear recurse
       subst_vars
       cases hcp with
       | lit | var | shrBorrow | tuple | shrLoan | symbolic | ifThenElse | fnPtr => simp_all
   | cons hv hτ hshared hlen hcomponents =>
+      subst hΓ₀ hv₀ hτ₀
       -- The shared view is a constructor application, which `BC.Copy` cannot consume.
       clear recurse
       subst_vars
