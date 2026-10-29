@@ -197,7 +197,13 @@ theorem refinePlace_frameTransport
     -- selected shared borrow are moded (`shared-exists(α₀)`, extended link), and
     -- `shared_access_preparation_supported` must be applied in that mode (certificate
     -- migration pending); then `finish_constructor_frameTransport` as before the migration
-    -- (git HEAD), for a constructor without existential lifetimes.
+    -- (git HEAD), for a constructor without existential lifetimes. With existential lifetimes,
+    -- BC instantiates them with the mode lifetime (InstExists-View, `γs = existsArgs c ρ^?`),
+    -- and the view of the loan content at the unfolded type composes SharedSubtype-Adt (fields
+    -- at the hidden `ηs`, `ηs ≥ ρ^?`) with `BC.TypeDecl.fieldTypes_lowerExists`, which needs
+    -- the Eval-Match-Adt premise `exists_shared_covariant(𝒟, T_d, c)` and `γs = existsArgs c ρ^?`:
+    -- both must be added as hypotheses here (and threaded from `EvalStmt.matchAdt` through
+    -- `source_match_folded`, with the path mode transported to the namespace-renamed image).
     sorry
 
 /-- Full arbitrary Match realization, including shared/cyclic preparation,

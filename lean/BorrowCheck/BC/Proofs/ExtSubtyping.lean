@@ -245,8 +245,8 @@ theorem ExtSubtype.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLf
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hle hge hnf hcp hcf _ _
     exact .sharedResBorrowExists he₀ he₁ hmρ hle hge hnf hcp hcf
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf _ _
-    exact .sharedAdtStructView he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf _ _
+    exact .sharedAdtStructView he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf
   case sharedConsAdtView =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hn hlenα hlenτ hc hnfα hnfτ hnfρ hf hlenυ
       hsplit hlenΓ _ ih hm₀ Α'
@@ -471,7 +471,7 @@ private theorem ExtSubtype.resBorrowObs_backward {D : DeclCtx} {Δ : TyVarCtx} {
     simp only [ResBorrowObs, toFree?_lift] at hobs ⊢
     exact absurd (hobs.leDead hle) (hρ _ hmρ)
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ hobs
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ hobs
     subst he₁
     simp only [ResBorrowObs] at hobs
   case sharedConsAdtView =>
@@ -800,7 +800,7 @@ theorem ExtSubtype.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     unfold_closed
     exact and_congr hcp' hcf'
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hd _ _ _ _ _ _ hf
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hd _ _ _ _ _ _ _ hf
     subst he₀ he₁ hf
     unfold_closed
     exact ⟨fun h => ⟨h.2, Values.LC_iff.mpr (TypeDecl.fieldTypes_closed hD hd (Values.LC_iff.mp h.2))⟩,
@@ -1336,7 +1336,7 @@ theorem ExtSubtype.wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
       ⟨Compat.wellFormedL_iff hD hcp (by lcv_close), fun _ => hcp⟩
       ⟨Compat.wellFormedL_iff hD hcf (by lcv_close), fun _ => hcf⟩
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ T T_d αs τs _ he₀ he₁ _ hd hone hlenα _ _ _ _ hf hc₀ hc₁
+    intro _ _ _ _ _ _ T T_d αs τs _ he₀ he₁ _ hd hone _ hlenα _ _ _ _ hf hc₀ hc₁
     subst he₀ he₁ hf
     have hτc : ∀ v ∈ τs, v.Closed := by
       have h := hc₀
@@ -1615,7 +1615,7 @@ theorem ExtSubtype.strict_to_shared {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCt
     subst hm₀
     cases hmρ
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ hm₀
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ hm₀
     subst hm₀
     cases hmρ
   case sharedConsAdtView =>
@@ -2568,8 +2568,8 @@ theorem ExtSubtype.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hle hge hnf hcp hcf _ _
     exact .sharedResBorrowExists he₀ he₁ hmρ hle hge hnf hcp hcf
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf _ _
-    exact .sharedAdtStructView he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf _ _
+    exact .sharedAdtStructView he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf
   case sharedConsAdtView =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γs he₀ he₁ hmρ hd hn hlenα hlenτ hc hnfα hnfτ hnfρ hf
       hlenυ hsplit hlenΓ _ ih Α' hΑ
@@ -2800,7 +2800,7 @@ theorem ExtSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : 
     subst he₀ he₁
     simp only [Value.shape, hcp.toShape, hcf.toShape]
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ _ _
     subst he₀ he₁
     simp only [Value.shape]
   case sharedConsAdtView =>
@@ -2999,7 +2999,7 @@ theorem ExtSubtype.regular_to_shared {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftC
     subst hm₀
     cases hmρ
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ hm₀
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ hm₀
     subst hm₀
     cases hmρ
   case sharedConsAdtView =>

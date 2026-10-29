@@ -7,6 +7,22 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
 
 namespace BorrowCheck.LLBCA.Call
 
+theorem _root_.BorrowCheck.LLBCA.LftCtx.extendC_empty (Γ : LftCtx) :
+    Γ.extendC ∅ = Γ.toLftCtx := by
+  simp [LftCtx.extendC, BC.LftCtx.extend, BC.LftCtx.killSet]
+
+/-- `InstExists` without instantiation: the view of the existential lifetimes, with no
+    added constraint, keeps the context and the environment (whose hidden constraints are
+    closed and valid). -/
+theorem _root_.BorrowCheck.LLBCA.InstExists.self {Γ : LftCtx} {Ω : Env} {π : Path} {T : String}
+    {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {υs : List Value} {ηs : List Lifetime}
+    (hr : EnvRead Ω π (.adt T n cons αs? τs υs ηs)) (hshc : ShcClosed Γ Ω)
+    (hhcv : HiddenConstraintsValid Γ Ω) : InstExists Γ Ω π Γ Ω :=
+  .view (C_H := ∅) (C'_H := ∅) hr (by simp) (by simp)
+    ⟨by rw [Finset.empty_union]; exact (LftCtx.extendC_empty Γ).symm,
+      (Finset.inter_eq_left.mpr Γ.hiddenLive).symm⟩ hshc hhcv rfl
+
 /-- A list of locally closed optional lifetimes consists of free lifetimes. -/
 theorem lftVars_ofOpt_of_LC {αs : List (Option BC.LftVar)}
     (h : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α) :
@@ -99,7 +115,7 @@ theorem source_match_instExists
     {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut
@@ -119,15 +135,39 @@ theorem source_match_instExists
       BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
         w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
-  -- TODO(exadt-w3): (WP30) realize BC `InstExists` (`hinst`) by LLBCα `InstExists` on the
-  -- observed value: InstExists-Reveal when BC reveals (its fresh `γs` become the hidden
-  -- lifetimes `ηs` of the value, renamed by Reorg-RenameHidden if needed; the constraints
-  -- `C` towards the shared loans are those of BC), InstExists-View when BC views (`γs` are
-  -- the hidden lifetimes `ηs` with the view constraints `C_H`), so that
-  -- `toBC(Γ_l) = Γc`; then the invariant at `Γ_l` (`hidden_wf` loses `ηs` on reveal,
-  -- `hidden_constraints_valid` keeps the remaining hidden constraints) and the unfolding
-  -- and refinement of `source_match_folded` at `Γ_l`, with the field types instantiated at
-  -- `γs` (`hwrite`).
-  sorry
+  /- Without a revealing instantiation (InstExists-View: `γs = ρ^?…`, InstExists-None:
+     no existential lifetime), BC keeps its lifetime context: LLBCα InstExists-View with no
+     recorded constraint keeps `Γ` and the environment, and the constructor is unfolded and
+     the checked branch refined as in `source_match_folded` (at any instantiation `γs`). -/
+  have hkeep : Γc = Γ.toBC →
+      ∃ Γ_l E₁ E' η, InstExists Γ E π_v Γ_l E₁ ∧ Γ_l.toBC = Γc ∧
+        RawRefine D Δ Γ_l E₁ E' ∧ Env.SimInvariant D Δ Γ_l [] E' ∧
+        Function.Injective η ∧ NamespaceAgrees S ν η ∧
+        BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
+        (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+          w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
+    intro hΓc
+    subst hΓc
+    obtain ⟨c', cons', αs'', τs'', vs', ηs', π_v', hc', hplace', hrefine⟩ :=
+      source_match_folded S hD hinj hi hsat hv haBC hd
+    have hcc : c' = c :=
+      hplace'.adt_constructor_eq hi.core.wellFormedAndLive.toWellFormed hplace
+    subst hcc
+    obtain ⟨E', η, href, hi', hη, hagree, hlayout, hv', -⟩ := hrefine γs Ω_r hwrite
+    exact ⟨Γ, E, E', η,
+      InstExists.self hplace.read_at_output hi.shcClosed hi.hiddenConstraintsValid, rfl,
+      href.toRaw hD hi, hi', hη, hagree, hlayout, hv'⟩
+  cases hinst with
+  | reveal hpm hfresh hγs hC hΓ' hlive =>
+      -- TODO(exadt-w3): (WP30) InstExists-Reveal: realize BC's fresh `γs` by LLBCα
+      -- InstExists-Reveal on the observed value (its hidden lifetimes `ηs`, renamed to `γs`
+      -- by Reorg-RenameHidden if needed; the constraints `C` towards the shared loans are
+      -- those of BC), so that `toBC(Γ_l) = Γc`; then the invariant at `Γ_l` (`hidden_wf`
+      -- loses `ηs`, `hidden_constraints_valid` keeps the remaining hidden constraints) and
+      -- the unfolding and refinement of `source_match_folded` at `Γ_l`, with the field types
+      -- instantiated at `γs` (`hwrite`).
+      sorry
+  | view hpm hlen hρ hΓ' => exact hkeep hΓ'
+  | none hn hγs hΓ' => exact hkeep hΓ'
 
 end BorrowCheck.LLBCA.Call

@@ -592,7 +592,7 @@ theorem ExtSubtype.collapse_fnptr {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     rw [hm] at hmρ
     cases hmρ
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ hm
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ _ hm
     rw [hm] at hmρ
     cases hmρ
   case sharedConsAdtView =>

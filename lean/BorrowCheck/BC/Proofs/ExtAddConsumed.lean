@@ -682,11 +682,11 @@ theorem ExtSubtype.addLiveConsumed_all {D : DeclCtx} {Δ : TyVarCtx} :
         hE.notForbidden hnf.2.2.1 hτ'.1.1.1, hE.notForbidden hnf.2.2.2.1 hτ.1.2,
         hE.notForbidden hnf.2.2.2.2 hτ'.1.2⟩ hcp hcf
   case sharedAdtStructView =>
-    intro _ _ _ _ _ ρ _ _ _ _ _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf φ Γ' hE _ hm hτ
+    intro _ _ _ _ _ ρ _ _ _ _ _ he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf φ Γ' hE _ hm hτ
       _
     subst he₀
     obtain ⟨hαs, hτs⟩ := Value.not_mem_allLifetimes_adt hτ
-    exact .sharedAdtStructView rfl he₁ hmρ hd hctor hlenα hlenτ
+    exact .sharedAdtStructView rfl he₁ hmρ hd hctor hsv hlenα hlenτ
       (fun i hi => hE.notForbidden (hnfα i hi) (hαs _ (List.getElem_mem hi)))
       (fun j hj => hE.noForbidden (hnfτ j hj) (Values.not_mem_allLifetimes_getElem hτs j hj))
       (hE.notForbidden hnfρ (hm ρ hmρ)) hf

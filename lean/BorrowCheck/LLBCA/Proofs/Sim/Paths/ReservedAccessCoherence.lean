@@ -370,7 +370,7 @@ private theorem ExtLiveReservedRoot.backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       intro _ ht
       subst hw
       simp only [ExtLiveReservedRoot] at ht
-  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ =>
+  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ _ =>
       intro _ ht
       subst hw
       simp only [ExtLiveReservedRoot] at ht

@@ -323,7 +323,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Match-Adt: refine an exact folded ADT view in every branch, after
       instantiating the existential lifetimes of the constructor of the branch
-      (`InstExists`). -/
+      (`InstExists`); through a shared borrow, these lifetimes must be
+      shared-covariant. -/
   | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
       {p π T τs T_d branches} {αs : List (Option Lifetime)}
       {γs? : Nat → List (Option Lifetime)} {Γs : Nat → LftCtx}
@@ -333,6 +334,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       D.HasTypeDecl T T_d →
       (∀ k ∈ branches, k < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, n ∈ branches) →
+      (∀ k b, branches[k]? = some b →
+        ∀ m, PathMode Γ Ω π m → m.IsShared → T_d.ExistsSharedCovariant D k) →
       (∀ k b, branches[k]? = some b →
         InstExists Γ Ω π (T_d.ctorExists k).length (γs? k) (Γs k)) →
       (∀ k b, branches[k]? = some b →

@@ -6,6 +6,7 @@ import BorrowCheck.BC.Path
 import BorrowCheck.BC.Declarations
 import BorrowCheck.BC.Compatibility
 import BorrowCheck.BC.Subtyping
+import BorrowCheck.BC.SharedVariance
 import BorrowCheck.BC.ExtSubtyping
 import BorrowCheck.BC.EnvFormat
 import BorrowCheck.BC.Rvalue

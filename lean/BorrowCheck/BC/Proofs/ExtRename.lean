@@ -733,10 +733,10 @@ theorem ExtSubtype.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} :
         hnf.2.2.2.1.substLifetimes ρ, hnf.2.2.2.2.substLifetimes ρ⟩
       (Compat.substLifetimes ρ hp) (Compat.substLifetimes ρ hf)
   case sharedAdtStructView =>
-    intro _ _ _ _ _ r _ _ _ _ _ he₀ he₁ hm hd hone hlenα hlenτ hnfα hnfτ hnfρ hf
+    intro _ _ _ _ _ r _ _ _ _ _ he₀ he₁ hm hd hone hsv hlenα hlenτ hnfα hnfτ hnfρ hf
     subst he₀ he₁ hm
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    refine .sharedAdtStructView rfl rfl rfl hd hone (by simpa using hlenα)
+    refine .sharedAdtStructView rfl rfl rfl hd hone hsv (by simpa using hlenα)
       (by simpa using hlenτ) (fun i hi => ?_) (fun j hj => ?_) (hnfρ.substLifetimes ρ) ?_
     · have hi' := hi
       simp only [List.length_map] at hi'

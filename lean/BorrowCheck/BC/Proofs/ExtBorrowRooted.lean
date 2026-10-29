@@ -189,7 +189,7 @@ theorem ExtSubtype.borrowRooted_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftC
       intro _
       subst hv
       trivial
-  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ =>
+  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ _ =>
       intro hσ
       subst hw
       exact hσ.elim

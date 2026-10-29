@@ -241,7 +241,7 @@ theorem ExtSubtype.copyableD_live {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : ExtLft
     subst he₀ he₁
     simp only [Value.CopyableD] at hc
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ _ _ _ hc
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ _ _ _ _ hc
     subst he₀ he₁
     simp only [Value.CopyableD] at hc
   case sharedConsAdtView =>
