@@ -19,9 +19,9 @@ components' chains bind, together, at most what the chain binds (`chainForget.tu
 
 The components' chains and forgettability are obtained in `ext(Γ₀)` (each step of a component
 drops the lifetimes its siblings bind in that step from the consumed set). Whether they also hold
-when the siblings' budgets are consumed (Forgettable-Tuple / HasType-Tuple) is a separate
-question (W-GROW), deliberately kept out of this decomposition: the result records exactly the
-budget each component's chain binds, which is what a consumed-set argument needs.
+when the siblings' budgets are consumed (HasType-Tuple) is a separate question, deliberately kept
+out of this decomposition: the result records exactly the budget each component's chain binds,
+which is what a consumed-set argument needs.
 
 Proof-only. -/
 

@@ -271,7 +271,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
              typing `has_type(inner, τ_c)` at `∅` (`hwf.2.2.1`, a chain from `toBC(inner)`,
              `HasType.toChain`, prefixed to it). Needs the backward transport of `chain_forget`
              (`ChainTransport`, TransportChainForget.lean: proved for every value form except
-             tuple / constructor (after the P3 used-budget rules), folded ADT and the payloads
+             tuple / constructor (the funding of the components' binders), folded ADT and the payloads
              stored with a typing (this case, ARB, ARL, `res = false`, VML: N3 itself, with the
              budget of the stored typing split off)), its side conditions (`HiddenBudget`: the
              budget hidden, which `_aux` does not record), and, at `inside = true` borrow
