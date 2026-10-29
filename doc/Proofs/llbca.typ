@@ -1271,7 +1271,7 @@ which funds the hidden lifetimes of $v$, and the binding budget $U subset.eq Y$,
 derivation may bind, where
 $Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$). HasType-Tail binds lifetimes
 of the binding budget by a chain, and HasType-Bot by a chain followed by forgettability. Tuples and constructor
-applications split and fund the budgets as in Forgettable-Tuple and Forgettable-Adt, and, as in
+applications split and fund the budgets as in Forgettable-Tuple and Forgettable-Adt, and, unlike them but as in
 the split of extended subtyping, each component sees the binding budgets allotted to its siblings as
 consumed (a sibling only needs to avoid what the others bind, not what merely funds them); a
 multiset used as a set stands for its support, so a lifetime lying in the binding budgets of
@@ -1558,10 +1558,11 @@ $
 
 *Definition (forgettable #llbca value):*\
 The structural judgement
-$#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$ mirrors BC (extended)
-forgettability; as in the typing, the multiset $Y$ is the budget funding the hidden lifetimes of
+$#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$ is implied by BC (extended)
+forgettability of a chain from the image (the converse does not hold); as in the typing, the multiset $Y$ is the budget funding the hidden lifetimes of
 $v$ and $U subset.eq Y$ the binding budget its chains may bind, both split
-between the parts of a value as BC splits $#kw("exists")$. As in BC, $mu^?$ is the lifetime of the innermost mutable borrow being
+between the parts of a value; unlike in the typing, a part does not see the binding budgets of
+its siblings as consumed. As in BC, $mu^?$ is the lifetime of the innermost mutable borrow being
 forgotten: forgetting an ADT value, we may assume that its hidden lifetimes outlive $mu^?$
 (Forgettable-Adt), whose folded fields ($not #kw("cons")$) are funded as roots and checked with nothing consumed. It checks what dropping the value physically loses: a dead mutable borrow and
 the borrow half of an activated reserved loan hold no content. We write
@@ -2731,7 +2732,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         quad forall i. thin #phiddenof($v_i$) subset.eq Y_i
         quad union.plus.big_i U_i subset.eq U
         quad forall i. thin U_i subset.eq Y_i$,
-      $forall i. quad #fv($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) U_j$)$,
+      $forall i. quad #fv($Gamma$,
         $mu^?$, $Alpha$, $Y_i$, $U_i$, $#kw("inside")$, $v_i$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $(#ov($v_i$))$)$,
@@ -2773,7 +2774,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
           forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k)
         quad (not #kw("cons") arrow.r.double forall k. thin Y_k = #phiddenof($upsilon_k$))$,
       $forall k. thin U_k subset.eq Y_k$,
-      $C_k = (#kw("if") #kw("cons") #kw("then") #cs($Gamma'$) union union.plus.big_(j != k) U_j #kw("else") emptyset)$,
+      $C_k = (#kw("if") #kw("cons") #kw("then") #cs($Gamma'$) #kw("else") emptyset)$,
       $forall k. quad #fv($#lxwith($Gamma'$, "consumed", $C_k$)$,
         $mu^?$, $Alpha$, $Y_k$, $U_k$, $#kw("inside")$, $upsilon_k$)$,
       $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
