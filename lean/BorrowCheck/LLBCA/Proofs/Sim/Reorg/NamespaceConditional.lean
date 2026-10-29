@@ -176,7 +176,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       fun x w _ => by simp [LftCtx.ofBC], ?_⟩
     · cases wrapped with
       | false | true =>
-          simp [Env.consAnonList, Env.hiddenAdt, Env.hiddenOf, conditionalFixtureEnv,
+          simp [Env.consAnonList, Env.hiddenOf, conditionalFixtureEnv,
             conditionalFixtureHead, Env.bindings, Value.hiddenAdt, Value.hiddenOf, Value.retained,
             LftCtx.ofBC]
     · intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr

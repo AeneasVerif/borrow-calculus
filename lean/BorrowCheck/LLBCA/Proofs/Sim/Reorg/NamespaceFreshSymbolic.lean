@@ -1115,7 +1115,7 @@ private theorem namespaceRegression_invariant :
       ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
         fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
       fun x w _ => by simp [LftCtx.ofBC], ?_⟩
-    · simp [Env.consAnonList, Env.hiddenAdt, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
+    · simp [Env.consAnonList, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
         Value.hiddenAdt, Value.hiddenOf, Value.retained, LftCtx.ofBC]
     · intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
       rw [Env.consAnonList_nil] at hr
