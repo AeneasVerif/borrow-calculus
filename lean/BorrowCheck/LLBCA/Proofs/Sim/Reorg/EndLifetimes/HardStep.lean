@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
-public import BorrowCheck.BC.Proofs.ExtMutLoanLower
+public import BorrowCheck.BC.Proofs.ExtLoanLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AlphaAtWalk
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveGiveBack
@@ -208,73 +208,79 @@ private theorem cmlCreate_step {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α�
     · exact hα'n.not_mem hγ
     · exact hL γ hγ
 
+/-- **Lowering loan lifetimes along a chain** (`BC.ExtSubtype.loanLower_both` at every step):
+    the steps of a chain from a well-formed closed type give steps, with the same bound sets,
+    from any lowering of it, ending in a lowering of the last type. -/
+private theorem chain_loanLower {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} :
+    ∀ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime),
+      (∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+        (τs i.castSucc) (τs i.succ)) →
+      (τs 0).WellFormedL D Δ.toBC → (τs 0).Closed →
+      ∀ a, BC.Value.LoanLower a (τs 0) →
+      ∃ τs' : Fin (n + 1) → BC.Value, τs' 0 = a ∧
+        BC.Value.LoanLower (τs' (Fin.last n)) (τs (Fin.last n)) ∧
+        ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+          (τs' i.castSucc) (τs' i.succ)
+  | 0, τs, _, _, _, _, a, hlow => ⟨fun _ => a, rfl, hlow, fun i => i.elim0⟩
+  | n + 1, τs, Xs, hsteps, hw, hc, a, hlow => by
+    have hs0 : BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs 0)) Α m
+        (τs 0) (τs (Fin.succ 0)) := hsteps 0
+    obtain ⟨b, hb, hsb⟩ := (BC.ExtSubtype.loanLower_both hD).1 hs0 a hlow hw hc
+    obtain ⟨τt, ht0, htl, htsteps⟩ := chain_loanLower hD n (fun i => τs i.succ)
+      (fun i => Xs i.succ) (fun i => hsteps i.succ) ((hs0.wellFormedL_iff hD hc).mp hw)
+      ((hs0.closed_iff hD).mp hc) b hb
+    refine ⟨Fin.cons a τt, rfl, ?_, ?_⟩
+    · rw [← Fin.succ_last, Fin.cons_succ]
+      exact htl
+    · intro i
+      induction i using Fin.cases with
+      | zero =>
+        have e : (0 : Fin (n + 1)).castSucc = 0 := rfl
+        rw [e, Fin.cons_zero, Fin.cons_succ, ht0]
+        exact hsb
+      | succ i =>
+        have e : i.succ.castSucc = i.castSucc.succ := rfl
+        rw [e, Fin.cons_succ, Fin.cons_succ]
+        exact htsteps i
+
 /-- A `chain_forget` of `mutl(α, τ)` gives one of `mutl(∅, τ)` (the dead loan lifetime of the
-    cyclic-loan creation replaced by `∅`). -/
-private theorem chainForget.mutLoan_none {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool} {α : Lifetime} {τ : BC.Value}
+    cyclic-loan creation replaced by `∅`): the loan lifetime is lowered along the whole chain
+    (`chain_loanLower`), and the forgettability of the last type goes down with it. -/
+private theorem chainForget.mutLoan_none {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool} {α : Lifetime}
+    {τ : BC.Value} (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
     (h : chainForget D Δ Γ μ Α U inside (.mutLoan (some α) τ)) :
     chainForget D Δ Γ μ Α U inside (.mutLoan none τ) := by
-  obtain ⟨Y₁, X, τ', hY, hc, ⟨n, τs, Xs, h0, hlast, hcount, hsteps⟩, hf⟩ := h
-  cases n with
-  | zero =>
-    have hτ' : τ' = .mutLoan (some α) τ := by
-      rw [← hlast, ← h0]
-      rfl
-    subst hτ'
-    cases hf with
-    | mutLoan hv _ hcont _ =>
-      injection hv with _ hτ
-      subst hτ
-      exact ⟨Y₁, X, .mutLoan none τ, hY, hc, Chain.refl _,
-        .mutLoan (β := none) rfl (fun _ ha => by cases ha) hcont (Or.inr .empty)⟩
-    | _ => simp only [reduceCtorEq] at *
-  | succ n =>
-    /- The first step, from `mutl(α, τ)`, is lowered to a step from `mutl(∅, τ)`
-       (`BC.ExtSubtype.mutLoan_lower_none`); the rest of the chain is unchanged. -/
-    have hσ : (Γ.withExists (Γ.exists ∪ Xs 0)).NoForbidden τ := by
-      /- TODO(exadt-w3): the loan's content type `τ` avoids the forbidden lifetimes of the
-         first step's context (the consumed lifetimes and the lifetimes `X₀` the step binds).
-         The lowering needs it only for ExtSubtype-ReservedLoan-Dead-Right
-         (`mutl(β, τ_f) ≤ resl(∅, τ_p, τ_c, β, τ_f)`), which does not check `no_forbidden(τ_f)`;
-         without it the lowering is false (`BC.ExtSubtype.mutLoan_lower_none`). Every other
-         first step checks `τ` itself.
-         Missing fact: nothing in scope constrains `X₀`, and the `no_forbidden` premises of
-         Forgettable-MutableBorrow / -ReservedLoan constrain the content image only at the
-         borrow node (not a loan whose image is dropped below a hidden shared loan or a ghost,
-         nor — until the removal of the affine split of Forgettable-Tuple / -Adt is mirrored —
-         the siblings' budgets those rules consume). Closing it needs one of:
-         (A) hidden-lifetime freshness — the lifetimes bound by a chain step (`X₀`) and the
-         binding budgets consumed in `Γ` (by HasType-Tuple / -Cons above the HasType-Bot node)
-         never occur in the content type of a loan reached by the forgettability derivation
-         (no invariant states this today); or (B) a whole-chain
-         lowering — replace the first step by `mutl(∅, τ) ≤ …` and re-derive the remaining
-         steps, allowing ExtSubtype-ReservedLoan-Dead-Right to be replaced by a step that keeps
-         `β = ∅` along the chain (unproved; it changes every later step's source). The
-         alternative of prepending `mutl(∅, τ) ≤ mutl(α, τ)` needs `no_forbidden(Γ, mutl(α, τ))`
-         at the leaf, which is false in general (a loan inside an existential ADT may mention
-         the ADT's hidden lifetime, consumed by a sibling). -/
-      sorry
-    have h0' : τs (Fin.castSucc 0) = .mutLoan (some α) τ := h0
-    have hlow := BC.ExtSubtype.mutLoan_lower_none (β := some α) (h0' ▸ hsteps 0) hσ
-    refine ⟨Y₁, X, τ', hY, hc,
-      ⟨n + 1, Function.update τs 0 (.mutLoan none τ), Xs, by simp, ?_, hcount, fun i => ?_⟩, hf⟩
-    · rw [Function.update_of_ne (Fin.last_pos.ne' : Fin.last (n + 1) ≠ 0)]
-      exact hlast
-    · by_cases hi : i = 0
-      · subst hi
-        have hs : (Fin.succ (0 : Fin (n + 1)) : Fin (n + 2)) ≠ 0 := Fin.succ_ne_zero _
-        rw [Function.update_of_ne hs]
-        simpa using hlow
-      · have hc' : (Fin.castSucc i : Fin (n + 2)) ≠ 0 := by
-          intro h
-          exact hi (Fin.castSucc_eq_zero_iff.mp h)
-        rw [Function.update_of_ne hc', Function.update_of_ne (Fin.succ_ne_zero i)]
-        exact hsteps i
+  obtain ⟨Y₁, X, τ', hY, hcons, ⟨n, τs, Xs, h0, hlast, hcount, hsteps⟩, hf⟩ := h
+  have hw0 : (τs 0).WellFormedL D Δ.toBC := by
+    rw [h0, BC.Value.WellFormedL]
+    exact hw
+  have hc0 : (τs 0).Closed := by
+    rw [h0]
+    exact ⟨by simp [BC.LftVar.ClosedIn], hc⟩
+  have hlow : BC.Value.LoanLower (.mutLoan none τ) (τs 0) :=
+    .mutLoan (β' := none) (β := some α) rfl h0 (Or.inl rfl) (.refl rfl)
+  obtain ⟨τs', h0', hlast', hsteps'⟩ := chain_loanLower hD n τs Xs hsteps hw0 hc0 _ hlow
+  rw [hlast] at hlast'
+  exact ⟨Y₁, X, τs' (Fin.last n), hY, hcons, ⟨n, τs', Xs, h0', rfl, hcount, hsteps'⟩,
+    (BC.ExtSubtype.loanLower_both hD).2 hf _ hlast'⟩
+
+/-- The latest future view of a weakly well-formed mutable loan is well formed. -/
+private theorem mutLoan_latest_wf {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (h : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).WeakWellFormed D Δ) :
+    BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
+  rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with he | hm
+  · rw [he]
+    exact h.1
+  · exact (h.2 _ hm).1
 
 /-- `cmlCreate_forget` without an avoidance hypothesis (the leaf transport of
     `HasType.write_back_of_step_nf`). -/
 private theorem cmlCreate_forget_nf {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
     {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed) (hlw : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs))
     (hα' : α'_l = some α_l ∨ α'_l = none) {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
     (h : ForgettableU D Δ Γ μ Α Y U inside (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
@@ -282,13 +288,14 @@ private theorem cmlCreate_forget_nf {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} 
   have hcf := Forgettable.mutLoan_inv h
   rcases hα' with rfl | rfl
   · exact .cyclicMutLoan rfl hcf
-  · exact .cyclicMutLoan rfl hcf.mutLoan_none
+  · exact .cyclicMutLoan rfl (hcf.mutLoan_none hD hlw.toL (hlw.closed _))
 
 /-- LLBCα forgettability of the created cyclic loan from that of the loan, in a context binding
     nothing in which the loan's image avoids the forbidden lifetimes: the leaf `chain_forget` of
     Forgettable-MutableLoan gets the step `mutl(α'_l, τ) ≤ mutl(α_l, τ)` prepended. -/
 private theorem cmlCreate_forget {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
     {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed) (hlw : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs))
     (hα' : α'_l = some α_l ∨ α'_l = none) {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
     (hnf : Γ.NoForbidden (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC)
@@ -303,7 +310,7 @@ private theorem cmlCreate_forget {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α
         (α_l := α_l) (α'_l := none) (τ_f := τ_f) (τs := τs) (Or.inr rfl) (Α := Α) hnf).1
       simp only [Value.toBC] at hs
       exact .cyclicMutLoan rfl (hcf.cons hs)
-    | false => exact .cyclicMutLoan rfl hcf.mutLoan_none
+    | false => exact .cyclicMutLoan rfl (hcf.mutLoan_none hD hlw.toL (hlw.closed _))
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β₀ β : Lifetime} {v : Value}
@@ -1405,9 +1412,11 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             (by simp only [Value.hiddenAdt])
             (by simp only [Value.retained]) (by simp only [Value.own]) (by trivial)
             (fun _ hnf => cmlCreate_step hα'opt hnf)
-            (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf) hΓ ht)
+            (fun _ hnf hf => cmlCreate_forget hD (mutLoan_latest_wf (hvWeak.read hreadInner))
+              hα'opt hnf hf) hΓ ht)
           (fun _ hnf => cmlCreate_step hα'opt hnf)
-          (fun _ hf => cmlCreate_forget_nf hα'opt hf)
+          (fun _ hf => cmlCreate_forget_nf hD (mutLoan_latest_wf (hvWeak.read hreadInner))
+            hα'opt hf)
           hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner)
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
