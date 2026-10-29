@@ -536,13 +536,56 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                       -- monotone in the context without it.
                       sorry
           | false =>
-              -- TODO(exadt-w3): `inner` forgettable at `inside = false` from its stored
-              -- forgettability `Forgettable₀ (ext Γ) Αw true inner` (`hwf.2.2.2.2.1`): needs the
-              -- `inside = false` loan conditions of `inner` (from `hf`: `α`, hence `α₀`, dead,
-              -- and the typing `hwf.2.2.1` in `kill(Γ, α₀) = Γ`) and the `none → μ^?` change of
-              -- the `inside = true` case. (The N3 route through the typing alone is FALSE, session
-              -- 2026-10-27d.)
-              sorry
+              -- the content from its stored typing `has_type(inner, τ_f)` in `kill(Γ, α₀) = Γ`
+              -- (`α`, hence `α₀`, is dead outside a borrow) by `HasTypeY.forgetA`, with the
+              -- `chain_forget` of `τ_f`: the image's (binding nothing), prefixed by the
+              -- future-view sequence (as in the VML case of `chainTransportW`)
+              by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧ TransportSide Γ inner
+              · case pos =>
+                  obtain ⟨rfl, hb, hside⟩ := hok
+                  have hcf : chainForget D Δ (.ext Γ) μ Α 0 false
+                      (.mutLoan (some α) (latestFuture τ_f τs)) := chainForget_ext hf
+                  have hαd : BC.LftDead (Γ : BC.LftCtx) (some α) := hcf.mutLoan_dead
+                  have hα₀d : BC.LftDead (Γ : BC.LftCtx) (some α₀) := hαd.leDead hwf.2.1
+                  have htype := hwf.2.2.1
+                  rw [LftCtx.kill_eq_of_dead hα₀d] at htype
+                  have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular τ_f
+                      (latestFuture τ_f τs) :=
+                    (Chain.of_ext hwf.2.2.2.1.baseToLatest).change_alpha_core hret
+                      (fun a ha => by simp at ha)
+                  have hc := chainForget.prepend hpre (chainForget.of_mutLoan_ext (β := some α) hcf)
+                  rw [zero_add] at hc
+                  have hinH : ∀ a ∈ inner.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hinV hHH
+                  have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) inner.hiddenOf.toFinset Αw Α :=
+                    fun β hβ => by
+                      rcases hret β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
+                      case inl => exact Or.inl hd
+                      case inr.inl => exact Or.inr (Or.inl hm)
+                      case inr.inr =>
+                        exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
+                          hout a ha (hinS a (Multiset.mem_toFinset.mp has)), hle⟩)
+                  have hfb := HasTypeY.forgetA hD htype rfl rfl
+                    (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+                    inner.hiddenOf.toFinset 0 false allowDead hwf.1 hret' hret'
+                    (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
+                    (fun a ha => Multiset.mem_toFinset.mpr ha) hb hinH hside
+                    (hdist.read (.virtualMutLoan rfl rfl (.base rfl rfl))) le_rfl
+                    (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc
+                  rw [add_zero] at hfb
+                  exact hfb.mono_budget hinY
+              · case neg =>
+                  -- TODO(exadt-w4): `inner` forgettable at `inside = false` from its stored
+                  -- typing (closed above) when (i) `Γ₀ = Γ`, (ii) `HiddenBudget Γ μ Α 0` (`μ^?`
+                  -- and the index `Α` free of hidden lifetimes) and (iii) `TransportSide Γ inner`.
+                  -- Missing otherwise: (i) below an ADT field the image's BC forgettability is
+                  -- only in `Γ₀`, the typing only in `Γ` (needs the typing moved by
+                  -- `HasTypeY.mono_cone` under the unrecorded cone condition, and `forgetA` over a
+                  -- weakening of the LLBCα context); (ii), (iii) are not recorded by `_aux` (the
+                  -- cone hypothesis `hcone` does not give them). (The route through the stored
+                  -- forgettability `Forgettable₀ (ext Γ) Αw true inner` would need the
+                  -- `inside = false` loan conditions of `inner`; the N3 route through the typing
+                  -- alone at `Γ` is FALSE without the side conditions, session 2026-10-27d.)
+                  sorry
       | fakeMutLoan α inner =>
           simp only [Value.toBC] at hf
           obtain ⟨hc, hor⟩ := xf_mutLoan_inv hf
