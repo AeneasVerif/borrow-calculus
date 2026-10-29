@@ -19,12 +19,33 @@ import Lean
 import BorrowCheck.BC
 import BorrowCheck.BC.Proofs.Tactics.Lemmas
 import BorrowCheck.BC.Proofs.Tactics.LftDecide
+import BorrowCheck.BC.Proofs.Tactics.AllValid
 import BorrowCheck.BC.Tactics.Trace
 
 namespace BorrowCheck.BC.Tactics
 
 open Lean Meta Elab Tactic
 open BorrowCheck.BC
+
+/-- `decide +kernel`. A goal with free variables (the unknown parts `ext` of the
+    external declarations of a crate) is rejected by `decide`, even when its
+    evaluation never inspects them: the kernel then reduces `decide P` itself,
+    and the goal is closed only if it reduces to `true`. -/
+elab "bc_decide" : tactic => withMainContext do
+  let g ← getMainGoal
+  let t ← instantiateMVars (← g.getType)
+  if !t.hasFVar then
+    evalTactic (← `(tactic| decide +kernel))
+    return
+  if t.hasMVar then throwError "bc_decide: the goal contains metavariables"
+  let inst ← synthInstance (mkApp (mkConst ``Decidable) t)
+  let d := mkApp2 (mkConst ``Decidable.decide) t inst
+  match Kernel.isDefEq (← getEnv) (← getLCtx) d (mkConst ``Bool.true) with
+  | .ok true =>
+    g.assign (mkApp3 (mkConst ``of_decide_eq_true) t inst
+      (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
+    replaceMainGoal []
+  | _ => throwError "bc_decide: the proposition does not reduce to `true`"
 
 /-- Constructors the search never tries: transitivity, symmetry and the
     subtyping step of `Forgettable` make it loop, `LftLe` has a dedicated
@@ -62,7 +83,15 @@ def normLemmas : List Name :=
    ``Value.tyvars, ``Value.substDecl, ``TypeDecl.fieldTypes, ``Value.substFunDecl,
    ``Value.noEmptyLifetime, ``Value.substLifetimes, ``Env.substLifetimes,
    ``Value.openBody, ``Value.openLft, ``Value.closeBody, ``Value.closeLft, ``Value.shiftLft,
-   ``Value.Closed, ``Value.ClosedIn, ``Values.allLifetimes, ``Literal.Val.ty, ``Literal.Val.toType,
+   ``Value.Closed, ``Value.ClosedIn, ``Values.ClosedIn, ``LftVar.ClosedIn, ``LftVar.openLft,
+   ``LftVarConstraint.Closed, ``LftVarConstraint.ClosedIn, ``LftVarConstraint.openBody,
+   ``LftVarConstraint.openFree, ``LftVar.openFree, ``LftVar.openFreeList, ``LftVar.openBody, ``LftLiveNonempty,
+   ``FunDecl.instConstraints, ``LftOptConstraint.closeBody, ``LftVar.closeLft,
+   ``LftOptConstraint.toVar, ``LftVarConstraint.toFree, ``LftVarConstraint.closeBody,
+   ``LftVarConstraint.closeLft, ``FunDecl.sig, ``DeclCtx.fnSig,
+   ``TypeDecl.substConstraints, ``LftVar.shift, ``LftCtx.lifetimes, ``LftConstraint.lifetimes,
+   ``LftVarConstraint.mapFree, ``LftVar.mapFree, ``substDeadB,
+   ``Values.allLifetimes, ``Literal.Val.ty, ``Literal.Val.toType,
    ``FunDecl.binders, ``TypeDecl.default, ``List.findIdx?_cons, ``List.findIdx?_nil, ``outVar,
    ``LftVar.rename, ``FunDecl.env, ``Env.update,
    ``Block.typeVars, ``Statement.typeVars, ``Statement.typeVarsLitBranches,
@@ -77,12 +106,25 @@ def normLemmas : List Name :=
    ``typeVarsLitBranches_ofList, ``typeVarsCtorBranches_ofList,
    ``symbolsLitBranches_ofList, ``symbolsCtorBranches_ofList]
 
-/-- Lemmas computing on concrete lists and options, used with `normLemmas` when
+/-- Lemmas computing on concrete lists, options and finite sets, used with `normLemmas` when
     rewriting a goal that still contains unknowns (`simp only`). -/
 def listLemmas : List Name :=
   [``List.map_cons, ``List.map_nil, ``List.getElem?_cons_zero, ``List.getElem?_cons_succ,
    ``List.getElem_cons_zero, ``List.getElem_cons_succ, ``Option.getD_some,
-   ``List.length_cons, ``List.length_nil]
+   ``List.length_cons, ``List.length_nil, ``Finset.insert_subset_iff]
+
+/-- The list of lifetimes `[#β0, …, #β(n-1)]`: fresh for every crate, whose
+    lifetime names are identifiers. -/
+def freshLfts (n : Nat) : MetaM Expr :=
+  mkListLit (mkConst ``Lifetime)
+    ((List.range n).map fun i => mkApp (mkConst ``Lifetime.mk) (mkStrLit s!"#β{i}"))
+
+/-- An unknown list: a metavariable, or a list of metavariables (fixed in
+    length by unification; `⟨?name⟩` once eta-expanded). -/
+def unknownList (l : Expr) : Bool :=
+  let isUnknown (e : Expr) : Bool :=
+    e.isMVar || (e.isAppOfArity ``Lifetime.mk 1 && e.appArg!.isMVar)
+  l.isMVar || (l.listLit?.any fun (_, es) => es.all isUnknown)
 
 /-- The failure reached at the smallest remaining depth: the most precise
     explanation of a failed search. -/
@@ -113,43 +155,61 @@ def closesWith (g : MVarId) (tac : TacticM Unit) : TacticM Bool := do
 /-- `decide`, after unfolding the predicates on lifetimes and type variables into
     their computable form. -/
 def tryDecide (g : MVarId) : TacticM Bool := do
-  let tac ← `(tactic| decide +kernel)
+  let tac ← `(tactic| bc_decide)
   if ← closesWith g (evalTactic tac) then return true
   let tac ← `(tactic|
     (simp only [LftLive, LftLiveNonempty, LftLiveOpt, LftCtx.fresh, lftDead_iff, LftCtx.kill,
+      addLives_live, LftVar.openFree, LftVar.openBody, LftVar.openLft, LftVar.toFree?,
+      LftVar.ofOpt, List.map_cons, List.map_nil, ite_true, Option.map_some,
+      LftVarConstraint.toFree, Option.bind_some, LftCtx.lifetimes,
       lftLe_iff_lftLeB, killSet_eq_killSetB, EndableLifetimeCtx, TyVarForget, TyVarMove,
       TyVarCopy, LftGe, variance_le_iff, WfVarLft, TypeDecl.lftVariance,
       TypeDecl.tyVarVariance, Variance.compose, Variance.reverse, List.getElem_cons_zero,
       List.getElem_cons_succ, List.getElem?_cons_zero, List.getElem?_cons_succ]
-     decide +kernel))
+     bc_decide))
   closesWith g (evalTactic tac)
 
 /-- The equations of the BC functions, and the definitions of the type and
-    function declarations occurring in `g` (the declarations of a crate), for
-    `simp`. -/
+    function declarations occurring in `g` (the declarations of a crate, possibly
+    applied to the unknown parts of its external declarations), for `simp`. -/
 def simpLemmasFor (g : MVarId) : MetaM (Array (TSyntax ``Lean.Parser.Tactic.simpLemma)) := do
   let ty ← instantiateMVars (← g.getType)
   let mut decls : Array Name := #[]
   for c in ty.getUsedConstants do
     if let some info := (← getEnv).find? c then
-      if info.type.isConstOf ``TypeDecl || info.type.isConstOf ``FunDecl then
+      -- the declarations of a crate with external items take `ext : X.Externals`
+      let rec body : Expr → Expr
+        | .forallE _ _ b _ => body b
+        | e => e
+      if (body info.type).isConstOf ``TypeDecl || (body info.type).isConstOf ``FunDecl then
         if info.hasValue then decls := decls.push c
   (normLemmas.toArray ++ listLemmas.toArray ++ decls).mapM fun n =>
     `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident)
 
 def trySimp (g : MVarId) : TacticM Bool := do
   let lemmas ← simpLemmasFor g
-  let tac ← `(tactic| simp (disch := decide) [$lemmas,*])
+  let tac ← `(tactic| simp (disch := bc_decide) [$lemmas,*])
   if ← closesWith g (evalTactic tac) then return true
-  let tac ← `(tactic| (simp (disch := decide) only [$lemmas,*]; decide +kernel))
+  let tac ← `(tactic| (simp (disch := bc_decide) only [$lemmas,*]; bc_decide))
   closesWith g (evalTactic tac)
+
+/-- Close `g` by `simp` with the equations of the BC functions and the
+    lemmas `extra`, deciding what remains. -/
+def simpCloseWith (g : MVarId) (extra : Array Name) : TacticM Bool := do
+  let lemmas := (← simpLemmasFor g) ++
+    (← extra.mapM fun n => `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident))
+  if ← closesWith g (evalTactic (← `(tactic| simp (config := { decide := true }) [$lemmas,*]))) then
+    return true
+  closesWith g (evalTactic (← `(tactic| (simp [$lemmas,*]; bc_decide))))
 
 /-- Rewrite `g` with the equations of the BC functions (which do not reduce by
     unification when they are defined by well-founded recursion). Returns `none`
     if nothing changed, `some none` if the goal was closed, and `some (some g')`
     for the rewritten goal `g'`. -/
-def simpNorm? (g : MVarId) : TacticM (Option (Option MVarId)) := do
-  let lemmas ← simpLemmasFor g
+def simpNorm? (g : MVarId) (extra : Array Name := #[]) :
+    TacticM (Option (Option MVarId)) := do
+  let lemmas := (← simpLemmasFor g) ++
+    (← extra.mapM fun n => `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident))
   let s ← saveState
   try
     setGoals [g]
@@ -176,7 +236,7 @@ def rwEndLft? (g : MVarId) : TacticM (Option MVarId) := do
   for r in [e.appArg!, none_] do
     let h ← mkFreshExprMVar (← mkEq e r)
     if ← closesWith h.mvarId! (do
-        evalTactic (← `(tactic| (rw [endLft_eq_endLftB]; decide +kernel)))) then
+        evalTactic (← `(tactic| (rw [endLft_eq_endLftB]; bc_decide)))) then
       let rwr ← g.rewrite ty h
       return some (← g.replaceTargetEq rwr.eNew rwr.eqProof)
   return none
@@ -282,8 +342,9 @@ def assignStuck (m : MVarId) (e : Expr) : MetaM Bool := do
   return false
 
 /-- The metavariable blocking the reduction of `e`, including the discriminant
-    of a stuck `match`. -/
-def stuckMVar? (e : Expr) : MetaM (Option MVarId) := do
+    of a stuck `match`, and under nested stuck applications
+    (`List.map f (List.map g ?m)`). -/
+partial def stuckMVar? (e : Expr) : MetaM (Option MVarId) := do
   if let some m ← getStuckMVar? e then return some m
   if let some app ← matchMatcherApp? e then
     for d in app.discrs do
@@ -300,6 +361,8 @@ def stuckMVar? (e : Expr) : MetaM (Option MVarId) := do
         unless ← m.isAssigned do
           let ty ← whnfD (← m.getType)
           if ty.isAppOf ``List || ty.isAppOf ``Option then return some m
+      else if arg.isApp && arg.getAppFn.isConst && !(← isConstructorApp arg) then
+        if let some m ← stuckMVar? arg then return some m
   return none
 
 /-- Assign the stuck metavariable `m` as `assignStuck` does and continue with `k`;
@@ -415,6 +478,116 @@ partial def bcUnify (a b : Expr) (fuel : Nat := 200) : MetaM Bool := do
       return true
   return false
 
+/-- The shape premises of a rule: the pairs `(k, C)` of its premises `x = C …`
+    where `x` is the `k`-th argument of its conclusion and `C` a constructor
+    (the judgements are stated with parameters and such equality premises). -/
+initialize shapeCache : IO.Ref (Std.HashMap Name (Array (Nat × Name))) ← IO.mkRef {}
+
+def ctorShapes (c : Name) : MetaM (Array (Nat × Name)) := do
+  if let some r := (← shapeCache.get)[c]? then return r
+  let some info := (← getEnv).find? c | return #[]
+  let r ← forallTelescopeReducing info.type fun xs concl => do
+    let cargs := concl.getAppArgs
+    let mut out := #[]
+    for x in xs do
+      let t ← whnfR (← inferType x)
+      let some (_, lhs, rhs) := t.eq? | continue
+      let some C := rhs.getAppFn.constName? | continue
+      unless (← isConstructorApp' rhs) || (← getEnv).isConstructor C do continue
+      if let some k := cargs.findIdx? (· == lhs) then
+        out := out.push (k, C)
+    return out
+  shapeCache.modify (·.insert c r)
+  return r
+where
+  isConstructorApp' (e : Expr) : MetaM Bool := do
+    match e.getAppFn.constName? with
+    | some n => return (← getEnv).isConstructor n
+    | none => return false
+
+/-- Whether the rule `c` cannot conclude a judgement with the arguments `args`:
+    one of its shape premises `x = C …` meets an argument whose head is another
+    constructor. -/
+def ctorExcluded (c : Name) (args : Array Expr) : MetaM Bool := do
+  for (k, C) in ← ctorShapes c do
+    if h : k < args.size then
+      let a ← whnfR (← instantiateMVars args[k])
+      if let some C' := a.getAppFn.constName? then
+        if C' != C && (← getEnv).isConstructor C' then return true
+  return false
+
+/-- The simp context computing the closed instantiated signature types
+    `Value.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs`
+    (`Value.substDecl` is defined by well-founded recursion, and the general
+    normalization with the declarations of the crate is much slower). -/
+def sigSimpCtx : MetaM Simp.Context := do
+  let mut thms : SimpTheorems := {}
+  for n in [``Value.substFunDecl, ``Value.substDecl, ``FunDecl.binders, ``TypeDecl.default,
+      ``TypeDecl.tyArg, ``TypeDecl.lftArg, ``TypeDecl.substLftVar, ``TypeDecl.substConstraints,
+      ``LftVar.shift, ``Value.shiftLft, ``List.findIdx?_cons, ``List.findIdx?_nil,
+      ``List.map_cons, ``List.map_nil, ``List.getElem?_cons_zero, ``List.getElem?_cons_succ,
+      ``Option.getD_some, ``Option.getD_none, ``Option.map_some, ``Option.map_none,
+      ``TypeDecl.fieldTypes, ``TypeDecl.ctor, ``Constructor.types, ``LftVar.ofOpt,
+      ``List.getElem_cons_zero, ``List.getElem_cons_succ] do
+    thms ← if (← getConstInfo n).isThm then thms.addConst n else thms.addDeclToUnfold n
+  Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])
+    (congrTheorems := ← getSimpCongrTheorems)
+
+/-- `e` computed by `sigSimpCtx`, if no instantiation is left. -/
+def simpSig? (ctx : Simp.Context) (e : Expr) : MetaM (Option Simp.Result) := do
+  try
+    let (r, _) ← Meta.simp e ctx
+    if r.expr.containsConst (fun n => n == ``Value.substDecl || n == ``Value.substFunDecl ||
+        n == ``TypeDecl.fieldTypes) then
+      return none
+    return some r
+  catch _ => return none
+
+/-- The closed subterms `Value.substFunDecl f_d αs τs τ` and
+    `T_d.fieldTypes n αs τs` of `e`. -/
+def closedSigs (e : Expr) : Array Expr := Id.run do
+  let mut acc : Array Expr := #[]
+  let mut todo : List Expr := [e]
+  while !todo.isEmpty do
+    match todo with
+    | [] => pure ()
+    | e :: rest =>
+      todo := rest
+      let isSig (e : Expr) :=
+        e.isAppOfArity ``Value.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 4
+      -- an element `(T_d.fieldTypes n αs τs)[k]'h`: computed as a whole, as the
+      -- proof `h` depends on the list
+      if (isSig e || (e.isAppOfArity ``GetElem.getElem 8 && isSig (e.getArg! 5))) &&
+          !e.hasLooseBVars && !e.hasMVar then
+        unless acc.contains e do acc := acc.push e
+      else
+        match e with
+        | .app f a => todo := f :: a :: todo
+        | .lam _ t b _ | .forallE _ t b _ => todo := t :: b :: todo
+        | .mdata _ b => todo := b :: todo
+        | _ => pure ()
+  return acc
+
+/-- The goal `g` with its closed signature and field types computed
+    (`closedSigs`, `sigSimpCtx`). -/
+def rewriteSigs (g : MVarId) (ctx? : Option Simp.Context := none) : MetaM MVarId := do
+  let ty ← instantiateMVars (← g.getType)
+  unless ty.containsConst (fun n => n == ``Value.substFunDecl || n == ``TypeDecl.fieldTypes) do
+    return g
+  let subs := closedSigs ty
+  if subs.isEmpty then return g
+  let ctx ← match ctx? with | some c => pure c | none => sigSimpCtx
+  let mut g := g
+  for e in subs do
+    let some r ← g.withContext (simpSig? ctx e) | continue
+    g ← g.withContext do
+      let ty ← instantiateMVars (← g.getType)
+      let motive := Expr.lam `x (← inferType e) (← kabstract ty e) .default
+      unless ← isTypeCorrect motive do return g
+      let h ← mkCongrArg motive (← r.getProof)
+      g.replaceTargetEq (motive.beta #[r.expr]) h
+  return g
+
 mutual
 
 /-- Solve the goal `g`, with a bound on the search depth. -/
@@ -425,9 +598,30 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
   -- data (the unknowns of a rule) is determined by unification, not searched
   unless ← isProp (← g.getType) do return
   etaStructMVars (← g.getType)
+  let g ← rewriteSigs g
+  g.withContext do
   let ty ← instantiateMVars (← g.getType)
   trace[bc] "solve (depth {depth}): {ty}"
+  -- `Γ ⊢ valid(Ω)`: by computation (`Env.allValidB`) when it holds
+  if ty.isAppOfArity ``Env.AllValidLifetimes 2 && !ty.hasMVar then
+    let #[Γ, Ω] := ty.getAppArgs | unreachable!
+    let b := mkApp2 (mkConst ``Env.allValidB) Γ (mkApp (mkConst ``Env.bindings) Ω)
+    if Kernel.isDefEq (← getEnv) (← getLCtx) b (mkConst ``Bool.true) |>.toOption |>.getD false then
+      g.assign (mkApp3 (mkConst ``Env.allValidLifetimes_of_allValidB) Γ Ω
+        (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
+      return
   let ty' ← whnfR ty
+  -- `Fresh n ?βs X`: lifetimes named `#βi`, which no lifetime of a crate is
+  let tyF := if ty.isAppOfArity ``Fresh 3 then ty else ty'
+  if tyF.isAppOfArity ``Fresh 3 then
+    let βs ← instantiateMVars tyF.getAppArgs[1]!
+    if unknownList βs then
+      if let some n ← evalNat (← instantiateMVars tyF.getAppArgs[0]!) |>.run then
+        let s ← saveState
+        for e in (βs.listLit?.map (·.2)).getD [βs] do
+          if e.isMVar then e.mvarId!.setKind .natural
+        -- the names are fresh: keep them, and prove the conjuncts below
+        unless ← isDefEq βs (← freshLfts n) do s.restore
   -- equalities: unification
   if ty'.isAppOfArity ``Eq 3 then
     -- equalities of finite sets (`Block.symbols b = ∅`): by computation, as
@@ -441,6 +635,20 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
       return
     let s ← saveState
     let args := ty'.getAppArgs
+    -- `?βs.length = n`, `?βs` lifetimes: the lifetimes opening a binder
+    -- (Compat-FnPtr), which any list of `n` lifetimes does
+    if (← instantiateMVars args[1]!).isAppOfArity ``List.length 2 then
+      let l ← instantiateMVars (args[1]!.getArg! 1)
+      if unknownList l then
+        let rhs ← instantiateMVars args[2]!
+        let rhs ← if rhs.hasMVar then pure rhs else reduce rhs
+        if let some n ← evalNat rhs |>.run then
+          if (args[1]!.getArg! 0).isConstOf ``Lifetime then
+            for e in (l.listLit?.map (·.2)).getD [l] do
+              if e.isMVar then e.mvarId!.setKind .natural
+            if ← isDefEq l (← freshLfts n) then
+              if ← tryDecide g then return
+            s.restore
     if ← bcUnify args[1]! args[2]! then
       g.assign (← mkEqRefl (← instantiateMVars args[1]!))
       return
@@ -507,6 +715,9 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
       catch _ => s.restore
     failAt depth m!"bc_solve: cannot prove the disjunction{indentExpr ty}"
   if ty'.isAppOfArity ``Exists 2 then
+    -- a closed bounded existential (`∃ j < n, …`): by computation
+    if !ty.hasMVar && !ty.hasFVar then
+      if ← tryDecide g then return
     let s ← saveState
     try
       let gs ← g.apply (← mkConstWithFreshMVarLevels ``Exists.intro)
@@ -530,6 +741,27 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
           solveAll gs depth
           return
         catch _ => s.restore
+    -- a quantifier over a computed list (`∀ c ∈ openFree(β⃗, C), …`): compute
+    -- the list, then split it
+    if let .forallE _ _ (.forallE _ hyp _ _) _ := ty' then
+      if hyp.isAppOfArity ``Membership.mem 5 then
+        let L ← instantiateMVars hyp.getAppArgs[3]!
+        if !L.hasLooseBVars && !L.hasMVar && !L.hasFVar && L.listLit?.isNone then
+          let s ← saveState
+          -- over a finite set (`∀ a ∈ τ.tyvars, …`): one conjunct per element
+          let extra := if (← whnfR (← inferType L)).isAppOf ``Finset then
+            #[``Finset.forall_mem_union, ``Finset.forall_mem_insert,
+              ``Finset.forall_mem_empty_iff, ``Finset.mem_singleton, ``forall_eq,
+              ``List.foldl_cons, ``List.foldl_nil, ``Finset.empty_union]
+            else #[]
+          match ← simpNorm? g extra with
+          | some none => return
+          | some (some g') =>
+            try
+              solve g' depth
+              return
+            catch _ => s.restore
+          | none => pure ()
     -- an implication whose hypothesis is decidably false (`LftDead Γ α → …`
     -- for a live `α`)
     if let .forallE _ hyp body _ := ty' then
@@ -548,6 +780,54 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
     if ← tryDecide g then return
     if ← trySimp g then return
     failAt depth m!"bc_solve: cannot prove{indentExpr ty}"
+  -- `List.Forall₂ R l l'` (environment subtyping): the elements one by one, at
+  -- the same depth, so that the length of an environment does not consume the
+  -- search depth
+  if ty'.isAppOfArity ``List.Forall₂ 5 then
+    let s ← saveState
+    try
+      let mut g := g
+      let mut go := true
+      while go do
+        let ty ← whnfR (← instantiateMVars (← g.getType))
+        let l ← whnfR ty.getAppArgs[3]!
+        if l.isAppOf ``List.nil then
+          let [] ← g.apply (← mkConstWithFreshMVarLevels ``List.Forall₂.nil)
+            | throwError "bc_solve: Forall₂"
+          go := false
+        else
+          -- the head and tail of an unknown right list are data goals,
+          -- determined by unification: keep the premise and the tail
+          let gs ← g.apply (← mkConstWithFreshMVarLevels ``List.Forall₂.cons)
+          let gs ← gs.filterM fun g' => return !(← g'.isAssigned) && (← isProp (← g'.getType))
+          let some t ← gs.findM? fun g' => return (← whnfR (← g'.getType)).isAppOf ``List.Forall₂
+            | throwError "bc_solve: Forall₂"
+          let [h] := gs.filter (· != t) | throwError "bc_solve: Forall₂"
+          -- an unchanged binding of an environment subtyping: `x = x ∧ τ ≤ τ`,
+          -- by Subtype-Refl (without searching)
+          let ht := (← instantiateMVars (← h.getType)).headBeta
+          let mut done := false
+          if ht.isAppOfArity ``And 2 && !ht.hasMVar then
+            let l := ht.getArg! 0
+            let r ← whnfR (ht.getArg! 1)
+            if l.isAppOfArity ``Eq 3 && r.isAppOfArity ``SubtypeM 7 then
+              let v ← whnfD (r.getArg! 5)
+              let w ← whnfD (r.getArg! 6)
+              let x ← whnfD (l.getArg! 1)
+              let y ← whnfD (l.getArg! 2)
+              if v == w && x == y then
+                let s' ← saveState
+                try
+                  let ra := r.getAppArgs
+                  let pr := mkAppN (mkConst ``SubtypeM.refl) (ra ++ #[← mkEqRefl ra[5]!])
+                  let pl ← mkEqRefl (← instantiateMVars (l.getArg! 1))
+                  h.assign (mkApp4 (mkConst ``And.intro) l (ht.getArg! 1) pl pr)
+                  done := true
+                catch _ => s'.restore
+          unless done do solve h depth
+          g := t
+      return
+    catch _ => s.restore
   if ty'.isAppOfArity ``LftCtx.Le 2 then
     for c in [``lftCtx_le_refl, ``lftCtx_le_of_subsets, ``lftCtx_le_of_implied] do
       let s ← saveState
@@ -557,6 +837,126 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
           return
         catch _ => s.restore
     failAt depth m!"bc_solve: cannot prove the context inclusion{indentExpr ty}"
+  -- `SubtypeM … (fn<n>(…)) (fn<n'>(…))` (Subtype-FnPtr): the fresh lifetimes
+  -- `#γ`, `#δ`, the target's binder opened with `#β0, …`, and the source's
+  -- instantiated with each choice among those (and `#δ`)
+  if ty'.isAppOfArity ``SubtypeM 7 then
+    let v ← whnfD (← instantiateMVars ty'.getAppArgs[5]!)
+    let v' ← whnfD (← instantiateMVars ty'.getAppArgs[6]!)
+    -- equal types: Subtype-Refl
+    if v.isAppOfArity ``Value.fnPtr 4 && v == v' then
+      let s ← saveState
+      try
+        let gs ← g.apply (← mkConstWithFreshMVarLevels ``SubtypeM.refl)
+        for g' in gs do
+          unless ← g'.isAssigned do g'.refl
+        return
+      catch _ => s.restore
+    if v.isAppOfArity ``Value.fnPtr 4 && v'.isAppOfArity ``Value.fnPtr 4 && v != v' then
+      if let (some n, some n') ← (do
+          return (← (evalNat (← instantiateMVars v.getAppArgs[0]!)).run,
+            ← (evalNat (← instantiateMVars v'.getAppArgs[0]!)).run)) then
+        let lft (x : String) := mkApp (mkConst ``Lifetime.mk) (mkStrLit x)
+        let βs := (List.range n').map fun i => s!"#β{i}"
+        let cands := (βs ++ ["#δ"]).map lft
+        let rec choices : Nat → List (List Expr)
+          | 0 => [[]]
+          | k + 1 => (choices k).flatMap fun c => cands.map (· :: c)
+        for ιs in choices n do
+          let s ← saveState
+          try
+            -- `SubtypeM.fnPtr` with `γ` (10), `δ` (11), `β⃗` (20), `ι⃗` (21) given
+            let c ← mkConstWithFreshMVarLevels ``SubtypeM.fnPtr
+            let (xs, _, _) ← forallMetaTelescopeReducing (← inferType c) (some 22)
+            for (i, e) in [(10, lft "#γ"), (11, lft "#δ"), (20, ← freshLfts n'),
+                (21, ← mkListLit (mkConst ``Lifetime) ιs)] do
+              unless ← isDefEq xs[i]! e do throwError "bc_solve: Subtype-FnPtr"
+            let gs ← g.apply (mkAppN c xs)
+            let gs ← gs.filterM fun g' => return !(← g'.isAssigned)
+            -- `replace_dead(Γ, γ, τ) = fn<…>(…)`: rewrite `replace_dead` into its
+            -- computable form, then the usual search (which evaluates it)
+            for g' in gs do
+              let t ← instantiateMVars (← g'.getType)
+              if t.isAppOfArity ``Eq 3 && (t.getArg! 1).isAppOf ``Value.replaceDead then
+                setGoals [g']
+                let lemmas ← simpLemmasFor g'
+                evalTactic (← `(tactic| rw [Value.replaceDead, substDead_eq_substDeadB]))
+                let extra ← #[``Value.mapOptLifetimes, ``LftVar.mapFree, ``substDeadB,
+                    ``LftCtx.ofLists, ``List.mem_toFinset, ``List.mem_cons, ``List.not_mem_nil,
+                    ``Lifetime.mk.injEq, ``or_false, ``or_true, ``if_true, ``if_false,
+                    ``List.map_cons, ``List.map_nil].mapM fun n =>
+                  `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident)
+                let lemmas := lemmas ++ extra
+                evalTactic (← `(tactic| simp (disch := bc_decide) only [$lemmas,*]))
+                for g'' in ← getGoals do solve g'' depth
+            -- the contexts `Γ' = Γ.freshBelow γ`, `Γ'' = Γ'.extend β⃗ …`
+            for g' in ← gs.filterM fun g' => return !(← g'.isAssigned) do
+              let t ← instantiateMVars (← g'.getType)
+              if t.isAppOfArity ``Eq 3 && (t.getArg! 1).isMVar &&
+                  (t.getArg! 0).isConstOf ``LftCtx then
+                if ← isDefEq (t.getArg! 1) (t.getArg! 2) then
+                  g'.assign (← mkEqRefl (← instantiateMVars (t.getArg! 2)))
+            -- the freshness of `#γ` and `#δ` (closed `γ ∉ X`): computed, the
+            -- lifetimes of `Γ''` bounded by those of `Γ` (`not_mem_extend_freshBelow`)
+            for g' in ← gs.filterM fun g' => return !(← g'.isAssigned) do
+              let t ← instantiateMVars (← g'.getType)
+              if t.isAppOfArity ``Not 1 && !t.hasMVar then
+                let lemmas ← simpLemmasFor g'
+                let fresh ← `(tactic|
+                  simp [$lemmas,*, LftCtx.ofLists, LftCtx.lifetimes, LftConstraint.lifetimes])
+                unless ← closesWith g' (evalTactic fresh) do
+                  let s' ← saveState
+                  try
+                    let [h] ← g'.apply (← mkConstWithFreshMVarLevels ``not_mem_extend_freshBelow)
+                      | throwError "bc_solve: freshness"
+                    unless ← closesWith h (evalTactic fresh) do throwError "bc_solve: freshness"
+                  catch _ => s'.restore
+            solveAll (← orderGoals (← gs.filterM fun g' => return !(← g'.isAssigned))) depth
+            return
+          catch e =>
+            trace[bc] "Subtype-FnPtr with ι⃗ = {ιs}: {e.toMessageData}"
+            s.restore
+  -- `LftLe ((Γ'.extend β⃗ C).freshBelow δ) α β`: reflexivity, or a constraint
+  -- of `C` (Subtype-FnPtr)
+  if ty'.isAppOfArity ``LftLe 3 then
+    let Γ ← instantiateMVars (ty'.getArg! 0)
+    if Γ.isAppOfArity ``LftCtx.freshBelow 2 && (Γ.getArg! 0).isAppOfArity ``LftCtx.extend 3 then
+      for c in [``LftLe.refl, ``lftLe_freshBelow_extend_of_mem] do
+        let s ← saveState
+        try
+          let gs ← g.apply (← mkConstWithFreshMVarLevels c)
+          for g' in gs do
+            unless ← g'.isAssigned do
+              unless ← simpCloseWith g' #[``LftCtx.ofLists, ``LftCtx.freshBelow] do
+                throwError "bc_solve: constraint in an opened context"
+          return
+        catch _ => s.restore
+  -- `LftLive ((Γ'.extend β⃗ C).freshBelow δ) ι`: the innermost context of
+  -- Subtype-FnPtr, which kills nothing when the constraints have live longer ends
+  if ty'.isAppOfArity ``LftLive 2 then
+    let Γ ← instantiateMVars (ty'.getArg! 0)
+    if Γ.isAppOfArity ``LftCtx.freshBelow 2 && (Γ.getArg! 0).isAppOfArity ``LftCtx.extend 3 then
+      let s ← saveState
+      try
+        let gs ← g.apply (← mkConstWithFreshMVarLevels ``lftLive_freshBelow_extend)
+        for g' in gs do
+          unless ← simpCloseWith g' #[``LftCtx.ofLists, ``LftCtx.freshBelow] do
+            throwError "bc_solve: liveness in an opened context"
+        return
+      catch _ => s.restore
+  -- `Value.WellFormed D Δ (fn<n>(…))`: the binder opened with the lifetimes
+  -- `#βi` (any lifetimes do)
+  if ty'.isAppOfArity ``Value.WellFormed 3 then
+    let v ← whnfR (← instantiateMVars ty'.getAppArgs[2]!)
+    if v.isAppOfArity ``Value.fnPtr 4 then
+      if let some n ← evalNat (← instantiateMVars v.getAppArgs[0]!) |>.run then
+        let s ← saveState
+        try
+          let gs ← g.apply (← mkAppOptM ``Value.WellFormed.fnPtr
+            #[none, none, none, none, none, none, none, some (← freshLfts n)])
+          solveAll (← orderGoals gs) depth
+          return
+        catch _ => s.restore
   -- judgements: their constructors
   if let some h := ty'.getAppFn.constName? then
     if let some (.inductInfo info) := (← getEnv).find? h then
@@ -566,8 +966,12 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
       let extra := (extraRules.lookup h).getD []
       let ctors := info.ctors.filter (!lateCtors.contains ·) ++
         info.ctors.filter (lateCtors.contains ·)
+      let args := ty'.getAppArgs
       for c in ctors ++ extra do
         if skippedCtors.contains c then continue
+        -- rule indexing: skip a rule whose shape premise `x = C …` contradicts
+        -- the head constructor of the corresponding argument
+        if ← ctorExcluded c args then continue
         let s ← saveState
         if let some gs ← tryApply g c then
           try
@@ -604,23 +1008,56 @@ partial def solveLftLe (g : MVarId) : TacticM Unit := do
       solveAll gs 4
       return
     catch _ => s.restore
-  if ← closesWith g (do evalTactic (← `(tactic| rw [lftLe_iff_lftLeB]; decide +kernel))) then
+  if ← closesWith g (do evalTactic (← `(tactic| rw [lftLe_iff_lftLeB]; bc_decide))) then
     return
   if ← closesWith g (do evalTactic (← `(tactic|
-      (simp only [LftCtx.kill, killSet_eq_killSetB, lftLe_iff_lftLeB]; decide +kernel)))) then
+      (simp only [LftCtx.kill, killSet_eq_killSetB, lftLe_iff_lftLeB]; bc_decide)))) then
     return
   failAt 1 m!"bc_solve: cannot prove the lifetime constraint{indentExpr (← g.getType)}"
 
 end
 
 /-- Run the search on `g`; on failure, report the deepest failure. -/
-def solveTop (g : MVarId) (depth : Nat := 64) : TacticM Unit := do
+def solveTopImpl (g : MVarId) (depth : Nat := 64) : TacticM Unit := do
   deepestFailure.set (1000000, m!"")
   try
     solve g depth
   catch _ =>
     let (_, msg) ← deepestFailure.get
     throwError msg
+
+/-- The proofs of the closed goals already proved by `solveTop` (the same side
+    conditions recur along the branches of a function). -/
+initialize solveCache : IO.Ref (Std.HashMap Expr Expr) ← IO.mkRef {}
+
+/-- The declaration the cache is for: proofs are reused within one declaration
+    only (they may mention its auxiliary lemmas), never in an `example`. -/
+initialize solveCacheDecl : IO.Ref Name ← IO.mkRef .anonymous
+
+def solveTop (g : MVarId) (depth : Nat := 64) : TacticM Unit := g.withContext do
+  let ty ← instantiateMVars (← g.getType)
+  let decl := (← Term.getDeclName?).getD .anonymous
+  let cacheable := !decl.isAnonymous && (decl.toString.splitOn "_example").length == 1
+  if (← solveCacheDecl.get) != decl then
+    solveCache.set {}
+    solveCacheDecl.set decl
+  let closed := cacheable && !ty.hasMVar
+  if closed then
+    if let some pf := (← solveCache.get)[ty]? then
+      let lctx ← getLCtx
+      if (pf.find? fun e => e.isFVar && !lctx.contains e.fvarId!).isNone then
+        g.assign pf
+        return
+  let tyR ← whnfR ty
+  let h := (tyR.getAppFn.constName?.map toString).getD "?"
+  let t0 ← (IO.monoNanosNow : BaseIO Nat)
+  bcTimed ("solveTop:" ++ h) (solveTopImpl g depth)
+  let t1 ← (IO.monoNanosNow : BaseIO Nat)
+  if (← getOptions).getBool `bc.slowGoals false && t1 - t0 > 60000000 then
+    logInfo m!"slow ({(t1 - t0) / 1000000} ms): {ty}"
+  if closed then
+    let pf ← instantiateMVars (mkMVar g)
+    if !pf.hasMVar then solveCache.modify (·.insert ty pf)
 
 /-- `bc_solve`: prove the main goal by the generic search. -/
 elab "bc_solve" : tactic => do

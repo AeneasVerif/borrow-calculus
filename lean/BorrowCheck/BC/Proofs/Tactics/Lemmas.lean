@@ -1,6 +1,8 @@
 module
 
 public import BorrowCheck.BC.EvalStatement
+public import BorrowCheck.BC.Proofs.HR.Ctx
+public import BorrowCheck.BC.Proofs.Tactics.LftDecide
 
 @[expose] public section
 
@@ -484,6 +486,172 @@ theorem wfCall_of_tyvars {D : DeclCtx} {T_d : TypeDecl}
   refine ⟨j, hj, ?_, hcall⟩
   rw [List.getElem?_eq_getElem hj] at hname
   exact Option.some.inj hname
+
+/-- The live lifetimes of `Γ ∪ {β⃗}` (`LftCtx.addLives`, the context in which a
+    function pointer is created): those of `Γ` and `β⃗`. -/
+theorem addLives_live {Γ : LftCtx} {βs : List Lifetime} :
+    (Γ.addLives βs).live = Γ.live ∪ βs.toFinset := by
+  have hk : Γ.extendKilled βs [] = ∅ := by
+    ext x
+    simp [LftCtx.mem_extendKilled]
+  ext α
+  unfold LftCtx.addLives
+  rw [LftCtx.extend_eq_killSet, hk, Finset.mem_union, List.mem_toFinset,
+    ← LftCtx.mem_extendPre_live (C := [])]
+  simp [LftCtx.killSet]
+
+/-- `closed_in(A, C)` and `closed(C)` are decidable (see
+    `LftVar.ClosedIn.decidable`). -/
+instance LftVarConstraint.ClosedIn.decidable (A : List Nat) (C : List LftVarConstraint) :
+    Decidable (LftVarConstraint.ClosedIn A C) := by
+  unfold LftVarConstraint.ClosedIn
+  infer_instance
+
+instance LftVarConstraint.Closed.decidable (C : List LftVarConstraint) :
+    Decidable (LftVarConstraint.Closed C) := by
+  unfold LftVarConstraint.Closed
+  infer_instance
+
+/-- `replace_dead(Γ, γ, α?)` with a computable test of deadness. -/
+def substDeadB (Γ : LftCtx) (γ : Lifetime) : Option Lifetime → Option Lifetime
+  | none => some γ
+  | some α => if α ∈ Γ.live then some α else some γ
+
+theorem substDead_eq_substDeadB (Γ : LftCtx) (γ : Lifetime) :
+    Γ.substDead γ = substDeadB Γ γ := by
+  funext x
+  unfold LftCtx.substDead
+  cases x with
+  | none => simp [substDeadB, LftDead.empty]
+  | some α =>
+    by_cases h : α ∈ Γ.live
+    · have hd : ¬ LftDead Γ (some α) := by
+        rw [lftDead_iff]
+        exact not_not.mpr h
+      simp [substDeadB, h, hd]
+    · have hd : LftDead Γ (some α) := LftDead.mem h
+      simp [substDeadB, h, hd]
+
+/-! ### The lifetimes of the contexts opened by Subtype-FnPtr -/
+
+theorem lifetimes_killSet_subset (Γ : LftCtx) (Alpha : Finset Lifetime) :
+    (Γ.killSet Alpha).lifetimes ⊆ Γ.lifetimes := by
+  intro x hx
+  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, LftCtx.killSet, Finset.mem_union,
+    Finset.mem_filter, Finset.mem_image] at hx ⊢
+  rcases hx with (⟨h, -⟩ | ⟨h, -⟩) | ⟨c, ⟨h, -⟩, rfl⟩ | ⟨c, ⟨h, -⟩, rfl⟩
+  · exact Or.inl (Or.inl h)
+  · exact Or.inl (Or.inr h)
+  · exact Or.inr (Or.inl ⟨c, h, rfl⟩)
+  · exact Or.inr (Or.inr ⟨c, h, rfl⟩)
+
+theorem lifetimes_extend_subset (Γ : LftCtx) (βs : List Lifetime) (C : List LftOptConstraint) :
+    (Γ.extend βs C).lifetimes ⊆ Γ.lifetimes ∪ βs.toFinset := by
+  rw [LftCtx.extend_eq_killSet]
+  refine (lifetimes_killSet_subset _ _).trans ?_
+  intro x hx
+  have hlive : ∀ y, y ∈ (Γ.extendPre βs C).live → y ∈ Γ.lifetimes ∪ βs.toFinset := by
+    intro y hy
+    rcases LftCtx.mem_extendPre_live.mp hy with h | h
+    · exact Finset.mem_union_left _ (by simp [LftCtx.lifetimes, h])
+    · exact Finset.mem_union_right _ (List.mem_toFinset.mpr h)
+  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union, Finset.mem_image]
+    at hx
+  rcases hx with (h | h) | ⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩
+  · exact hlive _ h
+  · exact Finset.mem_union_left _ (by simp [LftCtx.lifetimes, show x ∈ Γ.frozen from h])
+  · rcases LftCtx.mem_extendPre_constraints (u := c.shorter) (v := c.longer) hc with h | ⟨-, h, -⟩
+    · exact Finset.mem_union_left _
+        (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
+          Finset.mem_image]; exact Or.inr (Or.inl ⟨c, h, rfl⟩))
+    · exact hlive _ h
+  · rcases LftCtx.mem_extendPre_constraints (u := c.shorter) (v := c.longer) hc with h | ⟨-, -, h⟩
+    · exact Finset.mem_union_left _
+        (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
+          Finset.mem_image]; exact Or.inr (Or.inr ⟨c, h, rfl⟩))
+    · exact hlive _ h
+
+theorem lifetimes_freshBelow_subset (Γ : LftCtx) (γ : Lifetime) :
+    (Γ.freshBelow γ).lifetimes ⊆ insert γ Γ.lifetimes := by
+  intro x hx
+  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, LftCtx.freshBelow, Finset.mem_union,
+    Finset.mem_insert, Finset.mem_image] at hx ⊢
+  rcases hx with ((h | h) | h) | ⟨c, hc | ⟨l, hl, rfl⟩, rfl⟩ | ⟨c, hc | ⟨l, hl, rfl⟩, rfl⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl (Or.inl h))
+  · exact Or.inr (Or.inl (Or.inr h))
+  · exact Or.inr (Or.inr (Or.inl ⟨c, hc, rfl⟩))
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inr (Or.inr ⟨c, hc, rfl⟩))
+  · exact Or.inr (Or.inl (Or.inl hl))
+
+/-- The freshness of `δ` in Subtype-FnPtr, `δ ∉ Γ''.lifetimes ∪ A ∪ B` with
+    `Γ'' = (Γ.freshBelow γ).extend βs C`, from a bound computable on `Γ`. -/
+theorem not_mem_extend_freshBelow {Γ : LftCtx} {γ δ : Lifetime} {βs : List Lifetime}
+    {C : List LftOptConstraint} {A B : Finset Lifetime}
+    (h : δ ∉ insert γ Γ.lifetimes ∪ βs.toFinset ∪ A ∪ B) :
+    δ ∉ ((Γ.freshBelow γ).extend βs C).lifetimes ∪ A ∪ B := by
+  intro hm
+  apply h
+  simp only [Finset.mem_union] at hm ⊢
+  rcases hm with (hm | hm) | hm
+  · rcases Finset.mem_union.mp (lifetimes_extend_subset _ _ _ hm) with h' | h'
+    · exact Or.inl (Or.inl (Or.inl (lifetimes_freshBelow_subset _ _ h')))
+    · exact Or.inl (Or.inl (Or.inr h'))
+  · exact Or.inl (Or.inr hm)
+  · exact Or.inr hm
+
+/-- A lifetime of `Γ'`, one of `β⃗`, or `δ` is live in `(Γ' ∪ {β⃗, C}).freshBelow δ`
+    (the innermost context of Subtype-FnPtr) when every constraint of `C` has a
+    live longer endpoint. -/
+theorem lftLive_freshBelow_extend {Γ' : LftCtx} {βs : List Lifetime}
+    {C : List LftOptConstraint} {δ ι : Lifetime}
+    (hC : ∀ c ∈ C, ∃ y, c.longer = some y ∧ (y ∈ Γ'.live ∨ y ∈ βs))
+    (h : ι = δ ∨ ι ∈ Γ'.live ∨ ι ∈ βs) :
+    LftLive ((Γ'.extend βs C).freshBelow δ) ι := by
+  unfold LftLive LftCtx.freshBelow
+  rcases h with rfl | h
+  · exact Finset.mem_insert_self _ _
+  · refine Finset.mem_insert_of_mem ?_
+    rw [LftCtx.extend_eq_killSet]
+    simp only [LftCtx.killSet, Finset.mem_filter]
+    refine ⟨LftCtx.mem_extendPre_live.mpr h, ?_⟩
+    rintro ⟨α, hα, -⟩
+    obtain ⟨-, c, hc, -, hd⟩ := LftCtx.mem_extendKilled.mp hα
+    obtain ⟨y, hy, hyl⟩ := hC c hc
+    rw [hy] at hd
+    exact LftDead.some_iff.mp hd (LftCtx.mem_extendPre_live.mpr hyl)
+
+/-- An extension whose constraints all have a live longer endpoint kills nothing. -/
+theorem extendKilled_eq_empty {Γ' : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
+    (hC : ∀ c ∈ C, ∃ y, c.longer = some y ∧ (y ∈ Γ'.live ∨ y ∈ βs)) :
+    Γ'.extendKilled βs C = ∅ := by
+  ext α
+  simp only [Finset.notMem_empty, iff_false]
+  intro hα
+  obtain ⟨-, c, hc, -, hd⟩ := LftCtx.mem_extendKilled.mp hα
+  obtain ⟨y, hy, hyl⟩ := hC c hc
+  rw [hy] at hd
+  exact LftDead.some_iff.mp hd (LftCtx.mem_extendPre_live.mpr hyl)
+
+/-- A constraint `a ≤ b` of `C` between live lifetimes holds in
+    `(Γ' ∪ {β⃗, C}).freshBelow δ` (the innermost context of Subtype-FnPtr) when the
+    extension kills nothing. -/
+theorem lftLe_freshBelow_extend_of_mem {Γ' : LftCtx} {βs : List Lifetime}
+    {C : List LftOptConstraint} {δ a b : Lifetime}
+    (hC : ∀ c ∈ C, ∃ y, c.longer = some y ∧ (y ∈ Γ'.live ∨ y ∈ βs))
+    (hab : (⟨some a, some b⟩ : LftOptConstraint) ∈ C)
+    (ha : a ∈ Γ'.live ∨ a ∈ βs) (hb : b ∈ Γ'.live ∨ b ∈ βs) :
+    LftLe ((Γ'.extend βs C).freshBelow δ) (some a) (some b) := by
+  apply LftLe.assum
+  unfold LftCtx.freshBelow
+  refine Finset.mem_union_left _ ?_
+  rw [LftCtx.extend_eq_killSet, extendKilled_eq_empty hC]
+  simp only [LftCtx.killSet, Finset.mem_filter, Finset.notMem_empty, false_and, exists_false,
+    not_false_eq_true, and_true]
+  simp only [LftCtx.extendPre, Finset.mem_union, Finset.mem_filter, List.mem_toFinset,
+    List.mem_filterMap]
+  exact Or.inr ⟨⟨_, hab, rfl⟩, ha, hb⟩
 
 end BorrowCheck.BC.Tactics
 

@@ -1,4 +1,4 @@
-.PHONY: main lean-doc check-doc lint lint-fix check
+.PHONY: main lean-doc check-doc lint lint-fix check setup-charon extractor test-extractor
 main: BC.pdf BC-rules.pdf LLBC.pdf LLBCA.pdf PL.pdf PL_sim.pdf
 
 %.pdf:
@@ -28,3 +28,20 @@ lint-fix:
 # Everything that must hold before a change is considered done.
 check: lint check-doc
 	cd lean && lake build && lake build BorrowCheck.PL.Tests BorrowCheck.DocGen.Tests
+
+# The Rust extractor (`extractor/`). `setup-charon` clones and builds the Charon
+# commit pinned in `extractor/charon-pin` into `extractor/charon`.
+CHARON_PIN := $(shell grep -v '^\#' extractor/charon-pin)
+
+setup-charon:
+	if [ ! -d extractor/charon ]; then git clone https://github.com/AeneasVerif/charon.git extractor/charon; fi
+	cd extractor/charon && git fetch -q && git checkout -q $(CHARON_PIN) && git submodule update -q --init --recursive
+	cd extractor/charon/charon && cargo build --release
+
+extractor:
+	cd extractor && cargo build --release
+
+# The golden tests of the extractor, whose expected outputs must elaborate.
+test-extractor: extractor
+	cd extractor && cargo test --release
+	cd lean && for f in ../extractor/tests/golden/*.lean; do lake env lean $$f || exit 1; done

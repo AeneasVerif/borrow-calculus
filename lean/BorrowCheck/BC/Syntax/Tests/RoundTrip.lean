@@ -790,7 +790,7 @@ def toExt2 (e : Ext.Externals) : Ext2.Externals :=
 
 example (e : Ext.Externals) : Ext.Ty.Vec e = Ext2.Ty.Vec (toExt2 e) := rfl
 example (e : Ext.Externals) : Ext.Fn.ext_f e = Ext2.Fn.ext_f (toExt2 e) := rfl
-example (e : Ext.Externals) : Ext.Fn.user e = Ext2.Fn.user (toExt2 e) := rfl
+example : Ext.Fn.user = Ext2.Fn.user := rfl
 example (e : Ext.Externals) : Ext.decls e = Ext2.decls (toExt2 e) := rfl
 
 /-! ### Errors of the printer -/

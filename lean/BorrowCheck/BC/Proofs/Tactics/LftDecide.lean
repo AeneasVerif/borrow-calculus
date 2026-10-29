@@ -383,6 +383,19 @@ theorem endLft_eq_endLftB (Γ : LftCtx) (x : Option Lifetime) :
     · have hd : LftDead Γ (some α) := LftDead.mem h
       simp [endLftB, h, hd]
 
+/-! ### Closedness of bound lifetimes -/
+
+/-- `closed_in(A, ℓ^?)` is decidable: `bc_decide` checks the constraints of a
+    concrete function-pointer type. -/
+instance LftVar.ClosedIn.decidable (A : List Nat) : ∀ α : Option LftVar,
+    Decidable (LftVar.ClosedIn A α)
+  | some (.bound ⟨d, i⟩) =>
+    match h : A[d]? with
+    | some m => decidable_of_iff (i < m) (by simp [LftVar.ClosedIn, h])
+    | none => isFalse (by simp [LftVar.ClosedIn, h])
+  | some (.free _) => isTrue (by simp [LftVar.ClosedIn])
+  | none => isTrue (by simp [LftVar.ClosedIn])
+
 end BorrowCheck.BC.Tactics
 
 end

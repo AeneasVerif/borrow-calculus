@@ -1,0 +1,27 @@
+/-
+  The crate of `Crate.lean`, extracted from the rustc test `tests/ui/borrowck/tuple-field-move-with-drop-borrow.rs`, is well
+  formed and borrow-checks.
+-/
+import BorrowCheck.Tests.Borrowck.TupleFieldMoveWithDropBorrow.Proofs
+
+namespace BorrowCheck.Tests.Borrowck.TupleFieldMoveWithDropBorrow
+
+theorem wellFormed (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFormed :=
+  wellFormed' ext h
+
+theorem borrowChecks (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks :=
+  borrowChecks' ext h
+
+/--
+info: 'BorrowCheck.Tests.Borrowck.TupleFieldMoveWithDropBorrow.wellFormed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms wellFormed
+
+/--
+info: 'BorrowCheck.Tests.Borrowck.TupleFieldMoveWithDropBorrow.borrowChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms borrowChecks
+
+end BorrowCheck.Tests.Borrowck.TupleFieldMoveWithDropBorrow

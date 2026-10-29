@@ -591,6 +591,58 @@ theorem wpStmt_call' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   rw [hυk, hin] at this
   exact this
 
+/-- `Eval-CallPtr` with the operands evaluated by `EvalOps` and the arguments
+    related to the opened input types by `List.Forall₂`. -/
+theorem wpStmt_callPtr' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {p : Place} {op : Operand} {αs : List Lifetime} {ops : List Operand}
+    {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ_out : Value}
+    {Ω₁ : Env} {υs : List Value} {Ω_m : Env}
+    {τ_dest : Value} {π_dest : Path} {Ω' : Env} {Q : Outcome → Prop}
+    (hop : EvalOp D Δ Γ Ω op (.fnPtr n C τs τ_out) Ω₁)
+    (hn : αs.length = n)
+    (hlive : ∀ α ∈ αs, LftLive Γ α)
+    (hclosed : LftVarConstraint.Closed (LftVarConstraint.openBody (αs.map some) C))
+    (hsat : Γ.SatisfiesList (LftVarConstraint.openFree (αs.map some) C))
+    (hτlive : ∀ τ_k ∈ τs, Value.AllLiveLifetimes Γ (τ_k.openBody (αs.map some)))
+    (houtlive : Value.AllLiveLifetimes Γ (τ_out.openBody (αs.map some)))
+    (hops : EvalOps D Δ Γ Ω₁ ops υs Ω_m)
+    (hargs : List.Forall₂ (fun υ τ_k =>
+      Subtype D Δ Γ ∅ υ (τ_k.openBody (αs.map some))) υs τs)
+    (hacc : EnvAccess Γ Ω_m p .mut τ_dest π_dest)
+    (hdforget : Forgettable D Δ Γ ∅ false τ_dest)
+    (hcompat : Compat D (τ_out.openBody (αs.map some)) τ_dest)
+    (hwrite : EnvWrite Ω_m π_dest (τ_out.openBody (αs.map some)) Ω')
+    (hq : Q (.state .unit Γ Ω')) :
+    WPStmt D Δ Γ Ω (.callPtr p op αs ops) Q := by
+  obtain ⟨Ωs, υf, h0, hlast, hlen, hυ, hev⟩ := hops.functions
+  have hlenin : ops.length = τs.length := hlen ▸ hargs.length_eq
+  let Ωs' : Nat → Env := fun k => match k with | 0 => Ω | k + 1 => Ωs k
+  refine ⟨_, EvalStmt.callPtr (Ωs := Ωs') (υs := υf) (m := ops.length)
+    (τs' := τs.map (·.openBody (αs.map some))) rfl rfl (by simpa [Ωs', h0] using hop) hn hlive
+    (by simp) ?_ rfl hclosed hsat ?_ houtlive rfl hlenin ?_ ?_ (by simpa [Ωs', hlast] using hacc)
+    hdforget hcompat (by simpa [Ωs', hlast] using hwrite) rfl, ?_⟩
+  · intro k τ_k hk
+    simp [hk]
+  · intro τ' hτ'
+    obtain ⟨τ_k, hk, rfl⟩ := List.mem_map.mp hτ'
+    exact hτlive τ_k hk
+  · intro k hk op_k hk'
+    exact hev k hk op_k hk'
+  · intro k hk τ'_k hk'
+    have hυk := hυ k hk
+    have hk₁ : k < υs.length := hlen ▸ hk
+    have hk₂ : k < τs.length := hlenin ▸ hk
+    have := (List.forall₂_iff_get.mp hargs).2 k hk₁ hk₂
+    rw [List.getElem?_eq_getElem hk₁, Option.some.injEq] at hυk
+    rw [List.getElem?_map, List.getElem?_eq_getElem hk₂] at hk'
+    simp only [Option.map_some, Option.some.injEq] at hk'
+    simp only [List.get_eq_getElem] at this
+    rw [← hk', ← hυk]
+    exact this
+  · intro o ho
+    rw [Set.mem_singleton_iff] at ho
+    exact ho ▸ hq
+
 /-! ### Functions and declaration contexts -/
 
 /-- The postcondition of a function body: the condition of `𝒟 ⊢ f_d ✓` on
@@ -604,6 +656,29 @@ def FunPost (D : DeclCtx) (f_d : FunDecl) (Γ_f : LftCtx) : Outcome → Prop :=
       (∃ τ_out, Ω'.lookupVar outVar = some τ_out ∧
         Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output) ∧
       Γ'.Le Γ_f
+
+/-- `x` is bound to a bottom value in `Ω` (computable). -/
+def envIsBotVarB (Ω : Env) (x : String) : Bool :=
+  match Ω.lookupVar x with
+  | some (.bot _) => true
+  | _ => false
+
+/-- The postcondition of a function body at a `return`, with the condition on
+    the locals (all bottom) checked by computation. -/
+theorem funPost_of {D : DeclCtx} {f_d : FunDecl} {Γ_f Γ' : LftCtx} {Ω' : Env}
+    (hbot : ((f_d.inputs ++ f_d.locals).all fun p => envIsBotVarB Ω' p.1) = true)
+    (hout : ∃ τ_out, Ω'.lookupVar outVar = some τ_out ∧
+      Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output)
+    (hle : Γ'.Le Γ_f) :
+    FunPost D f_d Γ_f (.state .return Γ' Ω') := by
+  refine ⟨Γ', Ω', rfl, ?_, hout, hle⟩
+  intro x τ hx
+  have h := List.all_eq_true.mp hbot (x, τ) hx
+  simp only [envIsBotVarB] at h
+  split at h
+  · rename_i τ' hl
+    exact ⟨τ', hl⟩
+  · exact absurd h Bool.false_ne_true
 
 theorem borrowChecks_of_wp {D : DeclCtx} {f_d : FunDecl} (hwf : f_d.WellFormed D)
     (h : WPBlock D f_d.tyVarCtx (f_d.lftCtx hwf.validLftCtx) f_d.env f_d.body

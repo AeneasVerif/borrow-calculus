@@ -3,7 +3,10 @@
 
   Every type and function declaration is checked conjunct by conjunct with
   `bc_solve`; the callability conditions go through `wfCall_of_tyvars`, the
-  names are checked distinct by the kernel.
+  names are checked distinct by the kernel. The declarations of a crate with
+  external items take the unknown parts `ext : X.Externals` of these items:
+  `bc_wf h` closes the external declarations with `h : X.Externals.WellFormed
+  ext`.
 
   Nothing here is trusted: the proofs are checked by the kernel.
 -/
@@ -33,14 +36,24 @@ def wfFun (g : MVarId) : TacticM Unit := do
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)))
   for h in gs do solveTop h
 
-/-- `bc_wf`: prove `𝒟.WellFormed` for a declaration context built by `crate`. -/
-elab "bc_wf" : tactic => do
+/-- `bc_wf`, `bc_wf h`: prove `𝒟.WellFormed` for a declaration context built by
+    `crate`. With `h : X.Externals.WellFormed ext`, the external declarations
+    are closed by `h`. -/
+syntax (name := bcWf) "bc_wf" (ppSpace colGt term)? : tactic
+
+elab_rules : tactic
+  | `(tactic| bc_wf $[$h]?) => do
+  let hs ← match h with
+    | some h => conjuncts (← elabTerm h none)
+    | none => pure []
   match ← runOn (← getMainGoal) (← `(tactic|
       (unfold BorrowCheck.BC.DeclCtx.WellFormed
-       refine ⟨?_, ?_, by decide +kernel, by decide +kernel⟩))) with
+       refine ⟨?_, ?_, by bc_decide, by bc_decide⟩))) with
   | [types, funs] =>
-    for g in ← splitMem types do wfType g
-    for g in ← splitMem funs do wfFun g
+    for g in ← splitMem types do
+      unless ← closeWithOneOf g hs do wfType g
+    for g in ← splitMem funs do
+      unless ← closeWithOneOf g hs do wfFun g
   | _ => throwError "bc_wf: unexpected goals"
 
 end BorrowCheck.BC.Tactics

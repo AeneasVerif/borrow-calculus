@@ -1,2 +1,6 @@
 *~
 lean/.lake
+extractor/target
+extractor/charon
+extractor/rust
+extractor/rustc-tests-cache.json

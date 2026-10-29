@@ -74,12 +74,18 @@
 
   `crate X begin item* end` defines `X.Ty.T : TypeDecl` and `X.Fn.f : FunDecl`
   for every item, and `X.decls : DeclCtx` with the types and the functions in
-  the order of the items. With external items, all of them take an argument
-  `ext : X.Externals`.
+  the order of the items. With external items, these items and `X.decls` take
+  an argument `ext : X.Externals`, and `X.Externals.WellFormed ext` (resp.
+  `X.Externals.BorrowChecks ext`) is the conjunction, in the order of the items,
+  of `T_d.WellFormed (X.decls ext)` and `f_d.WellFormed (X.decls ext)` for the
+  external types and functions (resp. of `∀ hwf, f_d.BorrowChecks (X.decls ext)
+  hwf` for the external functions); `True` when there is none.
 -/
 import Lean
 import BorrowCheck.BC.Syntax.Grammar
 import BorrowCheck.BC.Declarations
+import BorrowCheck.BC.DeclWellFormed
+import BorrowCheck.BC.EvalStatement
 
 namespace BorrowCheck.BC.Syntax
 
@@ -970,7 +976,7 @@ def elabCrate : CommandElab := fun stx => do
     if isTypeItem it then
       let body ← liftTermElabM ((trTypeItem it e).run scope)
       let id := mkIdent (X ++ `Ty ++ Name.mkSimple n)
-      if hasExt then
+      if isExt then
         elabCommand (← `(command| @[reducible] def $id $binders:bracketedBinder : BorrowCheck.BC.TypeDecl := $body))
         tyRefs := tyRefs.push (← `($id $extVar))
       else
@@ -979,7 +985,7 @@ def elabCrate : CommandElab := fun stx => do
     else
       let body ← liftTermElabM ((trFunItem it e).run scope)
       let id := mkIdent (X ++ `Fn ++ Name.mkSimple n)
-      if hasExt then
+      if isExt then
         elabCommand (← `(command| @[reducible] def $id $binders:bracketedBinder : BorrowCheck.BC.FunDecl := $body))
         fnRefs := fnRefs.push (← `($id $extVar))
       else
@@ -990,6 +996,31 @@ def elabCrate : CommandElab := fun stx => do
     elabCommand (← `(command|
       @[reducible] def $declsId $binders:bracketedBinder : BorrowCheck.BC.DeclCtx :=
         ⟨[$tyRefs,*], [$fnRefs,*]⟩))
+    -- the hypotheses on the external declarations
+    let mut wfs : Array Term := #[]
+    let mut bcs : Array Term := #[]
+    for it in items do
+      let n := Name.mkSimple (identStr (itemName it))
+      if it.getKind == ``itemExternType then
+        let id := mkIdent (X ++ `Ty ++ n)
+        wfs := wfs.push (← `(BorrowCheck.BC.TypeDecl.WellFormed ($declsId $extVar) ($id $extVar)))
+      else if it.getKind == ``itemExternFn then
+        let id := mkIdent (X ++ `Fn ++ n)
+        wfs := wfs.push (← `(BorrowCheck.BC.FunDecl.WellFormed ($declsId $extVar) ($id $extVar)))
+        bcs := bcs.push (← `(∀ hwf : BorrowCheck.BC.FunDecl.WellFormed ($declsId $extVar) ($id $extVar),
+          BorrowCheck.BC.FunDecl.BorrowChecks ($declsId $extVar) ($id $extVar) hwf))
+    let conj (ps : Array Term) : CommandElabM Term := do
+      match ps.back? with
+      | none => `(True)
+      | some last => ps.pop.foldrM (fun p acc => `($p ∧ $acc)) last
+    let wfId := mkIdent (X ++ `Externals ++ `WellFormed)
+    let bcId := mkIdent (X ++ `Externals ++ `BorrowChecks)
+    elabCommand (← `(command|
+      /-- Every external declaration is well formed. -/
+      @[reducible] def $wfId $binders:bracketedBinder : Prop := $(← conj wfs)))
+    elabCommand (← `(command|
+      /-- Every external function borrow-checks. -/
+      @[reducible] def $bcId $binders:bracketedBinder : Prop := $(← conj bcs)))
   else
     elabCommand (← `(command|
       @[reducible] def $declsId : BorrowCheck.BC.DeclCtx := ⟨[$tyRefs,*], [$fnRefs,*]⟩))

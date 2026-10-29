@@ -1,0 +1,4 @@
+[toolchain]
+# The toolchain of the pinned Charon (`charon/rust-toolchain`): `charon_lib`
+# uses library features stabilized there.
+channel = "nightly-2026-09-17"

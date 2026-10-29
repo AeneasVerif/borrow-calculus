@@ -1,0 +1,16 @@
+[package]
+name = "bc-extract"
+version = "0.1.0"
+edition = "2024"
+description = "Extractor from Rust (through Charon's LLBC) to the Borrow Calculus crate syntax"
+
+[[bin]]
+name = "bc-extract"
+path = "src/main.rs"
+
+[dependencies]
+# Must match `charon-pin`. Without default features, `charon_lib` does not link
+# against rustc: the extractor only reads `.llbc` files.
+charon = { git = "https://github.com/AeneasVerif/charon", rev = "40ca4ab6c10ecb7629320d6eccc0f41423fbe889", default-features = false }
+anyhow = "1"
+indexmap = "2"

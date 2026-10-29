@@ -44,6 +44,12 @@ well-formed and borrow-checking (`BorrowCheck/Examples/Sec<C>_<S>_<Section>/Ex<M
 lean_lib «Examples» where
   globs := #[.submodules `BorrowCheck.Examples]
 
+/-- The rustc borrow-checking tests extracted by `scripts/extract-rustc-tests.py`
+(`BorrowCheck/Tests/<Path>/`, following the folders of rustc). Not a default
+target: its proofs are in progress. -/
+lean_lib «Tests» where
+  globs := #[.submodules `BorrowCheck.Tests]
+
 @[default_target]
 lean_exe «borrowcheck» where
   root := `Main

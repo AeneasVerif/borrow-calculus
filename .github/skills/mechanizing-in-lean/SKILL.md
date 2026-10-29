@@ -463,6 +463,22 @@ renumber when examples are added or removed). Below, `<Name>` stands for
 Only port programs that borrow-check. A program that BC rejects is not ported
 (no well-formedness-only example), unless `¬ decls.BorrowChecks` is proved.
 
+**Extracted rustc tests.** `scripts/extract-rustc-tests.py` extracts, with the
+Rust extractor `extractor/` (`make setup-charon extractor`; mapping table in
+`extractor/src/translate.rs`, error codes in `extractor/src/errors.rs`), the
+tests of rustc's `tests/ui/borrowck` and `tests/ui/nll` that one of rustc's
+borrow-checkers accepts into `lean/BorrowCheck/Tests/<Path>/` (`<Path>`
+following the folders of rustc, e.g. `Nll/Polonius/Issue123`; lake library
+`Tests`, not a default target), and writes the report
+`lean/BorrowCheck/Tests/extraction.md`. `Crate.lean` is generated (never edit
+it: rerun the script); its header has the GitHub permalink and the Rust source.
+A crate with external declarations (std items, the intrinsics `drop_glue` and
+`checked_⊙_τ`) takes their unknown parts `ext : X.Externals`, assumed well formed and
+borrow-checking: `Proofs.lean` proves `wellFormed'` (`bc_wf h`, `h :
+ext.WellFormed`) and `borrowChecks'` (`bc_borrow_checks h`, `h :
+ext.BorrowChecks`); the script writes
+`Proofs.lean` only when it does not exist, so the proofs survive a rerun.
+
 ## Present theorem examples and counterexamples inline
 
 When explaining a theorem, failed theorem, MWE, or counterexample:
