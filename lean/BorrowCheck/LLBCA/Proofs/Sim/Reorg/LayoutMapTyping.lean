@@ -762,15 +762,173 @@ theorem BCValue.compat_layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime
 
 /-! ### Value well-formedness along `L_φ` -/
 
+/-- `L_φ` only changes the layout annotations, which the erasure forgets. -/
+theorem BCValue.eraseLayout_layoutMap (φ : Lifetime → Lifetime) :
+    ∀ τ : BC.Value, (BCL φ τ).eraseLayout = τ.eraseLayout := by
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit | var | symbolic => simp only [BCValue.layoutMap]
+  | tuple τs ih =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, List.map_map]
+      exact congrArg _ (List.map_congr_left ih)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, ihp, ihc]
+  | shrBorrow α τ ih => simp only [BCValue.layoutMap, BC.Value.eraseLayout, ih]
+  | mutLoan α τ ih => simp only [BCValue.layoutMap, BC.Value.eraseLayout, ih]
+  | shrLoan α τ ih => simp only [BCValue.layoutMap, BC.Value.eraseLayout, ih]
+  | box τ ih => simp only [BCValue.layoutMap, BC.Value.eraseLayout, ih]
+  | bot τ _ => simp only [BCValue.layoutMap, BC.Value.eraseLayout]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, ihp, ihc, ihf]
+  | resBorrow α p β f ihp ihf =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, ihp, ihf]
+  | adt T αs τs ih =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, List.map_map]
+      exact congrArg _ (List.map_congr_left ih)
+  | cons T n τs υs _ ihυ =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, List.map_map]
+      exact congrArg _ (List.map_congr_left ihυ)
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, List.map_map, ih]
+      exact congrArg (fun x => BC.Value.fnPtr n C x τ.eraseLayout) (List.map_congr_left ihs)
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BCValue.layoutMap, BC.Value.eraseLayout, ih₀, ih₁]
+
+/-- Deep frozenness ignores the layout annotations, hence is kept by `L_φ`. -/
+theorem BCValueAllFrozenDeep.layoutMap (φ : Lifetime → Lifetime) {Γ : BC.LftCtx}
+    {τ : BC.Value} (h : BCValueAllFrozenDeep Γ τ) : BCValueAllFrozenDeep Γ (BCL φ τ) := by
+  refine (BCValueAllFrozenDeep.eraseLayout_iff _).mp ?_
+  rw [BCValue.eraseLayout_layoutMap]
+  exact (BCValueAllFrozenDeep.eraseLayout_iff τ).mpr h
+
+/-- **Frozenness along `L_φ`**: the inspected lifetimes are not layout annotations. -/
+theorem Value.Frozen.layoutMap (φ : Lifetime → Lifetime) {Γ : BC.LftCtx} :
+    ∀ v : Value, v.Frozen Γ → (v.layoutMap φ).Frozen Γ := by
+  have hb := fun τ (h : BCValueAllFrozenDeep Γ τ) => BCValueAllFrozenDeep.layoutMap φ h
+  have hbl : ∀ τs : List BC.Value, (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) →
+      ∀ τ ∈ τs.map (BCL φ), BCValueAllFrozenDeep Γ τ := by
+    intro τs h τ hτ
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact hb τ₀ (h τ₀ hτ₀)
+  have key : ∀ n (v : Value), sizeOf v < n → v.Frozen Γ → (v.layoutMap φ).Frozen Γ := by
+    intro n
+    induction n with
+    | zero => intro v hsize; omega
+    | succ n ih =>
+        intro v hsize h
+        have hch : ∀ {e : PathElem} {c : Value}, v.childAt e = some c →
+            c.Frozen Γ → (c.layoutMap φ).Frozen Γ := fun hc hv =>
+          ih _ (by have := Value.sizeOf_childAt hc; omega) hv
+        have hvals : ∀ vs : List Value, (∀ w ∈ vs, ∃ e, v.childAt e = some w) →
+            Values.Frozen Γ vs → Values.Frozen Γ (vs.map (Value.layoutMap φ)) := by
+          intro vs
+          induction vs with
+          | nil => intro _ _; trivial
+          | cons w ws ihTail =>
+              intro hmem hall
+              obtain ⟨e, he⟩ := hmem w List.mem_cons_self
+              exact ⟨hch he hall.1,
+                ihTail (fun u hu => hmem u (List.mem_cons_of_mem _ hu)) hall.2⟩
+        have hfield : ∀ vs : List Value, (∀ i, v.childAt (.field i) = vs[i]?) →
+            ∀ w ∈ vs, ∃ e, v.childAt e = some w := by
+          intro vs hv w hw
+          obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hw
+          exact ⟨.field i, (hv i).trans hi⟩
+        cases v with
+        | lit => simpa only [Value.layoutMap] using h
+        | var x w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact hch (e := .var) rfl h
+        | tuple vs =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact hvals vs (hfield vs fun _ => rfl) h
+        | mutLoan =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hb _ h.2.2.1, hbl _ h.2.2.2⟩
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hb _ h.2.2.1, hb _ h.2.2.2.1, hch (e := .deref) rfl h.2.2.2.2⟩
+        | deadMutBorrow =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, hb _ h.2.1, hb _ h.2.2.1, hb _ h.2.2.2.1, hb _ h.2.2.2.2⟩
+        | cyclicMutLoan =>
+            simp only [Value.Frozen] at h
+        | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, hb _ h.2.1, hb _ h.2.2.1, hb _ h.2.2.2.1, hb _ h.2.2.2.2.1,
+              hch (e := .cycle) rfl h.2.2.2.2.2⟩
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hch (e := .loan) rfl h.2.2.1, hb _ h.2.2.2.1, hbl _ h.2.2.2.2⟩
+        | fakeMutLoan α w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, hch (e := .loan) rfl h.2⟩
+        | shrLoan vis ℓ α w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, hch (e := .loan) rfl h.2⟩
+        | shrBorrow =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, hb _ h.2.1, h.2.2.1, hb _ h.2.2.2⟩
+        | deadShrBorrow =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, hb _ h.2.1, hb _ h.2.2⟩
+        | resBorrow =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hb _ h.2.2.2.2.1, hb _ h.2.2.2.2.2.1,
+              hb _ h.2.2.2.2.2.2.1, hbl _ h.2.2.2.2.2.2.2⟩
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hch (e := .loan) rfl h.2.2.1, hb _ h.2.2.2.1, hb _ h.2.2.2.2⟩
+        | cyclicResBorrow =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hb _ h.2.2.1, hb _ h.2.2.2.1, hb _ h.2.2.2.2.1,
+              hbl _ h.2.2.2.2.2⟩
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hch (e := .loan) rfl h.2.2.2.2.1,
+              hb _ h.2.2.2.2.2.1, hb _ h.2.2.2.2.2.2.1, hbl _ h.2.2.2.2.2.2.2⟩
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hch (e := .loan) rfl h.2.2.1, hb _ h.2.2.2.1, hb _ h.2.2.2.2.1,
+              hb _ h.2.2.2.2.2⟩
+        | ghost w ηs =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact hch (e := .loan) rfl h
+        | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨h.1, h.2.1, hch (e := .loan) rfl h.2.2.1, hb _ h.2.2.2.1, hbl _ h.2.2.2.2⟩
+        | box w =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact hch (e := .deref) rfl h
+        | adt T k cons αs? τs vs ηs =>
+            have hvs := hvals vs (hfield vs fun _ => rfl)
+            cases cons with
+            | true =>
+                simp only [Value.layoutMap, Value.Frozen, ↓reduceIte] at h ⊢
+                exact ⟨hvs h.1, fun hc => absurd hc (by simp)⟩
+            | false =>
+                simp only [Value.layoutMap, Bool.false_eq_true, if_false, Value.Frozen] at h ⊢
+                obtain ⟨αs, hαs, hα, hτ⟩ := h.2 trivial
+                exact ⟨hvs h.1, fun _ => ⟨αs, hαs, hα, hbl _ hτ⟩⟩
+        | bot inner τ =>
+            cases inner with
+            | none => simp only [Value.layoutMap, Value.Frozen]
+            | some w =>
+                simp only [Value.layoutMap, Value.Frozen] at h ⊢
+                exact hch (e := .bot) rfl h
+        | fnPtr =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨hbl _ h.1, hb _ h.2.1, hb _ h.2.2⟩
+        | ifThenElse s b w τ_i_0 τ =>
+            simp only [Value.layoutMap, Value.Frozen] at h ⊢
+            exact ⟨hch (e := .ifThenElse) rfl h.1, hb _ h.2.1, hb _ h.2.2⟩
+  intro v h
+  exact key _ v (Nat.lt_succ_self _) h
+
 /-- The frozen-value condition of a type variable's value along `L_φ`. -/
-theorem Value.FrozenValue.layoutMap (φ : Lifetime → Lifetime)
-    (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x) {Γ : LftCtx} {v : Value}
-    (h : v.FrozenValue Γ) : (v.layoutMap φ).FrozenValue Γ := by
-  -- TODO(exadt-w2): `Value.Frozen` along `L_φ`: every clause but the function-pointer one is
-  -- unchanged (layout annotations are not inspected, `BCValueAllFrozenDeep` ignores `⊥` and the
-  -- type arguments of `cons`); the function-pointer clause of `BCValueAllFrozenDeep` re-picks the
-  -- fresh `β⃗` outside `allLifetimes(L_φ(τ))`, as `BCValue.AllValidLifetimes.layoutMap` does.
-  sorry
+theorem Value.FrozenValue.layoutMap (φ : Lifetime → Lifetime) {Γ : LftCtx} {v : Value}
+    (h : v.FrozenValue Γ) : (v.layoutMap φ).FrozenValue Γ :=
+  Value.Frozen.layoutMap φ v h
 
 private theorem values_wf_map {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool}
     (f : Value → Value) :
@@ -848,7 +1006,7 @@ theorem Value.WellFormed.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifeti
             obtain ⟨τ, hlook, hwf_w, hty, hfz, hwτ, hfg⟩ := hwf
             have hw' := ih hwf_w (by simp only [Value.var.sizeOf_spec] at hsize; omega)
             simp only [Value.layoutMap]
-            refine ⟨τ, hlook, hw', ?_, Value.FrozenValue.layoutMap φ hφ hfz, hwτ,
+            refine ⟨τ, hlook, hw', ?_, Value.FrozenValue.layoutMap φ hfz, hwτ,
               fun hf => hforget (hfg hf) hwf_w⟩
             exact HasType.layoutMap_retype hD φ hty hwf_w hwτ.toL
               (BC.Value.WellFormed.closed _ hwτ) (BC.Value.LayoutEquivalent.refl rfl) hwτ.toL
