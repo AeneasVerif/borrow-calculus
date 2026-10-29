@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
@@ -1266,32 +1267,33 @@ theorem Env.SimInvariant.renameHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
     (hη' : η' ∉ Γ.lifetimes ∪ Ω.lifetimeSet) (hΓ' : LftCtx.IsSubst (lftSwap η η') Γ Γ')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] (Ω.substLifetimesNL (lftSwap η η')) := by
+  have hfixes : ∀ α ∈ Γ.frozen, lftSwap η η' α = α := by
+    intro α hα
+    refine lftSwap_of_ne ?_ ?_
+    · rintro rfl
+      rcases hη with hh | hf
+      · have h := Finset.mem_inter.mpr ⟨hh, hα⟩
+        rw [Γ.hiddenFrozen] at h
+        exact Finset.notMem_empty _ h
+      · exact hf.2.1 hα
+    · rintro rfl
+      exact hη' (Finset.mem_union_left _
+        (BC.LftCtx.live_sub_lifetimes Γ.toLftCtx α (Γ.frozenLive hα)))
+  have hsub := Env.SimInvariant.substLifetimes (lftSwap η η') (lftSwap_injective η η')
+    (LftSubstCompat.of_injective (lftSwap_injective η η')) hfixes hΓ' hinv
+  /- `σ_nl(Ω) = L_σ(σ(Ω))` for the involution `σ`, and the invariant of `σ(Ω)` in `σ(Γ)` is kept
+     by the layout map `L_σ` (the identity when `η` occurs in no layout annotation). -/
+  have hσ : ∀ x, lftSwap η η' (lftSwap η η' x) = x := by
+    intro x
+    rw [lftSwap_eq_swap]
+    exact Equiv.swap_apply_self η η' x
   by_cases hlay : Ω.substLifetimesNL (lftSwap η η') = Ω.substLifetimes (lftSwap η η')
   case pos =>
     rw [hlay]
-    have hfixes : ∀ α ∈ Γ.frozen, lftSwap η η' α = α := by
-      intro α hα
-      refine lftSwap_of_ne ?_ ?_
-      · rintro rfl
-        rcases hη with hh | hf
-        · have h := Finset.mem_inter.mpr ⟨hh, hα⟩
-          rw [Γ.hiddenFrozen] at h
-          exact Finset.notMem_empty _ h
-        · exact hf.2.1 hα
-      · rintro rfl
-        exact hη' (Finset.mem_union_left _
-          (BC.LftCtx.live_sub_lifetimes Γ.toLftCtx α (Γ.frozenLive hα)))
-    exact Env.SimInvariant.substLifetimes (lftSwap η η') (lftSwap_injective η η')
-      (LftSubstCompat.of_injective (lftSwap_injective η η')) hfixes hΓ' hinv
+    exact hsub
   case neg =>
-    -- TODO(exadt-w3): `η` occurs in a layout annotation of `Ω` (`σ_nl(Ω) ≠ σ(Ω)`): the
-    -- simulation invariant of `σ_nl(Ω)` in `σ(Γ)`. Needs the invariant to be insensitive to the
-    -- lifetimes of layout annotations: every rule comparing a layout position with a non-layout
-    -- one up to equality must be repaired, e.g. ExtSubtype-Shared-Adt-Struct-View
-    -- (`adt(T, α⃗, τ⃗) ≤ cons(T, 0, τ⃗, τ⃗_f)`, `τ⃗` shared) becomes ExtSubtype-Trans of the view
-    -- and an ExtSubtype-Cons step (`Compat` on the type arguments); the other layout positions
-    -- are only compared by `Compat` (ExtSubtype-Cons, -Cons-Adt, -Adt-Struct, -Bot, End-Bottom).
-    sorry
+    rw [Env.substLifetimesNL_eq_layoutMap hσ]
+    exact Env.SimInvariant.layoutMap (lftSwap η η') hsub
 
 /-- `Reorg-UnwrapGhost` preserves the simulation invariant. -/
 theorem Env.SimInvariant.unwrapGhost {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
