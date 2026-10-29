@@ -1393,6 +1393,29 @@ theorem freshLifetime_prepareNL {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       obtain ⟨y, hy, he⟩ := Finset.mem_image.mp h
       exact hα'nl (hpre he ▸ hy)
 
+/-- **`Reorg-FreshLifetime` simulated.** A lifetime `α` fresh for `toBC(Γ)` is first renamed
+    away from `Γ` (where it may be hidden) and from `Ω`: when `α` occurs in the BC image of `Ω`
+    (necessarily in a layout annotation, which BC's End-Bottom keeps after `α` ended), only its
+    non-layout occurrences are renamed away (`Reorg-RenameHidden`); otherwise every occurrence is
+    (`Reorg-SubstLifetimes`). Then `α` is added as a live lifetime. -/
+theorem freshLifetime_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {σ : SymbolId → SymbolId}
+    {α : Lifetime} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.toBC.fresh α) :
+    ∃ Γ' Ω', Γ'.toBC = Γ.toBC.addLive α ∧ Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧ Ω'.toBCWithSymbols σ = Ω.toBCWithSymbols σ := by
+  obtain ⟨Γ₁, Ω₁, hΓ₁, hr₁, hi₁, hσ₁, hα, hfresh₁, hΩ₁⟩ :
+      ∃ Γ₁ Ω₁, Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+        Ω₁.toBCWithSymbols σ = Ω.toBCWithSymbols σ ∧
+        α ∉ Γ₁.hidden ∧ Γ₁.toLftCtx.fresh α ∧ α ∉ Ω₁.lifetimesNL := by
+    by_cases hbc : α ∈ (Ω.toBCWithSymbols σ).allLifetimes
+    · exact freshLifetime_prepareNL hinv hfresh
+    · obtain ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩ := freshLifetime_prepare hinv hfresh hbc
+      exact ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, h₆,
+        fun h => h₇ (Env.lifetimesNL_subset_lifetimeSet Ω₁ h)⟩
+  refine ⟨Γ₁.addLive α, Ω₁, ?_,
+    Reorg.trans hr₁ (Reorg.single (DirectReorg.freshLifetime hfresh₁ hΩ₁ rfl rfl)),
+    Env.SimInvariant.addLive hfresh₁ hΩ₁ hi₁, hσ₁⟩
+  rw [LftCtx.toBC_addLive hα, hΓ₁]
+
 /-- A renaming fixing the lifetimes of a BC lifetime context leaves it unchanged (the
     function-valued form of `BC.LftCtx.substLifetimes_eq_self`). -/
 private theorem BC.LftCtx.substLifetimes_eq_self_of_fix {Γ : BC.LftCtx}
@@ -1834,25 +1857,10 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
       obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hinv.equiv_of_toBC hle hge
       exact ⟨Γ', Ω, hΓ', Reorg.single (DirectReorg.equiv hle' hge' rfl), hi', σ, hinjective, rfl⟩
   | freshLifetime hfresh hΓ hΩ =>
-      rename_i α
       subst hΓ
       subst hΩ
-      /- When `α` occurs in the BC image of `Ω` (necessarily in a layout annotation, which BC's
-         End-Bottom keeps after `α` ended), only its non-layout occurrences are renamed away
-         (`Reorg-RenameHidden`); otherwise every occurrence is (`Reorg-SubstLifetimes`). -/
-      obtain ⟨Γ₁, Ω₁, hΓ₁, hr₁, hi₁, hσ₁, hα, hfresh₁, hΩ₁⟩ :
-          ∃ Γ₁ Ω₁, Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
-            Ω₁.toBCWithSymbols σ = Ω.toBCWithSymbols σ ∧
-            α ∉ Γ₁.hidden ∧ Γ₁.toLftCtx.fresh α ∧ α ∉ Ω₁.lifetimesNL := by
-        by_cases hbc : α ∈ (Ω.toBCWithSymbols σ).allLifetimes
-        · exact freshLifetime_prepareNL hinv hfresh
-        · obtain ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩ := freshLifetime_prepare hinv hfresh hbc
-          exact ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, h₆,
-            fun h => h₇ (Env.lifetimesNL_subset_lifetimeSet Ω₁ h)⟩
-      refine ⟨Γ₁.addLive α, Ω₁, ?_,
-        Reorg.trans hr₁ (Reorg.single (DirectReorg.freshLifetime hfresh₁ hΩ₁ rfl rfl)),
-        Env.SimInvariant.addLive hfresh₁ hΩ₁ hi₁, σ, hinjective, hσ₁⟩
-      rw [LftCtx.toBC_addLive hα, hΓ₁]
+      obtain ⟨Γ', Ω', hΓ', hr, hi, hσ'⟩ := freshLifetime_sim (σ := σ) hinv hfresh
+      exact ⟨Γ', Ω', hΓ', hr, hi, σ, hinjective, hσ'⟩
   | addConstraint hα hβ hΓ hΩ =>
       subst hΓ
       subst hΩ
