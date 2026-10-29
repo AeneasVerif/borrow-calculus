@@ -122,8 +122,8 @@ $#msharedexists($beta^?$)$: the innermost shared borrow is the one whose loan fr
 the value. Unfolding a constructor at $rho^?$ is sound because the copies taken out of the
 view (e.g., copying a shared borrow field) get a lifetime bounded by $rho^?$, and are thus
 dead before the value can be revealed mutably (which requires ending the loan of the
-innermost shared borrow), provided its existential lifetimes are shared-covariant
-($#pexsharedcov($cal(D)$, $T_d$, $n$)$, @sec-adt-exists-shared-cov).
+innermost shared borrow), and because the existential lifetimes of every well-formed
+declaration are shared-covariant (@sec-adt-exists-shared-cov).
 ]
 
 #info[
@@ -582,8 +582,7 @@ only the second step is sealed: ExtSubtype-Trans could not compose them, since i
     $ #nrule(
       name: [ExtSubtype-Shared-Adt-Struct-View],
       $m = #msharedexists($rho^?$) quad #dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "constructors").#kw("length") = 1
-        quad #pexsharedcov($cal(D)$, $T_d$, $0$)$,
+        quad #dfield($T_d$, "constructors").#kw("length") = 1$,
       $#ov($alpha^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
         quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $forall i. quad alpha^?_i in.not #forb quad forall j. quad #pnoforbidden($Gamma$, $tau_j$)
@@ -629,7 +628,8 @@ $#msharedexists($rho^?$)$ derives everything $#msharedstrict$ derives. The
 mutable borrows and reserved loans with $#pcross($Gamma$, $m$, $beta^?$)$, compare the
 lifetime of a loan seen through the view with $rho^?$ (ending $rho^?$ must end the
 view of the loan), and unfold or fold constructors by instantiating their existential
-lifetimes with $rho^?$ (unfolding requires $#pexsharedcov($cal(D)$, $T_d$, $0$)$).
+lifetimes with $rho^?$ (which is sound as the existential lifetimes of well-formed
+declarations are shared-covariant, @sec-adt-exists-shared-cov).
 ]
 
 #v(2em)

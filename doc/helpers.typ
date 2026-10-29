@@ -440,7 +440,7 @@
 /// wf_variance(𝒟, polarity, T_d, τ)
 #let pwfvariance(dctx, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #polar, #decl, #t)$]$
 
-/// Shared variance of the lifetimes X in τ, in mode state ς: sv(𝒟, X, ς, τ)
+/// Shared variance of the lifetimes Α in τ, in mode state m: sv(𝒟, Α, m, τ)
 #let psv(dctx, x, s, t) = $#box[#raw("sv")$(#dctx, #x, #s, #t)$]$
 /// Mode states of sv: E⁺ (shared-exists below ρ), E (shared-exists), S (shared-strict)
 #let svexle = $#kw("E")^+$

@@ -480,16 +480,21 @@ function pointers), as we do for type parameters.
 
 == Shared-covariant existential lifetimes <sec-adt-exists-shared-cov>
 
-A constructor seen through a shared borrow may only be unfolded with its existential
-lifetimes instantiated with the lifetime $rho^?$ of the mode
-(_ExtSubtype-Shared-Adt-Struct-View_, _Eval-Match-Adt_) if these lifetimes are used
-shared-covariantly. The judgement $#psv($cal(D)$, $X$, $sigma.alt$, $tau$)$ checks this
-for the lifetimes $X$, where the mode state $sigma.alt in {#svexle, #svex, #svstrict}$
-stands for $#msharedexists($mu$)$ with $mu <= rho^?$ ($#svexle$), $#msharedexists($mu$)$
-for an unknown $mu$ ($#svex$), and $#msharedstrict$ ($#svstrict$). Only
-_SharedVariance-Free_ applies to the other types (literals, type variables, symbolic
-literals, bottom, reserved borrows, reserved loans, function pointers, and mutable loans
-whose lifetime is in $X$ in mode state $#svex$ or $#svstrict$).
+Under a shared view, the existential lifetimes of a constructor are instantiated with the
+lifetime $rho^?$ of the view (_ExtSubtype-Shared-Adt-Struct-View_, _InstExists-View_), so
+they may occur only covariantly, except in the lifetimes of shared loans and in the positions
+that the $#msharedexists($mu$)$ rules compare only up to compatibility (e.g., promised types
+of mutable borrows, in mode states $#svexle$ and $#svex$) or against the view lifetime (e.g.,
+lifetimes of mutable loans, in mode state $#svexle$). In particular, they may not occur
+in function pointers, as ADT lifetime arguments or non-covariant or callable ADT type
+arguments, or in the promised type of a mutable borrow below a non-existential mutable
+borrow, a mutable loan or an ADT argument with no shared borrow in between.
+The judgement $#psv($cal(D)$, $Alpha$, $m$, $tau$)$ checks this for the lifetimes $Alpha$
+and a declared field type $tau$ (which, outside layout annotations, contains no conditional
+type nor symbolic literal, by consistency), where $m in {#svexle, #svex, #svstrict}$ is the
+mode state, which abstracts the mode: $#msharedexists($mu$)$ with $mu <= rho^?$
+($#svexle$), $#msharedexists($mu$)$ for an unknown $mu$ ($#svex$), or $#msharedstrict$
+($#svstrict$).
 
 #figure(
   grid(
@@ -497,76 +502,121 @@ whose lifetime is in $X$ in mode state $#svex$ or $#svstrict$).
     row-gutter: 1.5em,
     $ #nrule(
       name: [SharedVariance-Free],
-      $X inter #plfts($tau$) = emptyset$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $tau$)$,
+      $Alpha inter #plfts($tau$) = emptyset$,
+      $#psv($cal(D)$, $Alpha$, $m$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-Literal],
+      $$,
+      $#psv($cal(D)$, $Alpha$, $m$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-Var],
+      $$,
+      $#psv($cal(D)$, $Alpha$, $m$, $a$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-Tuple],
-      $forall i. quad #psv($cal(D)$, $X$, $sigma.alt$, $tau_i$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $(#ov($tau_i$))$)$,
+      $forall i. quad #psv($cal(D)$, $Alpha$, $m$, $tau_i$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $(#ov($tau_i$))$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-Box],
-      $#psv($cal(D)$, $X$, $sigma.alt$, $tau$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $#tbox($tau$)$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $tau$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
-      name: [SharedVariance-IfThenElse],
-      $#psv($cal(D)$, $X$, $sigma.alt$, $tau_0$)
-        quad #psv($cal(D)$, $X$, $sigma.alt$, $tau_1$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $#tite($s$, $tau_0$, $tau_1$)$)$,
+      name: [SharedVariance-Bot],
+      $$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tbot($tau$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-Cons],
-      $forall k. quad #psv($cal(D)$, $X$, $sigma.alt$, $upsilon_k$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$,
+      $forall k. quad #psv($cal(D)$, $Alpha$, $m$, $upsilon_k$)$,
+      $#psv($cal(D)$, $Alpha$, $m$,
         $#tcons($Upsilon$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-SharedBorrow],
-      $#psv($cal(D)$, $X$,
-        $#kw("if") thin alpha^? in X thin #kw("then") thin #svexle thin #kw("else") thin #svex$,
+      $#psv($cal(D)$, $Alpha$,
+        $#kw("if") thin alpha^? in Alpha thin #kw("then") thin #svexle thin #kw("else") thin #svex$,
         $tau$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tshrb($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-MutBorrow-Exists],
-      $sigma.alt in {#svexle, #svex}$,
-      $#psv($cal(D)$, $X$,
-        $#kw("if") thin sigma.alt = #svexle and alpha^? in X thin #kw("then") thin #svexle
+      $m in {#svexle, #svex}$,
+      $#psv($cal(D)$, $Alpha$,
+        $#kw("if") thin m = #svexle and alpha^? in Alpha thin #kw("then") thin #svexle
           thin #kw("else") thin #svstrict$,
         $tau_c$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-MutBorrow-Strict],
-      $X inter #plfts($tau_p$) = emptyset
-        quad #psv($cal(D)$, $X$, $#svstrict$, $tau_c$)$,
-      $#psv($cal(D)$, $X$, $#svstrict$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedVariance-MutLoan],
-      $sigma.alt = #svexle or alpha^? in.not X
-        quad #psv($cal(D)$, $X$, $#svstrict$, $tau$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $#tmutl($alpha^?$, $tau$)$)$,
+      $Alpha inter #plfts($tau_p$) = emptyset
+        quad #psv($cal(D)$, $Alpha$, $#svstrict$, $tau_c$)$,
+      $#psv($cal(D)$, $Alpha$, $#svstrict$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-SharedLoan],
-      $#psv($cal(D)$, $X$, $sigma.alt$, $tau$)$,
-      $#psv($cal(D)$, $X$, $sigma.alt$, $#tshrl($alpha^?$, $tau$)$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $tau$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tshrl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-MutLoan],
+      $m = #svexle or alpha^? in.not Alpha
+        quad #psv($cal(D)$, $Alpha$, $#svstrict$, $tau$)$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tmutl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-ReservedBorrow],
+      $alpha^? in.not Alpha
+        quad #psv($cal(D)$, $Alpha$, $#svstrict$, $tau_p$)
+        quad Alpha inter #plfts($tau_f$) = emptyset$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-ReservedBorrow-Exists],
+      $alpha^? in Alpha$,
+      $#psv($cal(D)$, $Alpha$, $#svexle$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-ReservedLoan],
+      $beta^? in.not Alpha
+        quad #psv($cal(D)$, $Alpha$, $#svstrict$, $tau_c$)
+        quad #psv($cal(D)$, $Alpha$, $#svstrict$, $tau_f$)$,
+      $#psv($cal(D)$, $Alpha$, $m$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-ReservedLoan-Exists],
+      $beta^? in Alpha
+        quad #psv($cal(D)$, $Alpha$,
+          $#kw("if") thin alpha^? in Alpha thin #kw("then") thin #svexle
+            thin #kw("else") thin #svstrict$,
+          $tau_c$)
+        quad #psv($cal(D)$, $Alpha$, $#svstrict$, $tau_f$)$,
+      $#psv($cal(D)$, $Alpha$, $#svexle$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-Adt],
       $#dlookup($cal(D)$, $Upsilon$) = U_d$,
       $#dfield($U_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
         quad #dfield($U_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
-      $forall i. quad alpha^?_i in.not X$,
+      $forall i. quad alpha^?_i in.not Alpha$,
       $forall j. quad #kw("if") thin (#dvariance($U_d$, "typeVars", $j$) = #vcovar)
         and not #dat($U_d$, "callable", $j$)
-        thin #kw("then") thin #psv($cal(D)$, $X$, $#svstrict$, $tau_j$)
-        thin #kw("else") thin X inter #plfts($tau_j$) = emptyset$,
-      $#psv($cal(D)$, $X$, $sigma.alt$,
+        thin #kw("then") thin #psv($cal(D)$, $Alpha$, $#svstrict$, $tau_j$)
+        thin #kw("else") thin Alpha inter #plfts($tau_j$) = emptyset$,
+      $#psv($cal(D)$, $Alpha$, $m$,
         $#tadt[$Upsilon$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-FnPtr],
+      $Alpha inter #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) = emptyset$,
+      $#psv($cal(D)$, $Alpha$, $m$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
     ) $,
   ),
   caption: [Shared variance rules],
@@ -578,6 +628,10 @@ $
   #pexsharedcov($cal(D)$, $T_d$, $n$) ::= forall k. quad
     #psv($cal(D)$, ${#dconsexists($T_d$, $n$)}$, $#svexle$, $#dconsfield($T_d$, $n$, $k$)$)
 $
+We require that the existential lifetimes of every constructor be shared-covariant:
+$
+forall n. quad #pexsharedcov($cal(D)$, $T_d$, $n$)
+$
 
 == Well-formed type declaration
 
@@ -585,7 +639,7 @@ Finally, a type declaration is *well formed*, written
 $#pwfdecl($cal(D)$, $T_d$)$, when it satisfies all the conditions above:
 consistency, well-formed constructors, well-formed variance conditions, well-formed
 moveability conditions, well-formed forgettability conditions, well-formed callability
-conditions and well-formed existential lifetimes.
+conditions, well-formed existential lifetimes and shared-covariant existential lifetimes.
 
 #info[
 The rules above (and some of the ADT rules of the previous sections) are a
