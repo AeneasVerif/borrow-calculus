@@ -90,8 +90,8 @@ theorem Value.sharedCore_shared
       exact .mutLoan rfl (BC.LftLe.refl rfl) List.mem_cons_self (BC.ExtSubtype.refl_ext _)
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       exact .cyclicMutLoan (β := none) rfl List.mem_cons_self
-        (.mutLoanDeadLeft rfl (by simp only [Value.sharedCore]) hm.ne_fnptr .empty
-          (BC.ExtSubtype.refl_ext _))
+        (.of_ext (.mutLoanDeadLeft rfl (by simp only [Value.sharedCore]) hm.ne_fnptr .empty
+          (BC.ExtSubtype.refl_ext _)))
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       simp only [Value.sharedCore]
       exact .resBorrow rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) List.mem_cons_self

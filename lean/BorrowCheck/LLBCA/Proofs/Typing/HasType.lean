@@ -677,6 +677,17 @@ theorem Pin.strict_to_shared {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     obtain rfl := hm₁.eq_sharedStrict
     exact BC.ExtSubtype.strict_to_shared hm hab⟩
 
+/-- A pinned relation in `shared-exists(ρ)` is one in `shared-exists(ρ')` for `ρ' ≤ ρ`: its
+    steps are in modes `shared-exists(μ)` with `ρ ≤ μ`. -/
+theorem Pin.lowerExists {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {ρ ρ' : Option Lifetime} {a b : BC.Value} (hle : BC.LftLe Γ.ctx ρ' ρ)
+    (h : Pin D Δ Γ Α (.sharedExists ρ) a b) : Pin D Δ Γ Α (.sharedExists ρ') a b :=
+  Pin.mapGen id h fun _ m₁ _ _ hm hab => ⟨m₁, by
+    rcases hm with rfl | ⟨ρ₁, μ, hm, rfl, hρμ⟩
+    · exact Or.inr ⟨ρ', ρ, rfl, rfl, hle⟩
+    · cases hm
+      exact Or.inr ⟨ρ', μ, rfl, rfl, hle.trans hρμ⟩, hab⟩
+
 /-- A pinned relation relates types of the same shape. -/
 theorem Pin.toShape {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value}

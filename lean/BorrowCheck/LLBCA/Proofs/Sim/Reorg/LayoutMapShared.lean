@@ -362,10 +362,12 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
   | cyclicMutLoan hv hmem hs =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv
-      have h' := ext_sandL hD φ hs hwτ hcτ hL hw₁ hc₁
-      simp only [BCValue.layoutMap] at h'
+      obtain ⟨hwS, hcS⟩ := Pin.start_wellFormedL_closed hD hs hwτ hcτ
+      obtain ⟨hlS, hwlS, hclS⟩ := lm_facts hD φ hwS hcS
+      simp only [BCValue.layoutMap] at hlS hwlS hclS
       simp only [Value.layoutMap]
-      exact .cyclicMutLoan rfl (view_facts φ hmem) h'
+      exact .cyclicMutLoan rfl (view_facts φ hmem)
+        (Pin.ext_layout hD hs hlS hL hwS hcS hwlS hclS hw₁ hc₁)
   | fakeMutLoan hv hτ hle hvi ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ

@@ -786,9 +786,16 @@ theorem Env.SimInvariant.layoutMap_of_core {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
   refine ⟨hcore, hcc.layoutMap φ, hacyc.layoutMap φ, ?_, ?_, ?_, ?_⟩
   · -- `hidden_wf`: the ADT values of `L_φ(Ω)` are the images of those of `Ω`, with the same
     -- declaration, constructor and hidden list.
-    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6⟩ := hhwf
+    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6, -⟩ := hhwf
     refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+      ?_⟩
+    case refine_7 =>
+      -- TODO(exadt-w3): the future-view conjunct of `hidden_wf` along `L_φ` (the stored
+      -- contents and the latest views are both mapped; `L_φ` only rewrites layout
+      -- annotations). Missing: the inverse images of `StoredContentView` and `ReadTy` reads
+      -- along `Value.layoutMap` / `BCValue.layoutMap`, with the same borrow lifetimes.
+      sorry
     case refine_6 =>
       intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
       obtain ⟨w, hr₀, hw⟩ := EnvRead.layoutMap_inv φ hr

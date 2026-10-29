@@ -247,7 +247,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhwfOut : HiddenWf D Γ (Env.consAnon out (Env.consAnonList held Ω)) :=
     HiddenWf.consAnon hcopied.noAdt
       (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2))
-      (Value.HiddenRBs.of_not_read hcopied.noResBorrow) hhwf
+      (Value.HiddenRBs.of_not_read hcopied.noResBorrow) hcopied.noViewHolder hhwf
   -- The premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy: the copy holds no shared loan, so the
   -- saturation of `Γ` carries over to the extended environment, where it implies the closure.
   have hshcCopy : ShcClosed Γ (Env.consAnon out (Env.consAnonList held Ω)) :=

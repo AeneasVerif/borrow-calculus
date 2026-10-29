@@ -156,7 +156,7 @@ inductive SharedSubtypeVTB :
   | cyclicMutLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {β : Option Lifetime} {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_seq →
       τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
+      Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
       SharedSubtypeVTB U D Δ Γ m v τ
   /-- SharedSubtype-FakeMutableLoan (bounded copy) -/
   | fakeMutLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {v_inner : Value} {τ' : BC.Value},

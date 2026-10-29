@@ -123,6 +123,12 @@ private theorem SharedSubtypeVT.cml_adt_future
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs =>
       cases hv
+      -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
+      -- pinned relation `pn` (reference 30384077); this helper and its consumer
+      -- (`snapshot_constructor_ext`) still expect a single extended-subtyping step. Missing:
+      -- their `Pin` counterparts.
+      have hs := (sorry : ∀ {Γ' : BC.LftCtx} {m' : BC.ExtSubtypeMode} {a b : BC.Value},
+        Pin D Δ (.ext Γ') ∅ m' a b → BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m' a b) hs
       refine ⟨_, hm, BC.ExtSubtype.trans_ext ?_ hs⟩
       refine .mutLoanSame rfl rfl (BC.ExtLftCtx.notForbidden_ext _ _) ?_
       rw [BC.ExtLftCtx.seal_ext]
@@ -343,7 +349,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       obtain ⟨xs, hroot, -⟩ := hrootk.cyclicSnapshot_cml_shared bases
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
-      refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
+      refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) (.of_ext ?_)
       refine BC.ExtSubtype.trans_ext
         (.mutLoanDeadLeft rfl rfl hlive.1.ne_fnptr .empty (BC.ExtSubtype.refl_ext _)) ?_
       rw [hentry, hc]

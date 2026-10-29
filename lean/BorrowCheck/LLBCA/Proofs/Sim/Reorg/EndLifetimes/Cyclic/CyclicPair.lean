@@ -1331,11 +1331,11 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
   | mutLoan he hle hmem hshared =>
       subst he
       cases hsrc
-      exact .cyclicMutLoan rfl hmem hshared
+      exact .cyclicMutLoan rfl hmem (.of_ext hshared)
   | mutLoanExists he hmρ hle hmem hshared =>
       subst he
       cases hsrc
-      exact .cyclicMutLoan rfl hmem hshared
+      exact .cyclicMutLoan rfl hmem (.of_ext hshared)
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he | shrBorrow he
   | deadShrBorrow he | virtualMutLoan he | virtualMutLoanExists he | cyclicMutLoan he

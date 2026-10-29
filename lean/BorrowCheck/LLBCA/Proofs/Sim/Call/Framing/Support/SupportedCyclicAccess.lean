@@ -60,7 +60,8 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   have hentry := htable₂ hborrow₂
   obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
-  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) (BC.SharedSubtype.toExt hm.1 ?_)
+  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
+    (.of_ext (BC.SharedSubtype.toExt hm.1 ?_))
   apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect

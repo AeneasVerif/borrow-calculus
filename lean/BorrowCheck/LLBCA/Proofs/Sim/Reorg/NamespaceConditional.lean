@@ -173,7 +173,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     refine ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
       ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
         fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
-      fun x w _ => by simp [LftCtx.ofBC], ?_⟩
+      fun x w _ => by simp [LftCtx.ofBC], ?_, ?_⟩
     · cases wrapped with
       | false | true =>
           simp [Env.consAnonList, Env.hiddenOf, conditionalFixtureEnv,
@@ -185,6 +185,16 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       · cases he
       · cases he
       · cases he
+    · intro v_c τ_l hv
+      cases hv with
+      | virtualMutLoan hr _ | resLoan hr _ | cyclicResLoan hr _ | activatedResBorrow hr _
+      | mutLoan hr _ _ | cyclicMutLoan hr _ _ | resLoanResBorrow hr _ _
+      | cyclicResLoanCyclicResBorrow hr _ _ =>
+          rcases conditionalFixture_read hr with he | he | he | he
+          · cases he
+          · cases he
+          · cases he
+          · cases he
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]

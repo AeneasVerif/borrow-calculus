@@ -410,7 +410,14 @@ theorem assign_sim_realization_of_namespace
                       (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_, ?_, ?_⟩
                   · exact HiddenWf.swap (Q := []) (EnvRead.base hlook_dest hread_dest.toRead)
                       (.base rfl rfl) (EnvWrite.base hlook_new hwrite_new rfl)
-                      (hinv.evalRv_toBC_hiddenFree_of_toBC hrv hto_rv hΓ₁) hinv₁.hiddenWf
+                      (hinv.evalRv_toBC_hiddenFree_of_toBC hrv hto_rv hΓ₁)
+                      -- TODO(exadt-w3): future-view conjunct of `hidden_wf` after the
+                      -- assignment: the assigned value (with its reserved borrows) is written
+                      -- at the place, possibly in the content of a stored borrow whose latest
+                      -- view must constrain the new reserved borrows. Missing: relating the
+                      -- assigned value's reserved borrows to the views above the place (BC types
+                      -- the place with the latest views).
+                      sorry hinv₁.hiddenWf
                   · exact HiddenConstraintsValid.swap (Q := [])
                       hlook_dest hread_dest (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩)
                       (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)

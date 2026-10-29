@@ -493,6 +493,12 @@ private theorem no_live_reserved_empty_future
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | @cyclicMutLoan _ _ _ _ vis ℓ Α_c a β τ_f τ_view τ_seq he hmem hs =>
       subst v
+      -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
+      -- pinned relation `pn` (reference 30384077). Missing: `SharedSubtypeVT.trans` along a
+      -- `Pin` (its steps bind lifetimes and may use longer shared-exists modes); the argument
+      -- below still uses a single extended-subtyping step.
+      have hs := (sorry : ∀ {a b : BC.Value}, Pin D Δ (.ext Γ) ∅ m a b →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m a b) hs
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, -⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread

@@ -416,7 +416,7 @@ private theorem SharedSubtypeVT.toVTI {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf :
       exact .absorb fun hstep =>
         .virtualMutLoanExists hv hm hα hmem (BC.ExtSubtype.trans_ext hs hstep)
   | cyclicMutLoan hv hmem hs =>
-      exact .absorb fun hstep => .cyclicMutLoan hv hmem (BC.ExtSubtype.trans_ext hs hstep)
+      exact .absorb fun hstep => .cyclicMutLoan hv hmem (hs.snoc hstep)
   | fakeMutLoan hv ht hα hi => subst hv ht; exact .fakeMutLoan rfl hα hi
   | fakeMutLoanExists hv ht hm hα hi => subst hv ht; exact .fakeMutLoanExists rfl hm hα hi
   | virtualMutLoanSkip hv hi =>
@@ -561,7 +561,7 @@ theorem SharedSubtypeVT.liftStrict {Δ : TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSub
       subst hms; cases hm
   | cyclicMutLoan hv hmem hs =>
       intro hshc
-      subst hms; exact .cyclicMutLoan hv hmem (up hs)
+      subst hms; exact .cyclicMutLoan hv hmem (Pin.strict_to_shared hmv hs)
   | fakeMutLoan hv ht hα hi =>
       intro hshc
       subst hms
@@ -1983,12 +1983,13 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             | false =>
                 exact .cyclicMutLoan rfl
                   (latestFuture_mem τ_f τs)
-                  (.mutLoanDeadLeft rfl (by simp only [Value.toBC]) hne
-                    (hwf.1 rfl) (BC.ExtSubtype.refl_ext _))
+                  (.of_ext (.mutLoanDeadLeft rfl (by simp only [Value.toBC]) hne
+                    (hwf.1 rfl) (BC.ExtSubtype.refl_ext _)))
             | true =>
                 exact .cyclicMutLoan (β := α) rfl
                   (latestFuture_mem τ_f τs)
-                  (.refl rfl (by simp only [Value.toBC]) (BC.ExtLftCtx.noForbidden_ext _ _))
+                  (.of_ext (.refl rfl (by simp only [Value.toBC])
+                    (BC.ExtLftCtx.noForbidden_ext _ _)))
         | virtualMutLoan α₀ α v τ_f τs =>
             exact .virtualMutLoan rfl hwf.2.1
               (latestFuture_mem τ_f τs)

@@ -1073,9 +1073,12 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
         simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free]
         exact BC.Value.EndLifetimes.mutLoan_normalized
           (endSan_of_wf hwfview hendview)
-      exact .cyclicMutLoan rfl hmem'
-        (hshared.endLifetimesSan hD hctx.endCtx
-          (BC.Value.WellFormedL.mutLoan_iff.mpr hwfview.toL) hsource hend)
+      exact .cyclicMutLoan (β := BC.LftCtx.endLft Ξ β) rfl hmem'
+        -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates its view through the
+        -- pinned relation `pn`; as for `deadMutBorrow`, ending lifetimes in a pinned relation
+        -- (steps with bindable lifetimes) is the counterpart of `ExtSubtype.endLifetimesSan`
+        -- still missing.
+        sorry
   | @virtualMutLoan Γ₀ m₀ v₀ τ₀ α₀ α β v_inner
       τ_f τ_view τ_seq hv hα hmem hshared =>
       intro v' τ' hendv hend hwfτ hvv

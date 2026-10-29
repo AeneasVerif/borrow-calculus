@@ -4032,7 +4032,7 @@ theorem SharedSubtypeVT.mono_strict {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       cases hm
   | cyclicMutLoan hv hmem hshared =>
       subst hms
-      exact .cyclicMutLoan hv hmem (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+      exact .cyclicMutLoan hv hmem (Pin.mono_sharedStrict hD hΓΓ' hw hshared)
   | fakeMutLoan hv hτ hα _ ih =>
       subst hms
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
@@ -4233,7 +4233,7 @@ theorem SharedSubtypeVT.equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubty
       exact .virtualMutLoanExists hv hm (hΓΓ'.lftLe hα) hmem
         (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | cyclicMutLoan hv hmem hshared =>
-      exact .cyclicMutLoan hv hmem (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
+      exact .cyclicMutLoan hv hmem (Pin.ext_equiv hΓΓ' hΓ'Γ hshared)
   | fakeMutLoan hv hτ hα _ ih =>
       exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (ih hΓΓ' hΓ'Γ)
   | fakeMutLoanExists hv hτ hm hα _ ih =>
