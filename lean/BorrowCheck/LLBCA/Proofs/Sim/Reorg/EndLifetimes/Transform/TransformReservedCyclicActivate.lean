@@ -211,8 +211,9 @@ private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Opti
       -- (-MutableLoan-Right at a live lifetime, -SharedLoan-Right): the view must take a
       -- reflexive step `&β mut τ_f latest ≤ itself` there, i.e. `no_forbidden(Γ, τ_f)` and
       -- `no_forbidden(Γ, latest(τ_p, τ⃗))`, not available here.
+      have hnf : Γ.NotForbidden (some α_b) ∧ Γ.NotForbidden β_b := sorry
       exact .activatedResBorrow rfl (hbcT rfl)
-        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) sorry))
+        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) hnf))
   | _ => simp only [reduceCtorEq] at *
 
 /-- Every positional typing of the reserved borrow is one of the activated borrow replacing
