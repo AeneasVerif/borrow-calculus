@@ -33,7 +33,7 @@ theorem Env.exists_loop_entry_source
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hle : Γ.Le Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
-    (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
+    (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) (hnh : BCEnvHiddenFree Γ Ω_f) :
     ∃ Ω₁,
       EnvSubtype D Δ (.ext Γ) Ω Ω₁ ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧
@@ -45,7 +45,7 @@ theorem Env.exists_loop_entry_source
       (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall p hp)
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨Ω₁, hbindings, hstep, hinv₁, hto⟩ :=
-    Env.exists_retargeted_subtype hinv hsub hallSource hD
+    Env.exists_retargeted_subtype hinv hsub hallSource hnh hD
   exact ⟨Ω₁, hstep, hinv₁, hto⟩
 
 /-- Lifting a non-continuing body outcome preserves its exact simulation

@@ -53,6 +53,19 @@ theorem declaredEnv_allValid {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
   · exact h q.2 (List.mem_map.mpr ⟨q, hq, rfl⟩)
   · exact BC.Value.AllValidLifetimes_bot.mpr trivial
 
+theorem declaredEnv_hiddenFree {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    (h : ∀ τ ∈ f_d.inputs.map Prod.snd, ∀ x ∈ (τ.subst σ).lifetimes, x ∉ Γ.hidden) :
+    BCEnvHiddenFree Γ (declaredEnv f_d σ) := by
+  rw [declaredEnv_eq]
+  intro p hp
+  simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton] at hp
+  rcases hp with (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩) | rfl
+  · intro x hx
+    simp [BC.Value.lifetimes] at hx
+  · exact h q.2 (List.mem_map.mpr ⟨q, hq, rfl⟩)
+  · intro x hx
+    simp [BC.Value.lifetimes] at hx
+
 private theorem afterCurFrame_push {Ω_c Ω : Env}
     (h : EnvElem.frame ∉ Ω_c.elems) :
     (Ω_c.pushCallFrame Ω).afterCurFrame = ⟨.frame :: Ω.elems⟩ := by
@@ -81,7 +94,8 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       BC.Subtype D Δ.toBC Γ ∅ (values k).toBC (τ.subst σ))
-    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
+    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ)
+    (hnh : ∀ τ ∈ f_d.inputs.map Prod.snd, ∀ x ∈ (τ.subst σ).lifetimes, x ∉ Γ.hidden) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ (.ext Γ) ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
@@ -91,7 +105,8 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame
-    hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) hw.declsWf
+    hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) (declaredEnv_hiddenFree hnh)
+    hw.declsWf
   refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, _, hs, ?_, hi, ht⟩
   exact withCurFrame_pushCallFrame (FunDecl.envCall_noFrame f_d σ values) bs
 
