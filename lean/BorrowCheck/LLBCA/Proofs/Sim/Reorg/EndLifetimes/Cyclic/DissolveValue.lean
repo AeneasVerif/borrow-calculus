@@ -961,6 +961,7 @@ structure Value.DissolveResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   shape : (Value.dissolveAt ℓ₀ v_f source).toBC.shape = source.toBC.shape
   sharedView : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
     BC.Ctx.Le Γ Γ' →
+    Value.SatBelowMode Γ' ∅ m (Value.dissolveAt ℓ₀ v_f source) →
     SharedSubtypeVT D Δ Γ' m source τ →
     SharedSubtypeVT D Δ Γ' m (Value.dissolveAt ℓ₀ v_f source) τ
 
@@ -2145,87 +2146,94 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       BC.Ctx.Le Γ Γ' →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true ∧
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v) →
+      Value.SatBelowMode Γ' ∅ m (Value.dissolveAt ℓ₀ v_f v) →
       SharedSubtypeVT D Δ Γ' m (Value.dissolveAt ℓ₀ v_f v) τ := by
   intro Γ' m v τ hview
   induction hview with
   | resLoanDeadRight ht hd hp hf hi ih =>
-      intro hm hΓ hsource
-      exact .resLoanDeadRight ht hd hp hf (ih hm hΓ hsource)
+      intro hm hΓ hsource hsat
+      exact .resLoanDeadRight ht hd hp hf (ih hm hΓ hsource hsat)
   | resBorrowRight ht hi ih =>
-      intro hm hΓ hsource
-      exact .resBorrowRight ht (ih hm hΓ hsource)
+      intro hm hΓ hsource hsat
+      exact .resBorrowRight ht (ih hm hΓ hsource hsat)
   | resLoan hv ha hb hp hc hmem hs ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .resLoan rfl ha hb hp
-        (ih hm.strict_isShared hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩)
+        (ih hm.strict_isShared hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩
+          Value.SatBelowMode.modeStrict)
         hmem hs
   | resLoanExists hv hmρ ha hb hp hc hmem hs ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .resLoanExists rfl hmρ ha hb hp
         (ih (hm.cross_isShared _ _) hΓ
-          ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩)
+          ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.crossResLoan hmρ ha))
         hmem hs
   | resBorrow hv ha hb hmem hf hs =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .resBorrow rfl ha hb hmem hf hs
   | resBorrowExists hv hmρ ha hb hmem hc hs =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .resBorrowExists rfl hmρ ha hb hmem hc hs
   | cyclicResLoan hv hb hmem hs =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .cyclicResLoan rfl hb hmem hs
   | cyclicResLoanExists hv hmρ hb hmem hs =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .cyclicResLoanExists rfl hmρ hb hmem hs
   | cyclicResBorrow hv ht hb hmem hf hc =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .cyclicResBorrow rfl ht hb hmem hf hc
   | cyclicResBorrowExists hv ht hmρ hb hmem hc hs =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .cyclicResBorrowExists rfl ht hmρ hb hmem hc hs
   | activatedResLoan hv ht hd hp hc hl ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .activatedResLoan rfl ht hd hp hc
-        (ih hm hΓ ⟨Α, hw.2.2.1, fun hr => hocc (.activatedResLoan rfl rfl hr)⟩)
+        (ih hm hΓ ⟨Α, hw.2.2.1, fun hr => hocc (.activatedResLoan rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_activatedResLoan _ _ _ _ _ _)))
   | activatedResBorrow hv ht hl ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .activatedResBorrow rfl ht
-        (ih hm hΓ ⟨Α, hw.2.1, fun hr => hocc (.activatedResBorrow rfl rfl hr)⟩)
+        (ih hm hΓ ⟨Α, hw.2.1, fun hr => hocc (.activatedResBorrow rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)))
   | activatedResLoanSkip hv hi ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .activatedResLoanSkip rfl
-        (ih hm hΓ ⟨Α, hw.2.2.1, fun hr => hocc (.activatedResLoan rfl rfl hr)⟩)
+        (ih hm hΓ ⟨Α, hw.2.2.1, fun hr => hocc (.activatedResLoan rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_activatedResLoan _ _ _ _ _ _)))
   | activatedResBorrowSkip hv hi ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .activatedResBorrowSkip rfl
-        (ih hm hΓ ⟨Α, hw.2.1, fun hr => hocc (.activatedResBorrow rfl rfl hr)⟩)
+        (ih hm hΓ ⟨Α, hw.2.1, fun hr => hocc (.activatedResBorrow rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)))
   | lit hv hτ hsub =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .lit rfl hτ hsub
   | fnPtr hv hτ hs =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .fnPtr rfl hτ hs
   | var hv hτ hcontains =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .var rfl hτ hcontains
   | tuple hv hτ hlen hcomponents ih =>
       rename_i vs _
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       refine .tuple rfl hτ
         (by simpa [Values.dissolveAt_eq_map] using hlen)
@@ -2235,21 +2243,26 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hstep := ih i hiSource hm hΓΓ'
         ⟨_, Values.WellFormed.get hwf i hiSource,
           hunique.fieldTuple hiSource⟩
+        (by
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map] at hsat
+          exact hsat.sub (fun _ => Value.sharedHiddenConstraints_tuple_mem_subset
+            (List.mem_map_of_mem (List.getElem_mem hiSource))))
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
   | mutBorrow hv hτ hle hp hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .mutBorrow rfl hτ hle hp
         (ih hm.strict_isShared hΓΓ' ⟨_, hwf.2.2.2.1,
-            fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩)
+            fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩ Value.SatBelowMode.modeStrict)
   | mutBorrowExists hv hτ hmρ hγ hβ hcompat hinner hsub ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .mutBorrowExists rfl hτ hmρ hγ hβ hcompat
         (ih (hm.cross_isShared _ _) hΓΓ' ⟨_, hwf.2.2.2.1,
-            fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩) hsub
+            fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.crossMutBorrow hmρ hγ)) hsub
   | cyclicMutBorrow hv hτ hle hp hc =>
-      rintro _ hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro _ hΓΓ' ⟨Α_v, hwf, hunique⟩ _
       subst hv
       simp only [Value.dissolveAt]
       split
@@ -2258,7 +2271,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
           hp hc
       · exact .cyclicMutBorrow rfl hτ hle hp hc
   | cyclicMutBorrowExists hv hτ hmρ hle hcompat hc =>
-      rintro _ hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro _ hΓΓ' ⟨Α_v, hwf, hunique⟩ _
       subst hv
       simp only [Value.dissolveAt]
       split
@@ -2270,43 +2283,45 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         sorry
       · exact .cyclicMutBorrowExists rfl hτ hmρ hle hcompat hc
   | deadMutBorrow hv hτ hle hp hc =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .deadMutBorrow rfl hτ hle hp hc
   | deadMutBorrowExists hv hτ hmρ hle hcompat hc =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .deadMutBorrowExists rfl hτ hmρ hle hcompat hc
   | shrBorrow hv hτ hle hshared =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .shrBorrow rfl hτ hle hshared
   | deadShrBorrow hv hτ hle hshared =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .deadShrBorrow rfl hτ hle hshared
   | mutLoan hv hle hmem hshared =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .mutLoan rfl hle hmem hshared
   | mutLoanExists hv hmρ hle hmem hshared =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .mutLoanExists rfl hmρ hle hmem hshared
   | virtualMutLoan hv hle hmem hshared =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .virtualMutLoan rfl hle hmem hshared
   | virtualMutLoanExists hv hmρ hle hmem hshared =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .virtualMutLoanExists rfl hmρ hle hmem hshared
   | cyclicMutLoan hv hmem hshared =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
-      simp only [Value.dissolveAt]
+      simp only [Value.dissolveAt] at hsat ⊢
       split
       · rename_i hℓ
+        rw [if_pos hℓ] at hsat
+        have hsatF := Value.SatBelowMode.of_iteFake hsat
         obtain ⟨hτ_f, hτs, _⟩ :=
           hunique (Q := []) (.base rfl (by rw [hℓ]))
         rw [hτ_f, hτs] at hmem
@@ -2315,36 +2330,26 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         obtain ⟨Α_r, hretained⟩ := hdata.retainedWf
         have hret : ∀ β ∈ Α_l, BC.LftDead Γ β ∨ β ∈ Α_r ∪ Α_l :=
           fun _ hβ => Or.inr (Finset.mem_union_right _ hβ)
+        have hsatChain := Value.SatBelowMode.chain_rev hlen hlast hsubs hsatF
+        have hrev := hdata.sequence.subtypeSteps.shcRev
         have hsharedInner :=
-          SharedSubtypeVT.chain_from_stored_view_retarget hD
+          SharedSubtypeVT.chain_from_stored_view_retarget_hid hD
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
               hviewi.subtype_of_le_retarget hD hm hΓΓ' (BC.Ctx.Le.refl Γ)
-                (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi
-                (by
-                  /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m w` for the values `w` of the
-                     chain from the retained value of the partner cyclic mutable borrow (hypothesis
-                     of `SharedSubtypeVT.subtype_of_le_retarget`; it follows along the chain from
-                     the first value, `Value.SatBelowMode.chain`). The dissolved value holds the
-                     cyclic mutable loan, not the retained value: the retained value is moved below
-                     the loan's position, and its recorded constraints in the loan's mode `m` are
-                     not entailed until they are added (Reorg-AddHiddenConstraint). -/
-                  exact sorry)
+                (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi (hsatChain i (Nat.le_of_lt hi))
                 (hsubs i hi))
             (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
-            (fun hwfw htoView => by
+            (fun hwfw htoView hsub => by
               have hexact := hwfw.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
                 Value.sharedHiddenConstraints_sharedStrict_hyp
               rw [htoView] at hexact
-              exact SharedSubtypeVT.trans hm hD hwfw (Γs := Γ)
-                (Value.sharedHiddenConstraints_hyp_cases hm (fun ρ hρ => by
-                  /- TODO(exadt-w3): S-ADT. The retained value `w` is seen in `shared-exists(ρ)` through
-                     `&mut_loan β τ_view` (its own conversion); `SharedSubtypeVT.trans` (case
-                     ExtSubtype-MutableLoan-Dead-Left) needs the recorded constraints
-                     `shared_hidden_constraints(Γ, shared-exists(ρ), w)` (`ρ ≤ η` for the hidden `η` of its
-                     folded ADT values) in the view context, which this proof does not carry. -/
-                  sorry))
+              exact SharedSubtypeVT.trans hm hD hwfw (Γs := _)
+                (fun c hc => by
+                  rcases hrev.rev hΓΓ' _ c (hsub _ hc) with ht | hent
+                  case inl => exact hsatF.shc c ht
+                  case inr => exact hent)
                 (.mutLoanRight rfl
                   (hexact.mono_of_wf hD hwfw (by
                     rw [LftCtx.kill_toLftCtx]
@@ -2355,69 +2360,75 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         · exact hsharedInner
       · exact .cyclicMutLoan rfl hmem hshared
   | fakeMutLoan hv hτ hle hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .fakeMutLoan rfl hτ hle
         (ih hm.strict_isShared hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩)
+            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩ Value.SatBelowMode.modeStrict)
   | fakeMutLoanExists hv hτ hmρ hle hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .fakeMutLoanExists rfl hτ hmρ hle
         (ih BC.ExtSubtypeMode.isShared_sharedStrict hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩)
+            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩ Value.SatBelowMode.sharedStrict)
   | virtualMutLoanSkip hv hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       refine .virtualMutLoanSkip rfl
-        (ih hm hΓΓ' ?_)
+        (ih hm hΓΓ' ?_ (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)))
       simp only [Value.WellFormed] at hwf
       exact ⟨_, hwf.1, fun hread => hunique (.virtualMutLoan rfl rfl hread)⟩
   | fakeMutLoanSkip hv hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .fakeMutLoanSkip rfl
         (ih hm hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩)
+            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_fakeMutLoan _)))
   | ghost hv hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .ghost rfl
         (ih hm hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.ghost rfl rfl hread)⟩)
+            fun hread => hunique (.ghost rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_ghost _)))
   | shrLoan hv hτ hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .shrLoan rfl hτ
         (ih hm hΓΓ' ⟨_, hwf.2,
-            fun hread => hunique (.shrLoan rfl rfl hread)⟩)
+            fun hread => hunique (.shrLoan rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_shrLoan _ _ _)))
   | shrLoanLeft hv hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .shrLoanLeft rfl
         (ih hm hΓΓ' ⟨_, hwf.2,
-            fun hread => hunique (.shrLoan rfl rfl hread)⟩)
+            fun hread => hunique (.shrLoan rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_shrLoan _ _ _)))
   | box hv hτ hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .box rfl hτ
         (ih hm hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.derefBox rfl rfl hread)⟩)
+            fun hread => hunique (.derefBox rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_box)))
   | botBot hv hτ hc =>
       rename_i v_inner _ _
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       cases v_inner with
       | none => exact .botBot rfl hτ hc
       | some w => exact .botBot rfl hτ hc
   | botEnter hv hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .botEnter rfl
         (ih hm hΓΓ' ⟨_, hwf.2.2.1,
-            fun hread => hunique (.bot rfl rfl hread)⟩)
+            fun hread => hunique (.bot rfl rfl hread)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_botSome _)))
   | adt hv hτ hd hα hlenτ hcompat hn hηs hηρ hfields hlen hcomponents ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       refine .adt rfl hτ hd hα hlenτ hcompat hn hηs
         hηρ hfields
@@ -2428,9 +2439,13 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hstep := ih k hkSource hk' hm hΓΓ'
         ⟨_, Values.WellFormed.get hwf.2.1 k hkSource,
           hunique.fieldAdt hkSource⟩
+        (by
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map] at hsat
+          exact hsat.sub (fun _ => Value.sharedHiddenConstraints_adt_mem_subset
+            (List.mem_map_of_mem (List.getElem_mem hkSource))))
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
   | adtView hv hτ hmρ hd hα hlenτ hcompat hn hfields hlen hcomponents ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       refine .adtView rfl hτ hmρ hd hα hlenτ hcompat hn hfields
         (by simpa [Values.dissolveAt_eq_map] using hlen)
@@ -2440,9 +2455,13 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hstep := ih k hkSource hk' hm hΓΓ'
         ⟨_, Values.WellFormed.get hwf.2.1 k hkSource,
           hunique.fieldAdt hkSource⟩
+        (by
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map] at hsat
+          exact hsat.sub (fun _ => Value.sharedHiddenConstraints_adt_mem_subset
+            (List.mem_map_of_mem (List.getElem_mem hkSource))))
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
   | cons hv hτ hlenτ hcompat hlen hcomponents ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       refine .cons rfl hτ hlenτ hcompat
         (by simpa [Values.dissolveAt_eq_map] using hlen)
@@ -2452,46 +2471,52 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hstep := ih k hkSource hm hΓΓ'
         ⟨_, Values.WellFormed.get hwf.2.1 k hkSource,
           hunique.fieldAdt hkSource⟩
+        (by
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map] at hsat
+          exact hsat.sub (fun _ => Value.sharedHiddenConstraints_adt_mem_subset
+            (List.mem_map_of_mem (List.getElem_mem hkSource))))
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
   | bot hτ hcompat =>
-      rintro _ hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro _ hΓΓ' ⟨Α_v, hwf, hunique⟩ _
       have hsub := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
         hunique.toUnique ∅
       have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
       exact .bot hτ ((hsub.toCompatRec hD hwr).trans hcompat)
   | mutLoanRight hτ hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       exact .mutLoanRight hτ
         (ih BC.ExtSubtypeMode.isShared_sharedStrict
           (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-          ⟨_, hwf, hunique⟩)
+          ⟨_, hwf, hunique⟩ Value.SatBelowMode.sharedStrict)
   | shrLoanRight hτ hinner ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
-      exact .shrLoanRight hτ (ih hm hΓΓ' ⟨_, hwf, hunique⟩)
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
+      exact .shrLoanRight hτ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩) hsub
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩) hsub
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
   | symbolicElim hv ht hs ih =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .symbolicElim rfl ht hs
   | symbolicSubtype hv ht hs ih =>
-      intro _ _ _
+      intro _ _ _ _
       subst hv
       exact .symbolicSubtype rfl ht hs
   | ifThenElseTrue hv ht hs hi ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .ifThenElseTrue rfl ht
-        (ih hm hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩) hi
+        (ih hm hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _))) hi
   | ifThenElseFalse hv ht hi hs ih =>
-      rintro hm hΓ ⟨Α, hw, hocc⟩
+      rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
       exact .ifThenElseFalse rfl ht hi
-        (ih hm hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩)
+        (ih hm hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩
+          (by simp only [Value.dissolveAt] at hsat; exact hsat.child (fun _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)))
 
 /-! ## 7 — the bundle -/
 
@@ -2528,9 +2553,9 @@ theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.Lf
   { wellFormed := hback.1
     subtypeBack := hback.2
     shape := (hback.2.toCompatRec hD hback.1.toBC hback.1.toBC_closed).toShape
-    sharedView := fun hm hΓΓ' hview =>
+    sharedView := fun hm hΓΓ' hsat hview =>
       Value.dissolveAt_sharedView hD hdata hview hm hΓΓ'
-        ⟨Α, hwf.to_allowDead, hunique⟩ }
+        ⟨Α, hwf.to_allowDead, hunique⟩ hsat }
 
 end BorrowCheck.LLBCA
 

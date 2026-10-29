@@ -226,6 +226,20 @@ theorem Value.sharedHiddenConstraints_adt_set_subset {Γ : LftCtx} {m : BC.ExtSu
     (cons := cons) (αs? := αs?) (τs := τs) (vs := vs.set i t) (ηs := ηs) i (by simpa using hi)
   simpa using h
 
+theorem Value.sharedHiddenConstraints_tuple_mem_subset {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {vs : List Value} {w : Value} (hw : w ∈ vs) :
+    Value.sharedHiddenConstraints Γ m w ⊆ Value.sharedHiddenConstraints Γ m (.tuple vs) := by
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+  exact Value.sharedHiddenConstraints_tuple_subset k hk
+
+theorem Value.sharedHiddenConstraints_adt_mem_subset {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {w : Value} (hw : w ∈ vs) :
+    Value.sharedHiddenConstraints Γ m w ⊆
+      Value.sharedHiddenConstraints Γ m (.adt T n cons αs? τs vs ηs) := by
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+  exact Value.sharedHiddenConstraints_adt_subset k hk
+
 /-- Two wrappers recording, in each mode, the constraints of their contents in that same mode. -/
 theorem Value.ShcRev.transparent {Γ : LftCtx} {s t s' t' : Value}
     (hs : ∀ (Γ' : LftCtx) (m : BC.ExtSubtypeMode),
@@ -398,6 +412,15 @@ theorem Value.SatBelowMode.of_empty {Γ' : LftCtx} {H : Finset Lifetime}
   intro ρ _ «λ» _ _ c hc
   rw [h «λ»] at hc
   exact absurd hc (Finset.notMem_empty c)
+
+/-- The value given back, possibly below a fake mutable loan. -/
+theorem Value.SatBelowMode.of_iteFake {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {vis : Bool} {α : Option Lifetime} {v : Value}
+    (h : Value.SatBelowMode Γ' H m (if vis = true then .fakeMutLoan α v else v)) :
+    Value.SatBelowMode Γ' H m v := by
+  cases vis with
+  | true => exact h.child (fun _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+  | false => exact h
 
 /-- Values recording nothing in any mode. -/
 theorem Value.ShcRev.of_empty {Γ : LftCtx} {s t : Value}
