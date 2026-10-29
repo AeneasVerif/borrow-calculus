@@ -592,6 +592,39 @@ theorem Value.hiddenOf_tuple_le (ws : List Value) :
   rw [Value.hiddenOf, hret, hsplit]
   exact add_le_add_left hadt _
 
+/-- Without distinctness, `hidden(v)` of an ADT value is at most its hidden list plus the sum
+    over its fields. -/
+theorem Value.hiddenOf_adt_le (T : String) (n : Nat) (cons : Bool)
+    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (ws : List Value)
+    (ηs : List Lifetime) :
+    (Value.adt T n cons αs? τs ws ηs).hiddenOf ≤
+      (ηs : Multiset Lifetime) + (ws.map Value.hiddenOf).sum := by
+  have hadt : (Value.adt T n cons αs? τs ws ηs).hiddenAdt.val ≤
+      (ηs : Multiset Lifetime) + (ws.map fun w => w.hiddenAdt.val).sum := by
+    rw [Multiset.le_iff_count]
+    intro γ
+    by_cases hγ : γ ∈ (Value.adt T n cons αs? τs ws ηs).hiddenAdt
+    · rw [Multiset.count_eq_one_of_mem (Value.adt T n cons αs? τs ws ηs).hiddenAdt.nodup hγ,
+        Multiset.count_add]
+      have hm := (Value.mem_hiddenAdtM (Value.adt T n cons αs? τs ws ηs)).mpr hγ
+      simp only [Value.hiddenAdtM, Multiset.mem_add] at hm
+      rcases hm with hm | hm
+      · obtain ⟨w, hw, hγM⟩ := mem_map_sum hm
+        have hγw : γ ∈ w.hiddenAdt.val := (Value.mem_hiddenAdtM w).mp hγM
+        exact ((Multiset.one_le_count_iff_mem.mpr hγw).trans
+          (count_le_map_sum (f := fun w => w.hiddenAdt.val) hw)).trans (Nat.le_add_left _ _)
+      · exact (Multiset.one_le_count_iff_mem.mpr hm).trans (Nat.le_add_right _ _)
+    · rw [Multiset.count_eq_zero_of_notMem hγ]
+      exact Nat.zero_le _
+  have hret : (Value.adt T n cons αs? τs ws ηs).retained = (ws.map Value.retained).sum := by
+    rw [Value.retained, foldl_retained_eq_sum ws 0, zero_add]
+  have hsplit : (ws.map Value.hiddenOf).sum =
+      (ws.map fun w => w.hiddenAdt.val).sum + (ws.map Value.retained).sum := by
+    show (ws.map fun w => w.hiddenAdt.val + w.retained).sum = _
+    exact List.sum_map_add
+  rw [Value.hiddenOf, hret, hsplit, ← add_assoc]
+  exact add_le_add_left hadt _
+
 /-- **`hidden(v)` splits over the components of a tuple** whose hidden lists are pairwise
     distinct. -/
 theorem Value.HiddenDistinct.hiddenOf_tuple {ws : List Value}
