@@ -253,7 +253,7 @@ private inductive VTI (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : BC.Ext
       m = .sharedExists ρ →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
       BC.Compat D τ_f_0 τ'_f →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m
+      Pin D Δ (.ext Γ) ∅ m
         (.mutBorrow (some β₀) τ_f_0 τ_view) (.mutBorrow β' τ'_f τ'_c) →
       VTI D Δ Γ m (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) (.mutBorrow βv τ'_f τ'_c)
   | activatedResBorrow {α α' β β' : Option Lifetime} {τ_p τ_f τ'_p τ'_f : BC.Value}
@@ -447,9 +447,9 @@ private theorem SharedSubtypeVT.toVTI {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf :
   | resBorrowRight ht hi => subst ht; exact .resBorrowRight rfl rfl hi
   | resLoan hv ha hb hp hc hmem hs =>
       exact .absorb fun hstep => .resLoan hv ha hb hp hc hmem (BC.ExtSubtype.trans_ext hs hstep)
-  | resLoanExists hv hm ha hb hp hc hmem hs =>
+  | resLoanExists hv hm hμ ha hb hp hc hmem hs =>
       exact .absorb fun hstep =>
-        .resLoanExists hv hm ha hb hp hc hmem (BC.ExtSubtype.trans_ext hs hstep)
+        .resLoanExists hv hm hμ ha hb hp hc hmem (BC.ExtSubtype.trans_ext hs hstep)
   | cyclicResLoan hv hb hmem hs =>
       exact .absorb fun hstep => .cyclicResLoan hv hb hmem (BC.ExtSubtype.trans_ext hs hstep)
   | cyclicResLoanExists hv hm hb hmem hs =>
@@ -705,11 +705,11 @@ theorem SharedSubtypeVT.liftStrict {Δ : TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSub
       intro hshc
       subst hms
       exact .ifThenElseTrue hv ht (ih hmv hst up rfl
-        (Value.sharedHiddenConstraints_hyp_child (by subst hv; intro _; simp [Value.sharedHiddenConstraints]) hshc)) (hs.map fun _ _ _ h => up h)
+        (Value.sharedHiddenConstraints_hyp_child (by subst hv; intro _; simp [Value.sharedHiddenConstraints]) hshc)) (hs.strict_to_shared hmv)
   | ifThenElseFalse hv ht hs hi ih =>
       intro hshc
       subst hms
-      exact .ifThenElseFalse hv ht (hs.map fun _ _ _ h => up h) (ih hmv hst up rfl
+      exact .ifThenElseFalse hv ht (hs.strict_to_shared hmv) (ih hmv hst up rfl
         (Value.sharedHiddenConstraints_hyp_child (by subst hv; intro _; simp [Value.sharedHiddenConstraints]) hshc))
 
 private theorem closedMB {β : Option Lifetime} {p c : BC.Value} :
@@ -938,7 +938,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicResBorrowExists rfl rfl hm (BC.LftLe.trans hge hb) hmem
-                (hf.trans hpc.symm) (BC.ExtSubtype.trans_ext hs hstep)
+                (hf.trans hpc.symm) (hs.snoc hstep)
         have keyLoan : ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {α β : Option Lifetime}
             {f f' : BC.Value}, mv.IsShared → LftLe Γ α β →
             BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict f f' →
@@ -1645,7 +1645,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicResBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hb) hmem (hf.trans hpc)
-                  (BC.ExtSubtype.trans_ext hs hstep)
+                  (hs.snoc hstep)
             | mutBorrow hβ hα hp₀ hc₀ =>
                 /- SharedSubtype-MutableBorrow-Exists with `γ^?` the lifetime of the view: its
                    BC premise is the step itself, the content view is lifted from
@@ -1681,7 +1681,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 rw [hok.1.strict_eq] at hf hc₀
                 exact .cyclicResBorrowExists rfl rfl hmv (BC.LftLe.trans hge' hb) hmem
                   ((hf.wf_compat hD hw0.2.1).symm.trans hpc)
-                  (BC.ExtSubtype.trans_ext (mbStep hok.1 hb hf hc₀) hstep)
+                  (Pin.of_ext (BC.ExtSubtype.trans_ext (mbStep hok.1 hb hf hc₀) hstep))
         | sharedMutLoanExists h₀ h₁ hm hle hnf hs _ =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
@@ -1932,7 +1932,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               (hsub (fun _ _ => by simp [Value.sharedHiddenConstraints]))
               (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
             have hview : Pin D Δ (.ext Γ) ∅ m τ_i_0 τ :=
-              hwf.2.2.2.1.map fun _ _ _ h => BC.ExtSubtype.strict_to_shared hm h
+              hwf.2.2.2.1.strict_to_shared hm
             cases b with
             | false =>
                 exact .ifThenElseFalse rfl (by simp [Value.toBC]) hview hinner

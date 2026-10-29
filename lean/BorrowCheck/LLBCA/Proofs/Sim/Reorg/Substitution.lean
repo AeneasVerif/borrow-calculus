@@ -2136,7 +2136,8 @@ private theorem pinnedView_substLifetimes {Δ : TyVarCtx}
     induction h with
     | refl => exact .refl _
     | tail _ hstep ih =>
-      obtain ⟨X, hX⟩ := hstep
+      obtain ⟨X, m', hm', hX⟩ := hstep
+      obtain rfl := Pin.StepMode.eq_sharedStrict hm'
       have hr := (BC.ExtSubtype.substLifetimes (D := D) (Δ := Δ.toBC) π).1 hX
       rw [hctx X, Finset.image_empty] at hr
       exact ih.trans (.of_step hr)

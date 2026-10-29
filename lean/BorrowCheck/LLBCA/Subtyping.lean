@@ -160,15 +160,19 @@ def Chain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Y : LftMultiset)
       (τs i.castSucc) (τs i.succ)
 
 /-- The pinned relation `pin(𝒟, Δ, Γ, Α, m, τ_a, τ_b)`: the reflexive-transitive closure
-    of the extended subtyping steps `𝒟, Δ, Γ[exists := Γ.exists ∪ X], Α, m ⊢^∃ τ ≤ τ'`,
+    of the extended subtyping steps `𝒟, Δ, Γ[exists := Γ.exists ∪ X], Α, m' ⊢^∃ τ ≤ τ'`,
     for any set `X` (unrestricted binding: pinned views are type-level links through which
-    no value is typed). As for `Chain`, the Lean writes `ext(Γ)` explicitly. -/
+    no value is typed) and any mode `m'` that is `m` or, when `m = shared-exists(ρ^?)`, is
+    `shared-exists(μ^?)` with `Γ ⊢ ρ^? ≤ μ^?` (a pinned step may have been taken through a
+    longer view, as in SharedSubtype-Lower). As for `Chain`, the Lean writes `ext(Γ)`
+    explicitly. -/
 @[typst "ppin" [true, true, true, true, true, true, true]]
 def Pin (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
     (m : BC.ExtSubtypeMode) (τ_a τ_b : BC.Value) : Prop :=
   Relation.ReflTransGen
-    (fun τ τ' => ∃ X : Finset Lifetime,
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m τ τ')
+    (fun τ τ' => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode),
+      (m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ) ∧
+      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' τ τ')
     τ_a τ_b
 
 /-- `own(v)`: the hidden lifetimes held by the root of `v` (`doc/Proofs/llbca.typ`, § Basic):
@@ -205,7 +209,9 @@ def _root_.BorrowCheck.BC.ExtLftCtx.withConsumed (Γ : BC.ExtLftCtx) (X : Finset
     modes evolve as in extended subtyping: the `-Exists` and `-View` rules and
     SharedSubtype-Lower are the additional rules of `shared-exists(ρ^?)`;
     SharedSubtype-Lower states that a view through a shared borrow also holds through a
-    shorter one. -/
+    shorter one, and SharedSubtype-ReservedLoan-Exists likewise checks the content of a
+    reserved loan through a view of some longer lifetime `μ^?` while its loan premises use
+    `ρ^?`. -/
 @[rules "Shared subtyping from LLBCα values to BC types", "SharedSubtype",
   typst "jsharedtypem" [true, true, true, true, true, true]]
 inductive SharedSubtypeVT :
@@ -467,7 +473,7 @@ inductive SharedSubtypeVT :
       m = .sharedExists ρ →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
       BC.Compat D τ_f_0 τ'_f →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m
+      Pin D Δ (.ext Γ) ∅ m
         (.mutBorrow (some β₀) τ_f_0 τ_view) (.mutBorrow β' τ'_f τ'_c) →
       SharedSubtypeVT D Δ Γ m v τ
   /-- SharedSubtype-ActivatedReservedBorrow -/
@@ -510,12 +516,12 @@ inductive SharedSubtypeVT :
       {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value}
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
       {α : Option Lifetime} {α' : Option Lifetime}
-      {β : Option Lifetime} {β' : Option Lifetime},
+      {β : Option Lifetime} {β' : Option Lifetime} {μ : Option Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      m = .sharedExists ρ →
+      m = .sharedExists ρ → LftLe Γ ρ μ →
       LftGe Γ (some α₀) α' → LftLe Γ ρ β' →
       BC.Compat D τ_p τ'_p →
-      SharedSubtypeVT D Δ Γ (BC.ExtSubtypeMode.cross Γ m α') v_c τ'_c →
+      SharedSubtypeVT D Δ Γ (BC.ExtSubtypeMode.cross Γ (.sharedExists μ) α') v_c τ'_c →
       τ_view ∈ τ_f :: τs →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α' τ'_p τ'_c β' τ_view) τ →
       SharedSubtypeVT D Δ Γ m v τ

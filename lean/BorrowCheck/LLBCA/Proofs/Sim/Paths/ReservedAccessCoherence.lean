@@ -412,7 +412,7 @@ private theorem no_live_reserved_empty_future
       have hd := (hroot hs).1
       simp only [BC.LftVar.toFree?_monadLift] at hd
       exact (hd.leDead hb).not_live hv.2.2.1
-  | resLoanExists he hmE ha hb hp hc hmem hs =>
+  | resLoanExists he hmE _ ha hb hp hc hmem hs =>
       subst v
       have hd := (hroot hs).1
       simp only [BC.LftVar.toFree?_monadLift] at hd

@@ -44,11 +44,11 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
           hm.strict_isShared ∅).mono_ext hD hΓ hw.2.2.2.2.2.2.1
       have hdead := hΓ.lftDead hd
       exact .deadMutBorrowExists rfl ht hρ (.deadLe (hdead.leDead hge)) hc
-        (Pin.of_ext (BC.ExtSubtype.trans_ext
+        (Pin.cons
           (.mutBorrow rfl rfl (.deadLe hdead)
             ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
             (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)
-            (hp.shared_change_alpha hm.strict_isShared _)) hs))
+            (hp.shared_change_alpha hm.strict_isShared _)) hs)
   | mutLoanRight ht hs ih =>
       intro hm he hΓ
       exact .mutLoanRight ht (ih BC.ExtSubtypeMode.isShared_sharedStrict he

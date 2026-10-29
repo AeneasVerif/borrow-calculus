@@ -102,10 +102,11 @@ theorem Pin.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {�
   induction h with
   | refl => exact Relation.ReflTransGen.refl
   | tail hab hbc ih =>
-      obtain ⟨X, hstep⟩ := hbc
+      obtain ⟨X, m', hm', hstep⟩ := hbc
       have hwb := Pin.end_wellFormedL_closed hD hab hw hc
-      exact Relation.ReflTransGen.tail ih ⟨X, BC.ExtSubtype.layoutMapRec hD φ hstep hwb.1 hwb.2
-        (by simp only [BC.ExtLftCtx.withExists, hC, Finset.inter_empty])⟩
+      exact Relation.ReflTransGen.tail ih ⟨X, m', hm',
+        BC.ExtSubtype.layoutMapRec hD φ hstep hwb.1 hwb.2
+          (by simp only [BC.ExtLftCtx.withExists, hC, Finset.inter_empty])⟩
 
 /-- **A subtyping sequence along `L_φ`**, from a closed structurally well-formed type. -/
 theorem subtypeSequence.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}

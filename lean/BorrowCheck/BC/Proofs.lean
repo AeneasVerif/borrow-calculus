@@ -37,6 +37,7 @@ public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.ExtTransFree
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.MoveTransport
 public import BorrowCheck.BC.Proofs.CopyTransport

@@ -43,10 +43,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .resBorrow rfl ha hb hm hf hs
-  | resLoanExists hv hmE ha hb hp hc hmem hs ih =>
+  | resLoanExists hv hmE hμ ha hb hp hc hmem hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .resLoanExists rfl hmE ha hb hp hc hmem hs
+      exact .resLoanExists rfl hmE hμ ha hb hp hc hmem hs
   | resBorrowExists hv hmE ha hb hmem hp hs =>
       rw [hv] at hrel
       rw [hrel.invert]

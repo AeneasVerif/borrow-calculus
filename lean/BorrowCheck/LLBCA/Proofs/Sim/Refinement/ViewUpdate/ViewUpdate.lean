@@ -430,7 +430,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have hr := ExtReservedRoot.resLoan hmd
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs
       simp only [ExtReservedRoot] at hr
-  | resLoanExists hv hρ ha hb hp hc hm hs ih =>
+  | resLoanExists hv hρ _ ha hb hp hc hm hs ih =>
       subst hv
       subst hρ
       rw [← htarget] at hs
@@ -653,7 +653,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hr := ExtReservedRoot.resLoan hmd
           (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs
         simp only [ExtReservedRoot] at hr
-    | resLoanExists hv hρ ha hb hp hc hm hs ih =>
+    | resLoanExists hv hρ _ ha hb hp hc hm hs ih =>
         subst hv
         subst hρ
         rw [← htarget] at hs
@@ -1515,7 +1515,11 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         obtain ⟨as, rfl⟩ := hsome
         obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb, hkeep⟩ :=
           Value.retargetFoldedAdt hD hΩ
-            (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hT hr hwf
+            (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hT hr
+            (by
+              rw [hto]
+              exact hinv.envAccess_hiddenFree (ν := id)
+                (by simpa only [Env.toBCWithSymbols_id] using hacc)) hwf
         have hto' : w'.toBC =
             .cons T c τs (T_d.fieldTypes c ((some as).getD []) τs γs) := by
           by_cases hex : T_d.ctorExists c = []

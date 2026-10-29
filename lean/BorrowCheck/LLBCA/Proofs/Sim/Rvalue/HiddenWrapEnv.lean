@@ -548,7 +548,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
           exact .resLoan hout hge hle hcompat (hwrap_combine hin ih (hr.after_child rfl) hi)
             hmem hsub
       | _ => simp_all
-  | resLoanExists hv hm hge hle hcompat hin hmem hsub ih =>
+  | resLoanExists hv hm hμ hge hle hcompat hin hmem hsub ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -556,7 +556,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
       | resLoan hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .resLoanExists hout hm hge hle hcompat
+          exact .resLoanExists hout hm hμ hge hle hcompat
             (hwrap_combine hin ih (hr.after_child rfl) hi) hmem hsub
       | _ => simp_all
   | cyclicResLoan hv hle hmem hsub =>

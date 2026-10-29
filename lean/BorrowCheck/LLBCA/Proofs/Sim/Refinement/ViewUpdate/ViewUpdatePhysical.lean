@@ -4,6 +4,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 
 @[expose] public section
 
@@ -105,6 +106,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hhw : HiddenWf D Γ Ω)
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs ηs))
+    (hfree : ∀ x ∈ (Value.adt T c false αs τs vs ηs).toBC.lifetimes, x ∉ Γ.hidden)
     (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs)) :
     ∃ target : Value,
       Subtype D Δ (.ext Γ) Α Ω.loanSet (.adt T c false αs τs vs ηs) target ∧
@@ -167,14 +169,44 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (∀ a ∈ vs[i].hiddenOf, a ∈ Γ.hidden) := by
           have hdisj : Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt ∧
               Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt := by
-            -- TODO(exadt-w3): (1) the image of a field of a folded ADT avoids the field's own
-            -- hidden lists: `hidden_wf` only makes the images of NAMED bindings free of
-            -- `Γ.hidden`, and this folded ADT may sit in an anonymous binding. (2) the field
-            -- types are instantiated at the parent's `αs`, `τs` and hidden lifetimes `ηs`:
-            -- `ηs` avoids the field's hidden lists (`HiddenDistinct` of the parent), `αs`, `τs`
-            -- avoid `Γ.hidden` when the parent's image does (`envAccess_hiddenFree` at the
-            -- caller; `BC.Value.not_mem_fieldTypes_lifetimes` is private in Fresh.lean).
-            sorry
+            refine ⟨?_, ?_⟩
+            · -- TODO(exadt-w3): the image of a field of a folded ADT avoids the field's own
+              -- hidden lists: `hidden_wf` only makes the images of NAMED bindings free of
+              -- `Γ.hidden`, and this folded ADT may sit in an anonymous binding.
+              sorry
+            · -- The field types are instantiated at the parent's `αs`, `τs` (free of
+              -- `Γ.hidden`, which contains the field's hidden lists) and hidden lifetimes `ηs`
+              -- (disjoint from the field's hidden lists by `HiddenDistinct` of the parent).
+              rw [Finset.disjoint_left]
+              intro x hxT hxH
+              have hxΓ : x ∈ Γ.hidden := hhw.hiddenOf_hidden hr_i x
+                (Multiset.mem_add.mpr (Or.inl (Finset.mem_val.mpr hxH)))
+              have hxη : x ∉ ηs := by
+                intro hxη
+                have hnd : (Value.adt T c false αs τs vs ηs).HiddenDistinct :=
+                  hhw.hiddenDistinct hr
+                have hmemSum : ∀ (l : List Value), ∀ w ∈ l, x ∈ w.hiddenAdtM →
+                    x ∈ (l.map fun v => v.hiddenAdtM).sum := by
+                  intro l
+                  induction l with
+                  | nil => intro w hw; simp at hw
+                  | cons a l ih =>
+                      intro w hw hx
+                      rw [List.map_cons, List.sum_cons, Multiset.mem_add]
+                      rcases List.mem_cons.mp hw with rfl | hw
+                      · exact Or.inl hx
+                      · exact Or.inr (ih w hw hx)
+                have hdisj := (Multiset.nodup_add.mp (by simpa only [Value.HiddenDistinct,
+                  Value.hiddenAdtM] using hnd)).2.2
+                exact Multiset.disjoint_left.mp hdisj
+                  (hmemSum vs vs[i] (List.getElem_mem hiSource) ((Value.mem_hiddenAdtM _).mpr hxH))
+                  (by simpa only [Multiset.mem_coe] using hxη)
+              exact BC.Value.not_mem_fieldTypes_lifetimes rfl
+                (fun hx => hfree x (by simpa [Value.toBC, List.map_eq_flatMap] using hx) hxΓ)
+                (fun γ hγ hγx => by
+                  obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
+                  exact hxη (Option.some.inj hγx ▸ hη))
+                i hiTarget hxT
           exact ⟨hdisj.1, hdisj.2, hhw.hiddenDistinct hr_i, hhw.hiddenOf_hidden hr_i⟩
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget, hkeepTarget⟩ :=

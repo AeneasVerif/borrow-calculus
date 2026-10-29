@@ -99,12 +99,12 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
         (Value.SatBelowMode.of_empty (fun _ => hshcT _ _)) ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1)
         (hviews hmI hΓ (Or.inl hβ) hm)
-  | resLoanExists hv hρ hα hβ hpc hcur hm hs =>
+  | resLoanExists hv hρ hμ hα hβ hpc hcur hm hs =>
       intro hmI he hΓ
       cases hv
       cases he
       have hv := SharedSubtypeVT.resLoanExists
-        (v := .resLoan res ℓ α₀ α p current vis β₀ β f ts) rfl hρ hα hβ hpc hcur hm
+        (v := .resLoan res ℓ α₀ α p current vis β₀ β f ts) rfl hρ hμ hα hβ hpc hcur hm
         (BC.ExtSubtype.refl_ext _)
       have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα

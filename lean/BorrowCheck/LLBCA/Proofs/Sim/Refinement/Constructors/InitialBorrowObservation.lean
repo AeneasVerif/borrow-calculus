@@ -140,7 +140,7 @@ private theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live_aux
       subst he ht₀
       exact (((extSubtype_resLoan_resBorrow_dead hm₂ hβl hs).leDead hle).not_live
         hv.2.2.1).elim
-  | resLoanExists he hρ hge hle hc hi hmem hs =>
+  | resLoanExists he hρ _ hge hle hc hi hmem hs =>
       subst he ht₀
       exact (hm₂.2 _ hρ ((extSubtype_resLoan_resBorrow_dead hm₂ hβl hs).leDead hle)).elim
   | lit he ht | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
