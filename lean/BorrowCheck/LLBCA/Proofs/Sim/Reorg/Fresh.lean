@@ -593,23 +593,17 @@ private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     simp only [BC.ExtLftCtx.withExists, hex]
 
 /-- **Reviving a fresh lifetime in a chain** (`steps_addLive`): the chain binds no `α`, so the
-    renamed steps bind the same sets. -/
+    renamed steps bind the same sets. Stated for a context consuming nothing: since the affine
+    split was dropped in Forgettable, the forgettability chains (`Forgettable.addLive`) live in
+    contexts consuming nothing. In a consuming context the renamed endpoints would have to be
+    reconnected to the original ones by layout steps lifted to that context. -/
 private theorem Chain.addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Y : LftMultiset}
     {α : Lifetime} {Α : BC.LftSet} {a b : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : Γ.exists = ∅) (hYα : Y.count α = 0)
-    (hco : α ∉ Γ.consumed) (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
+    (hC : Γ.consumed = ∅) (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
     (hcons : Γ'.consumed = Γ.consumed) (hΑ : ∀ β ∈ Α, β ≠ some α)
     (hwa : a.WellFormed D Δ.toBC) (h₀ : α ∉ a.lifetimes) (h₁ : α ∉ b.lifetimes)
     (h : Chain D Δ Γ Y Α .regular a b) : Chain D Δ Γ' Y Α .regular a b := by
-  by_cases hC : Γ.consumed = ∅
-  case neg =>
-    -- TODO(exadt-w3): reviving a fresh lifetime in a chain whose context consumes lifetimes
-    -- (the chains of a tuple or constructor component, Forgettable-Tuple / -Adt):
-    -- `steps_addLive` reconnects the renamed endpoints to the original ones by layout steps
-    -- proved in `ext(Γ'.ctx)`; they must be lifted to `Γ'` (consumed `Γ.consumed`, which
-    -- avoids `α`), i.e. layout steps whose endpoints avoid the consumed lifetimes.
-    sorry
-  case pos =>
   obtain ⟨n, τs, Xs, h0, hn, hcov, hsteps⟩ := h
   subst h0 hn
   obtain ⟨δ, hδX, hstep, ha, hb⟩ := steps_addLive hD hfresh hX hC hctx hex hcons
@@ -1267,7 +1261,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
      `⟨Γ, ∅, C⟩` for a consumed set `C` avoiding `α`. -/
   apply ForgettableU.rec (t := h)
     (motive := fun Γx μ Α Y U inside v _ =>
-      ∀ C : Finset Lifetime, Γx = ⟨Γ, ∅, C⟩ → α ∉ C →
+      ∀ C : Finset Lifetime, Γx = ⟨Γ, ∅, C⟩ → C = ∅ →
       μ ≠ some α →
       (∀ β ∈ Α, β ≠ some α) →
       Value.AllValidLifetimes Γ v →
@@ -1289,7 +1283,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan b (latestFuture f ts)) :=
       avl_mutLoan hal.2.2.2.1 hfutureLive
     have hne := BC.LftLiveOpt.ne_fresh hfresh hal.2.1
-    have hf' := chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hf
+    have hf' := chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hmlLive hf
     have hcLive := toBC_allLive (hw.2.2.2.1.weak hD) hal.2.2.2.2.1 rfl
     have ht' := Chain.addLive
       (Γ := (⟨Γ, ∅, C⟩ : BC.ExtLftCtx).kill γ) (Γ' := (⟨Γ.addLive α, ∅, C⟩ : BC.ExtLftCtx).kill γ)
@@ -1319,10 +1313,10 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
           ⟨BC.LftLiveOptV_free.mpr hal.2.1,
             by simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftLiveOptV_ofOpt] using hal.2.2.2.1,
             hcurrentLive, hal.2.2.2.2.2.2.1⟩
-      exact chainForget.addLive hYα hD hfresh hC hμ hΑ hrbLive (hfT hr)
+      exact chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hrbLive (hfT hr)
     · have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
         avl_mutBorrow hal.2.2.2.1 hal.2.2.2.2.2.2.1 hcurrentLive
-      exact chainForget.addLive hYα hD hfresh hC hμ hΑ hmbLive (hfF hr)
+      exact chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hmbLive (hfF hr)
   case cyclicResLoan =>
     intro Γx μ Α Y U inside source c vis ℓ Α_c b₀ b f ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
@@ -1330,7 +1324,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan (some b) (latestFuture f ts)) :=
       avl_mutLoan (b := some b) hal.2.1
         (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2)
-    exact .cyclicResLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hf)
+    exact .cyclicResLoan rfl (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hmlLive hf)
   case cyclicResBorrow =>
     intro Γx μ Α Y U inside source ℓ Α_c b₀ β f₀ f p ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
@@ -1338,7 +1332,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
       avl_mutBorrow hal.2.1 hal.2.2.2.2.1
         (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2)
-    exact .cyclicResBorrow rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hmbLive hf)
+    exact .cyclicResBorrow rfl (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hmbLive hf)
   case activatedResLoan =>
     intro Γx μ Α Y U inside source child γ β p c f ηs hv hnf hloan hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
@@ -1347,7 +1341,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan β f) :=
       avl_mutLoan hal.2.1 hal.2.2.2.2.2
     exact .activatedResLoan rfl hnf
-      (chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hloan)
+      (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hmlLive hloan)
       (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.2.1⟩
         (fun h => hret (by
           simp only [Value.retained]
@@ -1368,7 +1362,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have htypeLive : BC.Value.AllValidLifetimes Γ (.resBorrow γ p β f) := by
       simpa only [Value.toBC] using toBC_allLive (hw.weak hD) hal rfl
     exact .activatedResBorrow rfl
-      (chainForget.addLive hYα hD hfresh hC hμ hΑ htypeLive hf)
+      (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ htypeLive hf)
       (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.1⟩ (by simpa only [Value.retained] using hret)
         hYα)
   case ifThenElse =>
@@ -1378,7 +1372,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨Α_w, hw⟩ := hw
     exact .ifThenElse rfl
       (ih C rfl hC hμ hΑ hal.1 ⟨Α_w, hw.1⟩ (by simpa only [Value.retained] using hret) hYα)
-      (chainForget.addLive hYα hD hfresh hC hμ hΑ hal.2.2 ht)
+      (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hal.2.2 ht)
   case lit =>
     intro _ _ _ Y U inside v q lv hv _ _ _ _ _ _ _ _ _
     exact .lit hv
@@ -1413,7 +1407,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         refine BC.Value.AllValidLifetimes_adt.mpr ⟨fun β hβ => ?_, hal.2.1⟩
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hβ
         exact BC.LftLiveOptV_ofOpt.mpr (hal.1 _ ha)
-      exact ⟨lfts, he, hα, chainForget.addLive hYα hD hfresh hC hμ hΑ hall hhead⟩
+      exact ⟨lfts, he, hα, chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hall hhead⟩
     · intro k hk hk' hk''
       -- TODO(exadt-w3): Forgettable-Adt types the fields in `Γ ∪ {μ^? ≤ η⃗}`
       -- (`extendC`), which is not of the form `ext(Γ)` this induction tracks; reviving a
@@ -1459,7 +1453,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         BC.Value.AllValidLifetimes Γ
           (.mutLoan (some β) (latestFuture τ_f τs)) :=
       avl_mutLoan (b := some _) hal.2.1 hlatest
-    exact .mutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
+    exact .mutLoan rfl (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hall hforget)
   case cyclicMutLoan =>
     /- Mirrors `Forgettable-MutableLoan`; a cyclic loan's lifetime Y is optional,
        so the BC image is `mut_loan β (latest τ_f τs)` with `β : Option`. -/
@@ -1471,7 +1465,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hall :
         BC.Value.AllValidLifetimes Γ (.mutLoan β (latestFuture τ_f τs)) :=
       avl_mutLoan hal.1 hlatest
-    exact .cyclicMutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
+    exact .cyclicMutLoan rfl (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hall hforget)
   case cyclicMutBorrow =>
     intro Γx μ _ Y U inside v v_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hcs hsub hin ih C hΓx hC hμ
       hΑ hal hwf hret hYα
@@ -1500,7 +1494,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         BC.Value.AllValidLifetimes Γ
           (.mutLoan (some β) (latestFuture τ_f τs)) :=
       avl_mutLoan (b := some _) hal.2.1 hlatest
-    exact .virtualMutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
+    exact .virtualMutLoan rfl (chainForget.addLive hYα hD hfresh (hC ▸ Finset.notMem_empty α) hμ hΑ hall hforget)
       (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hwf.1⟩ (by simpa only [Value.retained] using hret) hYα)
   case fakeMutLoan =>
     intro Γx μ _ Y U inside v v_inner β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
@@ -1554,7 +1548,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     intro _ _ _ Y U inside v v_inner τ hv _ _ _ _ _ _ _ _ _
     exact .bot hv
   case a => rfl
-  case a => exact Finset.notMem_empty α
+  case a => rfl
   case a => exact hμ
   case a => exact hΑ
   case a => exact hal
