@@ -479,7 +479,7 @@ theorem HasType.endHardShrBorrows {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
       · exact (hS (Write.shrBorrow_target hwo)).elim
     have htout : HasType D Δ Γ Α out τ :=
       HasType.write_back_grow_of_step_nf (S := 0) hD
-        (fun hΓ' h => by
+        (fun hΓ' _ _ h => by
           rw [add_zero]
           exact HasTypeY.shrBorrow_kill hD holdW hΓ'.1 (BC.Ctx.Le.lftDead hΓ'.2.1 hdα) h)
         (fun hΓ' hnf => shrBorrow_kill_step (BC.Ctx.Le.lftDead hΓ'.2.1 hdα) hnf)

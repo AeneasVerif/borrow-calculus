@@ -2263,7 +2263,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Ok : Value → PathElems → Prop} {o
     transport below the root. -/
 private theorem HasTypeY.write_back_grow_leafOr
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-      LeafCtx Γ₀ K Γ → HasTypeY D Δ Γ Α Y U old τ → HasTypeY D Δ Γ Α (Y + S) U new τ)
+      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → HasTypeY D Δ Γ Α Y U old τ →
+        HasTypeY D Δ Γ Α (Y + S) U new τ)
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {c : Value} {τ : BC.Value}
     (hc : HasTypeY D Δ Γ Α Y U c τ) (hΓ : Γ.exists = ∅) (hle : BC.Ctx.Le Γ₀ Γ.ctx)
     (hΓK : Γ.consumed ⊆ K)
@@ -2278,7 +2279,7 @@ private theorem HasTypeY.write_back_grow_leafOr
   · have h1 : old = c := hr.det (.base rfl rfl)
     have h2 : out = new := hw.det (.base rfl rfl)
     subst h1 h2
-    exact hleaf ⟨hΓ, hle, hΓK⟩ hc
+    exact hleaf ⟨hΓ, hle, hΓK⟩ hYK hUK hc
   · exact ih hΓ hle hΓK hYK hUK hok hr hw (List.cons_ne_nil _ _)
 
 /-- The funding of the written component after the growth. -/
@@ -2312,7 +2313,8 @@ private theorem uses_set_grow {Us Ys : List (Multiset Lifetime)} {i : Nat}
 
 private theorem HasTypeY.write_back_grow_aux
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-      LeafCtx Γ₀ K Γ → HasTypeY D Δ Γ Α Y U old τ → HasTypeY D Δ Γ Α (Y + S) U new τ)
+      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → HasTypeY D Δ Γ Α Y U old τ →
+        HasTypeY D Δ Γ Α (Y + S) U new τ)
     (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
       u.childAt e = some c → Ok c Q)
     (hgrow : ∀ {u u' : Value} {Q : PathElems}, Ok u Q → Read u Q old → Write u Q new u' →
@@ -2493,7 +2495,8 @@ private theorem HasTypeY.write_back_grow_aux
     the binding budgets of the others, which are unchanged. -/
 theorem HasTypeY.write_back_grow
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-      LeafCtx Γ₀ K Γ → HasTypeY D Δ Γ Α Y U old τ → HasTypeY D Δ Γ Α (Y + S) U new τ)
+      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → HasTypeY D Δ Γ Α Y U old τ →
+        HasTypeY D Δ Γ Α (Y + S) U new τ)
     (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
       u.childAt e = some c → Ok c Q)
     (hgrow : ∀ {u u' : Value} {Q : PathElems}, Ok u Q → Read u Q old → Write u Q new u' →
@@ -3110,7 +3113,8 @@ theorem HasType.write_back_grow_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
     {old new : Value} {S : Multiset Lifetime} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value}
     (hleaf : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} {Y U : Multiset Lifetime} {τ' : BC.Value},
-      LeafCtx Γ v.hiddenOf.toFinset Γ' → HasTypeY D Δ Γ' Α' Y U old τ' →
+      LeafCtx Γ v.hiddenOf.toFinset Γ' → Y.toFinset ⊆ v.hiddenOf.toFinset →
+        U.toFinset ⊆ v.hiddenOf.toFinset → HasTypeY D Δ Γ' Α' Y U old τ' →
         HasTypeY D Δ Γ' Α' (Y + S) U new τ')
     (hleafStep : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, LeafCtx Γ v.hiddenOf.toFinset Γ' →
       Γ'.NoForbidden old.toBC →
@@ -3196,7 +3200,8 @@ theorem HasType.write_back_grow_of_step_nf {D : BC.DeclCtx} (hD : D.WellFormed) 
     {old new : Value} {S : Multiset Lifetime} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value}
     (hleaf : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} {Y U : Multiset Lifetime} {τ' : BC.Value},
-      LeafCtx Γ v.hiddenOf.toFinset Γ' → HasTypeY D Δ Γ' Α' Y U old τ' →
+      LeafCtx Γ v.hiddenOf.toFinset Γ' → Y.toFinset ⊆ v.hiddenOf.toFinset →
+        U.toFinset ⊆ v.hiddenOf.toFinset → HasTypeY D Δ Γ' Α' Y U old τ' →
         HasTypeY D Δ Γ' Α' (Y + S) U new τ')
     (hleafStep : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, LeafCtx Γ v.hiddenOf.toFinset Γ' →
       Γ'.NoForbidden old.toBC →

@@ -194,31 +194,30 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact BCOriginStep.mutBorrow_ge (.deadLe hβ) (BCOriginStep.refl rfl)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts) [])
   have hbv := hval.read hr
+  have hnewBC : ∀ x ∈ (Value.deadMutBorrow none f₀ f p (latestFuture p ts) []).toBC.lifetimes,
+      x ∈ (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC.lifetimes ∨
+        x ∉ (Γ.killSet Alpha).hidden :=
+    Value.newBC_of_subset (by
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · simp at hx
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr hx)
   have hleaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
-      (.deadMutBorrow none f₀ f p (latestFuture p ts) []) := by
-    /- TODO(exadt-w3): the leaf obligations of the cut `CRB → DMB(∅, τ_(f,0), τ_f, τ_p,
-       latest(τ_p, τ⃗), [])`, in a context `Γ'` with `LeafCtx` (binding nothing, weakening
-       `kill(Γ, Α)`, consuming hidden lifetimes): neither value holds hidden lifetimes nor has a
-       structural typing, so HasType-Exact / -Tail / -Bot of the reserved borrow carry over along
-       the image step `ho` (the reserved borrow's lifetimes are dead in `Γ'`); needs
-       `HasTypeY.leaf_of_step` with its step and forgettability hypotheses asked only in the
-       contexts weakening `kill(Γ, Α)` (where `β` stays dead), and
-       Forgettable-CyclicReservedBorrow ⇒ Forgettable-DeadMutableBorrow there. -/
-    sorry
+      (.deadMutBorrow none f₀ f p (latestFuture p ts) []) :=
+    Value.EndWriteLeaf.of_step hD (hb.weak hD)
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own])
+      trivial (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) ho hnewBC
+      (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
     hr hwrite hn (fun _ => Forgettable.deadMutBorrow_of_ext)
     he hf hs ho hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
-    (Value.newBC_of_subset (by
-      intro x hx
-      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
-      rcases hx with (hx | hx) | hx
-      · simp at hx
-      · exact Or.inl (Or.inr hx)
-      · exact Or.inr hx))
-    hsrcHidden hleaf
+    hnewBC hsrcHidden hleaf
     (Read.growAlong_of_congr hr (by simp only [Value.hiddenAdt]) (by simp [Value.retained]))⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence

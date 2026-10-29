@@ -786,7 +786,7 @@ private theorem Value.EndWriteLeaf.cmlCreate {Δ : TyVarCtx} {Γ : LftCtx} (hD :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf = 0 := by
     simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
     exact Multiset.zero_sub _
-  refine ⟨fun hL ht => ?_, fun _ hf => ?_⟩
+  refine ⟨fun hL _ _ ht => ?_, fun _ hf => ?_⟩
   · rw [hS, add_zero]
     exact HasTypeY.leaf_of_step hD hwf (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.own]) (by trivial)
@@ -831,7 +831,7 @@ private theorem Value.EndWriteLeaf.cmbCreate {Δ : TyVarCtx} {Γ : LftCtx} (hD :
       ForgettableU D Δ Γ' μ Α' Y U inside
         (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) :=
     fun hΓ' hd hd₀ hf => ForgettableU.cmbCreate hD hlw hrML hwML hα' hΓ' hd hd₀ hf
-  refine ⟨fun hL ht => ?_, fun hL hf => ?_⟩
+  refine ⟨fun hL _ _ ht => ?_, fun hL hf => ?_⟩
   · rw [hS, add_zero]
     exact HasTypeY.cmbCreate_leaf hD hwf hhid hstepC hforget hL.1
       (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) ht

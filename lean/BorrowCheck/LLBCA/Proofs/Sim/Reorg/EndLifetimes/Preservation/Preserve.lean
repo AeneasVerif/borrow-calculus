@@ -713,7 +713,8 @@ theorem Value.HiddenGrows.le {old new : Value} (h : Value.HiddenGrows old new) :
 structure Value.EndWriteLeaf (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (old new : Value) :
     Prop where
   hasTypeY : ∀ {Γ' : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-    LeafCtx Γ.toLftCtx Γ.hidden Γ' → HasTypeY D Δ Γ' Α Y U old τ →
+    LeafCtx Γ.toLftCtx Γ.hidden Γ' → Y.toFinset ⊆ Γ.hidden → U.toFinset ⊆ Γ.hidden →
+      HasTypeY D Δ Γ' Α Y U old τ →
       HasTypeY D Δ Γ' Α (Y + (new.hiddenOf - old.hiddenOf)) U new τ
   forgettableU : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
     {Y U : Multiset Lifetime} {inside : Bool},
@@ -823,6 +824,157 @@ theorem EnvRead.growAlong_of_distinct {Ω Ω' : Env} {π : Path} {old new : Valu
       omega
   exact Multiset.nodup_of_le htle hs
 
+/-- **The leaf step of an end-of-write replacement** in a context reached by the growth
+    write-backs (`LeafCtx`): the BC-origin step of the write, whose image adds only lifetimes
+    that are not hidden ones (so it avoids the consumed hidden lifetimes the replaced image
+    avoids). -/
+theorem BCOriginStep.endWriteLeafStep {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (hnewOrigin : BCOriginStep D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden)
+    {Γ' : BC.ExtLftCtx} {Α : BC.LftSet} (hL : LeafCtx Γ.toLftCtx Γ.hidden Γ')
+    (hnf : Γ'.NoForbidden old.toBC) :
+    BC.ExtSubtype D Δ.toBC Γ' Α .regular new.toBC old.toBC ∧ Γ'.NoForbidden new.toBC := by
+  refine BCOriginStep.leafStep hnewOrigin (K := Γ'.consumed) hL.2.2 ?_ hL.1 hL.2.1 subset_rfl hnf
+  intro c hc hm
+  rcases hnewBC c hm with hold | hnh
+  case inl =>
+    have hfb : c ∈ Γ'.forbidden := by
+      simp only [BC.ExtLftCtx.forbidden]
+      exact Finset.mem_union_right _ hc
+    have hi := Finset.mem_inter.mpr ⟨hold, hfb⟩
+    simp only [BC.ExtLftCtx.NoForbidden] at hnf
+    rw [hnf] at hi
+    exact Finset.notMem_empty c hi
+  case inr => exact hnh (hL.2.2 hc)
+
+/-- **The leaf of a growth write-back, in the contexts reached from a root**:
+    `HasTypeY.leaf_of_step_grow` with its step and forgettability hypotheses asked only in the
+    contexts `LeafCtx Γ₀ H` (binding nothing, weakening `Γ₀`, consuming lifetimes of `H`), for
+    budgets in `H` (HasType-Exact / -Tail keep the context, HasType-Bot reaches the contexts of
+    its forgettability by `HasTypeY.bot_write_back_grow_nf`, consuming budgets and the replaced
+    value's hidden lifetimes). -/
+theorem HasTypeY.leaf_of_step_le {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {old new : Value} {S : Multiset Lifetime} {Γ₀ : BC.LftCtx} {H : Finset Lifetime}
+    (hwf : old.WeakWellFormed D Δ) (hS : new.hiddenOf = old.hiddenOf + S)
+    (hown : new.hiddenOf - (new.own : Multiset Lifetime) ≤
+      old.hiddenOf - (old.own : Multiset Lifetime) + S)
+    (hns : old.NoStructuralTyping) (hoH : old.hiddenOf.toFinset ⊆ H)
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, LeafCtx Γ₀ H Γ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ H Γ →
+      ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value}
+    (hL : LeafCtx Γ₀ H Γ) (hYH : Y.toFinset ⊆ H) (hUH : U.toFinset ⊆ H)
+    (h : HasTypeY D Δ Γ Α Y U old τ) :
+    HasTypeY D Δ Γ Α (Y + S) U new τ := by
+  generalize hv : old = v at h
+  induction h with
+  | @exact _ _ Yn _ _ _ htgt hY hnf =>
+    subst hv htgt
+    obtain ⟨hst, hnf'⟩ := hleafStep hL hnf
+    have hY' : new.hiddenOf - (new.own : Multiset Lifetime) ≤ Yn + S :=
+      hown.trans (add_le_add_left hY S)
+    exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
+      (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
+  | tail _ hch hY hU hU₁ hcons hnf ih =>
+    have hY₁ := (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
+      ((Multiset.le_add_right _ _).trans hY))).trans hYH
+    have hU₁' := (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
+      ((Multiset.le_add_right _ _).trans hU))).trans hUH
+    refine .tail (ih hL hY₁ hU₁' hv) hch ?_ hU (hU₁.trans (Multiset.le_add_right _ _)) hcons hnf
+    rw [add_right_comm]
+    exact add_le_add_left hY S
+  | tuple hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | cons hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | mutBorrow hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | resLoan hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | shrLoanHidden hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | ghost hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | box hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | @bot Γn _ Yn Un _ _ _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnf =>
+    subst hv htgt
+    have hKH : Γn.consumed ∪ (Yn + Un + old.hiddenOf).toFinset ⊆ H := by
+      intro γ hγ
+      rcases Finset.mem_union.mp hγ with hγ | hγ
+      case inl => exact hL.2.2 hγ
+      case inr =>
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp hγ) with hγ | hγ
+        case inl =>
+          rcases Multiset.mem_add.mp hγ with hγ | hγ
+          case inl => exact hYH (Multiset.mem_toFinset.mpr hγ)
+          case inr => exact hUH (Multiset.mem_toFinset.mpr hγ)
+        case inr => exact hoH (Multiset.mem_toFinset.mpr hγ)
+    have hwiden : ∀ {Γ'' : BC.ExtLftCtx},
+        LeafCtx Γn.ctx (Γn.consumed ∪ (Yn + Un + old.hiddenOf).toFinset) Γ'' → LeafCtx Γ₀ H Γ'' :=
+      fun h => ⟨h.1, hL.2.1.trans h.2.1, h.2.2.trans hKH⟩
+    refine HasTypeY.bot_write_back_grow_nf (Γ₀ := Γn.ctx)
+      (K := Γn.consumed ∪ (Yn + Un + old.hiddenOf).toFinset) hD
+      (fun h hnf => hleafStep (hwiden h) hnf)
+      (fun h hf => hleafForget (hwiden h) hf) hwf (.base rfl rfl)
+      (.base rfl rfl) ?_
+      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
+        (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
+      hL.1 (BC.Ctx.Le.refl _) Finset.subset_union_left
+      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
+        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
+          (Or.inl (Multiset.mem_toFinset.mp hγ)))))))
+      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
+        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
+          (Or.inr (Multiset.mem_toFinset.mp hγ)))))))
+      hY hc hch hxf hcompat hf hct hnf
+    intro Q c R c' hrc hQR hwc
+    obtain ⟨hQ, hR⟩ := List.append_eq_nil_iff.mp hQR
+    subst hQ hR
+    have hc₀ : c = old := hrc.det (.base rfl rfl)
+    subst hc₀
+    have hc₁ : c' = new := hwc.det (.base rfl rfl)
+    subst hc₁
+    exact hS
+  | ifThenElseTrue hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | ifThenElseFalse hsrc =>
+    subst hv hsrc
+    exact hns.elim
+
+/-- **The leaf obligations of a replacement without structural typing** (`Value.EndWriteLeaf`),
+    from the write's BC-origin step (`BCOriginStep.endWriteLeafStep`) and the forgettability
+    transport in the contexts the growth write-backs reach (`HasTypeY.leaf_of_step_le`). -/
+theorem Value.EndWriteLeaf.of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {old new : Value} (hwf : old.WeakWellFormed D Δ)
+    (hle : old.hiddenOf ≤ new.hiddenOf)
+    (hown : new.hiddenOf - (new.own : Multiset Lifetime) ≤
+      old.hiddenOf - (old.own : Multiset Lifetime) + (new.hiddenOf - old.hiddenOf))
+    (hns : old.NoStructuralTyping) (hoH : old.hiddenOf.toFinset ⊆ Γ.hidden)
+    (hnewOrigin : BCOriginStep D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden)
+    (hleafForget : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ.toLftCtx Γ.hidden Γ' →
+      ForgettableU D Δ Γ' μ Α Y U inside old →
+      ForgettableU D Δ Γ' μ Α (Y + (new.hiddenOf - old.hiddenOf)) U inside new) :
+    Value.EndWriteLeaf D Δ Γ old new :=
+  ⟨fun hL hYH hUH ht => HasTypeY.leaf_of_step_le hD hwf (add_tsub_cancel_of_le hle).symm hown
+      hns hoH (fun hL' hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC hL' hnf)
+      hleafForget hL hYH
+      hUH ht,
+    hleafForget⟩
+
 /-- A shift under growing hidden lifetimes covers the source budget plus the growth. -/
 theorem LftMultiset.ShiftLe.add_sub {Y Y' s t : Multiset Lifetime}
     (h : LftMultiset.ShiftLe Y Y' s t) (hg : s ≤ t) : Y + (t - s) ≤ Y' :=
@@ -850,23 +1002,10 @@ theorem HasType.endWrite_back {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) 
   have hwiden : ∀ {Γ' : BC.ExtLftCtx}, LeafCtx Γr v.hiddenOf.toFinset Γ' →
       LeafCtx Γ.toLftCtx Γ.hidden Γ' :=
     fun hL => ⟨hL.1, hle.trans hL.2.1, hL.2.2.trans hvH⟩
-  refine HasType.write_back_grow_of_step_nf hD
-    (fun hL hY => hleaf.hasTypeY (hwiden hL) hY) ?_
+  exact HasType.write_back_grow_of_step_nf hD
+    (fun hL hYK hUK hY => hleaf.hasTypeY (hwiden hL) (hYK.trans hvH) (hUK.trans hvH) hY)
+    (fun hL hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC (hwiden hL) hnf)
     (fun hL hf => hleaf.forgettableU (hwiden hL) hf) hwf h hr hw hgrow
-  intro Γ' Α' hL hnf
-  have hL' := hwiden hL
-  refine BCOriginStep.leafStep hnewOrigin (K := Γ'.consumed) hL'.2.2 ?_ hL'.1 hL'.2.1 subset_rfl hnf
-  intro c hc hm
-  rcases hnewBC c hm with hold | hnh
-  case inl =>
-    have hfb : c ∈ Γ'.forbidden := by
-      simp only [BC.ExtLftCtx.forbidden]
-      exact Finset.mem_union_right _ hc
-    have hi := Finset.mem_inter.mpr ⟨hold, hfb⟩
-    simp only [BC.ExtLftCtx.NoForbidden] at hnf
-    rw [hnf] at hi
-    exact Finset.notMem_empty c hi
-  case inr => exact hnh (hL'.2.2 hc)
 
 /-- A replacement keeping both the ADT hidden lists and the retained lists keeps the hidden
     lifetimes. -/

@@ -197,18 +197,29 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) :=
     .of_retained (by simp only [Value.hiddenAdt])
       (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret)
+  have hnewBC_b : ∀ x ∈ (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁).toBC.lifetimes,
+      x ∈ (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.lifetimes ∨
+        x ∉ (Γ.killSet Alpha).hidden :=
+    Value.newBC_of_subset (by
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · simp at hx
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr hx)
   have hleaf_b : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)
-      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) := by
-    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-CyclicMutableBorrow's borrow write, in
-       a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
-       lifetimes): a positional typing of `CMB(ℓ, Α_c, β, τ_(p,0), τ_p, τ_(c,0), τ_c, v_c)`
-       (HasType-Exact owning `hidden(v_c)`, -Tail, -Bot) gives one of
-       `DMB(∅, τ_(p,0), τ_p, τ_(c,0), τ_c, η⃗_r)` at the funding raised by
-       `η⃗_r ∖ hidden(v_c)` (HasType-Exact owning `η⃗_r ⊇ hidden(v_c)`, the same image up to the
-       dead lifetime `β`); and Forgettable-CyclicMutableBorrow gives
-       Forgettable-DeadMutableBorrow (as `Forgettable.deadMutBorrow_of_ext` in `ext`). -/
-    sorry
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) :=
+    Value.EndWriteLeaf.of_step hinv.wellFormed.declsWf (hborrowWf.weak hinv.wellFormed.declsWf)
+      hdeadGrows.le
+      (by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, Finset.empty_val,
+          zero_add, Multiset.coe_toList]
+        refine Multiset.le_iff_count.mpr fun x => ?_
+        simp only [Multiset.count_sub, Multiset.count_add]
+        omega)
+      trivial (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin hnewBC_b
+      (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
