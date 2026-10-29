@@ -107,8 +107,11 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {lv : Literal} {lit : BC.Literal.Val}
     (h : SharedSubtypeVT D Δ Γ m (.lit none lv) (.lit (.val lit))) :
     lv.lit = lit := by
-  cases h with
+  generalize hv₀ : Value.lit none lv = v at h
+  generalize ht₀ : BC.Value.lit (.val lit) = τ at h
+  induction h with
   | lit hs ht hi =>
+      subst hv₀ ht₀
       cases hs
       cases ht
       rcases BC.ExtSubtype.literal_view hi with h | h
@@ -128,15 +131,16 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | cyclicResLoanExists hs | activatedResLoan hs | activatedResLoanSkip hs
   | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
   | adt hs | adtView hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs | ghost hs =>
+      subst hv₀
       cases hs
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht =>
+      subst ht₀
       cases ht
   | symbolicElim hs | symbolicSubtype hs =>
+      subst hv₀
       cases hs
-  | lower hm hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
-      sorry
+  | lower _ _ _ ih => exact ih hv₀ ht₀
 
 private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ : BC.Value}
