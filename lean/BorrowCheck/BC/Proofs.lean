@@ -97,6 +97,7 @@ public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.BC.Proofs.ExtMutLoanLower
 public import BorrowCheck.BC.Proofs.ExtBorrowRooted
 public import BorrowCheck.BC.Proofs.ExtMonoMu
+public import BorrowCheck.BC.Proofs.ExtFieldForgettable
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtAddLive
 public import BorrowCheck.BC.Proofs.ExtAddConsumed

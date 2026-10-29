@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportChainForgetA
-public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableInside
 
 @[expose] public section
 
@@ -238,10 +238,30 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         (hdist.read hr) (hUs i hiU hiY) hSH (hcomp i hiτ hiZ)
   | cons =>
     intros
-    -- TODO(exadt-w3): HasType-Cons: the constructor head decomposition of `chain_forget`
-    -- (the chain may fold the constructor, binding its existentials; the folded ADT is then
-    -- forgotten by ExtForgettable-Adt, whose field types must be shown forgettable), then
-    -- Forgettable-Adt (`cons = true`) with the fields' budgets `Ys_k ⊎ Z_k`.
+    -- TODO(exadt-w4): HasType-Cons. The planned route (decompose the `chain_forget` of
+    -- `cons T n τ⃗ τ⃗'` into one `chain_forget` per field type `τ'_k` in `ext(Γ)`, then the
+    -- induction on the field typings and Forgettable-Adt at `cons = true`) does not work: that
+    -- decomposition is FALSE. ExtForgettable-Cons-Exists forgets a constructor binding its
+    -- existential lifetimes to some `γ⃗ ⊆ X` (paid by `Z`) and checks the fields in
+    -- `Γ ∪ {μ^? ≤ γ⃗}`, while Forgettable-Adt (`cons = true`) only assumes `μ^? ≤ η⃗` for the
+    -- hidden list `η⃗` of the value (possibly `[]`). Counterexample (2026-10-29, exadt/w4):
+    -- `struct T<'a, ∃e> { f: &'e mut &'a int }` (`'a` invariant); `m, β, β₀` live,
+    -- `β ≤ β₀`, `γ` hidden, otherwise unrelated;
+    -- `v = T::0 { MB(ℓ, β₀, β, τ_p, τ_p, SB(γ, int)) }` with `τ_p = &m int` and hidden list
+    -- `[]`, typed at `cons T 0 [] [&β mut (&m int | &γ int)]` (HasType-MutBorrow over
+    -- HasType-Exact; nothing binds), `μ^? = m`, `Α = ∅`, `Y = 0`, `Z = [γ]`. BC: the empty chain
+    -- and ExtForgettable-Cons-Exists binding `γ` (`X = {γ}`): the kill chain
+    -- `&γ int ≤ &m int` holds in `Γ ∪ {m ≤ γ}`. LLBCα: Forgettable-MutableBorrow of the field
+    -- in `Γ ∪ {m ≤ []} = Γ` needs a chain `&γ int ≤* &m int` in `kill(Γ, β)`, i.e. `m ≤ γ`:
+    -- not derivable (binding `γ` adds no ordering). No per-field `chain_forget` of
+    -- `&β mut (&m int | &γ int)` in `ext(Γ)` exists either. The same value refutes
+    -- `chainTransportW` at a constructor application (its `adt` case below), so `hA` cannot
+    -- be discharged there. Missing: a restated N3 at constructor applications (e.g. the
+    -- field contexts of Forgettable-Adt at `cons = true` allowed to assume `μ^? ≤ γ⃗` for
+    -- binders `γ⃗` paid by the budget: a rule change, owner decision; or a side condition
+    -- excluding hidden lifetimes not held by an ancestor), then the constructor head
+    -- decomposition of `chain_forget` into field chains in `ext(Γ) ∪ {μ^? ≤ γ⃗}` (with the
+    -- fold case through `BC.ExtForgettable.adt_fieldTypes`).
     sorry
   | @mutBorrow Γe Αt Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hαβ
       _ hsub _ _ hYc _ hUcY _ hty ih =>
@@ -558,22 +578,76 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
         exact ChainTransportW.of_chainTransport (.cyclicMutLoan_hidden ℓ Α_c α τ_f τs (hwf.1 rfl))
           μ Α Αw S F Z inside allowDead hwf
     | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c =>
-      -- TODO(exadt-w3): N3 at the CMB content (Forgettable-CyclicMutableBorrow): `v_c` at
-      -- `μ^? = β`, index `Α_c`, inside a borrow, from its stored typing `has_type(v_c, τ_c)` at
-      -- `∅` (`HasTypeY.forgetA`, WF index `Α_c` kept) and the `chain_forget` of `τ_c` given by
-      -- the kill decomposition of the image's `chain_forget` (`β` is dead by WF, so the kill is
-      -- the identity, the `μ^?` side is free, and the content index `filterLe(Γ, β, Α)` is made
-      -- of dead lifetimes, hence retargets into `Α_c`). Two blockers (session 31):
-      -- (1) funding: `own(CMB) = hidden(v_c)` is not funded by `F`, and the content needs
-      --     `hidden(v_c) ≤ F ⊎ Z` (session 27 decision (2): `own'`, or a content transport not
-      --     routing the content's hidden lifetimes through the chain's binders);
-      -- (2) `HiddenBudget Γ β Α_c Z_c`: `Α_c` may hold a hidden lifetime (an enclosing shared
-      --     loan of a folded self-referential value). The approved restatement (index against
-      --     binding budget) must be stable under `filterLe`, i.e. "no lifetime of the budget is
-      --     below an index lifetime", and `forgetA` then needs it for `hidden(v_c) ⊎ Z_c`; a
-      --     hidden→hidden `x ≤ e` (`x ∈ hidden(v_c)`, `e ∈ Α_c`) is not excluded by the
-      --     current invariants.
-      sorry
+      -- the content from its OWN stored typing `has_type(v_c, τ_c)` at `∅` (`HasTypeY.forgetA`
+      -- at the WF index `Α_c`, funded by `hidden(v_c)`) and the `chain_forget` of `τ_c` given by
+      -- the content decomposition of the image's `chain_forget` (`β` is dead by WF: the kill is
+      -- the identity, `β` is not hidden, and the content index `filterLe(Γ, β, Α)` is made of
+      -- dead lifetimes, hence retargets into `Α_c`); the kill chain from the image's
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hlt : sizeOf v_c <
+          sizeOf (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) := by
+        simp only [Value.cyclicMutBorrow.sizeOf_spec]
+        omega
+      have hle : v_c.hiddenOf ≤
+          (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).hiddenOf := by
+        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+      have hβd : BC.LftDead (Γ : BC.LftCtx) β := hwf.2.1
+      have hβH : ∀ a, β = some a → a ∉ Γ.hidden := fun a ha hah =>
+        LftCtx.not_dead_of_hidden hah (ha ▸ hβd)
+      have hw : (BC.Value.mutBorrow β τ_p τ_c).WellFormed D Δ.toBC := by
+        simpa only [Value.toBC] using Value.WellFormed.toBC_wf hD hwf
+      simp only [Value.toBC] at h
+      have hkill := chainForget.mutBorrow_kill hD h hw (budget_hidden_kill hb.1 hβH)
+      rw [BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hβd] at hkill
+      have hc₀ : chainForget D Δ (.ext Γ) β (BC.LftSet.filterLe (Γ : BC.LftCtx) β Α) Z true
+          τ_c :=
+        chainForget.mutBorrow_content hD _ (fun _ hy => hy) h hw
+          (fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hβH)
+      let S' : Finset Lifetime := (v_c.hiddenOf + Z).toFinset
+      have hc : chainForget D Δ (.ext Γ) β Α_c Z true τ_c :=
+        hc₀.change_alpha_core (S := S')
+          (.of_kept fun _ hy => Or.inl (BC.LftSet.dead_of_mem_filterLe hβd hy))
+          (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+          (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inr ha)))
+      have hr : Read (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) [.cycle] v_c :=
+        .cyclicMutBorrow rfl rfl (.base rfl rfl)
+      have hSH : ∀ a ∈ S', a ∈ Γ.hidden := fun a ha => by
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+        case inl => exact hHH a (Multiset.mem_of_le hle ha)
+        case inr => exact hb.1 a ha
+      by_cases hΑc : ∀ γ ∈ Α_c, ∀ a, γ = some a → a ∉ Γ.hidden
+      · case pos =>
+        have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
+          (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) β Α_c Α_c S' Z true true hwf.2.2.2.1
+          (.of_kept fun _ hγ => Or.inr hγ) (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
+          (fun a ha => Multiset.mem_toFinset.mpr ha)
+          (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
+          ⟨hb.1, hΑc, hβH⟩ (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr)
+          (hdist.read hr) le_rfl hSH hc
+        by_cases hfund : v_c.hiddenOf ≤ F
+        · case pos =>
+          exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
+            hkill (hfb.mono_budget (add_le_add hfund le_rfl))
+        · case neg =>
+          -- TODO(exadt-w4): funding of the CMB content. Forgettable-CyclicMutableBorrow checks
+          -- `v_c` at the node's budget `F ⊎ Z`, and the content transport above concludes at
+          -- `hidden(v_c) ⊎ Z`; but `own(CMB) = hidden(v_c)` is not funded by `F`
+          -- (`hF : hidden(v) - own(v) ≤ F`). Missing: `hidden(v_c) ⊎ Z ≤ F ⊎ Z`. This is FALSE
+          -- in general, so `ChainTransportW` is FALSE at a CMB root as stated (counterexample in
+          -- the docstring of `ChainTransportW`). Needs the route (b) restatement: the CMB's own
+          -- hidden lifetimes funded at the node (e.g. a `hidden(v_c) ≤ F` hypothesis for a CMB
+          -- root, then supplied by `HasTypeY.forgetA`'s HasType-Exact case, where the leaf
+          -- budget can be `0` in the Tail-over-Exact / mutable-borrow-content configurations:
+          -- the content's own lifetimes must not be double-counted with the chain's binders).
+          sorry
+      · case neg =>
+        -- TODO(exadt-w4): `HiddenBudget Γ β Α_c Z` for `HasTypeY.forgetA` at the content needs
+        -- the index `Α_c` of the cyclic pair free of hidden lifetimes; `Α_c` may hold one (an
+        -- enclosing shared loan of a folded self-referential value, session 31 Q2), and the
+        -- head decompositions of `forgetA` read `∀ γ ∈ Α_c, γ ∉ binders`. Missing: either that
+        -- fact for cyclic pairs (an invariant: owner decision), or a variant of `forgetA` whose
+        -- index side condition only concerns the lifetimes the transport binds (route (b)).
+        sorry
     | virtualMutLoan α₀ α inner τ_f τs =>
       intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
       have hle : inner.hiddenOf ≤ (Value.virtualMutLoan α₀ α inner τ_f τs).hiddenOf := by
@@ -797,10 +871,21 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | box inner =>
       exact .box hD (ihs _ (by simp only [Value.box.sizeOf_spec]; omega))
     | adt T m cons αs τs vs ηs =>
-      -- TODO(exadt-w3): N3 at an ADT value: the constructor head decomposition of
-      -- `chain_forget` (constructor application: the chain may fold it, binding its
-      -- existentials) and, for a folded ADT, the forgettability of its instantiated field types
-      -- from ExtForgettable-Adt, then the fields through their typings (`HasTypeY.forgetA`).
+      -- TODO(exadt-w4): N3 at an ADT value. At a constructor application (`cons = true`) the
+      -- statement is FALSE: the counterexample in the `cons` case of `HasTypeY.forgetA` (the
+      -- value is its own typing there, `toBC(v) = cons T 0 [] [&β mut (&m int | &γ int)]`,
+      -- forgotten in BC by ExtForgettable-Cons-Exists assuming `m ≤ γ` for the bound `γ`, which
+      -- Forgettable-Adt cannot assume since `γ` is not in the hidden list of `v`). Missing: the
+      -- restatement of `ChainTransportW` there (owner decision if through Forgettable-Adt).
+      -- At a folded ADT (`cons = false`): the `chain_forget` of `T<α⃗, τ⃗>` is a premise of
+      -- Forgettable-Adt as is; the fields need their typings (`HasTypeY.forgetA`) and the
+      -- forgettability of their declared types `T_d.fieldTypes n α⃗ τ⃗ η⃗` in
+      -- `ext(Γ) ∪ {μ^? ≤ η⃗}`, which `BC.ExtForgettable.adt_fieldTypes` gives from the
+      -- ExtForgettable-Adt premises of `T<α⃗', τ⃗'>` (when the forget-selected type arguments
+      -- are plainly forgettable) — but the given `chain_forget` may first
+      -- rewrite the arguments (and unfold / refold the ADT) before forgetting it: missing, the
+      -- backward transport of ExtAdtLftForgettable and of the type-argument forgettability
+      -- along such a chain.
       sorry
     | bot inner τ => exact .of_chainTransport (.bot inner τ)
     | fnPtr f τs τ_fn τ_fn_0 => exact .of_chainTransport (.fnPtr f τs τ_fn τ_fn_0)

@@ -2853,7 +2853,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
             Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
           have hlocal := hinv.resBorrow_activation_local hhid hloan hborrow hdead hdisj hw hto hl
-            hwLoan hwBorrow hseq.hiddenAdtM_eq
+            hwLoan hwBorrow hseq.hiddenAdtM_eq hretained
           refine ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
             ?_, hnosb₂, hstrict, htarget⟩
           have hlLoan := hinv.allValid.read hloan
@@ -3112,8 +3112,14 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                           exact Value.HiddenRBs.activatedResLoan
                             (Value.HiddenRBs.activationCyclicResLoan hcutRB)
                     exact hinv.hiddenInv.hiddenRBs.write hloanNew houterWrite)⟩) }
+        have hrb : HiddenRBOk (Γ.killSet Alpha) α₀ α_b β_b := by
+          /- TODO(exadt-w3): the reserved-borrow conjunct for the borrow `hborrow` in
+             `kill(Γ, Α)`: read it from `hinv.hiddenInv.hiddenRBs` (only its hidden-implication
+             parts are used: `α_b` / `β_b` hidden only when equal to the dead `α₀`). -/
+          sorry
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
-          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
+          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hrb
+          (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, -, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow

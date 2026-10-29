@@ -157,7 +157,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
   have hlocal := hinv.resBorrow_activation_local hhid hloan hborrow hdead hdisj hw hto hl
-    hwLoan hwBorrow hs.hiddenAdtM_eq
+    hwLoan hwBorrow hs.hiddenAdtM_eq hretained
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
   have hlCurrentBC := toBC_allLive (hwCurrent.weak hD) hlLoan.2.2.2.2.1 rfl
