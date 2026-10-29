@@ -659,22 +659,23 @@ theorem Forgettable.activatedResBorrow_of {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- A reserved borrow whose returned value has the BC image of its latest promised type is
     forgotten, once returned (ReorgEnd-ReservedBorrow-Activate), as a mutable borrow: the
     chain is the single BC step of the reserved borrow's premise, and the returned value is
-    forgotten by transporting the BC forgettability of its image back. -/
+    forgotten by transporting the BC forgettability of its image back. The returned value's
+    hidden lifetimes are funded by `H`, apart from the budget `Y` the reserved borrow's chain
+    binds (a single budget for both is FALSE, `ChainTransport`, TransportChainForget.lean). -/
 theorem Forgettable.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime} {inside res allowDead : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y H : Multiset Lifetime} {inside res allowDead : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value} {returned : Value} (hD : D.WellFormed)
     (hw : returned.WellFormed D Δ Γ Αw allowDead) (hto : returned.toBC = latestFuture τ_p τs)
-    (hdist : returned.HiddenDistinct) (hY : returned.hiddenOf ≤ Y)
+    (hdist : returned.HiddenDistinct) (hH : returned.hiddenOf ≤ H)
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
-    Forgettable D Δ (.ext Γ) μ Α Y inside (.mutBorrow ℓ β₀ β τ_f_0 τ_f returned) := by
+    Forgettable D Δ (.ext Γ) μ Α (H + Y) inside (.mutBorrow ℓ β₀ β τ_f_0 τ_f returned) := by
   /- TODO(exadt-w3): the reserved borrow gives `chain_forget` of `mutBorrow β τ_f
-     latest(τ_p, τ⃗)` (`Forgettable.resBorrow_mutBorrowImage`, nothing is forbidden in
-     `ext(Γ)`). With the empty chain this was the BC inversion
-     `xf_mutBorrow_inv` (a step `kill(Γ, β) ⊢ latest ≤ τ_f` and the forgettability of
-     `latest`, transported back to `returned` by `Forgettable.of_toBC_inside`). Needs the
-     inversion of `chain_forget` at a mutable-borrow head (the chain may rewrite the current
-     type before forgetting it). -/
+     latest(τ_p, τ⃗)` at `Y` (`Forgettable.resBorrow_mutBorrowImage`, nothing is forbidden in
+     `ext(Γ)`); `ChainTransportA.mutBorrow` (TransportChainForgetA.lean) concludes at `H ⊎ Y`
+     from `ChainTransportA` of `returned` (not yet proved for every value form: constructor
+     applications, folded ADTs and the payloads stored with a typing), the hidden-budget side
+     conditions of `Y ⊎ H` and `β`, and, at `inside = true`, every lifetime of `Y` above `β`. -/
   sorry
 
 /-- The value written over a reserved borrow by ReorgEnd-ReservedBorrow-Cyclic (an activated
@@ -712,24 +713,26 @@ theorem Forgettable.resBorrow_makeCyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The value written over a reserved borrow by ReorgEnd-ReservedBorrow-Activate (the
     returned value under a mutable borrow, possibly under an activated reserved borrow) is
-    forgettable wherever the reserved borrow is. -/
+    forgettable wherever the reserved borrow is, with the returned value's hidden lifetimes
+    funded by `H` apart from the reserved borrow's budget `Y`. -/
 theorem Forgettable.resBorrow_activate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime} {inside res allowDead : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y H : Multiset Lifetime} {inside res allowDead : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value} {returned : Value} (hD : D.WellFormed)
     (hw : returned.WellFormed D Δ Γ Αw allowDead) (hto : returned.toBC = latestFuture τ_p τs)
-    (hdist : returned.HiddenDistinct) (hY : returned.hiddenOf ≤ Y)
+    (hdist : returned.HiddenDistinct) (hH : returned.hiddenOf ≤ H)
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
-    Forgettable D Δ (.ext Γ) μ Α Y inside
+    Forgettable D Δ (.ext Γ) μ Α (H + Y) inside
       (if res then
         .activatedResBorrow (some α) (latestFuture τ_p τs) β τ_f
           (.mutBorrow ℓ β₀ β τ_f_0 τ_f returned)
       else .mutBorrow ℓ β₀ β τ_f_0 τ_f returned) := by
   cases res with
-  | false => exact h.mutBorrow_of_resBorrow hD hw hto hdist hY
+  | false => exact h.mutBorrow_of_resBorrow hD hw hto hdist hH
   | true =>
-      exact .activatedResBorrow rfl (h.resBorrow_inv.1 rfl)
-        (h.mutBorrow_of_resBorrow hD hw hto hdist hY)
+      exact .activatedResBorrow rfl
+        ((h.resBorrow_inv.1 rfl).mono_budget (Multiset.le_add_left Y H))
+        (h.mutBorrow_of_resBorrow hD hw hto hdist hH)
 
 end BorrowCheck.LLBCA
 
