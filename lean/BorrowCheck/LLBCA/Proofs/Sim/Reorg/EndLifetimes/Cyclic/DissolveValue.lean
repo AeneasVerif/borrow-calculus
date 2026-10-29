@@ -1614,13 +1614,14 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
   | @adt _ _ _ _ _ _ _ T T_d n cons αs σs vs ηs Γ' Ys Us hv hd hlenα hlenτ hm
       hlenvs hclause hΓ' hlenY hlenU hsum hroot hUs hfields =>
       subst hv
-      -- TODO(exadt-w3): Forgettable-Adt across `dissolveAt`: (1) the field transport in
+      -- TODO(exadt-w3): Forgettable-Adt across `dissolveAt`: the field transport in
       -- `Γ ∪ {μ ≤ η⃗}` (the fields are forgettable in the extended context `Γ'`, while the
-      -- induction hypothesis covers forgettability in `ext(Γ)` only); (2) the budget split:
-      -- for a constructor application, shift it pointwise as Forgettable-Tuple does
-      -- (`LftMultiset.shiftSplit`, with `hidden(dissolveAt v)` split by
-      -- `Value.HiddenDistinct.hiddenOf_adt`); for a folded ADT, re-choose the field roots
-      -- `Ys[k] = hidden(dissolveAt ℓ₀ v_f vs[k])`.
+      -- induction hypothesis covers forgettability in `ext(Γ)` only; `ihf` must be generalized
+      -- to forgettability contexts `ext(Γ'')` with `Γ ≤ Γ''`, with the leaf chain steps
+      -- `dissolveAt_toBC_subtype_any` and `DissolveSide`'s filters moved along `Γ ≤ Γ''`).
+      -- The budget split is then as in the Forgettable-Tuple case (`LftMultiset.shiftSplit`,
+      -- with `hidden(dissolveAt v)` split by `Value.HiddenDistinct.hiddenOf_adt`); for a
+      -- folded ADT, the field roots are re-chosen as `Ys[k] = hidden(dissolveAt ℓ₀ v_f vs[k])`.
       sorry
   | @bot _ _ _ _ _ _ _ inner τ hv =>
       subst hv
