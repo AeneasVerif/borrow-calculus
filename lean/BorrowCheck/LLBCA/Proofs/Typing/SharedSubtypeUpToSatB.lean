@@ -193,6 +193,45 @@ theorem SharedSubtypeVTB.UpToSat.toVT {U : List (Option Lifetime)} {Δ : TyVarCt
     (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) : SharedSubtypeVT.UpToSat D Δ Γ m v τ :=
   fun hw Γ' hle hnew hs => (h hw Γ' hle hnew hs (hU hle hs)).toVT
 
+namespace SharedSubtypeVTB.UpToSat
+
+variable {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+  {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
+
+/-- The bounded views up to saturation are kept by an extension of the context by orderings of a
+    lifetime not hidden below a hidden one (`SharedSubtypeVT.UpToSat.ext`). -/
+theorem ext {Γ₁ : LftCtx} (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ)
+    (hle : BC.Ctx.Le Γ Γ₁) (hnew : Γ.NewHiddenFacts Γ₁) (hh : Γ₁.hidden = Γ.hidden) :
+    SharedSubtypeVTB.UpToSat U D Δ Γ₁ m v τ := by
+  intro hw Γ' hle' hnew' hsat hsatU
+  rw [hh] at hsat hsatU
+  exact h hw Γ' (hle.trans hle') (hnew.trans hh hnew') hsat hsatU
+
+/-- A bounded view transport that holds in every weakening of the context, along which the hidden
+    constraints justified inside the values below the mode and below the bounds are kept, keeps
+    the bounded views up to saturation (`SharedSubtypeVT.UpToSat.map`). -/
+theorem map {U' : List (Option Lifetime)} {u : Value}
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ)
+    (hsat : ∀ Γ' : LftCtx, Value.SatBelow Γ' Γ.hidden m u → Value.SatBelow Γ' Γ.hidden m v)
+    (hsatU : ∀ Γ' : LftCtx, Value.SatBelowBound Γ' Γ.hidden U' u →
+      Value.SatBelowBound Γ' Γ.hidden U v)
+    (hf : ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' →
+      SharedSubtypeVTB U D Δ Γ' m v τ → SharedSubtypeVTB U' D Δ Γ' m u τ) :
+    SharedSubtypeVTB.UpToSat U' D Δ Γ m u τ :=
+  fun hw Γ' hle hnew hs hsU => hf Γ' hle (h hw Γ' hle hnew (hsat Γ' hs) (hsatU Γ' hsU))
+
+/-- At a state whose shared loans are saturated, the bounded view of a value below one of them,
+    seen in a mode below the loan's lifetime, holds in the context itself. -/
+theorem atLoan {π_l : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime} {α₀ : Lifetime}
+    {Ω : Env} (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ)
+    (hw : BC.Value.WellFormed D Δ.toBC τ) (hsatL : Env.LoansHiddenSat Γ Ω)
+    (hl : EnvRead Ω π_l (.shrLoan vis ℓ β v)) (hα : LftLe Γ (some α₀) β)
+    (hb : Value.BoundAt Ω U v) :
+    SharedSubtypeVTB U D Δ Γ (.sharedExists (some α₀)) v τ :=
+  h.here hw (hsatL.satBelow hl hα) (hsatL.satBelowBound_of_admissible hb.admissible)
+
+end SharedSubtypeVTB.UpToSat
+
 end BorrowCheck.LLBCA
 
 end

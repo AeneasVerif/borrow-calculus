@@ -27,6 +27,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
 public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserveB
 
 @[expose] public section
 
