@@ -7,15 +7,16 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 
 namespace BorrowCheck.LLBCA
 
-private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem SharedSubtypeVTB.cut_crb_view {U : List (Option Lifetime)} {D : BC.DeclCtx}
+    {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime} {m : BC.ExtSubtypeMode}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ₀ Α true)
     (hd : BC.LftDead Γ₀ (some β₀))
-    (h : SharedSubtypeVT D Δ Γ m v τ) :
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     m.IsShared → v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts → BC.Ctx.Le Γ₀ Γ →
-      SharedSubtypeVT D Δ Γ m (.deadMutBorrow none f₀ f p (latestFuture p ts) []) τ := by
+      SharedSubtypeVTB D Δ U Γ m (.deadMutBorrow none f₀ f p (latestFuture p ts) []) τ := by
   have hcompat : BC.Compat D (Value.deadMutBorrow none f₀ f p (latestFuture p ts) []).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
@@ -44,7 +45,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
           hm.strict_isShared ∅).mono_ext hD hΓ hw.2.2.2.2.2.2.1
       have hdead := hΓ.lftDead hd
       exact .deadMutBorrowExists rfl ht hρ (.deadLe (hdead.leDead hge)) hc
-        (Pin.cons
+        (PinB.cons
           (.mutBorrow rfl rfl (.deadLe hdead)
             ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
             (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)
@@ -59,9 +60,9 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrowRightExists ht hρ hinner hsub ih =>
       intro hm he hΓ
       exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
-  | lower hρ hle hinner ih =>
+  | lower hρ hle hU hinner ih =>
       intro hm he hΓ
-      exact .lower hρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
+      exact .lower hρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
   | shrLoanRight ht hs ih =>
       intro hm he hΓ
       exact .shrLoanRight ht (ih hm he hΓ)
@@ -111,7 +112,8 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     shcRev := Value.ShcRev.of_empty
       (fun _ _ => Value.sharedHiddenConstraints_cyclicResBorrow _ _ _ _ _ _ _ _) }
 
-private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem SharedSubtypeVTB.return_crl_view {U : List (Option Lifetime)} {D : BC.DeclCtx}
+    {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {m : BC.ExtSubtypeMode}
     {β'_l : Option Lifetime} {f : BC.Value} {ts : List BC.Value} {current returned v : Value} {τ : BC.Value}
@@ -120,9 +122,9 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwReturned : returned.WellFormed D Δ Γ₀ Α true)
     (hto : returned.toBC = latestFuture f ts)
     (hviews : ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ₀ .sharedStrict returned σ)
-    (h : SharedSubtypeVT D Δ Γ m v τ) :
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     m.IsShared → v = .cyclicResLoan vis ℓ Α_c β₀ β_l f ts current → BC.Ctx.Le Γ₀ Γ →
-      SharedSubtypeVT D Δ Γ m (if vis then .fakeMutLoan β'_l returned else returned) τ := by
+      SharedSubtypeVTB D Δ U Γ m (if vis then .fakeMutLoan β'_l returned else returned) τ := by
   have hwNew : (if vis then Value.fakeMutLoan β'_l returned else returned).WellFormed D Δ Γ₀ Α true := by
     cases vis with
     | false => exact hwReturned
@@ -153,28 +155,28 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro hm he hΓ
       cases hv
       cases he
-      refine SharedSubtypeVT.trans hm hD hwNew
+      exact SharedSubtypeVTB.trans_mutLoanRight hD hm hwNew
         (by
           /- TODO(exadt-w3): S-ADT. The returned value is seen in `m = shared-exists(ρ)`
              through its cyclic reserved loan; `SharedSubtypeVT.trans` needs its recorded
              constraints `shared_hidden_constraints(Γ, m, ·)` in the view context, which this
              proof does not carry. -/
-          sorry) ?_ hs
-      exact .mutLoanRight rfl ((hbase _ hmem).mono_of_wf hD hwNew
-        (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
+          sorry)
+        ((hbase _ hmem).mono_of_wf hD hwNew
+          (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _))) hs
   | cyclicResLoanExists hv hρ hle hmem hs =>
       intro hm he hΓ
       cases hv
       cases he
-      refine SharedSubtypeVT.trans hm hD hwNew
+      exact SharedSubtypeVTB.trans_mutLoanRight hD hm hwNew
         (by
           /- TODO(exadt-w3): S-ADT. The returned value is seen in `m = shared-exists(ρ)`
              through its cyclic reserved loan; `SharedSubtypeVT.trans` needs its recorded
              constraints `shared_hidden_constraints(Γ, m, ·)` in the view context, which this
              proof does not carry. -/
-          sorry) ?_ hs
-      exact .mutLoanRight rfl ((hbase _ hmem).mono_of_wf hD hwNew
-        (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
+          sorry)
+        ((hbase _ hmem).mono_of_wf hD hwNew
+          (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _))) hs
   | mutLoanRight ht hs ih =>
       intro hm he hΓ
       exact .mutLoanRight ht (ih BC.ExtSubtypeMode.isShared_sharedStrict he
@@ -185,9 +187,9 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrowRightExists ht hρ hinner hsub ih =>
       intro hm he hΓ
       exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
-  | lower hρ hle hinner ih =>
+  | lower hρ hle hU hinner ih =>
       intro hm he hΓ
-      exact .lower hρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
+      exact .lower hρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
   | shrLoanRight ht hs ih =>
       intro hm he hΓ
       exact .shrLoanRight ht (ih hm he hΓ)

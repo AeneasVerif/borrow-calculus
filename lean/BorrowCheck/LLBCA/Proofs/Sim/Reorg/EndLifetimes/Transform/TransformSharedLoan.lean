@@ -34,12 +34,12 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (.shrLoan vis ℓ α source) →
-      SharedSubtypeVT D Δ Γ' m (.shrLoan vis ℓ α source) τ →
-      SharedSubtypeVT D Δ Γ' m (.shrLoan vis ℓ α target) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+      Value.SatBelowModeB Γ' U m (.shrLoan vis ℓ α source) →
+      SharedSubtypeVTB D Δ U Γ' m (.shrLoan vis ℓ α source) τ →
+      SharedSubtypeVTB D Δ U Γ' m (.shrLoan vis ℓ α target) τ := by
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.shrLoan vis ℓ α source) σ →
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
@@ -84,16 +84,16 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | shrLoan hv hτ hinner =>
       subst hv
       injection hsrc

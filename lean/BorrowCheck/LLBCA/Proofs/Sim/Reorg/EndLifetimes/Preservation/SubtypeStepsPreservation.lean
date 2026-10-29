@@ -156,8 +156,8 @@ theorem SubtypeSteps.sharedSubtypeB_of_le {Δ : TyVarCtx} {U : List (Option Life
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
     (hsat : Value.SatBelowModeB Γ' U m source)
     {τ : BC.Value}
-    (hview : SharedSubtypeVTB U D Δ Γ' m source τ) :
-    SharedSubtypeVTB U D Δ Γ' m target τ := by
+    (hview : SharedSubtypeVTB D Δ U Γ' m source τ) :
+    SharedSubtypeVTB D Δ U Γ' m target τ := by
   replace hwf := hwf.imp fun _ hw => hw.to_allowDead
   induction hsteps with
   | refl =>
@@ -172,6 +172,19 @@ theorem SubtypeSteps.sharedSubtypeB_of_le {Δ : TyVarCtx} {U : List (Option Life
       have hview₁ := ih₀₁ hsat hview hwf
       have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwfΓ hwf
       exact ih₁₂ (h₀₁.satBelowModeB hsat) hview₁ hwf₁
+
+/-- `SubtypeSteps.sharedSubtypeB_of_le` in the context of the steps. -/
+theorem SubtypeSteps.sharedSubtypeB_true {Δ : TyVarCtx} {U : List (Option Lifetime)}
+    {Γ : LftCtx} {allowDead : Bool} {source target : Value} {m : BC.ExtSubtypeMode}
+    (hsteps : SubtypeSteps D Δ Γ source target)
+    (hD : D.WellFormed) (hm : m.IsShared)
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ Α allowDead)
+    (hsat : Value.SatBelowModeB Γ U m source)
+    {τ : BC.Value}
+    (hview : SharedSubtypeVTB D Δ U Γ m source τ) :
+    SharedSubtypeVTB D Δ U Γ m target τ :=
+  hsteps.sharedSubtypeB_of_le hD hm (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
+    (BC.Ctx.Le.refl _) hwf hsat hview
 
 /-- The bounded shared views up to saturation are kept along a chain of subtyping steps
     (`SharedSubtypeVT.UpToSat.subtypeSteps` for `SharedSubtypeVTB U`), in a mode below visible

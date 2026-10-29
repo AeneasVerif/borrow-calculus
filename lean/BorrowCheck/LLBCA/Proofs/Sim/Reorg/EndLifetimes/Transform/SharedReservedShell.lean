@@ -106,16 +106,18 @@ theorem ReservedShell.sharedView_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {Α : BC.LftSet}
     (s : ReservedShell) (hD : D.WellFormed)
     (hshape : (s.wrap target).toBC.shape = (s.wrap source).toBC.shape) (X : Value)
-    (hin : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ}, m.IsShared → BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m X →
-      SharedSubtypeVT D Δ Γ' m source τ → SharedSubtypeVT D Δ Γ' m target τ)
+    (hin : ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ}, m.IsShared →
+      BC.Ctx.Le Γ Γ' →
+      Value.SatBelowModeB Γ' U m X →
+      SharedSubtypeVTB D Δ U Γ' m source τ → SharedSubtypeVTB D Δ U Γ' m target τ)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ}, m.IsShared → BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (s.wrap X) →
-      SharedSubtypeVT D Δ Γ' m (s.wrap source) τ →
-      SharedSubtypeVT D Δ Γ' m (s.wrap target) τ := by
-  intro Γ' m τ hm hΓ hsat hv
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ}, m.IsShared →
+      BC.Ctx.Le Γ Γ' →
+      Value.SatBelowModeB Γ' U m (s.wrap X) →
+      SharedSubtypeVTB D Δ U Γ' m (s.wrap source) τ →
+      SharedSubtypeVTB D Δ U Γ' m (s.wrap target) τ := by
+  intro U Γ' m τ hm hΓ hsat hv
   have hc : ∀ {σ}, CompatType D (s.wrap source) σ → CompatType D (s.wrap target) σ := by
     intro σ hc
     exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedL_target hD hs)
@@ -129,20 +131,16 @@ theorem ReservedShell.sharedView_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | loan =>
           cases hsrc
           exact .resLoan rfl ha hb hp
-            (hin hm.strict_isShared hΓ Value.SatBelowMode.modeStrict hi) hmem hsub
+            (hin hm.strict_isShared hΓ Value.SatBelowModeB.modeStrict hi) hmem hsub
       | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
-  | resLoanExists he hmρ hμ ha hb hp hi hmem hsub =>
+  | resLoanExists he hmρ hμ hμU ha hb hp hi hmem hsub =>
       subst he
       cases s with
       | loan =>
           cases hsrc
-          refine .resLoanExists rfl hmρ hμ ha hb hp ?_ hmem hsub
-          -- TODO(exadt-w1): SharedSubtype-ReservedLoan-Exists checks the content at
-          -- `cross(Γ', shared-exists(μ), α')` with `ρ ≤ μ`: the content hypothesis `hin` needs the hidden constraints
-          -- of the content below `cross(μ, α')` (`SatBelowMode Γ' ∅ (cross(μ, α')) X`), while
-          -- `hsat.crossResLoan` only provides them below `cross(ρ, α')`. The bounded judgement
-          -- `SharedSubtypeVTB` with `SatBelowModes` at the bound covers it.
-          sorry
+          exact .resLoanExists rfl hmρ hμ hμU ha hb hp
+            (hin ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓ
+              (hsat.crossResLoan hmρ hμU ha) hi) hmem hsub
       | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
   | cyclicResLoan he hb hmem hsub =>
       subst he
@@ -196,16 +194,16 @@ theorem ReservedShell.sharedView_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   | mutLoanRight hτ hi ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hi ih =>
       exact .shrLoanRight hτ (ih hm hΓ hsat hsrc)
   | mutLoanRightExists hτ hmρ hi hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓ hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hi hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓ hsat hsrc) hsub
-  | lower hmρ hle hi ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ)) (s.wrap X)` (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hi ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓ
+        (hsat.lower hmρ hU) hsrc)
   | resLoanDeadRight hτ hd hp hf hi ih =>
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf (ih hm hΓ hsat hsrc)

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.BC.Proofs.SubtypingRename
@@ -316,17 +317,18 @@ theorem SharedSubtypeVT.toSharedCore
     be bindable; when the step binds `γ^?`, it is renamed (along the swap of `γ^?` with a fresh
     lifetime `γ'`) to bind `γ'` instead, and the renamed endpoints are related to the original
     ones as images at equivalent (dead) lifetimes. -/
-theorem Pin.mutBorrowExists_lift_step {D : BC.DeclCtx} (hD : D.WellFormed)
+theorem PinB.mutBorrowExists_lift_step {U : List (Option Lifetime)} {D : BC.DeclCtx}
+    (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {ρ γ : Option Lifetime} {τ_p a b : BC.Value}
     {X : Finset Lifetime} (hγdead : BC.LftDead Γ₀ γ) (hwa : a.WellFormed D Δ.toBC)
     (h : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ ∅
       (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a b) :
-    Pin D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) := by
+    PinB U D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) := by
   have hlift : ∀ (Y : Finset Lifetime) (a' b' : BC.Value),
       BC.ExtLftCtx.NotForbidden ⟨Γ₀, Y, ∅⟩ γ →
       BC.ExtSubtype D Δ.toBC ⟨Γ₀, Y, ∅⟩ ∅
         (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a' b' →
-      Pin D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a') (.mutBorrow γ τ_p b') := by
+      PinB U D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a') (.mutBorrow γ τ_p b') := by
     intro Y a' b' hnf hab
     refine Relation.ReflTransGen.single ⟨Y, _, Or.inl rfl, ?_⟩
     rw [Chain.ext_ctx]
@@ -485,22 +487,32 @@ theorem Pin.mutBorrowExists_lift_step {D : BC.DeclCtx} (hD : D.WellFormed)
       exact ((hlift ∅ _ _ (hnf0 _) hleft).trans (hlift _ _ _ hnfσ hmid)).trans
         (hlift ∅ _ _ (hnf0 _) hright)
 
+
+/-- `PinB.mutBorrowExists_lift_step` as an unbounded pinned relation. -/
+theorem Pin.mutBorrowExists_lift_step {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {ρ γ : Option Lifetime} {τ_p a b : BC.Value}
+    {X : Finset Lifetime} (hγdead : BC.LftDead Γ₀ γ) (hwa : a.WellFormed D Δ.toBC)
+    (h : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ ∅
+      (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a b) :
+    Pin D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) :=
+  (PinB.mutBorrowExists_lift_step (U := []) hD hγdead hwa h).toPin
+
 /-- A pinned chain on the current views of a mutable borrow climbing from the dead
     lifetime `∅` to a dead crossing lifetime `γ^?` (ExtSubtype-MutableBorrow-Exists at each
     step, the first one also changing the promise to a compatible one). A step binding `γ^?`
     is first renamed to bind a fresh lifetime (`Pin.mutBorrowExists_lift_step`). -/
-theorem Chain.mutBorrowExists_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ρ γ : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hD : D.WellFormed) (hw : τ_c_0.WellFormed D Δ.toBC)
     (hcompat : BC.Compat D τ_p_0 τ_p) (hγdead : BC.LftDead Γ γ)
     (h : Pin D Δ (.ext Γ) ∅
       (BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) γ) τ_c_0 τ_c) :
-    Pin D Δ (.ext Γ) ∅ (.sharedExists ρ)
+    PinB U D Δ (.ext Γ) ∅ (.sharedExists ρ)
       (.mutBorrow none τ_p_0 τ_c_0) (.mutBorrow γ τ_p τ_c) := by
-  refine Pin.cons (BC.ExtSubtype.mutBorrowExists (α := none) (β := γ) (τ_p := τ_p_0)
+  refine (PinB.of_ext (BC.ExtSubtype.mutBorrowExists (α := none) (β := γ) (τ_p := τ_p_0)
       (τ_c := τ_c_0) rfl rfl rfl (.deadLe hγdead)
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩ hcompat
-      (BC.ExtSubtype.refl_ext _)) ?_
+      (BC.ExtSubtype.refl_ext _))).trans ?_
   induction h with
   | refl => exact Relation.ReflTransGen.refl
   | tail hab hbc ih =>
@@ -508,7 +520,7 @@ theorem Chain.mutBorrowExists_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       rw [Chain.ext_ctx] at hbc
       rcases hm₁ with rfl | ⟨r, μ, hr, rfl, hrμ⟩
       case inl =>
-        exact ih.trans (Pin.mutBorrowExists_lift_step hD hγdead
+        exact ih.trans (PinB.mutBorrowExists_lift_step hD hγdead
           (Pin.wf_fwd hab hD hw) hbc)
       case inr =>
         -- TODO(exadt-w1): a pinned step in a longer mode `shared-exists(μ)` (`r ≤ μ`, where
@@ -520,6 +532,18 @@ theorem Chain.mutBorrowExists_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         -- `Pin.mutBorrowExists_lift_step`). Needs a mode-shortening lemma for extended
         -- subtyping under a dead borrow, or pins of shared cores whose steps stay in mode.
         sorry
+
+
+/-- `Chain.mutBorrowExists_liftB` as an unbounded pinned relation. -/
+theorem Chain.mutBorrowExists_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ρ γ : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (hD : D.WellFormed) (hw : τ_c_0.WellFormed D Δ.toBC)
+    (hcompat : BC.Compat D τ_p_0 τ_p) (hγdead : BC.LftDead Γ γ)
+    (h : Pin D Δ (.ext Γ) ∅
+      (BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) γ) τ_c_0 τ_c) :
+    Pin D Δ (.ext Γ) ∅ (.sharedExists ρ)
+      (.mutBorrow none τ_p_0 τ_c_0) (.mutBorrow γ τ_p τ_c) :=
+  (Chain.mutBorrowExists_liftB (U := []) hD hw hcompat hγdead h).toPin
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip
@@ -573,6 +597,57 @@ theorem SharedSubtypeVT.ghost_inv
   | lower hm hle hs ih =>
       intro v₀ ηs he
       exact .lower hm hle (ih he)
+  | ifThenElseTrue hv | ifThenElseFalse hv
+  | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
+  | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv
+  | deadShrBorrow hv | mutLoan hv | mutLoanExists hv | virtualMutLoan hv
+  | virtualMutLoanExists hv | cyclicMutLoan hv | fakeMutLoan hv | fakeMutLoanExists hv
+  | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resBorrow hv
+  | resBorrowExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
+  | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | resLoanExists hv
+  | cyclicResLoan hv | cyclicResLoanExists hv | activatedResLoan hv
+  | activatedResLoanSkip hv | box hv | tuple hv | fnPtr hv | botBot hv | botEnter hv
+  | shrLoanLeft hv | adt hv | adtView hv | cons hv | symbolicElim hv | symbolicSubtype hv =>
+      intro v₀ ηs he
+      rw [hv] at he
+      cases he
+
+/-- `SharedSubtypeVT.ghost_inv` for a bounded view. -/
+theorem SharedSubtypeVTB.ghost_inv
+    {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    {τ : BC.Value} (h : SharedSubtypeVTB D Δ U Γ m v τ) :
+    ∀ {v₀ : Value} {ηs : List Lifetime}, v = .ghost v₀ ηs → SharedSubtypeVTB D Δ U Γ m v₀ τ := by
+  induction h with
+  | ghost hv hs ih =>
+      intro v₀ ηs he
+      rw [hv] at he
+      cases he
+      exact hs
+  | resBorrowRight ht hs ih =>
+      intro v₀ ηs he
+      exact .resBorrowRight ht (ih he)
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      intro v₀ ηs he
+      exact .resLoanDeadRight ht hd hpc hcf (ih he)
+  | bot ht hc =>
+      intro v₀ ηs he
+      subst he
+      exact .bot ht (by simpa only [CompatType, Value.toBC] using hc)
+  | mutLoanRight ht hs ih =>
+      intro v₀ ηs he
+      exact .mutLoanRight ht (ih he)
+  | shrLoanRight ht hs ih =>
+      intro v₀ ηs he
+      exact .shrLoanRight ht (ih he)
+  | mutLoanRightExists ht hm hs hb ih =>
+      intro v₀ ηs he
+      exact .mutLoanRightExists ht hm (ih he) hb
+  | resBorrowRightExists ht hm hs hb ih =>
+      intro v₀ ηs he
+      exact .resBorrowRightExists ht hm (ih he) hb
+  | lower hm hle hU hs ih =>
+      intro v₀ ηs he
+      exact .lower hm hle hU (ih he)
   | ifThenElseTrue hv | ifThenElseFalse hv
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv

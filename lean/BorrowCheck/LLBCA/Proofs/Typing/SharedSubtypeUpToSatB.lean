@@ -141,7 +141,7 @@ theorem Value.BoundAt.loan {Ω : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
 /-- A bounded view holds up to saturation (`SharedSubtypeVTB.mono`). -/
 theorem SharedSubtypeVTB.UpToSat.of_view {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
-    (hsh : m.IsShared) (h : SharedSubtypeVTB U D Δ Γ m v τ) :
+    (hsh : m.IsShared) (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     SharedSubtypeVTB.UpToSat U D Δ Γ m v τ :=
   fun hw _ hle hnew hsat hsatU =>
     h.mono hD hsh hle hnew hw hsat.toSatBelowMode hsatU.toSatBelowModes
@@ -175,7 +175,7 @@ theorem atLoan {π_l : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime} 
     (hw : BC.Value.WellFormed D Δ.toBC τ) (hsatL : Env.LoansHiddenSat Γ Ω)
     (hl : EnvRead Ω π_l (.shrLoan vis ℓ β v)) (hα : LftLe Γ (some α₀) β)
     (hb : Value.BoundAt Ω U v) :
-    SharedSubtypeVTB U D Δ Γ (.sharedExists (some α₀)) v τ :=
+    SharedSubtypeVTB D Δ U Γ (.sharedExists (some α₀)) v τ :=
   h.here hw (hsatL.satBelow hl hα) (hsatL.satBelowBound_of_admissible hb.admissible)
 
 /-- Changing the bounds to bounds such that, in every weakening of the context, every lifetime

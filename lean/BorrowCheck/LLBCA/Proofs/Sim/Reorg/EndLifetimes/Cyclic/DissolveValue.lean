@@ -994,11 +994,11 @@ structure Value.DissolveResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   subtypeBack : BC.Subtype D Δ.toBC Γ Α
     (Value.dissolveAt ℓ₀ v_f source).toBC source.toBC
   shape : (Value.dissolveAt ℓ₀ v_f source).toBC.shape = source.toBC.shape
-  sharedView : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+  sharedView : ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
     BC.Ctx.Le Γ Γ' →
-    Value.SatBelowMode Γ' ∅ m (Value.dissolveAt ℓ₀ v_f source) →
-    SharedSubtypeVT D Δ Γ' m source τ →
-    SharedSubtypeVT D Δ Γ' m (Value.dissolveAt ℓ₀ v_f source) τ
+    Value.SatBelowModeB Γ' U m (Value.dissolveAt ℓ₀ v_f source) →
+    SharedSubtypeVTB D Δ U Γ' m source τ →
+    SharedSubtypeVTB D Δ U Γ' m (Value.dissolveAt ℓ₀ v_f source) τ
 
 private theorem Values.wellFormed_of_get {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
     {vs : List Value}
@@ -3054,15 +3054,16 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value},
-      SharedSubtypeVT D Δ Γ' m v τ →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+      {τ : BC.Value},
+      SharedSubtypeVTB D Δ U Γ' m v τ →
       m.IsShared →
       BC.Ctx.Le Γ Γ' →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true ∧
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v) →
-      Value.SatBelowMode Γ' ∅ m (Value.dissolveAt ℓ₀ v_f v) →
-      SharedSubtypeVT D Δ Γ' m (Value.dissolveAt ℓ₀ v_f v) τ := by
-  intro Γ' m v τ hview
+      Value.SatBelowModeB Γ' U m (Value.dissolveAt ℓ₀ v_f v) →
+      SharedSubtypeVTB D Δ U Γ' m (Value.dissolveAt ℓ₀ v_f v) τ := by
+  intro U Γ' m v τ hview
   induction hview with
   | resLoanDeadRight ht hd hp hf hi ih =>
       intro hm hΓ hsource hsat
@@ -3075,18 +3076,16 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       subst hv
       exact .resLoan rfl ha hb hp
         (ih hm.strict_isShared hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩
-          Value.SatBelowMode.modeStrict)
+          Value.SatBelowModeB.modeStrict)
         hmem hs
-  | resLoanExists hv hmρ hμ ha hb hp hc hmem hs ih =>
+  | resLoanExists hv hmρ hμ hμU ha hb hp hc hmem hs ih =>
       rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
-      refine .resLoanExists rfl hmρ hμ ha hb hp ?_ hmem hs
-      -- TODO(exadt-w1): SharedSubtype-ReservedLoan-Exists checks the content at
-      -- `cross(Γ', shared-exists(μ), α')` with `ρ ≤ μ`: the IH needs the hidden constraints
-      -- of the content below `cross(μ, α')` (`SatBelowMode Γ' ∅ (cross(μ, α')) (dissolveAt ℓ₀ v_f v_c)`), while
-      -- `hsat.crossResLoan` only provides them below `cross(ρ, α')`. The bounded judgement
-      -- `SharedSubtypeVTB` with `SatBelowModes` at the bound covers it.
-      sorry
+      exact .resLoanExists rfl hmρ hμ hμU ha hb hp
+        (ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓ
+          ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩
+          (hsat.crossResLoan hmρ hμU ha))
+        hmem hs
   | resBorrow hv ha hb hmem hf hs =>
       intro _ _ _ _
       subst hv
@@ -3169,7 +3168,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       subst hv
       exact .mutBorrow rfl hτ hle hp
         (ih hm.strict_isShared hΓΓ' ⟨_, hwf.2.2.2.1,
-            fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩ Value.SatBelowMode.modeStrict)
+            fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩ Value.SatBelowModeB.modeStrict)
   | mutBorrowExists hv hτ hmρ hγ hβ hcompat hinner hsub ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
@@ -3237,7 +3236,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       split
       · rename_i hℓ
         rw [if_pos hℓ] at hsat
-        have hsatF := Value.SatBelowMode.of_iteFake hsat
+        have hsatF := Value.SatBelowModeB.of_iteFake hsat
         obtain ⟨hτ_f, hτs, _⟩ :=
           hunique (Q := []) (.base rfl (by rw [hℓ]))
         rw [hτ_f, hτs] at hmem
@@ -3246,10 +3245,10 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         obtain ⟨Α_r, hretained⟩ := hdata.retainedWf
         have hret : ∀ β ∈ Α_l, BC.LftDead Γ β ∨ β ∈ Α_r ∪ Α_l :=
           fun _ hβ => Or.inr (Finset.mem_union_right _ hβ)
-        have hsatChain := Value.SatBelowMode.chain_rev hlen hlast hsubs hsatF
+        have hsatChain := Value.SatBelowModeB.chain_rev hlen hlast hsubs hsatF
         have hrev := hdata.sequence.subtypeSteps.shcRev
         have hsharedInner :=
-          SharedSubtypeVT.chain_from_stored_view_retarget_hid hD
+          SharedSubtypeVTB.chain_from_stored_view_retarget_hid hD
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
               hviewi.subtype_of_le_retarget hD hm hΓΓ' (BC.Ctx.Le.refl Γ)
@@ -3257,16 +3256,12 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
                 (hsubs i hi))
             (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
-            (fun hwfw htoView hsub => by
-              have hexact := hwfw.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
-                Value.SatBelowMode.sharedStrict
-              rw [htoView] at hexact
-              exact SharedSubtypeVT.trans hm hD hwfw
-                ((hrev.satBelowMode hΓΓ' hsatF).sub (fun _ => hsub _))
-                (.mutLoanRight rfl
-                  (hexact.mono_of_wf hD hwfw (by
-                    rw [LftCtx.kill_toLftCtx]
-                    exact BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _))))
+            (fun hwfw htoView hsub =>
+              SharedSubtypeVTB.anchor_mutLoanRight hD hm hwfw
+                ((hrev.satBelowMode hΓΓ' hsatF.1).sub (fun _ => hsub _)) htoView
+                (by
+                  rw [LftCtx.kill_toLftCtx]
+                  exact BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _))
                 -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through
                 -- the pinned relation `pn` (reference 30384077). Missing:
                 -- `SharedSubtypeVT.trans` along a `Pin` (its steps bind lifetimes and may use
@@ -3283,13 +3278,13 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       subst hv
       exact .fakeMutLoan rfl hτ hle
         (ih hm.strict_isShared hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩ Value.SatBelowMode.modeStrict)
+            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩ Value.SatBelowModeB.modeStrict)
   | fakeMutLoanExists hv hτ hmρ hle hinner ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
       exact .fakeMutLoanExists rfl hτ hmρ hle
         (ih BC.ExtSubtypeMode.isShared_sharedStrict hΓΓ' ⟨_, hwf,
-            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩ Value.SatBelowMode.sharedStrict)
+            fun hread => hunique (.fakeMutLoan rfl rfl hread)⟩ Value.SatBelowModeB.sharedStrict)
   | virtualMutLoanSkip hv hinner ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       subst hv
@@ -3406,7 +3401,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .mutLoanRight hτ
         (ih BC.ExtSubtypeMode.isShared_sharedStrict
           (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-          ⟨_, hwf, hunique⟩ Value.SatBelowMode.sharedStrict)
+          ⟨_, hwf, hunique⟩ Value.SatBelowModeB.sharedStrict)
   | shrLoanRight hτ hinner ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       exact .shrLoanRight hτ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat)
@@ -3416,10 +3411,10 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
-  | lower hmρ hle hinner ih =>
+  | lower hmρ hle hU hinner ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the dissolved value (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        ⟨_, hwf, hunique⟩ (hsat.lower hmρ hU))
   | symbolicElim hv ht hs ih =>
       intro _ _ _ _
       subst hv

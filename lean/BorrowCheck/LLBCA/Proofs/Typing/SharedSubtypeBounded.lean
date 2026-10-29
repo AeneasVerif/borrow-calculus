@@ -108,7 +108,7 @@ theorem PinB.strict_to_shared {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
 /-- A bounded view is a view. -/
 theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB U D Δ Γ m v τ) : SharedSubtypeVT D Δ Γ m v τ := by
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) : SharedSubtypeVT D Δ Γ m v τ := by
   induction h with
   | lit h0 h1 h2 =>
       exact .lit h0 h1 h2
@@ -223,7 +223,7 @@ theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
     `shared-strict`). -/
 theorem SharedSubtypeVT.toVTB_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ m v τ) :
-    m = .sharedStrict → ∀ U, SharedSubtypeVTB U D Δ Γ m v τ := by
+    m = .sharedStrict → ∀ U, SharedSubtypeVTB D Δ U Γ m v τ := by
   induction h with
   | lit h0 h1 h2 =>
       intro hm U
@@ -393,8 +393,8 @@ theorem SharedSubtypeVT.toVTB_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 /-- Fewer bounds: a view bounded by `U₁` is bounded by every `U₂ ⊆ U₁`. -/
 theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB U₁ D Δ Γ m v τ) :
-    ∀ U₂ : List (Option Lifetime), U₂ ⊆ U₁ → SharedSubtypeVTB U₂ D Δ Γ m v τ := by
+    (h : SharedSubtypeVTB D Δ U₁ Γ m v τ) :
+    ∀ U₂ : List (Option Lifetime), U₂ ⊆ U₁ → SharedSubtypeVTB D Δ U₂ Γ m v τ := by
   induction h with
   | lit h0 h1 h2 =>
       intro U₂ hU
@@ -607,8 +607,8 @@ theorem PinB.mapBounds {U₁ U₂ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ
     one). -/
 theorem SharedSubtypeVTB.mapBounds {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB U₁ D Δ Γ m v τ) :
-    ∀ U₂ : List (Option Lifetime), BoundsLe Γ U₁ U₂ → SharedSubtypeVTB U₂ D Δ Γ m v τ := by
+    (h : SharedSubtypeVTB D Δ U₁ Γ m v τ) :
+    ∀ U₂ : List (Option Lifetime), BoundsLe Γ U₁ U₂ → SharedSubtypeVTB D Δ U₂ Γ m v τ := by
   induction h with
   | lit h0 h1 h2 =>
       intro U₂ hU

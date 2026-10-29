@@ -95,9 +95,11 @@ theorem Value.SatBelowBound.toSatBelowModes_vis {Γ' : LftCtx} {H : Finset Lifet
   exact h.toSatBelowModes (some lam) hlamU (fun r' hr' => by cases hr'; exact hvis lam hlamU)
     lam rfl lam (hvis lam hlamU) (LftLe.refl rfl) c hc
 
-/-- Reverse transport of the saturation at the bounds. -/
-theorem Value.ShcRev.satBelowBound {Γ : LftCtx} {s t : Value} (h : Value.ShcRev Γ s t)
-    {Γ' : LftCtx} {H : Finset Lifetime} {U : List (Option Lifetime)} (hle : BC.Ctx.Le Γ Γ')
+/-- Reverse transport of the saturation at the bounds, from that of the hidden constraints
+    justified below every mode. -/
+theorem Value.SatBelowBound.rev_of_satBelow {Γ' : LftCtx} {H : Finset Lifetime}
+    {U : List (Option Lifetime)} {s t : Value}
+    (hrev : ∀ {m : BC.ExtSubtypeMode}, Value.SatBelow Γ' H m t → Value.SatBelow Γ' H m s)
     (hs : Value.SatBelowBound Γ' H U t) : Value.SatBelowBound Γ' H U s := by
   intro ρ hρ hρU
   have ht : Value.SatBelow Γ' H (.sharedExists (some ρ)) t := by
@@ -108,7 +110,43 @@ theorem Value.ShcRev.satBelowBound {Γ : LftCtx} {s t : Value} (h : Value.ShcRev
       exact h₂.symm
     subst hα
     exact hs ρ' hρ' (fun u hu => hle'.trans (hρU u hu))
-  exact h.satBelow hle ht ρ ρ rfl hρ (LftLe.refl rfl)
+  exact hrev ht ρ ρ rfl hρ (LftLe.refl rfl)
+
+/-- Reverse transport of the saturation at the bounds. -/
+theorem Value.ShcRev.satBelowBound {Γ : LftCtx} {s t : Value} (h : Value.ShcRev Γ s t)
+    {Γ' : LftCtx} {H : Finset Lifetime} {U : List (Option Lifetime)} (hle : BC.Ctx.Le Γ Γ')
+    (hs : Value.SatBelowBound Γ' H U t) : Value.SatBelowBound Γ' H U s :=
+  Value.SatBelowBound.rev_of_satBelow (fun ht => h.satBelow hle ht) hs
+
+/-- A value recording nothing satisfies the hypothesis of the bounded view transports. -/
+theorem Value.SatBelowModeB.of_empty {Γ' : LftCtx} {U : List (Option Lifetime)}
+    {m : BC.ExtSubtypeMode} {v : Value}
+    (h : ∀ «λ» : Lifetime, Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v = ∅) :
+    Value.SatBelowModeB Γ' U m v :=
+  ⟨Value.SatBelowMode.of_empty h, fun _ _ _ _ _ => Value.SatBelowMode.of_empty h⟩
+
+/-- The value given back, possibly below a fake mutable loan. -/
+theorem Value.SatBelowModeB.of_iteFake {Γ' : LftCtx} {U : List (Option Lifetime)}
+    {m : BC.ExtSubtypeMode} {vis : Bool} {α : Option Lifetime} {v : Value}
+    (h : Value.SatBelowModeB Γ' U m (if vis = true then .fakeMutLoan α v else v)) :
+    Value.SatBelowModeB Γ' U m v := by
+  cases vis with
+  | true => exact h.child (fun _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+  | false => exact h
+
+/-- Prepending a step binding nothing to a bounded pinned relation (`Pin.cons`). -/
+theorem PinB.cons {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
+    (h' : BC.ExtSubtype D Δ.toBC Γ Α m a b) (h : PinB U D Δ Γ Α m b c) :
+    PinB U D Δ Γ Α m a c :=
+  (PinB.of_ext h').trans h
+
+/-- Reverse transport of the hypothesis of the bounded view transports. -/
+theorem Value.ShcRev.satBelowModeB {Γ : LftCtx} {s t : Value} (h : Value.ShcRev Γ s t)
+    {Γ' : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} (hle : BC.Ctx.Le Γ Γ')
+    (hs : Value.SatBelowModeB Γ' U m t) : Value.SatBelowModeB Γ' U m s :=
+  ⟨h.satBelowMode hle hs.1,
+    fun ρ hm ρ' hρ' hH => h.satBelowMode hle (hs.2 ρ hm ρ' hρ' hH)⟩
 
 /-- **Transport of the bounded views up to saturation** (`SharedSubtypeVT.UpToSat.transport`).
     A bounded view transport in every weakening of the context, given the recorded hidden
@@ -124,7 +162,7 @@ theorem SharedSubtypeVTB.UpToSat.transport {U : List (Option Lifetime)} {D : BC.
       Value.SatBelowBound Γ' H U v' → Value.SatBelowBound Γ' H U v)
     (hview : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' → Value.SatBelowModeB Γ' U m v →
-      SharedSubtypeVTB U D Δ Γ' m v τ → SharedSubtypeVTB U D Δ Γ' m v' τ)
+      SharedSubtypeVTB D Δ U Γ' m v τ → SharedSubtypeVTB D Δ U Γ' m v' τ)
     (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ) :
     SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v' τ := by
   intro hw Γ' hle hnew hs hsU
