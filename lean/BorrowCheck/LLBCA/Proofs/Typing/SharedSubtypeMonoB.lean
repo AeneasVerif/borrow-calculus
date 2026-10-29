@@ -174,8 +174,14 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
   | virtualMutLoanExists hv hm hα hmem hshared =>
       exact .virtualMutLoanExists hv hm (hΓΓ'.lftLe hα) hmem
         (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
-  | cyclicMutLoan hv hmem hshared =>
-      exact .cyclicMutLoan hv hmem (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+  | @cyclicMutLoan U₀ D₀ Δ₀ Γ₀ m₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
+      rcases hsh with rfl | ⟨ρ, rfl⟩
+      · exact .cyclicMutLoan hv hmem (Pin.mono_sharedStrict hD hΓΓ' hw hshared)
+      · -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan uses the pinned relation; as in
+        -- `SharedSubtypeVT.mono`, a pin in `shared-exists(ρ)` under the one-way weakening
+        -- needs `ModeOk` for each step, which pins do not record. Missing:
+        -- `pin(ext(Γ'), ∅, shared-exists(ρ), &mut_loan β τ_view, τ)`.
+        exact .cyclicMutLoan (β := β) hv hmem sorry
   | fakeMutLoan hv hτ hα hi _ =>
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
       exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (hi.mono_sharedStrict hD hΓΓ' hw.1 hsh.strict_eq)

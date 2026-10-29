@@ -719,7 +719,14 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           ((HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
             Value.SatBelowMode.sharedStrict hwfC hcmlWf.2.2.1 hmem
             (hwf.toWellFormed.cmbContent_hasType hread hborrow)).toVTB_strict rfl [])
-      rcases hshared.mutLoan_source_inv hmd with
+      -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan relates the view through the pinned
+      -- relation `pn` (reference 30384077). Missing, as in `SharedAccess.lean`: the head
+      -- inversion of a `Pin` at a mutable-loan source, with `Pin` remainders, and
+      -- `SharedSubtypeVTB.trans` along a `Pin`. The case below still uses a single step.
+      have hsharedE := (sorry : ∀ {D' : BC.DeclCtx} {Δ' : TyVarCtx} {a b : BC.Value},
+        Pin D' Δ' (.ext Γc) ∅ mc a b → BC.ExtSubtype D' Δ'.toBC (.ext Γc) ∅ mc a b) hshared
+      clear hshared
+      rcases hsharedE.mutLoan_source_inv hmd with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |
         ⟨hdeadβ, hsub⟩ | ⟨α_b, p_b, c_b, β_b, f_b, hσ, hdeadb⟩ |
@@ -750,7 +757,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
                   halC halσ.unfoldStep.2 hreadC Env.ZeroReach.empty
               exact ⟨v_a, π', .cyclicMutLoan rfl hborrow hpe, hrelA, halA⟩
             · exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap _
-                ⟨_, _, hmd, .cyclicMutLoan rfl hmem (hsub _ rfl hdead), hprov, hvis, hprovU⟩
+                ⟨_, _, hmd, .cyclicMutLoan rfl hmem (.of_ext (hsub _ rfl hdead)), hprov, hvis, hprovU⟩
                 P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
@@ -771,7 +778,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hρ
             subst hσ'
             exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap _
-              ⟨_, _, hmd, .cyclicMutLoan rfl hmem (hsub _ rfl), hprov, hvis, hprovU⟩
+              ⟨_, _, hmd, .cyclicMutLoan rfl hmem (.of_ext (hsub _ rfl)), hprov, hvis, hprovU⟩
               P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
