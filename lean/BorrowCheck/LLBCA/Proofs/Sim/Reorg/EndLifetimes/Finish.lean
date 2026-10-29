@@ -2577,25 +2577,46 @@ private theorem endLifetimes_shrBorrow_valid {Ξ : BC.LftCtx} {α : Option Lifet
   | none => exact .shrBorrowDead rfl rfl .empty h
   | some a => exact .shrBorrowLive rfl rfl hα h
 
+/-- An ending `τ'` of a well-formed type `τ` is related to `τ` both ways by extended subtyping
+    in `ext(Ξ)`: `τ'` is layout-equivalent to the canonical ending `τ.mapOptLifetimes end_Ξ`
+    (`BC.ExtSubtype.of_layout`), whose lifetimes are equivalent in `Ξ` to those of `τ`
+    (`BC.ExtSubtype.of_mapOpt_equiv`, `end_Ξ(α^?) ≡ α^?`). -/
+private theorem extSubtype_endLifetimes_self {Δ : BC.TyVarCtx} (hD : D.WellFormed)
+    {Ξ : BC.LftCtx} (m : BC.ExtSubtypeMode) {τ τ' : BC.Value} (hw : τ.WellFormed D Δ)
+    (h : τ.EndLifetimes D Ξ τ') :
+    BC.ExtSubtype D Δ (.ext Ξ) ∅ m τ' τ ∧ BC.ExtSubtype D Δ (.ext Ξ) ∅ m τ τ' := by
+  have hcl : τ.Closed := hw.closed
+  have hw' : τ'.WellFormed D Δ := h.wf_fwd hD hw
+  have hwc : (τ.mapOptLifetimes Ξ.endLft).WellFormed D Δ :=
+    BC.Value.wellFormed_mapOptLifetimes hD _ hw
+  have hlay := BC.ExtSubtype.of_layout (Γ := .ext Ξ) hD
+    (h.layoutEquivalent_mapOpt hD (Δ := Δ) hw.toL hcl) hw'.closed hwc.closed hw'.toL hwc.toL
+    ∅ m rfl (BC.ExtLftCtx.noForbidden_ext Ξ _) (BC.ExtLftCtx.noForbidden_ext Ξ _)
+  have hequiv : ∀ g₁ g₂ : Option Lifetime → Option Lifetime,
+      (∀ x, BC.LftEq Ξ (g₁ x) (g₂ x)) →
+      BC.ExtSubtype D Δ (.ext Ξ) ∅ m (τ.mapOptLifetimes g₁) (τ.mapOptLifetimes g₂) :=
+    fun g₁ g₂ hg => BC.ExtSubtype.of_mapOpt_equiv hD τ hw (.ext Ξ) ∅ m g₁ g₂ rfl
+      (fun x _ => ⟨hg x, BC.ExtLftCtx.notForbidden_ext Ξ _, BC.ExtLftCtx.notForbidden_ext Ξ _⟩)
+  have hdown := hequiv Ξ.endLft (fun α => α)
+    (fun x => ⟨(BC.LftEq.endLifetime Ξ x).2, (BC.LftEq.endLifetime Ξ x).1⟩)
+  have hup := hequiv (fun α => α) Ξ.endLft (fun x => BC.LftEq.endLifetime Ξ x)
+  rw [BC.Value.mapOptLifetimes_id] at hdown hup
+  exact ⟨BC.ExtSubtype.trans_ext hlay.1 hdown, BC.ExtSubtype.trans_ext hup hlay.2⟩
+
 /-- Ending lifetimes transports a pinned view (a chain with the budget `Lifetime`)
-    of a dead or cyclic mutable borrow. -/
+    of a dead or cyclic mutable borrow, the lifetimes being ended in the context `Γ` of the
+    view itself (`Γ' = Ξ = Γ`, the case `kill(Γ, Α)` of Reorg-EndLifetimes): the ended
+    endpoints are related to the original ones in `ext(Γ)`, around which the original chain
+    is kept. -/
 private theorem extSubtypePinnedEnd {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ Γ' Ξ : BC.LftCtx} (hctx : BC.EndCtx Γ Γ' Ξ) {m : BC.ExtSubtypeMode}
+    {Γ : BC.LftCtx} {m : BC.ExtSubtypeMode}
     {τ₀ τ₁ τ'₀ τ'₁ : BC.Value}
     (h : Pin D Δ (.ext Γ) ∅ m τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ.toBC)
-    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
-    Pin D Δ (.ext Γ') ∅ m τ'₀ τ'₁ := by
-  -- TODO(exadt-w3): ExtSubtype metatheory (pinned views): each step of the chain, in a
-  -- context `⟨Γ, X_i, ∅⟩`, transported by the ending of lifetimes (the intermediate types
-  -- having `EndLifetimes` images). `BC.ExtSubtype.endLifetimesImage` (the private
-  -- `BC.ExtSubtype.endTransport`) only handles plain contexts (nothing bindable). Needs:
-  -- (a) `endTransport` generalized to contexts whose bindable lifetimes are not ended by `Ξ`,
-  -- and (b) since `X_i` may contain lifetimes dead in `Γ` (ended to `∅`), re-binding such a
-  -- bound lifetime to a fresh dead one `δ` in the ended derivation (`∅ ≡ δ`, both dead):
-  -- the re-pointing of `ExtSubtype.of_mapOpt_equiv` / `ExtSubtype.mono_gen_rp` inside a
-  -- non-plain context, in the mode `m` (not only shared modes).
-  sorry
+    (h₀ : τ₀.EndLifetimes D Γ τ'₀) (h₁ : τ₁.EndLifetimes D Γ τ'₁) :
+    Pin D Δ (.ext Γ) ∅ m τ'₀ τ'₁ :=
+  (Pin.of_ext (extSubtype_endLifetimes_self hD m hw h₀).1).trans
+    (h.trans (Pin.of_ext (extSubtype_endLifetimes_self hD m (h.wf_fwd hD hw) h₁).2))
 
 private theorem subtypeSequence.endLifetimesCtx {Δ : TyVarCtx}
     (hD : D.WellFormed)
@@ -3112,7 +3133,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               hp.wf_fwd hD hwf.2.2.1,
               hc.wf_fwd hD hwf.2.2.2.1,
               extSubtypeEndWF hD hctx hwf.2.2.2.2.1 hwf.2.2.1 hp hp₀,
-              extSubtypePinnedEnd hD hctx hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hc₀ hc,
+              extSubtypePinnedEnd hD hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hc₀ hc,
               hc₀.wf_fwd hD hwf.2.2.2.2.2.2⟩
     | cyclicMutLoan hsource htarget hf hlen hs =>
         rename_i vis ℓ Α_c α τ_f τ'_f τs τs'
@@ -3158,7 +3179,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           hp.wf_fwd hD hwf.2.2.2.2.1,
           hc.wf_fwd hD hwf.2.2.2.2.2.1,
           extSubtypeEndWF hD hctx hwf.2.2.2.2.2.2.1 hwf.2.2.2.2.1 hp hp₀,
-          extSubtypePinnedEnd hD hctx hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2 hc₀ hc,
+          extSubtypePinnedEnd hD hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2 hc₀ hc,
           hc₀.wf_fwd hD hwf.2.2.2.2.2.2.2.2⟩
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
         rename_i current current' α₀ α τ_f τ'_f τs τs'
