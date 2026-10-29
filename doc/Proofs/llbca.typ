@@ -268,7 +268,9 @@ is still a reserved borrow/loan while it has actually already been activated.
 We need CRL and CRB because ADTs may introduce cycle (a simple case consists
 in putting a reserved borrow in a mutable borrow whose corresponding loan is
 in the reserved loan). Well-formed CRL values retain a forgettable value:
-$#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$.
+$#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $#kw("true")$, $v_c$)$. Likewise, well-formed VML values
+and RL values with $not #kw("res")$ keep their content forgettable under the set the content is checked under
+($Alpha$, resp. $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, where $Alpha$ is the set of shared loans enclosing the value).
 
 = Environments <sec-llbca-environments>
 
@@ -2219,7 +2221,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
       $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha_0$)$, $Alpha$, $v'$, $tau_f$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $#avvml($alpha_0$, $beta$, $v'$, $tau_f$, $tau'_s$)$)$,
@@ -2331,7 +2333,7 @@ value is composed with BC shared subtyping, which needs closed types).
         quad #psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
       $not #kw("res")' arrow.r.double
         ((Gamma tack.r #ldead($alpha'^?$)) and
-          #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$))$,
+          #jforgetv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $#kw("true")$, $v'_c$))$,
       $not #kw("res")' arrow.r.double
         #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_p$)$,
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'^?$)$,
@@ -2350,7 +2352,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$,
         $Lambda union {ell}$, $v_c$, $v'_c$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $#kw("true")$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
         $#avcrl($#kw("vis")'$, $ell$, $Alpha_c$, $beta_0$, $beta'$, $tau_f$, $tau'_s$, $v'_c$)$)$,
@@ -2448,7 +2450,7 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-VirtualMutableLoan-Right],
       $Gamma tack.r alpha$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$)$,
       $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha$)$, $Alpha$, $v'$, $tau_f$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau_s$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
