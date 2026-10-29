@@ -133,6 +133,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
+    shcRev := h.shcRev.mutBorrow ℓ α₀ α τ_p_0 τ_p α τ_p_0 τ_p
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

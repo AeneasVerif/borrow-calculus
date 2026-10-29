@@ -166,6 +166,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
             simp [List.getElem_set_ne (fun heq => hji heq.symm)]))
     hiddenGrows := Value.HiddenGrows.tuple_set hlookup h.hiddenGrows
     sharedView := h.tuple_sharedView hD hlookup htargetWf
+    shcRev := h.shcRev.tupleSet hlookup
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -737,6 +738,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
       Value.EndTransform.adt_subtypeBack h hlookup (BC.Ctx.Le.refl Γ)
     hiddenGrows := Value.HiddenGrows.adt (Value.HiddenGrows.tuple_set hlookup h.hiddenGrows)
     sharedView := h.adt_sharedView hD hlookup htargetWf
+    shcRev := h.shcRev.adtSet hlookup
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

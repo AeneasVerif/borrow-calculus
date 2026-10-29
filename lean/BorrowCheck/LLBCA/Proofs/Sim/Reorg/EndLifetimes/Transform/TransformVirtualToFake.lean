@@ -196,6 +196,9 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       exact .mutLoan rfl rfl hβ (.refl rfl)
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) (subtypedValSequence.hiddenGrows hseq)
+    shcRev := hsteps.shcRev.transparent
+      (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
+      (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
     sharedView :=
       Value.virtualMutLoan_fakeMutLoan_sharedView
         hD hsourceWf htargetWf hseq hto

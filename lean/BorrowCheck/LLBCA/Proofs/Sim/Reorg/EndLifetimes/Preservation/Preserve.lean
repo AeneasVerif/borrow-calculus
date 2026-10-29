@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
+public import BorrowCheck.LLBCA.Proofs.Typing.ShcRev
 public import BorrowCheck.LLBCA.Proofs.AnnotationsWf
 public import BorrowCheck.LLBCA.Proofs.Typing.EndableGate
 
@@ -4058,7 +4059,7 @@ theorem Value.LoanViewTransport.upToSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     {v v' : Value} {α₀ : Lifetime} {τ : BC.Value} (h : Value.LoanViewTransport D Δ Γ v v')
     (hv : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ) :
     SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v' τ :=
-  hv.transport h.2 h.1
+  hv.transport h.2 (fun hm hle hsat _ hview => h.1 hm hle hsat hview)
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
@@ -4213,6 +4214,10 @@ structure Value.EndTransform
     Value.SatBelowMode Γ' ∅ m source →
     SharedSubtypeVT D Δ Γ' m source τ →
     SharedSubtypeVT D Δ Γ' m target τ
+  /-- Lean-only: the hidden constraints recorded for the source are recorded for the target or
+      entailed, in every weakening of the context (so that the hypothesis of `sharedView` follows
+      from that of the target, which the views up to saturation provide). -/
+  shcRev : Value.ShcRev Γ source target
   placeEval : ∀ {Ω : Env} {π π_out : Path}
     {P : Projs} {capa : Capa} {out : Value},
     PlaceEval Γ Ω π source P capa out π_out →
@@ -4257,15 +4262,8 @@ theorem Value.EndTransform.satBelow_rev {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.L
     {Λ : Finset LoanId} {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target) {Γ' : LftCtx} {H : Finset Lifetime}
     {m : BC.ExtSubtypeMode} (hle : BC.Ctx.Le Γ Γ') (hs : Value.SatBelow Γ' H m target) :
-    Value.SatBelow Γ' H m source := by
-  /- TODO(exadt-w3): reverse transport of the hidden constraints justified below the mode
-     (`Value.SatBelow`) along a `Value.EndTransform`, needed to transport the views up to
-     saturation of the shared loans it reaches. Subtyping keeps the recorded constraints exactly
-     (`Value.SatBelow.subtype_rev`); ReorgEnd-MutableBorrow-Kill drops the constraints justified
-     below the killed borrow, whose shorter lifetimes lie below its dead initial lifetime; a
-     give-back writes below the loan a value whose constraints the target justifies. To be carried
-     as a field of `Value.EndTransform` and proved per transform. -/
-  exact sorry
+    Value.SatBelow Γ' H m source :=
+  h.shcRev.satBelow hle hs
 
 private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -4322,6 +4320,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     sharedView := fun hm hΓΔ hsat hview =>
       hview.subtype_of_le hD hm hΓΔ (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΔ
         hsourceWf hsat hsub
+    shcRev := Value.ShcRev.subtype hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _

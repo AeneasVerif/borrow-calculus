@@ -819,7 +819,15 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut hdv hvf
           (hval.read hroot)
       exact ⟨⟨_, hresult.wellFormed.to_allowDead hwf.declsWf⟩,
-        fun hm hview => hresult.sharedView hm (BC.Ctx.Le.refl Γ) hview⟩
+        fun hm hview => hresult.sharedView hm (BC.Ctx.Le.refl Γ)
+          (by
+            /- TODO(exadt-w3): `Value.SatBelowMode Γ ∅ m (dissolveAt ℓ₀ v_f out)` for a place
+               output: the view transport of the dissolve needs, when the output holds the
+               dissolved cyclic mutable loan, the hidden constraints recorded for the retained
+               value below the mode, and the place-evaluation views are checked at `Γ` itself
+               (not up to saturation), where they hold only after Reorg-AddHiddenConstraint. -/
+            exact sorry)
+          hview⟩
   | derefBox hsource hP hinner ih =>
       subst hsource
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
@@ -1072,7 +1080,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
           hnodup₂)
         hvf (hval.read hrootLoan)
       exact hshared.transport (fun hle hs => hresult.satBelow_rev hle hs)
-        (fun hm hle _ hview => hresult.sharedView hm hle hview)
+        (fun hm hle _ hsat' hview => hresult.sharedView hm hle hsat' hview)
   | inner _ _ hsteps' =>
       exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩
 

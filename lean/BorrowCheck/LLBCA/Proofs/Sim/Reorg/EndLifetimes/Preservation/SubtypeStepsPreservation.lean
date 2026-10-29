@@ -128,7 +128,7 @@ theorem SharedSubtypeVT.UpToSat.subtypeSteps {Δ : TyVarCtx} {Γ : LftCtx} {allo
     (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) source τ) :
     SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) target τ :=
   h.transport (fun _ hs => hsteps.satBelow_rev hs)
-    (fun hm hle hsat hview => hsteps.sharedSubtype_of_le hD hm hle (BC.Ctx.Le.refl _)
+    (fun hm hle hsat _ hview => hsteps.sharedSubtype_of_le hD hm hle (BC.Ctx.Le.refl _)
       (BC.Ctx.Le.refl _) hle hwf hsat hview)
 
 end BorrowCheck.LLBCA

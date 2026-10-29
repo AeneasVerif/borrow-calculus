@@ -15,32 +15,6 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 /-- A value without ADT value below its wrappers records no hidden constraint. -/
-theorem Value.sharedHiddenConstraints_ghost (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value)
-    (ηs : List Lifetime) :
-    Value.sharedHiddenConstraints Γ m (.ghost v ηs) = Value.sharedHiddenConstraints Γ m v := by
-  cases m with
-  | regular => simp only [Value.sharedHiddenConstraints]
-  | fnptr => simp only [Value.sharedHiddenConstraints]
-  | sharedStrict => simp only [Value.sharedHiddenConstraints]
-  | sharedExists ρ =>
-      cases ρ with
-      | none => simp only [Value.sharedHiddenConstraints]
-      | some ρ => simp only [Value.sharedHiddenConstraints]
-
-theorem Value.sharedHiddenConstraints_activatedResLoan (Γ : LftCtx) (m : BC.ExtSubtypeMode)
-    {α : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime} {τ_f : BC.Value}
-    (v : Value) (ηs : List Lifetime) :
-    Value.sharedHiddenConstraints Γ m (.activatedResLoan α τ_p τ_c β τ_f v ηs) =
-      Value.sharedHiddenConstraints Γ m v := by
-  cases m with
-  | regular => simp only [Value.sharedHiddenConstraints]
-  | fnptr => simp only [Value.sharedHiddenConstraints]
-  | sharedStrict => simp only [Value.sharedHiddenConstraints]
-  | sharedExists ρ =>
-      cases ρ with
-      | none => simp only [Value.sharedHiddenConstraints]
-      | some ρ => simp only [Value.sharedHiddenConstraints]
-
 theorem Value.sharedHiddenConstraints_reservedFutureView (Γ : LftCtx) (m : BC.ExtSubtypeMode)
     (vis : Bool) (β : Option Lifetime) (v : Value) :
     Value.sharedHiddenConstraints Γ m (v.reservedFutureView vis β) =
@@ -193,29 +167,9 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
     shape := congrArg BC.Value.shape hto
-    sharedView := fun hm hΓ hs => hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl hΓ
-    placeDeref := ?_ }
-  intro Ω π π_out Q δ out hδ hp
-  cases hp with
-  | ifThenElse hv => cases hv
-  | base hQ ho =>
-      cases ho
-      exact ⟨target, π, .base hQ rfl,
-        fun _ => ⟨⟨Α, hn⟩, fun hm hs =>
-          hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl (.refl Γ)⟩⟩
-  | enterReservedLoan hv hcap hi =>
-      cases hv
-      rcases hcap with he | he | he | ⟨γ, he, hle⟩
-      · cases he
-      · cases he
-      · cases he
-      · cases he
-        exact ((hdead.leDead hle).not_live hδ).elim
-  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv | enterVirtualMutLoan hv
-  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
-  | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
-  | enterGhost hv => cases hv
+    sharedView := fun hm hΓ _ hs =>
+      hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl hΓ
+    shcRev := Value.ShcRev.of_deadResLoan hdead }
 
 private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId}
@@ -333,21 +287,9 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     shape := (Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) (f₀ := f₀) hD hn
       (hviews BC.ExtSubtypeMode.isShared_sharedStrict (.refl Γ) (.refl rfl)
         (latestFuture_mem p ts) hpin)).toShape
-    sharedView := fun hm hΓ hs => hs.activate_borrow_view hD hn hpin @hviews hm rfl hΓ
-    placeDeref := ?_ }
-  intro Ω π π_out Q δ out hδ hp
-  cases hp with
-  | ifThenElse hv => cases hv
-  | base hQ ho =>
-      cases ho
-      exact ⟨_, π, .base hQ rfl,
-        fun _ => ⟨⟨Α, hn⟩, fun hm hs =>
-          hs.activate_borrow_view hD hn hpin @hviews hm rfl (.refl Γ)⟩⟩
-  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv | enterVirtualMutLoan hv
-  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
-  | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
-  | enterGhost hv => cases hv
+    sharedView := fun hm hΓ _ hs => hs.activate_borrow_view hD hn hpin @hviews hm rfl hΓ
+    shcRev := Value.ShcRev.of_empty
+      (fun _ _ => Value.sharedHiddenConstraints_resBorrow _ _ _ _ _ _ _ _ _ _) }
 
 private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v : Value}
     {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}

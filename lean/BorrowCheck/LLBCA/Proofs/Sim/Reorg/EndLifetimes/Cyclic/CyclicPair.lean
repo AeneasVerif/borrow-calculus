@@ -1255,31 +1255,9 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
     shape := hshape
-    sharedView := fun hm _ hview =>
+    sharedView := fun hm _ _ hview =>
       Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hm hview
-    placeDeref := by
-      intro Ω' π π_out P δ out _ hpe
-      cases hpe with
-      | ifThenElse hv => cases hv
-      | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-      | enterGhost hv => cases hv
-      | base hP hout =>
-          subst out
-          exact ⟨_, π, .base hP rfl,
-            fun _ => ⟨⟨Α, htargetWf⟩, fun hm hview =>
-              Value.cycleMutLoan_sharedView hD hsourceWf htargetWf
-                hshape hm hview⟩⟩
-      | derefMutBorrow hsource _ _ _ => cases hsource
-      | derefMutBorrowDerefCapa hsource _ _ _ _ => cases hsource
-      | derefBox hsource _ _ => cases hsource
-      | derefShrBorrow hsource _ _ _ => cases hsource
-      | enterSharedLoan hsource _ _ => cases hsource
-      | enterVirtualMutLoan hsource _ _ => cases hsource
-      | enterFakeMutLoan hsource _ => cases hsource
-      | cyclicMutLoan hsource _ _ => cases hsource
-      | enterVirtualBottom hsource _ => cases hsource
-      | fieldTuple hsource _ _ _ => cases hsource
-      | fieldAdt hsource _ _ _ => cases hsource
+    shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_mutLoan _ _ _ _ _ _)
   }
 
 /-- Shared views of a mutable borrow whose fixed lifetime is dead survive its
@@ -1394,39 +1372,9 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
     shape := hshape
-    sharedView :=
-      Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape
-    placeDeref := by
-      intro Ω' π π_out P δ out hlive hpe
-      cases hpe with
-      | ifThenElse hv => cases hv
-      | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-      | enterGhost hv => cases hv
-      | base hP hout =>
-          subst out
-          exact ⟨_, π, .base hP rfl,
-            fun _ => ⟨⟨Α, htargetWf⟩, fun hm hview =>
-              Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf
-                hshape hm (BC.Ctx.Le.refl Γ) hview⟩⟩
-      | derefMutBorrow _ _ hallow _ =>
-          rcases hallow with hmut | himmut | hnoShr
-          · cases hmut
-          · cases himmut
-          · cases hnoShr
-      | derefMutBorrowDerefCapa hsource _ hk hle _ =>
-          injection hsource
-          injection hk
-          subst_vars
-          exact ((BC.LftDead.leDead hfixed hle).not_live hlive).elim
-      | derefBox hsource _ _ => cases hsource
-      | derefShrBorrow hsource _ _ _ => cases hsource
-      | enterSharedLoan hsource _ _ => cases hsource
-      | enterVirtualMutLoan hsource _ _ => cases hsource
-      | enterFakeMutLoan hsource _ => cases hsource
-      | cyclicMutLoan hsource _ _ => cases hsource
-      | enterVirtualBottom hsource _ => cases hsource
-      | fieldTuple hsource _ _ _ => cases hsource
-      | fieldAdt hsource _ _ _ => cases hsource
+    sharedView := fun hm hΓ _ hview =>
+      Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hm hΓ hview
+    shcRev := Value.ShcRev.of_deadMutBorrow hfixed
   }
 
 /-- The root value written at `π_b` is well formed, packaged the way
