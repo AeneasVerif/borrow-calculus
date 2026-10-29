@@ -2849,6 +2849,14 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     -- hypothesis of this helper, then as in `RetargetedBindings.simInvariant`.
     exact sorry
 
+private theorem SubtypeSteps.sharedHiddenConstraints_eq {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : SubtypeSteps D Δ Γ v v') (Γ' : LftCtx) (m : BC.ExtSubtypeMode) :
+    Value.sharedHiddenConstraints Γ' m v' = Value.sharedHiddenConstraints Γ' m v := by
+  induction h with
+  | refl => rfl
+  | step hs => exact hs.sharedHiddenConstraints_eq Γ' m
+  | trans _ _ ih₀₁ ih₁₂ => rw [ih₁₂, ih₀₁]
+
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2886,10 +2894,27 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     -- by the larger lifetime). Needs every such replacement to be kept or in `toBC(Γ).live`
     -- (`reports/exadt-cyclic-pair.md` §4.2–4.3: the tracked-witness invariant).
     exact sorry
-  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` of the retargeted environment (Reorg-Subtype): retargeting
-    -- rewrites values by BC subtypes; the recorded sets of the new shared-loan contents must be
-    -- entailed (covered by the old ones, or their ADTs fresh).
-    exact sorry
+  · -- Every shared borrow of `Ω'` has its origin in `Ω`, whose loan retargets (by subtyping
+    -- steps, which keep the recorded constraints) to the unique loan of `Ω'`.
+    have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+    have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
+    have hshc : ShcClosed Γ Ω := hconsΩ ▸ hinv.shcClosed
+    rw [hconsΩ']
+    intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hα hl c hc
+    obtain ⟨π_b₀, α₁, τ₁, hborrow, -, -, -, -⟩ :=
+      BindingRetargets.envRead_sharedBorrow_origin hD
+        (fun p hp => (hwf.bindingsWf p hp).to_allowDead) hpointwise hb
+    obtain ⟨π_l₀, vis₀, β, w_l, hloan, hα₀β, -⟩ := hwf.sbToSl hborrow
+    have husable : UsableSharedLifetime Γ β := ⟨α₀, (hwf.allLive_of_envRead hborrow).1, hα₀β⟩
+    obtain ⟨π_l', vis', γ, v_l', hloan', -, -, -, hsteps⟩ :=
+      hbindings.envRead_sharedLoan_target hloan husable
+    have hπ : π_l' = π_l := hwf'.loanUnique hl hloan' rfl rfl
+    subst hπ
+    have hv := hl.det hloan'
+    simp only [Value.shrLoan.injEq] at hv
+    obtain ⟨-, -, -, rfl⟩ := hv
+    have heq := hsteps.sharedHiddenConstraints_eq Γ (.sharedExists (some α₀))
+    exact hshc π_b₀ ℓ α₀ τ₀ α₁ τ₁ π_l₀ vis₀ β w_l hborrow hα hloan c (heq ▸ hc)
 
 private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
