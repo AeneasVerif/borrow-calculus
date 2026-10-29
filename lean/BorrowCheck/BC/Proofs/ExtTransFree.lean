@@ -26,6 +26,13 @@ public import BorrowCheck.BC.Proofs.ExtFieldTypes
 
 namespace BorrowCheck.BC
 
+/-- One ExtSubtype-SharedBorrow step in `ext(Γ)`, on (borrow lifetime, content) pairs: the
+    borrow is shortened from `p.1` to `q.1`, and the content compared in the mode
+    `share(regular, q.1) = shared-exists(q.1)`. -/
+def ExtShrStep (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (p q : Option Lifetime × Value) : Prop :=
+  LftGe Γ p.1 q.1 ∧ ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists q.1) p.2 q.2
+
 mutual
 
 /-- Regular-mode extended subtyping in `ext(Γ)` without an unrestricted `ExtSubtype-Trans`
@@ -71,13 +78,16 @@ inductive ExtSubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       ExtSubtypeTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       Value.WellFormed D Δ τ'_p →
       ExtSubtypeTF D Δ Γ Α v₀ v₁
-  /-- Subtype-SharedBorrow -/
+  /-- A chain of ExtSubtype-SharedBorrow steps. A single step does not suffice: the
+      premise of each step is read in `shared-exists` of the target borrow's lifetime, so two
+      consecutive steps `&α τ ≤ &β τ' ≤ &γ τ''` need not compose into one (the first may
+      instantiate an existential lifetime of `τ` with `β` by ExtSubtype-Shared-Adt-Struct-View,
+      which `shared-exists(γ)` cannot do for `γ` shorter than `β`). -/
   | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
-      LftGe Γ α β →
-      ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists β) τ τ' →
+      Relation.TransGen (ExtShrStep D Δ Γ) (α, τ) (β, τ') →
       ExtSubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -330,6 +340,42 @@ inductive ExtSubtypeVTF (D : DeclCtx) (Δ : TyVarCtx) :
 
 end
 
+/-! ### Chains of shared-borrow steps -/
+
+/-- A chain of ExtSubtype-SharedBorrow steps is an extended subtyping derivation. -/
+theorem ExtShrStep.chain_toExtSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {α β : Option Lifetime} {τ τ' : Value}
+    (h : Relation.TransGen (ExtShrStep D Δ Γ) (α, τ) (β, τ')) :
+    ExtSubtype D Δ (.ext Γ) Α .regular (.shrBorrow α τ) (.shrBorrow β τ') := by
+  suffices H : ∀ p q, Relation.TransGen (ExtShrStep D Δ Γ) p q →
+      ExtSubtype D Δ (.ext Γ) Α .regular (.shrBorrow p.1 p.2) (.shrBorrow q.1 q.2) from
+    H _ _ h
+  intro p q hpq
+  induction hpq with
+  | single hs =>
+      exact .shrBorrow rfl rfl hs.1
+        ⟨ExtLftCtx.notForbidden_ext _ _, ExtLftCtx.notForbidden_ext _ _⟩
+        (by rw [ExtLftCtx.seal_ext]; exact hs.2)
+  | tail _ hs ih =>
+      exact ExtSubtype.trans_ext ih
+        (.shrBorrow rfl rfl hs.1
+          ⟨ExtLftCtx.notForbidden_ext _ _, ExtLftCtx.notForbidden_ext _ _⟩
+          (by rw [ExtLftCtx.seal_ext]; exact hs.2))
+
+/-- Context weakening for a chain of shared-borrow steps (well-formed source content). -/
+theorem ExtShrStep.chain_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {p q : Option Lifetime × Value} (hD : D.WellFormed) (hΓ : Ctx.Le Γ Γ')
+    (h : Relation.TransGen (ExtShrStep D Δ Γ) p q) (hw : p.2.WellFormed D Δ) :
+    Relation.TransGen (ExtShrStep D Δ Γ') p q := by
+  have key : Relation.TransGen (ExtShrStep D Δ Γ') p q ∧ q.2.WellFormed D Δ := by
+    induction h with
+    | single hs =>
+        exact ⟨.single ⟨hΓ.lftLe hs.1, ExtSubtype.mono_ext hD hΓ hw hs.2⟩, hs.2.wf_fwd hD hw⟩
+    | tail _ hs ih =>
+        exact ⟨.tail ih.1 ⟨hΓ.lftLe hs.1, ExtSubtype.mono_ext hD hΓ ih.2 hs.2⟩,
+          hs.2.wf_fwd hD ih.2⟩
+  exact key.1
+
 /-! ### Soundness — a trans-free derivation is an extended derivation -/
 
 private theorem nfE {Γ : LftCtx} (α : Option Lifetime) : (ExtLftCtx.ext Γ).NotForbidden α :=
@@ -400,8 +446,9 @@ theorem ExtSubtypeTF.toExtSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {�
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ _ ihp ihc
       exact .mutBorrow he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.seal_ext]; exact ihp) ihc
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft hss
-      exact .shrBorrow he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.seal_ext]; exact hss)
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hch
+      subst he₀ he₁
+      exact ExtShrStep.chain_toExtSubtype hch
   case mutLoan =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
       exact .mutLoan he₀ he₁ hlft ⟨nfE _, nfE _⟩ (by rw [ExtLftCtx.seal_ext]; exact ih)
@@ -572,8 +619,8 @@ theorem ExtSubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle hp _ hwf _ ihc _ hΑ''
       exact .mutBorrow he₀ he₁ hle hp (ihc _ hΑ''.filterLe) hwf
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he₀ he₁ hle hss _ _
-      exact .shrBorrow he₀ he₁ hle hss
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hch _ _
+      exact .shrBorrow he₀ he₁ hch
   case mutLoan =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih Α'' hΑ''
       exact .mutLoan he₀ he₁ hle (ih Α'' hΑ'')
@@ -734,10 +781,10 @@ theorem ExtSubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : 
         ((ihc _ hΓ hwc).retarget_alpha
           (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_ctxLe hΓ))) hwf
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he₀ he₁ hle hss _ hΓ hw
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hch _ hΓ hw
       subst he₀
       obtain ⟨hwτ, -⟩ := Value.WellFormed.shrBorrow_iff.mp hw
-      exact .shrBorrow rfl he₁ (hΓ.lftLe hle) (ExtSubtype.mono_ext hD hΓ hwτ hss)
+      exact .shrBorrow rfl he₁ (ExtShrStep.chain_mono hD hΓ hch hwτ)
   case mutLoan =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ hw
       subst he₀
@@ -847,7 +894,8 @@ theorem SubtypeTF.toExtTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
       exact .mutBorrow he₀ he₁ hlft ihp ihc hwf
   case shrBorrow =>
       intro _ _ _ _ _ β _ _ he₀ he₁ hlft hss
-      exact .shrBorrow he₀ he₁ hlft (SharedSubtype.toExt (ExtSubtypeMode.isShared_sharedExists β) hss)
+      exact .shrBorrow he₀ he₁
+        (.single ⟨hlft, SharedSubtype.toExt (ExtSubtypeMode.isShared_sharedExists β) hss⟩)
   case mutLoan =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih; exact .mutLoan he₀ he₁ hlft ih
   case shrLoan =>

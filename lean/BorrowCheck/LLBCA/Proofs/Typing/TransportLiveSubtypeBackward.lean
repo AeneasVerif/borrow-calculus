@@ -158,6 +158,35 @@ private theorem extMutBorrowE {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   .mutBorrow rfl rfl hβ ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
     (toExtSealE hp) hc
 
+/-- A chain of shared-borrow steps (`BC.ExtShrStep`) retypes a live shared borrow. -/
+private theorem shrBorrowChain {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {ℓ : LoanId}
+    {α₀ : Lifetime} {τ₀ : BC.Value} {p q : Option Lifetime × BC.Value}
+    (h : Relation.TransGen (BC.ExtShrStep D Δ.toBC Γ) p q) :
+    ∀ {Λ : Finset LoanId},
+      Subtype D Δ (.ext Γ) Α Λ (.shrBorrow ℓ α₀ τ₀ p.1 p.2) (.shrBorrow ℓ α₀ τ₀ q.1 q.2) := by
+  induction h with
+  | single hs =>
+      intro Λ
+      exact .shrBorrow rfl rfl hs.1 (by rw [BC.ExtLftCtx.seal_ext]; exact hs.2)
+  | tail _ hs ih =>
+      intro Λ
+      exact .transRule ih (.shrBorrow rfl rfl hs.1 (by rw [BC.ExtLftCtx.seal_ext]; exact hs.2))
+
+/-- A chain of shared-borrow steps (`BC.ExtShrStep`) retypes a dead shared borrow. -/
+private theorem deadShrBorrowChain {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {τ₀ : BC.Value} {p q : Option Lifetime × BC.Value}
+    (h : Relation.TransGen (BC.ExtShrStep D Δ.toBC Γ) p q) :
+    ∀ {Λ : Finset LoanId},
+      Subtype D Δ (.ext Γ) Α Λ (.deadShrBorrow p.1 τ₀ p.2) (.deadShrBorrow q.1 τ₀ q.2) := by
+  induction h with
+  | single hs =>
+      intro Λ
+      exact .deadShrBorrow rfl rfl hs.1 (by rw [BC.ExtLftCtx.seal_ext]; exact hs.2)
+  | tail _ hs ih =>
+      intro Λ
+      exact .transRule ih
+        (.deadShrBorrow rfl rfl hs.1 (by rw [BC.ExtLftCtx.seal_ext]; exact hs.2))
+
 private theorem exists_freshLoanOutside (Λ : Finset LoanId) :
     ∃ ℓ, ℓ ∉ Λ := by
   let n := (Λ.toList.map LLBC.LoanId.id).foldr Nat.max 0 + 1
@@ -2643,7 +2672,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i hv htype
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hvalid hallτ' hsubBC
-          | shrBorrow hsource htarget hα hshared =>
+          | shrBorrow hsource htarget hch =>
               subst hsource
               subst htarget
               rename_i α β τ_inner τ'_inner
@@ -2717,10 +2746,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst_lft
                   rename_i ℓ α₀ τ₀ α τ_inner
                   exact ⟨.shrBorrow ℓ α₀ τ₀ β τ'_inner,
-                    .shrBorrow rfl rfl hα (by rw [BC.ExtLftCtx.seal_ext]; exact hshared),
+                    shrBorrowChain hch,
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
-                    hwf.subtype hD (Subtype.shrBorrow (Λ := Λ) rfl rfl hα
-                      (by rw [BC.ExtLftCtx.seal_ext]; exact hshared)),
+                    hwf.subtype hD (shrBorrowChain (Λ := Λ) hch),
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.shrBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -2736,11 +2764,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i hv htype
                   injection htype
                   subst_lft
-                  exact ⟨.deadShrBorrow β _ τ'_inner, .deadShrBorrow rfl rfl hα
-                      (by rw [BC.ExtLftCtx.seal_ext]; exact hshared),
+                  exact ⟨.deadShrBorrow β _ τ'_inner, deadShrBorrowChain hch,
                     (by simp only [Value.toBC,
-                        BC.LftVar.monadLift_eq_ofOpt]), hwf.subtype hD (Subtype.deadShrBorrow
-                            (Λ := Λ) rfl rfl hα (by rw [BC.ExtLftCtx.seal_ext]; exact hshared)),
+                        BC.LftVar.monadLift_eq_ofOpt]),
+                    hwf.subtype hD (deadShrBorrowChain (Λ := Λ) hch),
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.shrBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
