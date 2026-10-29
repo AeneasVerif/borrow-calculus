@@ -638,7 +638,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan,
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
-    hs.links hinv.wellFormed.declsWf hwCurrent, hr⟩
+    hs.links hinv.wellFormed.declsWf hwCurrent, hr.2⟩
 
 /-- The virtual-loan hard-ending caller already supplies this no-hard current
     certificate; its original and checking lifetime contexts stay separate. -/
@@ -674,7 +674,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
       · exact hl.2.2.2.2 τ hτ) hseq
       (hinv.hiddenInv.transportFree.2.1 hread) (hinv.hiddenInv.hiddenDistinct.read hroot)
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw', hl', hc,
-    hs.links hinv.wellFormed.declsWf hw.1, hr⟩
+    hs.links hinv.wellFormed.declsWf hw.1, hr.2⟩
 
 end BorrowCheck.LLBCA
 

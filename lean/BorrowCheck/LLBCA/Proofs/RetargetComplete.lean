@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.Strictify
 public import BorrowCheck.LLBCA.Proofs.Typing.LinkedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.CyclicSet
 
 @[expose] public section
 
@@ -264,6 +265,17 @@ theorem Value.CyclicContentsKept.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     · rw [Value.strictView_eq_crl hne hu.symm] at hr'
       exact h.2 hr'
 
+/-- A value whose cyclic nodes are cyclic nodes of `v` keeps the retained values of `v`. -/
+theorem Value.CyclicContentsKept.of_cyclicSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : v'.cyclicSet ⊆ v.cyclicSet) : Value.CyclicContentsKept D Δ Γ v v' := by
+  refine ⟨fun hr => ?_, fun hr => ?_⟩
+  · obtain ⟨P, β, a, b, d, e, hr₀⟩ :=
+      (Value.read_of_mem_cyclicSet v (h hr.cmb_mem_cyclicSet)).1 _ _ _ rfl
+    exact ⟨P, β, a, b, d, e, _, hr₀, id⟩
+  · obtain ⟨P, vis, β, f, ts, hr₀⟩ :=
+      (Value.read_of_mem_cyclicSet v (h hr.crl_mem_cyclicSet)).2 _ _ _ _ rfl
+    exact ⟨P, vis, β, f, ts, _, hr₀, id⟩
+
 /-- Retargeting preserves the original WF mode and ordinary/shared borrow
     linkage. Exact materialization uses source and target validity in the same
     checking context; it does not depend on generic ending transport. -/
@@ -304,18 +316,13 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     rcases hσ with rfl | rfl
     · exact hτh
     · exact hτ'h
-  obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
+  obtain ⟨w, hsteps, he, hw, hl, hcount, hcyc, -⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
       hhidden.1 hhidden.2
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
-  have hkeep : Value.CyclicContentsKept D Δ Γ v w := by
-    -- TODO(exadt-w3): the transported value keeps the retained values of the cyclic families
-    -- (`Value.CyclicContentsKept v w`): `transportLiveSubtypeSequenceBackward` (via
-    -- `transportSubtypeBackwardCoreH`) mirrors Subtype-CyclicMutableBorrow /
-    -- -CyclicReservedLoan in place with an identity content step; it should record it.
-    exact sorry
+  have hkeep : Value.CyclicContentsKept D Δ Γ v w := .of_cyclicSet hcyc
   cases allowDead with
   | true =>
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
