@@ -850,7 +850,13 @@ theorem SharedSubtypeVT.UpToSat.transport {Δ : TyVarCtx} {Γ : LftCtx} {v v' : 
        including hidden ones; the views up to saturation only provide them for the lifetimes
        which are not hidden (the saturation adds no constraint between hidden lifetimes), and no
        invariant provides the others (S-ADT: the retained value of a dead virtual loan is seen
-       through its stored view in the loan's mode). -/
+       through its stored view in the loan's mode). Since only `α₀` itself is a hidden lifetime
+       below `α₀`, the missing fact is `shared_hidden_constraints(Γ, shared-exists(α₀), v)` in
+       `Γ`; it is not an invariant: with `a`, `b` not hidden and unconstrained, `x ↦ SL ℓ a v`
+       where `v` is a folded ADT value of `T = ∃'x. (u32)` with hidden list `[c]`, and
+       `SB ℓ a T T`, Reorg-Subtype-Exists hiding `{a, b}` may rehide the list as `[b]`
+       (`Value.Rehide.adt`): `α₀ = a` becomes hidden, `a ≤ b` is recorded, and the rule forbids
+       any constraint on `a` and `b`. -/
     exact sorry
   case neg =>
     exact hview (BC.ExtSubtypeMode.isShared_sharedExists _) hle (hs₀.toSatBelowMode_empty hα)
