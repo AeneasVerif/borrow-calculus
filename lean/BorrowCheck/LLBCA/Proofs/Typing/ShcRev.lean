@@ -426,6 +426,13 @@ theorem Value.sharedHiddenConstraints_cyclicResBorrow {Γ : LftCtx} {m : BC.ExtS
   cases m with
   | sharedStrict | sharedExists | regular | fnptr => simp [Value.sharedHiddenConstraints]
 
+theorem Value.sharedHiddenConstraints_cyclicMutLoan {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_f : BC.Value)
+    (τs : List BC.Value) :
+    Value.sharedHiddenConstraints Γ m (.cyclicMutLoan vis ℓ Α_c α τ_f τs) = ∅ := by
+  cases m with
+  | sharedStrict | sharedExists | regular | fnptr => simp [Value.sharedHiddenConstraints]
+
 /-- Every constraint recorded below a mutable borrow whose initial lifetime is dead is
     entailed: its shorter lifetime lies below the dead initial lifetime. -/
 theorem Value.ShcRev.of_deadMutBorrow {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}

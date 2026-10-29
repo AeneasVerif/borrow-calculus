@@ -286,6 +286,100 @@ theorem Values.dissolveAt_eq_map (ℓ₀ : LoanId) (v_f : Value)
   | cons head tail ih =>
       simp only [Values.dissolveAt, List.map_cons, ih]
 
+/-- The dissolve loses no recorded hidden constraint: it replaces a cyclic mutable loan and a
+    cyclic mutable borrow, which record nothing, and keeps every other node. -/
+theorem Value.ShcRev.dissolveAt {Γ : LftCtx} (ℓ₀ : LoanId) (v_f : Value) :
+    ∀ v : Value, Value.ShcRev Γ v (Value.dissolveAt ℓ₀ v_f v) := by
+  have key : ∀ n, ∀ v : Value, sizeOf v < n → Value.ShcRev Γ v (Value.dissolveAt ℓ₀ v_f v) := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv
+        have ihc : ∀ {w : Value} {e : PathElem}, v.childAt e = some w →
+            Value.ShcRev Γ w (Value.dissolveAt ℓ₀ v_f w) :=
+          fun hw => ih _ (by have := Value.sizeOf_childAt hw; omega)
+        cases v with
+        | lit | fnPtr | resBorrow | mutLoan | deadMutBorrow | shrBorrow | deadShrBorrow
+        | cyclicResBorrow =>
+            simp only [Value.dissolveAt]
+            exact Value.ShcRev.refl _
+        | bot ow τ =>
+            cases ow with
+            | none =>
+                simp only [Value.dissolveAt]
+                exact Value.ShcRev.refl _
+            | some w =>
+                simp only [Value.dissolveAt]
+                exact (ihc (e := .bot) rfl).transparent
+                  (fun _ _ => Value.sharedHiddenConstraints_botSome _)
+                  (fun _ _ => Value.sharedHiddenConstraints_botSome _)
+        | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).resLoan res ℓ a₀ α p vis b₀ β f ts res ℓ α p vis b₀ β f ts
+        | activatedResLoan α p c β f w ηs =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_activatedResLoan _ _ _ _ _ _)
+              (fun _ _ => Value.sharedHiddenConstraints_activatedResLoan _ _ _ _ _ _)
+        | activatedResBorrow α p β f w =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)
+              (fun _ _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)
+        | ghost w ηs =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_ghost _)
+              (fun _ _ => Value.sharedHiddenConstraints_ghost _)
+        | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
+            exact Value.ShcRev.of_empty
+              (fun _ _ => Value.sharedHiddenConstraints_cyclicResLoan _ _ _ _ _ _ _)
+        | var a w =>
+            exact Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_var _)
+        | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+            exact Value.ShcRev.of_empty
+              (fun _ _ => Value.sharedHiddenConstraints_cyclicMutLoan _ _ _ _ _ _)
+        | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
+            exact Value.ShcRev.of_empty
+              (fun _ _ => Value.sharedHiddenConstraints_cyclicMutBorrow _ _ _ _ _ _ _)
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .deref) rfl).mutBorrow ℓ α₀ α τ_p_0 τ_p α τ_p_0 τ_p
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
+              (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
+        | fakeMutLoan α w =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+              (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+        | shrLoan vis ℓ α w =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .loan) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_shrLoan _ _ _)
+              (fun _ _ => Value.sharedHiddenConstraints_shrLoan _ _ _)
+        | box w =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .deref) rfl).box
+        | ifThenElse sy b w τ_i_0 τ =>
+            simp only [Value.dissolveAt]
+            exact (ihc (e := .ifThenElse) rfl).transparent
+              (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
+              (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
+        | tuple vs =>
+            simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
+            exact Value.ShcRev.tuples (by simp) (fun i hi => by
+              simpa using ihc (e := .field i) (by simp [Value.childAt, hi]))
+        | adt T n cons αs τs vs ηs =>
+            simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
+            exact Value.ShcRev.adts (by simp) (fun i hi => by
+              simpa using ihc (e := .field i) (by simp [Value.childAt, hi]))
+  intro v
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _)
+
 /-! ## 2 — the rewriting is the identity outside the dissolved pair -/
 
 /-- Outside the dissolved pair the rewriting is the identity.
@@ -2408,15 +2502,8 @@ theorem Value.DissolveResult.satBelow_rev {Γ : LftCtx} {Α : BC.LftSet} {ℓ₀
     (h : Value.DissolveResult D Δ Γ Α ℓ₀ v_f source mode) {Γ' : LftCtx} {H : Finset Lifetime}
     {m : BC.ExtSubtypeMode} (hle : BC.Ctx.Le Γ Γ')
     (hs : Value.SatBelow Γ' H m (Value.dissolveAt ℓ₀ v_f source)) :
-    Value.SatBelow Γ' H m source := by
-  /- TODO(exadt-w3): reverse transport of the hidden constraints justified below the mode
-     (`Value.SatBelow`) along a dissolve, needed to transport the views up to saturation of the
-     shared loans whose contents it changes: the dissolve replaces the cyclic mutable loan `ℓ₀`,
-     which has no child, by the retained value `v_f`, so the ADT values of the source are read in
-     the result at the same paths with the same hidden lists and the prefixes of those paths keep
-     their mutable borrows and reserved loans; needs the read correspondence of
-     `Value.dissolveAt`. -/
-  exact sorry
+    Value.SatBelow Γ' H m source :=
+  (Value.ShcRev.dissolveAt ℓ₀ v_f source).satBelow hle hs
 
 /-- **W4** — the structural bundle of `Value.dissolveAt`, the analogue of
     `Value.endHardShrBorrows_result` (`EndShrBorrowsInvariant.lean`) for the
