@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtAddLive
+public import BorrowCheck.LLBCA.Proofs.Typing.EndPadding
 
 @[expose] public section
 
@@ -1707,29 +1708,470 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
   case a => exact hret
   case a => exact hYα
 
+/-! ### Positional typing across the addition of a fresh live lifetime
+
+A derivation of the positional typing may mention the fresh lifetime `α` (dead in `Γ`) in its
+intermediate types. The induction therefore concludes at the endings of the target in `Γ`,
+which avoid `α`: the chains are padded at both ends by steps relating an ending to its type
+(`EndPad.extSubtype_endLifetimes_selfC`) and transported by `Chain.addLive` (whose renaming
+handles the intermediate occurrences of `α`). -/
+
+/-- `⟨Γ.ctx + α, Γ.exists, Γ.consumed⟩`: the extended context whose underlying context gets the
+    live lifetime `α`. Proof-only. -/
+private abbrev addLiveX (Γ : BC.ExtLftCtx) (α : Lifetime) : BC.ExtLftCtx :=
+  ⟨Γ.ctx.addLive α, Γ.exists, Γ.consumed⟩
+
+/-- A sub-budget of a budget avoiding `α` avoids `α`. -/
+private theorem mcount_zero {α : Lifetime} {Y₁ Y : Multiset Lifetime} (h : Y₁ ≤ Y)
+    (hY : Y.count α = 0) : Y₁.count α = 0 :=
+  Nat.eq_zero_of_le_zero ((Multiset.count_le_of_le α h).trans_eq hY)
+
+/-- Ending never yields a fresh (hence dead) lifetime. -/
+private theorem endLft_ne_fresh {Γ : BC.LftCtx} {α : Lifetime} (h : Γ.fresh α)
+    (x : Option Lifetime) : Γ.endLft x ≠ some α := by
+  intro he
+  have hx := EndPad.endLft_eq_some he
+  subst hx
+  rw [BC.LftCtx.endLft, if_pos (.mem h.1)] at he
+  cases he
+
+/-- An ending avoids a fresh lifetime. -/
+private theorem bcEnd_not_mem_fresh {Δ : BC.TyVarCtx} (hD : D.WellFormed) {Γ : BC.LftCtx}
+    {α : Lifetime} (h : Γ.fresh α) {τ τ' : BC.Value} (he : τ.EndLifetimes D Γ τ')
+    (hw : τ.WellFormed D Δ) : α ∉ τ'.lifetimes := by
+  intro hx
+  have hx' := EndPad.layoutEquiv_lifetimes_subset
+    (he.layoutEquivalent_mapOpt hD (Δ := Δ) hw.toL hw.closed) hx
+  rcases BC.Value.mem_lifetimes_mapOpt Γ.endLft τ hx' with h0 | ⟨y, -, hy⟩
+  case inl =>
+    rw [BC.LftCtx.endLft_none] at h0
+    cases h0
+  case inr => exact endLft_ne_fresh h _ hy
+
+/-- Ending the shorter side of an outlives relation keeps it. -/
+private theorem lftLe_endLft_left {Γ : BC.LftCtx} {a b : Option Lifetime}
+    (h : BC.LftLe Γ b a) : BC.LftLe Γ (Γ.endLft b) a := by
+  by_cases hb : BC.LftDead Γ b
+  case pos =>
+    rw [BC.LftCtx.endLft, if_pos hb]
+    exact .deadLe .empty
+  case neg =>
+    rw [BC.LftCtx.endLft, if_neg hb]
+    exact h
+
+/-- Ending the longer side of an outlives relation keeps it. -/
+private theorem lftLe_endLft_right {Γ : BC.LftCtx} {a b : Option Lifetime}
+    (h : BC.LftLe Γ a b) : BC.LftLe Γ a (Γ.endLft b) := by
+  by_cases hb : BC.LftDead Γ b
+  case pos =>
+    rw [BC.LftCtx.endLft, if_pos hb]
+    exact .deadLe (BC.LftDead.leDead hb h)
+  case neg =>
+    rw [BC.LftCtx.endLft, if_neg hb]
+    exact h
+
+/-- A member of a filter in `Γ` is a member of the filter in `Γ.addLive α` (`α` fresh). -/
+private theorem filterLe_mem_addLive {Γ : BC.LftCtx} {α : Lifetime} (hfresh : Γ.fresh α)
+    {μ : Option Lifetime} {Α : BC.LftSet} {β : Option Lifetime}
+    (hβ : β ∈ BC.LftSet.filterLe Γ μ Α) : β ∈ BC.LftSet.filterLe (Γ.addLive α) μ Α := by
+  have hne := BC.LftSet.filterLe_ne_fresh hfresh β hβ
+  obtain ⟨hl, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+  obtain ⟨b, rfl, hb⟩ := BC.LftLiveNonempty.iff_exists.mp hl
+  exact BC.LftSet.mem_filterLe.mpr ⟨BC.LftLiveNonempty.iff_exists.mpr
+    ⟨b, rfl, Finset.mem_insert_of_mem hb⟩, BC.LftLe.addLive_of_ne hfresh hne hle, γ, hγ,
+    BC.LftLe.addLive_of_ne hfresh hne hβγ⟩
+
+/-- `Chain.addLive` towards `addLiveX Γ α`. -/
+private theorem Chain.addLiveExt {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Y : Multiset Lifetime}
+    {α : Lifetime} {Α : BC.LftSet} {a b : BC.Value}
+    (hD : D.WellFormed) (hfr : Γ.ctx.fresh α) (hX : Γ.exists = ∅) (hYα : Y.count α = 0)
+    (hC : α ∉ Γ.consumed) (hΑ : ∀ β ∈ Α, β ≠ some α)
+    (hwa : a.WellFormed D Δ.toBC) (h₀ : α ∉ a.lifetimes) (h₁ : α ∉ b.lifetimes)
+    (hnfa : Γ.NoForbidden a) (hnfb : Γ.NoForbidden b)
+    (h : Chain D Δ Γ Y Α .regular a b) : Chain D Δ (addLiveX Γ α) Y Α .regular a b :=
+  Chain.addLive (Γ' := addLiveX Γ α) hD hfr hX (by rw [LftMultiset.count_ofMultiset]; exact hYα)
+    hC rfl rfl rfl hΑ hwa h₀ h₁ hnfa hnfb h
+
+/-- A chain binding nothing in a sealed context is one step. -/
+private theorem Chain.toExt_seal {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (h : Chain D Δ Γ.seal ((0 : Multiset Lifetime) : LftMultiset) Α m a b)
+    (hnf : Γ.seal.NoForbidden a) : BC.ExtSubtype D Δ.toBC Γ.seal Α m a b := by
+  refine (Chain.induction (fun c => c = a ∨ BC.ExtSubtype D Δ.toBC Γ.seal Α m a c) h
+    (Or.inl rfl) ?_).elim (fun he => by subst he; exact .refl rfl rfl hnf) id
+  intro X hX c d hcd hc
+  have hX0 : X = ∅ := Finset.eq_empty_of_forall_notMem fun γ hγ => by
+    have := hX γ hγ
+    simp [LftMultiset.count_ofMultiset] at this
+  subst hX0
+  rw [Chain.empty_ctx] at hcd
+  rcases hc with rfl | hac
+  · exact Or.inr hcd
+  · exact Or.inr (BC.ExtSubtype.trans_seal hac hcd)
+
+/-- Two steps through an intermediate type mentioning `α`, in a sealed context, transported to
+    `addLiveX Γ α`. -/
+private theorem extSubtype2_addLive {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {α : Lifetime}
+    {Α : BC.LftSet} {a b c : BC.Value}
+    (hD : D.WellFormed) (hfr : Γ.ctx.fresh α) (hX : Γ.exists = ∅) (hC : α ∉ Γ.consumed)
+    (hΑ : ∀ β ∈ Α, β ≠ some α) (hwa : a.WellFormed D Δ.toBC)
+    (h₀ : α ∉ a.lifetimes) (h₂ : α ∉ c.lifetimes)
+    (hnfa : Γ.NoForbidden a) (hnfc : Γ.NoForbidden c)
+    (hab : BC.ExtSubtype D Δ.toBC Γ.seal Α .regular a b)
+    (hbc : BC.ExtSubtype D Δ.toBC Γ.seal Α .regular b c) :
+    BC.ExtSubtype D Δ.toBC (addLiveX Γ α).seal Α .regular a c := by
+  have hCs : α ∉ Γ.seal.consumed := by
+    simp only [BC.ExtLftCtx.seal, BC.ExtLftCtx.forbidden, hX, Finset.empty_union]
+    exact hC
+  have hch := Chain.addLiveExt (Γ := Γ.seal) (Y := 0) hD hfr rfl (by simp) hCs hΑ hwa h₀ h₂
+    (EndPad.noForbidden_seal hnfa) (EndPad.noForbidden_seal hnfc)
+    (Chain.cons hab (Chain.of_ext hbc))
+  exact Chain.toExt_seal (Γ := addLiveX Γ α) hch (EndPad.noForbidden_seal hnfa)
+
+/-- HasType-Bot across the addition of a fresh live lifetime, at an ending of its target. -/
+private theorem HasTypeY.addLiveBot {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {α : Lifetime}
+    {Α : BC.LftSet} {Y U Y₁ : Multiset Lifetime} {v : Value} {τ_b τ'_b τ' : BC.Value}
+    {X : Finset Lifetime}
+    (hfr : Γ.ctx.fresh α) (hX : Γ.exists = ∅) (hC : α ∉ Γ.consumed) (hYα : Y.count α = 0)
+    (hΑ : ∀ β ∈ Α, β ≠ some α) (hww : v.WeakWellFormed D Δ) (h₀ : α ∉ v.toBC.lifetimes)
+    (hYX : Y₁ + X.val ≤ U) (hcons : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
+    (hch : Chain D Δ Γ Y₁ Α .regular v.toBC τ')
+    (hforg : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
+    (hcompat : BC.Compat D τ' τ_b) (hforgU : ForgettableU D Δ Γ none Α Y U false v)
+    (hct : CompatType D v τ_b) (hnf : Γ.NoForbidden v.toBC) (hbb : BC.Compat D τ_b τ'_b) :
+    HasTypeY D Δ (addLiveX Γ α) Α Y U v (.bot τ'_b) := by
+  -- TODO(exadt-w3): HasType-Bot across `addLive α`. The chain `v.toBC ≤* τ'` and the BC
+  -- forgettability of `τ'` (in `Γ[exists := Γ.exists ∪ X]`) transport after renaming `α` away
+  -- along `swap(α, δ)` as in `chainForget.addLive` (keeping `τ' ~ τ_b` by
+  -- `Compat.substLifetimes`), but `chainForget.addLive` is stated for `ext(Γ)` of an LLBCα
+  -- context with `AllValidLifetimes` of the image; and the LLBCα forgettability
+  -- `ForgettableU Γ none Α Y U false v` transports by `Forgettable.addLive` only in `ext(Γ)`
+  -- with `Value.WellFormed` / `AllValidLifetimes` of `v`. Missing: both transports in a context
+  -- `⟨Γ, ∅, C⟩` (possibly `kill(Γ, α₀)`) from the weak well-formedness of `v`; in a consuming
+  -- context the padding steps of the forgettability leaves need `no_forbidden(C, L)`, as for
+  -- `ForgettableU.endKBot`.
+  sorry
+
+/-- **Positional typing across the addition of a fresh live lifetime**, at the endings of the
+    target. Induction on the typing, in contexts binding nothing whose consumed lifetimes and
+    budgets avoid `α`, for a value whose image avoids `α`. -/
+private theorem HasTypeY.addLive {Δ : TyVarCtx} (hD : D.WellFormed) {α : Lifetime} :
+    ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value}
+      {τ : BC.Value},
+      HasTypeY D Δ Γ Α Y U v τ →
+      Γ.ctx.fresh α → Γ.exists = ∅ → α ∉ Γ.consumed → Y.count α = 0 → U ≤ Y →
+      (∀ β ∈ Α, β ≠ some α) → v.WeakWellFormed D Δ → α ∉ v.toBC.lifetimes →
+      ∀ {τ_e : BC.Value}, τ.EndLifetimes D Γ.ctx τ_e →
+        HasTypeY D Δ (addLiveX Γ α) Α Y U v τ_e := by
+  intro Γ Α Y U v τ h
+  induction h with
+  | exact ht hY hnf =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst ht
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have hnfe : _ := hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwbc hx
+    exact .tail (Y₂ := 0) (.exact rfl hY hnf)
+      (Chain.addLiveExt hD hfr hX (by simp) hC hΑ hwbc h₀ (bcEnd_not_mem_fresh hD hfr hend hwbc)
+        hnf hnfe (Chain.of_ext (EndPad.extSubtype_endLifetimes_selfC hD (fun _ hx => hx) _
+          .regular hwbc hnf hend).2))
+      (by simp) (by simp) hUY (by simp) hnfe
+  | tail hsub hch hY hU hU₁ hcons hnf ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have hwτ := (hsub.toChain hX).wf_fwd hD hwbc
+    have hwτ' := hch.wf_fwd hD hwτ
+    obtain ⟨τm, hτm⟩ := BC.Value.exists_endLifetimes hD _ _ hwτ
+    have hnfτ := hsub.noForbidden_target
+    have hnfm : _ := hnfτ.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hτm hwτ hx
+    have hnfe : _ := hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwτ' hx
+    exact .tail (ih hfr hX hC (mcount_zero ((Multiset.le_add_right _ _).trans hY) hYα) hU₁ hΑ
+        hww h₀ hτm)
+      (Chain.addLiveExt hD hfr hX (mcount_zero ((Multiset.le_add_left _ _).trans hY) hYα) hC hΑ
+        (hτm.wf_fwd hD hwτ) (bcEnd_not_mem_fresh hD hfr hτm hwτ)
+        (bcEnd_not_mem_fresh hD hfr hend hwτ') hnfm hnfe
+        (Chain.cons (EndPad.extSubtype_endLifetimes_selfC hD (fun _ hx => hx) _ .regular hwτ
+            hnfτ hτm).1
+          (hch.snoc (EndPad.extSubtype_endLifetimes_selfC hD (fun _ hx => hx) _ .regular hwτ'
+            hnf hend).2)))
+      hY hU hU₁ hcons hnfe
+  | tuple hs ht hlen hlenY hsum hfund hlenU hsumU hUs hall ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    obtain ⟨τs', rfl, hlenτ, hallτ⟩ := EndPad.bcEnd_tuple_inv hend
+    refine .tuple rfl rfl (by omega) hlenY hsum hfund hlenU hsumU hUs
+      (fun i hi hi' hi'' hi''' => ?_)
+    have hsumα : (lftBudgetSum _).count α = 0 := mcount_zero (hsumU.trans hUY) hYα
+    refine ih i hi (by omega) hi'' hi''' hfr hX ?_
+      (mcount_zero ((lftBudgetSum_ge hi'').trans hsum) hYα) (hUs i hi''' hi'') hΑ
+      (Values.WeakWellFormed.get hww (List.getElem?_eq_getElem hi)) ?_ (hallτ i (by omega))
+    · simp only [BC.ExtLftCtx.withConsumed, Finset.mem_union, Multiset.mem_toFinset, not_or]
+      refine ⟨hC, fun hm => ?_⟩
+      have := Multiset.count_pos.mpr (Multiset.mem_of_le (lftBudgetSumExcept_le_sum _ i) hm)
+      omega
+    · intro hx
+      apply h₀
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact BC.Values.mem_lifetimes_of_mem (List.mem_map_of_mem (List.getElem_mem hi)) hx
+  | @cons Γ Α Y U _ _ T n αs? τs υs ηs τs' Ys Us hs ht hlen hlenY hsum hfund hlenU hsumU
+      hUs hall ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.adt T n true αs? τs υs ηs) (.cons T n τs τs') :=
+      .cons rfl rfl hlen hlenY hsum hfund hlenU hsumU hUs hall
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hnfT := horig.noForbidden_target
+    obtain ⟨τs₂, τs'', rfl, ⟨hlenτ₂, hcompτ₂⟩, hlenf, hallf⟩ := EndPad.bcEnd_cons_inv hend
+    have hnew : HasTypeY D Δ (addLiveX Γ α) Α Y U (.adt T n true αs? τs υs ηs)
+        (.cons T n τs τs'') := by
+      refine .cons rfl rfl (by omega) hlenY hsum hfund hlenU hsumU hUs
+        (fun k hk hk' hk'' hk''' => ?_)
+      refine ih k hk (by omega) hk'' hk''' hfr hX ?_
+        (mcount_zero ((lftBudgetSum_ge hk'').trans hsum) hYα) (hUs k hk''' hk'') hΑ
+        (Values.WeakWellFormed.get hww.2.1 (List.getElem?_eq_getElem hk)) ?_ (hallf k (by omega))
+      · simp only [BC.ExtLftCtx.withConsumed, Finset.mem_union, Multiset.mem_toFinset, not_or]
+        refine ⟨hC, fun hm => ?_⟩
+        have hsumα : (lftBudgetSum Us).count α = 0 := mcount_zero (hsumU.trans hUY) hYα
+        have := Multiset.count_pos.mpr (Multiset.mem_of_le (lftBudgetSumExcept_le_sum _ k) hm)
+        omega
+      · intro hx
+        apply h₀
+        simp only [Value.toBC, BC.Value.lifetimes]
+        exact BC.Values.mem_lifetimes_of_mem (List.mem_map_of_mem (List.getElem_mem hk)) hx
+    have hwX : (BC.Value.cons T n τs τs'').WellFormed D Δ.toBC :=
+      (BC.Value.EndLifetimes.cons rfl rfl rfl (fun j _ => BC.Compat.refl rfl) hlenf hallf).wf_fwd
+        hD hwT
+    have hwY := hend.wf_fwd hD hwT
+    have hnfY : (addLiveX Γ α).NoForbidden (.cons T n τs₂ τs'') :=
+      hnfT.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwT hx
+    have hlt : (BC.Value.cons T n τs τs'').lifetimes = (BC.Value.cons T n τs₂ τs'').lifetimes := by
+      simp only [BC.Value.lifetimes]
+    have hstep := BC.ExtSubtype.of_layout (Γ := addLiveX Γ α) hD
+      (.cons rfl rfl hlenτ₂ hcompτ₂ rfl (fun k _ => .refl rfl)) hwX.closed hwY.closed hwX.toL
+      hwY.toL Α .regular hX (by rw [BC.ExtLftCtx.NoForbidden, hlt]; exact hnfY) hnfY
+    exact HasTypeY.tail_ext hnew hUY hstep.1 hnfY
+  | @mutBorrow Γ Α Y U Y_c U_c _ _ ℓ α₀ a β τ_p_0 τ_p τ'_p τ'_c v_c hs ht hge hnfαβ hsub hnfp
+      hnfp' hYc hUc hUcY hdisj hchild ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.mutBorrow ℓ α₀ a τ_p_0 τ_p v_c) (.mutBorrow β τ'_p τ'_c) :=
+      .mutBorrow rfl rfl hge hnfαβ hsub hnfp hnfp' hYc hUc hUcY hdisj hchild
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hwp' := (BC.Value.WellFormed.mutBorrow_iff.mp hwT).2.1
+    have hwp : BC.Value.WellFormed D Δ.toBC τ_p := hww.2.2.1
+    obtain ⟨τ'_pe, τ'_ce, rfl, hpe', hce'⟩ := EndPad.bcEnd_mutBorrow_inv hend
+    simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or] at h₀
+    have hnfpe' := hnfp'.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hpe' hwp' hx
+    have hchild' := ih hfr hX hC (mcount_zero hYc hYα) hUcY
+      (fun γ hγ => BC.LftSet.filterLe_ne_fresh hfr γ hγ) hww.2.1 h₀.2 hce'
+    refine .mutBorrow rfl rfl
+      (BC.LftLe.addLive_of_ne hfr (endLft_ne_fresh hfr β) (lftLe_endLft_left hge))
+      ⟨hnfαβ.1, EndPad.notForbidden_endLft hnfαβ.2⟩
+      (extSubtype2_addLive hD hfr hX hC BC.LftSet.empty_ne (hpe'.wf_fwd hD hwp')
+        (bcEnd_not_mem_fresh hD hfr hpe' hwp') h₀.1.2 hnfpe' hnfp
+        (EndPad.extSubtype_endLifetimes_selfC hD (Γ := Γ.seal) (fun _ hx => hx) ∅ .regular hwp'
+          (EndPad.noForbidden_seal hnfp') hpe').1 hsub)
+      hnfp hnfpe' hYc hUc hUcY (EndPad.inter_eq_empty_of_subset hdisj ?_) ?_
+    · refine Finset.union_subset_union (Finset.union_subset_union
+        (EndPad.optLftSet_subset fun x hx => ?_) (Finset.Subset.refl _))
+        (EndPad.bcEnd_lifetimes_subset hD hpe' hwp')
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+      rcases hx with hx | hx
+      · exact Or.inl hx
+      · exact Or.inr (EndPad.endLft_eq_some hx.symm).symm
+    · refine HasTypeY.retarget_alpha hchild' hUcY
+        (S := Y_c.toFinset ∪ Γ.consumed ∪ v_c.hiddenOf.toFinset) hX ?_ ?_ ?_ ?_
+      · intro γ hγ
+        simp [hγ]
+      · intro γ hγ
+        simp [hγ]
+      · intro γ hγ
+        simp [hγ]
+      · intro γ hγ
+        exact Or.inr (Or.inl (filterLe_mem_addLive hfr hγ))
+  | @resLoan Γ Α Y U Y_c U_c _ _ ℓ α₀ β₀ a a' b b' vis τ_p τ'_p τ'_c τ_f τ'_f τ_s v_c hs ht hge
+      hle hnf4 hsubp hsubf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj hchild ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.resLoan true ℓ α₀ a τ_p v_c vis β₀ b τ_f τ_s)
+        (.resLoan a' τ'_p τ'_c b' τ'_f) :=
+      .resLoan rfl rfl hge hle hnf4 hsubp hsubf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj hchild
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hwT' := BC.Value.WellFormed.resLoan_iff.mp hwT
+    have hwp : BC.Value.WellFormed D Δ.toBC τ_p := hww.2.2.2.1
+    have hwlf : (latestFuture τ_f τ_s).WellFormed D Δ.toBC := by
+      rcases List.mem_cons.mp (latestFuture_mem τ_f τ_s) with he | hm
+      · rw [he]
+        exact hww.2.2.2.2.1
+      · exact (hww.2.2.2.2.2 _ hm).1
+    obtain ⟨τ'_pe, τ'_ce, τ'_fe, rfl, hpe', hce', hfe'⟩ := EndPad.bcEnd_resLoan_inv hend
+    simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or] at h₀
+    have hnfpe' := hnfp'.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hpe' hwT'.2.2.1 hx
+    have hnffe' := hnff'.of_subset fun _ hx =>
+      EndPad.bcEnd_lifetimes_subset hD hfe' hwT'.2.2.2.2.1 hx
+    have hchild' := ih hfr hX hC (mcount_zero hYc hYα) hUcY
+      (fun γ hγ => BC.LftSet.filterLe_ne_fresh hfr γ hγ) hww.1 h₀.1.1.2 hce'
+    have hbne : b ≠ some α := fun he => h₀.1.2 (by
+      subst he
+      simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+    refine .resLoan rfl rfl
+      (BC.LftLe.addLive_of_ne hfr (endLft_ne_fresh hfr a') (lftLe_endLft_left hge))
+      (BC.LftLe.addLive_of_ne hfr hbne (lftLe_endLft_right hle))
+      ⟨hnf4.1, EndPad.notForbidden_endLft hnf4.2.1, hnf4.2.2.1,
+        EndPad.notForbidden_endLft hnf4.2.2.2⟩
+      (extSubtype2_addLive hD hfr hX hC BC.LftSet.empty_ne (hpe'.wf_fwd hD hwT'.2.2.1)
+        (bcEnd_not_mem_fresh hD hfr hpe' hwT'.2.2.1) h₀.1.1.1.2 hnfpe' hnfp
+        (EndPad.extSubtype_endLifetimes_selfC hD (Γ := Γ.seal) (fun _ hx => hx) ∅ .regular
+          hwT'.2.2.1 (EndPad.noForbidden_seal hnfp') hpe').1 hsubp)
+      (extSubtype2_addLive hD hfr hX hC hΑ hwlf h₀.2
+        (bcEnd_not_mem_fresh hD hfr hfe' hwT'.2.2.2.2.1) hnff hnffe' hsubf
+        (EndPad.extSubtype_endLifetimes_selfC hD (Γ := Γ.seal) (fun _ hx => hx) Α .regular
+          hwT'.2.2.2.2.1 (EndPad.noForbidden_seal hnff') hfe').2)
+      hnfp hnfpe' hnff hnffe' hYc hUc hUcY (EndPad.inter_eq_empty_of_subset hdisj ?_) ?_
+    · refine Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (EndPad.optLftSet_subset fun x hx => ?_) (Finset.Subset.refl _))
+        (EndPad.bcEnd_lifetimes_subset hD hpe' hwT'.2.2.1)) (Finset.Subset.refl _))
+        (EndPad.bcEnd_lifetimes_subset hD hfe' hwT'.2.2.2.2.1)
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+      rcases hx with hx | hx | hx | hx
+      · exact Or.inl hx
+      · exact Or.inr (Or.inl (EndPad.endLft_eq_some hx.symm).symm)
+      · exact Or.inr (Or.inr (Or.inl hx))
+      · exact Or.inr (Or.inr (Or.inr (EndPad.endLft_eq_some hx.symm).symm))
+    · refine HasTypeY.retarget_alpha hchild' hUcY
+        (S := Y_c.toFinset ∪ Γ.consumed ∪ v_c.hiddenOf.toFinset) hX ?_ ?_ ?_ ?_
+      · intro γ hγ
+        simp [hγ]
+      · intro γ hγ
+        simp [hγ]
+      · intro γ hγ
+        simp [hγ]
+      · intro γ hγ
+        exact Or.inr (Or.inl (filterLe_mem_addLive hfr hγ))
+  | shrLoanHidden hs hchild ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs
+    simp only [Value.toBC] at h₀
+    exact .shrLoanHidden rfl (ih hfr hX hC hYα hUY hΑ hww h₀ hend)
+  | ghost hs hchild ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs
+    simp only [Value.toBC] at h₀
+    exact .ghost rfl (ih hfr hX hC hYα hUY hΑ hww h₀ hend)
+  | box hs ht hchild ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    obtain ⟨τ'', rfl, hendτ⟩ := EndPad.bcEnd_box_inv hend
+    simp only [Value.toBC, BC.Value.lifetimes] at h₀
+    exact .box rfl rfl (ih hfr hX hC hYα hUY hΑ hww h₀ hendτ)
+  | bot ht hYX hcons hch hforg hcompat hforgU hct hnf =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst ht
+    obtain ⟨τ_b', rfl, hbb'⟩ := EndPad.bcEnd_bot_inv hend
+    exact HasTypeY.addLiveBot hfr hX hC hYα hΑ hww h₀ hYX hcons hch hforg hcompat hforgU hct hnf
+      hbb'
+  | @ifThenElseTrue Γ Α Y U Y_v U_v _ v _ τ_i_0 τ τ'' s hs ht hYv hUv hUvY hdisj hnfτ hchild
+      ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.ifThenElse s true v τ_i_0 τ) (.ifThenElse s τ'' τ) :=
+      .ifThenElseTrue rfl rfl hYv hUv hUvY hdisj hnfτ hchild
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hwT' := BC.Value.WellFormed.ifThenElse_iff.mp hwT
+    have hwτ : BC.Value.WellFormed D Δ.toBC τ := hww.2.1
+    simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or, reduceIte] at h₀
+    have hwτ'' := hwT'.2.1
+    obtain ⟨τ''e, τe₂, rfl, hend'', hτe₂⟩ := EndPad.bcEnd_ifThenElse_inv hend
+    have hwe := hend''.wf_fwd hD hwτ''
+    have hce : BC.Compat D τ'' τ''e := (hend''.wellFormedL_compat hD hwτ''.closed).2 hwτ''.toL
+    have hchild' := ih hfr hX hC (mcount_zero hYv hYα) hUvY hΑ hww.1 h₀.1 hend''
+    have hnfe : _ := (hchild.noForbidden_target).of_subset fun _ hx =>
+      EndPad.bcEnd_lifetimes_subset hD hend'' hwτ'' hx
+    have hwX : (BC.Value.ifThenElse s τ''e τ).WellFormed D Δ.toBC :=
+      BC.Value.WellFormed.ifThenElse_iff.mpr ⟨hce.symm.trans hwT'.1, hwe, hwτ⟩
+    have hnfX : Γ.NoForbidden (.ifThenElse s τ''e τ) := by
+      refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+      simp only [BC.Value.lifetimes, Finset.mem_union] at hx
+      rcases hx with hx | hx
+      · exact hnfe.not_mem hx
+      · exact hnfτ.not_mem hx
+    have hnfY : Γ.NoForbidden (.ifThenElse s τ''e τe₂) :=
+      horig.noForbidden_target.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwT hx
+    have hα₀X : α ∉ (BC.Value.ifThenElse s τ''e τ).lifetimes := by
+      simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
+      exact ⟨bcEnd_not_mem_fresh hD hfr hend'' hwτ'', h₀.2⟩
+    have hstep : BC.ExtSubtype D Δ.toBC Γ Α .regular (.ifThenElse s τ''e τ)
+        (.ifThenElse s τ''e τe₂) := .ifThenElse rfl rfl (.refl rfl rfl hnfe) (EndPad.extSubtype_endLifetimes_selfC hD (fun _ hx => hx) Α .regular hwτ hnfτ hτe₂).2
+    exact .tail (Y₂ := 0) (.ifThenElseTrue rfl rfl hYv hUv hUvY hdisj hnfτ hchild')
+      (Chain.addLiveExt hD hfr hX (by simp) hC hΑ hwX hα₀X
+        (bcEnd_not_mem_fresh hD hfr hend hwT) hnfX hnfY (Chain.of_ext hstep))
+      (by simp) (by simp) hUY (by simp) hnfY
+  | @ifThenElseFalse Γ Α Y U Y_v U_v _ v _ τ_i_0 τ τ'' s hs ht hYv hUv hUvY hdisj hnfτ hchild
+      ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ τ_e hend
+    subst hs ht
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.ifThenElse s false v τ_i_0 τ) (.ifThenElse s τ τ'') :=
+      .ifThenElseFalse rfl rfl hYv hUv hUvY hdisj hnfτ hchild
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hwT' := BC.Value.WellFormed.ifThenElse_iff.mp hwT
+    have hwτ : BC.Value.WellFormed D Δ.toBC τ := hww.2.1
+    simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or, reduceIte,
+      Bool.false_eq_true] at h₀
+    have hwτ'' := hwT'.2.2
+    obtain ⟨τe₂, τ''e, rfl, hτe₂, hend''⟩ := EndPad.bcEnd_ifThenElse_inv hend
+    have hwe := hend''.wf_fwd hD hwτ''
+    have hce : BC.Compat D τ'' τ''e := (hend''.wellFormedL_compat hD hwτ''.closed).2 hwτ''.toL
+    have hchild' := ih hfr hX hC (mcount_zero hYv hYα) hUvY hΑ hww.1 h₀.2 hend''
+    have hnfe : _ := (hchild.noForbidden_target).of_subset fun _ hx =>
+      EndPad.bcEnd_lifetimes_subset hD hend'' hwτ'' hx
+    have hwX : (BC.Value.ifThenElse s τ τ''e).WellFormed D Δ.toBC :=
+      BC.Value.WellFormed.ifThenElse_iff.mpr ⟨hwT'.1.trans hce, hwτ, hwe⟩
+    have hnfX : Γ.NoForbidden (.ifThenElse s τ τ''e) := by
+      refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+      simp only [BC.Value.lifetimes, Finset.mem_union] at hx
+      rcases hx with hx | hx
+      · exact hnfτ.not_mem hx
+      · exact hnfe.not_mem hx
+    have hnfY : Γ.NoForbidden (.ifThenElse s τe₂ τ''e) :=
+      horig.noForbidden_target.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwT hx
+    have hα₀X : α ∉ (BC.Value.ifThenElse s τ τ''e).lifetimes := by
+      simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
+      exact ⟨h₀.1, bcEnd_not_mem_fresh hD hfr hend'' hwτ''⟩
+    have hstep : BC.ExtSubtype D Δ.toBC Γ Α .regular (.ifThenElse s τ τ''e)
+        (.ifThenElse s τe₂ τ''e) := .ifThenElse rfl rfl (EndPad.extSubtype_endLifetimes_selfC hD (fun _ hx => hx) Α .regular hwτ hnfτ hτe₂).2 (.refl rfl rfl hnfe)
+    exact .tail (Y₂ := 0) (.ifThenElseFalse rfl rfl hYv hUv hUvY hdisj hnfτ hchild')
+      (Chain.addLiveExt hD hfr hX (by simp) hC hΑ hwX hα₀X
+        (bcEnd_not_mem_fresh hD hfr hend hwT) hnfX hnfY (Chain.of_ext hstep))
+      (by simp) (by simp) hUY (by simp) hnfY
+
 /-- Typing transports to a context with a fresh live lifetime that occurs neither in the
     image of the value, nor in the type, nor among the bindable hidden lifetimes of the
-    value: each step of the chain transports by `BC.ExtSubtype.addLive`. -/
+    value: `HasTypeY.addLive` at an ending of the type, followed by one step back to the type
+    (transported by `Chain.addLive`). -/
 private theorem HasType.addLive_of_not_mem {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α) (hΑ : ∀ β ∈ Α, β ≠ some α)
-    (hhid : α ∉ v.hiddenOf)
+    (hww : v.WeakWellFormed D Δ) (hhid : α ∉ v.hiddenOf)
     (h₀ : α ∉ v.toBC.lifetimes) (h₁ : α ∉ τ.lifetimes)
     (h : HasType D Δ Γ Α v τ) :
     HasType D Δ (Γ.addLive α) Α v τ := by
-  -- TODO(exadt-w3): induction on the positional typing `HasTypeY` (generalized to any extended
-  -- context `⟨Γ, ∅, C⟩` and budget, with `α` fresh for the images, the types and the budgets of
-  -- every node): the chains of HasType-Tail by `Chain.addLive` (as before for the whole chain),
-  -- the BC premises of HasType-MutableBorrow / -ReservedLoan / -Bot by `BC.ExtSubtype.addLive` /
-  -- `BC.ExtForgettable` along `addLive`, HasType-Bot's LLBCα forgettability by
-  -- `Forgettable.addLive` (stated for `ext(Γ)` only, with a well-formedness hypothesis; needs
-  -- the split contexts `⟨Γ, ∅, C⟩`). Missing: `α ∉ lifetimes(τ)` for the intermediate type `τ`
-  -- of every HasType-Tail (the target of its sub-derivation), which a derivation may choose to
-  -- mention `α` (dead in `Γ`); this needs renaming `α` away along a transposition `α ↔ δ` with
-  -- `δ` fresh, i.e. renaming of `BC.ExtSubtype` / `Chain` / `HasTypeY` in extended contexts
-  -- (`BC.ExtSubtype.substLifetimes_ext` covers `ext(Γ)` only and is itself open) — the same
-  -- obstacle as the TODO of `Chain.addLive`.
-  sorry
+  have hwbc := Value.WeakWellFormed.toBCWF hww hD
+  have hwτ := h.toChain.wf_fwd hD hwbc
+  obtain ⟨τe, hτe⟩ := BC.Value.exists_endLifetimes hD Γ τ hwτ
+  have h' := HasTypeY.addLive hD h hfresh rfl (Finset.notMem_empty α)
+    (Multiset.count_eq_zero.mpr hhid) le_rfl hΑ hww h₀ hτe
+  have hnf : (BC.ExtLftCtx.ext Γ).NoForbidden τ := BC.ExtLftCtx.noForbidden_ext _ _
+  exact .tail (Y₂ := 0) h'
+    (Chain.addLiveExt (Γ := .ext Γ) hD hfresh rfl (by simp) (Finset.notMem_empty α) hΑ
+      (hτe.wf_fwd hD hwτ) (bcEnd_not_mem_fresh hD hfresh hτe hwτ) h₁
+      (BC.ExtLftCtx.noForbidden_ext _ _) hnf
+      (Chain.of_ext (EndPad.extSubtype_endLifetimes_selfC hD (fun _ hx => hx) Α .regular hwτ hnf
+        hτe).1))
+    (by simp) (by simp) le_rfl (by simp) (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- Typing transports to an extended lifetime context: exact conversion is
     context-free, and the typing transports by `HasType.addLive_of_not_mem` once the fresh
@@ -1747,7 +2189,7 @@ private theorem HasType.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     (h : HasType D Δ Γ Α v τ) :
     HasType D Δ (Γ.addLive α) Α v τ := by
   have hv := toBC_allLive (hwf.weak hD) hal rfl
-  exact HasType.addLive_of_not_mem hD hfresh hΑ
+  exact HasType.addLive_of_not_mem hD hfresh hΑ (hwf.weak hD)
     (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live hal α hx)) hret)
     (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hv)
     (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hτ) h
@@ -2175,7 +2617,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
                 Forgettable.addLive hD hfresh (by simp) BC.LftSet.empty_ne hal hwfInner
                   (hwfτ.2 hconstraint) (by simpa only [Value.retained] using hret)
                   (count_hidden_zero_of hfresh hal (by simpa only [Value.retained] using hret))⟩
-            exact HasType.addLive_of_not_mem hD hfresh hΑ
+            exact HasType.addLive_of_not_mem hD hfresh hΑ (hwfInner.weak hD)
               (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live hal α hx)) (by simpa only [Value.retained] using hret))
               (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
                 (toBC_allLive (hwfInner.weak hD) hal rfl))
@@ -2224,6 +2666,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
                     cases he
                     exact hfresh.1 (hal.2.2.2 _ hη)
                   exact HasType.addLive_of_not_mem hD hfresh hΑ
+                    ((Values.WellFormed.get hvs k hk).weak hD)
                     (not_mem_hiddenOf
                       (fun hx => hfresh.1 (Value.hiddenAdt_live (hfieldsLive k hk) α hx)) (not_mem_retained_get hk (by simpa only [Value.retained] using hret)))
                     (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
@@ -2298,7 +2741,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               rw [← LftCtx.kill_toLftCtx]
               exact hty
             have hsub' := HasType.addLive_of_not_mem hD
-              (BC.LftCtx.fresh_kill (β := some α₀) hfresh) hΑ
+              (BC.LftCtx.fresh_kill (β := some α₀) hfresh) hΑ (h.1.weak hD)
               (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live hal.2.2.1 α hx)) (by simpa only [Value.retained] using hret))
               (BC.Value.AllValidLifetimes.not_mem_lifetimes
                 hfresh hτ_v)
@@ -2590,6 +3033,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
         obtain ⟨_, hwfb⟩ := h.toWellFormed.wellFormed_read hborrow
         refine ⟨π_l, vis, α_l, τ_f, τs, hloan, ?_⟩
         exact HasType.addLive_of_not_mem h.declsWf hfresh BC.LftSet.empty_ne
+          (hwfb.2.2.2.1.weak h.declsWf)
           (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live halb.2.2.2.2.2.2 α hx))
             (by simpa only [Value.retained] using hretR hborrow))
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
