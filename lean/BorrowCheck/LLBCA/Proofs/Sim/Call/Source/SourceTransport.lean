@@ -241,6 +241,7 @@ theorem callee_sourceTransport
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
+    (hαlive : ∀ τ ∈ τs, ∀ x ∈ τ.allLifetimes, x ∈ αs → BC.LftLive Γ x)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hlLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
@@ -544,7 +545,7 @@ theorem callee_sourceTransport
           (liftContext Γ Ξ₁ σ.applyLft)
           (instantiateEnvWithSymbols ν σ (E'.substSymbols ρ)) :=
       callee_reorg_instantiateRenamed ν ρ η hη hρ.1 havoid hD hwv
-        hσlft hσty hfallback hfresh hs₀ hw hl heargs hf hwE hE
+        hσlft hσty hfallback hfresh hs₀ hαlive hw hl heargs hf hwE hE
     have hsubMapped (Ξ₀ : BC.LftCtx) (E E' : BC.Env)
         (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
         (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
@@ -613,7 +614,7 @@ theorem callee_sourceTransport
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
     obtain ⟨ρ, hρ, hchecking, hinst, hfix, -, -, hprepared'⟩ :=
-      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs
+      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs hαlive
         hw hl heargs hf hν₀ himport hprepared hwΩ he
     have himages : ∀ a, (σ.applyTy a).symbols ⊆ imported := by
       intro a s hs
