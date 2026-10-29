@@ -1,89 +1,24 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapExt
 
 @[expose] public section
 
 /-! # Typing judgements along a layout map
 
 The BC and LLBCα judgements stored by the simulation invariant, along `L_φ` in a fixed
-lifetime context. Extended subtyping is not transported along `L_φ` in general (an ill-formed
-constructor application under a `⊥` breaks it, `reports/exadt-par-w2.md`, Session 24); every
-stored judgement is instead re-derived by adding layout steps (`ExtSubtype.of_layout`) in a
-context binding nothing: by ExtSubtype-Trans for the sealed facts, at the ends of the chains
-and pins, and by HasType-Tail for the positional typing, which keeps its type. -/
+lifetime context. Extended subtyping and forgettability are transported between the images of
+closed structurally well-formed types (`ExtSubtype.layoutMapRec`, LayoutMapExt.lean; ill-formed
+endpoints are a counterexample, `reports/exadt-par-w2.md`, Session 24); chains and pins are
+transported step by step (extended subtyping preserves closedness and structural
+well-formedness), LLBCα forgettability and positional typing by congruence inductions along the
+well-formedness of the value, which provides the well-formedness of every stored type. -/
 
 namespace BorrowCheck.LLBCA
 
 local notation "BCL" => BCValue.layoutMap
 
 variable {D : BC.DeclCtx}
-
-/-! ### Well-formedness of BC types along `L_φ` -/
-
-/-- `L_φ` only renames free lifetimes, which the erasure forgets. -/
-theorem BCValue.eraseFree_layoutMap (φ : Lifetime → Lifetime) :
-    ∀ τ : BC.Value, (BCL φ τ).eraseFree = τ.eraseFree := by
-  have hsub : ∀ τ : BC.Value, (τ.substLifetimes φ).eraseFree = τ.eraseFree := fun τ => by
-    rw [BC.Value.substLifetimes_eq_mapOpt]
-    exact BC.Value.eraseFree_mapOptLifetimes _ τ
-  intro τ
-  induction τ using BC.Value.induct with
-  | lit | var | symbolic => simp only [BCValue.layoutMap]
-  | tuple τs ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ihp ihc ⊢
-      rw [ihp, ihc]
-  | shrBorrow α τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | mutLoan α τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | shrLoan α τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | box τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | bot τ _ =>
-      have h := hsub τ
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at h ⊢
-      rw [h]
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ihp ihc ihf ⊢
-      rw [ihp, ihc, ihf]
-  | resBorrow α p β f ihp ihf =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ihp ihf ⊢
-      rw [ihp, ihf]
-  | adt T αs τs ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | cons T n τs υs _ ihυ =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes, List.map_map]
-      congr 1
-      · exact List.map_congr_left fun τ _ => hsub τ
-      · exact List.map_congr_left ihυ
-  | fnPtr n C τs τ ihs ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes,
-        List.map_map] at ih ⊢
-      rw [ih]
-      congr 1
-      exact List.map_congr_left ihs
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih₀ ih₁ ⊢
-      rw [ih₀, ih₁]
-
-theorem BCValue.closed_layoutMap (φ : Lifetime → Lifetime) {τ : BC.Value} (hc : τ.Closed) :
-    (BCL φ τ).Closed :=
-  BC.Value.closed_of_eraseFree_eq (BCValue.eraseFree_layoutMap φ τ) hc
-
-theorem BCValue.wellFormed_layoutMap (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    (φ : Lifetime → Lifetime) {τ : BC.Value} (h : τ.WellFormed D Δ) :
-    (BCL φ τ).WellFormed D Δ :=
-  (h.toLayout.of_eraseFree hD (BCValue.eraseFree_layoutMap φ τ)).toWF
 
 /-- **A layout step**: `τ` and `L_φ(τ)` are related both ways by extended subtyping in a
     context binding nothing, for a well-formed `τ` whose lifetimes are not forbidden. -/
@@ -97,24 +32,1448 @@ theorem BCValue.extSubtype_layoutMap (hD : D.WellFormed) {Δ : BC.TyVarCtx}
     (BC.Value.WellFormed.closed _ hw') hw.toL hw'.toL Α m hX hnf
     (by unfold BC.ExtLftCtx.NoForbidden; rw [BCValue.lifetimes_layoutMap]; exact hnf)
 
+/-! ### Chains, pins and subtyping sequences along `L_φ` -/
+
+/-- A context extended by bindable lifetimes which are not consumed binds no consumed
+    lifetime. -/
+theorem BC.ExtLftCtx.disj_withExists_union {Γ : BC.ExtLftCtx}
+    (hX : Γ.exists ∩ Γ.consumed = ∅) {X : Finset Lifetime} (hXc : X ∩ Γ.consumed = ∅) :
+    (Γ.withExists (Γ.exists ∪ X)).exists ∩ (Γ.withExists (Γ.exists ∪ X)).consumed = ∅ := by
+  simp only [BC.ExtLftCtx.withExists, Finset.union_inter_distrib_right, hX, hXc,
+    Finset.empty_union]
+
+/-- The types along an extended subtyping chain from a closed structurally well-formed type
+    are closed and structurally well formed. -/
+theorem Chain.wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {n : Nat}
+    {τs : Fin (n + 1) → BC.Value} {P : Fin n → BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode}
+    (hsteps : ∀ i, BC.ExtSubtype D Δ.toBC (P i) Α m (τs i.castSucc) (τs i.succ))
+    (hw : (τs 0).WellFormedL D Δ.toBC) (hc : (τs 0).Closed) :
+    ∀ i, (τs i).WellFormedL D Δ.toBC ∧ (τs i).Closed := by
+  have key : ∀ k (hk : k < n + 1), (τs ⟨k, hk⟩).WellFormedL D Δ.toBC ∧ (τs ⟨k, hk⟩).Closed := by
+    intro k
+    induction k with
+    | zero => exact fun _ => ⟨hw, hc⟩
+    | succ k ih =>
+        intro hk
+        obtain ⟨hwk, hck⟩ := ih (by omega)
+        have hstep := hsteps ⟨k, by omega⟩
+        exact ⟨(hstep.wellFormedL_iff hD hck).mp hwk, (hstep.closed_iff hD).mp hck⟩
+  exact fun i => key i.1 i.2
+
+/-- **A chain along `L_φ`**, from a closed structurally well-formed type, in a context whose
+    bindable lifetimes are not consumed, the chain binding no consumed lifetime. -/
+theorem Chain.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (φ : Lifetime → Lifetime) (h : Chain D Δ Γ Y Α m τ τ')
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) (hX : Γ.exists ∩ Γ.consumed = ∅)
+    (hY : ∀ γ, Y.count γ ≠ 0 → γ ∉ Γ.consumed) :
+    Chain D Δ Γ Y Α m (BCL φ τ) (BCL φ τ') := by
+  obtain ⟨n, τs, Xs, h0, hlast, hcount, hsteps⟩ := h
+  subst h0 hlast
+  have hwc := Chain.wellFormedL_closed hD hsteps hw hc
+  refine ⟨n, fun i => BCL φ (τs i), Xs, rfl, rfl, hcount, fun i => ?_⟩
+  have hXc : Xs i ∩ Γ.consumed = ∅ := by
+    refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
+    obtain ⟨hγX, hγC⟩ := Finset.mem_inter.mp hγ
+    have hpos : 0 < (Finset.univ.filter (fun j => γ ∈ Xs j)).card :=
+      Finset.card_pos.mpr ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hγX⟩⟩
+    exact hY γ (by have := hcount γ; omega) hγC
+  exact BC.ExtSubtype.layoutMapRec hD φ (hsteps i) (hwc _).1 (hwc _).2
+    (BC.ExtLftCtx.disj_withExists_union hX hXc)
+
+/-- The end of a chain from a closed structurally well-formed type is closed and structurally
+    well formed. -/
+theorem Chain.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (h : Chain D Δ Γ Y Α m τ τ') (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
+    τ'.WellFormedL D Δ.toBC ∧ τ'.Closed := by
+  obtain ⟨n, τs, Xs, h0, hlast, -, hsteps⟩ := h
+  subst h0 hlast
+  exact Chain.wellFormedL_closed hD hsteps hw hc _
+
+/-- The end of a pin from a closed structurally well-formed type is closed and structurally
+    well formed. -/
+theorem Pin.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (h : Pin D Δ Γ Α m τ τ')
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) : τ'.WellFormedL D Δ.toBC ∧ τ'.Closed := by
+  induction h with
+  | refl => exact ⟨hw, hc⟩
+  | tail _ hst ih =>
+      obtain ⟨X, hst⟩ := hst
+      exact ⟨(hst.wellFormedL_iff hD ih.2).mp ih.1, (hst.closed_iff hD).mp ih.2⟩
+
+/-- **A pin along `L_φ`**, from a closed structurally well-formed type, in a context consuming
+    nothing. -/
+theorem Pin.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (φ : Lifetime → Lifetime)
+    (h : Pin D Δ Γ Α m τ τ') (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
+    (hC : Γ.consumed = ∅) :
+    Pin D Δ Γ Α m (BCL φ τ) (BCL φ τ') := by
+  induction h with
+  | refl => exact Relation.ReflTransGen.refl
+  | tail hab hbc ih =>
+      obtain ⟨X, hstep⟩ := hbc
+      have hwb := Pin.end_wellFormedL_closed hD hab hw hc
+      exact Relation.ReflTransGen.tail ih ⟨X, BC.ExtSubtype.layoutMapRec hD φ hstep hwb.1 hwb.2
+        (by simp only [BC.ExtLftCtx.withExists, hC, Finset.inter_empty])⟩
+
+/-- **A subtyping sequence along `L_φ`**, from a closed structurally well-formed type. -/
+theorem subtypeSequence.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} (φ : Lifetime → Lifetime) :
+    ∀ {τ : BC.Value} {τs : List BC.Value}, subtypeSequence D Δ Γ Α τ τs →
+      τ.WellFormedL D Δ.toBC → τ.Closed →
+      subtypeSequence D Δ Γ Α (BCL φ τ) (τs.map (BCL φ))
+  | _, [], _, _, _ => trivial
+  | _, _ :: _, ⟨hstep, hrest⟩, hw, hc =>
+      ⟨BC.ExtSubtype.layoutMapRec hD φ hstep hw hc (BC.ExtLftCtx.disj_seal Γ),
+        subtypeSequence.layoutMap hD φ hrest ((hstep.wellFormedL_iff hD hc).mp hw)
+          ((hstep.closed_iff hD).mp hc)⟩
+
+/-! ### LLBCα forgettability along `L_φ` -/
+
+private theorem bc_wfc {Δ : BC.TyVarCtx} {τ : BC.Value} (h : τ.WellFormed D Δ) :
+    τ.WellFormedL D Δ ∧ τ.Closed :=
+  ⟨h.toL, BC.Value.WellFormed.closed τ h⟩
+
+private theorem lftVar_ofOpt_closed (α : Option Lifetime) :
+    BC.LftVar.ClosedIn [] (α >>= fun a => pure (BC.LftVar.free a)) := by
+  cases α with
+  | none => simp [BC.LftVar.ClosedIn]
+  | some a => simp [BC.LftVar.ClosedIn]
+
+private theorem latestFuture_wf {Δ : BC.TyVarCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    (hf : τ_f.WellFormed D Δ) (hs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    (latestFuture τ_f τs).WellFormed D Δ := by
+  rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with h | h
+  · rw [h]
+    exact hf
+  · exact hs _ h
+
+private theorem mutLoan_wfc {Δ : BC.TyVarCtx} (α : Option Lifetime) {τ : BC.Value}
+    (h : τ.WellFormed D Δ) :
+    (BC.Value.mutLoan α τ).WellFormedL D Δ ∧ (BC.Value.mutLoan α τ).Closed := by
+  refine ⟨BC.Value.WellFormedL.mutLoan_iff.mpr h.toL, ?_⟩
+  simp only [BC.Value.Closed, BC.Value.ClosedIn]
+  exact ⟨lftVar_ofOpt_closed α, BC.Value.WellFormed.closed τ h⟩
+
+private theorem mutBorrow_wfc {Δ : BC.TyVarCtx} (α : Option Lifetime) {τ_p τ_c : BC.Value}
+    (hp : τ_p.WellFormed D Δ) (hc : τ_c.WellFormed D Δ) (hpc : BC.Compat D τ_p τ_c) :
+    (BC.Value.mutBorrow α τ_p τ_c).WellFormedL D Δ ∧ (BC.Value.mutBorrow α τ_p τ_c).Closed := by
+  refine ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hpc, hp.toL, hc.toL⟩, ?_⟩
+  simp only [BC.Value.Closed, BC.Value.ClosedIn]
+  exact ⟨lftVar_ofOpt_closed α, BC.Value.WellFormed.closed _ hp,
+    BC.Value.WellFormed.closed _ hc⟩
+
+private theorem resBorrow_wfc {Δ : BC.TyVarCtx} (α β : Option Lifetime) {τ_p τ_f : BC.Value}
+    (hp : τ_p.WellFormed D Δ) (hf : τ_f.WellFormed D Δ) (hpf : BC.Compat D τ_p τ_f) :
+    (BC.Value.resBorrow α τ_p β τ_f).WellFormedL D Δ ∧
+      (BC.Value.resBorrow α τ_p β τ_f).Closed := by
+  refine ⟨BC.Value.WellFormedL.resBorrow_iff.mpr ⟨hpf, hp.toL, hf.toL⟩, ?_⟩
+  simp only [BC.Value.Closed, BC.Value.ClosedIn]
+  exact ⟨lftVar_ofOpt_closed α, BC.Value.WellFormed.closed _ hp, lftVar_ofOpt_closed β,
+    BC.Value.WellFormed.closed _ hf⟩
+
+/-- **`chain_forget` along `L_φ`**, from a closed structurally well-formed type, in a context
+    whose bindable lifetimes are not consumed. -/
+theorem chainForget.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} (φ : Lifetime → Lifetime) (h : chainForget D Δ Γ μ Α U inside τ)
+    (hwc : τ.WellFormedL D Δ.toBC ∧ τ.Closed) (hX : Γ.exists ∩ Γ.consumed = ∅) :
+    chainForget D Δ Γ μ Α U inside (BCL φ τ) := by
+  obtain ⟨Y₁, X, τ', hle, hdisj, hchain, hforget⟩ := h
+  have hY : ∀ γ, (Y₁ : LftMultiset).count γ ≠ 0 → γ ∉ Γ.consumed := by
+    intro γ hγ hγC
+    have hmem : γ ∈ (Y₁ + X.val).toFinset := by
+      rw [Multiset.mem_toFinset]
+      exact Multiset.mem_add.mpr (Or.inl (Multiset.count_ne_zero.mp hγ))
+    exact Finset.notMem_empty γ (hdisj ▸ Finset.mem_inter.mpr ⟨hmem, hγC⟩)
+  have hXc : X ∩ Γ.consumed = ∅ := by
+    refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
+    obtain ⟨hγX, hγC⟩ := Finset.mem_inter.mp hγ
+    have hmem : γ ∈ (Y₁ + X.val).toFinset := by
+      rw [Multiset.mem_toFinset]
+      exact Multiset.mem_add.mpr (Or.inr hγX)
+    exact Finset.notMem_empty γ (hdisj ▸ Finset.mem_inter.mpr ⟨hmem, hγC⟩)
+  obtain ⟨hw', hc'⟩ := hchain.end_wellFormedL_closed hD hwc.1 hwc.2
+  exact ⟨Y₁, X, BCL φ τ', hle, hdisj, hchain.layoutMap hD φ hwc.1 hwc.2 hX hY,
+    BC.ExtForgettable.layoutMapRec hD φ hforget hw' hc'
+      (BC.ExtLftCtx.disj_withExists_union hX hXc)⟩
+
+/-- **LLBCα forgettability along `L_φ`**, for a well-formed value, in a context whose bindable
+    lifetimes are not consumed. -/
+theorem ForgettableU.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
+    {inside : Bool} {v : Value} (h : ForgettableU D Δ Γ μ Α Y U inside v) :
+    D.WellFormed → ∀ {Α₀ : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ₀ Α₀ ad →
+      Γ.exists ∩ Γ.consumed = ∅ → ForgettableU D Δ Γ μ Α Y U inside (v.layoutMap φ) := by
+  induction h with
+  | @var Γ μ Α Y U inside v v_inner name hv htv =>
+      intro _ _ _ _ _
+      subst hv
+      simp only [Value.layoutMap]
+      exact .var rfl htv
+  | @lit Γ μ Α Y U inside v q lv hv =>
+      intro _ _ _ _ _
+      subst hv
+      simp only [Value.layoutMap]
+      exact .lit rfl
+  | @deadMutBorrow Γ μ Α Y U inside v β τ_p_0 τ_p τ_c_0 τ_c ηs hv hβ =>
+      intro _ _ _ _ _
+      subst hv
+      simp only [Value.layoutMap]
+      exact .deadMutBorrow rfl hβ
+  | @mutLoan Γ μ Α Y U inside v vis ℓ β₀ β τ_f τ_seq hv hcf =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_f, hwf_s⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf
+        (mutLoan_wfc (some β) (latestFuture_wf hwf_f hwf_s)) hX
+      simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .mutLoan rfl h'
+  | @cyclicMutLoan Γ μ Α Y U inside v vis ℓ Α_c β τ_f τ_seq hv hcf =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_f, hwf_s⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf
+        (mutLoan_wfc β (latestFuture_wf hwf_f hwf_s)) hX
+      simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .cyclicMutLoan rfl h'
+  | @cyclicMutBorrow Γ μ Α Y U inside v v_c ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hY₁c
+      hchain hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_c, -, hwf_τc, -⟩ := hwf
+      have hYc : ∀ γ, (Y₁ : LftMultiset).count γ ≠ 0 → γ ∉ Γ.consumed := fun γ hγ hγC =>
+        Finset.notMem_empty γ (hY₁c ▸ Finset.mem_inter.mpr
+          ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
+      simp only [Value.layoutMap]
+      exact .cyclicMutBorrow rfl hY₁ hY₁c
+        (hchain.layoutMap hD φ (bc_wfc hwf_τc).1 (bc_wfc hwf_τc).2 hX hYc)
+        (ih hD hwf_c hX)
+  | @virtualMutLoan Γ μ Α Y U inside v v_inner β₀ β τ_f τ_seq hv hcf hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hwf_v, -, -, -, -, hwf_f, hwf_s⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf
+        (mutLoan_wfc (some β) (latestFuture_wf hwf_f hwf_s)) hX
+      simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .virtualMutLoan rfl h' (ih hD hwf_v hX)
+  | @fakeMutLoan Γ μ Α Y U inside v v_inner β hv hor hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      exact .fakeMutLoan rfl hor (ih hD hwf hX)
+  | @shrLoan Γ μ Α Y U inside v v_inner vis ℓ β hv hcond hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      exact .shrLoan rfl hcond (ih hD hwf.2 hX)
+  | @shrBorrow Γ μ Α Y U inside v ℓ β₀ τ₀ β τ hv =>
+      intro _ _ _ _ _
+      subst hv
+      simp only [Value.layoutMap]
+      exact .shrBorrow rfl
+  | @deadShrBorrow Γ μ Α Y U inside v β τ₀ τ hv =>
+      intro _ _ _ _ _
+      subst hv
+      simp only [Value.layoutMap]
+      exact .deadShrBorrow rfl
+  | @resBorrow Γ μ Α Y U inside res v ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs hv h₁ h₂ =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, -, -, hcomp, -, hwf_p, hwf_f, hwf_s⟩ := hwf
+      have hlat := latestFuture_wf hwf_p hwf_s
+      simp only [Value.layoutMap]
+      refine .resBorrow rfl (fun hres => ?_) (fun hres => ?_)
+      · have h' := chainForget.layoutMap hD φ (h₁ hres)
+          (resBorrow_wfc (some α) β hlat hwf_f hcomp) hX
+        simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+        exact h'
+      · have h' := chainForget.layoutMap hD φ (h₂ hres)
+          (mutBorrow_wfc β hwf_f hlat hcomp.symm) hX
+        simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+        exact h'
+  | @activatedResBorrow Γ μ Α Y U inside v v_b α β τ_p τ_f hv hcf hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hwf_rb, hwf_b, -⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf (bc_wfc hwf_rb) hX
+      simp only [BCValue.layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .activatedResBorrow rfl h' (ih hD hwf_b hX)
+  | @cyclicResBorrow Γ μ Α Y U inside v ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs hv hcf =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, hcomp, -, -, hwf_f, hwf_p, hwf_s⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf
+        (mutBorrow_wfc β hwf_f (latestFuture_wf hwf_p hwf_s) hcomp) hX
+      simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .cyclicResBorrow rfl h'
+  | @resLoan Γ μ Α Y U inside v v_c res vis ℓ α₀ β₀ α β τ_p τ_f τs Y₁ hv hY₁ hY₁c hchain
+      hnf hf hcf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_c, -, -, -, -, -, -, hwf_f, hwf_s⟩ := hwf
+      have hYc : ∀ γ, (Y₁ : LftMultiset).count γ ≠ 0 → γ ∉ (Γ.kill α).consumed :=
+        fun γ hγ hγC => Finset.notMem_empty γ (hY₁c ▸ Finset.mem_inter.mpr
+          ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
+      have hwc := Value.WellFormed.toBC_wf hD hwf_c
+      have hch := hchain.layoutMap hD φ (bc_wfc hwc).1 (bc_wfc hwc).2
+        (BC.ExtLftCtx.disj_kill hX α) hYc
+      rw [← Value.toBC_layoutMap] at hch
+      have h' := chainForget.layoutMap hD φ hcf
+        (mutLoan_wfc β (latestFuture_wf hwf_f hwf_s)) hX
+      simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+      simp only [Value.layoutMap]
+      refine .resLoan rfl hY₁ hY₁c hch ?_ (ih hD hwf_c hX) h'
+      unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
+      rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
+      exact hnf
+  | @activatedResLoan Γ μ Α Y U inside v v_l α β τ_p τ_c τ_f ηs hv hα hcf hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, hwf_rl, hwf_l, -⟩ := hwf
+      obtain ⟨-, hwL⟩ := BC.Value.WellFormed.iff_closed_L.mp hwf_rl
+      have hcl := BC.Value.WellFormed.closed _ hwf_rl
+      rw [BC.Value.WellFormedL.resLoan_iff] at hwL
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hcl
+      have hwf_f : τ_f.WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.iff_closed_L.mpr ⟨hcl.2.2.2.2, hwL.2.2.2.2⟩
+      have h' := chainForget.layoutMap hD φ hcf (mutLoan_wfc β hwf_f) hX
+      simp only [BCValue.layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .activatedResLoan rfl hα h' (ih hD hwf_l hX)
+  | @ghost Γ μ Α Y U inside v v₀ ηs hv hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      exact .ghost rfl (ih hD hwf hX)
+  | @cyclicResLoan Γ μ Α Y U inside v v_c vis ℓ Α_c β₀ β τ_f τs hv hcf =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, -, -, hwf_f, hwf_s⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf
+        (mutLoan_wfc (some β) (latestFuture_wf hwf_f hwf_s)) hX
+      simp only [BCValue.layoutMap, ← latestFuture_layoutMap] at h'
+      simp only [Value.layoutMap]
+      exact .cyclicResLoan rfl h'
+  | @box Γ μ Α Y U inside v v_inner hv hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      exact .box rfl (ih hD hwf hX)
+  | @bot Γ μ Α Y U inside v v_inner τ hv =>
+      intro _ _ _ _ _
+      subst hv
+      cases v_inner with
+      | none =>
+          simp only [Value.layoutMap]
+          exact .bot rfl
+      | some w =>
+          simp only [Value.layoutMap]
+          exact .bot rfl
+  | @fnPtr Γ μ Α Y U inside v f τs τ_fn τ_fn_0 hv =>
+      intro _ _ _ _ _
+      subst hv
+      simp only [Value.layoutMap]
+      exact .fnPtr rfl
+  | @tuple Γ μ Α Y U inside v vs Ys Us hv hlenY hY hhid hlenU hU hUY hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      refine .tuple rfl (by simpa using hlenY) hY (fun i hi hi' => ?_) (by simpa using hlenU) hU
+        hUY (fun i hi hi' hi'' => ?_)
+      · simp only [List.getElem_map, Value.hiddenOf_layoutMap]
+        exact hhid i (by simpa using hi) hi'
+      · have hi₀ : i < vs.length := by simpa using hi
+        simp only [List.getElem_map]
+        exact ih i hi₀ hi' hi'' hD (hwf.get i hi₀) hX
+  | @mutBorrow Γ μ Α Y U inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hY₁c hchain hnf hf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_c, -⟩ := hwf
+      have hYc : ∀ γ, (Y₁ : LftMultiset).count γ ≠ 0 → γ ∉ (Γ.kill β).consumed :=
+        fun γ hγ hγC => Finset.notMem_empty γ (hY₁c ▸ Finset.mem_inter.mpr
+          ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
+      have hwc := Value.WellFormed.toBC_wf hD hwf_c
+      have hch := hchain.layoutMap hD φ (bc_wfc hwc).1 (bc_wfc hwc).2
+        (BC.ExtLftCtx.disj_kill hX β) hYc
+      rw [← Value.toBC_layoutMap] at hch
+      simp only [Value.layoutMap]
+      refine .mutBorrow rfl hY₁ hY₁c hch ?_ (ih hD hwf_c hX)
+      unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
+      rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
+      exact hnf
+  | @adt Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs Γ' Ys Us hv hd hcons hlenτ hn hlenvs
+      hcf hΓ' hlenY hlenU htrue hfalse hUY hf ih =>
+      intro hD _ _ hwf hX
+      subst hv hΓ'
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, hwf_vs, hwf_τs⟩ := hwf
+      simp only [Value.layoutMap]
+      refine .adt rfl hd hcons ?_ hn (by simpa using hlenvs) (fun hc => ?_) rfl
+        (by simpa using hlenY) (by simpa using hlenU) (fun hc => ?_) (fun hc k hk hk' => ?_)
+        hUY (fun k hk hk' hk'' => ?_)
+      · cases cons with
+        | false => simpa using hlenτ
+        | true => simpa using hlenτ
+      · subst hc
+        obtain ⟨αs, hαs, hlenα, hcf'⟩ := hcf rfl
+        refine ⟨αs, hαs, hlenα, ?_⟩
+        have hwfc : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC ∧
+            (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).Closed := by
+          refine ⟨BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩,
+            fun τ hτ => (hwf_τs τ hτ).toL⟩, ?_⟩
+          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff]
+          refine ⟨fun a ha => ?_, fun τ hτ => BC.Value.WellFormed.closed τ (hwf_τs τ hτ)⟩
+          obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+          cases b with
+          | none => simp [BC.LftVar.ofOpt, BC.LftVar.ClosedIn]
+          | some c => simp [BC.LftVar.ofOpt, BC.LftVar.ClosedIn]
+        have h' := chainForget.layoutMap hD φ hcf' hwfc hX
+        simp only [BCValue.layoutMap] at h'
+        simpa using h'
+      · obtain ⟨h₁, h₂, h₃⟩ := htrue hc
+        refine ⟨h₁, h₂, fun k hk hk' => ?_⟩
+        simp only [List.getElem_map, Value.hiddenOf_layoutMap]
+        exact h₃ k (by simpa using hk) hk'
+      · simp only [List.getElem_map, Value.hiddenOf_layoutMap]
+        exact hfalse hc k (by simpa using hk) hk'
+      · have hk₀ : k < vs.length := by simpa using hk
+        simp only [List.getElem_map]
+        refine ih k hk₀ hk' hk'' hD (hwf_vs.get k hk₀) ?_
+        have hX' := BC.ExtLftCtx.disj_extendC hX (BC.LftOptConstraint.leEach μ ηs)
+        cases cons with
+        | false =>
+            simp only [BC.ExtLftCtx.withConsumed, Bool.false_eq_true, ↓reduceIte,
+              Finset.inter_empty]
+        | true =>
+            simpa only [BC.ExtLftCtx.withConsumed, ↓reduceIte] using hX'
+  | @ifThenElse Γ μ Α Y U inside source v s b τ_i_0 τ hv hf hcf ih =>
+      intro hD _ _ hwf hX
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hwf_v, hwf_τ, -⟩ := hwf
+      have h' := chainForget.layoutMap hD φ hcf (bc_wfc hwf_τ) hX
+      simp only [Value.layoutMap]
+      exact .ifThenElse rfl (ih hD hwf_v hX) h'
+
+/-! ### Positional typing along `L_φ` -/
+
+theorem Value.own_layoutMap (φ : Lifetime → Lifetime) (v : Value) :
+    (v.layoutMap φ).own = v.own := by
+  cases v with
+  | adt T n cons αs? τs vs ηs =>
+      cases cons with
+      | false => simp only [Value.layoutMap, Value.own]
+      | true => simp only [Value.layoutMap, Value.own]
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c =>
+      simp only [Value.layoutMap, Value.own, Value.hiddenOf_layoutMap]
+  | bot inner τ =>
+      cases inner with
+      | none => simp only [Value.layoutMap, Value.own]
+      | some w => simp only [Value.layoutMap, Value.own]
+  | _ => simp only [Value.layoutMap, Value.own]
+
+/-- The start of a chain to a closed structurally well-formed type is closed and structurally
+    well formed. -/
+theorem Chain.start_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (h : Chain D Δ Γ Y Α m τ τ') (hw : τ'.WellFormedL D Δ.toBC) (hc : τ'.Closed) :
+    τ.WellFormedL D Δ.toBC ∧ τ.Closed := by
+  obtain ⟨n, τs, Xs, h0, hlast, -, hsteps⟩ := h
+  subst h0 hlast
+  have key : ∀ k (hk : k ≤ n), (τs ⟨n - k, by omega⟩).WellFormedL D Δ.toBC ∧
+      (τs ⟨n - k, by omega⟩).Closed := by
+    intro k
+    induction k with
+    | zero => exact fun _ => ⟨hw, hc⟩
+    | succ k ih =>
+        intro hk
+        obtain ⟨hwk, hck⟩ := ih (by omega)
+        have hstep := hsteps ⟨n - (k + 1), by omega⟩
+        have e₁ : (⟨n - (k + 1), by omega⟩ : Fin n).castSucc =
+            (⟨n - (k + 1), by omega⟩ : Fin (n + 1)) := rfl
+        have e₂ : (⟨n - (k + 1), by omega⟩ : Fin n).succ = (⟨n - k, by omega⟩ : Fin (n + 1)) :=
+          Fin.ext (by simp only [Fin.val_succ]; omega)
+        rw [e₁, e₂] at hstep
+        have hcs := (hstep.closed_iff hD).mpr hck
+        exact ⟨(hstep.wellFormedL_iff hD hcs).mpr hwk, hcs⟩
+  have := key n le_rfl
+  simp only [Nat.sub_self] at this
+  exact this
+
+/-- **Positional typing along `L_φ`**: a well-formed value typed at a closed structurally
+    well-formed type, in a context binding nothing, has its image typed at the image of the
+    type. -/
+theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y U v τ) :
+    D.WellFormed → ∀ {Α₀ : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ₀ Α₀ ad →
+      τ.WellFormedL D Δ.toBC → τ.Closed → Γ.exists = ∅ →
+      HasTypeY D Δ Γ Α Y U (v.layoutMap φ) (BCL φ τ) := by
+  induction h with
+  | @exact Γ Α Y U v target ht hhid hnf =>
+      intro _ _ _ _ _ _ _
+      subst ht
+      refine .exact (Value.toBC_layoutMap φ v).symm ?_ ?_
+      · rw [Value.hiddenOf_layoutMap, Value.own_layoutMap]
+        exact hhid
+      · unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
+        rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
+        exact hnf
+  | @tail Γ Α Y U Y₁ U₁ Y₂ v τ τ' h hchain hY hU hUY hYc hnf ih =>
+      intro hD _ _ hwf hw hc hE
+      obtain ⟨hwτ, hcτ⟩ := hchain.start_wellFormedL_closed hD hw hc
+      have hYc' : ∀ γ, (Y₂ : LftMultiset).count γ ≠ 0 → γ ∉ Γ.consumed := fun γ hγ hγC =>
+        Finset.notMem_empty γ (hYc ▸ Finset.mem_inter.mpr
+          ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
+      refine .tail (ih hD hwf hwτ hcτ hE)
+        (hchain.layoutMap hD φ hwτ hcτ (by rw [hE]; exact Finset.empty_inter _) hYc')
+        hY hU hUY hYc ?_
+      unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
+      rw [BCValue.lifetimes_layoutMap]
+      exact hnf
+  | @tuple Γ Α Y U source target vs τs Ys Us hs ht hlen hlenY hYs hhid hlenU hUs hUY hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      simp only [BC.Value.WellFormedL.tuple_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      refine .tuple rfl rfl (by simpa using hlen) (by simpa using hlenY) hYs
+        (fun i hi hi' => ?_) (by simpa using hlenU) hUs hUY (fun i hi hi' hi'' hi''' => ?_)
+      · simp only [List.getElem_map, Value.hiddenOf_layoutMap]
+        exact hhid i (by simpa using hi) hi'
+      · have hi₀ : i < vs.length := by simpa using hi
+        have hi₁ : i < τs.length := by simpa using hi'
+        simp only [List.getElem_map]
+        exact ih i hi₀ hi₁ hi'' hi''' hD (hwf.get i hi₀) (hw _ (List.getElem_mem hi₁))
+          (hc _ (List.getElem_mem hi₁)) hE
+  | @cons Γ Α Y U source target T n αs? τs υs ηs τs' Ys Us hs ht hlen hlenY hYs hhid hlenU
+      hUs hUY hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, hwf_υs, -⟩ := hwf
+      simp only [BC.Value.WellFormedL.cons_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap, ↓reduceIte]
+      refine .cons rfl rfl (by simpa using hlen) (by simpa using hlenY) hYs
+        (fun k hk hk' => ?_) (by simpa using hlenU) hUs hUY (fun k hk hk' hk'' hk''' => ?_)
+      · simp only [List.getElem_map, Value.hiddenOf_layoutMap]
+        exact hhid k (by simpa using hk) hk'
+      · have hk₀ : k < υs.length := by simpa using hk
+        have hk₁ : k < τs'.length := by simpa using hk'
+        simp only [List.getElem_map]
+        exact ih k hk₀ hk₁ hk'' hk''' hD (hwf_υs.get k hk₀) (hw.2.2 _ (List.getElem_mem hk₁))
+          (hc.2 _ (List.getElem_mem hk₁)) hE
+  | @mutBorrow Γ Α Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hs ht hge hnf
+      hsub hnfp hnfp' hYc hUc hUY hdisj hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_c, hwf_p⟩ := hwf
+      simp only [BC.Value.WellFormedL.mutBorrow_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      refine .mutBorrow rfl rfl hge hnf
+        (BC.ExtSubtype.layoutMapRec hD φ hsub hw.2.1 hc.2.1 (BC.ExtLftCtx.disj_seal Γ))
+        (hnfp.layoutMap φ) (hnfp'.layoutMap φ) hYc hUc hUY ?_
+        (ih hD hwf_c hw.2.2 hc.2.2 hE)
+      rw [BCValue.lifetimes_layoutMap, BCValue.lifetimes_layoutMap]
+      exact hdisj
+  | @resLoan Γ Α Y U Y_c U_c source target ℓ α₀ β₀ α α' β β' vis τ_p τ'_p τ'_c τ_f τ'_f τ_s
+      v_c hs ht hge hle hnf hsubp hsubf hnfp hnfp' hnfl hnff hYc hUc hUY hdisj hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_c, -, -, -, -, -, -, hwf_f, hwf_s⟩ := hwf
+      have hlat := latestFuture_wf hwf_f hwf_s
+      simp only [BC.Value.WellFormedL.resLoan_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      have hsubf' := BC.ExtSubtype.layoutMapRec hD φ hsubf (bc_wfc hlat).1 (bc_wfc hlat).2
+        (BC.ExtLftCtx.disj_seal Γ)
+      rw [← latestFuture_layoutMap] at hsubf'
+      refine .resLoan rfl rfl hge hle hnf
+        (BC.ExtSubtype.layoutMapRec hD φ hsubp hw.2.2.1 hc.2.1 (BC.ExtLftCtx.disj_seal Γ))
+        hsubf' (hnfp.layoutMap φ) (hnfp'.layoutMap φ)
+        (by rw [latestFuture_layoutMap]; exact hnfl.layoutMap φ) (hnff.layoutMap φ)
+        hYc hUc hUY ?_ (ih hD hwf_c hw.2.2.2.1 hc.2.2.1 hE)
+      rw [latestFuture_layoutMap, BCValue.lifetimes_layoutMap, BCValue.lifetimes_layoutMap,
+        BCValue.lifetimes_layoutMap, BCValue.lifetimes_layoutMap]
+      exact hdisj
+  | @shrLoanHidden Γ Α Y U source v τ ℓ α hs hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      exact .shrLoanHidden rfl (ih hD hwf.2 hw hc hE)
+  | @ghost Γ Α Y U source v τ ηs hs hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.layoutMap]
+      exact .ghost rfl (ih hD hwf hw hc hE)
+  | @box Γ Α Y U source v target τ hs ht hf ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      simp only [BC.Value.WellFormedL.box_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      exact .box rfl rfl (ih hD hwf hw hc hE)
+  | @bot Γ Α Y U Y₁ v target τ_b τ' X ht hle hdisj hchain hforget hcomp hforgU hct hnf =>
+      intro hD _ _ hwf hw hc hE
+      subst ht
+      simp only [BC.Value.WellFormedL.bot_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      have hX : Γ.exists ∩ Γ.consumed = ∅ := by rw [hE]; exact Finset.empty_inter _
+      have hY : ∀ γ, (Y₁ : LftMultiset).count γ ≠ 0 → γ ∉ Γ.consumed := by
+        intro γ hγ hγC
+        have hmem : γ ∈ (Y₁ + X.val).toFinset := by
+          rw [Multiset.mem_toFinset]
+          exact Multiset.mem_add.mpr (Or.inl (Multiset.count_ne_zero.mp hγ))
+        exact Finset.notMem_empty γ (hdisj ▸ Finset.mem_inter.mpr ⟨hmem, hγC⟩)
+      have hXc : X ∩ Γ.consumed = ∅ := by
+        refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
+        obtain ⟨hγX, hγC⟩ := Finset.mem_inter.mp hγ
+        have hmem : γ ∈ (Y₁ + X.val).toFinset := by
+          rw [Multiset.mem_toFinset]
+          exact Multiset.mem_add.mpr (Or.inr hγX)
+        exact Finset.notMem_empty γ (hdisj ▸ Finset.mem_inter.mpr ⟨hmem, hγC⟩)
+      have hwv := Value.WellFormed.toBC_wf hD hwf
+      obtain ⟨hwv', hcv'⟩ := bc_wfc hwv
+      obtain ⟨hw', hc'⟩ := hchain.end_wellFormedL_closed hD hwv' hcv'
+      have hch := hchain.layoutMap hD φ hwv' hcv' hX hY
+      rw [← Value.toBC_layoutMap] at hch
+      simp only [BCValue.layoutMap]
+      refine .bot rfl hle hdisj hch
+        (BC.ExtForgettable.layoutMapRec hD φ hforget hw' hc'
+          (BC.ExtLftCtx.disj_withExists_union hX hXc))
+        ((BC.Compat.self_layoutMap φ hD hw' hc').symm.trans
+          (hcomp.trans (BC.Compat.self_substLifetimes φ hD hw hc)))
+        (ForgettableU.layoutMap φ hforgU hD hwf hX) ?_ ?_
+      · unfold CompatType at hct ⊢
+        rw [Value.toBC_layoutMap]
+        exact (BC.Compat.self_layoutMap φ hD hwv' hcv').symm.trans
+          (hct.trans (BC.Compat.self_substLifetimes φ hD hw hc))
+      · unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
+        rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
+        exact hnf
+  | @ifThenElseTrue Γ Α Y U Y_v U_v source v target τ_i_0 τ τ' s hs ht hY hU hUY hdisj hnf hf
+      ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      simp only [BC.Value.WellFormedL.ifThenElse_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      refine .ifThenElseTrue rfl rfl hY hU hUY ?_ (hnf.layoutMap φ)
+        (ih hD hwf.1 hw.2.1 hc.1 hE)
+      rw [BCValue.lifetimes_layoutMap]
+      exact hdisj
+  | @ifThenElseFalse Γ Α Y U Y_v U_v source v target τ_i_0 τ τ' s hs ht hY hU hUY hdisj hnf hf
+      ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      simp only [BC.Value.WellFormedL.ifThenElse_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      refine .ifThenElseFalse rfl rfl hY hU hUY ?_ (hnf.layoutMap φ)
+        (ih hD hwf.1 hw.2.2 hc.2 hE)
+      rw [BCValue.lifetimes_layoutMap]
+      exact hdisj
+
+/-- A typing in `ext(Γ)` is kept at every layout-equivalent closed structurally well-formed
+    type, by one more chain step binding nothing (`ExtSubtype.of_layout`). -/
+theorem HasTypeY.retype_layout (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {w : Value} {σ σ' : BC.Value}
+    (h : HasTypeY D Δ (.ext Γ) Α Y U w σ) (hUY : U ≤ Y) (hl : BC.Value.LayoutEquivalent D σ σ')
+    (hw : σ.WellFormedL D Δ.toBC) (hc : σ.Closed) (hw' : σ'.WellFormedL D Δ.toBC)
+    (hc' : σ'.Closed) :
+    HasTypeY D Δ (.ext Γ) Α Y U w σ' := by
+  have hnf : ∀ τ : BC.Value, ((BC.ExtLftCtx.ext Γ).withExists
+      ((BC.ExtLftCtx.ext Γ).exists ∪ ∅)).NoForbidden τ := fun τ => by
+    simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext,
+      BC.ExtLftCtx.withExists]
+  have hstep := (BC.ExtSubtype.of_layout hD hl hc hc' hw hw' Α .regular
+    (by simp [BC.ExtLftCtx.ext, BC.ExtLftCtx.withExists]) (hnf σ) (hnf σ')).1
+  have hchain : Chain D Δ (.ext Γ) ((0 : Multiset Lifetime) : LftMultiset) Α .regular σ σ' := by
+    refine ⟨1, ![σ, σ'], fun _ => ∅, rfl, rfl, fun γ => by simp, fun i => ?_⟩
+    match i with
+    | ⟨0, _⟩ => exact hstep
+  refine .tail h hchain (by simp) (by simp) hUY (by simp) ?_
+  simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]
+
+/-- **Typing along `L_φ`**, at the image of a closed well-formed type. -/
+theorem HasType.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value} (h : HasType D Δ Γ Α v τ)
+    {Γ₀ : LftCtx} {Α₀ : BC.LftSet} {ad : Bool} (hwf : v.WellFormed D Δ Γ₀ Α₀ ad)
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
+    HasType D Δ Γ Α (v.layoutMap φ) (BCL φ τ) := by
+  unfold HasType at h ⊢
+  rw [Value.hiddenOf_layoutMap]
+  exact HasTypeY.layoutMap φ h hD hwf hw hc rfl
+
+/-- **Typing along `L_φ`**, at every closed structurally well-formed type layout-equivalent to
+    the image of the type. -/
+theorem HasType.layoutMap_retype (hD : D.WellFormed) (φ : Lifetime → Lifetime) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ τ' : BC.Value} (h : HasType D Δ Γ Α v τ)
+    {Γ₀ : LftCtx} {Α₀ : BC.LftSet} {ad : Bool} (hwf : v.WellFormed D Δ Γ₀ Α₀ ad)
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
+    (hl : BC.Value.LayoutEquivalent D τ τ') (hw' : τ'.WellFormedL D Δ.toBC)
+    (hc' : τ'.Closed) :
+    HasType D Δ Γ Α (v.layoutMap φ) τ' :=
+  HasTypeY.retype_layout hD (HasType.layoutMap hD φ h hwf hw hc) le_rfl
+    ((BCValue.layoutEquivalent_layoutMap hD τ φ hw hc).symm.trans hl)
+    (BC.wfL_lm' φ hD hw hc) (BCValue.closed_layoutMap φ hc) hw' hc'
+
+/-- Compatibility of the images of compatible closed structurally well-formed types. -/
+theorem BCValue.compat_layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
+    {Δ : BC.TyVarCtx} {τ τ' : BC.Value} (h : BC.Compat D τ τ')
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) (hw' : τ'.WellFormedL D Δ) (hc' : τ'.Closed) :
+    BC.Compat D (BCL φ τ) (BCL φ τ') :=
+  (BC.Compat.self_layoutMap φ hD hw hc).symm.trans
+    (h.trans (BC.Compat.self_layoutMap φ hD hw' hc'))
+
+/-! ### Value well-formedness along `L_φ` -/
+
+/-- The frozen-value condition of a type variable's value along `L_φ`. -/
+theorem Value.FrozenValue.layoutMap (φ : Lifetime → Lifetime)
+    (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x) {Γ : LftCtx} {v : Value}
+    (h : v.FrozenValue Γ) : (v.layoutMap φ).FrozenValue Γ := by
+  -- TODO(exadt-w2): `Value.Frozen` along `L_φ`: every clause but the function-pointer one is
+  -- unchanged (layout annotations are not inspected, `BCValueAllFrozenDeep` ignores `⊥` and the
+  -- type arguments of `cons`); the function-pointer clause of `BCValueAllFrozenDeep` re-picks the
+  -- fresh `β⃗` outside `allLifetimes(L_φ(τ))`, as `BCValue.AllValidLifetimes.layoutMap` does.
+  sorry
+
+private theorem values_wf_map {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool}
+    (f : Value → Value) :
+    ∀ vs : List Value, Values.WellFormed D Δ Γ Α vs ad →
+      (∀ v ∈ vs, v.WellFormed D Δ Γ Α ad → (f v).WellFormed D Δ Γ Α ad) →
+      Values.WellFormed D Δ Γ Α (vs.map f) ad
+  | [], _, _ => trivial
+  | v :: vs, h, hf =>
+      ⟨hf v List.mem_cons_self h.1,
+        values_wf_map f vs h.2 fun w hw => hf w (List.mem_cons_of_mem _ hw)⟩
+
+/-- **Value well-formedness along `L_φ`.** -/
+theorem Value.WellFormed.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
+    (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x) {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ {v : Value} {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ Α ad →
+      (v.layoutMap φ).WellFormed D Δ Γ Α ad := by
+  have hext : ∀ X : Finset Lifetime, (BC.ExtLftCtx.ext Γ).withExists X = ⟨Γ, X, ∅⟩ :=
+    fun _ => rfl
+  have hdisj : (BC.ExtLftCtx.ext Γ).exists ∩ (BC.ExtLftCtx.ext Γ).consumed = ∅ := by
+    simp [BC.ExtLftCtx.ext]
+  have hwfl : ∀ {τ : BC.Value}, τ.WellFormed D Δ.toBC → (BCL φ τ).WellFormed D Δ.toBC :=
+    fun h => BCValue.wellFormed_layoutMap hD φ h
+  have hsub : ∀ {Α' : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value},
+      BC.ExtSubtype D Δ.toBC (.ext Γ) Α' m τ τ' → τ.WellFormed D Δ.toBC →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) Α' m (BCL φ τ) (BCL φ τ') :=
+    fun h hw => BC.ExtSubtype.layoutMapRec hD φ h hw.toL (BC.Value.WellFormed.closed _ hw) hdisj
+  have hcomp : ∀ {τ τ' : BC.Value}, BC.Compat D τ τ' → τ.WellFormed D Δ.toBC →
+      τ'.WellFormed D Δ.toBC → BC.Compat D (BCL φ τ) (BCL φ τ') :=
+    fun h hw hw' => BCValue.compat_layoutMap hD φ h hw.toL (BC.Value.WellFormed.closed _ hw)
+      hw'.toL (BC.Value.WellFormed.closed _ hw')
+  have hpin : ∀ {τ τ' : BC.Value}, Pin D Δ (.ext Γ) ∅ .sharedStrict τ τ' →
+      τ.WellFormed D Δ.toBC → Pin D Δ (.ext Γ) ∅ .sharedStrict (BCL φ τ) (BCL φ τ') :=
+    fun h hw => Pin.layoutMap hD φ h hw.toL (BC.Value.WellFormed.closed _ hw) rfl
+  have hseq : ∀ {Α' : BC.LftSet} {τ : BC.Value} {τs : List BC.Value},
+      subtypeSequence D Δ (.ext Γ) Α' τ τs → τ.WellFormed D Δ.toBC →
+      subtypeSequence D Δ (.ext Γ) Α' (BCL φ τ) (τs.map (BCL φ)) :=
+    fun h hw => subtypeSequence.layoutMap hD φ h hw.toL (BC.Value.WellFormed.closed _ hw)
+  have hall : ∀ {τs : List BC.Value}, (∀ τ ∈ τs, τ.WellFormed D Δ.toBC) →
+      ∀ τ ∈ τs.map (BCL φ), τ.WellFormed D Δ.toBC := by
+    intro τs h τ hτ
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
+    exact hwfl (h u hu)
+  have hforget : ∀ {Α' Α₀ : BC.LftSet} {ad : Bool} {inside : Bool} {w : Value},
+      Forgettable₀ D Δ (.ext Γ) Α' inside w → w.WellFormed D Δ Γ Α₀ ad →
+      Forgettable₀ D Δ (.ext Γ) Α' inside (w.layoutMap φ) := by
+    intro Α' Α₀ ad inside w h hw
+    unfold Forgettable₀ Forgettable at h ⊢
+    rw [Value.hiddenOf_layoutMap]
+    exact ForgettableU.layoutMap φ h hD hw hdisj
+  have hctype : ∀ {Α₀ : BC.LftSet} {ad : Bool} {w : Value} {τ : BC.Value},
+      CompatType D w τ → w.WellFormed D Δ Γ Α₀ ad → τ.WellFormed D Δ.toBC →
+      CompatType D (w.layoutMap φ) (BCL φ τ) := by
+    intro Α₀ ad w τ h hw hτ
+    unfold CompatType at h ⊢
+    rw [Value.toBC_layoutMap]
+    exact hcomp h (Value.WellFormed.toBC_wf hD hw) hτ
+  have hht : ∀ {Γ' : LftCtx} {Α' Α₀ : BC.LftSet} {ad : Bool} {w : Value} {τ : BC.Value},
+      HasType D Δ Γ' Α' w τ → w.WellFormed D Δ Γ Α₀ ad → τ.WellFormed D Δ.toBC →
+      HasType D Δ Γ' Α' (w.layoutMap φ) (BCL φ τ) :=
+    fun h hw hτ => HasType.layoutMap hD φ h hw hτ.toL (BC.Value.WellFormed.closed _ hτ)
+  have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ Α ad →
+      sizeOf v < n → (v.layoutMap φ).WellFormed D Δ Γ Α ad := by
+    intro n
+    induction n with
+    | zero =>
+        intro v Α ad _ hsize
+        omega
+    | succ n ih =>
+        intro v Α ad hwf hsize
+        cases v with
+        | lit q lv =>
+            simp only [Value.layoutMap]
+            exact hwf
+        | var name w =>
+            obtain ⟨τ, hlook, hwf_w, hty, hfz, hwτ, hfg⟩ := hwf
+            have hw' := ih hwf_w (by simp only [Value.var.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            refine ⟨τ, hlook, hw', ?_, Value.FrozenValue.layoutMap φ hφ hfz, hwτ,
+              fun hf => hforget (hfg hf) hwf_w⟩
+            exact HasType.layoutMap_retype hD φ hty hwf_w hwτ.toL
+              (BC.Value.WellFormed.closed _ hwτ) (BC.Value.LayoutEquivalent.refl rfl) hwτ.toL
+              (BC.Value.WellFormed.closed _ hwτ)
+        | tuple vs =>
+            simp only [Value.layoutMap]
+            refine values_wf_map (Value.layoutMap φ) vs hwf fun w hw hwfw => ih hwfw ?_
+            have := List.sizeOf_lt_of_mem hw
+            simp only [Value.tuple.sizeOf_spec] at hsize
+            omega
+        | mutLoan vis ℓ α₀ α τ_f τs =>
+            obtain ⟨hle, hvis, hseq', hwf_f, hwf_s⟩ := hwf
+            simp only [Value.layoutMap]
+            exact ⟨hle, hvis, hseq hseq' hwf_f, hwfl hwf_f, hall hwf_s⟩
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            obtain ⟨hle, hct, hs, hwf_w, hwf_p⟩ := hwf
+            have hw' := ih hwf_w (by simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact ⟨hle, hctype hct hwf_w hwf_p, hsub hs hwf_p, hw', hwfl hwf_p⟩
+        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
+            obtain ⟨hpc, hdead, hwf_p, hwf_c, hs, hp, hwf_c0⟩ := hwf
+            simp only [Value.layoutMap]
+            exact ⟨hcomp hpc hwf_p hwf_c, hdead, hwfl hwf_p, hwfl hwf_c, hsub hs hwf_p,
+              hpin hp hwf_c0, hwfl hwf_c0⟩
+        | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+            obtain ⟨hvis, hcov, hseq', hwf_f, hwf_s⟩ := hwf
+            simp only [Value.layoutMap]
+            exact ⟨hvis, hcov, hseq hseq' hwf_f, hwfl hwf_f, hall hwf_s⟩
+        | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
+            obtain ⟨hpc, hdead, hty, hwf_w, hwf_p, hwf_c, hs, hp, hwf_c0⟩ := hwf
+            have hw' := ih hwf_w
+              (by simp only [Value.cyclicMutBorrow.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact ⟨hcomp hpc hwf_p hwf_c, hdead, hht hty hwf_w hwf_c, hw', hwfl hwf_p,
+              hwfl hwf_c, hsub hs hwf_p, hpin hp hwf_c0, hwfl hwf_c0⟩
+        | virtualMutLoan α₀ α w τ_f τs =>
+            obtain ⟨hwf_w, hle, hty, hseq', hfg, hwf_f, hwf_s⟩ := hwf
+            have hw' := ih hwf_w
+              (by simp only [Value.virtualMutLoan.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact ⟨hw', hle, hht hty hwf_w hwf_f, hseq hseq' hwf_f, hforget hfg hwf_w,
+              hwfl hwf_f, hall hwf_s⟩
+        | fakeMutLoan α w =>
+            have hw' := ih (v := w) hwf
+              (by simp only [Value.fakeMutLoan.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact hw'
+        | shrLoan vis ℓ α w =>
+            obtain ⟨hvis, hwf_w⟩ := hwf
+            have hw' := ih hwf_w (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact ⟨hvis, hw'⟩
+        | shrBorrow ℓ α₀ τ₀ α τ =>
+            obtain ⟨hs, hle, hwf₀, hwf_τ⟩ := hwf
+            have hwsb : (BC.Value.shrBorrow (some α₀) τ₀).WellFormed D Δ.toBC :=
+              BC.Value.WellFormed.iff_closed_L.mpr
+                ⟨by simp only [BC.Value.Closed, BC.Value.ClosedIn]
+                    exact ⟨lftVar_ofOpt_closed (some α₀), BC.Value.WellFormed.closed _ hwf₀⟩,
+                  BC.Value.WellFormedL.shrBorrow_iff.mpr hwf₀.toL⟩
+            have hs' := hsub hs hwsb
+            simp only [BCValue.layoutMap] at hs'
+            simp only [Value.layoutMap]
+            exact ⟨hs', hle, hwfl hwf₀, hwfl hwf_τ⟩
+        | deadShrBorrow α τ₀ τ =>
+            obtain ⟨hs, hdead, hwf_τ, hwf₀⟩ := hwf
+            have hwsb : (BC.Value.shrBorrow α τ₀).WellFormed D Δ.toBC :=
+              BC.Value.WellFormed.iff_closed_L.mpr
+                ⟨by simp only [BC.Value.Closed, BC.Value.ClosedIn]
+                    exact ⟨lftVar_ofOpt_closed α, BC.Value.WellFormed.closed _ hwf₀⟩,
+                  BC.Value.WellFormedL.shrBorrow_iff.mpr hwf₀.toL⟩
+            have hs' := hsub hs hwsb
+            simp only [BCValue.layoutMap] at hs'
+            simp only [Value.layoutMap]
+            exact ⟨hs', hdead, hwfl hwf_τ, hwfl hwf₀⟩
+        | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+            obtain ⟨h₁, h₂, h₃, hres, hseq', hc, hs, hwf_p, hwf_f, hwf_s⟩ := hwf
+            have hlat := latestFuture_wf hwf_p hwf_s
+            have hc' := hcomp hc hlat hwf_f
+            rw [← latestFuture_layoutMap] at hc'
+            simp only [Value.layoutMap]
+            exact ⟨h₁, h₂, h₃, hres, hseq hseq' hwf_p, hc', hsub hs hwf_f, hwfl hwf_p,
+              hwfl hwf_f, hall hwf_s⟩
+        | activatedResBorrow α τ_p β τ_f w =>
+            obtain ⟨hwrb, hwf_w, hty⟩ := hwf
+            have hw' := ih hwf_w
+              (by simp only [Value.activatedResBorrow.sizeOf_spec] at hsize; omega)
+            obtain ⟨hcl, hwL⟩ := BC.Value.WellFormed.iff_closed_L.mp hwrb
+            rw [BC.Value.WellFormedL.resBorrow_iff] at hwL
+            simp only [BC.Value.Closed, BC.Value.ClosedIn] at hcl
+            have hwmb : (BC.Value.mutBorrow β τ_f τ_p).WellFormed D Δ.toBC :=
+              BC.Value.WellFormed.iff_closed_L.mpr
+                ⟨by simp only [BC.Value.Closed, BC.Value.ClosedIn]
+                    exact ⟨lftVar_ofOpt_closed β, hcl.2.2.2, hcl.2.1⟩,
+                  BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hwL.1.symm, hwL.2.2, hwL.2.1⟩⟩
+            have hwrb' := hwfl hwrb
+            have hty' := hht hty hwf_w hwmb
+            simp only [BCValue.layoutMap] at hwrb' hty'
+            simp only [Value.layoutMap]
+            exact ⟨hwrb', hw', hty'⟩
+        | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+            obtain ⟨h₁, hcov, hc, hs, hseq', hwf_f, hwf_p, hwf_s⟩ := hwf
+            have hlat := latestFuture_wf hwf_p hwf_s
+            have hc' := hcomp hc hwf_f hlat
+            rw [← latestFuture_layoutMap] at hc'
+            simp only [Value.layoutMap]
+            exact ⟨h₁, hcov, hc', hsub hs hwf_f, hseq hseq' hwf_p, hwfl hwf_f, hwfl hwf_p,
+              hall hwf_s⟩
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            obtain ⟨h₁, h₂, h₃, hwf_w, hct, hpf, hseq', hres, hvis, hwf_p, hwf_f, hwf_s⟩ := hwf
+            have hw' := ih hwf_w (by simp only [Value.resLoan.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            refine ⟨h₁, h₂, h₃, hw', hctype hct hwf_w hwf_p, hcomp hpf hwf_p hwf_f,
+              hseq hseq' hwf_f, fun hr => ?_, hvis, hwfl hwf_p, hwfl hwf_f, hall hwf_s⟩
+            obtain ⟨hdead, hty, hfg⟩ := hres hr
+            exact ⟨hdead, hht hty hwf_w hwf_p, hforget hfg hwf_w⟩
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            obtain ⟨hdead, hwrl, hwf_w, hty⟩ := hwf
+            have hw' := ih hwf_w
+              (by simp only [Value.activatedResLoan.sizeOf_spec] at hsize; omega)
+            obtain ⟨hcl, hwL⟩ := BC.Value.WellFormed.iff_closed_L.mp hwrl
+            rw [BC.Value.WellFormedL.resLoan_iff] at hwL
+            simp only [BC.Value.Closed, BC.Value.ClosedIn] at hcl
+            have hwml : (BC.Value.mutLoan β τ_f).WellFormed D Δ.toBC :=
+              BC.Value.WellFormed.iff_closed_L.mpr
+                ⟨by simp only [BC.Value.Closed, BC.Value.ClosedIn]
+                    exact ⟨lftVar_ofOpt_closed β, hcl.2.2.2.2⟩,
+                  BC.Value.WellFormedL.mutLoan_iff.mpr hwL.2.2.2.2⟩
+            have hwrl' := hwfl hwrl
+            have hty' := hht hty hwf_w hwml
+            simp only [BCValue.layoutMap] at hwrl' hty'
+            simp only [Value.layoutMap]
+            exact ⟨hdead, hwrl', hw', hty'⟩
+        | ghost w ηs =>
+            have hw' := ih (v := w) hwf (by simp only [Value.ghost.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact hw'
+        | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w =>
+            obtain ⟨hle, hvis, hseq', hwf_w, hfg, hwf_f, hwf_s⟩ := hwf
+            have hw' := ih hwf_w
+              (by simp only [Value.cyclicResLoan.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact ⟨hle, hvis, hseq hseq' hwf_f, hw', hforget hfg hwf_w, hwfl hwf_f, hall hwf_s⟩
+        | box w =>
+            have hw' := ih (v := w) hwf (by simp only [Value.box.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact hw'
+        | adt T n cons αs? τs vs ηs =>
+            obtain ⟨⟨T_d, hd, hcons, hαlen, hlenτ, hn, hηs, hfields⟩, hwf_vs, hwf_τs⟩ := hwf
+            have hvs' := values_wf_map (Value.layoutMap φ) vs hwf_vs fun w hw hwfw => ih hwfw (by
+              have := List.sizeOf_lt_of_mem hw
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega)
+            obtain ⟨hlenvs, hct, hfalse⟩ := hfields _ rfl
+            have hαs : (αs?.getD (List.replicate T_d.lifetimes.length none)).length =
+                T_d.lifetimes.length := by
+              cases hα : αs? with
+              | none => simp
+              | some αs => simpa using hαlen αs hα
+            have hadt : (BC.Value.adt T ((αs?.getD (List.replicate T_d.lifetimes.length
+                none)).map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
+              BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simpa using hαs.symm, hlenτ.symm⟩,
+                fun τ hτ => (hwf_τs τ hτ).toL⟩
+            have hcτ : BC.Values.ClosedIn [] τs :=
+              BC.Values.LC_iff.mpr fun τ hτ => BC.Value.WellFormed.closed τ (hwf_τs τ hτ)
+            -- the fields stay compatible with the field types at renamed type arguments
+            have hfc : ∀ g : BC.Value → BC.Value,
+                (∀ τ, τ.WellFormed D Δ.toBC → BC.Compat D τ (g τ)) →
+                (∀ τ, τ.WellFormed D Δ.toBC → (g τ).WellFormed D Δ.toBC) →
+                ∀ k (hk : k < (vs.map (Value.layoutMap φ)).length)
+                  (hk' : k < (T_d.fieldTypes n (αs?.getD (List.replicate T_d.lifetimes.length
+                    none)) (τs.map g) (ηs.map some)).length),
+                  CompatType D (vs.map (Value.layoutMap φ))[k]
+                    (T_d.fieldTypes n (αs?.getD (List.replicate T_d.lifetimes.length none))
+                      (τs.map g) (ηs.map some))[k] := by
+              intro g hg hgw k hk hk'
+              have hk₀ : k < vs.length := by simpa using hk
+              have hkf : k < (T_d.fieldTypes n (αs?.getD (List.replicate T_d.lifetimes.length
+                  none)) τs (ηs.map some)).length := by
+                simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'
+              have hwk := Value.WellFormed.toBC_wf hD (hwf_vs.get k hk₀)
+              unfold CompatType
+              simp only [List.getElem_map]
+              rw [Value.toBC_layoutMap]
+              refine (BC.Compat.self_layoutMap φ hD hwk.toL
+                (BC.Value.WellFormed.closed _ hwk)).symm.trans ((hct k hk₀ hkf).trans ?_)
+              exact BC.TypeDecl.fieldTypes_compat_of_args hD hd hlenτ.symm (by simp)
+                (fun v hv => (hwf_τs v hv).toLayout)
+                (fun v hv => by
+                  obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+                  exact (hgw u (hwf_τs u hu)).toLayout)
+                (fun j hj => by
+                  simp only [List.getElem_map]
+                  exact hg _ (hwf_τs _ (List.getElem_mem hj))) k hkf hk'
+            cases cons with
+            | false =>
+                simp only [Value.layoutMap, Bool.false_eq_true, ↓reduceIte]
+                refine ⟨⟨T_d, hd, hcons, hαlen, by simpa using hlenτ, hn, hηs, ?_⟩, hvs',
+                  hall hwf_τs⟩
+                intro _ τf hτf
+                subst hτf
+                refine ⟨by simpa [BC.TypeDecl.fieldTypes] using hlenvs,
+                  hfc (BCL φ) (fun τ hτ => BC.Compat.self_layoutMap φ hD hτ.toL
+                    (BC.Value.WellFormed.closed _ hτ)) (fun τ hτ => hwfl hτ), fun _ => ?_⟩
+                obtain ⟨hαs', hηlen, hty⟩ := hfalse rfl
+                refine ⟨hαs', hηlen, fun k hk hk' => ?_⟩
+                have hk₀ : k < vs.length := by simpa using hk
+                have hkf : k < (T_d.fieldTypes n (αs?.getD (List.replicate T_d.lifetimes.length
+                    none)) τs (ηs.map some)).length := by
+                  simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'
+                have hwF := BC.TypeDecl.fieldTypes_wellFormedL hD hd hadt k hkf hcτ
+                have hcF := BC.TypeDecl.fieldTypes_getElem_closed hD hd hcτ k hkf
+                have hok : BC.SubstWfOk D T_d Δ.toBC τs (τs.map (BCL φ)) := by
+                  refine ⟨hD, hlenτ.symm, by simpa using hlenτ.symm,
+                    fun v hv => (hwf_τs v hv).toL, fun v hv => ?_, ?_,
+                    fun v hv => BC.Value.WellFormed.closed v (hwf_τs v hv), fun v hv => ?_⟩
+                  · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+                    exact (hwfl (hwf_τs u hu)).toL
+                  · rw [List.map_map]
+                    refine List.map_congr_left fun v hv => ?_
+                    exact (BCValue.layoutEquivalent_layoutMap hD v φ (hwf_τs v hv).toL
+                      (BC.Value.WellFormed.closed v (hwf_τs v hv))).shape_eq
+                  · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+                    exact BC.Value.WellFormed.closed _ (hwfl (hwf_τs u hu))
+                have hl := BC.TypeDecl.fieldTypes_layoutEquivalent
+                  (αs := αs?.getD (List.replicate T_d.lifetimes.length none))
+                  (γs := ηs.map some) hok (fun i hi _ => by
+                    simp only [List.getElem_map]
+                    exact BCValue.layoutEquivalent_layoutMap hD _ φ
+                      (hwf_τs _ (List.getElem_mem hi)).toL
+                      (BC.Value.WellFormed.closed _ (hwf_τs _ (List.getElem_mem hi)))) hd hn k hkf
+                have hcτ' : BC.Values.ClosedIn [] (τs.map (BCL φ)) :=
+                  BC.Values.LC_iff.mpr fun v hv => by
+                    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+                    exact BC.Value.WellFormed.closed _ (hwfl (hwf_τs u hu))
+                have hadt' : (BC.Value.adt T ((αs?.getD (List.replicate T_d.lifetimes.length
+                    none)).map BC.LftVar.ofOpt) (τs.map (BCL φ))).WellFormedL D Δ.toBC :=
+                  BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simpa using hαs.symm,
+                    by simpa using hlenτ.symm⟩, fun τ hτ => by
+                      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
+                      exact (hwfl (hwf_τs u hu)).toL⟩
+                simp only [List.getElem_map]
+                exact HasType.layoutMap_retype hD φ (hty k hk₀ hkf) (hwf_vs.get k hk₀) hwF hcF
+                  hl (BC.TypeDecl.fieldTypes_wellFormedL hD hd hadt' k hk' hcτ')
+                  (BC.TypeDecl.fieldTypes_getElem_closed hD hd hcτ' k hk')
+            | true =>
+                simp only [Value.layoutMap, ↓reduceIte]
+                refine ⟨⟨T_d, hd, hcons, hαlen, by simpa using hlenτ, hn, hηs, ?_⟩, hvs',
+                  fun τ hτ => ?_⟩
+                · intro _ τf hτf
+                  subst hτf
+                  refine ⟨by simpa [BC.TypeDecl.fieldTypes] using hlenvs,
+                    hfc (BC.Value.substLifetimes φ) (fun τ hτ =>
+                      BC.Compat.self_substLifetimes φ hD hτ.toL
+                        (BC.Value.WellFormed.closed _ hτ))
+                      (fun τ hτ => BC.Value.WellFormed.substLifetimes φ hτ),
+                    fun hc => absurd hc (by simp)⟩
+                · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
+                  exact BC.Value.WellFormed.substLifetimes φ (hwf_τs u hu)
+        | bot inner τ =>
+            cases inner with
+            | none =>
+                simp only [Value.layoutMap]
+                exact BC.Value.WellFormed.substLifetimes φ hwf
+            | some w =>
+                obtain ⟨hfg, hct, hwf_w, hwf_τ⟩ := hwf
+                have hw' := ih hwf_w (by simp only [Value.bot.sizeOf_spec] at hsize; simp at hsize; omega)
+                simp only [Value.layoutMap]
+                refine ⟨hforget hfg hwf_w, ?_, hw', BC.Value.WellFormed.substLifetimes φ hwf_τ⟩
+                unfold CompatType at hct ⊢
+                rw [Value.toBC_layoutMap]
+                have hwv := Value.WellFormed.toBC_wf hD hwf_w
+                exact (BC.Compat.self_layoutMap φ hD hwv.toL
+                  (BC.Value.WellFormed.closed _ hwv)).symm.trans (hct.trans
+                    (BC.Compat.self_substLifetimes φ hD hwf_τ.toL
+                      (BC.Value.WellFormed.closed _ hwf_τ)))
+        | fnPtr f τs τ_fn τ_fn_0 =>
+            -- TODO(exadt-w2): the function-pointer clause along `L_φ` (`BC.SharedSubtype` of the
+            -- signature at the renamed type arguments, `BC.Forgettable` / `isMoveable` of the
+            -- renamed type arguments and of their `replace_dead` instances, the fresh `β⃗`
+            -- re-picked outside `allLifetimes(L_φ(τ⃗))`).
+            sorry
+        | ifThenElse s b w τ_i_0 τ =>
+            obtain ⟨hwf_w, hwf_τ, hct, hp, hwf_0⟩ := hwf
+            have hw' := ih hwf_w (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
+            simp only [Value.layoutMap]
+            exact ⟨hw', hwfl hwf_τ, hctype hct hwf_w hwf_τ, hpin hp hwf_0, hwfl hwf_0⟩
+  intro v Α ad hwf
+  exact key _ hwf (Nat.lt_succ_self _)
+
+/-! ### Environment well-formedness along `L_φ` -/
+
+private theorem inv_mutLoan {φ : Lifetime → Lifetime} {v : Value} {vis : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : v.layoutMap φ = .mutLoan vis ℓ α₀ α τ_f τs) :
+    ∃ τ_f' τs', v = .mutLoan vis ℓ α₀ α τ_f' τs' ∧ τ_f = BCL φ τ_f' ∧
+      τs = τs'.map (BCL φ) := by
+  cases v with
+  | mutLoan vis' ℓ' α₀' α' τ_f' τs' =>
+      simp only [Value.layoutMap, Value.mutLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_f', τs', rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_mutBorrow {φ : Lifetime → Lifetime} {v : Value} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (h : v.layoutMap φ = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) :
+    ∃ τ_p_0' τ_p' v_c', v = .mutBorrow ℓ α₀ α τ_p_0' τ_p' v_c' ∧ τ_p_0 = BCL φ τ_p_0' ∧
+      τ_p = BCL φ τ_p' ∧ v_c = v_c'.layoutMap φ := by
+  cases v with
+  | mutBorrow ℓ' α₀' α' τ_p_0' τ_p' v_c' =>
+      simp only [Value.layoutMap, Value.mutBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_p_0', τ_p', v_c', rfl, rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_resBorrow {φ : Lifetime → Lifetime} {v : Value} {res : Bool} {ℓ : LoanId}
+    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
+    {τs : List BC.Value}
+    (h : v.layoutMap φ = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) :
+    ∃ τ_p' τs' τ_f_0' τ_f', v = .resBorrow res ℓ α₀ α τ_p' τs' β₀ β τ_f_0' τ_f' ∧
+      τ_p = BCL φ τ_p' ∧ τs = τs'.map (BCL φ) ∧ τ_f_0 = BCL φ τ_f_0' ∧ τ_f = BCL φ τ_f' := by
+  cases v with
+  | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+      simp only [Value.layoutMap, Value.resBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_p', τs', τ_f_0', τ_f', rfl, rfl, rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_resLoan {φ : Lifetime → Lifetime} {v : Value} {res : Bool}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
+    {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value}
+    (h : v.layoutMap φ = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) :
+    ∃ τ_p' v_c' τ_f' τs', v = .resLoan res ℓ α₀ α τ_p' v_c' vis β₀ β τ_f' τs' ∧
+      τ_p = BCL φ τ_p' ∧ v_c = v_c'.layoutMap φ ∧ τ_f = BCL φ τ_f' ∧
+      τs = τs'.map (BCL φ) := by
+  cases v with
+  | resLoan res' ℓ' α₀' α' τ_p' v_c' vis' β₀' β' τ_f' τs' =>
+      simp only [Value.layoutMap, Value.resLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_p', v_c', τ_f', τs', rfl, rfl, rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_lit {φ : Lifetime → Lifetime} {v : Value} {q : Option (SymbolId × Bool)}
+    {l : Literal} (h : v.layoutMap φ = .lit q l) : v = .lit q l := by
+  cases v with
+  | lit q' l' =>
+      simp only [Value.layoutMap] at h
+      exact h
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_ifThenElse {φ : Lifetime → Lifetime} {v : Value} {s : SymbolId} {b : Bool}
+    {w : Value} {τ_i_0 τ : BC.Value} (h : v.layoutMap φ = .ifThenElse s b w τ_i_0 τ) :
+    ∃ w' τ_i_0' τ', v = .ifThenElse s b w' τ_i_0' τ' := by
+  cases v with
+  | ifThenElse s' b' w' τ_i_0' τ' =>
+      simp only [Value.layoutMap, Value.ifThenElse.injEq] at h
+      obtain ⟨rfl, rfl, -, -, -⟩ := h
+      exact ⟨w', τ_i_0', τ', rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem loanId_layoutMap (φ : Lifetime → Lifetime) (v : Value) :
+    (v.layoutMap φ).loanId = v.loanId := by
+  cases v with
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap, Value.loanId]
+      | some w => simp [Value.layoutMap, Value.loanId]
+  | _ => simp [Value.layoutMap, Value.loanId]
+
+private theorem mutBorrowId_layoutMap (φ : Lifetime → Lifetime) (v : Value) :
+    (v.layoutMap φ).mutBorrowId = v.mutBorrowId := by
+  cases v with
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap, Value.mutBorrowId]
+      | some w => simp [Value.layoutMap, Value.mutBorrowId]
+  | _ => simp [Value.layoutMap, Value.mutBorrowId]
+
+private theorem Env.WellFormed.read_wf {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormed D Δ Γ Ω) {π : Path} {v : Value} (hr : EnvRead Ω π v) :
+    ∃ Α', v.WellFormed D Δ Γ Α' true := by
+  cases hr with
+  | base hlook hread =>
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      exact (h.bindingsWf (b, _) hmem).read hread h.declsWf
+
+/-- The shared views of the shared borrows along `L_φ`. -/
+theorem SharedSubtypeVT.UpToSat.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
+    {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) {Α₀ : BC.LftSet} {ad : Bool}
+    (hwf : v.WellFormed D Δ Γ Α₀ ad) (hτ : τ.WellFormed D Δ.toBC) :
+    SharedSubtypeVT.UpToSat D Δ Γ m (v.layoutMap φ) (BCL φ τ) := by
+  -- TODO(exadt-w2): shared subtyping (`SharedSubtypeVT`) along `L_φ` (a congruence induction
+  -- whose BC premises go through `ExtSubtype.layoutMapRec` / `Pin.layoutMap`), and
+  -- `Value.SatBelow` of `L_φ(v)` (`L_φ` keeps the hidden constraints,
+  -- `Value.sharedHiddenConstraints_layoutMap`).
+  sorry
+
 /-- The well-formedness conjuncts of the simulation invariant along `L_φ`. -/
 theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
     (h : Env.WellFormed D Δ Γ Ω) :
     Env.WellFormed D Δ Γ (Ω.layoutMap φ) := by
-  -- TODO(exadt-w3): every BC and LLBCα judgement stored by `Env.WellFormed` along `L_φ`, `Γ`
-  -- fixed (`Value.WellFormed`, `HasType`, `SharedSubtypeVT.UpToSat`, `relatedMutb`, the
-  -- sealed `ExtSubtype` facts of the reserved and cyclic pairs, `Compat`). The pairing,
-  -- unicity and symbolic conjuncts transfer through `EnvRead.layoutMap(_inv)` and the
-  -- inversion lemmas `Value.layoutMap_eq_*`. Sealed `ext(Γ)` facts: `τ` and `L_φ(τ)` are
-  -- layout-equivalent for closed well-formed `τ` (as `Value.layoutEquivalent_mapOptLifetimes`,
-  -- with `BCValue.layoutMap_openLft` / `BCValue.layoutMap_congr` for function pointers), so
-  -- ExtSubtype-Trans with `ExtSubtype.of_layout` re-derives them; the LLBCα judgements need a
-  -- congruence induction (the chains of HasType-Tail bind lifetimes, so not every BC premise
-  -- is sealed). Avoid the proof cases of the rules under change (shared variance premise of
-  -- ExtSubtype-Shared-Adt-Struct-View / Eval-Match-Adt, SharedSubtype-Lower,
-  -- InstExists-Reveal).
-  sorry
+  have hdisj : (BC.ExtLftCtx.ext Γ).exists ∩ (BC.ExtLftCtx.ext Γ).consumed = ∅ := by
+    simp [BC.ExtLftCtx.ext]
+  have hD := h.declsWf
+  have hsub : ∀ {τ τ' : BC.Value}, BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ τ' →
+      τ.WellFormed D Δ.toBC →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (BCL φ τ) (BCL φ τ') :=
+    fun hs hw => BC.ExtSubtype.layoutMapRec hD φ hs hw.toL (BC.Value.WellFormed.closed _ hw)
+      hdisj
+  have hcomp : ∀ {τ τ' : BC.Value}, BC.Compat D τ τ' → τ.WellFormed D Δ.toBC →
+      τ'.WellFormed D Δ.toBC → BC.Compat D (BCL φ τ) (BCL φ τ') :=
+    fun hc hw hw' => BCValue.compat_layoutMap hD φ hc hw.toL (BC.Value.WellFormed.closed _ hw)
+      hw'.toL (BC.Value.WellFormed.closed _ hw')
+  have hmap : ∀ {π : Path} {v : Value}, EnvRead Ω π v →
+      EnvRead (Ω.layoutMap φ) π (v.layoutMap φ) := fun hr => EnvRead.layoutMap φ hr
+  refine
+    { declsWf := hD
+      tyVarsWf := h.tyVarsWf
+      bindingsWf := ?bindingsWf
+      mlToMb := ?mlToMb
+      mbToMl := ?mbToMl
+      cmlToCmb := ?cmlToCmb
+      cmbToCml := ?cmbToCml
+      rlToRb := ?rlToRb
+      rbToRl := ?rbToRl
+      crlToCrb := ?crlToCrb
+      crbToCrl := ?crbToCrl
+      loanUnique := ?loanUnique
+      borrowUnique := ?borrowUnique
+      sbToSl := ?sbToSl
+      symbolicAgreement := ?symbolicAgreement
+      symbolicConditionalAgreement := ?symbolicConditionalAgreement
+      conditionalAgreement := ?conditionalAgreement
+      cmbContent := ?cmbContent
+      crlContent := ?crlContent }
+  case bindingsWf =>
+    intro p hp
+    rw [Env.bindings_layoutMap] at hp
+    obtain ⟨⟨b, v⟩, hmem, rfl⟩ := List.mem_map.mp hp
+    exact Value.WellFormed.layoutMap hD φ hφ (h.bindingsWf _ hmem)
+  case mlToMb =>
+    intro π_l vis ℓ α_l₀ α_l τ_f τs hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', rfl, rfl, rfl⟩ := inv_mutLoan he
+    obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hrb, heq, hs⟩ := h.mlToMb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, α_b₀, α_b, _, _, _, hrb', heq, hsub hs hwb.2.2.2.2⟩
+  case mbToMl =>
+    intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p_0', τ_p', v_cur', rfl, rfl, rfl, rfl⟩ := inv_mutBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hrl, heq, hs⟩ := h.mbToMl hr₀
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, α_l₀, α_l, _, _, hrl', heq, hsub hs hwb.2.2.2.2⟩
+  case cmlToCmb =>
+    intro π_l vis ℓ Α_c α τ_f τs hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', rfl, rfl, rfl⟩ := Value.layoutMap_eq_cyclicMutLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hrb, hc⟩ := h.cmlToCmb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, β, _, _, _, _, _, hrb', hcomp hc hwb.2.2.2.2.2.1 hwl.2.2.2.1⟩
+  case cmbToCml =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p_0', τ_p', τ_c_0', τ_c', v_c', rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.layoutMap_eq_cyclicMutBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, α, τ_f, τs, hrl, hc⟩ := h.cmbToCml hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, α, _, _, hrl', hcomp hc hwb.2.2.2.2.2.1 hwl.2.2.2.1⟩
+  case rlToRb =>
+    intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p', v_c', τ_f', τs', rfl, rfl, rfl, rfl, rfl⟩ := inv_resLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hrb, hs₁, hs₂⟩ :=
+      h.rlToRb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, res_b, α_b, β_b, _, _, _, _, hrb', hsub hs₁ hwl.2.2.2.2.2.2.2.2.2.1,
+      hsub hs₂ hwb.2.2.2.2.2.2.2.2.1⟩
+  case rbToRl =>
+    intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p', τs', τ_f_0', τ_f', rfl, rfl, rfl, rfl, rfl⟩ := inv_resBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hrl, hs₁, hs₂⟩ := h.rbToRl hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, res, vis, α_l, β_l, _, _, _, _, hrl', hsub hs₁ hwl.2.2.2.2.2.2.2.2.2.1,
+      hsub hs₂ hwb.2.2.2.2.2.2.2.2.1⟩
+  case crlToCrb =>
+    intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', v_c', rfl, rfl, rfl, rfl⟩ := Value.layoutMap_eq_cyclicResLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, ⟨τ_c, hty, hc⟩, hs⟩ := h.crlToCrb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    have hwc := hty.wf_fwd hD (Value.WellFormed.toBC_wf hD hwl.2.2.2.1)
+    exact ⟨π_b, β_b, _, _, _, _, hrb',
+      ⟨BCL φ τ_c, HasType.layoutMap hD φ hty hwl.2.2.2.1 hwc.toL
+        (BC.Value.WellFormed.closed _ hwc), hcomp hc hwc hwb.2.2.2.2.2.2.1⟩,
+      hsub hs hwb.2.2.2.2.2.1⟩
+  case crbToCrl =>
+    intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f_0', τ_f', τ_p', τs', rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.layoutMap_eq_cyclicResBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hrl, ⟨τ_c, hty, hc⟩, hs⟩ := h.crbToCrl hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    have hwc := hty.wf_fwd hD (Value.WellFormed.toBC_wf hD hwl.2.2.2.1)
+    exact ⟨π_l, vis, β_l, _, _, _, hrl',
+      ⟨BCL φ τ_c, HasType.layoutMap hD φ hty hwl.2.2.2.1 hwc.toL
+        (BC.Value.WellFormed.closed _ hwc), hcomp hc hwc hwb.2.2.2.2.2.2.1⟩,
+      hsub hs hwb.2.2.2.2.2.1⟩
+  case loanUnique =>
+    intro π π' ℓ v v' hr hr' hl hl'
+    obtain ⟨v₀, hr₀, rfl⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', rfl⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [loanId_layoutMap] at hl hl'
+    exact h.loanUnique hr₀ hr₀' hl hl'
+  case borrowUnique =>
+    intro π π' ℓ v v' hr hr' hl hl'
+    obtain ⟨v₀, hr₀, rfl⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', rfl⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [mutBorrowId_layoutMap] at hl hl'
+    exact h.borrowUnique hr₀ hr₀' hl hl'
+  case sbToSl =>
+    intro π_b ℓ α₀ τ₀ α τ hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.layoutMap_eq_shrBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, β, v_l, hrl, hle, hsat⟩ := h.sbToSl hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, β, _, hrl', hle,
+      SharedSubtypeVT.UpToSat.layoutMap hD φ hsat hwl.2 hwb.2.2.1⟩
+  case symbolicAgreement =>
+    intro π π' s vis vis' v_lit v'_lit hr hr'
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', he'⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [inv_lit he] at hr₀
+    rw [inv_lit he'] at hr₀'
+    exact h.symbolicAgreement hr₀ hr₀'
+  case symbolicConditionalAgreement =>
+    intro π π' s v_lit vis b v τ_i_0 τ hr hr'
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', he'⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [inv_lit he] at hr₀
+    obtain ⟨w', τ_i_0', τ'', rfl⟩ := inv_ifThenElse he'
+    exact h.symbolicConditionalAgreement hr₀ hr₀'
+  case conditionalAgreement =>
+    intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', he'⟩ := EnvRead.layoutMap_inv φ hr'
+    obtain ⟨w, τ_i_0₀, τ₀, rfl⟩ := inv_ifThenElse he
+    obtain ⟨w', τ'_i_0₀, τ'₀, rfl⟩ := inv_ifThenElse he'
+    exact h.conditionalAgreement hr₀ hr₀'
+  case cmbContent =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p_0', τ_p', τ_c_0', τ_c', v_c', rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.layoutMap_eq_cyclicMutBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, α, τ_f, τs, hrl, hty⟩ := h.cmbContent hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, α, _, _, hrl', HasType.layoutMap hD φ hty hwb.2.2.2.1 hwl.2.2.2.1.toL
+      (BC.Value.WellFormed.closed _ hwl.2.2.2.1)⟩
+  case crlContent =>
+    intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', v_c', rfl, rfl, rfl, rfl⟩ := Value.layoutMap_eq_cyclicResLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, hty⟩ := h.crlContent hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, β_b, _, _, _, _, hrb', HasType.layoutMap hD φ hty hwl.2.2.2.1
+      hwb.2.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hwb.2.2.2.2.2.2.1)⟩
 
 theorem Env.WellFormedAndLive.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
@@ -123,15 +1482,22 @@ theorem Env.WellFormedAndLive.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   { toWellFormed := h.toWellFormed.layoutMap φ hφ
     allLive := Env.AllValidLifetimes.layoutMap φ h.toWellFormed h.allLive }
 
+/-- The anonymous bindings stay droppable along `L_φ`. The bindings are well formed (the
+    forgettability of a value is transported along its stored types, which `L_φ` renames). -/
 theorem Env.AnonDroppable.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
+    (φ : Lifetime → Lifetime) (hwf : Env.WellFormed D Δ Γ Ω)
     (h : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ (Ω.layoutMap φ) := by
-  -- TODO(exadt-w3): LLBCα forgettability (`Forgettable₀`, `ForgettableU`) along `L_φ`, `Γ`
-  -- fixed: a congruence induction on `ForgettableU` (its BC premises are extended
-  -- forgettability / subtyping, possibly in contexts binding lifetimes; Compat premises
-  -- are shape-invariant).
-  sorry
+  intro b v hmem hb
+  rw [Env.bindings_layoutMap] at hmem
+  obtain ⟨⟨b₀, v₀⟩, hmem₀, he⟩ := List.mem_map.mp hmem
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hf := h hmem₀ hb
+  unfold Forgettable₀ Forgettable at hf ⊢
+  rw [Value.hiddenOf_layoutMap]
+  exact ForgettableU.layoutMap φ hf hwf.declsWf (hwf.bindingsWf _ hmem₀)
+    (by simp [BC.ExtLftCtx.ext])
 
 /-- **The simulation invariant ignores the lifetimes of the layout annotations**: renaming them
     (`L_φ`) in a fixed lifetime context keeps it. Layout annotations are not validated, are
@@ -146,7 +1512,8 @@ theorem Env.SimInvariant.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     Env.SimInvariant D Δ Γ [] (Ω.layoutMap φ) :=
   hinv.layoutMap_of_core φ
     ⟨Env.WellFormedAndLive.layoutMap φ hφ hinv.core.wellFormedAndLive,
-      Env.AnonDroppable.layoutMap φ hφ hinv.core.anonDroppable,
+      Env.AnonDroppable.layoutMap φ hinv.core.wellFormedAndLive.toWellFormed
+        hinv.core.anonDroppable,
       Env.OuterFramesFrozen.layoutMap φ
         (fun p hp => (hinv.core.wellFormedAndLive.bindingsWf p
           (Env.mem_bindings_of_mem_outFrames hp)).unfoldedArgsFree
