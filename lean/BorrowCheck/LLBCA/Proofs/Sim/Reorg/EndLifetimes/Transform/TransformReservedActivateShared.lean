@@ -122,6 +122,9 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   | resBorrowRightExists ht hρ hinner hsub ih =>
       intro hmI he hΓ
       exact .resBorrowRightExists ht hρ (ih hmI he hΓ) hsub
+  | lower hρ hle hinner ih =>
+      intro hmI he hΓ
+      exact .lower hρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
   | shrLoanRight ht hs ih =>
       intro hmI he hΓ
       exact .shrLoanRight ht (ih hmI he hΓ)
@@ -256,6 +259,10 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | resBorrowRightExists ht hρ hinner hsub ih =>
       intro hmI he hΓ hsat
       exact .resBorrowRightExists ht hρ (ih hmI he hΓ hsat) hsub
+  | lower hρ hle hinner ih =>
+      intro hmI he hΓ hsat
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ ∅ (shared-exists(ρ))` of the activated value (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | shrLoanRight ht hs ih =>
       intro hmI he hΓ hsat
       exact .shrLoanRight ht (ih hmI he hΓ hsat)

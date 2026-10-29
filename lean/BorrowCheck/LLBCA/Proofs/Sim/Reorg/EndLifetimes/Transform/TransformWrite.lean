@@ -81,6 +81,9 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | box he hτ hi ih =>
       subst he
       cases hsrc
@@ -361,6 +364,9 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | fakeMutLoan he hτ hle hi ih =>
       subst he
       cases hsrc
@@ -878,6 +884,9 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | virtualMutLoan he hle hmem hs =>
       subst he
       cases hsrc
@@ -1156,6 +1165,9 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | botBot he hτ hc =>
       subst he
       cases hsrc
@@ -1606,6 +1618,8 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hsrc)
   | cyclicMutBorrow he hτ hle hp hc =>
       subst he
       cases hsrc

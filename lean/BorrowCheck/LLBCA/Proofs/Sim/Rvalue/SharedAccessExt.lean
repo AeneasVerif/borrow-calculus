@@ -309,7 +309,7 @@ theorem extAccessBlocked_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hΓx
       simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
       exact hb.leDead hge
-  | sharedAdtStructView hv _ _ _ _ _ _ _ _ _ _ _ =>
+  | sharedAdtStructView hv _ _ _ _ _ _ _ _ _ _ =>
       intro _ hb
       subst hv
       simp only [extAccessBlocked] at hb
@@ -779,7 +779,7 @@ theorem ExtReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
     exact Or.inl (fun hd => hlive.2 _ rfl (BC.LftDead.leDead hd hle))
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ _ _ ha
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ _ ha
     subst he₀
     simp only [ExtReservedRoot] at ha
   case sharedConsAdtView =>

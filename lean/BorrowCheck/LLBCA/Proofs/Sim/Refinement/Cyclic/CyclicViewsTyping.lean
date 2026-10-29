@@ -454,6 +454,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutLoanRightExists hσ hmE (ih hΓ hrel hsrc hw hm) hb
   | resBorrowRightExists hσ hmE hs hb ih =>
       exact .resBorrowRightExists hσ hmE (ih hΓ hrel hsrc hw hm) hb
+  | lower hmE hle hs ih =>
+      exact .lower hmE hle (ih hΓ hrel hsrc hw (BC.ExtSubtypeMode.isShared_sharedExists _))
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hΓ hrel hsrc hw hm)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel

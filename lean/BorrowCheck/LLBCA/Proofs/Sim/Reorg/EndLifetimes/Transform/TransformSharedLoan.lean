@@ -91,6 +91,9 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | shrLoan hv hτ hinner =>
       subst hv
       injection hsrc

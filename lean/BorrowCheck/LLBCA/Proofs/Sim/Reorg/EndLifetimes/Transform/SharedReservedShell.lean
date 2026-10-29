@@ -198,6 +198,9 @@ theorem ReservedShell.sharedView_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact .mutLoanRightExists hτ hmρ (ih hm hΓ hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hi hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓ hsat hsrc) hsub
+  | lower hmρ hle hi ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ)) (s.wrap X)` (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | resLoanDeadRight hτ hd hp hf hi ih =>
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf (ih hm hΓ hsat hsrc)

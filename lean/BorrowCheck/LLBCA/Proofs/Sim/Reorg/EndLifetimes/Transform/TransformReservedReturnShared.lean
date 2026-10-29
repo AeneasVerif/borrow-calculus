@@ -59,6 +59,9 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrowRightExists ht hρ hinner hsub ih =>
       intro hm he hΓ
       exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
+  | lower hρ hle hinner ih =>
+      intro hm he hΓ
+      exact .lower hρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
   | shrLoanRight ht hs ih =>
       intro hm he hΓ
       exact .shrLoanRight ht (ih hm he hΓ)
@@ -182,6 +185,9 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrowRightExists ht hρ hinner hsub ih =>
       intro hm he hΓ
       exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
+  | lower hρ hle hinner ih =>
+      intro hm he hΓ
+      exact .lower hρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
   | shrLoanRight ht hs ih =>
       intro hm he hΓ
       exact .shrLoanRight ht (ih hm he hΓ)

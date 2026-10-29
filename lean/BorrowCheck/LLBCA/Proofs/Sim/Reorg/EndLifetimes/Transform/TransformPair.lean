@@ -84,6 +84,9 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | tuple hsource hτ hlen hcomponents =>
       subst hsource
       injection hsrc with hvalues
@@ -672,6 +675,9 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | adt hsource hτv hd hα hlenτ hcompat hn hηs hηρ hfield hlen hcomponents =>
       subst hsource
       injection hsrc with e1 e2 e3 e4 e5 e6 e7

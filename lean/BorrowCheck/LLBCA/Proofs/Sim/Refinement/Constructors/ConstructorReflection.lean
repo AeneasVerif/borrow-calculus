@@ -170,6 +170,9 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
       -- `shared-exists(ρ)`; as for SharedSubtype-ReservedBorrow-Exists (extended view step,
       -- plain conclusion).
       sorry
+  | lower hρ hle hi =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (still live, as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
+      sorry
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he
@@ -924,6 +927,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
                      the reserved-borrow target only by extended subtyping in `shared-exists(ρ)`;
                      needs "an extended subtype of a mutable-borrow view in a live shared mode keeps
                      its current component" to extract `p ≤ new`. -/
+                  sorry
+              | lower hρ hle hi =>
+                  -- TODO(exadt-w3): SharedSubtype-Lower case: the cyclic reserved borrow is seen in `shared-exists(ρ)`; extracting `p ≤ new` needs this `cases`-based inversion again on the inner view.
                   sorry
               | lit he ht => cases ht
               | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht

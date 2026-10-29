@@ -883,6 +883,9 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
       -- live shared mode is one, or a dead loan" (as in `constructor_child`).
       sorry
+  | lower hm' hle hs ih =>
+      intro s b child pin other he hl hh
+      exact ih he hl hh
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv
   | shrBorrow hv | deadShrBorrow hv
@@ -1628,6 +1631,9 @@ theorem SharedSubtypeVT.constructor_pullback
                    `τ₁ ≤ &β^? res_borrow(…)` in `shared-exists(ρ)`; needs "an extended subtype of a
                    reserved borrow in a live shared mode comes from a mutable-borrow view" to
                    recover `v ⊑ &β mut (f | p)` (as for MutableLoan-Right-Exists). -/
+                sorry
+            | lower hρ hle hi =>
+                -- TODO(exadt-w3): SharedSubtype-Lower case: the view `v ⊑ &β^? res_borrow(…)` in `shared-exists(ρ)` must be inverted again (to recover `v ⊑ &β mut (f | p)`), which this `cases`-based inversion cannot do.
                 sorry
             | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
                 subst v

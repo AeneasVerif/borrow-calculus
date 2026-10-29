@@ -159,6 +159,9 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
          `v ⊑ τ₁` with `τ₁ ≤_m &res α τ_p β τ_f`; needs the observation for `τ₁` (any type)
          composed with the BC step, i.e. the induction on the shared-typing derivation. -/
       sorry
+  | lower hmρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma for the inner view in `shared-exists(ρ)` (same value, so no decrease of `sizeOf v`), as a `cases`-based inversion.
+      sorry
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -228,6 +231,9 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | mutLoanRightExists he => cases he
       | resBorrowRightExists he =>
         /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (new rule), as above. -/
+        sorry
+      | lower hmρ hle hs =>
+        -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)`, which this `cases`-based inversion cannot do.
         sorry
 
 end BorrowCheck.LLBCA

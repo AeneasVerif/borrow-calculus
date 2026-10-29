@@ -742,6 +742,10 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
   | resBorrowRightExists ht hmρ hs hsub ih =>
       intro hm hΓ hΓeq π hr
       exact .resBorrowRightExists ht hmρ (ih hm hΓ hΓeq hr) hsub
+  | lower hmρ hle hs ih =>
+      intro hm hΓ hΓeq π hr
+      exact .lower hmρ hle
+        (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓ (fun _ => hΓeq ⟨_, hmρ⟩) hr)
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_sharedLoan_target

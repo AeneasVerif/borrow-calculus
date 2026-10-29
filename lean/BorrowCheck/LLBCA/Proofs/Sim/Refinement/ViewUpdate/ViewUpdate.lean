@@ -520,6 +520,9 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
   | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists =>
       simp_all only [reduceCtorEq]
+  | lower hmρ hle _ ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `ShcProv Γ Ω (shared-exists(ρ)) v` (saturation below the longer `ρ`), while `hprov` only gives it below `ρ'`.
+      sorry
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'

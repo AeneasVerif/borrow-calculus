@@ -3408,6 +3408,10 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
+  | lower hmρ hle hinner ih =>
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the dissolved value (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | symbolicElim hv ht hs ih =>
       intro _ _ _ _
       subst hv

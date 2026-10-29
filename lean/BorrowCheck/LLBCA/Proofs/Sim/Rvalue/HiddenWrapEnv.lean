@@ -677,6 +677,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
   | resBorrowRightExists hτ hm _ hs ih =>
       intro S v' hS hr hw
       exact .resBorrowRightExists hτ hm (ih hS hr hw) hs
+  | lower hm hle _ ih =>
+      intro S v' hS hr hw
+      exact .lower hm hle (ih hS hr hw)
   | adt hv hτ hD hlenα hlenτ hcompτ hn hηs hηρ hf hlen hall ih =>
       intro S v' hS hr hw
       subst hv
