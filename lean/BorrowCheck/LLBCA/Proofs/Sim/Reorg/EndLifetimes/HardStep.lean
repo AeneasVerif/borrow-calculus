@@ -486,7 +486,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       /- TODO(exadt-w3): invert `chain_forget` of the loan image `mutLoan α latest(τ_f, τ⃗)`
          (`_hbc`) at a mutable-loan head: the BC forgettability of the future type
          `latest(τ_f, τ⃗)` itself (not of the chain's target, whose bound lifetimes may be
-         needed) and the guard of ExtForgettable-MutableLoan. -/
+         needed) and the guard of ExtForgettable-MutableLoan.
+         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+         complete: the restored value's forgettability is to come from a `chain_forget` of its image
+         through them. -/
       obtain ⟨hbcInner, _⟩ :
           BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)).seal μ Α' inside
               (latestFuture τ_f τs) ∧
@@ -619,7 +622,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       /- TODO(exadt-w3): invert `chain_forget` of the loan image `mutLoan α latest(τ_f, τ⃗)`
          (`_hbc`) at a mutable-loan head: the BC forgettability of the future type
          `latest(τ_f, τ⃗)` itself (not of the chain's target, whose bound lifetimes may be
-         needed) and the guard of ExtForgettable-MutableLoan. -/
+         needed) and the guard of ExtForgettable-MutableLoan.
+         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+         complete: the restored value's forgettability is to come from a `chain_forget` of its image
+         through them. -/
       obtain ⟨hbcInner, hallow⟩ :
           BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)).seal μ Α' inside
               (latestFuture τ_f τs) ∧

@@ -366,7 +366,10 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     /- TODO(exadt-w3): invert `chain_forget` of `mutLoan α_l latest(τ_f, τ⃗)` (`_hcf`) at a
        mutable-loan head: the chain from the loan image keeps a mutable loan of lifetime `α_l`
        (`chainForget.mutLoan_dead` gives the deadness), and the BC forgettability of the
-       future type `latest(τ_f, τ⃗)` itself (not of the chain's target) is needed here. -/
+       future type `latest(τ_f, τ⃗)` itself (not of the chain's target) is needed here.
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete: the restored value's forgettability is to come from a `chain_forget` of its image
+       through them. -/
     obtain ⟨hbcInner, hallow⟩ :
         BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)).seal μ Α' inside
             (latestFuture τ_f τs) ∧
@@ -417,7 +420,10 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
        HasType-Tail along the BC-origin step `hloanOrigin`, the rest of `hidden(v)` funded by the
        raise); and the loan's forgettability (`chain_forget` at the loan head) gives the restored
        value's, as `hloanForget` does in `ext(kill(Γ, Α))` (same open inversion of
-       `chain_forget` at a mutable-loan head). -/
+       `chain_forget` at a mutable-loan head).
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete: the restored value's forgettability is to come from a `chain_forget` of its image
+       through them. -/
     sorry
   have hlocal₂ :=
     hwrite_l.endWrite_preserves_transport_side

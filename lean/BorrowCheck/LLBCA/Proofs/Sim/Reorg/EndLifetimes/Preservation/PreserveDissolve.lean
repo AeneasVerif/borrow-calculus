@@ -299,7 +299,10 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     have _hcf := Forgettable.cyclicMutLoan_inv hf
     /- TODO(exadt-w3): invert `chain_forget` of `mutLoan α_l latest(τ_f, τ⃗)` (`_hcf`) at a
        mutable-loan head: the BC forgettability of the future type `latest(τ_f, τ⃗)` itself (not
-       of the chain's target) and the guard of ExtForgettable-MutableLoan. -/
+       of the chain's target) and the guard of ExtForgettable-MutableLoan.
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete: the restored value's forgettability is to come from a `chain_forget` of its image
+       through them. -/
     obtain ⟨hbcInner, hallow⟩ :
         BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)) μ Α' inside
             (latestFuture τ_f τs) ∧
@@ -414,7 +417,10 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
        (`FML(α_l, v)` if visible, `v` otherwise) at the funding raised by `hidden(v)` (whose image
        `latest(τ_f, τ⃗)` is the loan's future, along the BC-origin step `hloanOrigin`); and the
        cyclic loan's forgettability gives the restored value's, as `hloanForget` does in
-       `ext(kill(Γ, Α))`. -/
+       `ext(kill(Γ, Α))`.
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete: the restored value's forgettability is to come from a `chain_forget` of its image
+       through them. -/
     sorry
   have hlocal₂ :=
     hwrite_l.endWrite_preserves_transport_side
@@ -899,7 +905,9 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
        `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, v)` at the funding raised by `hidden(v)` (HasType-Exact
        owning nothing, the image step `toBC(MB) ≤ toBC(CRB)`, `v` typed at its own hidden
        lifetimes), and the reserved borrow's forgettability gives Forgettable-MutableBorrow's
-       chain from `toBC(v) = latest(τ_p, τ⃗)` (as the `ext` transport below does). -/
+       chain from `toBC(v) = latest(τ_p, τ⃗)` (as the `ext` transport below does).
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete. -/
     sorry
   refine EnvWrite.endWrite_preserves_transport_var hD hlocal₁.bindingsWf
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow

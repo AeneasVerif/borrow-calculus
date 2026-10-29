@@ -307,13 +307,40 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     | true => simp only [borrowNew, ↓reduceIte, Value.retained]
   have hleaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
       (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) borrowNew := by
-    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Cyclic's borrow write,
-       in a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
-       lifetimes): neither the reserved borrow nor `CRB(ℓ, ∅, β₀, β_b, …)` (or its activated
-       form) holds hidden lifetimes, and both have the same image, so HasType-Exact / -Tail / -Bot
-       carry over unchanged; the reserved borrow's forgettability gives the cyclic borrow's
-       (`Forgettable.resBorrow_makeCyclic` in `ext(kill(Γ, Α))`). -/
-    sorry
+    obtain ⟨_, hbw⟩ := hw.read hr
+    have h0' : (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).hiddenOf = 0 := by
+      simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+    have h0 : borrowNew.hiddenOf = 0 := by
+      rw [← h0']
+      simp only [Value.hiddenOf, hadtN, hretN]
+    refine Value.EndWriteLeaf.of_step hD (hbw.weak hD) (by rw [h0, h0'])
+      (by
+        rw [h0, h0', Multiset.sub_zero, Multiset.zero_sub]
+        exact Multiset.zero_le _) trivial
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) (BCOriginStep.refl hto)
+      (Value.newBC_of_subset (hto ▸ subset_rfl)) (fun {Γ'} {_} {_} {_} {_} {_} hL hf => ?_)
+    rw [h0, h0', Multiset.sub_zero, add_zero]
+    obtain ⟨hex, -, hcons⟩ := hL
+    have hnf : ∀ {o : Option Lifetime}, (∀ b, o = some b → b ∉ (Γ.killSet Alpha).hidden) →
+        Γ'.NotForbidden o := by
+      intro o ho b hb hmem
+      simp only [BC.ExtLftCtx.forbidden, hex, Finset.empty_union] at hmem
+      exact ho b hb (hcons hmem)
+    /- TODO(exadt-w3): the lifetimes of the reserved borrow are not hidden in `kill(Γ, Α)`, so
+       that they are not forbidden in the leaf context (`LeafCtx` consumes only hidden
+       lifetimes). A dead lifetime is never hidden (`LftCtx.hidden_subset_killSet`); the open
+       case is a live reservation or borrow lifetime of a reserved borrow read in the current
+       state, for which no invariant conjunct says it is not hidden. The leaf's own chain
+       cannot supply it: `chain_forget(res_borrow α_b …)` checks `β_b` at every first step in
+       regular mode, but not `α_b` (ExtSubtype-Bot forgets the activated borrow, and
+       ExtSubtype-ReservedBorrow-Activate below a wrapping loan only sees `α_b` dead in
+       `kill(Γ, γ)`). -/
+    have hnh : α_b ∉ (Γ.killSet Alpha).hidden ∧
+        ∀ b, β_b = some b → b ∉ (Γ.killSet Alpha).hidden := sorry
+    refine ForgettableU.resBorrow_makeCyclic (fun _ => ⟨hnf ?_, hnf hnh.2⟩) hf
+    intro b hb
+    cases hb
+    exact hnh.1
   refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD hw (fun h => by cases h)
     hr hwrite ?_ ?_ he hf hsub (BCOriginStep.refl hto) hval hnv
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
@@ -826,7 +853,10 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
          one of the activated loan (`ARL(α_l, τ_p, toBC(v), β_l, …, hidden(v))` or the ghost
          `GH(…, hidden(v))`, HasType-Exact owning `hidden(v)`), along the image equality; and
          Forgettable-ReservedLoan gives the activated loan's forgettability
-         (`Forgettable.resLoan_activation` in `ext(kill(Γ, Α))`). -/
+         (`Forgettable.resLoan_activation` in `ext(kill(Γ, Α))`).
+         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+         complete: the restored value's forgettability is to come from a `chain_forget` of its image
+         through them. -/
       sorry)
     (EnvRead.growAlong_of_distinct hloan hwLoan hinv.hiddenInv.hiddenDistinct
       (by
@@ -936,7 +966,12 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
          gives one of `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, v)` (or its activated form) at the funding
          raised by `hidden(v)`, `v` typed at its own hidden lifetimes against
          `latest(τ_p, τ⃗)`, along the image equality; and the reserved borrow's forgettability
-         gives Forgettable-MutableBorrow's (`resBorrow_activate` in `ext(kill(Γ, Α))`). -/
+         gives Forgettable-MutableBorrow's (`resBorrow_activate` in `ext(kill(Γ, Α))`).
+         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+         complete; the borrow part also needs the reserved borrow's lifetimes not hidden in
+         `kill(Γ, Α)` (as in `Value.wrap_resBorrow_cyclic`), to prepend
+         ExtSubtype-ReservedBorrow-Right in the leaf context
+         (`chainForget.mutBorrow_of_resBorrow`). -/
       sorry)
     (EnvRead.growAlong_of_envDistinct hb₁ hwBorrow
       (hwLoan.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct (by
@@ -1094,7 +1129,10 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
          (`ARL(…, CRL(…, v'), hidden(v))` or `CRL(…, v')`, `v'` the current value with the
          borrow made cyclic, same image) at the funding raised by the growth; and
          Forgettable-ReservedLoan gives the written value's forgettability (`hforgetNew` in
-         `ext(kill(Γ, Α))`). -/
+         `ext(kill(Γ, Α))`).
+         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+         complete: the restored value's forgettability is to come from a `chain_forget` of its image
+         through them. -/
       sorry)
     (EnvRead.growAlong_of_distinct hloan hwrite hinv.hiddenInv.hiddenDistinct
       (by
