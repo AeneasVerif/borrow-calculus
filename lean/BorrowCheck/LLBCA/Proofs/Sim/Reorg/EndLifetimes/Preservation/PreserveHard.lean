@@ -690,7 +690,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
-      hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered
+      hread hnewWf (fun hs hsh hc _ hf => hnewForget hs hsh hc hf) hnewEndable hnewNoHard
+      hnewCovered
       hnewFrozen hback hnewOrigin
       hinv.allValid hnewVal hnewHidden hnewFresh (Value.newBC_killSet hnewBC)
       (hinv.hiddenOf_live hhid) hnewLeaf hgrowP
@@ -719,7 +720,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
             subst root
             exact hreadValue)
       hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl))
-      hnewForget hnewEndable hnewFrozen
+      (fun hs hsh hc _ hf => hnewForget hs hsh hc hf) hnewEndable hnewFrozen
       hback hnewOrigin (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
       hnewHidden (fun x hx hr => hnewFresh x hx
         (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))

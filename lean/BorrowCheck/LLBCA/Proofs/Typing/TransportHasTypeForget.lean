@@ -881,8 +881,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
       -- Forgettable-Adt as is; the fields need their typings (`HasTypeY.forgetA`) and the
       -- forgettability of their declared types `T_d.fieldTypes n α⃗ τ⃗ η⃗` in
       -- `ext(Γ) ∪ {μ^? ≤ η⃗}`, which `BC.ExtForgettable.adt_fieldTypes` gives from the
-      -- ExtForgettable-Adt premises of `T<α⃗', τ⃗'>` (when the forget-selected type arguments
-      -- are plainly forgettable) — but the given `chain_forget` may first
+      -- ExtForgettable-Adt premises of `T<α⃗', τ⃗'>` — but the given `chain_forget` may first
       -- rewrite the arguments (and unfold / refold the ADT) before forgetting it: missing, the
       -- backward transport of ExtAdtLftForgettable and of the type-argument forgettability
       -- along such a chain.
