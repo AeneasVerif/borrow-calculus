@@ -620,6 +620,9 @@ theorem SharedSubtypeVT.pending_current
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv | ghost hv => cases hv
   | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht => cases ht
+  | lower hρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type, still live as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
+      sorry
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared

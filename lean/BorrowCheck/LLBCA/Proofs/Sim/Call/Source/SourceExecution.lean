@@ -529,7 +529,7 @@ private theorem source_statement_step
             hresult.mono hout⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
           · exact BC.PartialMap.getElem?_map_of_getElem? hget
-      | matchAdt he hacc hdecl hbounds hcover hsv hinst hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hinst hwrites hbodies hout =>
           -- TODO(exadt-w3): Match-Adt in the callee under the extended rules. The BC branch
           -- `k` instantiates the existential lifetimes of the constructor (`BC.InstExists`,
           -- `γs? k`, context `Γs k`) and writes `fieldTypes k αs τs (γs? k)`; the source

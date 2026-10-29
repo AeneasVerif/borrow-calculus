@@ -407,7 +407,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               (by simpa [Env.consAnonList] using hinv.shcClosed)
               (by simpa [Env.consAnonList] using hinv.hiddenConstraintsValid)) (.refl rfl)
             hebody, hresult.mono hout⟩
-      | matchAdt he hacc hdecl hbounds hcover hsv hinst hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hinst hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
@@ -423,7 +423,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           have hwrite := hwrites c _ hget
           obtain ⟨Γ_l, Ω₁, Ω', η, hinstL, hΓl, href, hi', hη, hagree, hlayout, hv'⟩ :=
             Call.source_match_instExists (constructorBranchSymbols branches) hD hinj hinv
-              (hsat (fun _ h => by cases h)) hv hacc hdecl hc hplace (hsv c _ hget) (hinst c _ hget)
+              (hsat (fun _ h => by cases h)) hv hacc hdecl hc hplace (fun _ _ _ => hD.existsSharedCovariant hdecl c)
+              (hinst c _ hget)
               hwrite
           have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
             blockWithSymbols_congr b₀

@@ -75,6 +75,10 @@ theorem normalize_literal_place
       subst hv
       exact ih hwf hm hcap hroot
         (hpl.then_empty (.enterGhost rfl (.base rfl rfl))) hal htarget halτ
+  | lower hmρ hle hi ih =>
+      exact ih hwf ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
+          cases h
+          exact hm.2 _ hmρ (BC.LftDead.leDead hd hle)⟩ hcap hroot hpl hal htarget halτ
   | resLoan hv ha hb hp hc hmem hs =>
       subst hv
       subst htarget
@@ -310,6 +314,10 @@ theorem normalize_symbolic_place
       subst hv
       exact ih hwf hm hcap hroot
         (hpl.then_empty (.enterGhost rfl (.base rfl rfl))) hal htarget halτ
+  | lower hmρ hle hi ih =>
+      exact ih hwf ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
+          cases h
+          exact hm.2 _ hmρ (BC.LftDead.leDead hd hle)⟩ hcap hroot hpl hal htarget halτ
   | resLoan hv ha hb hp hc hmem hs =>
       subst hv
       subst htarget
