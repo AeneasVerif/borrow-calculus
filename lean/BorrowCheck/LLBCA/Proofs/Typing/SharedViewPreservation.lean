@@ -645,7 +645,7 @@ private inductive VTC :
       m = .sharedExists ρ →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
       BC.Compat D τ_f_0 τ'_f →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m
+      Pin D Δ (.ext Γ) ∅ m
         (.mutBorrow (some β₀) τ_f_0 τ_view) (.mutBorrow β' τ'_f τ'_c) →
       VTC D Δ Γ m (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) τ
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -675,11 +675,11 @@ private inductive VTC :
       {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value}
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
       {α : Option Lifetime} {α' : Option Lifetime}
-      {β : Option Lifetime} {β' : Option Lifetime},
-      m = .sharedExists ρ →
+      {β : Option Lifetime} {β' : Option Lifetime} {μ : Option Lifetime},
+      m = .sharedExists ρ → LftLe Γ ρ μ →
       LftGe Γ (some α₀) α' → LftLe Γ ρ β' →
       BC.Compat D τ_p τ'_p →
-      SharedSubtypeVT D Δ Γ (BC.ExtSubtypeMode.cross Γ m α') v_c τ'_c →
+      SharedSubtypeVT D Δ Γ (BC.ExtSubtypeMode.cross Γ (.sharedExists μ) α') v_c τ'_c →
       τ_view ∈ τ_f :: τs →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α' τ'_p τ'_c β' τ_view) τ →
       VTC D Δ Γ m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) τ
@@ -864,7 +864,7 @@ private theorem VTC.toVT {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | activatedResBorrow h0 h1 => exact .activatedResBorrow rfl h0 h1
   | activatedResBorrowSkip h0 => exact .activatedResBorrowSkip rfl h0
   | resLoan h0 h1 h2 h3 h4 h5 => exact .resLoan rfl h0 h1 h2 h3 h4 h5
-  | resLoanExists h0 h1 h2 h3 h4 h5 h6 => exact .resLoanExists rfl h0 h1 h2 h3 h4 h5 h6
+  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 => exact .resLoanExists rfl h0 h1 h2 h3 h4 h5 h6 h7
   | cyclicResLoan h0 h1 h2 => exact .cyclicResLoan rfl h0 h1 h2
   | cyclicResLoanExists h0 h1 h2 h3 => exact .cyclicResLoanExists rfl h0 h1 h2 h3
   | activatedResLoan h0 h1 h2 h3 h4 => exact .activatedResLoan rfl h0 h1 h2 h3 h4
@@ -988,9 +988,9 @@ private theorem SharedSubtypeVT.wrapLift {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' 
   | resLoan hv h0 h1 h2 h3 h4 h5 _ =>
       subst hv
       exact hcore hΓ' hm (.resLoan h0 h1 h2 h3 h4 h5)
-  | resLoanExists hv h0 h1 h2 h3 h4 h5 h6 _ =>
+  | resLoanExists hv h0 h1 h2 h3 h4 h5 h6 h7 _ =>
       subst hv
-      exact hcore hΓ' hm (.resLoanExists h0 h1 h2 h3 h4 h5 h6)
+      exact hcore hΓ' hm (.resLoanExists h0 h1 h2 h3 h4 h5 h6 h7)
   | cyclicResLoan hv h0 h1 h2 =>
       subst hv
       exact hcore hΓ' hm (.cyclicResLoan h0 h1 h2)
@@ -1595,10 +1595,15 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | resLoan ha₀ hb₀ hp₀ hcurrent hmem hview =>
           exact .resLoan rfl ha₀ hb₀ (hpc.trans hp₀)
             (hcLift hP Value.SatBelowMode.modeStrict hm.strict_isShared hcurrent) (hmem' hmem) hview
-      | resLoanExists hmρ ha₀ hb₀ hp₀ hcurrent hmem hview =>
-          exact .resLoanExists rfl hmρ ha₀ hb₀ (hpc.trans hp₀)
-            (hcLift hP (hH.crossResLoan hmρ ha₀)
-              (hm.cross_isShared _ _) hcurrent) (hmem' hmem) hview
+      | resLoanExists hmρ hμ ha₀ hb₀ hp₀ hcurrent hmem hview =>
+          refine .resLoanExists rfl hmρ hμ ha₀ hb₀ (hpc.trans hp₀) ?_ (hmem' hmem) hview
+          -- TODO(exadt-w1): SharedSubtype-ReservedLoan-Exists checks the content at
+          -- `cross(Γ', shared-exists(μ), α')` with `ρ ≤ μ`: lifting it needs the hidden
+          -- constraints of the content below `cross(μ, α')`
+          -- (`SatBelowMode Γ' ∅ (cross(μ, α')) c`), while `hH.crossResLoan` only provides
+          -- them below `cross(ρ, α')`. The bounded judgement `SharedSubtypeVTB` with
+          -- `SatBelowModes` at the bound covers it.
+          sorry
     case resBorrow =>
       intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres
         hΓx Αw hret hwf Γ' m τ hP hH hm hc

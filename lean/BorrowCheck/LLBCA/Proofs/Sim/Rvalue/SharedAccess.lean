@@ -1095,7 +1095,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       obtain ⟨hP, hfinal⟩ := hs.access_usableMutLoan_base hmd hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, .cyclicResLoanExists rfl hmρ hb hm hfinal, hprov⟩, hal⟩
-  | resLoanExists hv hmρ ha hb hp hc hm hs ih =>
+  | resLoanExists hv hmρ hμ ha hb hp hc hm hs ih =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hb)
@@ -1113,9 +1113,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · -- TODO(exadt-w3): SharedSubtype-ReservedLoan-Exists, BC entering the reserved loan
         -- through its observed current type: the content `v_c` is typed in
-        -- `cross(Γ, m, α'^?)`, while the observed current relation is in `m`
-        -- (`ExtReservedRoot`); composing them needs the mode lowering of shared typing
-        -- (`cross(Γ, m, α'^?)` vs `m`), as in `SharedSubtypeVT.trans`.
+        -- `cross(Γ, shared-exists(μ), α'^?)` (`ρ ≤ μ`), while the observed current relation
+        -- is in `m` (`ExtReservedRoot`); composing them needs the mode lowering of shared
+        -- typing (`cross(Γ, shared-exists(μ), α'^?)` vs `m`), as in `SharedSubtypeVT.trans`.
         sorry
   | mutBorrowExists hv hσ hmρ hγ hge hp hcur hb ih =>
       subst hv

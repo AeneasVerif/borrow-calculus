@@ -211,11 +211,12 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
       exact .resLoan rfl ha hb hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1 hm.strict_isShared)
         (ViewExt.mem hx hmem) hs
-  | resLoanExists hv hmE ha hb hp hc hmem hs ih =>
+  | resLoanExists hv hmE hμ ha hb hp hc hmem hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
-      exact .resLoanExists rfl hmE ha hb hp
-        (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1 (hm.cross_isShared _ _))
+      exact .resLoanExists rfl hmE hμ ha hb hp
+        (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1
+          ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _))
         (ViewExt.mem hx hmem) hs
   | resBorrow hv ha hb hmem hf hs =>
       rw [hv] at hrel
@@ -270,14 +271,14 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rcases List.mem_cons.mp hmem with he | hmem
       · subst he
         exact .cyclicResBorrowExists rfl ht hmE hb List.mem_cons_self hp
-          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm
+          (Pin.cons (BC.SharedSubtype.toExt hm
             (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
               ((hbase.toSharedRec).mono hΓ).of_empty_alpha)) hs)
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         exact .cyclicResBorrowExists rfl ht hmE hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hp
-          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm
+          (Pin.cons (BC.SharedSubtype.toExt hm
             (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
               (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha)) hs)
   | activatedResLoan hv ht hd hp hc hl ih =>
