@@ -133,7 +133,7 @@ theorem mutBorrowExists_pin_compat {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (hsub : BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ (.sharedExists ρ)
       (.mutBorrow γ τ''_p τ''_c) (.mutBorrow β τ'_p τ'_c)) :
     BC.Compat D τ_p_0 τ'_p := by
-  have hpin := pinned_trans (Chain.mutBorrowExists_lift hcompat hγdead hcoreLe) hsub
+  have hpin := pinned_trans (Chain.mutBorrowExists_lift hD hwfC0 hcompat hγdead hcoreLe) hsub
   have hwfP0 : BC.Value.WellFormed D Δ.toBC τ_p_0 := hpP0.wf_fwd hD hwfP
   have hcPP0 : BC.Compat D τ_p τ_p_0 := hpP0.wf_compat hD hwfP
   have hcC0C : BC.Compat D τ_c_0 τ_c := hcC0.wf_compat hD hwfC0
@@ -237,7 +237,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
         (.deadLe ((hΓΓ'.lftDead hfixed).leDead hβ))
         (mutBorrowExists_pin_compat hD hsourceWf.2.2.1 hsourceWf.2.2.2.2 htargetWf.1
           htargetWf.2.2.2.2.2.1 htargetWf.2.2.2.2.2.2 hcompat hγdead hcoreLe hsub)
-        (pinned_trans (Chain.mutBorrowExists_lift hcompat hγdead hcoreLe) hsub)
+        (pinned_trans (Chain.mutBorrowExists_lift hD htargetWf.2.2.2.2.2.2 hcompat hγdead hcoreLe)
+          hsub)
   | lit hv | var hv   | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv
   | deadMutBorrowExists hv | shrBorrow hv | deadShrBorrow hv | mutLoan hv | mutLoanExists hv

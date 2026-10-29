@@ -2,6 +2,13 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.BC.Proofs.ExtRename
+public import BorrowCheck.BC.Proofs.ExtMonoGen
+public import BorrowCheck.BC.Proofs.SubtypingRename
+public import BorrowCheck.BC.Proofs.FreshBelowExtend
+public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.SubstDead
+public import BorrowCheck.BC.Proofs.LftMapTransport
 
 @[expose] public section
 
@@ -304,30 +311,203 @@ theorem SharedSubtypeVT.toSharedCore
     Pin D Δ (.ext Γ) ∅ m (v.sharedCore D) τ :=
   h.toSharedCore_le hm hD hw (.refl _)
 
+/-- One step of a pinned relation in the crossing mode of a dead lifetime `γ^?`, lifted under
+    `&γ^? mut (τ_p | ·)` by ExtSubtype-MutableBorrow-Exists. The lifted step needs `γ^?` not to
+    be bindable; when the step binds `γ^?`, it is renamed (along the swap of `γ^?` with a fresh
+    lifetime `γ'`) to bind `γ'` instead, and the renamed endpoints are related to the original
+    ones as images at equivalent (dead) lifetimes. -/
+theorem Pin.mutBorrowExists_lift_step {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {ρ γ : Option Lifetime} {τ_p a b : BC.Value}
+    {X : Finset Lifetime} (hγdead : BC.LftDead Γ₀ γ) (hwa : a.WellFormed D Δ.toBC)
+    (h : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ ∅
+      (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a b) :
+    Pin D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) := by
+  have hlift : ∀ (Y : Finset Lifetime) (a' b' : BC.Value),
+      BC.ExtLftCtx.NotForbidden ⟨Γ₀, Y, ∅⟩ γ →
+      BC.ExtSubtype D Δ.toBC ⟨Γ₀, Y, ∅⟩ ∅
+        (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a' b' →
+      Pin D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a') (.mutBorrow γ τ_p b') := by
+    intro Y a' b' hnf hab
+    refine Relation.ReflTransGen.single ⟨Y, ?_⟩
+    rw [Chain.ext_ctx]
+    exact BC.ExtSubtype.mutBorrowExists rfl rfl rfl (BC.LftLe.refl rfl) ⟨hnf, hnf⟩
+      (BC.Compat.refl rfl) (by rw [BC.LftSet.filterLe_empty]; exact hab)
+  have hnf0 : ∀ α : Option Lifetime, BC.ExtLftCtx.NotForbidden ⟨Γ₀, ∅, ∅⟩ α := by
+    intro α x _ hx
+    simp [BC.ExtLftCtx.forbidden] at hx
+  rcases γ with _ | g
+  case none =>
+    exact hlift X a b (fun _ hx => by cases hx) h
+  case some =>
+    by_cases hgX : g ∉ X
+    case pos =>
+      refine hlift X a b (fun x hx => ?_) h
+      cases hx
+      simpa [BC.ExtLftCtx.forbidden] using hgX
+    case neg =>
+      have hgdead : g ∉ Γ₀.live := by
+        cases hγdead with
+        | mem hn => exact hn
+      obtain ⟨g', hg'⟩ := BC.Lifetime.exists_fresh (Γ₀.lifetimes ∪ X ∪ {g} ∪ ρ.toFinset)
+      simp only [Finset.mem_union, Finset.mem_singleton, Option.mem_toFinset, not_or] at hg'
+      obtain ⟨⟨⟨hg'Γ, hg'X⟩, hg'g⟩, hg'ρ⟩ := hg'
+      have hg'dead : g' ∉ Γ₀.live := fun h => hg'Γ ((Γ₀.mem_lifetimes_iff_live).mpr h)
+      let σ : Equiv.Perm Lifetime := Equiv.swap g g'
+      have hσeq : ∀ x : Lifetime, BC.LftEq Γ₀ (some (σ x)) (some x) := by
+        intro x
+        by_cases hx : x = g
+        case pos =>
+          subst hx
+          have : σ x = g' := Equiv.swap_apply_left _ _
+          rw [this]
+          exact ⟨.deadLe (.mem hg'dead), .deadLe (.mem hgdead)⟩
+        case neg =>
+          by_cases hx' : x = g'
+          case pos =>
+            subst hx'
+            have : σ x = g := Equiv.swap_apply_right _ _
+            rw [this]
+            exact ⟨.deadLe (.mem hgdead), .deadLe (.mem hg'dead)⟩
+          case neg =>
+            have : σ x = x := Equiv.swap_apply_of_ne_of_ne hx hx'
+            rw [this]
+            exact ⟨.refl rfl, .refl rfl⟩
+      have hσΓ : BC.LftCtx.substLifetimes σ Γ₀ = Γ₀ := by
+        refine BC.LftCtx.substLifetimes_eq_self σ (fun x hx => ?_)
+        have hxl := (Γ₀.mem_lifetimes_iff_live).mp hx
+        have hxg : x ≠ g := fun h => hgdead (h ▸ hxl)
+        have hxg' : x ≠ g' := fun h => hg'dead (h ▸ hxl)
+        exact Equiv.swap_apply_of_ne_of_ne hxg hxg'
+      have hgσX : g ∉ X.image σ := by
+        simp only [Finset.mem_image, not_exists, not_and]
+        intro y hy hyg
+        have : y = g' := by
+          have := congrArg σ hyg
+          rw [Equiv.swap_apply_self] at this
+          rw [this]
+          exact Equiv.swap_apply_left _ _
+        exact hg'X (this ▸ hy)
+      have hsw := (BC.ExtSubtype.substLifetimes σ).1 h
+      simp only [BC.ExtLftCtx.substLifetimes, hσΓ, Finset.image_empty] at hsw
+      have hwb : b.WellFormed D Δ.toBC := h.wf_fwd hD hwa
+      have hwa' : (a.substLifetimes σ).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.substLifetimesR σ hwa
+      have hwb' : (b.substLifetimes σ).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.substLifetimesR σ hwb
+      have hmid : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X.image σ, ∅⟩ ∅
+          (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g))
+          (a.substLifetimes σ) (b.substLifetimes σ) := by
+        have hcases : ∀ r, BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g) =
+            .sharedExists r → r = ρ ∨ r = some g := by
+          intro r hr
+          simp only [BC.ExtSubtypeMode.cross] at hr
+          by_cases h₁ : BC.LftLe Γ₀ ρ (some g)
+          case pos =>
+            rw [if_pos h₁] at hr
+            injection hr with hr
+            exact Or.inl hr.symm
+          case neg =>
+            rw [if_neg h₁] at hr
+            by_cases h₂ : BC.LftLe Γ₀ (some g) ρ
+            case pos =>
+              rw [if_pos h₂] at hr
+              injection hr with hr
+              exact Or.inr hr.symm
+            case neg =>
+              rw [if_neg h₂] at hr
+              cases hr
+        generalize hM : BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g) = M
+          at hsw hcases ⊢
+        cases M with
+        | regular =>
+            simp only [BC.ExtSubtypeMode.substLifetimes] at hsw
+            exact hsw
+        | fnptr =>
+            simp only [BC.ExtSubtypeMode.substLifetimes] at hsw
+            exact hsw
+        | sharedStrict =>
+            simp only [BC.ExtSubtypeMode.substLifetimes] at hsw
+            exact hsw
+        | sharedExists r =>
+            have hr : r.map σ = r ∨ r = some g := by
+              rcases hcases r rfl with rfl | rfl
+              case inl =>
+                rcases r with _ | x
+                case none => exact Or.inl rfl
+                case some =>
+                  by_cases hxg : x = g
+                  case pos => exact Or.inr (hxg ▸ rfl)
+                  case neg =>
+                    have hxg' : x ≠ g' := fun h => hg'ρ (h ▸ rfl)
+                    exact Or.inl (by
+                      simp only [Option.map_some]
+                      exact congrArg some (Equiv.swap_apply_of_ne_of_ne hxg hxg'))
+              case inr => exact Or.inr rfl
+            rcases hr with hr | rfl
+            case inl =>
+              simp only [BC.ExtSubtypeMode.substLifetimes, hr] at hsw
+              exact hsw
+            case inr =>
+              simp only [BC.ExtSubtypeMode.substLifetimes, Option.map_some] at hsw
+              refine (BC.ExtSubtype.mono_gen_rp.1 hsw hD hwa' hwb' ⟨Γ₀, X.image σ, ∅⟩ ∅
+                (.sharedExists (some g)) ⟨BC.Ctx.Le.refl _, subset_rfl, subset_rfl,
+                  subset_rfl, fun x _ hx => by simp at hx⟩
+                (Or.inl (BC.ExtSubtypeMode.isShared_sharedExists _))
+                (fun x hx => by simp at hx)
+                (Or.inr (Or.inr ⟨_, _, rfl, rfl, hσeq g⟩)) ?_).1
+              intro r hr x hx
+              injection hr with hr
+              subst hr
+              cases hx
+              simpa [BC.ExtLftCtx.forbidden] using hgσX
+      have hequiv : ∀ (t : BC.Value), BC.ExtLftCtx.EquivOn ⟨Γ₀, ∅, ∅⟩ t.lifetimes
+          (fun x => x) (Option.map σ) := by
+        intro t x hx
+        refine ⟨?_, hnf0 _, hnf0 _⟩
+        rcases hx with rfl | ⟨y, -, rfl⟩
+        case inl => exact ⟨.refl rfl, .refl rfl⟩
+        case inr => exact ⟨(hσeq y).2, (hσeq y).1⟩
+      have hleft : BC.ExtSubtype D Δ.toBC ⟨Γ₀, ∅, ∅⟩ ∅
+          (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g)) a (a.substLifetimes σ) := by
+        have := BC.ExtSubtype.of_mapOpt_equiv hD a hwa ⟨Γ₀, ∅, ∅⟩ ∅
+          (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g)) _ _ rfl (hequiv a)
+        rwa [BC.Value.mapOptLifetimes_id, ← BC.Value.substLifetimes_eq_mapOpt] at this
+      have hright : BC.ExtSubtype D Δ.toBC ⟨Γ₀, ∅, ∅⟩ ∅
+          (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g)) (b.substLifetimes σ) b := by
+        have := BC.ExtSubtype.of_mapOpt_equiv hD b hwb ⟨Γ₀, ∅, ∅⟩ ∅
+          (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) (some g)) _ _ rfl
+          ((hequiv b).symm)
+        rwa [BC.Value.mapOptLifetimes_id, ← BC.Value.substLifetimes_eq_mapOpt] at this
+      have hnfσ : BC.ExtLftCtx.NotForbidden ⟨Γ₀, X.image σ, ∅⟩ (some g) := by
+        intro x hx
+        cases hx
+        simpa [BC.ExtLftCtx.forbidden] using hgσX
+      exact ((hlift ∅ _ _ (hnf0 _) hleft).trans (hlift _ _ _ hnfσ hmid)).trans
+        (hlift ∅ _ _ (hnf0 _) hright)
+
 /-- A pinned chain on the current views of a mutable borrow climbing from the dead
     lifetime `∅` to a dead crossing lifetime `γ^?` (ExtSubtype-MutableBorrow-Exists at each
-    step, the first one also changing the promise to a compatible one). -/
+    step, the first one also changing the promise to a compatible one). A step binding `γ^?`
+    is first renamed to bind a fresh lifetime (`Pin.mutBorrowExists_lift_step`). -/
 theorem Chain.mutBorrowExists_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ρ γ : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (hD : D.WellFormed) (hw : τ_c_0.WellFormed D Δ.toBC)
     (hcompat : BC.Compat D τ_p_0 τ_p) (hγdead : BC.LftDead Γ γ)
     (h : Pin D Δ (.ext Γ) ∅
       (BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) γ) τ_c_0 τ_c) :
     Pin D Δ (.ext Γ) ∅ (.sharedExists ρ)
       (.mutBorrow none τ_p_0 τ_c_0) (.mutBorrow γ τ_p τ_c) := by
-  have hnf : ∀ X : Finset Lifetime, BC.ExtLftCtx.NotForbidden ⟨Γ.toLftCtx, X, ∅⟩ γ := by
-    intro X
-    -- TODO(exadt-w3): a step of a pinned relation may bind any set `X`, in particular the
-    -- dead crossing lifetime `γ^?`, and ExtSubtype-MutableBorrow-Exists then needs `γ^? ∉ X`. Needs:
-    -- the lifetimes a step binds can be renamed away from `γ^?` (a bound lifetime is
-    -- replaceable by a fresh one), or a pinned chain whose steps avoid `γ^?`.
-    sorry
   refine Pin.cons (BC.ExtSubtype.mutBorrowExists (α := none) (β := γ) (τ_p := τ_p_0)
       (τ_c := τ_c_0) rfl rfl rfl (.deadLe hγdead)
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩ hcompat
       (BC.ExtSubtype.refl_ext _)) ?_
-  exact h.mapGen_ext (fun c => .mutBorrow γ τ_p c)
-    (fun X a b hab => BC.ExtSubtype.mutBorrowExists rfl rfl rfl (BC.LftLe.refl rfl)
-      ⟨hnf X, hnf X⟩ (BC.Compat.refl rfl) (by rw [BC.LftSet.filterLe_empty]; exact hab))
+  induction h with
+  | refl => exact Relation.ReflTransGen.refl
+  | tail hab hbc ih =>
+      obtain ⟨X, hbc⟩ := hbc
+      rw [Chain.ext_ctx] at hbc
+      exact ih.trans (Pin.mutBorrowExists_lift_step hD hγdead
+        (Pin.wf_fwd hab hD hw) hbc)
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip
