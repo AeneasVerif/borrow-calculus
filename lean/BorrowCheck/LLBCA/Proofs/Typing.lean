@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransB
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMonoB
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeUpToSatB
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeDerefB
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
