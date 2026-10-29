@@ -851,14 +851,49 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     have hPk := hP.split hsplit k hkΓ
                     have hfk := hfields k hkΓ hkf
                     rw [hPk.eq_ext, hsplit.ctx_eq k hkΓ] at hfk
-                    -- TODO(exadt-w3): N3 at a field of a folded struct: `vs[k]` forgettable in
-                    -- the split context (root budget `hidden(vs[k])`) from its field typing
-                    -- `hty k hk hkf` at `Αw` (retargeted into `Α` by `hret`, witnesses outside
-                    -- `S ⊇ Y ⊇ hidden(v)`) prefixed to the BC forgettability `hfk` of the
-                    -- declared field type (an empty `chain_forget`). Needs the backward transport
-                    -- of `chain_forget` and its mutable-borrow / tuple / constructor head
-                    -- decompositions (ChainForgetBorrow, D-TUP).
-                    sorry
+                    -- N3 at a field of a folded struct: `vs[k]` from its field typing `hty`
+                    -- at `Αw` (retargeted into `Α`, witnesses outside `hidden(vs[k])`) and the
+                    -- empty `chain_forget` of the BC forgettability `hfk` of its declared type
+                    -- (`HasTypeY.forgetA`, at `Z = 0`), when the field context is `Γ` itself
+                    by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧
+                        TransportSide Γ vs[k]
+                    · case pos =>
+                        obtain ⟨rfl, hb, hside⟩ := hok
+                        have hnil : (Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ []) =
+                            Γ := BC.LftCtx.extend_nil_leEach_none _ []
+                        rw [hnil]
+                        have hc : chainForget D Δ (.ext Γ) μ Α 0 inside
+                            (T_d.fieldTypes 0 lfts τs (List.map some []))[k] := chainForget_ext hfk
+                        have hkH : ∀ a ∈ vs[k].hiddenOf, a ∈ Γ.hidden :=
+                          hidden_of_hiddenOf_le (hkV k hk) hHH
+                        have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) vs[k].hiddenOf.toFinset
+                            Αw Α := fun β hβ => by
+                          rcases hret β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
+                          case inl => exact Or.inl hd
+                          case inr.inl => exact Or.inr (Or.inl hm)
+                          case inr.inr =>
+                            exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
+                              hout a ha (hkS a (Multiset.mem_toFinset.mp has)), hle⟩)
+                        have hfb := HasTypeY.forgetA hD (hty k hk hkf) rfl rfl
+                          (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
+                          Α Αw vs[k].hiddenOf.toFinset 0 inside allowDead (hwk k hk) hret' hret'
+                          (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
+                          (fun a ha => Multiset.mem_toFinset.mpr ha) hb hkH hside
+                          (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl
+                            (.base rfl rfl))) le_rfl
+                          (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
+                        rw [add_zero] at hfb
+                        exact hfb
+                    · case neg =>
+                        -- TODO(exadt-w4): N3 at a field of a folded struct, closed above when
+                        -- (i) the field context is `Γ` itself (`Γ₀ = Γ`), (ii)
+                        -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ vs[k]`. Missing
+                        -- otherwise, as for the virtual-mutable-loan content at `inside = false`:
+                        -- (i) below an ADT field the BC forgettability is only in `Γ₀`, the field
+                        -- typing only in `Γ` (`HasTypeY.forgetA` over a weakening of the LLBCα
+                        -- context, or the typing moved under an unrecorded cone condition); (ii),
+                        -- (iii) are not recorded by `_aux`.
+                        sorry
                 | adt hv _ _ _ _ _ _ _ =>
                     -- TODO(exadt-w4): field of a folded ADT forgotten by ExtForgettable-Adt:
                     -- the declared field types `T_d.fieldTypes m lfts τs (ηs.map some)` are
