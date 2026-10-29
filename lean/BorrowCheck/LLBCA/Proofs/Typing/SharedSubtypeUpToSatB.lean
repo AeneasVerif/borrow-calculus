@@ -79,6 +79,49 @@ theorem Env.LoansHiddenSat.satBelowBound {Γ : LftCtx} {Ω : Env} (h : Env.Loans
     (HiddenLogicalRead.prepend hr (hpath lam hlamU) (.read hrP hP))
     ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩
 
+/-- Concatenation of logical reads. -/
+theorem HiddenLogicalRead.trans {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {w v x : Value}
+    (h₁ : HiddenLogicalRead Γ Ω «λ» w v) (h₂ : HiddenLogicalRead Γ Ω «λ» v x) :
+    HiddenLogicalRead Γ Ω «λ» w x := by
+  induction h₁ with
+  | read hr hP => exact HiddenLogicalRead.prepend hr hP h₂
+  | cml hr hP hb _ ih => exact .cml hr hP hb (ih h₂)
+  | crb hr hP hl hβ _ ih => exact .crb hr hP hl hβ (ih h₂)
+
+/-- A logical read for `λ` is one for every shorter `λ'`. -/
+theorem HiddenLogicalRead.lowerLam {Γ : BC.LftCtx} {Ω : Env} {«λ» lam : Lifetime} {v w : Value}
+    (hle : LftLe Γ (some lam) (some «λ»)) (h : HiddenLogicalRead Γ Ω «λ» v w) :
+    HiddenLogicalRead Γ Ω lam v w := by
+  have hc : ∀ {u : Value} {P : PathElems}, HiddenPathConds Γ «λ» u P → HiddenPathConds Γ lam u P :=
+    fun hP => ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb =>
+        hle.trans (hP.1 P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb),
+      fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb =>
+        hle.trans (hP.2 P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb)⟩
+  induction h with
+  | read hr hP => exact .read hr (hc hP)
+  | cml hr hP hb _ ih => exact .cml hr (hc hP) hb ih
+  | crb hr hP hl hβ _ ih => exact .crb hr (hc hP) hl (hle.trans hβ) ih
+
+/-- Lean-only: `v` lies logically below a shared loan of `Ω` (as in `hidden_constraints_valid`)
+    for every lifetime bounded by `U` which is not hidden: the bounds `U` of a view of `v` are
+    admissible. Proof-only. -/
+def Value.BoundAdmissible (Γ : LftCtx) (Ω : Env) (U : List (Option Lifetime)) (v : Value) :
+    Prop :=
+  ∀ ρ : Lifetime, ρ ∉ Γ.hidden → (∀ u ∈ U, LftLe Γ (some ρ) u) →
+    ∃ (π_o : Path) (vis : Bool) (ℓ : LoanId) (ρ_o : Option Lifetime) (w : Value),
+      EnvRead Ω π_o (.shrLoan vis ℓ ρ_o w) ∧ LftLe Γ (some ρ) ρ_o ∧
+      HiddenLogicalRead Γ Ω ρ w v
+
+/-- **Saturation below admissible bounds.** -/
+theorem Env.LoansHiddenSat.satBelowBound_of_admissible {Γ : LftCtx} {Ω : Env}
+    (h : Env.LoansHiddenSat Γ Ω) {U : List (Option Lifetime)} {v : Value}
+    (hU : Value.BoundAdmissible Γ Ω U v) : Value.SatBelowBound Γ Γ.hidden U v := by
+  intro ρ hρ hρU lam η P hlam hadt hP _
+  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hrP, hη⟩ := hadt
+  obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hlog⟩ := hU ρ hρ hρU
+  exact h hl hρo hρ lam η _ hlam ((hlog.lowerLam hlam).trans (.read hrP hP))
+    ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩
+
 /-! ### Bounded views up to saturation -/
 
 /-- Lean-only: the bounded shared view `v ⊑ τ` in the mode `m` holds *up to the saturation of
