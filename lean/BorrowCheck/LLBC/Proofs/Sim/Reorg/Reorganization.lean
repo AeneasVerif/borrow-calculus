@@ -7,6 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Rehide
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -1064,11 +1065,9 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       -- the non-lifetime-erasing renaming `Env.substLifetimesNL σ`, as under
       -- `Env.substLifetimes σ` for Reorg-SubstLifetimes).
       sorry
-  | subtypeExists hΑ hΑf hΑc hΒ hC hCH hrehide hΓ₁ hsub hrec hle hvalid hhw hΓ' =>
-      -- TODO(exadt-w3): Reorg-Subtype-Exists transfers to LLBC: `Env.Rehide Ω Ω₁` is
-      -- invisible in LLBC, then the environment subtyping in
-      -- `⟨Γ ∪ (C ∪ C_H), Α ∪ Β, ∅⟩` transfers as in Reorg-Subtype (`envSubtype_transfer`).
-      sorry
+  | subtypeExists _ _ _ _ _ _ hrehide _ hsub _ _ _ _ _ =>
+      exact envSubtype_transfer (hrehide.reorgMemory hweak) hsub (hrehide.toLLBC hEnv)
+        (hrehide.weak_bindings hweak.declsWf hweak.bindingsWf)
 
 theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
