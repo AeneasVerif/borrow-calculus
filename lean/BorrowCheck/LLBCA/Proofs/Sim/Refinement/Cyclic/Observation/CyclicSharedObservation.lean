@@ -100,6 +100,9 @@ private theorem SharedSubtypeVT.adt_transparent
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
   | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value), which this `cases`-based inversion cannot do.
+      sorry
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
   | resLoanDeadRight | resBorrowRight =>
@@ -132,6 +135,9 @@ private theorem SharedSubtypeVT.cml_adt_future
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | resLoanDeadRight | resBorrowRight | ghost => simp_all only [reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), and the extended step it yields in `shared-exists(ρ)` lowered to `shared-exists(ρ')`; this `cases`-based inversion cannot do it.
+      sorry
 
 private theorem SharedSubtypeVT.resLoan_not_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
@@ -160,6 +166,9 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resLoanDeadRight | resBorrowRight | fnPtr | ghost => simp_all only [reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (still live, as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
+      sorry
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω : Env}
@@ -195,6 +204,9 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
       | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr | ghost =>
           simp_all only [reduceCtorEq]
+      | lower hm hle hs' =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: a conditional has no ADT view; refuting the inner view in `shared-exists(ρ)` needs this `cases`-based inversion again.
+          sorry
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hT hex hs
       subst hv
