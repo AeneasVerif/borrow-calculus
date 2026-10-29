@@ -12,6 +12,8 @@
 module
 
 public import BorrowCheck.BC.Proofs.ExtCollapse
+public import BorrowCheck.BC.Proofs.ExtMonoGen
+public import BorrowCheck.BC.Proofs.ExtRename
 
 @[expose] public section
 
@@ -143,6 +145,7 @@ structure ExtLftCtx.InstOk (f : Lifetime → Lifetime) (Γ Γ' : ExtLftCtx) : Pr
   live : Γ'.exists ⊆ Γ'.ctx.live
   onlyBelow : ∀ x ∈ Γ.exists, Γ'.ctx.OnlyBelowSelf (f x)
   disj : Γ'.exists ∩ Γ'.consumed = ∅
+  src_live : Γ.exists ⊆ Γ.ctx.live
 
 /-- The component of a split of `Γ'` along an instantiation: the images of the bindable
     lifetimes of the source component. Proof-only. -/
@@ -191,6 +194,7 @@ theorem of_sealed (hm : LftMorph (Option.map f) Γ.ctx Γ'.ctx) (hX : Γ.exists 
   live := by rw [hX']; exact Finset.empty_subset _
   onlyBelow := fun x hx => absurd (hX ▸ hx) (Finset.notMem_empty x)
   disj := by rw [hX']; exact Finset.empty_inter _
+  src_live := by rw [hX]; exact Finset.empty_subset _
 
 theorem sealed (h : InstOk f Γ Γ') : InstOk f Γ.seal Γ'.seal :=
   of_sealed h.morph rfl rfl fun _ hx => h.forbidden_refl hx
@@ -228,6 +232,7 @@ theorem restrict (h : InstOk f Γ Γ') (α : Option Lifetime) :
     rcases hx.2 with hc | hc
     · exact Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hc⟩)
     · exact hc.2 hx.1.2
+  src_live := fun x hx => h.src_live (Finset.mem_filter.mp hx).1
 
 theorem withExists_diff (h : InstOk f Γ Γ') {γs : Finset Lifetime} (hγ : γs ⊆ Γ.exists) :
     InstOk f (Γ.withExists (Γ.exists \ γs)) (Γ'.withExists (Γ'.exists \ γs.image f)) where
@@ -255,6 +260,7 @@ theorem withExists_diff (h : InstOk f Γ Γ') {γs : Finset Lifetime} (hγ : γs
     intro x hx
     simp only [ExtLftCtx.withExists, Finset.mem_inter, Finset.mem_sdiff] at hx
     exact Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+  src_live := fun x hx => h.src_live (Finset.mem_sdiff.mp hx).1
 
 theorem kill (h : InstOk f Γ Γ') (α : Option Lifetime) :
     InstOk f (Γ.kill α) (Γ'.kill (α.map f)) where
@@ -301,6 +307,7 @@ theorem kill (h : InstOk f Γ Γ') (α : Option Lifetime) :
     intro x hx
     simp only [ExtLftCtx.kill, Finset.mem_inter] at hx
     exact Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+  src_live := fun x hx => (Finset.mem_inter.mp hx).2
 
 /-- **Splits along an instantiation**: the split of the target into the images of the
     bindable lifetimes of the source components. -/
@@ -336,7 +343,8 @@ theorem split (h : InstOk f Γ Γ') {Γs : List ExtLftCtx} (hs : Γ.Split Γs) :
     have hF : Γs[k].forbidden ⊆ Γ.forbidden := hs.forbidden_subset k hk
     refine ⟨by rw [hctx]; exact h.morph, fun x hx => Finset.mem_image_of_mem f hx,
       fun x hx => ?_, fun x hx => ?_, fun x hx y hy => h.inj x (hsub k hk hx) y (hF hy),
-      fun x hx => ?_, fun x hx => h.onlyBelow x (hsub k hk hx), ?_⟩
+      fun x hx => ?_, fun x hx => h.onlyBelow x (hsub k hk hx), ?_,
+      fun x hx => by rw [hctx]; exact h.src_live (hsub k hk hx)⟩
     · rw [hcons]
       simp only [ExtLftCtx.splitImage, Finset.mem_union, Finset.mem_sdiff,
         Finset.mem_image] at hx ⊢
@@ -426,7 +434,8 @@ theorem consExists (h : InstOk f Γ Γ') {α : Option Lifetime} (hα : Γ.NotFor
   refine ⟨hm, fun x hx => ?_, fun x hx => hW.consumed_refl x hx, fun x hx => ?_,
     fun x hx y hy => hW.inj x (Finset.mem_inter.mp hx).1 y
       (ExtLftCtx.forbidden_extendC_subset _ _ hy),
-    fun x hx => (Finset.mem_inter.mp hx).2, fun x hx => ?_, ?_⟩
+    fun x hx => (Finset.mem_inter.mp hx).2, fun x hx => ?_, ?_,
+    fun x hx => (Finset.mem_inter.mp hx).2⟩
   · obtain ⟨hxW, -⟩ := Finset.mem_inter.mp hx
     exact Finset.mem_inter.mpr ⟨hW.exists_map x hxW, hlive x (Finset.mem_sdiff.mp hxW).1⟩
   · obtain ⟨hxW, hxl⟩ := Finset.mem_inter.mp hx
@@ -451,6 +460,162 @@ theorem consExists (h : InstOk f Γ Γ') {α : Option Lifetime} (hα : Γ.NotFor
     exact Finset.notMem_empty x (hW.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
 
 end ExtLftCtx.InstOk
+
+namespace ExtLftCtx.InstOk
+
+variable {f : Lifetime → Lifetime} {Γ Γ' : ExtLftCtx}
+
+theorem modeOk (h : InstOk f Γ Γ') {m : ExtSubtypeMode} (hm : ExtSubtypeMode.ModeOk Γ m) :
+    ExtSubtypeMode.ModeOk Γ' (m.substLifetimes f) := by
+  intro ρ hρ
+  cases m with
+  | regular => cases hρ
+  | fnptr => cases hρ
+  | sharedStrict => cases hρ
+  | sharedExists r =>
+      simp only [ExtSubtypeMode.substLifetimes, ExtSubtypeMode.sharedExists.injEq] at hρ
+      subst hρ
+      exact h.notForbidden (hm r rfl)
+
+theorem extAdtLftForgettable (h : InstOk f Γ Γ') {D : DeclCtx} {T : String}
+    {αs : List (Option Lifetime)} (hf : ExtAdtLftForgettable D Γ T αs) :
+    ExtAdtLftForgettable D Γ' T (αs.map (Option.map f)) := by
+  obtain ⟨T_d, hd, αs', hlen, hcomp, hnf, hcons⟩ := hf
+  refine ⟨T_d, hd, αs'.map (Option.map f), by simpa only [List.length_map],
+    fun i hi => ?_, fun i hi => ?_, fun c hc => ?_⟩
+  · simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using h.morph.lftComp (hcomp i hi)
+  · simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using h.notForbidden (hnf i hi)
+  · simpa only [← TypeDecl.lftArg_map (f := Option.map f) rfl] using h.morph.lftLe (hcons c hc)
+
+/-- The reflexive weakening of a target context (`ExtSubtype.mono_gen` at `Γ' = Γ'`). -/
+theorem monoLeX_self (h : InstOk f Γ Γ') : Γ'.MonoLeX Γ' :=
+  ⟨Ctx.Le.refl _, subset_rfl, subset_rfl, subset_rfl, fun x hx hc =>
+    Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx, hc⟩)⟩
+
+end ExtLftCtx.InstOk
+
+/-! ### Modes along a lifetime map -/
+
+namespace ExtSubtypeMode
+
+variable (f : Lifetime → Lifetime)
+
+theorem substLifetimes_strict' (m : ExtSubtypeMode) :
+    (m.strict).substLifetimes f = (m.substLifetimes f).strict := by
+  cases m with
+  | regular => rfl
+  | fnptr => rfl
+  | sharedStrict => rfl
+  | sharedExists r => rfl
+
+theorem substLifetimes_eq_fnptr' {m : ExtSubtypeMode} :
+    m.substLifetimes f = .fnptr ↔ m = .fnptr := by
+  cases m with
+  | regular => simp [ExtSubtypeMode.substLifetimes]
+  | fnptr => simp [ExtSubtypeMode.substLifetimes]
+  | sharedStrict => simp [ExtSubtypeMode.substLifetimes]
+  | sharedExists r => simp [ExtSubtypeMode.substLifetimes]
+
+theorem substLifetimes_share' (m : ExtSubtypeMode) (β : Option Lifetime) :
+    (m.share β).substLifetimes f = (m.substLifetimes f).share (β.map f) := by
+  unfold ExtSubtypeMode.share
+  by_cases hm : m = .fnptr
+  · subst hm
+    rfl
+  · rw [if_neg hm, if_neg (fun h => hm ((substLifetimes_eq_fnptr' f).mp h))]
+    rfl
+
+theorem extAdtMode_substLifetimes' (T_d : TypeDecl) (j : Nat) (m : ExtSubtypeMode) :
+    (T_d.extAdtMode j m).substLifetimes f = T_d.extAdtMode j (m.substLifetimes f) := by
+  unfold TypeDecl.extAdtMode
+  split
+  · rfl
+  · rfl
+
+theorem IsShared.substLifetimes' {m : ExtSubtypeMode} (h : m.IsShared) :
+    (m.substLifetimes f).IsShared := by
+  rcases h with rfl | ⟨r, rfl⟩
+  · exact Or.inl rfl
+  · exact Or.inr ⟨r.map f, rfl⟩
+
+theorem ne_fnptr_substLifetimes {m : ExtSubtypeMode} (h : m ≠ .fnptr) :
+    m.substLifetimes f ≠ .fnptr := fun he => h ((substLifetimes_eq_fnptr' f).mp he)
+
+/-- **`cross` along a morphism**: the image of the mode reached in the source relaxes the mode
+    reached in the target (the target may order the two lifetimes where the source does not). -/
+theorem Relax.cross_substLifetimes {Ξ Ξ' : LftCtx} (hm : LftMorph (Option.map f) Ξ Ξ')
+    (m : ExtSubtypeMode) (β : Option Lifetime) :
+    ExtSubtypeMode.Relax Ξ' ((m.cross Ξ β).substLifetimes f)
+      ((m.substLifetimes f).cross Ξ' (β.map f)) := by
+  cases m with
+  | regular => exact Or.inl rfl
+  | fnptr => exact Or.inl rfl
+  | sharedStrict => exact Or.inl rfl
+  | sharedExists ρ =>
+      simp only [ExtSubtypeMode.cross, ExtSubtypeMode.substLifetimes]
+      by_cases h₁ : LftLe Ξ ρ β
+      · rw [if_pos h₁, if_pos (hm.lftLe h₁)]
+        exact Or.inl rfl
+      · rw [if_neg h₁]
+        by_cases h₂ : LftLe Ξ β ρ
+        · rw [if_pos h₂]
+          by_cases h₁' : LftLe Ξ' (ρ.map f) (β.map f)
+          · rw [if_pos h₁']
+            exact Or.inr (Or.inr ⟨_, _, rfl, rfl, ⟨hm.lftLe h₂, h₁'⟩⟩)
+          · rw [if_neg h₁', if_pos (hm.lftLe h₂)]
+            exact Or.inl rfl
+        · rw [if_neg h₂]
+          refine Or.inr (Or.inl ⟨rfl, ?_⟩)
+          exact (ExtSubtypeMode.isShared_sharedExists _).cross_isShared Ξ' _
+
+end ExtSubtypeMode
+
+/-! ### Enclosing shared-loan sets along a lifetime map -/
+
+namespace LftSet.Retarget
+
+variable {f : Lifetime → Lifetime} {Ξ Ξ' : LftCtx} {Α Α' : LftSet}
+
+theorem empty_image (Ξ' : LftCtx) (Α' : LftSet) :
+    LftSet.Retarget Ξ' ((∅ : LftSet).image (Option.map f)) Α' := by
+  intro β hβ
+  simp at hβ
+
+theorem self (Ξ' : LftCtx) (Α' : LftSet) : LftSet.Retarget Ξ' Α' Α' := fun _ hβ => Or.inl hβ
+
+theorem mem (h : LftSet.Retarget Ξ' (Α.image (Option.map f)) Α') {β : Option Lifetime}
+    (hβ : β ∈ Α) : β.map f ∈ Α' ∨ LftDead Ξ' (β.map f) :=
+  h _ (Finset.mem_image_of_mem _ hβ)
+
+theorem insert_image (h : LftSet.Retarget Ξ' (Α.image (Option.map f)) Α')
+    (β : Option Lifetime) :
+    LftSet.Retarget Ξ' ((Insert.insert β Α).image (Option.map f)) (Insert.insert (β.map f) Α') := by
+  intro γ hγ
+  rw [Finset.image_insert, Finset.mem_insert] at hγ
+  rcases hγ with rfl | hγ
+  · exact Or.inl (Finset.mem_insert_self _ _)
+  · rcases h γ hγ with hγ' | hd
+    · exact Or.inl (Finset.mem_insert_of_mem hγ')
+    · exact Or.inr hd
+
+theorem ctxLe (h : LftSet.Retarget Ξ' Α Α') {Ξ'' : LftCtx} (hle : Ctx.Le Ξ' Ξ'') :
+    LftSet.Retarget Ξ'' Α Α' := fun β hβ => (h β hβ).imp_right hle.lftDead
+
+theorem filterLe_image (hm : LftMorph (Option.map f) Ξ Ξ')
+    (h : LftSet.Retarget Ξ' (Α.image (Option.map f)) Α') (μ : Option Lifetime) :
+    LftSet.Retarget Ξ' ((LftSet.filterLe Ξ μ Α).image (Option.map f))
+      (LftSet.filterLe Ξ' (μ.map f) Α') := by
+  intro β hβ
+  rcases hm.filterLe_image β hβ with hβ' | hd
+  · obtain ⟨hl, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ'
+    rcases h γ hγ with hγ' | hdγ
+    · exact Or.inl (LftSet.mem_filterLe.mpr ⟨hl, hle, γ, hγ', hβγ⟩)
+    · exact Or.inr (hdγ.leDead hβγ)
+  · exact Or.inr hd
+
+end LftSet.Retarget
 
 end BorrowCheck.BC
 
