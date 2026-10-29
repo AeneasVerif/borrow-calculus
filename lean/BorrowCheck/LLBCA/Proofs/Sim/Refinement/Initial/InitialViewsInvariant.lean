@@ -170,15 +170,17 @@ theorem Env.InitialViews.wellFormed
     cases hb with
     | base hlook hr =>
         obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-        obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hsb (b, _) hmem hr
+        obtain ⟨π_l, vis, β, c, hl, hle, U, hαU, -⟩ := hsb (b, _) hmem hr
         obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-        obtain ⟨d, rfl, hd⟩ := hloan.invert
-        have hwout := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
-          (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-        exact ⟨π_l, vis, β, d, hl', hle,
-          ht.map (fun _ hs => hd.satBelow hs)
-            (fun _ hle h => (hd.mono hle).sharedSubtype
-              (BC.ExtSubtypeMode.isShared_sharedExists _) hwout h)⟩
+        obtain ⟨d, rfl, -⟩ := hloan.invert
+        refine ⟨π_l, vis, β, d, hl', hle, U, hαU, ?_⟩
+        -- TODO(exadt-w1): the bounded view and its bounds along an initial-view refinement.
+        -- The view: the value transport of the initial-view relation (`.satBelow`,
+        -- `.mono`, `.sharedSubtype`) restated on `SharedSubtypeVTB U` (with the reverse transport
+        -- of `Value.SatBelowBound`), used through `SharedSubtypeVTB.UpToSat.map` as for the VT
+        -- view before the bounded switch. The bounds: `Value.BoundAt Ω U c` relocated to `Ω'`
+        -- (the bounding shared loan and the logical read to `c` are kept by the relation).
+        sorry
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}

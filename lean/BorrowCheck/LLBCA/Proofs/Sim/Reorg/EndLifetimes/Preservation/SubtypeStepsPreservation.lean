@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeUpToSatB
 
 @[expose] public section
 
@@ -130,6 +131,20 @@ theorem SharedSubtypeVT.UpToSat.subtypeSteps {Δ : TyVarCtx} {Γ : LftCtx} {allo
   h.transport (fun _ hs => hsteps.satBelow_rev hs)
     (fun hm hle hsat _ hview => hsteps.sharedSubtype_of_le hD hm hle (BC.Ctx.Le.refl _)
       (BC.Ctx.Le.refl _) hle hwf hsat hview)
+
+/-- The bounded shared views up to saturation are kept along a chain of subtyping steps
+    (`SharedSubtypeVT.UpToSat.subtypeSteps` for `SharedSubtypeVTB U`). -/
+theorem SharedSubtypeVTB.UpToSat.subtypeSteps {Δ : TyVarCtx} {Γ : LftCtx} {allowDead : Bool}
+    {U : List (Option Lifetime)} {source target : Value} {α₀ : Lifetime} {τ : BC.Value}
+    (hsteps : SubtypeSteps D Δ Γ source target) (hD : D.WellFormed)
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ Α allowDead)
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) source τ) :
+    SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) target τ := by
+  -- TODO(exadt-w1): bounded twin of `SharedSubtypeVT.UpToSat.subtypeSteps`. Needs
+  -- `SharedSubtypeVT.subtype_of_le` (`Typing/SharedViewPreservation.lean`) restated on
+  -- `SharedSubtypeVTB U` (its SharedSubtype-Lower case then closes with `Value.SatBelowModes U`)
+  -- and the reverse transport of `Value.SatBelowBound` along subtyping (as `satBelow_rev`).
+  sorry
 
 end BorrowCheck.LLBCA
 

@@ -1789,17 +1789,17 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
   · intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.expand_eq_shrBorrow hx.symm hy
-    obtain ⟨π_l, vis, β, v_l, hrl, hle, hvt⟩ := hwf.sbToSl hry
-    have hwsb := hrd hry
-    simp only [Value.WellFormed] at hwsb
-    have hstart : EnvRead Ω (π_l ++ [PathElem.loan]) v_l := hrl.step rfl
-    refine ⟨Env.trPath s Ω π_l, vis, β, v_l.expandFn s c, ?_, hle, ?_⟩
+    obtain ⟨π_l, vis, β, v_l, hrl, hle, U, hαU, -⟩ := hwf.sbToSl hry
+    refine ⟨Env.trPath s Ω π_l, vis, β, v_l.expandFn s c, ?_, hle, U, hαU, ?_⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-    · have hvb := hvr hry
-      simp only [Value.AllValidLifetimes] at hvb
-      intro hwτ Γ' hle' hnew hs
-      exact (hvt hwsb.2.2.1 Γ' hle' hnew hs.of_expandFn).expandFn hD hsym s c (hrd hstart)
-        hwsb.2.2.1.toL (hvr hstart) (hg.read hstart)
+    · -- TODO(exadt-w1): the bounded view and its bounds along the expansion of a symbolic
+      -- guard. The view: `SharedSubtypeVT.expandFn` (`Proofs/ExpandTyping.lean`) restated on
+      -- `SharedSubtypeVTB U`, used as for the VT view before the bounded switch
+      -- (`Value.SatBelow.of_expandFn`, then `expandFn` with the well-formedness, the valid
+      -- lifetimes and the guard agreement of the loan's content). The bounds:
+      -- `Value.BoundAt` relocated along the expansion (`EnvRead.expandFn`; the logical read
+      -- from the bounding loan's content is kept by `Value.expandFn`).
+      sorry
   · intro π π' s' vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, y, hry, hx, hy, -⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', hx', hy', -⟩ := EnvRead.of_expand hr'

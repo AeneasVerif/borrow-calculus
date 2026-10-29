@@ -220,9 +220,11 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hn' : v' ≠ .lit (some (t, true)) lv := by intro he; subst v'; cases hi'
     exact hwf.borrowUnique (back hn hr) (back hn' hr') hi hi'
   · intro π ℓ α₀ τ₀ α τ hr
-    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hr', hle, U, hαU, hU, hsub⟩ :=
       hwf.sbToSl (back (by simp) hr)
-    exact ⟨π_l, vis, β, v_l, forward (by simp) hr', hle, hsub⟩
+    exact ⟨π_l, vis, β, v_l, forward (by simp) hr', hle, U, hαU,
+      hU.relocate (fun hr => ⟨_, forward (by simp) hr⟩)
+        ⟨fun hr => ⟨_, forward (by simp) hr⟩, fun hr => ⟨_, forward (by simp) hr⟩⟩, hsub⟩
   · intro π π' s lit lit' vis vis' hr hr'
     rcases head_symbol_origin hr with ⟨rfl, rfl⟩ | ho
     · rcases head_symbol_origin hr' with ⟨he, he'⟩ | ho'
@@ -691,9 +693,12 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨v₁, hr₁, hi₁⟩ := backBorrow hr' hi'
     exact hwf.borrowUnique hr₀ hr₁ hi₀ hi₁
   · intro π ℓ α₀ τ₀ α τ hr
-    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hr', hle, U, hαU, hU, hsub⟩ :=
       hwf.sbToSl (back (by simp) (by simp) hr)
-    exact ⟨π_l, vis, β, v_l, forward (by simp) (by simp) hr', hle, hsub⟩
+    exact ⟨π_l, vis, β, v_l, forward (by simp) (by simp) hr', hle, U, hαU,
+      hU.relocate (fun hr => ⟨_, forward (by simp) (by simp) hr⟩)
+        ⟨fun hr => ⟨_, forward (by simp) (by simp) hr⟩,
+          fun hr => ⟨_, forward (by simp) (by simp) hr⟩⟩, hsub⟩
   · intro π π' s lit lit' vis vis' hr hr'
     rcases symbolOrigin hr with ⟨rfl, rfl⟩ | ho
     · rcases symbolOrigin hr' with ⟨he, he'⟩ | ho'

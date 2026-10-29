@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
-public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessB
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ShcClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
@@ -1166,14 +1166,18 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       (Env.CoreSimInvariant.addHiddenConstraints hext hhwfΩ
         ⟨hwfHeld, hanon, hfrozen⟩).wellFormedAndLive
   obtain ⟨Α_a', hwf_a'⟩ := hwfΓ'Ω.wellTyped_of_envRead hread_a
-  have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
+  have hstrict_a : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_c := by
     have hst := BC.ExtSubtypeMode.isShared_sharedStrict
     have hrefl : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a := by
       rw [← hto_a]
       exact hwf_a'.shared_toBC hst hD Value.SatBelowMode.sharedStrict
-    exact (SharedSubtypeVT.trans hst hD hwf_a' Value.SatBelowMode.sharedStrict hrefl
+    exact SharedSubtypeVT.trans hst hD hwf_a' Value.SatBelowMode.sharedStrict hrefl
       ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle
-        (hto_a ▸ (hwf_a.weak hD).toBCWF))).liftStrict Γ' hm hshc
+        (hto_a ▸ (hwf_a.weak hD).toBCWF))
+  have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c :=
+    hstrict_a.liftStrict Γ' hm hshc
+  have hrel_aB : SharedSubtypeVTB [some α] D Δ Γ' (.sharedExists (some β)) v_a τ_c :=
+    SharedSubtypeVTB.liftStrict Γ' hm hshc (hstrict_a.toVTB_strict rfl [])
   have hwfτcL : BC.Value.WellFormedL D Δ.toBC τ_c :=
     (hss.wellFormedL_iff hD).mp (hto_a ▸ hwf_a.toBC)
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
@@ -1197,8 +1201,10 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     apply wf_consAnon_shrBorrow_existing
       hwfΓ' hwfTarget (Value.AllValidLifetimes.monoLive hliveF halTarget)
     exact ⟨⟨i_l, Pi_l⟩, true, some α, v_a,
-      hwrite.read_written, hle.lftLe hαβ,
-      SharedSubtypeVT.UpToSat.ofStrict hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_a⟩
+      hwrite.read_written, hle.lftLe hαβ, [some α],
+      fun u hu => (List.mem_singleton.mp hu) ▸ hle.lftLe hαβ,
+      Value.BoundAt.loanSelf hwrite.read_written (List.mem_singleton_self _),
+      SharedSubtypeVTB.UpToSat.of_view hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_aB⟩
   have hhcv' : HiddenConstraintsValid Γ' Ω' := by
     have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
     have hhcvΩ' : HiddenConstraintsValid Γ Ω' := by
@@ -1300,7 +1306,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have halAccessB := access_toBC_allValid_toBC hwf hfree hacc
   have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
-      hpl, hα₀α, -, hloan, hγα, hrel_l⟩ :=
+      hpl, hα₀α, -, hloan, hγα, U_l, -, hU_l, hrel_l⟩ :=
     hpl₀.normalize_sharedBorrow hwf hsatL hacyc hmd₀ hrel₀ hprov₀ hal₀ hαlive
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
@@ -1320,12 +1326,14 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     cases hρ'
     exact hsatL hloan hγα
       (LftCtx.not_hidden_of_toBC_live (BC.LftLiveOptV_free.mp halAccessB.unfoldStep.1))
-  obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
-    placeEval_shared_subtype hwf hsatL hacyc hproj
-      (.deref β rfl rfl) v_l ⟨_, hmdα, hrel_l, hprovα⟩
-      P rfl τ_l rfl (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
+  obtain ⟨v_out, π', hpe, hrel_outB, -⟩ :=
+    placeEval_shared_subtypeB hwf (fun hb => hwf.sbToSl hb) hsatL hacyc hproj
+      (.deref β rfl rfl) v_l
+      ⟨_, U_l, hmdα, hrel_l, hprovα, hU_l.boundsVisible, hU_l.shcProvU hsatL⟩
+      (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
       (hwf.allLive_read hread_l)
       halAccessB.unfoldStep.2 hread_l
+  have hrel_out := hrel_outB.toVTSat
   obtain ⟨Α_out, hwf_out⟩ :=
     hwf.wellFormed_of_envRead
       (hpe.envRead_output hread_l).choose_spec
@@ -1385,7 +1393,10 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
         exact hl
   obtain ⟨Α_a, hwf_a⟩ := hwf₁.wellFormed_of_envRead hread_a
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
-  have hrel_c₁ : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
+  have hrel_c : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ' (some β) u) ∧
+        Value.BoundAt (Ω₁.update π'.pos out) U v_a ∧
+        SharedSubtypeVTB.UpToSat U D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
     obtain ⟨m_out, hmd_out, hrel_out, -⟩ := hrel_out
     rcases hmd_out.1 with hm₀ | ⟨ρ, hm₀⟩
     · subst hm₀
@@ -1394,14 +1405,23 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       have hstr : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a :=
         (SharedSubtypeVT.of_eraseCyclicSets hrel_out herase.symm).mono_of_wf hD hwf_a hle
       have hst := BC.ExtSubtypeMode.isShared_sharedStrict
-      exact (SharedSubtypeVT.trans hst hD hwf_a Value.SatBelowMode.sharedStrict hstr
-        ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)).liftStrict Γ' hm hshc
-    · /- TODO(exadt-w3): mode lowering. `placeEval_shared_subtype` only exposes some live
-         shared mode `shared-exists(ρ)` for the place reached through `deref β`; it must also
-         expose `Γ ⊢ β ≤ ρ` (the walk enters loans/borrows above `β`), after which
-         `SharedSubtypeVT.trans_lower` with `BC.SharedSubtype.toExt hss` (and the recorded
-         constraints `hshc`) concludes in `Γ'`. -/
+      have hstrict_c := SharedSubtypeVT.trans hst hD hwf_a Value.SatBelowMode.sharedStrict hstr
+        ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)
+      exact ⟨hstrict_c.liftStrict Γ' hm hshc, [some β],
+        fun u hu => (List.mem_singleton.mp hu) ▸ BC.LftLe.refl rfl,
+        Value.BoundAt.loanSelf hwrite.read_written (List.mem_singleton_self _),
+        SharedSubtypeVTB.UpToSat.of_view hD (BC.ExtSubtypeMode.isShared_sharedExists _)
+          (SharedSubtypeVTB.liftStrict Γ' hm hshc (hstrict_c.toVTB_strict rfl []))⟩
+    · /- TODO(exadt-w3): mode lowering. The bounded shared access (`placeEval_shared_subtypeB`)
+         only exposes some live shared mode `shared-exists(ρ)` for the place reached through
+         `deref β`; it must also expose `Γ ⊢ β ≤ ρ` (the walk enters loans/borrows above `β`),
+         after which `SharedSubtypeVTB.shrBorrow_deref` with `BC.SharedSubtype.toExt hss` (and
+         the recorded constraints `hshc`) concludes in `Γ'`, for the view and for its bounded
+         form. The bounded form is bounded by the bounds of the access (`hrel_outB`), with
+         `Value.BoundAt` for `v_a` (the bounds of the outer loan and the initial lifetimes
+         crossed by the access, `HiddenLogicalRead.trans`), not by `[β]`. -/
       sorry
+  have hrel_c₁ := hrel_c.1
   let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     hrel_c₁.wellFormedWF hD hwf_a
@@ -1418,8 +1438,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       Env.WellFormedAndLive D Δ Γ' (Env.consAnon target (Ω₁.update π'.pos out)) :=
     wf_consAnon_shrBorrow_existing hwfΓ' hwfTarget
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
-      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl,
-        SharedSubtypeVT.UpToSat.ofStrict hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_c₁⟩
+      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c.2⟩
   have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
     have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
     exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
@@ -1501,17 +1520,17 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       EnvRead Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨Α_l, hwf_vl⟩ := hwf.wellFormed_of_envRead hread_l
-  have hrel_l : SharedSubtypeVTSat D Δ Γ Ω v_l τ_l := by
+  have hrel_l : SharedSubtypeVTSatB D Δ Γ Ω v_l τ_l := by
     rw [← hto_l]
     exact .of_strict (hwf_vl.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
       Value.SatBelowMode.sharedStrict)
-  obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
-    placeEval_shared_subtype hwf hsatL hacyc hproj
+  obtain ⟨v_out, π', hpe, hrel_outB, -⟩ :=
+    placeEval_shared_subtypeB hwf (fun hb => hwf.sbToSl hb) hsatL hacyc hproj
       (.deref β rfl rfl) v_l hrel_l
-      P rfl τ_l rfl
       ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan])
       ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan])
       (hwf.allLive_read hread_l) halAccess.unfoldStep.2 hread_l
+  have hrel_out := hrel_outB.toVTSat
   obtain ⟨Α_out, hwf_out⟩ :=
     hwf.wellFormed_of_envRead
       (hpe.envRead_output hread_l).choose_spec
@@ -1570,7 +1589,10 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         exact hl
   obtain ⟨Α_a, hwf_a⟩ := hwf₁.wellFormed_of_envRead hread_a
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
-  have hrel_c₁ : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
+  have hrel_c : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ' (some β) u) ∧
+        Value.BoundAt (Ω₁.update π'.pos out) U v_a ∧
+        SharedSubtypeVTB.UpToSat U D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
     obtain ⟨m_out, hmd_out, hrel_out, -⟩ := hrel_out
     rcases hmd_out.1 with hm₀ | ⟨ρ, hm₀⟩
     · subst hm₀
@@ -1579,14 +1601,23 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       have hstr : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a :=
         (SharedSubtypeVT.of_eraseCyclicSets hrel_out herase.symm).mono_of_wf hD hwf_a hle
       have hst := BC.ExtSubtypeMode.isShared_sharedStrict
-      exact (SharedSubtypeVT.trans hst hD hwf_a Value.SatBelowMode.sharedStrict hstr
-        ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)).liftStrict Γ' hm hshc
-    · /- TODO(exadt-w3): mode lowering. `placeEval_shared_subtype` only exposes some live
-         shared mode `shared-exists(ρ)` for the place reached through `deref β`; it must also
-         expose `Γ ⊢ β ≤ ρ` (the walk enters loans/borrows above `β`), after which
-         `SharedSubtypeVT.trans_lower` with `BC.SharedSubtype.toExt hss` (and the recorded
-         constraints `hshc`) concludes in `Γ'`. -/
+      have hstrict_c := SharedSubtypeVT.trans hst hD hwf_a Value.SatBelowMode.sharedStrict hstr
+        ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)
+      exact ⟨hstrict_c.liftStrict Γ' hm hshc, [some β],
+        fun u hu => (List.mem_singleton.mp hu) ▸ BC.LftLe.refl rfl,
+        Value.BoundAt.loanSelf hwrite.read_written (List.mem_singleton_self _),
+        SharedSubtypeVTB.UpToSat.of_view hD (BC.ExtSubtypeMode.isShared_sharedExists _)
+          (SharedSubtypeVTB.liftStrict Γ' hm hshc (hstrict_c.toVTB_strict rfl []))⟩
+    · /- TODO(exadt-w3): mode lowering. The bounded shared access (`placeEval_shared_subtypeB`)
+         only exposes some live shared mode `shared-exists(ρ)` for the place reached through
+         `deref β`; it must also expose `Γ ⊢ β ≤ ρ` (the walk enters loans/borrows above `β`),
+         after which `SharedSubtypeVTB.shrBorrow_deref` with `BC.SharedSubtype.toExt hss` (and
+         the recorded constraints `hshc`) concludes in `Γ'`, for the view and for its bounded
+         form. The bounded form is bounded by the bounds of the access (`hrel_outB`), with
+         `Value.BoundAt` for `v_a` (the bounds of the outer loan and the initial lifetimes
+         crossed by the access, `HiddenLogicalRead.trans`), not by `[β]`. -/
       sorry
+  have hrel_c₁ := hrel_c.1
   let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     hrel_c₁.wellFormedWF hD hwf_a
@@ -1603,8 +1634,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       Env.WellFormedAndLive D Δ Γ' (Env.consAnon target (Ω₁.update π'.pos out)) :=
     wf_consAnon_shrBorrow_existing hwfΓ' hwfTarget
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
-      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl,
-        SharedSubtypeVT.UpToSat.ofStrict hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_c₁⟩
+      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c.2⟩
   have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
     have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
     exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')

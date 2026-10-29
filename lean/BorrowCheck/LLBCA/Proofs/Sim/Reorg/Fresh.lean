@@ -2932,14 +2932,14 @@ private theorem BC.SharedSubtype.killOutside_both {Δ : TyVarCtx} {Ξ Γ₀ : BC
     hidden constraints: in an extension `Γ'` of `Γ.addLive α` by hidden constraints, the view of
     `v`, which does not mention `α`, is the view in the extension of `Γ` by the same constraints
     not mentioning `α`). -/
-private theorem SharedSubtypeVT.addLive {Δ : TyVarCtx}
+private theorem SharedSubtypeVTB.addLive {Δ : TyVarCtx}
     {Γ Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {α : Lifetime} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hwv : v.WellFormed D Δ Γwf Αwf allowDead) (hfresh : Γ.fresh α)
     (hv : Value.AllValidLifetimes Γ v)
     (hτ : BC.Value.AllValidLifetimes Γ τ) (hτc : τ.Closed)
-    (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) :
-    SharedSubtypeVT.UpToSat D Δ (Γ.addLive α) m v τ := by
+    {U : List (Option Lifetime)} (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) :
+    SharedSubtypeVTB.UpToSat U D Δ (Γ.addLive α) m v τ := by
   -- TODO(exadt-w3): the wave-6 proof (induction on the value and the derivation,
   -- normalizing the BC witnesses that may mention `α` by `killOutside`, see
   -- `BC.SharedSubtype.addLive_killRel`) must be redone for the moded rules: the premises
@@ -3120,7 +3120,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
         (HasType.reservedCompat h.declsWf (hwl.2.2.2.1.weak h.declsWf) ht),
       transport hwb.2.2.2.2.2.1 hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ α₀ τ₀ β τ hborrow
-    obtain ⟨π_l, vis, γ, v_l, hloan, hle, hsub⟩ := h.sbToSl hborrow
+    obtain ⟨π_l, vis, γ, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hborrow
     have halb := h.allLive_read hborrow
     have hall := h.allLive_read hloan
     have hreadValue := hloan.append (.shrLoan rfl rfl (.base rfl rfl))
@@ -3129,8 +3129,9 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
     have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
       BC.LftLiveOpt.ne_fresh hfresh halb.1
     exact ⟨π_l, vis, γ, v_l, hloan,
-      BC.LftLe.addLive_of_ne hfresh hα₀ hle,
-      SharedSubtypeVT.addLive h.declsWf hwValue hfresh hall.2 halb.2.1
+      BC.LftLe.addLive_of_ne hfresh hα₀ hle, U,
+      fun u hu => BC.LftLe.addLive_of_ne hfresh hα₀ (hαU u hu), hU,
+      SharedSubtypeVTB.addLive h.declsWf hwValue hfresh hall.2 halb.2.1
         (hwfb.2.2.1.closed _) hsub⟩
   · intro p hp
     exact Value.AllValidLifetimes.addLive (h.allLive p hp)

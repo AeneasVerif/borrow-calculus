@@ -426,7 +426,9 @@ theorem Env.activateReserved_sbToSl (hnosb : Ω.NoHardShrBorrow Γ) :
       EnvRead Ω₂ π_b' (.shrBorrow k a₀ initial b t) →
       ∃ π_l' visible β loan,
         EnvRead Ω₂ π_l' (.shrLoan visible k β loan) ∧ BC.LftLe Γ (some a₀) β ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some a₀)) loan initial := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some a₀) u) ∧
+          Value.BoundAt Ω₂ U loan ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some a₀)) loan initial := by
   apply Env.sbToSl_of_live_targets
     (activation_sharedLoan_target hwf hloan hborrow hdisj hlinks hwLoan hwBorrow
       hbindings₁ hbindings₂ hlocalLoan hlocalBorrow)

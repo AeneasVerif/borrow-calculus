@@ -21,7 +21,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
-public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessB
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
@@ -591,37 +591,6 @@ theorem _root_.BorrowCheck.BC.ExtSubtype.fnPtr_toShared {Δ : BC.TyVarCtx} {Γ :
     BC.SharedSubtype D Δ Γ (.fnPtr n₀ C₀ τs₀ τ₀) (.fnPtr n C τs τ) :=
   (h.fnCore_toShared ⟨rfl, rfl⟩ hρ trivial).2 ∅
 
-/-- **Shared typing composes with a shared-borrow step to a shorter lifetime.** A view
-    of a loan content in `shared-exists(ρ)` followed by a BC step `&ρ τ₀ ≤ &ρ' τ` of the
-    whole borrow (in some shared mode, `ρ' ≤ ρ`) is a view in `shared-exists(ρ')`
-    (Copy-SharedBorrow re-anchors the initial view of the copy at the shorter lifetime). -/
-theorem SharedSubtypeVT.trans_lower {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
-    {allowDead : Bool} {v : Value} {τ₀ τ : BC.Value} {ρ ρ' : Lifetime}
-    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
-    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
-    (hle : BC.LftLe Γ (some ρ') (some ρ))
-    (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some ρ)) v τ₀)
-    (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow ρ τ₀) (.shrBorrow ρ' τ)) :
-    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some ρ')) v τ := by
-  /- TODO(exadt-w1): FALSE as stated (owner decision pending, reports/exadt-par-w1.md
-     session 26): mode lowering of shared typing from `shared-exists(ρ)` to `shared-exists(ρ')`
-     fails, reachably, in two ways.
-     (i) SharedSubtype-Adt-View instantiates the existential lifetimes with the mode lifetime:
-     `x` a constructor value of `struct S<α> { ∃η. f : &α mut (&η mut (&η u32 | &η u32)
-     | &η mut (&η u32 | &η u32)) }` whose fields are typed at `ρ` (not hidden), seen at
-     `S<α>` in `shared-exists(ρ)` after ExtSubtype-Shared-Cons-Adt-View folds `&ρ cons …` to
-     `&ρ S<α>`; with `ρ' < ρ` and `α`, `ρ'` incomparable, the view at `S<α>` in
-     `shared-exists(ρ')` needs (-Adt-View at `ρ'`) the field at
-     `&α mut (&ρ' mut (&ρ' u32 | …) | …)`, crossed in `shared-strict`, i.e. `&ρ' u32 ≤ &ρ u32`
-     (`ρ' ≥ ρ`); SharedSubtype-Adt does not apply (no hidden list).
-     (ii) `cross` is not monotone in the view lifetime: `x : &β₁ mut (&β₂ mut (&κ u32 | …) | …)`
-     with `β₁ ≤ ρ` and `β₁`, `ρ'`, and the initial lifetime of the outer borrow incomparable
-     with `ρ'`: BC weakens the inner promise to `&∅ u32` by MutableBorrow-Exists in
-     `cross(ρ, β₁) = shared-exists(β₁)`; in `shared-exists(ρ')` the crossing is `shared-strict`
-     and the promise is compared contravariantly. Both are reachable by a reborrow
-     `&ρ' *r` (premise of LLBCα Rv-SharedBorrow-Borrow) or a copy after `&ρ S ≤ &ρ' S`. -/
-  exact sorry
-
 theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {α₀ : Lifetime}
@@ -635,7 +604,9 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l τ₀) :
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
+        Value.BoundAt Ω U v_l ∧
+        SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω) := by
   let head := Value.shrBorrow ℓ α₀ τ₀ α τ
@@ -779,11 +750,11 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       | base hQ hvalue =>
           injection hvalue with hk hβ₀ hσ₀ hβ hσ
           subst_vars
-          obtain ⟨π_l, visL, γ, v_l, hloan, hle, hshared⟩ := hmatch
+          obtain ⟨π_l, visL, γ, v_l, hloan, hle, U, hαU, hU, hshared⟩ := hmatch
           exact ⟨⟨π_l.pos + 1, π_l.projs⟩, visL, γ, v_l,
             (consAnon_envRead_succ
               (v := Value.shrBorrow k β₀ σ₀ β σ)).mpr hloan,
-            hle, hshared⟩
+            hle, U, hαU, hU.consAnon _, hshared⟩
       | var hv _ _ => simp at hv
       | derefBox hv _ _ => simp at hv
       | derefMutBorrow hv _ _ => simp at hv
@@ -795,11 +766,11 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       | fieldTuple hv _ _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
     · subst π_b
-      obtain ⟨π_l, visL, γ, v_l, hloan, hle, hshared⟩ :=
+      obtain ⟨π_l, visL, γ, v_l, hloan, hle, U, hαU, hU, hshared⟩ :=
         hwf.sbToSl hsource
       exact ⟨⟨π_l.pos + 1, π_l.projs⟩, visL, γ, v_l,
         (consAnon_envRead_succ (v := head)).mpr hloan,
-        hle, hshared⟩
+        hle, U, hαU, hU.consAnon _, hshared⟩
   · intro binding hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
@@ -2543,8 +2514,9 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     exact congrArg shift (hwf.borrowUnique hs hs' hid hid')
   · intro π ℓ α₀ τ₀ α τ_b hr
     obtain ⟨ρ, _, hs⟩ := back (by simp) hr
-    obtain ⟨π_l, vis, β, v_l, hl, hle, ht⟩ := hwf.sbToSl hs
-    exact ⟨shift π_l, vis, β, v_l, up hl, hle, ht⟩
+    obtain ⟨π_l, vis, β, v_l, hl, hle, U, hαU, hU, ht⟩ := hwf.sbToSl hs
+    exact ⟨shift π_l, vis, β, v_l, up hl, hle, U, hαU,
+      hU.relocateAll fun hr => ⟨_, up hr⟩, ht⟩
   · intro p hp
     rcases List.mem_cons.mp (show p ∈ (.anon, Value.ifThenElse s b inner τ_i_0 τ) :: Ω.bindings from hp)
       with rfl | hp
@@ -2677,8 +2649,9 @@ private theorem wf_consAnon_ghost {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     exact congrArg shift (hwf.borrowUnique hs hs' hid hid')
   · intro π ℓ α₀ τ₀ α τ_b hr
     obtain ⟨ρ, _, hs⟩ := back (by simp) hr
-    obtain ⟨π_l, vis, β, v_l, hl, hle, ht⟩ := hwf.sbToSl hs
-    exact ⟨shift π_l, vis, β, v_l, up hl, hle, ht⟩
+    obtain ⟨π_l, vis, β, v_l, hl, hle, U, hαU, hU, ht⟩ := hwf.sbToSl hs
+    exact ⟨shift π_l, vis, β, v_l, up hl, hle, U, hαU,
+      hU.relocateAll fun hr => ⟨_, up hr⟩, ht⟩
   · intro p hp
     rcases List.mem_cons.mp (show p ∈ (.anon, Value.ghost inner ηs) :: Ω.bindings from hp)
       with rfl | hp
@@ -2803,9 +2776,12 @@ private theorem wf_consAnon_of_ghost {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   · intro π π' ℓ v v' hr hr' hid hid'
     exact shift_inj (hwf.borrowUnique (up hr) (up hr') hid hid')
   · intro π ℓ α₀ τ₀ α τ_b hr
-    obtain ⟨π_l, vis, β, v_l, hl, hle, ht⟩ := hwf.sbToSl (up hr)
+    obtain ⟨π_l, vis, β, v_l, hl, hle, U, hαU, hU, ht⟩ := hwf.sbToSl (up hr)
     obtain ⟨ρ, _, hs⟩ := back (by simp) hl
-    exact ⟨ρ, vis, β, v_l, hs, hle, ht⟩
+    exact ⟨ρ, vis, β, v_l, hs, hle, U, hαU,
+      hU.relocate (fun hr => (back (by simp) hr).imp fun _ h => h.2)
+        ⟨fun hr => (back (by simp) hr).imp fun _ h => h.2,
+          fun hr => (back (by simp) hr).imp fun _ h => h.2⟩, ht⟩
   · intro p hp
     rcases List.mem_cons.mp (show p ∈ (.anon, inner) :: Ω.bindings from hp)
       with rfl | hp
@@ -3643,7 +3619,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       · rw [hvalue] at hread
         obtain ⟨Α_b, hwt⟩ := hwf.wellFormed_of_envRead hread
         have hal := hwf.allLive_of_envRead hread
-        obtain ⟨π_l, visL, β, v_l, hloan, hle, hshared⟩ :=
+        obtain ⟨π_l, visL, β, v_l, hloan, hle, U, hαU, hU, -⟩ :=
           hwf.sbToSl hread
         let copied :=
           Value.shrBorrow ℓ α τ (some α) τ
@@ -3656,14 +3632,16 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         have halCopied : copied.AllValidLifetimes Γ :=
           ⟨hal.2.2.1, hal.2.2.2,
             by simpa using hal.2.2.1, hal.2.2.2⟩
-        have hrootLoan := hloan.append
-          (Read.shrLoan rfl rfl (Read.base rfl rfl))
-        obtain ⟨Α_o, hwfOut⟩ :=
-          hwf.wellFormed_of_envRead hrootLoan
-        have hsharedCopied : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α)) v_l τ :=
-          SharedSubtypeVT.trans_lower hwf.declsWf hwfOut BC.ExtSubtypeMode.isShared_sharedStrict
-            hwt.2.1 hshared
-            (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict hwt.1)
+        have hsharedCopied : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α)) v_l τ := by
+          /- TODO(exadt-w1): the view of the copy (Copy-SharedBorrow re-anchors the initial view
+             at the current lifetime `α ≤ α₀`): at a saturated state, the bounded view of the
+             loan's content (`SharedSubtypeVTB.UpToSat.atLoanSat`) composes with the BC step
+             `&α₀ τ₀ ≤ &α τ` (`hwt.1`) by `SharedSubtypeVTB.shrBorrow_deref` (with the
+             well-formedness and the valid lifetimes of the loan's content, and `hαU`), then
+             `UpToSat.of_view`. Missing:
+             `Env.LoansHiddenSat Γ Ω`, to be threaded through `Value.exactCopy` (its tuple case
+             pushes loan-free copies: kept along `Env.SharedLoansIn`). -/
+          sorry
         exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             fun _ hfrozen => by
               rw [hvalue] at hfrozen
@@ -3673,7 +3651,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
               ⟨π_l, visL, β, v_l, hloan,
-                .trans hwt.2.1 hle,
+                .trans hwt.2.1 hle, U, fun u hu => hwt.2.1.trans (hαU u hu), hU,
                 hsharedCopied⟩⟩
       · rw [hvalue] at hread
         obtain ⟨Α_d, hwt⟩ := hwf.wellFormed_of_envRead hread
@@ -4415,19 +4393,21 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               by
                 exact BC.LftLiveOptV_free.mp halτ.unfoldStep.1,
               halτ.unfoldStep.2⟩
-          obtain ⟨π_l, visL, γ, v_l, hloan, hα₀γ, hrel₀⟩ :=
+          obtain ⟨π_l, visL, γ, v_l, hloan, hα₀γ, U, hαU, hU, -⟩ :=
             hwf.sbToSl hread
-          have hrootLoan := hloan.append
-            (Read.shrLoan rfl rfl (Read.base rfl rfl))
-          obtain ⟨Α_o, hwfOut⟩ :=
-            hwf.wellFormed_of_envRead hrootLoan
-          have hrel' : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some δ)) v_l τ :=
-            SharedSubtypeVT.trans_lower hwf.declsWf hwfOut hm.1 hge hrel₀ hshared
+          have hrel' : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some δ)) v_l τ := by
+            /- TODO(exadt-w1): the view of the copy (Copy-SharedBorrow re-anchors the initial
+               view at `δ ≤ α₀`): at a saturated state, the bounded view of the loan's content
+               (`SharedSubtypeVTB.UpToSat.atLoanSat`) composes with the BC step
+               `&α₀ τ₀ ≤ &δ τ` (`hshared`, in the live mode `m`) by
+               `SharedSubtypeVTB.shrBorrow_deref`, then `UpToSat.of_view`. Missing:
+               `Env.LoansHiddenSat Γ Ω`, to be threaded through `Value.sharedCopy`. -/
+            sorry
           exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
               ⟨π_l, visL, γ, v_l, hloan,
-                .trans hge hα₀γ, hrel'⟩⟩
+                .trans hge hα₀γ, U, fun u hu => hge.trans (hαU u hu), hU, hrel'⟩⟩
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource

@@ -883,22 +883,4 @@ theorem ExtReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftC
       subst hv
       simp only [ExtReservedRoot] at hr
 
-/-- **Dereferencing a shared borrow in a shared view**: the loan's value, seen at the
-    borrow's initial type `τ₀` in `shared-exists(α₀)` (`Env.WellFormedAndLive.sbToSl`),
-    is seen at `τ'` in `shared-exists(β^?)` when the shared borrow type `&α₀ τ₀` is below
-    `&β^? τ'` (the premise of SharedSubtype-SharedBorrow). -/
-theorem SharedSubtypeVT.shrBorrow_deref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γwf : LftCtx}
-    {Αwf : BC.LftSet} {allowDead : Bool} {m : BC.ExtSubtypeMode} (hm : m.IsShared)
-    (hD : D.WellFormed) {v : Value} {α₀ : Lifetime} {β : Option Lifetime}
-    {τ₀ τ' : BC.Value} (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
-    (hv : SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v τ₀)
-    (hs : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow (some α₀) τ₀) (.shrBorrow β τ')) :
-    SharedSubtypeVT D Δ Γ (.sharedExists β) v τ' := by
-  -- TODO(exadt-w3): the BC derivation is a chain of ExtSubtype-SharedBorrow steps
-  -- `&γ_i τ_i ≤ &γ_(i+1) τ_(i+1)` (premises in `shared-exists(γ_(i+1))`, `γ_i ≥ γ_(i+1)`),
-  -- possibly through dead mutable-loan wrappers; each step composes with the view by
-  -- `SharedSubtypeVT.trans` once the view is lowered from `shared-exists(γ_i)` to
-  -- `shared-exists(γ_(i+1))` (mode lowering of shared typing for a shorter lifetime).
-  sorry
-
 end BorrowCheck.LLBCA

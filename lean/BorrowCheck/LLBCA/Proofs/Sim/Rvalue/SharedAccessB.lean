@@ -35,17 +35,16 @@ def SharedSubtypeVTSatB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env
     SharedSubtypeVTB U D Δ Γ m v τ ∧ Value.ShcProv Γ Ω m v ∧ Value.BoundsVisible Γ U ∧
     Value.ShcProvU Γ Ω U v
 
-/-- Lean-only: the bounded form of `Env.WellFormedAndLive.sbToSl` (the view of the loan's value
-    at the borrow's initial type is bounded by `U`, whose bounds are above `α₀`, and below which no
-    hidden lifetime lies). Proof-only. -/
+/-- Lean-only: the conjunct `Env.WellFormedAndLive.sbToSl` stated on its own (the view of the
+    loan's value at the borrow's initial type is bounded by `U`, whose bounds are above `α₀`).
+    Proof-only. -/
 def Env.SbToSlB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
     {τ : BC.Value},
     EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-      ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧ Value.BoundsVisible Γ U ∧
-        Value.BoundAt Ω U v_l ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧ Value.BoundAt Ω U v_l ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀
 
 /-- A dead lifetime is saturated below. -/
@@ -56,6 +55,19 @@ theorem Value.HiddenSatBelow.of_dead {Γ : LftCtx} {Ω : Env} {ρ : Lifetime} {v
 theorem Value.BoundsVisible.cons {Γ : LftCtx} {U : List (Option Lifetime)}
     (h : Value.BoundsVisible Γ U) (x : Option Lifetime) : Value.BoundsVisible Γ (x :: U) :=
   fun r hr => h r (fun u hu => hr u (List.mem_cons_of_mem _ hu))
+
+/-- A bound list holding a lifetime which is not hidden: hidden lifetimes are closed upwards. -/
+theorem Value.BoundsVisible.of_mem {Γ : LftCtx} {U : List (Option Lifetime)} {ρ_o : Lifetime}
+    (hmem : some ρ_o ∈ U) (hvis : ρ_o ∉ Γ.hidden) : Value.BoundsVisible Γ U :=
+  fun _ hr => LftCtx.not_hidden_of_le (hr _ hmem) hvis
+
+/-- A bound list holding `∅`: only dead lifetimes are below it. -/
+theorem Value.BoundsVisible.of_mem_none {Γ : LftCtx} {U : List (Option Lifetime)}
+    (hmem : Option.none ∈ U) : Value.BoundsVisible Γ U := by
+  intro r hr hh
+  have hd : BC.LftDead Γ (some r) := BC.LftDead.leDead .empty (hr Option.none hmem)
+  cases hd with
+  | mem hn => exact hn (Γ.hiddenLive hh)
 
 /-- Only dead lifetimes are below `∅`. -/
 theorem Value.BoundsVisible.ofNone (Γ : LftCtx) : Value.BoundsVisible Γ [Option.none] := by
@@ -111,6 +123,37 @@ theorem Value.BoundAt.shcProvU {Γ : LftCtx} {Ω : Env} (hsatL : Env.LoansHidden
   intro ρ hρ hρU lam η x hlam hlog hadt
   obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hw⟩ := h
   exact hsatL hl (hρU ρ_o hρo) hρ lam η x hlam (((hw Γ ρ hρU).lowerLam hlam).trans hlog) hadt
+
+/-- The bounds of a value below a shared loan are visible: no hidden lifetime lies below all of
+    them. -/
+theorem Value.BoundAt.boundsVisible {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)}
+    {v : Value} (hb : Value.BoundAt Ω U v) : Value.BoundsVisible Γ U := by
+  obtain ⟨-, -, -, ρ_o, -, -, hρo, -⟩ := hb
+  cases ρ_o with
+  | none => exact Value.BoundsVisible.of_mem_none hρo
+  | some r_o =>
+      by_cases hr_o : r_o ∈ Γ.hidden
+      case neg => exact Value.BoundsVisible.of_mem hρo hr_o
+      case pos =>
+        -- TODO(exadt-w3): (G2) the bounding shared loan of `Value.BoundAt` has a hidden lifetime
+        -- `r_o`, so a hidden lifetime may lie below every bound of `U` (`Value.BoundsVisible`
+        -- fails) and `Env.LoansHiddenSat` gives no recorded constraint at the SharedSubtype-Lower
+        -- nodes of the view whose inner lifetime is hidden (needed when a shared borrow is
+        -- dereferenced). No invariant excludes a shared loan with a hidden lifetime.
+        sorry
+
+/-- **The bounded view of a shared loan's content at a saturated state**, with the recorded
+    constraints below its bounds (the hypotheses of `SharedSubtypeVTB.shrBorrow_deref` and
+    `SharedSubtypeVTB.trans`). -/
+theorem SharedSubtypeVTB.UpToSat.atLoanSat {U : List (Option Lifetime)} {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {β : Option Lifetime} {α₀ : Lifetime} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ)
+    (hw : BC.Value.WellFormed D Δ.toBC τ) (hsatL : Env.LoansHiddenSat Γ Ω)
+    (hl : EnvRead Ω π_l (.shrLoan vis ℓ β v)) (hα : LftLe Γ (some α₀) β)
+    (hb : Value.BoundAt Ω U v) :
+    SharedSubtypeVTB U D Δ Γ (.sharedExists (some α₀)) v τ ∧ Value.SatBelowModes Γ ∅ U v :=
+  ⟨h.atLoan hw hsatL hl hα hb, (hb.shcProvU hsatL).satBelowModes hb.boundsVisible⟩
 
 theorem SharedSubtypeVTSatB.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ .sharedStrict v τ) :
@@ -480,8 +523,9 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           injection hv with e₁ e₂
           simp only [BC.LftVar.monadLift_eq_some_free] at e₁
           subst e₁; subst e₂
-          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, Ul, hαU, hvisL, hboundL, hprefixRelU⟩ :=
+          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, Ul, hαU, hboundL, hprefixRelU⟩ :=
             hsb hread
+          have hvisL : Value.BoundsVisible Γs Ul := hboundL.boundsVisible
           obtain ⟨_, hwfb⟩ := hwf.wellFormed_of_envRead hread
           have hprefixRel := hprefixRelU.here hwfb.2.2.1
             (Env.LoansHiddenSat.satBelow hsatL hloan hα₀γ)
@@ -1354,6 +1398,55 @@ theorem placeEval_shared_subtypeB {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   exact placeEval_shared_subtype_auxB n Ω.loanSet.card (V := ∅) hwf hsb hsatL hacyc
     (Finset.empty_subset _) (by simp) hn hcap v hrel P rfl σ rfl pre ρ hal halσ hread
     Env.ZeroReach.empty
+
+private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hsatL : Env.LoansHiddenSat Γ Ω)
+    (hacyc : Ω.BorrowDepAcyclic)
+    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
+    (hacc : BC.Access Γ σ P k τ Pi) (v : Value) :
+    k = .immut → ∀ (pre ρ : Path), v.toBC = σ →
+      Value.AllValidLifetimes Γ v → v.toBC.AllValidLifetimes Γ.toBC → EnvRead Ω ρ v →
+    ∃ v_a π',
+      PlaceEval Γ Ω pre v P .immut v_a π' ∧
+      SharedSubtypeVTSatB D Δ Γ Ω v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
+  intro hk pre ρ hto hal halB hread
+  subst k
+  exact placeEval_shared_subtypeB hwf (fun hb => hwf.sbToSl hb) hsatL hacyc hacc (.immut rfl rfl) v
+    (.of_strict (hwf.sharedSubtype_refl BC.ExtSubtypeMode.isShared_sharedStrict
+      Value.SatBelowMode.sharedStrict hread hto))
+    pre ρ hal (hto ▸ halB) hread
+
+theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ : BC.Value} {π : BC.Path}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hsatL : Env.LoansHiddenSat Γ Ω)
+    (hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
+    ∃ v π' ρ',
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVTSat D Δ Γ Ω v τ ∧
+      EnvRead Ω ρ' v ∧ Value.AllValidLifetimes Γ v := by
+  cases hacc with
+  | base hfind hlook hacc hpath =>
+      obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
+      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
+      have hal : Value.AllValidLifetimes Γ v_bind :=
+        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
+      have halB : v_bind.toBC.AllValidLifetimes Γ.toBC := by
+        obtain ⟨b, w⟩ := pr
+        simp only at hpr2
+        subst hpr2
+        have hb := Env.binder_of_findVarPos hf_l hpr
+        subst hb
+        have hm := List.mem_of_getElem? hpr
+        exact hwf.binding_toBC_allValid_toBC hm (hfree _ _ hm)
+      have hto := hto_eq
+      have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
+        EnvRead.base hl_l (Read.base rfl rfl)
+      obtain ⟨v, π', hpe, hrel, hal_v⟩ :=
+        placeEval_shared hwf hsatL hacyc hacc v_bind rfl
+          ⟨i_l, []⟩ ⟨i_l, []⟩ hto hal halB hread
+      obtain ⟨ρ', hread'⟩ := hpe.envRead_output hread
+      exact ⟨v, π', ρ', Place.base hf_l hl_l hpe, hrel.toVTSat, hread', hal_v⟩
 
 end BorrowCheck.LLBCA
 

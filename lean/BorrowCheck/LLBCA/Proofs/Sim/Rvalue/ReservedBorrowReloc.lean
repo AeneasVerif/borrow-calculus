@@ -344,9 +344,11 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact hp'.trans hp.symm
   · intro π k a₀ t₀ a t hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
-    obtain ⟨q_l, vis, b, v_l, hl, hle, hs⟩ := hwf.sbToSl hq
+    obtain ⟨q_l, vis, b, v_l, hl, hle, U, hαU, hU, hs⟩ := hwf.sbToSl hq
     obtain ⟨ρ_l, hρ_l⟩ := stableForward hl rfl
-    exact ⟨ρ_l, vis, b, v_l, hρ_l, hle, hs⟩
+    exact ⟨ρ_l, vis, b, v_l, hρ_l, hle, U, hαU,
+      hU.relocate (fun hr => stableForward hr rfl)
+        ⟨fun hr => stableForward hr rfl, fun hr => stableForward hr rfl⟩, hs⟩
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem

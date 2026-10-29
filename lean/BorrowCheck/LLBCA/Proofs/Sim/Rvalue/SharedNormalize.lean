@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessExt
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessB
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnghostHead
 public import BorrowCheck.LLBCA.Proofs.Typing.ViewSatLoans
@@ -168,7 +168,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      SharedSubtypeVT D Δ Γ (.sharedExists (some β)) v_l τ := by
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some β) u) ∧ Value.BoundAt Ω U v_l ∧
+        SharedSubtypeVTB U D Δ Γ (.sharedExists (some β)) v_l τ := by
   intro n
   induction n using Nat.strong_induction_on with
   | h n decrV =>
@@ -241,16 +242,16 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hβ
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
-      obtain ⟨π_l, vis, γ, v_l, hEl, hα₀γ, hrel_aU⟩ := hwf.sbToSl hread_b
+      obtain ⟨π_l, vis, γ, v_l, hEl, hα₀γ, U, hαU, hU, hrel_aU⟩ := hwf.sbToSl hread_b
       obtain ⟨_, hwf_b⟩ := hwf.wellFormed_of_envRead hread_b
-      have hrel_a := hrel_aU.here hwf_b.2.2.1
-        (Env.LoansHiddenSat.satBelow hsatL hEl hα₀γ)
-      obtain ⟨_, hwf_a⟩ := hwf.wellFormed_of_envRead
-        (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
-      have hrel_a' := SharedSubtypeVT.shrBorrow_deref hmd.1 hwf.declsWf hwf_a hrel_a hinner
+      obtain ⟨hrel_a, hsatU⟩ := hrel_aU.atLoanSat hwf_b.2.2.1 hsatL hEl hα₀γ hU
+      have hcontent := hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+      obtain ⟨_, hwf_a⟩ := hwf.wellFormed_of_envRead hcontent
+      have hrel_a' := SharedSubtypeVTB.shrBorrow_deref hmd.1 hmd.2 hwf.declsWf hwf_a hαU hsatU
+        (hwf.allLive_read hcontent) hrel_a hinner
       exact ⟨ℓ, α₀, τ₀, α, τ_b, π, ρ_b, π_l,
         vis, γ, v_l, hpl, hge, hread_b, hEl,
-        BC.LftLe.trans hge hα₀γ, hrel_a'⟩
+        BC.LftLe.trans hge hα₀γ, U, fun u hu => hge.trans (hαU u hu), hU, hrel_a'⟩
   | botEnter hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_virtualBottom
@@ -409,7 +410,8 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      SharedSubtypeVT D Δ Γ (.sharedExists (some β)) v_l τ :=
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some β) u) ∧ Value.BoundAt Ω U v_l ∧
+        SharedSubtypeVTB U D Δ Γ (.sharedExists (some β)) v_l τ :=
   Place.normalize_sharedBorrow_aux Ω.loanSet.card (V := ∅) hwf hsatL hacyc
     (Finset.empty_subset _) (by simp) hmd hpl hrel hprov hal hβlive Env.ZeroReach.empty
 

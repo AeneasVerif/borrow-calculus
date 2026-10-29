@@ -193,17 +193,17 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
   · intro π ℓ α₀ τ₀ α τ hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert_back
-    obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hwf.sbToSl hb₀
+    obtain ⟨π_l, vis, β, c, hl, hle, U, hαU, -⟩ := hwf.sbToSl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨vis', d, rfl, -, hd⟩ := hloan.invert
-    have hwout₀ := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf
-      (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
-    have hwout₁ := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
-      (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-    exact ⟨π_l, vis', β, d, hl', hle,
-      ht.map (fun _ hs => hd.satBelow hs)
-        (fun _ hle h => hd.sharedSubtype hwf.declsWf hle hwout₀ hwout₁
-          (BC.ExtSubtypeMode.isShared_sharedExists _) h)⟩
+    obtain ⟨vis', d, rfl, -, -⟩ := hloan.invert
+    refine ⟨π_l, vis', β, d, hl', hle, U, hαU, ?_⟩
+    -- TODO(exadt-w1): the bounded view and its bounds along a cyclic-view refinement. The view:
+    -- the value transport of the cyclic-view relation (`.satBelow`, `.sharedSubtype`) restated
+    -- on `SharedSubtypeVTB U` (with the reverse transport of `Value.SatBelowBound`), used through
+    -- `SharedSubtypeVTB.UpToSat.map` as for the VT view before the bounded switch. The bounds:
+    -- `Value.BoundAt Ω U c` relocated to `Ω'` (the bounding shared loan and the logical read to
+    -- `c` are kept by the relation).
+    sorry
   · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back

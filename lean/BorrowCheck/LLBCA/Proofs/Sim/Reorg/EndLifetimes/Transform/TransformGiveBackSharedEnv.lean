@@ -632,18 +632,26 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
+          Value.BoundAt Ω' U v_l' ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow⟩ := hSharedBorrow hborrow'
-  obtain ⟨π_l, vis, β, v_l, hloan, hα₀β, hshared⟩ :=
+  obtain ⟨π_l, vis, β, v_l, hloan, hα₀β, -⟩ :=
     hwf.sbToSl hborrow
   have husable : UsableSharedLifetime Γ β :=
     ⟨α₀, hlive hborrow hborrow', hα₀β⟩
-  obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, hvalueTransform⟩ :=
+  obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, -⟩ :=
     hSharedLoan hloan husable
-  exact ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ,
-    hshared.transport (fun hle hs => hvalueTransform.satBelow_rev hle hs)
-      (fun hm hle _ hsat' hview => hvalueTransform.sharedView hm hle hsat' hview)⟩
+  refine ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
+  -- TODO(exadt-w1): the bounded view and its bounds along a shared transform (give-back below a
+  -- live shared loan). The view: `Value.SharedTransform.sharedView` restated on
+  -- `SharedSubtypeVTB U` (its SharedSubtype-Lower cases then close with
+  -- `Value.SatBelowModes U`), with the reverse transport of `Value.SatBelowBound`, used as the VT
+  -- transport before the bounded switch (`SharedSubtypeVT.UpToSat.transport`). The bounds:
+  -- `Value.BoundAt` relocated along the transform (the bounding shared loan is kept with a
+  -- larger lifetime, `hSharedLoan`, and the logical read is transported).
+  sorry
 
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
@@ -662,7 +670,9 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
+          Value.BoundAt Ω' U v_l' ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hr
   apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget ?_ hwf hlive hr
   intro π k a₀ initial β current hread

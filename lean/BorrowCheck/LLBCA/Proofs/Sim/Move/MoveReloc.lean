@@ -1914,14 +1914,30 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
                 ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
-            obtain ⟨source_l, vis, β, v_l, hloanSource, hle, hsub⟩ :=
+            obtain ⟨source_l, vis, β, v_l, hloanSource, hle, U, hαU, hU, hsub⟩ :=
               hwf.sbToSl hborrowSource
             obtain ⟨π_l, -, hloan⟩ :=
               reloc_out_simple hlook hreadV
                 (EnvWrite.base hlook hwrite rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
-            exact ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩
+            refine ⟨π_l, vis, β, v_l, hloan, hle, U, hαU,
+              hU.relocate ?_ ⟨?_, ?_⟩, hsub⟩
+            · intro _ _ _ _ _ hr
+              exact (reloc_out_simple hlook hreadV
+                  (EnvWrite.base hlook hwrite rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hr).imp fun _ h => h.2
+            · intro _ _ _ _ _ _ _ _ _ hr
+              exact (reloc_out_simple hlook hreadV
+                  (EnvWrite.base hlook hwrite rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hr).imp fun _ h => h.2
+            · intro _ _ _ _ _ _ _ _ _ hr
+              exact (reloc_out_simple hlook hreadV
+                  (EnvWrite.base hlook hwrite rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hr).imp fun _ h => h.2
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem

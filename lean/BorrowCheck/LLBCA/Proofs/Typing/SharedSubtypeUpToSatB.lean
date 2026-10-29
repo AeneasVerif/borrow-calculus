@@ -122,17 +122,6 @@ theorem Env.LoansHiddenSat.satBelowBound_of_admissible {Γ : LftCtx} {Ω : Env}
   exact h hl hρo hρ lam η _ hlam ((hlog.lowerLam hlam).trans (.read hrP hP))
     ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩
 
-/-- Lean-only: `v` lies below the content of a shared loan of `Ω` whose lifetime is a bound of
-    `U`, along a logical read whose path conditions hold for every lifetime bounded by `U` in
-    every context (e.g. the initial lifetimes of the mutable borrows and reserved loans crossed,
-    and of the cyclic reserved borrows jumped through, are bounds). Unlike
-    `Value.BoundAdmissible`, it only depends on `Ω`. Proof-only. -/
-def Value.BoundAt (Ω : Env) (U : List (Option Lifetime)) (v : Value) : Prop :=
-  ∃ (π_o : Path) (vis : Bool) (ℓ : LoanId) (ρ_o : Option Lifetime) (w : Value),
-    EnvRead Ω π_o (.shrLoan vis ℓ ρ_o w) ∧ ρ_o ∈ U ∧
-    ∀ (Γ : BC.LftCtx) (ρ : Lifetime), (∀ u ∈ U, LftLe Γ (some ρ) u) →
-      HiddenLogicalRead Γ Ω ρ w v
-
 /-- Bounds below a shared loan of `Ω` are admissible in every context. -/
 theorem Value.BoundAt.admissible {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)} {v : Value}
     (h : Value.BoundAt Ω U v) : Value.BoundAdmissible Γ Ω U v := by
@@ -148,25 +137,6 @@ theorem Value.BoundAt.loan {Ω : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
     fun _ _ _ => .read (Read.base rfl rfl) ShcPath.nil⟩
 
 /-! ### Bounded views up to saturation -/
-
-/-- Lean-only: the bounded shared view `v ⊑ τ` in the mode `m` holds *up to the saturation of
-    the hidden constraints*: in every context `Γ'` extending `Γ` only by orderings of a lifetime
-    which is not hidden below a hidden one, in which the hidden constraints justified inside `v`
-    below the mode (`Value.SatBelow`) and below every lifetime bounded by `U`
-    (`Value.SatBelowBound`), for the lifetimes which are not hidden, hold. Proof-only. -/
-def SharedSubtypeVTB.UpToSat (U : List (Option Lifetime)) (D : BC.DeclCtx) (Δ : TyVarCtx)
-    (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value) (τ : BC.Value) : Prop :=
-  BC.Value.WellFormed D Δ.toBC τ → ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' → Γ.NewHiddenFacts Γ' →
-    Value.SatBelow Γ' Γ.hidden m v → Value.SatBelowBound Γ' Γ.hidden U v →
-    SharedSubtypeVTB U D Δ Γ' m v τ
-
-/-- At a saturated context, a bounded view up to saturation holds. -/
-theorem SharedSubtypeVTB.UpToSat.here {U : List (Option Lifetime)} {Δ : TyVarCtx}
-    {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) (hw : BC.Value.WellFormed D Δ.toBC τ)
-    (hsat : Value.SatBelow Γ Γ.hidden m v) (hsatU : Value.SatBelowBound Γ Γ.hidden U v) :
-    SharedSubtypeVTB U D Δ Γ m v τ :=
-  h hw Γ (BC.Ctx.Le.refl _) (LftCtx.NewHiddenFacts.refl Γ) hsat hsatU
 
 /-- A bounded view holds up to saturation (`SharedSubtypeVTB.mono`). -/
 theorem SharedSubtypeVTB.UpToSat.of_view {U : List (Option Lifetime)} {Δ : TyVarCtx}
@@ -198,28 +168,6 @@ namespace SharedSubtypeVTB.UpToSat
 variable {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
 
-/-- The bounded views up to saturation are kept by an extension of the context by orderings of a
-    lifetime not hidden below a hidden one (`SharedSubtypeVT.UpToSat.ext`). -/
-theorem ext {Γ₁ : LftCtx} (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ)
-    (hle : BC.Ctx.Le Γ Γ₁) (hnew : Γ.NewHiddenFacts Γ₁) (hh : Γ₁.hidden = Γ.hidden) :
-    SharedSubtypeVTB.UpToSat U D Δ Γ₁ m v τ := by
-  intro hw Γ' hle' hnew' hsat hsatU
-  rw [hh] at hsat hsatU
-  exact h hw Γ' (hle.trans hle') (hnew.trans hh hnew') hsat hsatU
-
-/-- A bounded view transport that holds in every weakening of the context, along which the hidden
-    constraints justified inside the values below the mode and below the bounds are kept, keeps
-    the bounded views up to saturation (`SharedSubtypeVT.UpToSat.map`). -/
-theorem map {U' : List (Option Lifetime)} {u : Value}
-    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ)
-    (hsat : ∀ Γ' : LftCtx, Value.SatBelow Γ' Γ.hidden m u → Value.SatBelow Γ' Γ.hidden m v)
-    (hsatU : ∀ Γ' : LftCtx, Value.SatBelowBound Γ' Γ.hidden U' u →
-      Value.SatBelowBound Γ' Γ.hidden U v)
-    (hf : ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVTB U D Δ Γ' m v τ → SharedSubtypeVTB U' D Δ Γ' m u τ) :
-    SharedSubtypeVTB.UpToSat U' D Δ Γ m u τ :=
-  fun hw Γ' hle hnew hs hsU => hf Γ' hle (h hw Γ' hle hnew (hsat Γ' hs) (hsatU Γ' hsU))
-
 /-- At a state whose shared loans are saturated, the bounded view of a value below one of them,
     seen in a mode below the loan's lifetime, holds in the context itself. -/
 theorem atLoan {π_l : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime} {α₀ : Lifetime}
@@ -229,6 +177,20 @@ theorem atLoan {π_l : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime} 
     (hb : Value.BoundAt Ω U v) :
     SharedSubtypeVTB U D Δ Γ (.sharedExists (some α₀)) v τ :=
   h.here hw (hsatL.satBelow hl hα) (hsatL.satBelowBound_of_admissible hb.admissible)
+
+/-- Changing the bounds to bounds such that, in every weakening of the context, every lifetime
+    below all the old bounds is below all the new ones (`SharedSubtypeVTB.mapBounds`). -/
+theorem mapBounds {U' : List (Option Lifetime)}
+    (hU : ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' → BoundsLe Γ' U U')
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) : SharedSubtypeVTB.UpToSat U' D Δ Γ m v τ :=
+  fun hw Γ' hle hnew hs hsU =>
+    (h hw Γ' hle hnew hs fun ρ hρ hρU => hsU ρ hρ (hU Γ' hle (some ρ) hρU)).mapBounds U'
+      (hU Γ' hle)
+
+/-- One more bound, above one of the bounds. -/
+theorem addBound {x u₀ : Option Lifetime} (hu₀ : u₀ ∈ U) (hx : LftLe Γ u₀ x)
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) : SharedSubtypeVTB.UpToSat (x :: U) D Δ Γ m v τ :=
+  h.mapBounds fun _ hle => BoundsLe.addBound hu₀ (hle.lftLe hx)
 
 end SharedSubtypeVTB.UpToSat
 

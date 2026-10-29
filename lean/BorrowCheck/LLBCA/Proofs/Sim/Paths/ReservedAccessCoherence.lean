@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessB
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
@@ -579,9 +579,16 @@ theorem Env.WellFormedAndLive.accessCoherent
     sorry
   have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv hprovs.1.satBelowMode
     hs (BC.SharedSubtype.toExt hm.1 hview)
-  obtain ⟨out, π, hp, ⟨m', hm', ht, hprov'⟩, hout⟩ := placeEval_shared_subtype hwf hprovs.2.1 hacyc ha
-    (.immut rfl rfl) v ⟨m, hm, hs', hprovs.1⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr)
-    hprovs.2.2 hr
+  have hB : SharedSubtypeVTSatB D Δ Γ Ω v σ := by
+    /- TODO(exadt-w1): the shared access runs on bounded views (`placeEval_shared_subtypeB`):
+       the view `hs'` of `v` must be bounded (`SharedSubtypeVTB U`, with `Value.BoundsVisible`
+       and `Value.ShcProvU` for its bounds). It is when `m` is `shared-strict` (as at the caller
+       `SharedCorePrefix`); otherwise the hypothesis `hs` must be stated on a bounded view by
+       the callers (`EnvRead.project_initial_loan`). -/
+    sorry
+  obtain ⟨out, π, hp, hrelB, hout⟩ := placeEval_shared_subtypeB hwf (fun hb => hwf.sbToSl hb)
+    hprovs.2.1 hacyc ha (.immut rfl rfl) v hB ρ ρ (hwf.allLive_of_envRead hr) hprovs.2.2 hr
+  obtain ⟨m', hm', ht, hprov'⟩ := hrelB.toVTSat
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
   exact hwf.no_live_reserved_empty_future hacyc hr' hα hm' ht hprov'
 

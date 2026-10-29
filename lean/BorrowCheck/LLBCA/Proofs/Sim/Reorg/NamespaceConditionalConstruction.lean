@@ -810,9 +810,12 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact (hrel₀.functional hrel₁).symm
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hwf.sbToSl hr₀
+    obtain ⟨π_l, vis, β, v_l, hr', hle, U, hαU, hU, hsub⟩ := hwf.sbToSl hr₀
     obtain ⟨ρ_l, _, hr_l⟩ := forward rfl hr'
-    exact ⟨ρ_l, vis, β, v_l, hr_l, hle, hsub⟩
+    exact ⟨ρ_l, vis, β, v_l, hr_l, hle, U, hαU,
+      hU.relocate (fun hr => (forward rfl hr).imp fun _ h => h.2)
+        ⟨fun hr => (forward rfl hr).imp fun _ h => h.2,
+          fun hr => (forward rfl hr).imp fun _ h => h.2⟩, hsub⟩
   · intro π π' t lit lit' vis vis' hr hr'
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π₁, _, hr₁⟩ := back rfl (by simp) hr'
