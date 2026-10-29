@@ -643,6 +643,15 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       rw [hτ] at hw
       exact .resBorrowRightExists hτ hm (ih hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat)
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+  | @lower _ _ _ _ ρ _ hm hle _ ih =>
+      cases ρ with
+      | none =>
+          exact .lower hm (hΓΓ'.lftLe hle)
+            (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hnew hw
+              (fun _ h => by cases h))
+      | some ρ =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' Γ.hidden (shared-exists(ρ)) v`, i.e. the hidden constraints for every `λ ≤ ρ`, while `hsat` only provides them for `λ ≤ ρ'` (`ρ' ≤ ρ`).
+          sorry
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
       rw [hτ] at hw
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs

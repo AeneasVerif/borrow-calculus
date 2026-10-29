@@ -746,14 +746,14 @@ theorem ExtSubtype.substTy_all {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFo
     exact .sharedResBorrowExists rfl rfl rfl hle hge hnf (cp hθc hw.2.1 hcp)
       (cp hθc hw.2.2.1 hcf)
   case sharedAdtStructView =>
-    intro _ _ _ _ _ ρ _ T_d αs τs τf he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf _ _ _ θ
+    intro _ _ _ _ _ ρ _ T_d αs τs τf he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf _ _ _ θ
       hθc hθF _
     subst he₀ he₁ hmρ hf
     have hf' := TypeDecl.fieldTypes_subst_id (θ := θ) (n := 0) (αs := αs) (τs := τs)
       (γs := T_d.existsArgs 0 ρ) hD hd (by omega)
     simp only [Value.subst, optLftVar_map_rename_id, List.map_id']
     rw [hf']
-    exact .sharedAdtStructView rfl rfl rfl hd hctor hsv hlenα (by simpa using hlenτ) hnfα
+    exact .sharedAdtStructView rfl rfl rfl hd hctor hlenα (by simpa using hlenτ) hnfα
       (fun j hj => by
         simpa only [List.getElem_map] using
           ExtLftCtx.noForbidden_subst_id hθc hθF (hnfτ j (by simpa using hj))) hnfρ rfl

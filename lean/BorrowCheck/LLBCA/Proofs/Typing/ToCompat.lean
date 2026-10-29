@@ -395,6 +395,9 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       intro hwf
       subst_vars
       exact (ih hwf).trans hs.toShape
+  | lower _ _ _ ih =>
+      intro hwf
+      exact ih hwf
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       intro hwf
       subst hτ
@@ -992,6 +995,9 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       intro hwf
       subst_vars
       exact sharedFwd hD hs (ih hwf)
+  | lower _ _ _ ih =>
+      intro hwf
+      exact ih hwf
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       intro hwf
       subst hτ

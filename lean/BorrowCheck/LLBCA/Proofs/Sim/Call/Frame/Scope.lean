@@ -182,7 +182,9 @@ theorem scope_stripRetained (Ω : Env) (X : Finset Lifetime) :
 theorem scope_instExists {Γ Γ' : LftCtx} {π : Path} (h : InstExists Γ Ω π Γ' Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
-  | reveal _ _ _ _ _ hw hΩ => rw [hΩ, scope_stripRetained]; exact scope_write hw
+  | reveal _ _ _ _ _ _ hΩ₀ _ _ _ _ _ _ hw hΩ =>
+      rw [hΩ, scope_stripRetained, scope_write hw, hΩ₀]
+      exact scope_substLifetimesNL _ _
   | view _ _ _ _ _ _ hΩ => rw [hΩ]
 
 theorem scope_enlargeCyclicSets (h : EnlargeCyclicSets Γ Ω Ω') :

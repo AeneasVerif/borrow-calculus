@@ -25,6 +25,9 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resBorrowExists he hmρ hα hβ hmem hf hs =>
       cases he
       exact hρ _ hmρ ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hρ hs).leDead hα)
+  | lower hm' hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (`ρ` not dead since `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
+      sorry
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he

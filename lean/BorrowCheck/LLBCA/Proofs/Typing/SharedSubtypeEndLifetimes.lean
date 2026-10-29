@@ -1283,6 +1283,10 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       -- and the extended-subtyping step `τ₁ ≤ &res α^? τ_p β^? τ_f` in `shared-exists(ρ^?)`
       -- (`ExtSubtype.endLifetimesSan`).
       sorry
+  | lower hm hle hs ih =>
+      intro v' τ' hendv hend hwfτ hvv
+      subst hm
+      exact .lower rfl (hctx.endCtx.lftLe hle) (ih hctx hwfv hwwv hendv hend hwfτ hvv)
   | mutLoanExists =>
       -- TODO(exadt-w3): SharedSubtype-MutableLoan-Exists: `ρ^? ≤ β^?` and the premise in
       -- `shared-exists(ρ^?)` after ending lifetimes.
