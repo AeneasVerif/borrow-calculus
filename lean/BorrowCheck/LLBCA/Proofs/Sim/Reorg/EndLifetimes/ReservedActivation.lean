@@ -971,7 +971,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
          complete; the borrow part also needs the reserved borrow's lifetimes not hidden in
          `kill(Γ, Α)` (as in `Value.wrap_resBorrow_cyclic`), to prepend
          ExtSubtype-ReservedBorrow-Right in the leaf context
-         (`chainForget.mutBorrow_of_resBorrow`). -/
+         (`chainForget.mutBorrow_of_resBorrow_deadNorm`). -/
       sorry)
     (EnvRead.growAlong_of_envDistinct hb₁ hwBorrow
       (hwLoan.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct (by

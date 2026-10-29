@@ -78,7 +78,7 @@ open Classical in
     forbidden: a dead forbidden reservation lifetime is first replaced by `∅`
     (`chainForget.deadNorm`), then ExtSubtype-ReservedBorrow-Right
     (`mut_borrow β^? τ_f τ_p ≤ res_borrow α^? τ_p β^? τ_f`, binding nothing) is prepended. -/
-theorem chainForget.mutBorrow_of_resBorrow (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
+theorem chainForget.mutBorrow_of_resBorrow_deadNorm (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
     {Γ : BC.ExtLftCtx} (hle : BC.Ctx.Le Γ₀ Γ.ctx) {μ : Option Lifetime} {Α : BC.LftSet}
     {U : Multiset Lifetime} {inside : Bool} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
     (hw : (BC.Value.resBorrow α τ_p β τ_f).WellFormed D Δ.toBC)
