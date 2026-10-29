@@ -172,11 +172,10 @@ $#avdsb($alpha^?$, $tau_0$, $tau$)$ similarly retains its optional lifetime and
 exact BC type, together with a pinned initial view $tau_0$. Well-formed values
 satisfy $#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $tau_p$, $tau_(p,0)$)$ and
 $#pn($Gamma$, $emptyset$, $#msharedstrict$, $tau_(c,0)$, $tau_c$)$
+and the lifetime of the borrow is dead
 (DMB, CMB: the current type may have been folded or unfolded by Reorg-Subtype-Exists), and
 $#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $#tshrb($alpha_0$, $tau_0$)$, $#tshrb($alpha^?$, $tau$)$)$ and $Gamma tack.r alpha^? <= alpha_0$ (SB), and
-$#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $#tshrb($alpha^?$, $tau_0$)$, $#tshrb($alpha^?$, $tau$)$)$ and $Gamma tack.r #ldead($alpha^?$)$ (DSB). A retained nonempty
-lifetime is temporary during lifetime-ending reorganization and is replaced
-by $emptyset$ before that phase completes.
+$#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $#tshrb($alpha^?$, $tau_0$)$, $#tshrb($alpha^?$, $tau$)$)$ and $Gamma tack.r #ldead($alpha^?$)$ (DSB).
 
 *Function pointers:*
 A function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$ stores the
@@ -1592,8 +1591,9 @@ Live mutable/shared borrows use their stored initial lifetime/type views.
 Dead and cyclic mutable/shared borrows use their retained lifetime and their
 pinned initial type views; no rule looks up a matching loan.
 The BC premises use extended subtyping in $#lxext($Gamma$)$, and the modes evolve as in
-extended subtyping: the `-Exists` and `-View` rules are the additional rules of
-$#msharedexists($rho^?$)$.
+extended subtyping: the `-Exists` and `-View` rules and SharedSubtype-Lower are the additional rules of
+$#msharedexists($rho^?$)$; SharedSubtype-Lower states that a view through a shared borrow also holds
+through a shorter one.
 
 #[
   #show figure: set block(breakable: true)
@@ -1988,6 +1988,13 @@ $#msharedexists($rho^?$)$.
         quad #xs($#lxext($Gamma$)$, $emptyset$, $m$, $tau_1$,
           $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
       $#st($Gamma$, $m$, $v$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-Lower],
+      $m = #msharedexists($rho'^?$) quad Gamma tack.r rho'^? <= rho^?$,
+      $#st($Gamma$, $#msharedexists($rho^?$)$, $v$, $tau$)$,
+      $#st($Gamma$, $m$, $v$, $tau$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -3339,7 +3346,8 @@ $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma'$, $Omega'$)$. 
 Rv-SharedBorrow rules extend $Gamma$. They record hidden constraints making the recorded set closed:
 for each hidden lifetime $eta$ of a folded ADT value seen in mode $#msharedexists($rho$)$ in the
 resulting context, from the new shared borrow or from a shared borrow of the environment, they
-record $rho <= eta$ (needed by SharedSubtype-Adt). The mode propagates as in BC extended subtyping, crossing mutable
+record $rho <= eta$ (needed by SharedSubtype-Adt; a view obtained by SharedSubtype-Lower from
+$#msharedexists($rho$)$ relies on the constraints recorded for $rho$). The mode propagates as in BC extended subtyping, crossing mutable
 borrows and reserved loans with their initial lifetime $alpha_0$:
 $
   & #pshc($Gamma$, $#msharedstrict$, $v$) ::= emptyset \
@@ -5269,8 +5277,9 @@ Reorg-SubstLifetimes).
 
 The judgement $#jinstexistsv($Gamma$, $Omega$, $pi$, $Gamma'$, $Omega'$)$ simulates the
 instantiation of the existential lifetimes of the constructor of the ADT value at $pi$ by
-BC's _Eval-Match-Adt_: either the hidden lifetimes of the value are revealed (they keep
-their names, and their hidden constraints are replaced by constraints $C$ that entail them),
+BC's _Eval-Match-Adt_: either the hidden lifetimes $#ov($eta_l$)$ of the value are revealed as the
+lifetimes $#ov($gamma_l$)$ chosen by BC, after a renaming $sigma$ as in Reorg-RenameHidden (their hidden
+constraints are replaced by constraints $C$ that entail them),
 or the value is seen through a shared borrow and we record hidden constraints $C_H$. Both may record
 further hidden constraints so that the result satisfies $#pshcclosed($Gamma'$, $Omega'$)$.
 $#pstripret($Omega$, $X$)$ removes the lifetimes of $X$ from every retained list of $Omega$.
@@ -5282,14 +5291,20 @@ $#pstripret($Omega$, $X$)$ removes the lifetimes of $X$ from every retained list
     $ #nrule(
       name: [InstExists-Reveal],
       $#jread($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta_l$)$)$)
-        quad C subset.eq {lambda <= eta_l | lambda in #tobc($Gamma$).#kw("live"), l < #ov($eta_l$).#kw("length")}$,
-      $C_H subset.eq {lambda <= eta | lambda in #tobc($Gamma$).#kw("live"), eta in #lhidden($Gamma$) without {#ov($eta_l$)}}$,
-      $Gamma' = {#kw("live") = Gamma.#kw("live"), thin #kw("frozen") = Gamma.#kw("frozen"),$,
-      $#kw("constraints") = {(alpha <= beta) in Gamma.#kw("constraints") | beta in.not {#ov($eta_l$)}} union C union C_H,
-        thin #kw("hidden") = #lhidden($Gamma$) without {#ov($eta_l$)}}$,
-      $forall (lambda <= eta_l) in Gamma.#kw("constraints"). thin Gamma' tack.r lambda <= eta_l$,
-      $#jwrite($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $[]$)$, $Omega_1$)
-        quad Omega' = #pstripret($Omega_1$, ${#ov($eta_l$)}$)$,
+        quad #ov($gamma_l$).#kw("length") = #ov($eta_l$).#kw("length")$,
+      $sigma : #kw("Lifetime") arrow #kw("Lifetime") thin #kw("bijective")
+        quad forall l. thin sigma(eta_l) = gamma_l
+        quad forall lambda. thin (lambda in #lhidden($Gamma$) or lambda in.not Gamma) or sigma(lambda) = lambda$,
+      $Gamma_0 = sigma(Gamma) quad Omega_0 = #lsubstnl($sigma$, $Omega$) quad #tobc($Omega_0$) = #tobc($Omega$)
+        quad #jread($Omega_0$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha'^?$)^?$, $#ov($tau'$)$, $#ov($upsilon'$)$, $#ov($gamma_l$)$)$)$,
+      $C subset.eq {lambda <= gamma_l | lambda in #tobc($Gamma$).#kw("live"), l < #ov($gamma_l$).#kw("length")}$,
+      $C_H subset.eq {lambda <= eta | lambda in #tobc($Gamma$).#kw("live"), eta in #lhidden($Gamma_0$) without {#ov($gamma_l$)}}$,
+      $Gamma' = {#kw("live") = Gamma_0.#kw("live"), thin #kw("frozen") = Gamma_0.#kw("frozen"),$,
+      $#kw("constraints") = {(alpha <= beta) in Gamma_0.#kw("constraints") | beta in.not {#ov($gamma_l$)}} union C union C_H,
+        thin #kw("hidden") = #lhidden($Gamma_0$) without {#ov($gamma_l$)}}$,
+      $forall (lambda <= gamma_l) in Gamma_0.#kw("constraints"). thin Gamma' tack.r lambda <= gamma_l$,
+      $#jwrite($Omega_0$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha'^?$)^?$, $#ov($tau'$)$, $#ov($upsilon'$)$, $[]$)$, $Omega_1$)
+        quad Omega' = #pstripret($Omega_1$, ${#ov($gamma_l$)}$)$,
       $#pshcclosed($Gamma'$, $Omega'$) quad #phcvalid($Gamma'$, $Omega'$)$,
       $#jinstexistsv($Gamma$, $Omega$, $pi$, $Gamma'$, $Omega'$)$,
     ) $,
