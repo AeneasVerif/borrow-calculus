@@ -114,15 +114,17 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
      so the BC image pinned by `Env.ReorgInvariant` survives. -/
   obtain ⟨Ω', hendLift, hinv', hdrop', hclosed', hto⟩ :=
     hreorgInvFin.finish hhid hnoneFin hclosedFin
-  have hshc' : ShcClosed (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `shc_closed` of the output of the lifetime-ending phase (not carried
-    -- by `Env.ReorgInvariant.finish`), for its closing `Reorg-Subtype`
-    -- (`RetargetedBindings.simInvariant_of_permissive`).
+  obtain ⟨hshc', hhcv'⟩ : ShcClosed (Γ.killSet Alpha) Ω' ∧
+      HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
+    -- TODO(exadt-w3): `shc_closed` and `hidden_constraints_valid` of the output of the
+    -- lifetime-ending phase (not carried by `Env.ReorgInvariant.finish`), for its closing
+    -- `Reorg-Subtype` (`RetargetedBindings.simInvariant_of_permissive`).
     sorry
   obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
     Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic)
-      (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hhid hnoneFin hendLift) hshc'
+      (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hhid hnoneFin hendLift)
+      hshc' hhcv'
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup hhid
       (hreorgInv.endableDying hhid) rfl hendingSteps hnoneFin hclosedFin
