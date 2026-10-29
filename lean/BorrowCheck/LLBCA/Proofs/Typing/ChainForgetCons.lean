@@ -23,8 +23,7 @@ of `a`.
 
 Two cases are not covered (documented at the corresponding cases):
 * an unfold at an instantiation `γ⃗'` different from the one `γ⃗` of the preceding fold (the
-  fields are then related to `τf(γ⃗)` while the chain continues from `τf(γ⃗')`; counterexample
-  in `reports/exadt-par-w4.md`, Session 37);
+  fields are then related to `τf(γ⃗)` while the chain continues from `τf(γ⃗')`);
 * ExtForgettable-Cons-Exists binding a non-empty `γ⃗` at a live `μ^?`: the fields are forgotten
   assuming `μ^? ≤ γ⃗` (session-2026-10-29 counterexample).
 
@@ -520,10 +519,18 @@ theorem ConsSpine.step (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.Lf
       -- preceding fold (ExtSubtype-Cons-Adt binding `γ⃗`), the chain continues from the field
       -- types `τf(γ⃗')` of this unfold (ExtSubtype-Adt-Struct binding `γ⃗' ≠ γ⃗`), and nothing
       -- relates `τf(γ⃗)` to `τf(γ⃗')` (the binders are hidden lifetimes with their own
-      -- constraints). Counterexample to this decomposition: reports/exadt-par-w4.md, Session 37
-      -- (`S<∃'e, U> { f: S2<'e, U> }` with a `cons`-typed type argument whose forgettability
-      -- depends on the descent lifetime). Missing: an invariant making the stored type arguments
-      -- declared-like and a re-instantiation lemma for `τf` along a chain, or an owner decision.
+      -- constraints). This decomposition is FALSE there. Counterexample (exadt/w4, Session 37):
+      -- `struct S<∃'e, U> { f: S2<'e, U> }`, `struct S2<'x, V> { g: &'x mut V }`,
+      -- `struct C<'b, ∃'e2> { h: &'b mut &'e2 int }`; `b, c` live non-hidden, `η, γ', x` live
+      -- hidden, `c ≤ γ'`, `x ≤ γ'`; the type `cons S 0 [T] [S2<η, T>]` with
+      -- `T = cons C 0 [] [&b mut (&c int | &x int)]` has a `chain_forget` at `{η, γ', x}`
+      -- (fold binding `η`, unfold binding `γ'`, then the content `T` of `&γ' mut (T | T)` by
+      -- ExtForgettable-Cons-Exists binding `x` at `μ^? = γ'`: `c ≤ γ' ≤ x`), while the field
+      -- `S2<η, T>` has none (its content `T` is reached at `μ^? = η`, and `c ≤ x` is not
+      -- derivable). Reachability open: it needs a `cons`-typed type argument whose
+      -- forgettability depends on `μ^?`. Missing: an invariant making the stored type
+      -- arguments declared-like and a re-instantiation lemma for `τf` along a chain, or an
+      -- owner decision.
       sorry
   case bot =>
     intro Γ Α m v₀ v₁ τ τ_b he₀ _ hxf _ _ _ _ _ _ hw ρs hR
