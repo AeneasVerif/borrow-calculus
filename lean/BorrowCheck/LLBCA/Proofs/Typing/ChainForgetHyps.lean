@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrow
 /-!
 # Side conditions of the `chain_forget` head decompositions, for budgets of hidden lifetimes
 
-The head decompositions (`ChainForgetBox` / `-Ite` / `-Tuple` / `-Borrow` / `-BorrowOut` /
+The head decompositions (`ChainForgetBox` / `-Ite` / `-Tuple` / `-Borrow` / `-BorrowIn` /
 `-ResFuture`, and `chainForget.none_mu`) take hypotheses on the budget `Y`:
 - `hlive`: no budget lifetime is dead;
 - `hΑY`: no enclosing shared-loan lifetime is a budget lifetime;
@@ -20,11 +20,6 @@ of an LLBC^α lifetime context makes the hidden lifetimes live (`hiddenLive`) an
 (`hiddenConstraints`: a constraint whose shorter lifetime is hidden has a hidden longer
 lifetime), so a hidden lifetime is below no lifetime BC sees. Hence all four side conditions hold
 as soon as the index, `μ^?` and the borrow lifetimes are not hidden.
-
-The hypothesis `β ≤ x` of `chainForget.mutBorrow_content` (inside a mutable borrow, at
-`inside = true`) is NOT among them: the hidden constraints `λ ≤ η` are justified by
-`hidden_constraints_valid`, which does not put every hidden lifetime of a borrow's content above
-the borrow lifetime.
 
 Proof-only. -/
 

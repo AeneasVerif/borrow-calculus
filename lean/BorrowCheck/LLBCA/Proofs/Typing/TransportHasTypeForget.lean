@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportChainForgetA
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
 
 @[expose] public section
 
@@ -140,7 +141,8 @@ theorem Chain.change_alpha_core {Γ : BC.LftCtx} {Y : Multiset Lifetime} {Α Α'
     a context binding nothing over the lifetime context `Γ` (its consumed lifetimes only
     restrict its chains); its index and the well-formedness index of the value are retargeted
     into the forgettability index `Α` (witnesses outside `S`, which covers the budgets and the
-    hidden lifetimes of the value). -/
+    hidden lifetimes of the value and is made of hidden lifetimes); the binding budget of the
+    typing is within its funding (`U ≤ Y`, as every premise typing of HasType is). -/
 theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} {Αt : BC.LftSet}
     {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value} (h : HasTypeY D Δ Γe Αt Y U v τ) :
     Γe.ctx = (Γ : BC.LftCtx) → Γe.exists = ∅ →
@@ -149,18 +151,19 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       (inside allowDead : Bool),
       v.WellFormed D Δ Γ Αw allowDead → AlphaRetargetHidden Γ S Αw Α →
       AlphaRetargetHidden Γ S Αt Α → (∀ a ∈ Y + Z, a ∈ S) → (∀ a ∈ v.hiddenOf, a ∈ S) →
-      HiddenBudget Γ μ Α Z → (∀ γ ∈ Y, γ ∈ Γ.hidden) → TransportSide Γ (Y + Z) v →
-      v.HiddenDistinct →
+      HiddenBudget Γ μ Α Z → (∀ γ ∈ Y, γ ∈ Γ.hidden) → TransportSide Γ v →
+      v.HiddenDistinct → U ≤ Y → (∀ a ∈ S, a ∈ Γ.hidden) →
       chainForget D Δ (.ext Γ) μ Α Z inside τ →
       Forgettable D Δ (.ext Γ) μ Α (Y + Z) inside v := by
   induction h with
   | exact htgt hfund _ =>
-    intro _ _ hA μ Α Αw S Z inside allowDead hwf hret _ hS hH hb _ hside hdist hc
+    intro _ _ hA μ Α Αw S Z inside allowDead hwf hret _ hS hH hb _ hside hdist hUY hSH hc
     subst htgt
-    exact hA _ le_rfl μ Α Αw S _ Z inside allowDead hwf hret hS hH hb
-      (hside.mono (Multiset.le_add_left _ _)) hfund hdist hc
-  | @tail Γe Αt Y U Y₁ U₁ Y₂ v τ τ' hty hch hY _ _ _ _ ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    exact hA _ le_rfl μ Α Αw S _ Z inside allowDead hwf hret hS hH
+      (fun a ha => hSH a (hH a ha)) hb hside hfund hdist hc
+  | @tail Γe Αt Y U Y₁ U₁ Y₂ v τ τ' hty hch hY _ hU₁ _ _ ih =>
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     have hY₂le : Y₂ ≤ Y := le_trans (Multiset.le_add_left _ _) hY
     have hY₂ : ∀ γ ∈ Y₂, γ ∈ Γ.hidden := fun γ hγ => hYH γ (Multiset.mem_of_le hY₂le hγ)
     have hY₁ : ∀ γ ∈ Y₁, γ ∈ Γ.hidden := fun γ hγ =>
@@ -172,11 +175,12 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       (fun a ha => hS a (Multiset.mem_add.mpr (Or.inl (Multiset.mem_of_le hY₂le ha))))) hc
     have hf := ih hctx hx hA μ Α Αw S (Y₂ + Z) inside allowDead hwf hret hrett
       (fun a ha => hS a (Multiset.mem_of_le hle ha)) hH (HiddenBudget.add_hidden hY₂ hb) hY₁
-      (hside.mono hle) hdist hc'
+      hside hdist hU₁ hSH hc'
     exact hf.mono_budget hle
   | @tuple Γe Αt Y U source target vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs
       hall ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc htgt
     have hw := Value.WellFormed.toBC_wf hD hwf
     simp only [Value.toBC, BC.Value.WellFormed.tuple_iff] at hw
@@ -230,8 +234,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         μ Α Αw S Zs[i] inside allowDead (Values.WellFormed.get hwf i hi) hret hrett
         (fun a ha => hS a (Multiset.mem_of_le hYZi ha))
         (fun a ha => hH a (Multiset.mem_of_le hHi ha)) (hb.mono hZi)
-        (fun γ hγ => hYH γ (Multiset.mem_of_le hYi hγ)) ((hside.read hr).mono hYZi)
-        (hdist.read hr) (hcomp i hiτ hiZ)
+        (fun γ hγ => hYH γ (Multiset.mem_of_le hYi hγ)) (hside.read hr)
+        (hdist.read hr) (hUs i hiU hiY) hSH (hcomp i hiτ hiZ)
   | cons =>
     intros
     -- TODO(exadt-w3): HasType-Cons: the constructor head decomposition of `chain_forget`
@@ -241,14 +245,15 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     sorry
   | @mutBorrow Γe Αt Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hαβ
       _ hsub _ _ hYc _ hUcY _ hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc htgt
     obtain ⟨Γc, Xc, Cc⟩ := Γe
     simp only at hctx hx
     subst hctx hx
     have hβα : BC.LftLe (Γ : BC.LftCtx) β α := hαβ
     have hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀) := hwf.1
-    obtain ⟨hα, habove⟩ := hside.here.1 ℓ α₀ α τ_p_0 τ_p v_c rfl
+    have hα := hside.here.1 ℓ α₀ α τ_p_0 τ_p v_c rfl
     have hnbα : ∀ x ∈ Y + Z, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α := fun x hx =>
       LftCtx.not_le_of_hidden (by
         rcases Multiset.mem_add.mp hx with hx | hx
@@ -284,18 +289,9 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         exact le_rfl)
     -- the content's `chain_forget` at `μ^? = α`
     have hcβ : chainForget D Δ (.ext Γ) β (BC.LftSet.filterLe (Γ : BC.LftCtx) (some α₀) Α) Z
-        true τ'_c := by
-      cases inside with
-      | true =>
-        exact chainForget.mutBorrow_content hD _ hc (BC.Value.WellFormed.mutBorrow_iff.mpr hwt)
-          (fun x hx => hβα.trans (habove x (Multiset.mem_add.mpr (Or.inr hx)))) hnbβ
-      | false =>
-        refine chainForget.change_alpha_core (S := Z.toFinset)
-          (chainForget.spine_content_out hD (.mutBorrow rfl) hc
-            (BC.Value.WellFormed.mutBorrow_iff.mpr hwt) hnbβ)
-          (.of_kept fun γ hγ => Or.inr (BC.LftSet.filterLe_le Α (hβα.trans hle) hγ))
-          (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
-          (fun _ ha => Multiset.mem_toFinset.mpr ha)
+        true τ'_c :=
+      chainForget.mutBorrow_content hD _ (fun _ hγ => BC.LftSet.filterLe_le Α (hβα.trans hle) hγ)
+        hc (BC.Value.WellFormed.mutBorrow_iff.mpr hwt) hnbβ
     have hcα := chainForget.le_mu hD hwt.2.2.1 hβα
       (fun x hx => hnbα x (Multiset.mem_add.mpr (Or.inr hx))) hcβ
     -- the content, by induction on its typing
@@ -310,20 +306,21 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       (fun γ hγ => hrett.filterLe (some α₀) γ (BC.LftSet.filterLe_le Αt hle hγ))
       (fun a ha => hS a (Multiset.mem_of_le hYZ ha)) (fun a ha => hH a (Multiset.mem_of_le hlec ha))
       (hb.filterLe hα (some α₀)) (fun γ hγ => hYH γ (Multiset.mem_of_le hYc hγ))
-      ((hside.read hr).mono hYZ) (hdist.read hr) hcα
+      (hside.read hr) (hdist.read hr) hUcY hSH hcα
     exact .mutBorrow rfl (add_le_add (le_trans hUcY hYc) le_rfl) (by simp [BC.ExtLftCtx.ext])
       hchain (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
       (hfc.mono_budget hYZ)
   | @resLoan Γe Αt Y U Y_c U_c source target ℓ α₀ β₀ α α' β β' vis τ_p τ'_p τ'_c τ_f τ'_f τ_s
       v_c hsrc htgt hαα' hββ' _ hsubp hsubf _ _ _ _ hYc _ hUcY _ hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc htgt
     obtain ⟨Γc, Xc, Cc⟩ := Γe
     simp only at hctx hx
     subst hctx hx
     have hα'α : BC.LftLe (Γ : BC.LftCtx) α' α := hαα'
     have hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀) := hwf.1
-    obtain ⟨hα, habove⟩ := hside.here.2.1 ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s rfl
+    have hα := hside.here.2.1 ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s rfl
     obtain ⟨hlive, hΑZ, hnbμ⟩ := hb.side
     have hnbα : ∀ x ∈ Y + Z, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α := fun x hx =>
       LftCtx.not_le_of_hidden (by
@@ -361,17 +358,9 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         exact le_rfl)
     -- the content's `chain_forget` at `μ^? = α`
     have hcα' : chainForget D Δ (.ext Γ) α' (BC.LftSet.filterLe (Γ : BC.LftCtx) (some α₀) Α) Z
-        true τ'_c := by
-      cases inside with
-      | true =>
-        exact chainForget.resLoan_content hD _ hc hwt0
-          (fun x hx => hα'α.trans (habove x (Multiset.mem_add.mpr (Or.inr hx)))) hnbα'
-      | false =>
-        refine chainForget.change_alpha_core (S := Z.toFinset)
-          (chainForget.spine_content_out hD (.resLoanCore rfl) hc hwt0 hnbα')
-          (.of_kept fun γ hγ => Or.inr (BC.LftSet.filterLe_le Α (hα'α.trans hle) hγ))
-          (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
-          (fun _ ha => Multiset.mem_toFinset.mpr ha)
+        true τ'_c :=
+      chainForget.resLoan_content hD _ (fun _ hγ => BC.LftSet.filterLe_le Α (hα'α.trans hle) hγ)
+        hc hwt0 hnbα'
     have hcα := chainForget.le_mu hD hwt.2.2.2.1 hα'α
       (fun x hx => hnbα x (Multiset.mem_add.mpr (Or.inr hx))) hcα'
     -- the content, by induction on its typing
@@ -387,7 +376,7 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       (fun γ hγ => hrett.filterLe (some α₀) γ (BC.LftSet.filterLe_le Αt hle hγ))
       (fun a ha => hS a (Multiset.mem_of_le hYZ ha)) (fun a ha => hH a (Multiset.mem_of_le hlec ha))
       (hb.filterLe hα (some α₀)) (fun γ hγ => hYH γ (Multiset.mem_of_le hYc hγ))
-      ((hside.read hr).mono hYZ) (hdist.read hr) hcα
+      (hside.read hr) (hdist.read hr) hUcY hSH hcα
     -- the future part: `mutLoan β latest(τ_f, τ⃗) ≤ mutLoan β' τ'_f` prefixed
     have hfut := chainForget.resLoan_future_mu hD hc hlive hΑZ
       (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hwt.2.2.2.2.1, hwt.2.2.2.2.2.2⟩) hnbμ
@@ -408,7 +397,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       hchain (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
       (hfc.mono_budget hYZ) (hfut'.mono_budget (Multiset.le_add_left Z Y))
   | @shrLoanHidden Γe Αt Y U source v τ ℓ α hsrc _ ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc
     have hr : Read (.shrLoan false ℓ α v) [.loan] v := .shrLoan rfl rfl (.base rfl rfl)
     refine .shrLoan rfl (fun h => absurd h Bool.false_ne_true) ?_
@@ -417,9 +407,10 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         simp only [Value.shrLoan.sizeOf_spec]; omega)))
       μ Α Αw S Z inside allowDead hwf.2 hret hrett hS
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha))
-      hb hYH (hside.read hr) (hdist.read hr) hc
+      hb hYH (hside.read hr) (hdist.read hr) hUY hSH hc
   | @ghost Γe Αt Y U source v τ ηs hsrc _ ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc
     have hr : Read (.ghost v ηs) [.loan] v := .ghost rfl rfl (.base rfl rfl)
     exact .ghost rfl (ih hctx hx (fun w hw' => hA w (le_trans hw' (by
@@ -430,9 +421,10 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         rcases ha with ha | ha
         case inl => exact Or.inl ha
         case inr => exact Or.inr (Or.inl ha)))
-      hb hYH (hside.read hr) (hdist.read hr) hc)
+      hb hYH (hside.read hr) (hdist.read hr) hUY hSH hc)
   | @box Γe Αt Y U source v target τ hsrc htgt hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc htgt
     have hw := Value.WellFormed.toBC_wf (v := v) hD hwf
     obtain ⟨hlive, _, hnb⟩ := hb.side
@@ -442,15 +434,42 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         simp only [Value.box.sizeOf_spec]; omega)))
       μ Α Αw S Z true allowDead hwf hret hrett hS
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha))
-      hb hYH (hside.read hr) (hdist.read hr) (hc.box_inv_mu hD hlive hwτ hnb))
-  | bot =>
-    intros
-    -- TODO(exadt-w3): HasType-Bot: the stored forgettability (at `μ^? = ∅`, outside a borrow,
-    -- in the typing's context) at `μ^?`, `inside` and in `ext(Γ)` (consumed lifetimes dropped):
-    -- the `∅ → μ^?` change strengthens the contexts `Γ ∪ {μ^? ≤ η⃗}` of Forgettable-Adt.
-    sorry
-  | @ifThenElseTrue Γe Αt Y U Y_v U_v source v target τ_i_0 τ τ' s hsrc htgt hYv _ _ _ _ hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+      hb hYH (hside.read hr) (hdist.read hr) hUY hSH (hc.box_inv_mu hD hlive hwτ hnb))
+  | @bot Γe Αt Y U Y₁ v target τ_b τ' X htgt _ _ _ _ _ hfv _ _ =>
+    -- the stored forgettability (at `μ^? = ∅`, outside a borrow, in the typing's context) in
+    -- `ext(Γ)` (consumed lifetimes dropped), at the index `Α`, at `μ^?` (the folded fields move
+    -- to `Γ ∪ {μ^? ≤ η⃗}`, `ForgettableU.mono_cone_mu`: hidden lifetimes are below no lifetime
+    -- that is not hidden) and at `inside`
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
+    subst htgt
+    obtain ⟨Γc, Xc, Cc⟩ := Γe
+    simp only at hctx hx
+    subst hctx hx
+    have hYS : ∀ a ∈ Y, a ∈ S := fun a ha => hS a (Multiset.mem_add.mpr (Or.inl ha))
+    have h₁ : ForgettableU D Δ (.ext Γ) none Αt Y U false v :=
+      hfv.equiv ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩
+    have h₂ := h₁.change_alpha_core hrett (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+      hYS (fun a ha => hYS a (Multiset.mem_of_le hUY ha)) hH
+    have hE : ∀ x ∈ Y.toFinset ∪ v.hiddenOf.toFinset, x ∈ Γ.hidden := by
+      intro x hx
+      rcases Finset.mem_union.mp hx with hx | hx
+      case inl => exact hSH x (hYS x (Multiset.mem_toFinset.mp hx))
+      case inr => exact hSH x (hH x (Multiset.mem_toFinset.mp hx))
+    have h₃ : ForgettableU D Δ (.ext Γ) μ Α Y U false v :=
+      h₂.mono_cone_mu hD (E := Y.toFinset ∪ v.hiddenOf.toFinset)
+        ⟨rfl, rfl, rfl, BC.Ctx.Le.refl _, fun _ _ _ h => h⟩
+        (Or.inr ⟨.deadLe .empty, fun x hx => LftCtx.not_le_of_hidden (hE x hx) hb.2.2⟩)
+        (LftSet.Retarget.refl' _) hUY
+        (fun x hx => Finset.mem_union_left _ (Multiset.mem_toFinset.mpr hx))
+        (fun x hx => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr hx)) ⟨_, _, _, hwf⟩
+    have hYZ : Y ≤ Y + Z := Multiset.le_add_right _ _
+    cases inside with
+    | false => exact h₃.mono_budget hYZ (hUY.trans hYZ)
+    | true => exact h₃.inside_true.mono_budget hYZ (hUY.trans hYZ)
+  | @ifThenElseTrue Γe Αt Y U Y_v U_v source v target τ_i_0 τ τ' s hsrc htgt hYv _ hUv _ _ hty ih =>
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc htgt
     have hw := hwf.2.1
     have hwv := Value.WellFormed.toBC_wf hD hwf.1
@@ -463,13 +482,14 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         simp only [Value.ifThenElse.sizeOf_spec]; omega))) μ Α Αw S Z inside allowDead hwf.1 hret
       hrett (fun a ha => hS a (Multiset.mem_of_le hle ha))
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha)) hb
-      (fun γ hγ => hYH γ (Multiset.mem_of_le hYv hγ)) ((hside.read hr).mono hle) (hdist.read hr)
+      (fun γ hγ => hYH γ (Multiset.mem_of_le hYv hγ)) (hside.read hr) (hdist.read hr) hUv hSH
       (hc.ite_inv_mu hD false hlive hΑZ hwτ' hnb)
     exact .ifThenElse rfl (hf.mono_budget hle)
       ((hc.ite_inv_mu hD true hlive hΑZ hw hnb).mono_budget (Multiset.le_add_left _ _))
-  | @ifThenElseFalse Γe Αt Y U Y_v U_v source v target τ_i_0 τ τ' s hsrc htgt hYv _ _ _ _ hty
+  | @ifThenElseFalse Γe Αt Y U Y_v U_v source v target τ_i_0 τ τ' s hsrc htgt hYv _ hUv _ _ hty
       ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hc
+    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hc
     subst hsrc htgt
     have hw := hwf.2.1
     have hwv := Value.WellFormed.toBC_wf hD hwf.1
@@ -482,10 +502,20 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         simp only [Value.ifThenElse.sizeOf_spec]; omega))) μ Α Αw S Z inside allowDead hwf.1 hret
       hrett (fun a ha => hS a (Multiset.mem_of_le hle ha))
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha)) hb
-      (fun γ hγ => hYH γ (Multiset.mem_of_le hYv hγ)) ((hside.read hr).mono hle) (hdist.read hr)
+      (fun γ hγ => hYH γ (Multiset.mem_of_le hYv hγ)) (hside.read hr) (hdist.read hr) hUv hSH
       (hc.ite_inv_mu hD true hlive hΑZ hwτ' hnb)
     exact .ifThenElse rfl (hf.mono_budget hle)
       ((hc.ite_inv_mu hD false hlive hΑZ hw hnb).mono_budget (Multiset.le_add_left _ _))
+
+/-- Retargeting with witnesses outside `S` is retargeting with witnesses outside a smaller set. -/
+private theorem AlphaRetargetHidden.shrink {Γ : BC.LftCtx} {S S' : Finset Lifetime}
+    {Α Α' : BC.LftSet} (h : AlphaRetargetHidden Γ S Α Α') (hS : S' ⊆ S) :
+    AlphaRetargetHidden Γ S' Α Α' := by
+  intro β hβ
+  rcases h β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
+  case inl => exact Or.inl hd
+  case inr.inl => exact Or.inr (Or.inl hm)
+  case inr.inr => exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has => hout a ha (hS has), hle⟩)
 
 /-- **N3, the global transport** (`ChainTransportW` for every value), by strong induction on the
     size of the value, mutual with `HasTypeY.forgetA` (the payloads stored with a typing). -/
@@ -518,7 +548,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
       exact .mutBorrow hD (ihs _ (by simp only [Value.mutBorrow.sizeOf_spec]; omega))
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
-      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hb hside hF hdist h
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
       exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       cases vis with
@@ -533,16 +563,43 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
       -- `∅` (`HasTypeY.forgetA`) and the `chain_forget` of `τ_c` given by the kill decomposition
       -- of the image's `chain_forget`; `own(CMB) = hidden(v_c)` is not funded by `F`, so the
       -- content needs `hidden(v_c) ≤ F ⊎ Z` (session 23), and the typing's chains bind lifetimes
-      -- of `hidden(v_c)`, for which `forgetA` needs `TransportSide Γ (hidden(v_c) ⊎ Z) v_c` and
+      -- of `hidden(v_c)`, for which `forgetA` needs `TransportSide Γ v_c` and
       -- `hidden(v_c) ⊆ Γ.hidden`, not recorded by `ChainTransportW`.
       sorry
     | virtualMutLoan α₀ α inner τ_f τs =>
-      -- TODO(exadt-w3): N3 at the VML content: `inner` from its stored forgettability
-      -- `Forgettable₀ (ext Γ) Αw true inner` (the `none → μ^?` change and the `inside = false`
-      -- loan conditions, as in `transportForgettableBackward_aux`) or from its stored typing
-      -- `has_type(inner, τ_f)` in `kill(Γ, α₀)` (`HasTypeY.forgetA`, with the side conditions of
-      -- the typing's budget `hidden(inner)`).
-      sorry
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hle : inner.hiddenOf ≤ (Value.virtualMutLoan α₀ α inner τ_f τs).hiddenOf := by
+        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+      have hiF : inner.hiddenOf ≤ F + Z := by
+        have hF' := hF
+        simp only [Value.own, Multiset.coe_nil, tsub_zero] at hF'
+        exact le_trans (le_trans hle hF') (Multiset.le_add_right F Z)
+      simp only [Value.toBC] at h
+      refine .virtualMutLoan rfl (h.mono_budget (Multiset.le_add_left Z F)) ?_
+      cases inside with
+      | true =>
+        -- the content from its stored forgettability `Forgettable₀ (ext Γ) Αw true inner`,
+        -- retargeted into `Α` and moved from `μ^? = ∅` to `μ^?` (`ForgettableU.mono_cone_mu`)
+        have hiS : ∀ a ∈ inner.hiddenOf, a ∈ S := fun a ha => hH a (Multiset.mem_of_le hle ha)
+        have hiH : ∀ a ∈ inner.hiddenOf, a ∈ Γ.hidden := fun a ha =>
+          hHH a (Multiset.mem_of_le hle ha)
+        have h₁ := hwf.2.2.2.2.1.change_alpha_core hret
+          (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hiS hiS
+        have h₂ : ForgettableU D Δ (.ext Γ) μ Α inner.hiddenOf inner.hiddenOf true inner :=
+          ForgettableU.mono_cone_mu hD (E := inner.hiddenOf.toFinset) h₁
+            ⟨rfl, rfl, rfl, BC.Ctx.Le.refl _, fun _ _ _ h => h⟩
+            (Or.inr ⟨.deadLe .empty, fun x hx =>
+              LftCtx.not_le_of_hidden (hiH x (Multiset.mem_toFinset.mp hx)) hb.2.2⟩)
+            (LftSet.Retarget.refl' _) le_rfl (fun x hx => Multiset.mem_toFinset.mpr hx)
+            (fun x hx => Multiset.mem_toFinset.mpr hx) ⟨_, _, _, hwf.1⟩
+        exact h₂.mono_budget hiF hiF
+      | false =>
+        -- TODO(exadt-w3): N3 at the VML content at `inside = false`: the stored
+        -- forgettability `Forgettable₀ (ext Γ) Αw true inner` is at `inside = true`; the
+        -- `inside = false` loan conditions of `inner` (from `h`: `α`, hence `α₀`, dead) or its
+        -- stored typing `has_type(inner, τ_f)` in `kill(Γ, α₀) = Γ` (`HasTypeY.forgetA`, with
+        -- a `chain_forget` of `τ_f` from the image's) are needed.
+        sorry
     | fakeMutLoan α inner =>
       exact .fakeMutLoan α (ihs _ (by simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
     | shrLoan vis ℓ α inner =>
@@ -557,13 +614,47 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       exact .of_chainTransport (.resBorrow res ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs)
     | activatedResBorrow α τ_p β τ_f v_b =>
-      -- TODO(exadt-w3): N3 at the ARB payload: `v_b` from its stored typing
-      -- `has_type(v_b, &β mut τ_f τ_p)` at `Αw` (`HasTypeY.forgetA`) and the `chain_forget` of
-      -- `&β mut τ_f τ_p` (the image's `chain_forget` prefixed by
-      -- ExtSubtype-ReservedBorrow-Right); `forgetA` needs `hidden(v_b) ⊆ Γ.hidden` and
-      -- `TransportSide Γ (hidden(v_b) ⊎ Z) v_b` (the typing's chains bind lifetimes of
-      -- `hidden(v_b)`), not recorded by `ChainTransportW`.
-      sorry
+      -- the payload from its stored typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw`
+      -- (`HasTypeY.forgetA`, with the hidden lifetimes of the payload as the cover) and the
+      -- `chain_forget` of `&β mut τ_f τ_p`: the image's, prefixed by
+      -- ExtSubtype-ReservedBorrow-Right
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hlt : sizeOf v_b < sizeOf (Value.activatedResBorrow α τ_p β τ_f v_b) := by
+        simp only [Value.activatedResBorrow.sizeOf_spec]
+        omega
+      have hle : v_b.hiddenOf ≤ (Value.activatedResBorrow α τ_p β τ_f v_b).hiddenOf := by
+        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+      have hbF : v_b.hiddenOf ≤ F := by
+        have hF' := hF
+        simp only [Value.own, Multiset.coe_nil, tsub_zero] at hF'
+        exact le_trans hle hF'
+      have hr : Read (.activatedResBorrow α τ_p β τ_f v_b) [.loan] v_b :=
+        .activatedResBorrow rfl rfl (.base rfl rfl)
+      simp only [Value.toBC] at h
+      have nf := BC.ExtLftCtx.notForbidden_ext (Γ : BC.LftCtx)
+      have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular
+          (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f) :=
+        Chain.of_ext (.resBorrowRight rfl rfl ⟨nf _, nf _⟩)
+      have hc := chainForget.prepend hpre h
+      rw [zero_add] at hc
+      let S' : Finset Lifetime := (v_b.hiddenOf + Z).toFinset
+      have hS'S : S' ⊆ S := by
+        intro a ha
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+        case inl => exact hH a (Multiset.mem_of_le hle ha)
+        case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
+      have hret' := hret.shrink hS'S
+      have hfb := HasTypeY.forgetA hD hwf.2.2 rfl rfl
+        (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.1
+        hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
+        (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
+        (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
+        (fun a ha => by
+          rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+          case inl => exact hHH a (Multiset.mem_of_le hle ha)
+          case inr => exact hb.1 a ha) hc
+      exact .activatedResBorrow rfl (h.mono_budget (Multiset.le_add_left Z F))
+        (hfb.mono_budget (add_le_add hbF le_rfl))
     | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       exact .of_chainTransport (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)
     | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
@@ -578,11 +669,54 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
         -- future part from the image's `chain_forget`; the content is funded by `F`.
         sorry
     | activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
-      -- TODO(exadt-w3): N3 at the ARL payload: `v_l` from its stored typing
-      -- `has_type(v_l, mutLoan β τ_f)` at `Αw` (`HasTypeY.forgetA`) and the `chain_forget` of
-      -- `mutLoan β τ_f` (from the image's); `forgetA` needs `hidden(v_l) ⊆ Γ.hidden` and
-      -- `TransportSide Γ (hidden(v_l) ⊎ Z) v_l`, not recorded by `ChainTransportW`.
-      sorry
+      -- the payload from its stored typing `has_type(v_l, mutLoan β τ_f)` at `Αw`
+      -- (`HasTypeY.forgetA`) and the `chain_forget` of `mutLoan β τ_f`: the image's, prefixed by
+      -- ExtSubtype-ReservedLoan-Dead-Right (`α` is dead)
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hlt : sizeOf v_l < sizeOf (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs) := by
+        simp only [Value.activatedResLoan.sizeOf_spec]
+        omega
+      have hle : v_l.hiddenOf ≤ (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).hiddenOf := by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
+        exact Multiset.le_add_right _ _
+      have hlF : v_l.hiddenOf ≤ F := by
+        have heq : (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).hiddenOf -
+            ((Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).own : Multiset Lifetime) =
+            v_l.hiddenOf := by
+          simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, ← add_assoc]
+          exact add_tsub_cancel_right _ _
+        rw [heq] at hF
+        exact hF
+      have hr : Read (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) [.loan] v_l :=
+        .activatedResLoan rfl rfl (.base rfl rfl)
+      simp only [Value.toBC] at h
+      obtain ⟨hcpc, hcpf, -, -, -, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hwf.2.1
+      have nf := BC.ExtLftCtx.notForbidden_ext (Γ : BC.LftCtx)
+      have nτ := BC.ExtLftCtx.noForbidden_ext (Γ : BC.LftCtx)
+      have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular
+          (.mutLoan β τ_f) (.resLoan α τ_p τ_c β τ_f) :=
+        Chain.of_ext (.resLoanDeadRight rfl rfl (by simp) hwf.1 (nf _) (nτ _) (nτ _) hcpc
+          (hcpc.symm.trans hcpf))
+      have hc := chainForget.prepend hpre h
+      rw [zero_add] at hc
+      let S' : Finset Lifetime := (v_l.hiddenOf + Z).toFinset
+      have hS'S : S' ⊆ S := by
+        intro a ha
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+        case inl => exact hH a (Multiset.mem_of_le hle ha)
+        case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
+      have hret' := hret.shrink hS'S
+      have hfl := HasTypeY.forgetA hD hwf.2.2.2 rfl rfl
+        (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.2.1
+        hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
+        (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
+        (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
+        (fun a ha => by
+          rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+          case inl => exact hHH a (Multiset.mem_of_le hle ha)
+          case inr => exact hb.1 a ha) hc
+      exact .activatedResLoan rfl (nf _) (hc.mono_budget (Multiset.le_add_left Z F))
+        (hfl.mono_budget (add_le_add hlF le_rfl))
     | ghost v₀ ηs =>
       exact .ghost ηs (ihs _ (by simp only [Value.ghost.sizeOf_spec]; omega))
     | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
