@@ -194,17 +194,26 @@ private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Opti
     | true =>
       -- TODO(exadt-w3): `α_b` and `β_b` not forbidden in `Γ`, for the ExtSubtype-ReservedBorrow-
       -- Right prefix of `chainForget.mutBorrow_of_resBorrow` (`Γ` is the context of an arbitrary
-      -- position under `ForgettableU.write_congr` / `HasType.write_congr`, whose consumed sets
-      -- hold sibling budgets). `β_b` can be read off the chain (every first step from a reserved
-      -- borrow, and its forgettability, checks it); `α_b` does not. Hypothesis-free route: replay
+      -- position under `ForgettableU.write_congr` / `HasType.write_congr`: Forgettable keeps the
+      -- consumed set of its context (empty at folded fields), HasType-Tuple / -Cons consume the
+      -- siblings' binding budgets, all hidden lifetimes of the root). `β_b` can be read off the
+      -- chain (every first step from a reserved borrow, and its forgettability, checks it);
+      -- `α_b` does not. It would follow from "reservation lifetimes are never hidden"
+      -- (`α_b ∉ hidden(Γ)` for every reserved borrow / loan in `Ω`), which is NOT an invariant
+      -- (owner decision): true at visible named positions by `hidden_wf`, undecided at invisible
+      -- ones (anonymous borrow, loan inside a cyclic / virtual content or an activated payload,
+      -- `α_b = α₀ = β₀`), and preserved only with new side conditions (Reorg-Subtype-Exists:
+      -- the hidden set avoids reservation lifetimes; Rv-ReservedBorrow: `α ∉ hidden(Γ)`;
+      -- Subtype-ReservedBorrow moving `α` up). Hypothesis-free route: replay
       -- the chain on the mutable-borrow view (`ExtSubtype.of_seal` turns the sealed content
       -- step of ExtSubtype-ReservedBorrow into the content step of -MutableBorrow); it fails
       -- where -ReservedBorrow-Activate is nested under a wrapper the same step introduces
       -- (-MutableLoan-Right at a live lifetime, -SharedLoan-Right): the view must take a
       -- reflexive step `&β mut τ_f latest ≤ itself` there, i.e. `no_forbidden(Γ, τ_f)` and
       -- `no_forbidden(Γ, latest(τ_p, τ⃗))`, not available here.
+      have hnf : Γ.NotForbidden (some α_b) ∧ Γ.NotForbidden β_b := sorry
       exact .activatedResBorrow rfl (hbcT rfl)
-        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) sorry))
+        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) hnf))
   | _ => simp only [reduceCtorEq] at *
 
 /-- Every positional typing of the reserved borrow is one of the activated borrow replacing

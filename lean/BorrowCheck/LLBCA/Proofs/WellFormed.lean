@@ -1503,14 +1503,14 @@ theorem _root_.BorrowCheck.BC.ExtLftCtx.Equiv.withConsumed_union {Γ Γ' : BC.Ex
     (Γ.withConsumed (Γ.consumed ∪ S)).Equiv (Γ'.withConsumed (Γ'.consumed ∪ S)) :=
   ⟨h.1, h.2.1, h.2.2.1, Finset.union_subset_union h.2.2.2 subset_rfl⟩
 
-/-- The field contexts of Forgettable-Adt (consumed set `cs(Γ) ∪ S` for a constructor
+/-- The field contexts of Forgettable-Adt (consumed set `cs(Γ)` for a constructor
     application, `∅` for a folded value) of equivalent contexts are equivalent. -/
-theorem _root_.BorrowCheck.BC.ExtLftCtx.Equiv.withConsumed_adt {Γ Γ' : BC.ExtLftCtx}
-    (h : Γ.Equiv Γ') (cons : Bool) (S : Finset Lifetime) :
-    (Γ.withConsumed (if cons then Γ.consumed ∪ S else ∅)).Equiv
-      (Γ'.withConsumed (if cons then Γ'.consumed ∪ S else ∅)) := by
+theorem _root_.BorrowCheck.BC.ExtLftCtx.Equiv.withConsumed_cond {Γ Γ' : BC.ExtLftCtx}
+    (h : Γ.Equiv Γ') (cons : Bool) :
+    (Γ.withConsumed (if cons then Γ.consumed else ∅)).Equiv
+      (Γ'.withConsumed (if cons then Γ'.consumed else ∅)) := by
   cases cons with
-  | true => exact h.withConsumed_union S
+  | true => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩
   | false => exact ⟨h.1, h.2.1, h.2.2.1, subset_rfl⟩
 
 /-- `chain_forget(𝒟, Δ, Γ, μ^?, Α, Y, inside, τ)` with the end `τ'` of its chain exposed
@@ -1656,7 +1656,7 @@ theorem ForgettableU.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option 
   | fnPtr hv => exact .fnPtr hv
   | tuple hv hlenY hsum hfund hlenU hsumU hUY _ ih =>
     exact .tuple hv hlenY hsum hfund hlenU hsumU hUY (fun i hi hi' hi'' =>
-      ih i hi hi' hi'' (BC.ExtLftCtx.Equiv.withConsumed_union hE _))
+      ih i hi hi' hi'' hE)
   | mutBorrow hv hY hcs hch hnf _ ih =>
     refine .mutBorrow hv hY (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2)
       (hch.equiv (hE.kill _)) ((hE.kill _).noForbidden hnf) ?_
@@ -1669,7 +1669,7 @@ theorem ForgettableU.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option 
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
         exact ⟨αs, hsome, hlenα, hforget.equiv hE⟩) rfl hlenY hlenU hconsY
       hnconsY hUY (fun k hk hk' hk'' =>
-        ih k hk hk' hk'' (BC.ExtLftCtx.Equiv.withConsumed_adt (hE.extendC _) _ _))
+        ih k hk hk' hk'' (BC.ExtLftCtx.Equiv.withConsumed_cond (hE.extendC _) _))
   | ifThenElse hv _ hbc ih =>
     exact .ifThenElse hv (ih hE) (hbc.equiv hE)
 
@@ -2065,13 +2065,7 @@ theorem ForgettableU.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       (mem_of_le_cover (lftBudgetSum_ge hi') hsumS)
       (mem_of_le_cover (lftBudgetSum_ge hi'') hsumUS)
       (mem_of_le_cover (hfund i hi hi') (mem_of_le_cover (lftBudgetSum_ge hi') hsumS)))
-    intro a ha
-    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, Finset.mem_union] at ha
-    rcases ha with ha | ha | ha
-    · exact hS (Finset.mem_union_left _ ha)
-    · exact hS (Finset.mem_union_right _ ha)
-    · exact hsumUS a (Multiset.mem_of_le (lftBudgetSumExcept_le_sum _ i)
-        (Multiset.mem_toFinset.mp ha))
+    exact hS
   | mutBorrow he hY₁ hcs hch hnf _ ih =>
     intro _ hΑ hS hY hU hv
     exact .mutBorrow he hY₁ hcs hch hnf (ih _ (hΑ.filterLe _) hS hY hU (mem_of_le_cover
@@ -2126,13 +2120,9 @@ theorem ForgettableU.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       · cases cons with
         | false => simp only [Bool.false_eq_true, ↓reduceIte, Finset.notMem_empty] at ha
         | true =>
-          simp only [↓reduceIte, Finset.mem_union] at ha
-          rcases ha with ha | ha
-          · rw [hcons] at ha
-            exact hS (Finset.mem_union_right _ ha)
-          · obtain ⟨j, hj, hj'⟩ := exists_mem_of_mem_lftBudgetSum (Multiset.mem_of_le
-              (lftBudgetSumExcept_le_sum Us k) (Multiset.mem_toFinset.mp ha))
-            exact hUk j hj a hj'
+          simp only [↓reduceIte] at ha
+          rw [hcons] at ha
+          exact hS (Finset.mem_union_right _ ha)
   | ifThenElse he _ hbc ih =>
     intro _ hΑ hS hY hU hv
     subst he

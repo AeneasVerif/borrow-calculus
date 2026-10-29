@@ -778,18 +778,19 @@ def chainForget (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Optio
     BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) μ Α inside τ'
 
 /-- Forgettability of an LLBC^α value, `𝒟, Δ, Γ, μ^?, Α, Y, U ⊢_inside v ≤ ⊥`, where `Γ` is
-    an extended lifetime context. The structural judgement mirrors BC extended
-    forgettability: `inside` records whether the current position is inside a mutable
+    an extended lifetime context. The structural judgement is implied by BC extended
+    forgettability of a chain from the image (the converse does not hold): `inside` records whether the current position is inside a mutable
     borrow, `μ^?` is the lifetime of the innermost mutable borrow being forgotten
     (forgetting an ADT value, its hidden lifetimes may be assumed to outlive `μ^?`,
     Forgettable-Adt), and `Α` is the same set of enclosing target-side shared-loan
     lifetimes that subtyping carries. As in the positional typing `HasTypeY`, the multiset
     `Y` is the budget funding the hidden lifetimes of `v` and `U ⊆ Y` the binding budget its
     chains (and the chains of `chainForget` at the leaves) may bind, both split between the
-    parts of a value as BC splits `exists` (Forgettable-Tuple, Forgettable-Adt), each part
-    seeing the binding budgets allotted to its siblings as consumed; the fields of folded ADT
-    values are funded as roots (budget `hidden(·)`) and checked with nothing consumed. The budgets are finite multisets
-    (`Multiset Lifetime`), so that these consumed sets are finite sets. It has no environment
+    parts of a value (Forgettable-Tuple, Forgettable-Adt); unlike `HasTypeY`, a part does not
+    see its siblings' binding budgets as consumed (consumed lifetimes come only from the
+    context, e.g. HasType-Bot). The fields of folded ADT values are funded as roots (budget
+    `hidden(·)`) and checked with nothing consumed. The budgets are finite multisets
+    (`Multiset Lifetime`), so that the support of a budget is a finite set. It has no environment
     parameter and performs no loan lookup. `Forgettable` abbreviates the judgement at `U = Y`.
 
     Unlike BC forgettability, the index is not inert at `inside = true`: although the first
@@ -971,8 +972,7 @@ inductive ForgettableU :
       lftBudgetSum Us ≤ U →
       (∀ i (hi : i < Us.length) (hi' : i < Ys.length), Us[i] ≤ Ys[i]) →
       (∀ i (hi : i < vs.length) (hi' : i < Ys.length) (hi'' : i < Us.length),
-        ForgettableU D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)) μ Α
-          Ys[i] Us[i] inside vs[i]) →
+        ForgettableU D Δ Γ μ Α Ys[i] Us[i] inside vs[i]) →
       ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
@@ -1020,8 +1020,7 @@ inductive ForgettableU :
         Ys[k] = vs[k].hiddenOf) →
       (∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k]) →
       (∀ k (hk : k < vs.length) (hk' : k < Ys.length) (hk'' : k < Us.length),
-        ForgettableU D Δ (Γ'.withConsumed
-          (if cons then Γ'.consumed ∪ (lftBudgetSumExcept Us k).toFinset else ∅)) μ Α
+        ForgettableU D Δ (Γ'.withConsumed (if cons then Γ'.consumed else ∅)) μ Α
           Ys[k] Us[k] inside vs[k]) →
       ForgettableU D Δ Γ μ Α Y U inside v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
@@ -1045,7 +1044,8 @@ abbrev Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Op
     hidden in its own subtree or left unused by its ancestors, never those of a sibling:
     HasType-Tail binds lifetimes of the binding budget by a chain, HasType-Bot by a chain
     followed by forgettability, and tuples and constructor applications split and fund the
-    budgets, each component seeing the binding budgets allotted to its siblings as consumed (a
+    budgets as in Forgettable-Tuple and Forgettable-Adt, and, unlike them, each component
+    sees the binding budgets allotted to its siblings as consumed (a
     multiset used as a set stands for its support, `Multiset.toFinset`). The Lean budgets are
     finite multisets (`Multiset Lifetime`) so that this consumed set is a finite set; the root
     budgets `hidden(v)` of `HasType` are finite. -/

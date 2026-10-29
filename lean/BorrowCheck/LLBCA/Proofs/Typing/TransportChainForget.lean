@@ -19,11 +19,16 @@ and `μ^?` are not: the side conditions of all head decompositions then hold,
 `budget_hidden_side`). The core is proved by induction on `v`, one lemma per value form below,
 each taking `ChainTransport` of the sub-values as hypothesis.
 
-Modularity in the consumed set: everything here is in `ext(Γ)` (nothing consumed). The tuple and
-constructor forms check their components in contexts consuming the siblings' budgets (P3: the
-siblings' *used* budgets); their case lemmas are to be written against the P3 definitions, from
-`chainForget.tuple_inv` (which yields exactly each component's used budget, in `ext(Γ)`) and a
-lemma adding the siblings' used lifetimes as consumed.
+Modularity in the consumed set: everything here is in `ext(Γ)` (nothing consumed), and so are
+the components of Forgettable-Tuple / -Adt (constructor applications), which do not consume their
+siblings' budgets. Their case lemmas are to come from `chainForget.tuple_inv` (each component's
+chain in `ext(Γ)`, the components' binders summing to at most the budget) and the induction; the
+obstacle is the funding: Forgettable-Tuple funds `hidden(vs[i])` and the binders `U_i` of the
+component from one budget `Y_i ⊇ hidden(vs[i]) ∪ U_i`, `⊎ Y_i ⊆ Y`, while a component's chain may
+bind a lifetime hidden in a sibling (e.g. `(S{&a}, S{&c} hiding [c])`, `a ≤ c`, `Y = [c]`: the
+first component's chain may weaken `&a` to `&c` and fold `S`, binding `c`), so the binders
+returned by `chainForget.tuple_inv` need not fit. Needed: a normal form for the components'
+chains binding only lifetimes the component's own forgettability needs.
 
 Forms covered here (sorry-free): literal, type variable, shared borrows, bottom, function pointer,
 dead mutable borrow, the leaf loans / borrows (visible and hidden mutable loans, cyclic mutable
@@ -32,7 +37,7 @@ and visible), fake mutable loan, box, if-then-else, mutable borrow and reserved 
 (`res = true`). The last two state, at `inside = true`, the accepted hypothesis that every budget
 lifetime is above the borrow lifetime (not a consequence of `hidden_wf` /
 `hidden_constraints_valid`); they are stated for one budget rather than as `ChainTransport`.
-Not covered yet: tuple / constructor (P3), the payloads stored with a typing (cyclic mutable
+Not covered yet: tuple / constructor (funding, above), the payloads stored with a typing (cyclic mutable
 borrow, activated reserved borrow / loan, `res = false` reserved loan, virtual mutable loan: N3
 itself on the stored typing, with its budget split), folded ADT.
 

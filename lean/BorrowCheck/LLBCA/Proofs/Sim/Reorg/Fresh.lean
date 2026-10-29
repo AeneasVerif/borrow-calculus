@@ -1391,12 +1391,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
-    have hexcept : ∀ i, α ∉ (lftBudgetSumExcept Us i).toFinset := fun i hm =>
-      (Multiset.count_pos.mpr (Multiset.mem_toFinset.mp hm)).ne' (Nat.eq_zero_of_le_zero
-        (((Multiset.count_le_of_le α (lftBudgetSumExcept_le_sum Us i)).trans
-          (Multiset.count_le_of_le α hsumU)).trans_eq hYα))
     exact .tuple rfl hlenY hsumY hfund hlenU hsumU hUs (fun i hi hi' hi'' =>
-      ih i hi hi' hi'' _ rfl (fun hm => (Finset.mem_union.mp hm).elim hC (hexcept i)) hμ hΑ
+      ih i hi hi' hi'' _ rfl hC hμ hΑ
         (Values.AllValidLifetimes.get hal i hi)
         ⟨Α_w, Values.WellFormed.get hwf i hi⟩
         (not_mem_retained_get hi (by simpa only [Value.retained] using hret))

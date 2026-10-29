@@ -435,11 +435,10 @@ theorem Write.rebase_cyclicBase_forgettable
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
-            -- TODO(exadt-w3): Forgettable-Tuple checks the component in
-            -- `Γ.withConsumed (Γ.consumed ∪ ⊎_(j≠i) U_j)`, whose consumed set is not empty, while
-            -- this transport (the rebasing step prepended to the chains, through
-            -- `subtype_toExt_of_extLike`) requires `Γ.consumed = ∅`.
-            sorry
+            have hfi := hf i hi hjY hjU
+            rw [he] at hfi
+            simp only [List.getElem_set_self]
+            exact ih hr hs hfi (Values.WeakWellFormed.get hsw hget) hΓ rfl
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY hjU
       | ifThenElse hv | lit hv | var hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
@@ -482,10 +481,16 @@ theorem Write.rebase_cyclicBase_forgettable
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
-            -- TODO(exadt-w3): as for tuples: Forgettable-Adt checks the field in a context
-            -- consuming the siblings' binding budgets, while this transport requires
-            -- `Γ.consumed = ∅`.
-            sorry
+            have hfi := hf i hi hjY hjU
+            rw [he] at hfi
+            simp only [List.getElem_set_self]
+            refine ih hr (hs.mono (Γ.ctxLe_extendC _)) hfi (Values.WeakWellFormed.get hsw.2.1 hget)
+              ⟨?_, ?_⟩ rfl
+            · simp [BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hΓ.1]
+            · cases cons with
+              | true =>
+                  simp [BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hΓ.2]
+              | false => simp [BC.ExtLftCtx.withConsumed]
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY hjU
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv

@@ -91,13 +91,13 @@ theorem withConsumed (h : ExtConeLe E Γ Γ') (s : Finset Lifetime) :
   show Γ'.consumed ∪ s = Γ.consumed ∪ s
   rw [h.2.2.1]
 
-/-- The field contexts of Forgettable-Adt (consumed `cs(Γ) ∪ s` for a constructor application,
+/-- The field contexts of Forgettable-Adt (consumed `cs(Γ)` for a constructor application,
     `∅` for a folded value). -/
-theorem withConsumedAdt (h : ExtConeLe E Γ Γ') (cons : Bool) (s : Finset Lifetime) :
-    ExtConeLe E (Γ.withConsumed (if cons then Γ.consumed ∪ s else ∅))
-      (Γ'.withConsumed (if cons then Γ'.consumed ∪ s else ∅)) := by
+theorem withConsumedAdt (h : ExtConeLe E Γ Γ') (cons : Bool) :
+    ExtConeLe E (Γ.withConsumed (if cons then Γ.consumed else ∅))
+      (Γ'.withConsumed (if cons then Γ'.consumed else ∅)) := by
   cases cons with
-  | true => exact h.withConsumed s
+  | true => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2⟩
   | false => exact ⟨h.1, h.2.1, rfl, h.2.2.2.1, h.2.2.2.2⟩
 
 theorem kill (h : ExtConeLe E Γ Γ') (α : Option Lifetime) :
@@ -422,7 +422,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       refine .tuple rfl hlenY hsum hfund hlenU hsumU hUs (fun i hi hi' hi'' => ?_)
       have hYi : ∀ x ∈ _, x ∈ E := fun x hx =>
         hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hi') hsum) hx)
-      refine ih i hi hi' hi'' (hR.withConsumed _) hA (hUs i hi'' hi') hYi
+      refine ih i hi hi' hi'' hR hA (hUs i hi'' hi') hYi
         (Value.hiddenOf_child_sub (u := .tuple _) (e := .field i)
           (List.getElem?_eq_getElem hi) hvE)
         ⟨_, _, _, Values.WellFormed.get hw i hi⟩
@@ -467,7 +467,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
           case true =>
             exact fun x hx =>
               hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hk') (hconsY hcons).1) hx)
-        exact ih k hk hk' hk'' ((hR.extendC hηs).withConsumedAdt cons _)
+        exact ih k hk hk' hk'' ((hR.extendC hηs).withConsumedAdt cons)
           (LftSet.Retarget.mono' (BC.ExtLftCtx.ctxLe_extendC Γ' _) hA) (hUs k hk'' hk') hYk hvk
           ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
   | ifThenElse hv _ hbc ih =>
