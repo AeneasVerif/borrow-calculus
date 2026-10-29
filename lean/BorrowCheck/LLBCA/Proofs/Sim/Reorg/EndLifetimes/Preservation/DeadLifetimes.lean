@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.BC.Proofs.ExtSubtyping
 public import BorrowCheck.BC.Proofs.ExtModeChange
+public import BorrowCheck.BC.Proofs.ExtForgetBackward
 
 @[expose] public section
 
@@ -204,9 +205,10 @@ theorem ExtForgettable.of_extSubtype_mu {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : LftSet} {inside : Bool} {a b : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (h : ExtSubtype D Δ (.ext Γ) Α' .regular a b)
+    (hΑ : ∀ β ∈ Α', inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ)
     (hb : ExtForgettable D Δ (.ext Γ) μ Α inside b) :
     ExtForgettable D Δ (.ext Γ) μ Α inside a :=
-  (ExtForgettable.of_extSubtype hD hwa h (hb.mu_plain ⟨rfl, rfl⟩ none)).mu_plain ⟨rfl, rfl⟩ μ
+  (ExtForgettable.of_extSubtype hD hwa h hΑ (hb.mu_plain ⟨rfl, rfl⟩ none)).mu_plain ⟨rfl, rfl⟩ μ
 
 /-- Extended forgettability at `μ^?` is extended forgettability at `endLft(Γ, μ^?)`. -/
 theorem ExtForgettable.mu_endLft {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}

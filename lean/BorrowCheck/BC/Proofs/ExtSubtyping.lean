@@ -3079,21 +3079,6 @@ theorem ExtSubtype.wf_bwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : L
     (hw : τ'.WellFormed D Δ) : τ.WellFormed D Δ :=
   ((h.toCompatRec_target hD hw.toL).wfLayout_bwd hD hw.toLayout).toWF
 
-/-- **Extended forgettability is closed under extended subtyping on the left**: the
-    counterpart of `Forgettable.of_subtype`. -/
-theorem ExtForgettable.of_extSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : LftSet} {inside : Bool} {a b : Value}
-    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : ExtSubtype D Δ (.ext Γ) Α' .regular a b)
-    (hb : ExtForgettable D Δ (.ext Γ) none Α inside b) :
-    ExtForgettable D Δ (.ext Γ) none Α inside a := by
-  -- TODO(exadt-w3): induction on extended subtyping in `ext(Γ)`, as for
-  -- `Forgettable.of_subtypeRecCS` (`forgettable_backward_closedRec`). The former generalization
-  -- `of_extSubtype_exists` to a derivation binding lifetimes `X` was FALSE for `X ≠ ∅` and is
-  -- deleted (`T` with one constructor, one existential lifetime and a field `int`, `X = {γ}`,
-  -- `a = &β mut T (T::0 int)`, `b = ⊥`).
-  sorry
-
 /-! ### Relaxing a mode at equivalent lifetimes -/
 
 /-- `m'` relaxes `m` in `Γ`: the same mode, a shared mode in place of `shared-strict`, or

@@ -21,6 +21,7 @@ module
 
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.ExtFieldTypes
+public import BorrowCheck.BC.Proofs.ExtForgetBackward
 
 @[expose] public section
 

@@ -1832,7 +1832,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have he₀p : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular e₀ p :=
                     BC.ExtSubtype.trans_ext he₀e hcurrent.1
                   have hfe₀ : BC.ExtForgettable D Δ.toBC (.ext Γ) none ∅ true e₀ :=
-                    BC.ExtForgettable.of_extSubtype hD hwe₀ he₀e hcurrent.2
+                    BC.ExtForgettable.of_extSubtype hD hwe₀ he₀e (fun _ _ => Or.inl rfl) hcurrent.2
                   have hΛc : current.loanSet ⊆ insert ℓ Λ := by
                     intro l hl
                     exact Finset.mem_insert_of_mem (hΛ (by
@@ -1965,7 +1965,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         exact BC.ExtSubtype.trans_ext hce₀ hcurrent.1)
                       ((BC.ExtForgettable.of_extSubtype hD
                         (BC.Value.WellFormed.resLoan_iff.mp hwfτC).2.2.2.1
-                        hce₀ hcurrent.2).change_alpha_inside.mu_plain ⟨rfl, rfl⟩ _)
+                        hce₀ (fun _ h => absurd h (Finset.notMem_empty _))
+                        hcurrent.2).change_alpha_inside.mu_plain ⟨rfl, rfl⟩ _)
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
                       (.activatedResLoan a p c b f inner ηs) (.ghost middle ηs) :=
                     .activatedResLoanLeft (X := ∅) rfl rfl (Multiset.zero_subset _)
