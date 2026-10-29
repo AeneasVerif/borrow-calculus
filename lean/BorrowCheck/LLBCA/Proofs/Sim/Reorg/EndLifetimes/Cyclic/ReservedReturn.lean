@@ -571,7 +571,10 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     have _hcf := hf.cyclicResLoan_future
     /- TODO(exadt-w3): invert `chain_forget` of `mutLoan β_l latest(f_l, τ⃗)` (`_hcf`) at a
        mutable-loan head: the BC forgettability of the future type `latest(f_l, τ⃗)` itself (not of
-       the chain's target) and the guard of ExtForgettable-MutableLoan. -/
+       the chain's target) and the guard of ExtForgettable-MutableLoan.
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete: the restored value's forgettability is to come from a `chain_forget` of its image
+       through them. -/
     obtain ⟨hinner, hallow⟩ :
         BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)) μ Α' inside
             (latestFuture f_l ts_l) ∧
@@ -673,7 +676,10 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
        owning `hidden(v)`, -Tail, -Bot) gives one of the returned value (`FML(β'_l, v_f)` if
        visible, `v_f` otherwise; `v_f` has the hidden lists of `v`) at the funding raised by the
        growth, along the BC-origin step `horigin`; and Forgettable-CyclicReservedLoan gives the
-       returned value's forgettability (as `hforget` does in `ext(kill(Γ, Α))`). -/
+       returned value's forgettability (as `hforget` does in `ext(kill(Γ, Α))`).
+       Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
+       complete: the restored value's forgettability is to come from a `chain_forget` of its image
+       through them. -/
     sorry
   have hlocal := hwrite.endWrite_preserves_transport_side hD
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan

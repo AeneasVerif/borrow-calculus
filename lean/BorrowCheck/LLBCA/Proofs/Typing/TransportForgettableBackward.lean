@@ -455,7 +455,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           -- typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw` (`hwf.2.2`, retargeted into `Α` by
           -- `hret`, witnesses outside `S ⊇ Y`) prefixed to a `chain_forget` of `&β mut τ_f τ_p`
           -- obtained from the BC forgettability `hf` of the image `resBorrow α τ_p β τ_f`
-          -- (`chainForget.mutBorrow_of_resBorrow` needs `α` dead, which the ARB clause of
+          -- (`chainForget.mutBorrow_of_resBorrow_deadNorm` needs `α` dead, which the ARB clause of
           -- `Value.WellFormed` does not record; otherwise the chain keeps the reserved borrow
           -- and the mutable-borrow head decomposition must handle ExtSubtype-ReservedBorrow).
           -- Needs the backward transport of `chain_forget` and its mutable-borrow / tuple /

@@ -72,6 +72,37 @@ theorem chainForget.deadNorm (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {Γ : BC.Ex
   obtain ⟨τ₀', hn', hch'⟩ := hch.deadNorm hD hle hw hn
   exact ⟨Y₁, X, τ₀', hY, hc, hch', hf.deadNorm hD hle hn' hμ⟩
 
+open Classical in
+/-- **`chain_forget` of a reserved borrow gives that of the mutable borrow it activates into**,
+    when its reservation lifetime is not forbidden or dead and its borrow lifetime is not
+    forbidden: a dead forbidden reservation lifetime is first replaced by `∅`
+    (`chainForget.deadNorm`), then ExtSubtype-ReservedBorrow-Right
+    (`mut_borrow β^? τ_f τ_p ≤ res_borrow α^? τ_p β^? τ_f`, binding nothing) is prepended. -/
+theorem chainForget.mutBorrow_of_resBorrow_deadNorm (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
+    {Γ : BC.ExtLftCtx} (hle : BC.Ctx.Le Γ₀ Γ.ctx) {μ : Option Lifetime} {Α : BC.LftSet}
+    {U : Multiset Lifetime} {inside : Bool} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    (hw : (BC.Value.resBorrow α τ_p β τ_f).WellFormed D Δ.toBC)
+    (hα : Γ.NotForbidden α ∨ BC.LftDead Γ₀ α) (hβ : Γ.NotForbidden β)
+    (h : chainForget D Δ Γ μ Α U inside (.resBorrow α τ_p β τ_f)) :
+    chainForget D Δ Γ μ Α U inside (.mutBorrow β τ_f τ_p) := by
+  let α₀ : Option Lifetime := if Γ.NotForbidden α then α else none
+  have hα₀ : BC.LftDeadNorm Γ₀ α₀ α := by
+    by_cases hnf : Γ.NotForbidden α
+    case pos => exact Or.inl (if_pos hnf)
+    case neg => exact Or.inr ⟨if_neg hnf, hα.resolve_left hnf⟩
+  have hnf₀ : Γ.NotForbidden α₀ := by
+    by_cases hnf : Γ.NotForbidden α
+    case pos =>
+      simp only [α₀, if_pos hnf]
+      exact hnf
+    case neg =>
+      simp only [α₀, if_neg hnf]
+      intro a ha
+      cases ha
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h.deadNorm hD hle hw
+    (.resBorrow rfl rfl hα₀ (.rfl' β)) (.rfl' μ)
+  exact ⟨Y₁, X, τ', hY, hc, Chain.cons (.resBorrowRight rfl rfl ⟨hnf₀, hβ⟩) hch, hf⟩
+
 end BorrowCheck.LLBCA
 
 end
