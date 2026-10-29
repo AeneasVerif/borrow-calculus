@@ -3124,11 +3124,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                           exact Value.HiddenRBs.activatedResLoan
                             (Value.HiddenRBs.activationCyclicResLoan hcutRB)
                     exact hinv.hiddenInv.hiddenRBs.write hloanNew houterWrite)⟩) }
-        have hrb : HiddenRBOk (Γ.killSet Alpha) α₀ α_b β_b := by
-          /- TODO(exadt-w3): the reserved-borrow conjunct for the borrow `hborrow` in
-             `kill(Γ, Α)`: read it from `hinv.hiddenInv.hiddenRBs` (only its hidden-implication
-             parts are used: `α_b` / `β_b` hidden only when equal to the dead `α₀`). -/
-          sorry
+        have hrb : HiddenRBOk (Γ.killSet Alpha) α₀ α_b β_b :=
+          hinv.hiddenInv.hiddenRBs _ _ _ _ _ _ _ _ _ _ _ hborrow
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hrb
           (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
