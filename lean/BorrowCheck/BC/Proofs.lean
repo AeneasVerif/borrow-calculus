@@ -76,6 +76,7 @@ public import BorrowCheck.BC.Proofs.ExtUnseal
 public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import BorrowCheck.BC.Proofs.ExtEndLifetimes
 public import BorrowCheck.BC.Proofs.ExtFnPtrShared
+public import BorrowCheck.BC.Proofs.ExtShrSpine
 public import BorrowCheck.BC.Proofs.ExtExpand
 public import BorrowCheck.BC.Proofs.ExtExpandRel
 public import BorrowCheck.BC.Proofs.ExtLayout
