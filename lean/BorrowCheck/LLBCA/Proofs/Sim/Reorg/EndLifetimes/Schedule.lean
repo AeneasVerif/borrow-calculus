@@ -2948,6 +2948,19 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           hforgetCut hlCut hadtCut houterWrite
           (hwrite.hiddenGrows hinner
             (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])))
+          (by
+            have hadd := hwrite.hiddenAdtM_add hinner
+            refine Multiset.le_iff_count.mpr fun x => ?_
+            have h1 := congrArg (Multiset.count x) hadd
+            cases res_b with
+            | false =>
+                simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM, Multiset.count_add,
+                  Multiset.count_zero] at h1
+                omega
+            | true =>
+                simp only [↓reduceIte, Value.hiddenAdtM, Multiset.count_add,
+                  Multiset.count_zero] at h1
+                omega)
           (fun hf => Forgettable.resLoan_cyclicActivation
             (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.1 hf)
         refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
