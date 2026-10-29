@@ -695,8 +695,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i old new
       have hi := BC.SubtypeM.transRule himage
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl))
-      have hv' := SharedSubtypeVT.trans hm.1 hD hw (Γs := bases.ctx)
-          hprov.shc
+      have hv' := SharedSubtypeVT.trans hm.1 hD hw
+          hprov.satBelowMode
           hs (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
       have hr := Value.cyclicSnapshot_constructor_reflection hD hm hprov hw hv hl.unfoldStep.2 hlc.2 hb hi hv' hcf
@@ -708,8 +708,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       obtain ⟨a₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
       have hi := BC.SubtypeM.transRule himage
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
-      have hv' := SharedSubtypeVT.trans hm.1 hD hw (Γs := bases.ctx)
-          hprov.shc
+      have hv' := SharedSubtypeVT.trans hm.1 hD hw
+          hprov.satBelowMode
           hs (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
       have hr := Value.cyclicSnapshot_constructor_reflection hD hm hprov hw hv hl.unfoldStep.2 hlc.2 hb hi hv' hcf
@@ -841,8 +841,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (BC.InitialLoanPath.resLoan (Γ := bases.ctx) (β := none) rfl .empty
           (.refl rfl)).toShared hηF
       have hi := BC.SubtypeM.transRule himage hOldDrop
-      have hv' := SharedSubtypeVT.trans hm.1 hD hw (Γs := bases.ctx)
-          hprov.shc
+      have hv' := SharedSubtypeVT.trans hm.1 hD hw
+          hprov.satBelowMode
           hs (BC.SharedSubtype.toExt hm.1 hNewDrop)
       have hnew := Value.cyclicSnapshot_constructor_reflection hD hm hprov hw hv hl.unfoldStep.2.2.2.2 hlc.2.2.2.2
         hb hi hv' hcf
@@ -871,15 +871,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
         | none => simp [BC.LftVar.ofOpt]
         | some a => simp only [BC.LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       by_cases hmutable : BC.SharedSubtype D Δ.toBC bases.ctx v.toBC (.mutBorrow (some β) f old)
-      · have hshc : ∀ c ∈ Value.sharedHiddenConstraints bases.ctx m v,
-            BC.LftLe bases.ctx (some c.shorter) (some c.longer) := by
-          /- TODO(exadt-w3): S-ADT. The reserved borrow is seen in the live shared mode `m`;
-             `shared_toBC` and `SharedSubtypeVT.trans` need the recorded constraints
-             `∀ c ∈ shared_hidden_constraints(Γ, m, v), Γ ⊢ c.shorter ≤ c.longer` (`ρ ≤ η` for
-             the hidden lifetimes `η` of the folded ADT values of `v` seen in
-             `shared-exists(ρ)`), which this reflection lemma does not carry. -/
-          sorry
-        have hold := SharedSubtypeVT.trans hm.1 hD hw hshc (hw.shared_toBC _ hm.1 hD hshc)
+      · have hshc : Value.SatBelowMode bases.ctx ∅ m v := hprov.satBelowMode
+        have hold := SharedSubtypeVT.trans hm.1 hD hw hshc (hw.shared_toBC hm.1 hD hshc)
           (BC.SharedSubtype.toExt hm.1 hmutable)
         have hlold : (BC.Value.mutBorrow (some β) f old).AllValidLifetimes bases.ctx :=
           (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)

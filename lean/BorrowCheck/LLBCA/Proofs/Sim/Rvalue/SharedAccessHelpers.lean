@@ -471,10 +471,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   exact hb.not_live hβlive
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ρ : Path} {v : Value} {τ : BC.Value} {m : BC.ExtSubtypeMode} (Γ₀ : LftCtx)
+    {ρ : Path} {v : Value} {τ : BC.Value} {m : BC.ExtSubtypeMode}
     (hm : m.IsShared)
-    (hshc : ∀ c ∈ Value.sharedHiddenConstraints Γ₀ m v,
-      BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hshc : Value.SatBelowMode Γ ∅ m v)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
     SharedSubtypeVT D Δ Γ m v τ := by
@@ -484,7 +483,7 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
-      exact hreadWf.shared_toBC Γ₀ hm hwf.declsWf hshc
+      exact hreadWf.shared_toBC hm hwf.declsWf hshc
 
 /-- Membership in the future-view list of a loan is a BC extended subtype of the
     base future type. -/
@@ -511,15 +510,14 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     {m : BC.ExtSubtypeMode} (hm : m.IsShared)
     {allowDead : Bool} {v : Value}
     {τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
-    (hD : D.WellFormed) (Γ₀ : LftCtx)
-    (hshc : ∀ c ∈ Value.sharedHiddenConstraints Γ₀ m v,
-      BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hD : D.WellFormed)
+    (hshc : Value.SatBelowMode Γ ∅ m v)
     (hwf : v.WellFormed D Δ Γ Αwf allowDead)
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
     SharedSubtypeVT D Δ Γ m v τ_view := by
-  have hbase : SharedSubtypeVT D Δ Γ m v v.toBC := hwf.shared_toBC Γ₀ hm hD hshc
+  have hbase : SharedSubtypeVT D Δ Γ m v v.toBC := hwf.shared_toBC hm hD hshc
   have hf : SharedSubtypeVT D Δ Γ m v τ_f :=
     SharedSubtypeVT.trans_hasType hm hD hwf hshc hbase h
   exact SharedSubtypeVT.trans hm hD hwf hshc hf

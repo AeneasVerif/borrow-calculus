@@ -497,10 +497,9 @@ private theorem no_live_reserved_empty_future
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
       have hprovC : Value.ShcProv Γ Ω m child := hprov.cml_content hborrow
-      have hshcB : ∀ c ∈ Value.sharedHiddenConstraints Γ m child,
-          BC.LftLe Γ (some c.shorter) (some c.longer) := hprovC.shc
+      have hshcB : Value.SatBelowMode Γ ∅ m child := hprovC.satBelowMode
       have hbaseView :=
-        HasType.sharedView hm.1 hwf.declsWf Γ hshcB hchild hw.2.2.1 hmem
+        HasType.sharedView hm.1 hwf.declsWf hshcB hchild hw.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hr hborrow)
       have htarget : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ_view
           (.resLoan (some α) p c none f) :=
@@ -569,7 +568,7 @@ theorem Env.WellFormedAndLive.accessCoherent
        for `β ∉ hidden(Γ)`); `BC.AccessCoherent` quantifies over every `σ` valid in `Γ`, and the
        access coherence (a well-formedness fact) carries none of the three. -/
     sorry
-  have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv (Γs := Γ) hprovs.1.shc
+  have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv hprovs.1.satBelowMode
     hs (BC.SharedSubtype.toExt hm.1 hview)
   obtain ⟨out, π, hp, ⟨m', hm', ht, hprov'⟩, hout⟩ := placeEval_shared_subtype hwf hprovs.2.1 hacyc ha
     (.immut rfl rfl) v ⟨m, hm, hs', hprovs.1⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr)

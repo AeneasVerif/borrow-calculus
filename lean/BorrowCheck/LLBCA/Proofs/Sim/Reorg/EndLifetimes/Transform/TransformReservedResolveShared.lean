@@ -417,15 +417,14 @@ private theorem resolve_returned_view {m : BC.ExtSubtypeMode} (hm : m.IsShared)
   have hs₂ : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m p τ :=
     BC.ExtSubtype.shared_change_alpha hm
       (BC.ExtSubtype.regular_to_shared hm (hwBorrow.2.2.2.2.1.mem_subtype hτ)) ∅
-  have hshc : ∀ c ∈ Value.sharedHiddenConstraints Γ m current,
-      BC.LftLe Γ (some c.shorter) (some c.longer) :=
-    Value.sharedHiddenConstraints_hyp_cases hm (fun ρ hρ => by
+  have hshc : Value.SatBelowMode Γ ∅ m current :=
+    by
       /- TODO(exadt-w3): S-ADT. The returned value's shared view in the mode
          `m = shared-exists(ρ)` needs `Γ ⊢ η ≥ ρ` for its folded ADT values
          (`shared_hidden_constraints(Γ, m, current)`), which the resolution does not carry. -/
-      sorry)
+      sorry
   have hv₁ := SharedSubtypeVT.trans_hasType hm hwf.declsWf hwCurrent hshc
-    (hwCurrent.shared_toBC Γ hm hwf.declsWf hshc) hcurrent
+    (hwCurrent.shared_toBC hm hwf.declsWf hshc) hcurrent
   have hv := SharedSubtypeVT.trans hm hwf.declsWf hwCurrent hshc hv₁ hs₂
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf hm ⟨_, hwCurrent⟩ hv
 
@@ -666,8 +665,8 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
-          (SharedSubtypeVT.trans hm.strict_isShared hwf.declsWf hwReturned (Γs := Γ)
-            (by rw [hm.strict_eq]; exact Value.sharedHiddenConstraints_sharedStrict_hyp)
+          (SharedSubtypeVT.trans hm.strict_isShared hwf.declsWf hwReturned
+            Value.SatBelowMode.modeStrict
             (by
               rw [hm.strict_eq] at hbase ⊢
               exact hbase.mono_of_wf hwf.declsWf hwReturned hΓ) hs)
