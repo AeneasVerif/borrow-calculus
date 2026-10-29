@@ -355,6 +355,28 @@ private theorem endLftOpt_toFinset_subset {Γ : BC.LftCtx} (α : Option Lifetime
     simp at hx
   case isFalse => exact Finset.Subset.refl _
 
+/-- **The leaf obligations of a metadata-only `ReorgEnd` write** (`Value.EndWriteLeaf`): every
+    `DirectSimpleEnd` step replaces a node by the same node with some of its lifetime metadata
+    ended (its hidden lifetimes, children and stored types unchanged), so the positional typings
+    and forgettability of the replaced node transfer to the written one in every context the
+    growth write-backs reach. -/
+private theorem DirectSimpleEnd.endWriteLeaf {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {old new : Value} (hD : D.WellFormed)
+    (hstep : DirectSimpleEnd (Γ.killSet Alpha) Ω Ω')
+    (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
+    (hwf : ∃ Α, old.WellFormed D Δ (Γ.killSet Alpha) Α true) :
+    Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new := by
+  /- TODO(exadt-w3): per `DirectSimpleEnd` constructor (resLoanKeep, resBorrowKeep,
+     cyclicResBorrowKeep, activatedResLoan, activatedResBorrow, deadMutBorrow, deadShrBorrow,
+     shrBorrowKeep, shrLoan, mutBorrowKeep, cyclicMutBorrowKeep, fakeMutLoan, cyclicMutLoan):
+     invert `HasTypeY` / `ForgettableU` of the node in a context `Γ'` with `LeafCtx` (binding
+     nothing, weakening `kill(Γ, Α)`, consuming hidden lifetimes) and rebuild them for the
+     written node (the growth is `0`: hidden lists and retained lists are unchanged). The
+     constructors without structural typing (`Value.NoStructuralTyping`) go through
+     HasType-Exact / -Tail / -Bot with the leaf step of the write's BC-origin step; the ended
+     metadata is checked against `Γ'` (dead in `kill(Γ, Α)`, hence in every weakening). -/
+  sorry
+
 /-- One `ReorgEnd` step that rewrites a single value in place.
 
     **The three local data are supplied as transports, not as absolute facts.**
@@ -413,6 +435,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       (hsub hwf).toEndTransform hinv.wellFormed.declsWf hwf hback
   have hnewVal : new.AllValidLifetimes Γ :=
     (hstep.allValid hinv.allValid).read hwrite.read_written
+  have hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new :=
+    DirectSimpleEnd.endWriteLeaf hinv.wellFormed.declsWf hstep hread hwrite
+      (hinv.wellFormed.wellFormed_read hread)
   have hlocalPres :=
     hwrite.endWrite_preserves_transport hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -423,7 +448,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         subst hmt
         exact hnewWf) hnewForget hnewEndable hnewNoHard hnewCovered hnewFrozen hback hnewOrigin
       hinv.allValid hnewVal hnewHidden hnewFresh (Value.newBC_of_subset hnewLfts)
-      (hinv.hiddenOf_live hhid)
+      (hinv.hiddenOf_live hhid) hnewLeaf
+      (EnvRead.growAlong_of_congr hread hnewHidden'.1 hnewHidden'.2)
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -452,7 +478,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         exact hnewWf) hnewForget hnewEndable hnewFrozen hback hnewOrigin
       (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal hnewHidden
       (fun x hx _ => hnewHidden'.1 ▸ hx) (Value.newBC_of_subset hnewLfts)
-      (hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)))).wellFormed
+      (hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl))) hnewLeaf
+      (EnvRead.growAlong_of_congr hread hnewHidden'.1 hnewHidden'.2 hlook)).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb

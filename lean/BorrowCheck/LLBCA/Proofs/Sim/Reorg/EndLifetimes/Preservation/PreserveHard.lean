@@ -61,7 +61,10 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
        BC, so the views and image lifetimes it introduces are not hidden. -/
     (hnewBack : Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
       (Ω.alphaAt (Γ.killSet Alpha) π) new (Ω.alphaAt (Γ.killSet Alpha) π) old)
-    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden) :
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden)
+    /- The leaf obligations of the replacement for the typings re-established along the write
+       path (`HasType.endWrite_back`). -/
+    (hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -72,6 +75,11 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     subst hmt
     exact fun hwf => (htransform hwf).targetWf
   have hnewVal : new.AllValidLifetimes Γ := hvalid'.read hwrite.read_written
+  have hgrowP : ∀ {root : Value}, Ω.lookup π.pos = some root →
+      ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read root Q c →
+      Q ++ R = π.projs → Write c R new c' →
+        c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf) :=
+    EnvRead.growAlong_of_distinct hread hwrite hinv.hiddenInv.hiddenDistinct hnewM hnewHidden.le
   have hlocalPres :=
     hwrite.endWrite_preserves_transport_side hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -80,7 +88,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered
       hnewFrozen hback hnewOrigin
       hinv.allValid hnewVal hnewHidden hnewFresh (Value.newBC_killSet hnewBC)
-      (hinv.hiddenOf_live hhid)
+      (hinv.hiddenOf_live hhid) hnewLeaf hgrowP
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -111,7 +119,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hnewHidden (fun x hx hr => hnewFresh x hx
         (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))
       (Value.newBC_killSet hnewBC)
-      (hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)))).wellFormed
+      (hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl))) hnewLeaf
+      (hgrowP hlook)).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb

@@ -339,6 +339,17 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
   have hret_r : v_r.retained.toFinset ⊆ v.hiddenOf.toFinset := by
     rw [hretEq_r]
     exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
+  have hleafVF : ∀ α' : Option Lifetime, Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.virtualMutLoan α₀ α v τ_f τs) (.fakeMutLoan α' v_r) := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-VirtualMutableLoan's write, in a
+       context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
+       lifetimes): a positional typing of `VML(α₀, α, v, τ_f, τ⃗)` (HasType-Exact / -Tail /
+       -Bot; it has no structural typing) gives one of `FML(α'^?, v_r)` at the funding raised by
+       `hidden(v_r) ∖ hidden(v)` (the sequence keeps the ADT hidden lists, `hretEq_r` the
+       retained ones), along the BC-origin step `toBC(FML) ≤ toBC(VML)`; and the forgettability
+       of the virtual loan gives that of the fake loan (`hforget_r` in `ext(kill(Γ, Α))`, which
+       inverts `chain_forget` at the loan head — the same open inversion). -/
+    sorry
   have hrestoredBack : Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
       (Ω.alphaAt (Γ.killSet Alpha) π) v_r (Ω.alphaAt (Γ.killSet Alpha) π) v := by
     -- TODO(exadt-w3): the BC side of the restoration, in `toBC(Γ)`: the restored value `v_r`
@@ -527,7 +538,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
             hfresh_r x (by simpa only [Value.hiddenAdt] using hx) hΩ)
         (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
-        (hwrapBack α') (hwrapBC α' (Or.inl rfl))
+        (hwrapBack α') (hwrapBC α' (Or.inl rfl)) (hleafVF α')
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -657,7 +668,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
             hfresh_r x (by simpa only [Value.hiddenAdt] using hx) hΩ)
         (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
-        (hwrapBack α') (hwrapBC α' (Or.inr rfl))
+        (hwrapBack α') (hwrapBC α' (Or.inr rfl)) (hleafVF α')
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -769,6 +780,70 @@ def CheckedMutBorrowCyclicResult
     BC.Env.EndLifetimes D (Γ.killSet Alpha) env.toBC Ω'_r ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow (Γ.killSet Alpha)
+
+/-- The leaf obligations of the cyclic-loan creation `ML → CML` (`HasTypeY.leaf_of_step` and
+    `ForgettableU.cmlCreate_nf`; nothing hidden is added). -/
+private theorem Value.EndWriteLeaf.cmlCreate {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed)
+    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value} (hα' : α'_l = some α_l ∨ α'_l = none)
+    (hwf : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).WeakWellFormed D Δ) :
+    Value.EndWriteLeaf D Δ Γ (.mutLoan vis ℓ α₀ α_l τ_f τs) (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
+  have hlw := Value.WeakWellFormed.mutLoan_latest hwf
+  have hS : (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).hiddenOf -
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf = 0 := by
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+    exact Multiset.zero_sub _
+  refine ⟨fun hL _ _ ht => ?_, fun _ hf => ?_⟩
+  · rw [hS, add_zero]
+    exact HasTypeY.leaf_of_step hD hwf (by simp only [Value.hiddenAdt])
+      (by simp only [Value.retained]) (by simp only [Value.own]) (by trivial)
+      (fun _ hnf => Value.cmlCreate_step hα' hnf)
+      (fun _ hnf hf => ForgettableU.cmlCreate hD hlw hα' hnf hf) hL.1 ht
+  · rw [hS, add_zero]
+    exact ForgettableU.cmlCreate_nf hD hlw hα' hf
+
+/-- The leaf obligations of the cyclic-borrow creation `MB → CMB` (`HasTypeY.cmbCreate_leaf`
+    and `ForgettableU.cmbCreate`; the borrow's lifetimes are dead in `Γ`, hence in every context
+    the write-backs reach, and nothing hidden is added). -/
+private theorem Value.EndWriteLeaf.cmbCreate {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed)
+    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_f : BC.Value} {τs : List BC.Value} {v w : Value} {P_l : PathElems}
+    (hrML : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hwML : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) w)
+    (hα' : α'_l = some α_l ∨ α'_l = none)
+    (hdead : BC.LftDead Γ α) (hdead₀ : BC.LftDead Γ (some α₀))
+    (hwf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WeakWellFormed D Δ) :
+    Value.EndWriteLeaf D Δ Γ (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
+      (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) := by
+  have hadtW : w.hiddenAdt = v.hiddenAdt := hwML.hiddenAdt_congr hrML (by simp [Value.hiddenAdt])
+  have hretW : w.retained = v.retained := hwML.retained_congr hrML (by simp [Value.retained])
+  have hhid : w.hiddenOf = v.hiddenOf := by
+    simp only [Value.hiddenOf, hadtW, hretW]
+  have hlw := Value.WeakWellFormed.mutLoan_latest
+    (hwf.read (.derefMutBorrow rfl rfl hrML))
+  have hS : (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w).hiddenOf -
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenOf = 0 := by
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, hadtW, hretW]
+    ext x
+    simp only [Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
+  have hstepC : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, Γ'.exists = ∅ →
+      Γ'.NoForbidden v.toBC →
+      BC.ExtSubtype D Δ.toBC Γ' Α' .regular w.toBC v.toBC ∧ Γ'.NoForbidden w.toBC :=
+    fun hΓ' hnf => Write.extSubtype_back hwML (fun _ hnf' => Value.cmlCreate_step hα' hnf')
+      hrML hΓ' hnf
+  have hforget : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α' : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, Γ'.exists = ∅ → BC.LftDead Γ'.ctx α →
+      BC.LftDead Γ'.ctx (some α₀) →
+      ForgettableU D Δ Γ' μ Α' Y U inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
+      ForgettableU D Δ Γ' μ Α' Y U inside
+        (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) :=
+    fun hΓ' hd hd₀ hf => ForgettableU.cmbCreate hD hlw hrML hwML hα' hΓ' hd hd₀ hf
+  refine ⟨fun hL _ _ ht => ?_, fun hL hf => ?_⟩
+  · rw [hS, add_zero]
+    exact HasTypeY.cmbCreate_leaf hD hwf hhid hstepC hforget hL.1
+      (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) ht
+  · rw [hS, add_zero]
+    exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) hf
 
 /-- The cross-value obligations of `Env.WellFormed`, plus `NoHardShrBorrow`, for
     the one environment write that *creates* a cyclic pair
@@ -1006,6 +1081,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
         hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
         (Value.newBC_of_subset hcmlLfts) hvHidden
+        (Value.EndWriteLeaf.cmlCreate hD hα'opt (hvWeak.read hreadInner))
+        (Read.growAlong_of_congr hreadInner (by simp only [Value.hiddenAdt])
+          (by simp only [Value.retained]))
     have hv'Wf : v'_c.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
       hpres.wellFormed
     have hv'Valid : v'_c.AllValidLifetimes Γ :=
@@ -1093,6 +1171,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
           hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
           (Value.newBC_of_subset hcmlLfts) hvHidden
+          (Value.EndWriteLeaf.cmlCreate hD hα'opt (hvWeak.read hreadInner))
+          (Read.growAlong_of_congr hreadInner (by simp only [Value.hiddenAdt])
+            (by simp only [Value.retained]))
       exact (hpresEnd.endable rfl).toBC hv'Wf
     have hcmbFrozen :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).FrozenValue (Γ.killSet Alpha) →
@@ -1149,6 +1230,15 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             rw [Finset.union_empty] at h
             exact Or.inr h))
         (hinv.hiddenOf_live hhid)
+        (Value.EndWriteLeaf.cmbCreate hD hreadInner hwriteInner hα'opt hαPending hα₀
+          (hborrowWf.weak hD))
+        (EnvRead.growAlong_of_congr hborrow
+          (by
+            simp only [Value.hiddenAdt]
+            exact hwriteInner.hiddenAdt_congr hreadInner (by simp [Value.hiddenAdt]))
+          (by
+            simp only [Value.retained]
+            exact hwriteInner.retained_congr hreadInner (by simp [Value.retained])))
     /- Lifetime validity. -/
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.allValid hborrow hcmbValid

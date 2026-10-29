@@ -295,6 +295,25 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := .refl hto
   have hnv : borrowNew.AllValidLifetimes Γv := Value.resBorrow_cyclic_lifetimes (hval.read hr)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr borrowNew
+  have hadtN : borrowNew.hiddenAdt =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).hiddenAdt := by
+    cases res_b with
+    | false => simp only [borrowNew, Bool.false_eq_true, ↓reduceIte, Value.hiddenAdt]
+    | true => simp only [borrowNew, ↓reduceIte, Value.hiddenAdt]
+  have hretN : borrowNew.retained =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).retained := by
+    cases res_b with
+    | false => simp only [borrowNew, Bool.false_eq_true, ↓reduceIte, Value.retained]
+    | true => simp only [borrowNew, ↓reduceIte, Value.retained]
+  have hleaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) borrowNew := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Cyclic's borrow write,
+       in a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
+       lifetimes): neither the reserved borrow nor `CRB(ℓ, ∅, β₀, β_b, …)` (or its activated
+       form) holds hidden lifetimes, and both have the same image, so HasType-Exact / -Tail / -Bot
+       carry over unchanged; the reserved borrow's forgettability gives the cyclic borrow's
+       (`Forgettable.resBorrow_makeCyclic` in `ext(kill(Γ, Α))`). -/
+    sorry
   refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD hw (fun h => by cases h)
     hr hwrite ?_ ?_ he hf hsub (BCOriginStep.refl hto) hval hnv
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
@@ -302,7 +321,8 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases res_b with
       | false => simp only [borrowNew, Bool.false_eq_true, ↓reduceIte, Value.hiddenAdt]
       | true => simp only [borrowNew, ↓reduceIte, Value.hiddenAdt]))
-    (Value.newBC_of_subset (hto ▸ subset_rfl)) hsrcHidden,
+    (Value.newBC_of_subset (hto ▸ subset_rfl)) hsrcHidden hleaf
+    (Read.growAlong_of_congr hr hadtN hretN),
     hwrite.toBC_congr hr hto⟩
   · intro mode hm hold
     obtain rfl := hm rfl
@@ -541,7 +561,12 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hnewVal : new.AllValidLifetimes Γv)
     (hnewHidden : Value.HiddenGrows old new)
     (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
-    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
+    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden)
+    (hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new)
+    (hgrowP : ∀ {root : Value}, Ω.lookup π.pos = some root →
+      ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read root Q c →
+      Q ++ R = π.projs → Write c R new c' →
+        c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf)) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
@@ -558,6 +583,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun h _ => (hnoHard h).elim)
     (fun hf => (hnotFrozen hf).elim) (.refl hto) (BCOriginStep.refl hto)
     hval hnewVal hnewHidden hnewFresh (Value.newBC_of_subset (hto ▸ subset_rfl)) hΩHidden
+    hnewLeaf hgrowP
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
@@ -792,6 +818,28 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
           simp only [↓reduceIte, Value.hiddenAdt, Value.activationMutLoan,
             Value.reservedFutureView, apply_ite Value.hiddenAdt, ite_self]))
     (hinv.hiddenOf_live hhid)
+    (by
+      /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Activate's loan write,
+         in a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming
+         hidden lifetimes): a positional typing of `RL(res, ℓ, α₀, α_l, τ_p, v, vis, β₀, β_l, τ_f,
+         τ⃗)` (HasType-ReservedLoan typing `v` when `res`, or HasType-Exact / -Tail / -Bot) gives
+         one of the activated loan (`ARL(α_l, τ_p, toBC(v), β_l, …, hidden(v))` or the ghost
+         `GH(…, hidden(v))`, HasType-Exact owning `hidden(v)`), along the image equality; and
+         Forgettable-ReservedLoan gives the activated loan's forgettability
+         (`Forgettable.resLoan_activation` in `ext(kill(Γ, Α))`). -/
+      sorry)
+    (EnvRead.growAlong_of_distinct hloan hwLoan hinv.hiddenInv.hiddenDistinct
+      (by
+        cases res with
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM, Value.activationMutLoan,
+              Value.reservedFutureView, apply_ite Value.hiddenAdtM, ite_self]
+            exact Multiset.zero_le _
+        | true =>
+            simp only [↓reduceIte, Value.hiddenAdtM, Value.activationMutLoan,
+              Value.reservedFutureView, apply_ite Value.hiddenAdtM, ite_self]
+            exact Multiset.zero_le _)
+      Value.resLoan_activation_hiddenGrows.le)
 
 theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
@@ -881,6 +929,58 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
       (by
         rw [Value.resLoan_activation_hiddenOf]
         exact Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl))
+    (by
+      /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Activate's borrow
+         write, in a context `Γ'` with `LeafCtx`: a positional typing of the reserved borrow
+         `RB(res_b, ℓ, α₀, α_b, τ_p, τ⃗, β₀, β_b, τ_(f,0), τ_f)` (HasType-Exact / -Tail / -Bot)
+         gives one of `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, v)` (or its activated form) at the funding
+         raised by `hidden(v)`, `v` typed at its own hidden lifetimes against
+         `latest(τ_p, τ⃗)`, along the image equality; and the reserved borrow's forgettability
+         gives Forgettable-MutableBorrow's (`resBorrow_activate` in `ext(kill(Γ, Α))`). -/
+      sorry)
+    (EnvRead.growAlong_of_envDistinct hb₁ hwBorrow
+      (hwLoan.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct (by
+        cases res with
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM, Value.activationMutLoan,
+              Value.reservedFutureView, apply_ite Value.hiddenAdtM, ite_self]
+            exact Multiset.zero_le _
+        | true =>
+            simp only [↓reduceIte, Value.hiddenAdtM, Value.activationMutLoan,
+              Value.reservedFutureView, apply_ite Value.hiddenAdtM, ite_self]
+            exact Multiset.zero_le _))
+      (EnvWrite.hiddenListsDistinct₂ hwLoan hloan hwBorrow hb₁ hinv.hiddenInv.hiddenDistinct (by
+        cases res with
+        | false =>
+            cases res_b with
+            | false =>
+                simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM,
+                  Value.activationMutLoan, Value.reservedFutureView, apply_ite Value.hiddenAdtM,
+                  ite_self, hretM, zero_add, add_zero, le_refl]
+            | true =>
+                simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM,
+                  Value.activationMutLoan, Value.reservedFutureView, apply_ite Value.hiddenAdtM,
+                  ite_self, hretM, zero_add, add_zero, le_refl]
+        | true =>
+            cases res_b with
+            | false =>
+                simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM,
+                  Value.activationMutLoan, Value.reservedFutureView, apply_ite Value.hiddenAdtM,
+                  ite_self, hretM, zero_add, add_zero, le_refl]
+            | true =>
+                simp only [↓reduceIte, Value.hiddenAdtM,
+                  Value.activationMutLoan, Value.reservedFutureView, apply_ite Value.hiddenAdtM,
+                  ite_self, hretM, zero_add, add_zero, le_refl]))
+      (by
+        cases res_b with
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
+              Value.retained, Finset.empty_val, add_zero]
+            exact Multiset.zero_le _
+        | true =>
+            simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
+              Value.retained, Finset.empty_val, add_zero]
+            exact Multiset.zero_le _))
   exact ⟨hlocal₂.bindingsWf, hlocal₂.endable, hlocal₂.anonDroppable⟩
 
 theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -928,7 +1028,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
       (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) current.hiddenOf.toList
       else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) Ω')
-    (hhidCut : Value.HiddenGrows current cut)
+    (hhidCut : Value.HiddenGrows current cut) (hcutM : cut.hiddenAdtM ≤ current.hiddenAdtM)
     (hforgetNew : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l) →
@@ -987,6 +1087,28 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
             Value.reservedFutureView, apply_ite Value.hiddenAdt, ite_self]
           exact hadtCut))
     (hinv.hiddenOf_live hhid)
+    (by
+      /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Cyclic's loan write, in
+         a context `Γ'` with `LeafCtx`: a positional typing of the reserved loan
+         `RL(res, ℓ, α₀, α_l, τ_p, v, vis, β₀, β_l, τ_f, τ⃗)` gives one of the written value
+         (`ARL(…, CRL(…, v'), hidden(v))` or `CRL(…, v')`, `v'` the current value with the
+         borrow made cyclic, same image) at the funding raised by the growth; and
+         Forgettable-ReservedLoan gives the written value's forgettability (`hforgetNew` in
+         `ext(kill(Γ, Α))`). -/
+      sorry)
+    (EnvRead.growAlong_of_distinct hloan hwrite hinv.hiddenInv.hiddenDistinct
+      (by
+        cases res with
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM,
+              Value.activationCyclicResLoan, Value.reservedFutureView, apply_ite Value.hiddenAdtM,
+              ite_self]
+            exact hcutM
+        | true =>
+            simp only [↓reduceIte, Value.hiddenAdtM, Value.activationCyclicResLoan,
+              Value.reservedFutureView, apply_ite Value.hiddenAdtM, ite_self]
+            exact hcutM)
+      hgrowNew.le)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

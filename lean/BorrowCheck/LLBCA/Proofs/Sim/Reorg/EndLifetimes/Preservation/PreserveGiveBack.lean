@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvWrite
 
 @[expose] public section
 
@@ -196,6 +197,22 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₂).AllValidLifetimes Γ :=
     ⟨trivial, hbval.2.2.1, hbval.2.2.2.1, htoCore ▸ Value.sharedCore_allLive hcurVal,
       htoCurrent ▸ toBC_allLive (hborrowWf.2.2.2.1.weak hinv.wellFormed.declsWf) hcurVal rfl⟩
+  have hdeadGrows : Value.HiddenGrows (.mutBorrow ℓ α₀ α τ_p_0 τ_p current)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₂) :=
+    .of_retained (by simp only [Value.hiddenAdt])
+      (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret)
+  have hleaf_b : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₂) := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-MutableBorrow-Kill's borrow write, in
+       a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
+       lifetimes): a positional typing of `MB(ℓ, α₀, α, τ_(p,0), τ_p, v_c)` (HasType-MutableBorrow
+       typing `v_c` at its funding, or HasType-Exact / -Tail / -Bot) gives one of
+       `DMB(∅, τ_(p,0), τ_p, sharedCore(v_c), toBC(v_c), η⃗_r)` at the funding raised by
+       `η⃗_r ∖ hidden(v_c)` (HasType-Exact owning `η⃗_r`, then HasType-Tail along the BC step
+       `toBC(DMB) ≤ toBC(MB)`, `α` dead); and the forgettability of the borrow
+       (Forgettable-MutableBorrow) gives that of the dead borrow (Forgettable-DeadMutableBorrow),
+       as `hdeadForget` does in `ext(kill(Γ, Α))`. -/
+    sorry
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -221,7 +238,9 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         · simp at hx
         · exact Or.inl (Or.inr hx)
         · exact Or.inr hx))
-      (hinv.hiddenOf_live hhid)
+      (hinv.hiddenOf_live hhid) hleaf_b
+      (EnvRead.growAlong_of_distinct hborrow hwrite_b hinv.hiddenInv.hiddenDistinct
+        (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _) hdeadGrows.le)
   have hloan₁ : EnvRead Ω₁ π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -377,6 +396,29 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     cases vis with
     | true => exact .fakeMutLoan rfl hallow' hrestoredForget
     | false => exact hrestoredForget
+  have hΩ₁D : Ω₁.HiddenListsDistinct :=
+    hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
+      (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _)
+  have hΩ₂D : Ω₂.HiddenListsDistinct :=
+    EnvWrite.hiddenListsDistinct₂ hwrite_b hborrow hwrite_l hloan₁ hinv.hiddenInv.hiddenDistinct
+      (by
+        cases vis with
+        | true => simp only [↓reduceIte, Value.hiddenAdtM, hrestoredM, zero_add, add_zero, le_refl]
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM, hrestoredM, zero_add,
+              add_zero, le_refl])
+  have hleaf_l : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) (.mutLoan vis ℓ α₀ α_l τ_f τs)
+      (if vis then Value.fakeMutLoan α'_l restored else restored) := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-MutableBorrow-Kill's give-back, in a
+       context `Γ'` with `LeafCtx`: a positional typing of the loan `ML(ℓ, α₀, α_l, τ_f, τ⃗)`
+       (HasType-Exact / -Tail / -Bot: it has no structural typing) gives one of the restored
+       value (`FML(α'_l, v)` if visible, `v` otherwise) at the funding raised by `hidden(v)`,
+       whose image `latest(τ_f, τ⃗)` is the loan's future (HasType-Exact owning `own(v)` and
+       HasType-Tail along the BC-origin step `hloanOrigin`, the rest of `hidden(v)` funded by the
+       raise); and the loan's forgettability (`chain_forget` at the loan head) gives the restored
+       value's, as `hloanForget` does in `ext(kill(Γ, Α))` (same open inversion of
+       `chain_forget` at a mutable-loan head). -/
+    sorry
   have hlocal₂ :=
     hwrite_l.endWrite_preserves_transport_side
       hinv.wellFormed.declsWf
@@ -415,7 +457,10 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
             · exact Or.inr hx))
       (hwrite_b.hiddenOf_subset_of_le hborrow (hinv.hiddenOf_live hhid) (by
         simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
-          zero_add] using hretSub))
+          zero_add] using hretSub)) hleaf_l
+      (EnvRead.growAlong_of_envDistinct hloan₁ hwrite_l hΩ₁D hΩ₂D
+        (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+            exact Multiset.zero_le _))
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable,
       hlocal₂.anonDroppable⟩,

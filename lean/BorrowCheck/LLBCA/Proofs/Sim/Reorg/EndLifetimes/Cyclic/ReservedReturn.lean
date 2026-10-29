@@ -194,20 +194,31 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact BCOriginStep.mutBorrow_ge (.deadLe hβ) (BCOriginStep.refl rfl)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts) [])
   have hbv := hval.read hr
+  have hnewBC : ∀ x ∈ (Value.deadMutBorrow none f₀ f p (latestFuture p ts) []).toBC.lifetimes,
+      x ∈ (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC.lifetimes ∨
+        x ∉ (Γ.killSet Alpha).hidden :=
+    Value.newBC_of_subset (by
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · simp at hx
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr hx)
+  have hleaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
+      (.deadMutBorrow none f₀ f p (latestFuture p ts) []) :=
+    Value.EndWriteLeaf.of_step hD (hb.weak hD)
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own])
+      trivial (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) ho hnewBC
+      (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
     hr hwrite hn (fun _ => Forgettable.deadMutBorrow_of_ext)
     he hf hs ho hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
-    (Value.newBC_of_subset (by
-      intro x hx
-      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
-      rcases hx with (hx | hx) | hx
-      · simp at hx
-      · exact Or.inl (Or.inr hx)
-      · exact Or.inr hx))
-    hsrcHidden⟩
+    hnewBC hsrcHidden hleaf
+    (Read.growAlong_of_congr hr (by simp only [Value.hiddenAdt]) (by simp [Value.retained]))⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence
     uses the empty observer, then the owner's future sequence uses its ambient
@@ -635,6 +646,28 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         split
         · trivial
         · exact hlLoan.2.1
+  have hgrN : Value.HiddenGrows (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
+      (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
+    cases vis with
+    | false =>
+        exact .wrap (by simp only [Value.hiddenAdt]) (by simp only [Bool.false_eq_true,
+          ↓reduceIte]) (by simp only [Value.retained]) (by simp only [Bool.false_eq_true,
+          ↓reduceIte]) hhid
+    | true =>
+        exact .wrap (by simp only [Value.hiddenAdt]) (by simp only [↓reduceIte,
+          Value.hiddenAdt]) (by simp only [Value.retained]) (by simp only [↓reduceIte,
+          Value.retained]) hhid
+  have hleaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
+      (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
+    /- TODO(exadt-w3): the leaf obligations of the reserved return's loan write, in a context
+       `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
+       lifetimes): a positional typing of `CRL(ℓ, Α_c, β₀, β_l, τ_f, τ⃗, v)` (HasType-Exact
+       owning `hidden(v)`, -Tail, -Bot) gives one of the returned value (`FML(β'_l, v_f)` if
+       visible, `v_f` otherwise; `v_f` has the hidden lists of `v`) at the funding raised by the
+       growth, along the BC-origin step `horigin`; and Forgettable-CyclicReservedLoan gives the
+       returned value's forgettability (as `hforget` does in `ext(kill(Γ, Α))`). -/
+    sorry
   have hlocal := hwrite.endWrite_preserves_transport_side hD
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
     (fun {mode} hm _ => by
@@ -642,16 +675,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       subst mode
       exact hnewWf)
     hforget hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
-    hfrozen hback horigin hinv.allValid hlNew (by
-      cases vis with
-      | false =>
-          exact .wrap (by simp only [Value.hiddenAdt]) (by simp only [Bool.false_eq_true,
-            ↓reduceIte]) (by simp only [Value.retained]) (by simp only [Bool.false_eq_true,
-            ↓reduceIte]) hhid
-      | true =>
-          exact .wrap (by simp only [Value.hiddenAdt]) (by simp only [↓reduceIte,
-            Value.hiddenAdt]) (by simp only [Value.retained]) (by simp only [↓reduceIte,
-            Value.retained]) hhid)
+    hfrozen hback horigin hinv.allValid hlNew hgrN
     (fun x hx hΩ => by
       have hx' : x ∈ v_f.hiddenAdt := by
         cases vis with
@@ -675,7 +699,13 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
             · simp at hx
             · exact hx
           · exact Or.inr hx))
-    (hinv.hiddenOf_live hAlphaHidden)
+    (hinv.hiddenOf_live hAlphaHidden) hleaf
+    (EnvRead.growAlong_of_distinct hloan hwrite hinv.hiddenInv.hiddenDistinct
+      (by
+        cases vis with
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM, hvfM, le_refl]
+        | true => simp only [↓reduceIte, Value.hiddenAdtM, hvfM, le_refl])
+      hgrN.le)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

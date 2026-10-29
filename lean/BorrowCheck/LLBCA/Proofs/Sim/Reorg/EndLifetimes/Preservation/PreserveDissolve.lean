@@ -194,6 +194,33 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     cases vis with
     | true => exact hnewVal.2
     | false => exact hnewVal
+  have hdeadGrows : Value.HiddenGrows (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) :=
+    .of_retained (by simp only [Value.hiddenAdt])
+      (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret)
+  have hnewBC_b : ∀ x ∈ (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁).toBC.lifetimes,
+      x ∈ (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.lifetimes ∨
+        x ∉ (Γ.killSet Alpha).hidden :=
+    Value.newBC_of_subset (by
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · simp at hx
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr hx)
+  have hleaf_b : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) :=
+    Value.EndWriteLeaf.of_step hinv.wellFormed.declsWf (hborrowWf.weak hinv.wellFormed.declsWf)
+      hdeadGrows.le
+      (by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, Finset.empty_val,
+          zero_add, Multiset.coe_toList]
+        refine Multiset.le_iff_count.mpr fun x => ?_
+        simp only [Multiset.count_sub, Multiset.count_add]
+        omega)
+      trivial (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin hnewBC_b
+      (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -214,7 +241,9 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         · simp at hx
         · exact Or.inl (Or.inr hx)
         · exact Or.inr hx))
-      (hinv.hiddenOf_live hhid)
+      (hinv.hiddenOf_live hhid) hleaf_b
+      (EnvRead.growAlong_of_distinct hborrow hwrite_b hinv.hiddenInv.hiddenDistinct
+        (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _) hdeadGrows.le)
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -366,6 +395,27 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       | true => exact hrestoredNoHard
       | false => exact hrestoredNoHard
     exact hn.hardCovered
+  have hΩ₁D : Ω₁.HiddenListsDistinct :=
+    hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
+      (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _)
+  have hΩ₂D : Ω₂.HiddenListsDistinct :=
+    EnvWrite.hiddenListsDistinct₂ hwrite_b hborrow hwrite_l hloan₁ hinv.hiddenInv.hiddenDistinct
+      (by
+        cases vis with
+        | true => simp only [↓reduceIte, Value.hiddenAdtM, hrestoredM, zero_add, add_zero, le_refl]
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM, hrestoredM, zero_add,
+              add_zero, le_refl])
+  have hleaf_l : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs)
+      (if vis then Value.fakeMutLoan α_l restored else restored) := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-CyclicMutableBorrow's give-back, in a
+       context `Γ'` with `LeafCtx`: a positional typing of the cyclic loan
+       `CML(ℓ, Α_c, α_l, τ_f, τ⃗)` (HasType-Exact / -Tail / -Bot) gives one of the restored value
+       (`FML(α_l, v)` if visible, `v` otherwise) at the funding raised by `hidden(v)` (whose image
+       `latest(τ_f, τ⃗)` is the loan's future, along the BC-origin step `hloanOrigin`); and the
+       cyclic loan's forgettability gives the restored value's, as `hloanForget` does in
+       `ext(kill(Γ, Α))`. -/
+    sorry
   have hlocal₂ :=
     hwrite_l.endWrite_preserves_transport_side
       hinv.wellFormed.declsWf
@@ -395,7 +445,10 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
             exact subset_rfl))
       (hwrite_b.hiddenOf_subset_of_le hborrow (hinv.hiddenOf_live hhid) (by
         simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
-          zero_add] using hretSub))
+          zero_add] using hretSub)) hleaf_l
+      (EnvRead.growAlong_of_envDistinct hloan₁ hwrite_l hΩ₁D hΩ₂D
+        (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+            exact Multiset.zero_le _))
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable, hlocal₂.anonDroppable⟩,
     hborrowBack, hloanBack⟩
@@ -746,6 +799,17 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
   have hlNewBorrow : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b out).AllValidLifetimes Γ :=
     ⟨hlBorrow.1, hlBorrow.2.1, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1, houtVal⟩
   have hl₁ : Env.AllValidLifetimes Γ Ω₁ := hwLoan.allValid hinv.allValid hloan hlNewLoan
+  have hleafLoan : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
+      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-CyclicReservedBorrow's loan write, in
+       a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
+       lifetimes): a positional typing of `CRL(ℓ, Α_c, β₀, β_l, τ_f, τ⃗, v)` (HasType-Exact
+       owning `hidden(v)`, -Tail, -Bot) gives one of the ghost `GH(ML(ℓ, β₀, β_l, τ_f, τ⃗),
+       hidden(v))` (HasType-Exact owning the same lifetimes, same image), and
+       Forgettable-CyclicReservedLoan gives Forgettable-Ghost over Forgettable-MutableLoan (as the
+       `ext` transport below does). -/
+    sorry
   have hlocal₁ : Env.EndWritePreserves D Δ Γ Alpha Ω₁ true := by
     refine EnvWrite.endWrite_preserves_transport_side hD hinv.wellFormed.bindingsWf
       hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hinv.allValid
@@ -758,7 +822,9 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         | true =>
             simp only [Value.toBC]
             exact subset_rfl))
-      (hinv.hiddenOf_live hhid)
+      (hinv.hiddenOf_live hhid) hleafLoan
+      (EnvRead.growAlong_of_distinct hloan hwLoan hinv.hiddenInv.hiddenDistinct
+        (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _) hgrowLoan.le)
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
     · intro μ Α Y Y' inside hside hsh _ hf
@@ -799,6 +865,22 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       exact hx
     exact hwLoan.notMem_hiddenAdt_of_replaced hinv.hiddenInv.hiddenDistinct hloan
       (by simpa only [Value.hiddenAdt] using hxc) (by simp only [Value.hiddenAdt]; simp)
+  have hΩ₁D : Ω₁.HiddenListsDistinct :=
+    hwLoan.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct
+      (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _)
+  have hΩ₂D : Ω₂.HiddenListsDistinct :=
+    EnvWrite.hiddenListsDistinct₂ hwLoan hloan hwBorrow hrBorrow hinv.hiddenInv.hiddenDistinct
+      (by simp only [Value.hiddenAdtM, houtM, zero_add, add_zero, le_refl])
+  have hleafBorrow : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
+      (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b) (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) := by
+    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-CyclicReservedBorrow's borrow write, in
+       a context `Γ'` with `LeafCtx`: a positional typing of the cyclic reserved borrow
+       `CRB(ℓ, Α_c, β₀, β_b, τ_(f,0), τ_f, τ_p, τ⃗)` (HasType-Exact / -Tail / -Bot) gives one of
+       `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, v)` at the funding raised by `hidden(v)` (HasType-Exact
+       owning nothing, the image step `toBC(MB) ≤ toBC(CRB)`, `v` typed at its own hidden
+       lifetimes), and the reserved borrow's forgettability gives Forgettable-MutableBorrow's
+       chain from `toBC(v) = latest(τ_p, τ⃗)` (as the `ext` transport below does). -/
+    sorry
   refine EnvWrite.endWrite_preserves_transport_var hD hlocal₁.bindingsWf
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
@@ -810,7 +892,10 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       intro x hx
       simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, zero_add,
         Multiset.coe_toList, Multiset.mem_toFinset] at hx ⊢
-      exact hx))
+      exact hx)) hleafBorrow
+    (EnvRead.growAlong_of_envDistinct hrBorrow hwBorrow hΩ₁D hΩ₂D
+      (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+          exact Multiset.zero_le _))
   · intro mode hm hw
     obtain rfl := hm rfl
     refine ⟨hw.1, ?_, hw.2.2.2.1, ?_, hw.2.2.2.2.2.1⟩
