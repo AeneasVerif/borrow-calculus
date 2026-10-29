@@ -139,6 +139,17 @@ private theorem compat_lm (φ : Lifetime → Lifetime) (hD : D.WellFormed) {v : 
     (hw : v.WellFormedL D Δ) (hc : v.Closed) : Compat D v (BCL φ v) :=
   Compat.ofShapeRec hw (wfL_lm φ hD hw hc) hc (closed_lm φ hc) (shape_lm φ hD hw hc).symm
 
+/-- A closed structurally well-formed type is compatible with its image. -/
+theorem Compat.self_layoutMap (φ : Lifetime → Lifetime) (hD : D.WellFormed) {v : Value}
+    (hw : v.WellFormedL D Δ) (hc : v.Closed) : Compat D v (BCL φ v) :=
+  compat_lm φ hD hw hc
+
+/-- A closed structurally well-formed type is compatible with its renaming. -/
+theorem Compat.self_substLifetimes (φ : Lifetime → Lifetime) (hD : D.WellFormed) {τ : Value}
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) : Compat D τ (τ.substLifetimes φ) := by
+  rw [Value.substLifetimes_eq_mapOpt]
+  exact Value.compat_mapOptLifetimesRec hD _ hw hc (Value.LC_mapOptLifetimes _ τ hc)
+
 /-- A closed structurally well-formed type free of forbidden lifetimes is an endpoint of its
     image. -/
 private theorem ExpandRel.of_lm (φ : Lifetime → Lifetime) (hD : D.WellFormed) {Γ : ExtLftCtx}
@@ -165,9 +176,8 @@ theorem ExpandRel.compat_self_lm (φ : Lifetime → Lifetime) {Γ : ExtLftCtx} {
 /-- The type arguments of a constructor application are compatible with their renaming
     (`L_φ` renames them fully). -/
 private theorem compat_subst (φ : Lifetime → Lifetime) (hD : D.WellFormed) {τ : Value}
-    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) : Compat D τ (τ.substLifetimes φ) := by
-  rw [Value.substLifetimes_eq_mapOpt]
-  exact Value.compat_mapOptLifetimesRec hD _ hw hc (Value.LC_mapOptLifetimes _ τ hc)
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) : Compat D τ (τ.substLifetimes φ) :=
+  Compat.self_substLifetimes φ hD hw hc
 
 /-- The field types of a constructor at endpoints of the images of the type arguments are
     endpoints of the images of the field types, in every premise context in which the arguments
