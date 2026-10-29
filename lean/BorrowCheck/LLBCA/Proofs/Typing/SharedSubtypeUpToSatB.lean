@@ -122,6 +122,31 @@ theorem Env.LoansHiddenSat.satBelowBound_of_admissible {Γ : LftCtx} {Ω : Env}
   exact h hl hρo hρ lam η _ hlam ((hlog.lowerLam hlam).trans (.read hrP hP))
     ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩
 
+/-- Lean-only: `v` lies below the content of a shared loan of `Ω` whose lifetime is a bound of
+    `U`, along a logical read whose path conditions hold for every lifetime bounded by `U` in
+    every context (e.g. the initial lifetimes of the mutable borrows and reserved loans crossed,
+    and of the cyclic reserved borrows jumped through, are bounds). Unlike
+    `Value.BoundAdmissible`, it only depends on `Ω`. Proof-only. -/
+def Value.BoundAt (Ω : Env) (U : List (Option Lifetime)) (v : Value) : Prop :=
+  ∃ (π_o : Path) (vis : Bool) (ℓ : LoanId) (ρ_o : Option Lifetime) (w : Value),
+    EnvRead Ω π_o (.shrLoan vis ℓ ρ_o w) ∧ ρ_o ∈ U ∧
+    ∀ (Γ : BC.LftCtx) (ρ : Lifetime), (∀ u ∈ U, LftLe Γ (some ρ) u) →
+      HiddenLogicalRead Γ Ω ρ w v
+
+/-- Bounds below a shared loan of `Ω` are admissible in every context. -/
+theorem Value.BoundAt.admissible {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)} {v : Value}
+    (h : Value.BoundAt Ω U v) : Value.BoundAdmissible Γ Ω U v := by
+  intro ρ _ hρU
+  obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hlog⟩ := h
+  exact ⟨π_o, vis, ℓ, ρ_o, w, hl, hρU ρ_o hρo, hlog Γ ρ hρU⟩
+
+/-- The content of a shared loan is below it, bounded by its lifetime. -/
+theorem Value.BoundAt.loan {Ω : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {ρ_l : Option Lifetime} {v : Value} (hl : EnvRead Ω π_l (.shrLoan vis ℓ ρ_l v)) :
+    Value.BoundAt Ω [ρ_l] v :=
+  ⟨π_l, vis, ℓ, ρ_l, v, hl, List.mem_singleton_self _,
+    fun _ _ _ => .read (Read.base rfl rfl) ShcPath.nil⟩
+
 /-! ### Bounded views up to saturation -/
 
 /-- Lean-only: the bounded shared view `v ⊑ τ` in the mode `m` holds *up to the saturation of
