@@ -432,6 +432,9 @@ theorem SharedSubtypeVT.tuple_fields
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
   | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
       simp_all only [reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type) and the field views lowered back to `shared-exists(ρ')`, which this `cases`-based inversion cannot do.
+      sorry
 
 theorem MatchPreparation.rebuild_tuple
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω Ω' : Env}
@@ -519,6 +522,9 @@ theorem SharedSubtypeVT.cons_fields
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
   | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
       simp_all only [reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type) and the field views lowered back to `shared-exists(ρ')`, which this `cases`-based inversion cannot do.
+      sorry
 
 theorem MatchPreparation.rebuild_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ηs : List Lifetime} {m : BC.ExtSubtypeMode} {Ω Ω' : Env} {pre : Path}
