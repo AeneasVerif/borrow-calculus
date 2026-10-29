@@ -1158,6 +1158,64 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
       hgrowNew.le)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
+/-- The future view of a value satisfying the reserved-borrow conjunct satisfies it. -/
+theorem Value.HiddenRBs.reservedFutureView {Γ : LftCtx} {vis : Bool} {β : Option Lifetime}
+    {v : Value} (h : v.HiddenRBs Γ) : (v.reservedFutureView vis β).HiddenRBs Γ := by
+  unfold Value.reservedFutureView
+  split
+  case isTrue => exact Value.HiddenRBs.fakeMutLoan h
+  case isFalse => exact h
+
+theorem Value.HiddenRBs.activationMutLoan {Γ : LftCtx} {vis : Bool} {ℓ : LoanId}
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} :
+    (Value.activationMutLoan vis ℓ β₀ β τ_f τs).HiddenRBs Γ :=
+  Value.HiddenRBs.mutLoan.reservedFutureView
+
+theorem Value.HiddenRBs.activationCyclicResLoan {Γ : LftCtx} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (h : v_c.HiddenRBs Γ) :
+    (Value.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).HiddenRBs Γ :=
+  (Value.HiddenRBs.cyclicResLoan h).reservedFutureView
+
+/-- ReorgEnd-ReservedBorrow-Activate keeps the reserved-borrow conjunct of `hidden_wf`: the
+    loan write holds no reserved borrow, and the borrow write holds the loan's current value
+    moved along its subtyped sequence. -/
+theorem Env.HiddenRBs.resBorrow_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω₁ Ω₂ : Env}
+    {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
+    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value}
+    {ts_l ts_b τs : List BC.Value} {current returned : Value}
+    (h : Env.HiddenRBs Γ Ω)
+    (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
+    (hs : subtypedValSequence D Δ Γe Α Λ current τs returned)
+    (hwLoan : EnvWrite Ω π_l
+      (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
+    (hwBorrow : EnvWrite Ω₁ π_b
+      (if res_b then
+        .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂) :
+    Env.HiddenRBs Γ Ω₂ := by
+  have hcur : current.HiddenRBs Γ :=
+    (h.read hloan).of_read (.resLoan rfl rfl (.base rfl rfl))
+  have hret : returned.HiddenRBs Γ := hs.hiddenRBs hcur
+  have hnewL : (if res then Value.activatedResLoan α_l p_l current.toBC β_l
+      (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+    else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).HiddenRBs Γ := by
+    cases res with
+    | false => exact Value.HiddenRBs.ghost Value.HiddenRBs.activationMutLoan
+    | true => exact Value.HiddenRBs.activatedResLoan Value.HiddenRBs.activationMutLoan
+  have hnewB : (if res_b then
+      Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+        (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
+    else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned).HiddenRBs Γ := by
+    cases res_b with
+    | false => exact Value.HiddenRBs.mutBorrow hret
+    | true => exact Value.HiddenRBs.activatedResBorrow (Value.HiddenRBs.mutBorrow hret)
+  exact (h.write hnewL hwLoan).write hnewB hwBorrow
+
 end BorrowCheck.LLBCA
 
 end

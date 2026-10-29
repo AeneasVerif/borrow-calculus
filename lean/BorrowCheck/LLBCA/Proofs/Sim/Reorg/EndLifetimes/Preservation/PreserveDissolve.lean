@@ -769,10 +769,16 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         exact sorry
       exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2,
             (by
-              -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after dissolving a cyclic pair (ReorgEnd-CyclicMutableBorrow / -CyclicReservedBorrow): the reserved borrows of
-              -- the written values are reserved borrows of the pre-step environment (or moved
-              -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
-              exact sorry)⟩)⟩,
+              have hvc : v_c.HiddenRBs Γ :=
+                (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
+                  (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+              have hres : restored.HiddenRBs Γ := hsequence.hiddenRBs hvc
+              have hnewL : (if vis then Value.fakeMutLoan α_l restored else restored).HiddenRBs Γ := by
+                cases vis with
+                | false => exact hres
+                | true => exact Value.HiddenRBs.fakeMutLoan hres
+              exact (hinv.hiddenInv.hiddenRBs.write Value.HiddenRBs.deadMutBorrow hwrite_b).write
+                hnewL hwrite_l)⟩)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

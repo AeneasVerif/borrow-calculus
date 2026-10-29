@@ -287,10 +287,12 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
             simp only [Value.hiddenAdtM, hsequence.hiddenAdtM_eq, zero_add, add_zero, le_refl]
           exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2,
             (by
-              -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after resolving a cyclic reservation (ReorgEnd-CyclicReservedBorrow): the reserved borrows of
-              -- the written values are reserved borrows of the pre-step environment (or moved
-              -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
-              exact sorry)⟩) },
+              have hcur : current.HiddenRBs Γ :=
+                (hinv.hiddenInv.hiddenRBs.read hloan).of_read
+                  (.cyclicResLoan rfl rfl (.base rfl rfl))
+              exact (hinv.hiddenInv.hiddenRBs.write
+                (Value.HiddenRBs.ghost Value.HiddenRBs.mutLoan) hwLoan).write
+                (Value.HiddenRBs.mutBorrow (hsequence.hiddenRBs hcur)) hwBorrow)⟩) },
     hn₂, hhard, hcount, hmass,
     ((hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written).append
       (.ghost rfl rfl (.base rfl rfl)),

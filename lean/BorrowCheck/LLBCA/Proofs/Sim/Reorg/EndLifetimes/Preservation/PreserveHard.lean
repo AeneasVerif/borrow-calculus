@@ -13,11 +13,17 @@ theorem subtypedValSequence.hiddenRBs {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {Γ : LftCtx} {v v_r : Value}
     {τs : List BC.Value} (hseq : subtypedValSequence D Δ Γe Α Λ v τs v_r)
     (h : v.HiddenRBs Γ) : v_r.HiddenRBs Γ := by
-  -- TODO(exadt-w3): Subtype-ReservedBorrow (and the -Right rules) relate
-  -- `RB res ℓ α₀ α … β₀ β …` to `RB res' ℓ α₀ α' … β₀ β' …` with `α ≤ α'`, `β' ≤ β`; the
-  -- reserved-borrow conjunct of `hidden_wf` for `(α₀, α', β')` needs `α'`, `β'` not hidden
-  -- unless equal to `α₀`, and the third clause for `β'`. Not derivable from the rule's
-  -- premises alone (they do not record that `α'`, `β'` avoid `Γ.hidden`).
+  -- TODO(exadt-w3): FALSE as stated, even for `Γe = ext(kill(Γ, Α))` (Tests/
+  -- SubtypedSeqHiddenRBsCex.lean): Subtype-ReservedBorrow moves `RB(α₀, α, β)` to
+  -- `RB(α₀, α', β')` with `α ≤ α'`, `β' ≤ β` in `Γe`, which says nothing when `α ∈ Α` is dead
+  -- there, and nothing keeps `α'`, `β'` out of `Γ.hidden`. The simulation cannot choose the
+  -- step: the Reorg-End rules require `toBC(v_i) = τ_i`, so the restored reserved borrows at
+  -- BC-visible positions carry the lifetimes of the stored views `τ⃗` there. The callers can only supply the
+  -- missing facts from an invariant on the stored views of the restored loans (VML / CML / CRL /
+  -- RL futures, CRB / RB promised views): at every reserved-borrow position of the loan's
+  -- content, the views' lifetimes `(α', β')` satisfy `HiddenRBOk Γ α₀ α' β'` (or: the views are
+  -- free of `Γ.hidden` and their sequence holds in the phase's `Γ`, not only in
+  -- `kill(Γ, Α)`). `Env.ReorgInvariant` has neither: owner decision (invariant change).
   sorry
 
 /-- A value without children which is not a reserved borrow satisfies the reserved-borrow
@@ -43,6 +49,106 @@ theorem Value.HiddenRBs.fakeMutLoan {Γ : LftCtx} {α : Option Lifetime} {v : Va
         simp only [Value.childAt, Option.some.injEq] at hc
         exact ⟨rfl, hc.symm⟩
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc) h
+
+/-- A mutable loan has no child, so it satisfies the reserved-borrow conjunct. -/
+theorem Value.HiddenRBs.mutLoan {Γ : LftCtx} {vis : Bool} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} :
+    (Value.mutLoan vis ℓ α₀ α τ_f τs).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- A cyclic reserved borrow has no child, so it satisfies the reserved-borrow conjunct. -/
+theorem Value.HiddenRBs.cyclicResBorrow {Γ : LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} :
+    (Value.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- A cyclic mutable loan has no child, so it satisfies the reserved-borrow conjunct. -/
+theorem Value.HiddenRBs.cyclicMutLoan {Γ : LftCtx} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} :
+    (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- A cyclic mutable borrow of a value satisfying the reserved-borrow conjunct satisfies it. -/
+theorem Value.HiddenRBs.cyclicMutBorrow {Γ : LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (h : v.HiddenRBs Γ) : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | cycle =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact hc ▸ h
+      | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- A ghost of a value satisfying the reserved-borrow conjunct satisfies it. -/
+theorem Value.HiddenRBs.ghost {Γ : LftCtx} {v : Value} {ηs : List Lifetime}
+    (h : v.HiddenRBs Γ) : (Value.ghost v ηs).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | loan =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact hc ▸ h
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- A mutable borrow of a value satisfying the reserved-borrow conjunct satisfies it. -/
+theorem Value.HiddenRBs.mutBorrow {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    (h : v.HiddenRBs Γ) : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | deref =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact hc ▸ h
+      | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- An activated reserved borrow over a value satisfying the reserved-borrow conjunct
+    satisfies it. -/
+theorem Value.HiddenRBs.activatedResBorrow {Γ : LftCtx} {α β : Option Lifetime}
+    {τ_p τ_f : BC.Value} {v : Value}
+    (h : v.HiddenRBs Γ) : (Value.activatedResBorrow α τ_p β τ_f v).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | loan =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact hc ▸ h
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- An activated reserved loan over a value satisfying the reserved-borrow conjunct
+    satisfies it. -/
+theorem Value.HiddenRBs.activatedResLoan {Γ : LftCtx} {α β : Option Lifetime}
+    {τ_p τ_c τ_f : BC.Value} {v : Value} {ηs : List Lifetime}
+    (h : v.HiddenRBs Γ) : (Value.activatedResLoan α τ_p τ_c β τ_f v ηs).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | loan =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact hc ▸ h
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+
+/-- A cyclic reserved loan of a value satisfying the reserved-borrow conjunct satisfies it. -/
+theorem Value.HiddenRBs.cyclicResLoan {Γ : LftCtx} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
+    (h : v.HiddenRBs Γ) : (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v).HiddenRBs Γ :=
+  Value.HiddenRBs.of_children (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e c hc => by
+      cases e with
+      | loan =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact hc ▸ h
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
 
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

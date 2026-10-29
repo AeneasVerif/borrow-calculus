@@ -95,6 +95,19 @@ theorem Value.HiddenRBs.of_oneChild {Γ : LftCtx} {w old : Value} {e : PathElem}
       obtain ⟨rfl, rfl⟩ := hch e' c hc
       exact h S' res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hrc
 
+/-- A value which is not a reserved borrow and whose children satisfy the reserved-borrow
+    conjunct satisfies it. -/
+theorem Value.HiddenRBs.of_children {Γ : LftCtx} {w : Value}
+    (hnot : ∀ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
+      w ≠ .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f)
+    (hch : ∀ e c, w.childAt e = some c → c.HiddenRBs Γ) : w.HiddenRBs Γ := by
+  intro S res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  cases S with
+  | nil => exact (hnot res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (hr.det (.base rfl rfl)).symm).elim
+  | cons e S' =>
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      exact hch e c hc S' res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hrc
+
 /-- A reserved borrow has no child, so no write strictly below a value produces one. -/
 theorem Write.not_resBorrow_target {old new : Value} {S : PathElems} {res : Bool}
     {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
@@ -128,6 +141,16 @@ theorem Env.HiddenRBs.write {Γ : LftCtx} {Ω Ω' : Env} {p : Path} {new : Value
   intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
   rcases hw.read_cases hr with ⟨-, hr₀⟩ | ⟨S, -, hrS⟩ | ⟨S, -, hS, old, -, hwo⟩
   · exact h π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr₀
+  · exact hnew S res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hrS
+  · exact (hwo.not_resBorrow_target hS).elim
+
+/-- Writing a value whose reserved borrows satisfy the conjunct inside a value satisfying it
+    keeps the reserved-borrow conjunct. -/
+theorem Value.HiddenRBs.write {Γ : LftCtx} {v v' new : Value} {P : PathElems}
+    (h : v.HiddenRBs Γ) (hnew : new.HiddenRBs Γ) (hw : Write v P new v') : v'.HiddenRBs Γ := by
+  intro R res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  rcases hw.read_cases hr with ⟨-, hr₀⟩ | ⟨S, -, hrS⟩ | ⟨S, -, hS, old, -, hwo⟩
+  · exact h R res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr₀
   · exact hnew S res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hrS
   · exact (hwo.not_resBorrow_target hS).elim
 
