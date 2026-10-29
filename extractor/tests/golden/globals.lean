@@ -124,7 +124,7 @@ crate Golden.Globals begin
     _4 = copy _g0;
     _3 = &*_4;
     _2 = &*_3;
-    _f_1 = Foo::<'_7>(move _2);
+    _f_1 = Foo(move _2);
     _x1 = &mut _2;
     _u2 = storage_dead::<'static, '_x1, &'_3 i32>(move _x1);
     _x3 = &mut _3;

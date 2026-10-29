@@ -59,7 +59,7 @@ crate BorrowCheck.Tests.Borrowck.StructFieldMoveWithDropBorrow begin
 
     _2 = &mut *orig.0;
     _3 = move orig.1;
-    _0 = AtomicRefMut::<'_7>(move _2, move _3);
+    _0 = AtomicRefMut(move _2, move _3);
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, AtomicBorrowRefMut>(move _x0);
     _x2 = &mut _2;

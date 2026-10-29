@@ -207,10 +207,10 @@ pub enum Op {
     Copy(Place),
     Lit(Lit),
     Tuple(Vec<Op>),
-    /// `T::<'a…, τ…>::C(op…)` (`ctor = Some C`) or `S::<'a…, τ…>(op…)`.
+    /// `T::<τ…>::C(op…)` (`ctor = Some C`) or `S::<τ…>(op…)`: no lifetime
+    /// arguments.
     Cons {
         ty: String,
-        lfts: Vec<Lft>,
         tys: Vec<Ty>,
         ctor: Option<String>,
         args: Vec<Op>,
@@ -446,8 +446,8 @@ pub fn op(o: &Op) -> String {
         Op::Lit(l) => lit(l),
         Op::Tuple(os) if os.len() == 1 => format!("({},)", op(&os[0])),
         Op::Tuple(os) => format!("({})", sep(os, ", ", op)),
-        Op::Cons { ty, lfts, tys, ctor, args } => {
-            let mut s = format!("{ty}{}", turbofish(lfts, tys));
+        Op::Cons { ty, tys, ctor, args } => {
+            let mut s = format!("{ty}{}", turbofish(&[], tys));
             if let Some(c) = ctor {
                 write!(s, "::{c}").unwrap();
             }

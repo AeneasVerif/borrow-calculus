@@ -67,7 +67,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseMethodReceivers begin
     _8 = copy _g0;
     _4 = &*_8;
     _3 = &*_4;
-    _2 = Foo::<'_15>(move _3);
+    _2 = Foo(move _3);
     _x1 = &mut _3;
     _u2 = storage_dead::<'static, '_x1, &'_7 i32>(move _x1);
     a = &mut _2;

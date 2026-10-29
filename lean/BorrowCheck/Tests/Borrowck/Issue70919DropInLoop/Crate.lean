@@ -76,7 +76,7 @@ crate BorrowCheck.Tests.Borrowck.Issue70919DropInLoop begin
     base = true;
     _4 = &mut base;
     _3 = &two_phase *_4;
-    wrapper = WrapperWithDrop::<'_9>(move _3);
+    wrapper = WrapperWithDrop(move _3);
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, &'_3 mut bool>(move _x0);
     _x2 = &mut _4;
@@ -104,7 +104,7 @@ crate BorrowCheck.Tests.Borrowck.Issue70919DropInLoop begin
       base = false;
       _9 = &mut base;
       _8 = &two_phase *_9;
-      _7 = WrapperWithDrop::<'_18>(move _8);
+      _7 = WrapperWithDrop(move _8);
       _x8 = &mut _8;
       _u1 = storage_dead::<'static, '_x8, &'_7 mut bool>(move _x8);
       wrapper = move _7;

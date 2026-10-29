@@ -91,8 +91,8 @@
 //! - `a ⊙ b` (wrapping, or UB on overflow: guarded by an explicit assert),
 //!   `!a`, `-a`, `a as τ_int` ↦ the same; `a checked.⊙ b` ↦
 //!   `checked_⊙_τ(a, b)`, an intrinsic returning `(τ, bool)`
-//! - aggregates: tuple ↦ `(op…)`; struct ↦ `S::<…>(op…)`; variant ↦
-//!   `E::<…>::C(op…)`
+//! - aggregates: tuple ↦ `(op…)`; struct ↦ `S::<τ…>(op…)`; variant ↦
+//!   `E::<τ…>::C(op…)` (the lifetime arguments dropped)
 //! - `storage_live`, place mentions, borrow-checker annotations (fake reads,
 //!   type ascriptions), `nop` ↦ nothing
 //! - `storage_dead x` ↦ `_xk = &mut x; _uk = storage_dead::<'static, '_xk,
@@ -1242,7 +1242,11 @@ impl<'k> Translator<'k> {
                     }
                     None => {
                         let ty = self.type_name(tref.id);
-                        let (lfts, tys) = self.generic_args(&tref.generics);
+                        // the lifetime arguments are not part of a constructor application
+                        if !tref.generics.const_generics.is_empty() {
+                            self.err(Code::ConstGeneric, "const generic argument", ())
+                        }
+                        let tys = tref.generics.types.iter().map(|t| self.ty(t)).collect();
                         let ctor = variant.map(|v| {
                             let d = &self.k.type_decls[tref.id];
                             match &d.kind {
@@ -1250,7 +1254,7 @@ impl<'k> Translator<'k> {
                                 _ => String::new(),
                             }
                         });
-                        bc::Rv::Op(bc::Op::Cons { ty, lfts, tys, ctor, args })
+                        bc::Rv::Op(bc::Op::Cons { ty, tys, ctor, args })
                     }
                 }
             }
@@ -1282,7 +1286,6 @@ impl<'k> Translator<'k> {
     fn result_of(st: &BodyCx) -> bc::Op {
         bc::Op::Cons {
             ty: RESULT.to_owned(),
-            lfts: vec![],
             tys: vec![st.output.clone()],
             ctor: Some("Ok".to_owned()),
             args: vec![bc::Op::Move(bc::Place::var("_0"))],
@@ -1296,7 +1299,6 @@ impl<'k> Translator<'k> {
     fn panic(st: &BodyCx) -> Vec<bc::Stmt> {
         let p = bc::Op::Cons {
             ty: RESULT.to_owned(),
-            lfts: vec![],
             tys: vec![st.output.clone()],
             ctor: Some("Panic".to_owned()),
             args: vec![],

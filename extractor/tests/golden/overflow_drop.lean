@@ -256,7 +256,7 @@ crate Golden.OverflowDrop begin
 
     _0 = ();
     _3 = &mut *a;
-    _s_2 = S::<'_5>(move _3);
+    _s_2 = S(move _3);
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, &'_4 mut u32>(move _x0);
     _0 = ();

@@ -64,7 +64,7 @@ crate BorrowCheck.Tests.Nll.MaybeInitializedDropUninitialized begin
     x = 0i32;
     _4 = &mut x;
     _3 = &mut *_4;
-    wrap = Wrap::<'_6>(move _3);
+    wrap = Wrap(move _3);
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, &'_3 mut i32>(move _x0);
     _x2 = &mut _4;

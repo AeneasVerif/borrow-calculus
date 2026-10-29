@@ -81,7 +81,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowedPointerInStruct5884 begin
     _5 = Box::new(move _6);
     _x0 = &mut _6;
     _u1 = storage_dead::<'static, '_x0, Option<isize>>(move _x0);
-    _ic_2 = Bar::<'_6>(move _5, move _3);
+    _ic_2 = Bar(move _5, move _3);
     _x2 = &mut _5;
     _u1 = storage_dead::<'static, '_x2, Box<Option<isize>>>(move _x2);
     _x3 = &mut _3;
