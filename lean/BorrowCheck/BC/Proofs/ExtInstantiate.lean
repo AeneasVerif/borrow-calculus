@@ -43,21 +43,111 @@ theorem LftCtx.OnlyBelowSelf.le_eq {Ξ : LftCtx} {s : Lifetime} (h : Ξ.OnlyBelo
       cases hd with
       | mem hn => exact absurd hs hn
 
+/-! ### Extending a context along a morphism -/
+
+/-- **Extending both contexts along a morphism** (`LftMorph.extend` without its liveness
+    hypothesis): an image which is not live in the extended target is dead there, which
+    discharges every constraint it is the shorter lifetime of. -/
+theorem LftMorph.extend' {g : Option Lifetime → Option Lifetime} {Γ Γ' : LftCtx}
+    (h : LftMorph g Γ Γ') {βs : List Lifetime} (hβ : ∀ β ∈ βs, LftMorph.FreshFor g β)
+    (hβΓ : ∀ β ∈ βs, β ∉ Γ.live) (E : List LftOptConstraint) :
+    LftMorph g (Γ.extend βs E) (Γ'.extend βs (E.map (LftMorph.optMap g))) := by
+  set P := Γ.extendPre βs E
+  set P' := Γ'.extendPre βs (E.map (LftMorph.optMap g))
+  have hPP' : Ctx.Le P' (Γ'.extend βs (E.map (LftMorph.optMap g))) := by
+    rw [LftCtx.extend_eq_killSet]; exact Ctx.Le.killSet_self _ _
+  have hdeadP : ∀ a, LftDead P a → LftDead P' (g a) := by
+    intro a ha
+    cases ha with
+    | empty => rw [h.none]; exact .empty
+    | mem hn =>
+        rename_i x
+        have hxΓ : x ∉ Γ.live := fun hx => hn (LftCtx.mem_extendPre_live.mpr (Or.inl hx))
+        have hxβ : x ∉ βs := fun hx => hn (LftCtx.mem_extendPre_live.mpr (Or.inr hx))
+        have hd := h.dead x hxΓ
+        rcases hgx : g (some x) with _ | y
+        · exact .empty
+        · rw [hgx] at hd
+          cases hd with
+          | mem hyn =>
+              refine .mem (fun hy => ?_)
+              rcases LftCtx.mem_extendPre_live.mp hy with hy | hy
+              · exact hyn hy
+              · exact hxβ (by have := (hβ y hy).2 _ hgx; cases this; exact hy)
+  have hm : LftMorph g P (Γ'.extend βs (E.map (LftMorph.optMap g))) := by
+    refine ⟨fun k hk => ?_, fun x hx => hPP'.lftDead (hdeadP _ (.mem hx)), h.none, h.cofin⟩
+    obtain ⟨u, v⟩ := k
+    rcases LftCtx.mem_extendPre_constraints hk with hk | ⟨⟨e, he, hu, hv⟩, -, -⟩
+    · rcases LftLe.dead_or_of_constraints_subset (Γ' := P')
+          (fun k hk => Finset.mem_union_left _ hk) (h.le _ hk) with hd | hle
+      · rcases hgu : g (some u) with _ | y
+        · exact .deadLe .empty
+        · by_cases hy : y ∈ P'.live
+          · exfalso
+            rcases LftCtx.mem_extendPre_live.mp hy with hy | hy
+            · rw [hgu] at hd
+              cases hd with
+              | mem hn => exact hn hy
+            · have := (hβ y hy).2 _ hgu
+              cases this
+              exact hβΓ u hy (Γ.liveValid _ hk).1
+          · exact .deadLe (hPP'.lftDead (.mem hy))
+      · exact hPP'.lftLe hle
+    · have he' : LftMorph.optMap g e ∈ E.map (LftMorph.optMap g) := List.mem_map_of_mem he
+      rcases hgu : g (some u) with _ | y
+      · exact .deadLe .empty
+      · by_cases hy : y ∈ P'.live
+        · rcases hgv : g (some v) with _ | z
+          · refine .deadLe ?_
+            rw [LftCtx.extend_eq_killSet]
+            refine LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr
+              ⟨hy, LftMorph.optMap g e, he', ?_, ?_⟩)
+            · simp only [LftMorph.optMap, hu, hgu]
+            · simp only [LftMorph.optMap, hv, hgv]; exact .empty
+          · by_cases hz : z ∈ P'.live
+            · exact hPP'.lftLe (.assum (LftCtx.mem_extendPre_constraints_of he'
+                (by simp only [LftMorph.optMap, hu, hgu])
+                (by simp only [LftMorph.optMap, hv, hgv]) hy hz))
+            · refine .deadLe ?_
+              rw [LftCtx.extend_eq_killSet]
+              refine LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr
+                ⟨hy, LftMorph.optMap g e, he', ?_, ?_⟩)
+              · simp only [LftMorph.optMap, hu, hgu]
+              · simp only [LftMorph.optMap, hv, hgv]; exact .mem hz
+        · exact .deadLe (hPP'.lftDead (.mem hy))
+  rw [LftCtx.extend_eq_killSet Γ]
+  refine hm.killSet (fun k hk => ?_)
+  obtain ⟨-, e, he, hk, hd⟩ := LftCtx.mem_extendKilled.mp hk
+  have he' : LftMorph.optMap g e ∈ E.map (LftMorph.optMap g) := List.mem_map_of_mem he
+  rcases hgk : g (some k) with _ | y
+  · exact .empty
+  · by_cases hy : y ∈ P'.live
+    · rw [LftCtx.extend_eq_killSet]
+      exact LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr ⟨hy, LftMorph.optMap g e, he',
+        by simp only [LftMorph.optMap, hk, hgk], by simpa only [LftMorph.optMap] using hdeadP _ hd⟩)
+    · exact hPP'.lftDead (.mem hy)
+
 /-! ### Instantiation data between extended contexts -/
 
 /-- An instantiation `f` from `Γ` to `Γ'`: a morphism of the lifetime contexts; the bindable
-    lifetimes of `Γ` map injectively (with the other forbidden lifetimes) to bindable lifetimes
-    of `Γ'`, live there and below no other lifetime; a lifetime mapped to a consumed lifetime of
-    `Γ'` is consumed in `Γ`, and one mapped to a bindable lifetime of `Γ'` is forbidden in `Γ`.
-    Proof-only. -/
+    lifetimes of `Γ` map to bindable lifetimes of `Γ'`, live there and below no other lifetime,
+    and `f` identifies no bindable lifetime with another forbidden lifetime; a lifetime mapped
+    to a consumed lifetime of `Γ'` is consumed in `Γ`, one mapped to a bindable lifetime of `Γ'`
+    is forbidden in `Γ`; `Γ'` consumes none of its bindable lifetimes. Proof-only. -/
 structure ExtLftCtx.InstOk (f : Lifetime → Lifetime) (Γ Γ' : ExtLftCtx) : Prop where
   morph : LftMorph (Option.map f) Γ.ctx Γ'.ctx
   exists_map : ∀ x ∈ Γ.exists, f x ∈ Γ'.exists
   consumed_refl : ∀ x, f x ∈ Γ'.consumed → x ∈ Γ.consumed
   exists_refl : ∀ x, f x ∈ Γ'.exists → x ∈ Γ.forbidden
-  inj : Set.InjOn f Γ.forbidden
+  inj : ∀ x ∈ Γ.exists, ∀ y ∈ Γ.forbidden, f x = f y → x = y
   live : Γ'.exists ⊆ Γ'.ctx.live
   onlyBelow : ∀ x ∈ Γ.exists, Γ'.ctx.OnlyBelowSelf (f x)
+  disj : Γ'.exists ∩ Γ'.consumed = ∅
+
+/-- The component of a split of `Γ'` along an instantiation: the images of the bindable
+    lifetimes of the source component. Proof-only. -/
+def ExtLftCtx.splitImage (f : Lifetime → Lifetime) (Γ' Γk : ExtLftCtx) : ExtLftCtx :=
+  ⟨Γ'.ctx, Γk.exists.image f, Γ'.consumed ∪ (Γ'.exists \ Γk.exists.image f)⟩
 
 namespace ExtLftCtx.InstOk
 
@@ -89,15 +179,21 @@ theorem noForbidden (h : InstOk f Γ Γ') {τ : Value} (hτ : Γ.NoForbidden τ)
   obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hy₁
   exact Finset.notMem_empty x (hτ ▸ Finset.mem_inter.mpr ⟨hx, h.forbidden_refl hy₂⟩)
 
-theorem sealed (h : InstOk f Γ Γ') : InstOk f Γ.seal Γ'.seal where
-  morph := h.morph
-  exists_map := fun x hx => absurd hx (Finset.notMem_empty x)
-  consumed_refl := fun x hx => h.forbidden_refl hx
-  exists_refl := fun x hx => absurd hx (Finset.notMem_empty _)
-  inj := by
-    simpa only [ExtLftCtx.forbidden_seal] using h.inj
-  live := Finset.empty_subset _
-  onlyBelow := fun x hx => absurd hx (Finset.notMem_empty x)
+/-- An instantiation between contexts binding nothing: only the reflection of the
+    consumed lifetimes is left. -/
+theorem of_sealed (hm : LftMorph (Option.map f) Γ.ctx Γ'.ctx) (hX : Γ.exists = ∅)
+    (hX' : Γ'.exists = ∅) (hc : ∀ x, f x ∈ Γ'.consumed → x ∈ Γ.consumed) : InstOk f Γ Γ' where
+  morph := hm
+  exists_map := fun x hx => absurd (hX ▸ hx) (Finset.notMem_empty x)
+  consumed_refl := hc
+  exists_refl := fun x hx => absurd (hX' ▸ hx) (Finset.notMem_empty _)
+  inj := fun x hx => absurd (hX ▸ hx) (Finset.notMem_empty x)
+  live := by rw [hX']; exact Finset.empty_subset _
+  onlyBelow := fun x hx => absurd (hX ▸ hx) (Finset.notMem_empty x)
+  disj := by rw [hX']; exact Finset.empty_inter _
+
+theorem sealed (h : InstOk f Γ Γ') : InstOk f Γ.seal Γ'.seal :=
+  of_sealed h.morph rfl rfl fun _ hx => h.forbidden_refl hx
 
 theorem restrict (h : InstOk f Γ Γ') (α : Option Lifetime) :
     InstOk f (Γ.restrict α) (Γ'.restrict (α.map f)) where
@@ -120,10 +216,18 @@ theorem restrict (h : InstOk f Γ Γ') (α : Option Lifetime) :
     simp only [ExtLftCtx.restrict, Finset.mem_filter] at hx
     exact h.exists_refl x hx.1
   inj := by
-    rw [ExtLftCtx.forbidden_restrict]
-    exact h.inj
+    intro x hx y hy
+    rw [ExtLftCtx.forbidden_restrict] at hy
+    exact h.inj x (Finset.mem_filter.mp hx).1 y hy
   live := fun x hx => h.live (Finset.mem_filter.mp hx).1
   onlyBelow := fun x hx => h.onlyBelow x (Finset.mem_filter.mp hx).1
+  disj := by
+    apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    simp only [ExtLftCtx.restrict, Finset.mem_inter, Finset.mem_union, Finset.mem_filter] at hx
+    rcases hx.2 with hc | hc
+    · exact Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hc⟩)
+    · exact hc.2 hx.1.2
 
 theorem withExists_diff (h : InstOk f Γ Γ') {γs : Finset Lifetime} (hγ : γs ⊆ Γ.exists) :
     InstOk f (Γ.withExists (Γ.exists \ γs)) (Γ'.withExists (Γ'.exists \ γs.image f)) where
@@ -132,7 +236,7 @@ theorem withExists_diff (h : InstOk f Γ Γ') {γs : Finset Lifetime} (hγ : γs
     intro x hx
     simp only [ExtLftCtx.withExists, Finset.mem_sdiff, Finset.mem_image] at hx ⊢
     refine ⟨h.exists_map x hx.1, fun ⟨y, hy, he⟩ => hx.2 ?_⟩
-    have : y = x := h.inj (Finset.mem_union_left _ (hγ hy)) (Finset.mem_union_left _ hx.1) he
+    have : y = x := h.inj y (hγ hy) x (Finset.mem_union_left _ hx.1) he
     exact this ▸ hy
   consumed_refl := fun x hx => h.consumed_refl x hx
   exists_refl := by
@@ -142,15 +246,15 @@ theorem withExists_diff (h : InstOk f Γ Γ') {γs : Finset Lifetime} (hγ : γs
     rcases Finset.mem_union.mp (h.exists_refl x hx.1) with hx' | hx'
     · exact Or.inl ⟨hx', fun hm => hx.2 ⟨x, hm, rfl⟩⟩
     · exact Or.inr hx'
-  inj := by
-    refine h.inj.mono fun x hx => ?_
-    simp only [ExtLftCtx.forbidden, ExtLftCtx.withExists, Finset.coe_union, Set.mem_union,
-      Finset.mem_coe, Finset.mem_sdiff] at hx ⊢
-    rcases hx with hx | hx
-    · exact Or.inl hx.1
-    · exact Or.inr hx
+  inj := fun x hx y hy => h.inj x (Finset.mem_sdiff.mp hx).1 y
+    (ExtLftCtx.forbidden_withExists_diff_subset Γ γs hy)
   live := fun x hx => h.live (Finset.mem_sdiff.mp hx).1
   onlyBelow := fun x hx => h.onlyBelow x (Finset.mem_sdiff.mp hx).1
+  disj := by
+    apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    simp only [ExtLftCtx.withExists, Finset.mem_inter, Finset.mem_sdiff] at hx
+    exact Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
 
 theorem kill (h : InstOk f Γ Γ') (α : Option Lifetime) :
     InstOk f (Γ.kill α) (Γ'.kill (α.map f)) where
@@ -168,7 +272,7 @@ theorem kill (h : InstOk f Γ Γ') (α : Option Lifetime) :
       have he := (h.onlyBelow x hx.1).le_eq hlive hle rfl
       simp only [Option.some.injEq] at he
       have hafx : f a ∈ Γ'.exists := he ▸ h.exists_map x hx.1
-      have ha : a = x := h.inj (h.exists_refl a hafx) (Finset.mem_union_left _ hx.1) he
+      have ha : x = a := h.inj x hx.1 a (h.exists_refl a hafx) he.symm
       exact ha ▸ .refl rfl
   consumed_refl := fun x hx => h.consumed_refl x hx
   exists_refl := by
@@ -183,7 +287,8 @@ theorem kill (h : InstOk f Γ Γ') (α : Option Lifetime) :
       cases hdead with
       | mem hn => exact hn hx.2
     · exact Or.inr hx'
-  inj := h.inj.mono (ExtLftCtx.forbidden_kill_subset Γ α)
+  inj := fun x hx y hy => h.inj x (Finset.mem_inter.mp hx).1 y
+    (ExtLftCtx.forbidden_kill_subset Γ α hy)
   live := fun x hx => (Finset.mem_inter.mp hx).2
   onlyBelow := by
     intro x hx c hc hs
@@ -191,6 +296,72 @@ theorem kill (h : InstOk f Γ Γ') (α : Option Lifetime) :
     rcases α with _ | a
     · exact h.onlyBelow x hx' c hc hs
     · exact h.onlyBelow x hx' c (Finset.mem_filter.mp hc).1 hs
+  disj := by
+    apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    simp only [ExtLftCtx.kill, Finset.mem_inter] at hx
+    exact Finset.notMem_empty x (h.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+
+/-- **Splits along an instantiation**: the split of the target into the images of the
+    bindable lifetimes of the source components. -/
+theorem split (h : InstOk f Γ Γ') {Γs : List ExtLftCtx} (hs : Γ.Split Γs) :
+    Γ'.Split (Γs.map (ExtLftCtx.splitImage f Γ')) ∧
+      ∀ k (hk : k < Γs.length), InstOk f Γs[k] (ExtLftCtx.splitImage f Γ' Γs[k]) := by
+  have hsub : ∀ k (hk : k < Γs.length), Γs[k].exists ⊆ Γ.exists := fun k hk y hy =>
+    hs.2.1 (Finset.mem_biUnion.mpr ⟨⟨k, hk⟩, Finset.mem_univ _, hy⟩)
+  refine ⟨⟨fun k => ?_, ?_, fun k j hkj => ?_, fun k => ?_⟩, fun k hk => ?_⟩
+  · simp [ExtLftCtx.splitImage]
+  · intro y hy
+    obtain ⟨k, -, hy⟩ := Finset.mem_biUnion.mp hy
+    simp only [Fin.getElem_fin, List.getElem_map, ExtLftCtx.splitImage] at hy
+    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hy
+    exact h.exists_map x (hsub k (by simpa using k.2) hx)
+  · apply Finset.eq_empty_of_forall_notMem
+    intro y hy
+    simp only [Fin.getElem_fin, List.getElem_map, ExtLftCtx.splitImage, Finset.mem_inter,
+      Finset.mem_image] at hy
+    obtain ⟨⟨a, ha, rfl⟩, ⟨b, hb, he⟩⟩ := hy
+    have hk : (k : Nat) < Γs.length := by simpa using k.2
+    have hj : (j : Nat) < Γs.length := by simpa using j.2
+    have hab : a = b := h.inj a (hsub k hk ha) b (Finset.mem_union_left _ (hsub j hj hb)) he.symm
+    subst hab
+    have hkj' : (⟨k, hk⟩ : Fin Γs.length) ≠ ⟨j, hj⟩ := fun he' =>
+      hkj (Fin.ext (by simpa using congrArg Fin.val he'))
+    have := hs.2.2.1 ⟨k, hk⟩ ⟨j, hj⟩ hkj'
+    exact Finset.notMem_empty a (this ▸ Finset.mem_inter.mpr ⟨ha, hb⟩)
+  · simp [ExtLftCtx.splitImage]
+  · have hctx : Γs[k].ctx = Γ.ctx := by simpa using hs.1 ⟨k, hk⟩
+    have hcons : Γs[k].consumed = Γ.consumed ∪ (Γ.exists \ Γs[k].exists) := by
+      simpa using hs.2.2.2 ⟨k, hk⟩
+    have hF : Γs[k].forbidden ⊆ Γ.forbidden := hs.forbidden_subset k hk
+    refine ⟨by rw [hctx]; exact h.morph, fun x hx => Finset.mem_image_of_mem f hx,
+      fun x hx => ?_, fun x hx => ?_, fun x hx y hy => h.inj x (hsub k hk hx) y (hF hy),
+      fun x hx => ?_, fun x hx => h.onlyBelow x (hsub k hk hx), ?_⟩
+    · rw [hcons]
+      simp only [ExtLftCtx.splitImage, Finset.mem_union, Finset.mem_sdiff,
+        Finset.mem_image] at hx ⊢
+      rcases hx with hx | ⟨hxE, hxn⟩
+      · exact Or.inl (h.consumed_refl x hx)
+      · rcases Finset.mem_union.mp (h.exists_refl x hxE) with hx' | hx'
+        · exact Or.inr ⟨hx', fun hm => hxn ⟨x, hm, rfl⟩⟩
+        · exact Or.inl hx'
+    · simp only [ExtLftCtx.splitImage, Finset.mem_image] at hx
+      obtain ⟨y, hy, he⟩ := hx
+      have hxF : x ∈ Γ.forbidden := h.exists_refl x (he ▸ h.exists_map y (hsub k hk hy))
+      have hyx : y = x := h.inj y (hsub k hk hy) x hxF he
+      subst hyx
+      exact Finset.mem_union_left _ hy
+    · simp only [ExtLftCtx.splitImage, Finset.mem_image] at hx
+      obtain ⟨y, hy, rfl⟩ := hx
+      exact h.live (h.exists_map y (hsub k hk hy))
+    · apply Finset.eq_empty_of_forall_notMem
+      intro y hy
+      simp only [ExtLftCtx.splitImage, Finset.mem_inter, Finset.mem_union, Finset.mem_sdiff,
+        Finset.mem_image] at hy
+      obtain ⟨⟨x, hx, rfl⟩, hc | ⟨-, hn⟩⟩ := hy
+      · exact Finset.notMem_empty _ (h.disj ▸
+          Finset.mem_inter.mpr ⟨h.exists_map x (hsub k hk hx), hc⟩)
+      · exact hn ⟨x, hx, rfl⟩
 
 end ExtLftCtx.InstOk
 
