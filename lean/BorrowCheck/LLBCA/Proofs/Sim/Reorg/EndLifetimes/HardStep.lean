@@ -1403,10 +1403,12 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
             (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2,
             (by
-              -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after this hard ending step (borrow write): the reserved borrows of
-              -- the written values are reserved borrows of the pre-step environment (or moved
-              -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
-              exact sorry)⟩)⟩,
+              have hv : v.HiddenRBs Γ :=
+                (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
+                  (.derefMutBorrow rfl rfl (.base rfl rfl))
+              exact hinv.hiddenInv.hiddenRBs.write
+                (Value.HiddenRBs.cyclicMutBorrow
+                  (hv.write Value.HiddenRBs.cyclicMutLoan hwriteInner)) hwrite_b)⟩)⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)

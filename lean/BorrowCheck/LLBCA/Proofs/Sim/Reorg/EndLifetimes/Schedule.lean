@@ -2919,11 +2919,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
                   exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2,
-                  (by
-                    -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after activating a disjoint reserved pair: the reserved borrows of
-                    -- the written values are reserved borrows of the pre-step environment (or moved
-                    -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
-                    exact sorry)⟩) }
+                  hinv.hiddenInv.hiddenRBs.resBorrow_activation hloan hseq hwLoan hwBorrow⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
@@ -3093,10 +3089,29 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
                   hrest.1, hrest.2,
                   (by
-                    -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after creating a cyclic reservation (ReorgEnd-ReservedBorrow-Cyclic): the reserved borrows of
-                    -- the written values are reserved borrows of the pre-step environment (or moved
-                    -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
-                    exact sorry)⟩) }
+                    have hcurRB : current.HiddenRBs Γ :=
+                      (hinv.hiddenInv.hiddenRBs.read hloan).of_read
+                        (.resLoan rfl rfl (.base rfl rfl))
+                    have hborrowNew : (if res_b then
+                        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+                          (.cyclicResBorrow ℓ ∅ β₀ β_b f_b_0 f_b p_b ts_b)
+                      else .cyclicResBorrow ℓ ∅ β₀ β_b f_b_0 f_b p_b ts_b).HiddenRBs Γ := by
+                      cases res_b with
+                      | false => exact Value.HiddenRBs.cyclicResBorrow
+                      | true =>
+                          exact Value.HiddenRBs.activatedResBorrow Value.HiddenRBs.cyclicResBorrow
+                    have hcutRB : cut.HiddenRBs Γ := hcurRB.write hborrowNew hwrite
+                    have hloanNew : (if res then
+                        Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+                          (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut)
+                          current.hiddenOf.toList
+                      else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).HiddenRBs Γ := by
+                      cases res with
+                      | false => exact Value.HiddenRBs.activationCyclicResLoan hcutRB
+                      | true =>
+                          exact Value.HiddenRBs.activatedResLoan
+                            (Value.HiddenRBs.activationCyclicResLoan hcutRB)
+                    exact hinv.hiddenInv.hiddenRBs.write hloanNew houterWrite)⟩) }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
@@ -3263,10 +3278,17 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
                     ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub),
                   (by
-                    -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after returning a nested cyclic reservation: the reserved borrows of
-                    -- the written values are reserved borrows of the pre-step environment (or moved
-                    -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
-                    exact sorry)⟩) }
+                    have hcurRB : current.HiddenRBs Γ :=
+                      (hinv.hiddenInv.hiddenRBs.read hloan).of_read
+                        (.cyclicResLoan rfl rfl (.base rfl rfl))
+                    have hfRB : v_f.HiddenRBs Γ :=
+                      hseqF.hiddenRBs (hseqP.hiddenRBs
+                        (hcurRB.write Value.HiddenRBs.deadMutBorrow hwrite))
+                    have hnewRB : (if vis then Value.fakeMutLoan β'_l v_f else v_f).HiddenRBs Γ := by
+                      cases vis with
+                      | false => exact hfRB
+                      | true => exact Value.HiddenRBs.fakeMutLoan hfRB
+                    exact hinv.hiddenInv.hiddenRBs.write hnewRB houterWrite)⟩) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1
