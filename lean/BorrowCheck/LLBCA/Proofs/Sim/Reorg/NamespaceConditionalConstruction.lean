@@ -904,7 +904,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
               rw [Finset.union_comm]
           | true => simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.Subset.refl])
         (fun _ _ _ a ha => LftCtx.not_hidden_of_toBC_live (hliveBC.live_of_mem τ ha))
-        (Value.HiddenRBs.of_oneChild (e := .ifThenElse) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)
+        (Value.HiddenRBs.of_oneChild (e := .ifThenElse) (fun _ _ _ _ _ _ _ _ _ _ h => by cases h)
           (fun e' c hc => by
             cases e' with
             | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
