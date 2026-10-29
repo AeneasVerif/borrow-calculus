@@ -31,6 +31,9 @@ theorem physical_view_frameTransport
     -- (as in `PhysicalViewUpdatePlaceResult.refines`): the BC image folds back into
     -- `T⟨α?⃗, τ⃗⟩` only by extended subtyping (ExtSubtype-Cons-Adt binding `γ⃗`), while
     -- `EnvWrite.retarget_preserves`/`physicalRefine` take a plain BC subtype.
+    -- A physical leaf is reached without crossing a shared borrow, so its BC path mode is
+    -- `regular`: InstExists-View is excluded, and InstExists-None has no existential
+    -- lifetime; this case only arises from InstExists-Reveal (`source_match_instExists`).
     sorry
   replace htow : w.toBC = .cons T c τs (T_d.fieldTypes c αs τs []) := by
     rw [htow, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex,
@@ -195,17 +198,23 @@ theorem refinePlace_frameTransport
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hinv hvars hphysical
-  · -- TODO(exadt-w3): shared case, as in `refinePlace_sim`: the wrapper views of the
-    -- selected shared borrow are moded (`shared-exists(α₀)`, extended link), and
-    -- `shared_access_preparation_supported` must be applied in that mode (certificate
-    -- migration pending); then `finish_constructor_frameTransport` as before the migration
-    -- (git HEAD), for a constructor without existential lifetimes. With existential lifetimes,
-    -- BC instantiates them with the mode lifetime (InstExists-View, `γs = existsArgs c ρ^?`),
-    -- and the view of the loan content at the unfolded type composes SharedSubtype-Adt (fields
-    -- at the hidden `ηs`, `ηs ≥ ρ^?`) with `BC.TypeDecl.fieldTypes_lowerExists`, which needs
-    -- the Eval-Match-Adt premise `exists_shared_covariant(𝒟, T_d, c)` and `γs = existsArgs c ρ^?`:
-    -- both must be added as hypotheses here (and threaded from `EvalStmt.matchAdt` through
-    -- `source_match_folded`, with the path mode transported to the namespace-renamed image).
+  · -- TODO(exadt-w3): shared case, as in `refinePlace_sim` before the migration (git
+    -- 51b27373^). Two certificate migrations are missing, for every constructor:
+    -- (1) `shared_access_preparation_supported` (moded wrapper views in `shared-exists(α₀)`,
+    -- extended `sbToSl` link) is itself pending (its own TODO); (2) `finish_constructor_frameTransport`
+    -- needs a plain `BC.SharedSubtype η τ'` for the prepared initial view, while
+    -- `SharedSubtypeVT.shrBorrow_components` now only gives an `ExtSubtype` in the view mode,
+    -- and no conversion of extended shared subtyping to plain shared subtyping exists.
+    -- For a constructor with existential lifetimes, additionally (3)
+    -- `Access.write_constructor_refinement` and the shared-borrow clause of `CyclicRepr`
+    -- (used by `EnvWrite.visible_currentRefine`) relate the new current view to the old one by
+    -- plain `BC.SharedSubtype`, whose Cons-Adt rule requires `ctorExists c = []`: they must
+    -- become extended subtypings in `shared-exists(α₀)`, where ExtSubtype-Shared-Cons-Adt-Exists
+    -- at the path mode `shared-exists(ρ)` instantiates with `existsArgs c ρ`, i.e. `γs` by
+    -- `hmode` (with `exists_shared_covariant` for `BC.TypeDecl.fieldTypes_lowerExists` on the
+    -- loan content, whose SharedSubtype-ADT-View gives fields at its hidden `ηs`). That last
+    -- step needs `ηs ≥ ρ` for the BC path-mode lifetime `ρ`, i.e. that the LLBCα view mode at
+    -- the ADT is not below `ρ` (not checked; it fails if a mode lowering is needed).
     sorry
 
 /-- Full arbitrary Match realization, including shared/cyclic preparation,

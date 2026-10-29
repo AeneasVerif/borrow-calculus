@@ -199,6 +199,13 @@ theorem source_match_instExists
       -- loses `ηs`, `hidden_constraints_valid` keeps the remaining hidden constraints) and
       -- the unfolding and refinement of `source_match_folded` at `Γ_l`, with the field types
       -- instantiated at `γs` (`hwrite`).
+      -- Obstacles: (1) BC chooses `γs` freely (fresh for `toBC(Γ)` and the image only), while
+      -- LLBCα Eval-Match has no Reorg premise before InstExists and `statement_sim` returns a
+      -- single `EvalStmt`, so there is no place for the Reorg-RenameHidden `ηs ↦ γs` (nor for
+      -- renaming away an LLBCα-only hidden lifetime which BC picked in `γs`); (2) InstExists-
+      -- Reveal requires the constraints of `Γ` into `ηs` to stay derivable in `Γ_l`, so
+      -- `toBC(Γ_l)` contains them, while BC's `C` is an arbitrary subset: `toBC(Γ_l) = Γc`
+      -- fails when BC drops one of them. Both need an owner decision (rule or statement).
       sorry
   | view hpm hlen hρ hΓ' => exact hkeep hΓ'
   | none hn hγs hΓ' => exact hkeep hΓ'
