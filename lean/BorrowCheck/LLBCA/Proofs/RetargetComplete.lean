@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.Strictify
 public import BorrowCheck.LLBCA.Proofs.Typing.LinkedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.CyclicSet
 
 @[expose] public section
 
@@ -263,6 +264,17 @@ theorem Value.CyclicContentsKept.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       exact h.2 hr'
     · rw [Value.strictView_eq_crl hne hu.symm] at hr'
       exact h.2 hr'
+
+/-- A value whose cyclic nodes are cyclic nodes of `v` keeps the retained values of `v`. -/
+theorem Value.CyclicContentsKept.of_cyclicSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : v'.cyclicSet ⊆ v.cyclicSet) : Value.CyclicContentsKept D Δ Γ v v' := by
+  refine ⟨fun hr => ?_, fun hr => ?_⟩
+  · obtain ⟨P, β, a, b, d, e, hr₀⟩ :=
+      (Value.read_of_mem_cyclicSet v (h hr.cmb_mem_cyclicSet)).1 _ _ _ rfl
+    exact ⟨P, β, a, b, d, e, _, hr₀, id⟩
+  · obtain ⟨P, vis, β, f, ts, hr₀⟩ :=
+      (Value.read_of_mem_cyclicSet v (h hr.crl_mem_cyclicSet)).2 _ _ _ _ rfl
+    exact ⟨P, vis, β, f, ts, _, hr₀, id⟩
 
 /-- Retargeting preserves the original WF mode and ordinary/shared borrow
     linkage. Exact materialization uses source and target validity in the same
