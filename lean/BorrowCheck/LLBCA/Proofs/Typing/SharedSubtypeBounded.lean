@@ -480,6 +480,31 @@ theorem Pin.toPinB_of_ne {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {�
     obtain ⟨X, m', hm, hX⟩ := hs
     exact ih.tail ⟨X, m', Or.inl (Pin.StepMode.eq_of_ne hne hm), hX⟩
 
+/-- A bounded pinned relation of one step in the mode of the relation, binding nothing. -/
+theorem PinB.of_ext {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (h : BC.ExtSubtype D Δ.toBC Γ Α m a b) : PinB U D Δ Γ Α m a b :=
+  Relation.ReflTransGen.single ⟨∅, m, Or.inl rfl, (Chain.empty_ctx Γ).symm ▸ h⟩
+
+/-- Appending a step binding nothing to a bounded pinned relation. -/
+theorem PinB.snoc {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
+    (h : PinB U D Δ Γ Α m a b) (h' : BC.ExtSubtype D Δ.toBC Γ Α m b c) :
+    PinB U D Δ Γ Α m a c :=
+  Relation.ReflTransGen.trans h (PinB.of_ext h')
+
+/-- A bounded pinned relation in `shared-strict` is one in every shared mode. -/
+theorem PinB.strict_to_shared {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (hm : m.IsShared) (h : PinB U D Δ Γ Α .sharedStrict a b) : PinB U D Δ Γ Α m a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm', hX⟩ := hs
+    rcases hm' with rfl | ⟨_, _, h, _⟩
+    case inl => exact ih.tail ⟨X, m, Or.inl rfl, BC.ExtSubtype.strict_to_shared hm hX⟩
+    case inr => cases h
+
 /-- A bounded view is a view. -/
 theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
