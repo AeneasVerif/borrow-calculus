@@ -248,7 +248,16 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
         -- callers (`X = ∅`, stored payloads) does not suffice (Session 38): the stops of a
         -- chain (ExtSubtype-Bot, -MutableLoan-Right) forget at `μ^? = ∅` in the step's context,
         -- binding lifetimes of that step, and below a mutable borrow of the stopped type its
-        -- content is forgotten at the live borrow lifetime with those binders.
+        -- content is forgotten at the live borrow lifetime with those binders. Nor does the
+        -- enclosing borrow's kill chain pay them (Session 39, FALSE): with `T` as above and
+        -- `α, β, m` live non-hidden, `γ` live hidden, `m ≤ α` only, the type
+        -- `&α mut (⊥ C | C)`, `C = cons T 0 [] [&β mut (&m int | &γ int)]`, is forgettable
+        -- binding `γ` at any `μ^?`: the kill chain `C ≤ ⊥ C` in `kill(Γ, α)` is ExtSubtype-Bot,
+        -- its forgettability binds `γ` by Cons-Exists at `μ^? = ∅` and `&γ int ≤ &m int` holds
+        -- there because `m` is dead; the content binds `γ` at `μ^? = α`. The LLBCα value
+        -- `MB(α, ⊥ C, T::0{ MB(β, &m int, SB(γ, int)) }[])` is not forgettable (its content's
+        -- field needs `m ≤ γ` in `kill(Γ, β)`), and a typing of it at `⊥ C` through that step
+        -- (budget `[γ]`) makes `HasTypeY.forgetA` FALSE.
         sorry
     | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | mutLoan hv
     | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | adt hv | struct hv
