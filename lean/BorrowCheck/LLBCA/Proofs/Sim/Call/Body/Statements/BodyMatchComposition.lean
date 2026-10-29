@@ -18,6 +18,8 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (hd : D.HasTypeDecl T T_d)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hsv : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
+      ∀ m, BC.PathMode Ξ Ω π m → m.IsShared → T_d.ExistsSharedCovariant D k)
     (hinst : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
       BC.InstExists Ξ Ω π (T_d.ctorExists k).length (γs? k) (Ξs k))
     (hwrites : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
@@ -36,7 +38,9 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   -- ((γs? k).map (Option.map σ.applyLft)) (liftContext Γ (Ξs k) σ)` (freshness of the
   -- renamed `γ⃗` against the lifted context and environment, `PathMode` preserved by
   -- the substitution, the constraints `λ ≤ γ` lifted by the morphism), then the old
-  -- proof (`.matchAdt` with `fieldTypes_subst` at `γs? k`).
+  -- proof (`.matchAdt` with `fieldTypes_subst` at `γs? k`). The shared-covariance
+  -- premise `hsv` needs `PathMode` of the lifted context and substituted environment to
+  -- reflect back to `PathMode Ξ Ω π`.
   sorry
 
 end BorrowCheck.LLBCA.Call

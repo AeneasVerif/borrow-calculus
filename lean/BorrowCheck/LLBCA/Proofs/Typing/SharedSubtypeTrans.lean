@@ -1737,11 +1737,11 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             -- SharedSubtype-ReservedBorrow-Right-Exists absorbs the step.
             subst h₁
             exact .resBorrowRightExists rfl hmv hv hstep
-        | sharedAdtStructView h₀ h₁ hm hd hone hlenα hlenτv hnfα hnfτ hnfρ hf =>
+        | sharedAdtStructView h₀ h₁ hm hd hone hsv hlenα hlenτv hnfα hnfτ hnfρ hf =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
-              (BC.ExtSubtype.sharedAdtStructView (D := D) (Δ := Δ.toBC) h₀ h₁ hm hd hone hlenα
+              (BC.ExtSubtype.sharedAdtStructView (D := D) (Δ := Δ.toBC) h₀ h₁ hm hd hone hsv hlenα
                 hlenτv hnfα hnfτ hnfρ hf)
             subst h₀ h₁ hm
             have hmv := (hok.2.resolve_right (fun h => by cases h)).symm

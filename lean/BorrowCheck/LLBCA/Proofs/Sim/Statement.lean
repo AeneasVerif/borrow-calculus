@@ -407,7 +407,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               (by simpa [Env.consAnonList] using hinv.shcClosed)
               (by simpa [Env.consAnonList] using hinv.hiddenConstraintsValid)) (.refl rfl)
             hebody, hresult.mono hout⟩
-      | matchAdt he hacc hdecl hbounds hcover hinst hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hsv hinst hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches

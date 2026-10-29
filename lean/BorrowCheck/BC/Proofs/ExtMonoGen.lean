@@ -1943,7 +1943,7 @@ theorem ExtSubtype.mono_gen_rp {D : DeclCtx} {Δ : TyVarCtx} :
       ⟨hle.notForbidden hnf.1, hok ρ' rfl, hnfα'', hle.notForbidden hnf.2.2.2.1, hnfβ''⟩
       (.trans hcp (hrpp.compat hD)) (.trans hcf (hrpf.compat hD))
   case sharedAdtStructView =>
-    intro Γ _ _ v₀ v₁ ρ T T_d αs τs _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf hD hw _
+    intro Γ _ _ v₀ v₁ ρ T T_d αs τs _ he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf hD hw _
       Γ' Α' m' hle _ _ hrel hok
     subst hmρ
     obtain ⟨ρ', rfl, heq⟩ := hrel.of_sharedExists
@@ -1957,7 +1957,7 @@ theorem ExtSubtype.mono_gen_rp {D : DeclCtx} {Δ : TyVarCtx} :
       have hρ' : Γ₂.NotForbidden ρ' := (hok ρ' rfl).mono hF.le
       by_cases hρ : ρ' = ρ
       · subst hρ
-        exact .sharedAdtStructView he₀ he₁ rfl hd hctor hlenα hlenτ
+        exact .sharedAdtStructView he₀ he₁ rfl hd hctor hsv hlenα hlenτ
           (fun i hi => hnf₂ (hnfα i hi)) (fun j hj => hno₂ (hnfτ j hj)) (hnf₂ hnfρ) hf
       · -- relaxed mode: the view at `ρ'^?`, then the field types re-anchored at `ρ^?`
         -- (`TypeDecl.fieldTypes_extSubtype_reanchor`), composed in the sealed context
@@ -1967,7 +1967,7 @@ theorem ExtSubtype.mono_gen_rp {D : DeclCtx} {Δ : TyVarCtx} :
           fun j hj => ExtLftCtx.noForbidden_seal (hno₂ (hnfτ j hj))
         refine .transRule (v₁ := .cons T 0 τs (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ')))
           ?_ ?_
-        · exact .sharedAdtStructView rfl rfl rfl hd hctor hlenα hlenτ
+        · exact .sharedAdtStructView rfl rfl rfl hd hctor hsv hlenα hlenτ
             (fun i hi => (hnf₂ (hnfα i hi)).mono hFs) hnfτ' (hρ'.mono hFs) rfl
         · refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
             (by simp only [TypeDecl.fieldTypes, List.length_map])

@@ -879,7 +879,7 @@ private theorem ExtSubtype.endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : 
       ⟨nfE, nfE, nfE, nfE, nfE⟩ (hcp.endLifetimesRec hD hr.2.1 hep₀ hep₁)
       (hcf.endLifetimesRec hD hr.2.2 hef₀ hef₁)
   case sharedAdtStructView =>
-    intro Γ Α m v₀ v₁ ρ T T_d αs τs τf he₀ he₁ hm hd hone hlenα hlenτ _ _ _ hf hP hw hwT hlS hlT
+    intro Γ Α m v₀ v₁ ρ T T_d αs τs τf he₀ he₁ hm hd hone hsv hlenα hlenτ _ _ _ hf hP hw hwT hlS hlT
       Ξ Γ' σ₀ σ₁ hctx h₀ h₁
     subst he₀ he₁ hm hf
     obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ := h₀.adt_inv
@@ -890,7 +890,7 @@ private theorem ExtSubtype.endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : 
       (TypeDecl.endLftArgs_existsArgs Ξ T_d 0 ρ)
     have hwa := Value.WellFormedL.adt_iff.mp hw
     -- The view at the ended type arguments, then a field-wise step to the other ending.
-    refine ExtSubtype.trans_ext (.sharedAdtStructView rfl rfl rfl hd hone
+    refine ExtSubtype.trans_ext (.sharedAdtStructView rfl rfl rfl hd hone hsv
       (by simpa [endLftArgs] using hlenα) (by omega) (fun _ _ => nfE)
       (fun _ _ => noE) (nfE) rfl)
       (.cons rfl rfl (by omega) (fun j hj => (((hend₀ j (by omega)).wellFormedL_compat hD).2
