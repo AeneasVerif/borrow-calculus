@@ -8,6 +8,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Rehide
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.RenameHidden
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -1060,11 +1061,9 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact ⟨w, ToLLBC.cases_iff.mp hv, ValueChange.refl D Ω.loanSet w,
         Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf (by simpa only [Value.WeakWellFormed] using hcw)⟩
   | renameHidden hη hη' hσ hΓ hΩ =>
-      -- TODO(exadt-w3): Reorg-RenameHidden is invisible in LLBC: `σ_nl(Ω)` relates to
-      -- the same LLBC environment `Ω_l` (`EnvToLLBC` and `ReorgMemory` are stable under
-      -- the non-lifetime-erasing renaming `Env.substLifetimesNL σ`, as under
-      -- `Env.substLifetimes σ` for Reorg-SubstLifetimes).
-      sorry
+      subst hσ hΩ
+      obtain ⟨hEnv', hm'⟩ := renameHidden_transfer hm hEnv hweak
+      exact ⟨Ω_l, .refl rfl, hEnv', hm'⟩
   | subtypeExists _ _ _ _ _ _ hrehide _ hsub _ _ _ _ _ =>
       exact envSubtype_transfer (hrehide.reorgMemory hweak) hsub (hrehide.toLLBC hEnv)
         (hrehide.weak_bindings hweak.declsWf hweak.bindingsWf)
@@ -1381,6 +1380,40 @@ private theorem ghost_unwrap_closedCycles {Ω Ω' : Env} {cut : Path} {v : Value
   · intro π π' ρ ρ' e hR hR' hp
     exact GhostPath.isPrefix hR hR' hp
 
+/-- An ordering transports along a context which entails every stored constraint and keeps
+    the dead lifetimes dead. -/
+private theorem lftLe_of_constraints_dead {Γ Γ' : BC.LftCtx}
+    (hc : ∀ c ∈ Γ.constraints, BC.LftLe Γ' (some c.shorter) (some c.longer))
+    (hd : ∀ α, α ∉ Γ.live → α ∉ Γ'.live) {a b : Option Lifetime} (h : BC.LftLe Γ a b) :
+    BC.LftLe Γ' a b := by
+  induction h with
+  | refl he => exact .refl he
+  | assum hc' => exact hc _ hc'
+  | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd' =>
+      cases hd' with
+      | mem hn => exact .deadLe (.mem (hd _ hn))
+      | empty => exact .deadLe .empty
+
+/-- Reorg-Subtype-Exists keeps every constraint of `Γ` derivable in the record context. -/
+private theorem subtypeExists_kept_constraint {Γ Γ'' : LftCtx} {Α Β : Finset Lifetime}
+    {C C_H : Finset BC.LftConstraint}
+    (hrec : Γ''.IsRecord Γ.live Γ.frozen
+      (Γ.constraints.filter (fun c => c.longer ∉ Β ∧ (c.shorter = c.longer → c.shorter ∉ Α))
+        ∪ C ∪ C_H)
+      ((Γ.hidden \ Β) ∪ Α))
+    (hle : ∀ c ∈ Γ.constraints, c.longer ∈ Β → BC.LftLe Γ'' (some c.shorter) (some c.longer))
+    {c : BC.LftConstraint} (hc : c ∈ Γ.toLftCtx.constraints) :
+    BC.LftLe Γ''.toLftCtx (some c.shorter) (some c.longer) := by
+  by_cases hβ : c.longer ∈ Β
+  · exact hle c hc hβ
+  · by_cases hrefl : c.shorter = c.longer
+    · exact .refl (congrArg some hrefl)
+    · apply BC.LftLe.assum
+      rw [hrec.2.2.1]
+      simp only [Finset.mem_union, Finset.mem_filter]
+      exact .inl (.inl ⟨hc, hβ, fun h => (hrefl h).elim⟩)
+
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) : LLBC.SimInv D Δ Γ' Ω' := by
@@ -1447,17 +1480,18 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hΓ
       exact ⟨ghost_unwrap_weak_preservation hs.1 hr hw, ghost_unwrap_closedCycles hs.2 hr hw⟩
   | renameHidden hη hη' hσ hΓ hΩ =>
-      -- TODO(exadt-w3): Reorg-RenameHidden preserves the LLBC simulation invariant:
-      -- weak well-formedness and closed cycles of `σ_nl(Ω)` in the renamed context
-      -- `Γ'` (`σ` swaps the hidden or dead `η` with a fresh `η'`, `LftCtx.IsSubst σ Γ Γ'`).
-      sorry
+      subst hσ hΩ
+      exact renameHidden_simInv hη hη' hΓ hs
   | subtypeExists hΑ hΑf hΑc hΒ hC hCH hrehide hΓ₁ hsub hrec hle hvalid hhw hΓ' =>
-      -- TODO(exadt-w3): Reorg-Subtype-Exists preserves the LLBC simulation invariant:
-      -- `Env.Rehide Ω Ω₁` keeps weak well-formedness and closed cycles, then the
-      -- environment subtyping in `⟨Γ ∪ (C ∪ C_H), Α ∪ Β, ∅⟩` does
-      -- (`EnvSubtype.weak_preservation`, `EnvSubtype.closedCycles`), in the record
-      -- context `Γ''` (type-variable well-formedness transported from `Γ`).
-      sorry
+      subst hΓ'
+      have hweak := hsub.weak_preservation (hrehide.weakWellFormed hs.1)
+      have hctx : Γ.toLftCtx.Le Γ'.toLftCtx := by
+        refine ⟨fun α hα => by rw [BC.LftLive, hrec.1]; exact hα,
+          fun α hα => by rw [hrec.2.1]; exact hα, ?_⟩
+        intro a b hab
+        exact lftLe_of_constraints_dead (fun c hc => subtypeExists_kept_constraint hrec hle hc)
+          (fun α hα hα' => hα (hrec.1 ▸ hα')) hab
+      exact ⟨hweak.mono hctx, hsub.closedCycles (hrehide.closedCycles hs.2)⟩
 
 private theorem reorg_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {s t : LftCtx × Env}

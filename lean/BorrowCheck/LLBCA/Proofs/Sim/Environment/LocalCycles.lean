@@ -1236,6 +1236,111 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     v.ClosedCycles → v'.ClosedCycles :=
   fun h => (hsub.closedCyclesUpTo _ _ h.upTo).closed
 
+private theorem Value.ClosedCyclesUpTo.var {name : String} {v : Value}
+  (h : v.ClosedCyclesUpTo Em Er) : (Value.var name v).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | var => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+/-- Replacing hidden lists, shortening retained lists and wrapping values in ghost holders
+  keeps the cyclic pairs closed: every congruence keeps the owner boundaries. -/
+private theorem Value.Rehide.closedCyclesUpTo {Y : Finset Lifetime} {typed : Bool}
+  {v v' : Value} (h : Value.Rehide Y typed v v') :
+  ∀ (Em : LoanId → BC.LftSet → Prop) (Er : LoanId → BC.LftSet → Lifetime → Prop),
+    v.ClosedCyclesUpTo Em Er → v'.ClosedCyclesUpTo Em Er := by
+  induction h with
+  | refl hv =>
+    intro Em Er hc
+    subst hv
+    exact hc
+  | wrap _ hv' _ _ ih =>
+    intro Em Er hc
+    subst hv'
+    exact .ghost (ih Em Er hc)
+  | var hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .var (ih Em Er (hc.child (e := .var) trivial rfl))
+  | tuple hv hv' hlen _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    apply Value.ClosedCyclesUpTo.tuple
+    intro i hi
+    exact ih i (by omega) Em Er
+      (hc.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
+  | deadMutBorrow hv hv' _ =>
+    intro Em Er _
+    subst hv hv'
+    exact Value.ClosedCycles.deadMutBorrow.upTo
+  | mutBorrow hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .mutBorrow (ih Em Er (hc.child (e := .deref) trivial rfl))
+  | cyclicMutBorrow hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .cyclicMutBorrow_of_content (ih _ Er hc.cyclicMutBorrow_content)
+  | virtualMutLoan hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .virtualMutLoan (ih Em Er (hc.child (e := .loan) trivial rfl))
+  | fakeMutLoan hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .fakeMutLoan (ih Em Er (hc.child (e := .loan) trivial rfl))
+  | shrLoan hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .shrLoan (ih Em Er (hc.child (e := .loan) trivial rfl))
+  | activatedResBorrow hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .activatedResBorrow (ih Em Er (hc.child (e := .loan) trivial rfl))
+  | resLoan hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .resLoan (ih Em Er (hc.child (e := .loan) trivial rfl))
+  | activatedResLoan hv hv' _ _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .activatedResLoan (ih Em Er (hc.child (e := .loan) trivial rfl))
+  | cyclicResLoan hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .cyclicResLoan_of_content (ih Em _ hc.cyclicResLoan_content)
+  | box hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .box (ih Em Er (hc.child (e := .deref) trivial rfl))
+  | adt hv hv' hlen _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    apply Value.ClosedCyclesUpTo.adt
+    intro i hi
+    exact ih i (by omega) Em Er
+      (hc.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
+  | botSome hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    apply Value.ClosedCyclesUpTo.bot
+    intro w hw
+    cases hw
+    exact ih Em Er (hc.child (e := .bot) trivial rfl)
+  | ifThenElse hv hv' _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .ifThenElse (ih Em Er (hc.child (e := .ifThenElse) trivial rfl))
+  | ghost hv hv' _ _ ih =>
+    intro Em Er hc
+    subst hv hv'
+    exact .ghost (ih Em Er (hc.child (e := .loan) trivial rfl))
+
+theorem Value.Rehide.closedCycles {Y : Finset Lifetime} {typed : Bool} {v v' : Value}
+  (h : Value.Rehide Y typed v v') : v.ClosedCycles → v'.ClosedCycles :=
+  fun hc => (h.closedCyclesUpTo _ _ hc.upTo).closed
+
 end ClosedCyclesUpTo
 
 end BorrowCheck.LLBCA

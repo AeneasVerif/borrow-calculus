@@ -99,6 +99,7 @@ theorem DirectRefine.physical_preserves
   subst Ω'
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
+    (by simpa only [Env.consAnonList_nil] using hinv.shcClosed)
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

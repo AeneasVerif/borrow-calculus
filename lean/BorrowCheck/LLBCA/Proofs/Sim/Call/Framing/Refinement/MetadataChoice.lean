@@ -211,9 +211,14 @@ theorem reorganization_endLifetimes_caller_framed_of
       · exact hgroup.frozen_live (hf ha)
       · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
+  have hshc' : ShcClosed (Γ.killSet Alpha) Ω' := by
+    -- TODO(exadt-w3): `shc_closed` of the output of the lifetime-ending phase (not carried
+    -- by `Env.ReorgInvariant.finish_chosen`), for its closing `Reorg-Subtype`
+    -- (`RetargetedBindings.simInvariant_of_permissive`).
+    sorry
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hshc'
   have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hhid (hi.endableDying hhid) rfl hsteps hnone hclosedf
       hmetadata)
