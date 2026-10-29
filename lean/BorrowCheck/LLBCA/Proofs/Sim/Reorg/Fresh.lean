@@ -260,7 +260,7 @@ private theorem BC.Value.not_mem_adt_lifetimes_get
 /-- If a lifetime occurs in none of the arguments of a folded ADT, it occurs in
     none of the instantiated declared field types either: `Value.substDecl`
     introduces no lifetime of its own (`BC.Value.mem_substDecl_lifetimes`). -/
-private theorem BC.Value.not_mem_fieldTypes_lifetimes
+theorem BC.Value.not_mem_fieldTypes_lifetimes
     {α : Lifetime} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs γs : List (Option Lifetime)} {τs τf : List BC.Value}
     (hfields : T_d.fieldTypes n αs τs γs = τf)
