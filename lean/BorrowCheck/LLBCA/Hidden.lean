@@ -245,67 +245,67 @@ inductive ReadTy : BC.Value → PathElems → BC.Value → Prop where
 def PathElems.withoutLoanIf (Pi : PathElems) : PathElems :=
   Pi.filter (fun e => e != .loan && e != .ifThenElse)
 
-/-- The stored contents `v_c` of `Ω` and their latest views `τ_l`, as listed by the
+/-- The stored contents `v_c` of `Ω` and their stored views `τ_v`, as listed by the
     future-view conjunct of `hidden_wf(𝒟, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Lifetime
     contexts): one constructor per case (the RL and CRL cases, with an "either … or …", have
     one constructor per alternative). -/
-inductive StoredContentView (Ω : Env) (v_c : Value) (τ_l : BC.Value) : Prop where
-  /-- `⊢ Ω[_] = VML(_, _, v_c, τ_f, τ⃗_s)` and `τ_l = (τ_f :: τ⃗_s).last`. -/
+inductive StoredContentView (Ω : Env) (v_c : Value) (τ_v : BC.Value) : Prop where
+  /-- `⊢ Ω[_] = VML(_, _, v_c, τ_f, τ⃗_s)` and `τ_v ∈ τ_f :: τ⃗_s`. -/
   | virtualMutLoan {π : Path} {α₀ α : Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value} :
       EnvRead Ω π (.virtualMutLoan α₀ α v_c τ_f τ_s) →
-      τ_l = latestFuture τ_f τ_s →
-      StoredContentView Ω v_c τ_l
+      τ_v ∈ τ_f :: τ_s →
+      StoredContentView Ω v_c τ_v
   /-- `⊢ Ω[_] = ML(_, ℓ, _, _, τ_f, τ⃗_s)`, `⊢ Ω[_] = MB(ℓ, _, _, _, _, v_c)` and
-      `τ_l = (τ_f :: τ⃗_s).last`. -/
+      `τ_v ∈ τ_f :: τ⃗_s`. -/
   | mutLoan {π π' : Path} {vis : Bool} {ℓ : LoanId} {α₀ α α'₀ : Lifetime}
       {α' : Option Lifetime} {τ_f τ_p_0 τ_p : BC.Value} {τ_s : List BC.Value} :
       EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τ_s) →
       EnvRead Ω π' (.mutBorrow ℓ α'₀ α' τ_p_0 τ_p v_c) →
-      τ_l = latestFuture τ_f τ_s →
-      StoredContentView Ω v_c τ_l
+      τ_v ∈ τ_f :: τ_s →
+      StoredContentView Ω v_c τ_v
   /-- `⊢ Ω[_] = CML(_, ℓ, _, _, τ_f, τ⃗_s)`, `⊢ Ω[_] = CMB(ℓ, _, _, _, _, _, _, v_c)` and
-      `τ_l = (τ_f :: τ⃗_s).last`. -/
+      `τ_v ∈ τ_f :: τ⃗_s`. -/
   | cyclicMutLoan {π π' : Path} {vis : Bool} {ℓ : LoanId} {Α Α' : BC.LftSet}
       {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τ_s : List BC.Value} :
       EnvRead Ω π (.cyclicMutLoan vis ℓ Α α τ_f τ_s) →
       EnvRead Ω π' (.cyclicMutBorrow ℓ Α' β τ_p_0 τ_p τ_c_0 τ_c v_c) →
-      τ_l = latestFuture τ_f τ_s →
-      StoredContentView Ω v_c τ_l
-  /-- `⊢ Ω[_] = RL(_, ℓ, _, _, _, v_c, _, _, _, τ_f, τ⃗_s)` and `τ_l = (τ_f :: τ⃗_s).last`. -/
+      τ_v ∈ τ_f :: τ_s →
+      StoredContentView Ω v_c τ_v
+  /-- `⊢ Ω[_] = RL(_, ℓ, _, _, _, v_c, _, _, _, τ_f, τ⃗_s)` and `τ_v ∈ τ_f :: τ⃗_s`. -/
   | resLoan {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τ_s : List BC.Value} :
       EnvRead Ω π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s) →
-      τ_l = latestFuture τ_f τ_s →
-      StoredContentView Ω v_c τ_l
+      τ_v ∈ τ_f :: τ_s →
+      StoredContentView Ω v_c τ_v
   /-- `⊢ Ω[_] = RL(_, ℓ, _, _, _, v_c, _, _, _, τ_f, τ⃗_s)`,
-      `⊢ Ω[_] = RB(_, ℓ, _, _, τ_p, τ⃗'_s, _, _, _, _)` and `τ_l = (τ_p :: τ⃗'_s).last`. -/
+      `⊢ Ω[_] = RB(_, ℓ, _, _, τ_p, τ⃗'_s, _, _, _, _)` and `τ_v ∈ τ_p :: τ⃗'_s`. -/
   | resLoanResBorrow {π π' : Path} {res vis res' : Bool} {ℓ : LoanId}
       {α₀ β₀ α'₀ α' β'₀ : Lifetime} {α β β' : Option Lifetime}
       {τ_p_l τ_f τ_p τ'_f_0 τ'_f : BC.Value} {τ_s τ'_s : List BC.Value} :
       EnvRead Ω π (.resLoan res ℓ α₀ α τ_p_l v_c vis β₀ β τ_f τ_s) →
       EnvRead Ω π' (.resBorrow res' ℓ α'₀ α' τ_p τ'_s β'₀ β' τ'_f_0 τ'_f) →
-      τ_l = latestFuture τ_p τ'_s →
-      StoredContentView Ω v_c τ_l
-  /-- `⊢ Ω[_] = CRL(_, ℓ, _, _, _, τ_f, τ⃗_s, v_c)` and `τ_l = (τ_f :: τ⃗_s).last`. -/
+      τ_v ∈ τ_p :: τ'_s →
+      StoredContentView Ω v_c τ_v
+  /-- `⊢ Ω[_] = CRL(_, ℓ, _, _, _, τ_f, τ⃗_s, v_c)` and `τ_v ∈ τ_f :: τ⃗_s`. -/
   | cyclicResLoan {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_s : List BC.Value} :
       EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τ_s v_c) →
-      τ_l = latestFuture τ_f τ_s →
-      StoredContentView Ω v_c τ_l
+      τ_v ∈ τ_f :: τ_s →
+      StoredContentView Ω v_c τ_v
   /-- `⊢ Ω[_] = CRL(_, ℓ, _, _, _, τ_f, τ⃗_s, v_c)`,
-      `⊢ Ω[_] = CRB(ℓ, _, _, _, _, _, τ_p, τ⃗'_s)` and `τ_l = (τ_p :: τ⃗'_s).last`. -/
+      `⊢ Ω[_] = CRB(ℓ, _, _, _, _, _, τ_p, τ⃗'_s)` and `τ_v ∈ τ_p :: τ⃗'_s`. -/
   | cyclicResLoanCyclicResBorrow {π π' : Path} {vis : Bool} {ℓ : LoanId} {Α Α' : BC.LftSet}
       {β₀ β β'₀ : Lifetime} {β' : Option Lifetime} {τ_f τ'_f_0 τ'_f τ_p : BC.Value}
       {τ_s τ'_s : List BC.Value} :
       EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τ_s v_c) →
       EnvRead Ω π' (.cyclicResBorrow ℓ Α' β'₀ β' τ'_f_0 τ'_f τ_p τ'_s) →
-      τ_l = latestFuture τ_p τ'_s →
-      StoredContentView Ω v_c τ_l
-  /-- `⊢ Ω[_] = ARB(_, τ_p, β?, τ_f, v_c)` and `τ_l = &β? mut (τ_f | τ_p)`. -/
+      τ_v ∈ τ_p :: τ'_s →
+      StoredContentView Ω v_c τ_v
+  /-- `⊢ Ω[_] = ARB(_, τ_p, β?, τ_f, v_c)` and `τ_v = &β? mut (τ_f | τ_p)`. -/
   | activatedResBorrow {π : Path} {α β : Option Lifetime} {τ_p τ_f : BC.Value} :
       EnvRead Ω π (.activatedResBorrow α τ_p β τ_f v_c) →
-      τ_l = .mutBorrow β τ_f τ_p →
-      StoredContentView Ω v_c τ_l
+      τ_v = .mutBorrow β τ_f τ_p →
+      StoredContentView Ω v_c τ_v
 
 /-- `hidden_wf(𝒟, Γ, Ω)`: the hidden lifetimes are well formed in `Γ` and `Ω`
     (`doc/Proofs/llbca.typ`, § Lifetime contexts):
@@ -325,15 +325,14 @@ inductive StoredContentView (Ω : Env) (v_c : Value) (τ_l : BC.Value) : Prop wh
       - `Γ ⊢ α₀ ≤ α`, and `α ∈ Γ.hidden ⇒ α = α₀`;
       - `β? ∈ Γ.hidden ⇒ β? = α₀`, and `Γ ⊢ dead(β?)` or `Γ ⊢ α₀ ≤ β?` or
         `∃ γ ∈ toBC(Γ).live. γ ≠ β? ∧ Γ ⊢ α₀ ≤ γ ∧ Γ ⊢ β? ≤ γ`;
-    - the latest views of the stored contents respect the previous conjunct: for every
-      content `v_c` with latest view `τ_l` (`StoredContentView`), and for all paths `Π_v` and
-      `Π_t` that are equal once their `↓` and `↓_if` steps are removed
-      (`PathElems.withoutLoanIf`), with `⊢ v_c[Π_v] = RB(_, _, α₀, …)` and `⊢ τ_l[Π_t] = τ_r`
-      (`ReadTy`):
-      - if `τ_r = &α' res (_ | β'? | _)`, then `α' ∈ Γ.hidden ⇒ α' = α₀`,
-        `β'? ∈ Γ.hidden ⇒ β'? = α₀`, and `α₀ ∈ Γ.hidden ⇒ (Γ ⊢ dead(β'?) ∨ Γ ⊢ α₀ ≤ β'?)`;
-      - if `τ_r = &β'? mut (_ | _)`, then `β'? ∈ Γ.hidden ⇒ β'? = α₀`, and
-        `α₀ ∈ Γ.hidden ⇒ (Γ ⊢ dead(β'?) ∨ Γ ⊢ α₀ ≤ β'?)`.
+    - every view stored for a content respects the previous conjunct: for every content
+      `v_c` and view `τ_v` (`StoredContentView`), and for all paths `Π_v` and `Π_t` that are
+      equal once their `↓` and `↓_if` steps are removed (`PathElems.withoutLoanIf`), with
+      `⊢ v_c[Π_v] = RB(_, _, α₀, …)` and `⊢ τ_v[Π_t] = τ_r` (`ReadTy`):
+      - if `τ_r = &α' res (_ | β'? | _)`, then `α₀`, `α'` and `β'?` satisfy the previous
+        conjunct (in place of `α₀`, `α` and `β?`);
+      - if `τ_r = &β'? mut (_ | _)`, then `α₀` and `β'?` satisfy the second item of the
+        previous conjunct (in place of `α₀` and `β?`).
 
     The ADT values of `Ω` are the values read at some path of `Ω`; two lists are
     distinct when they are read at distinct paths. -/
@@ -356,19 +355,23 @@ def HiddenWf (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
       (BC.LftDead Γ β ∨ BC.LftLe Γ (some α₀) β ∨
         ∃ γ ∈ Γ.toBC.live, some γ ≠ β ∧ BC.LftLe Γ (some α₀) (some γ) ∧
           BC.LftLe Γ β (some γ)))) ∧
-  (∀ v_c τ_l, StoredContentView Ω v_c τ_l →
+  (∀ v_c τ_v, StoredContentView Ω v_c τ_v →
     ∀ Pi_v Pi_t, Pi_v.withoutLoanIf = Pi_t.withoutLoanIf →
     ∀ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r,
       Read v_c Pi_v (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
-      ReadTy τ_l Pi_t τ_r →
+      ReadTy τ_v Pi_t τ_r →
       (∀ (α' : Lifetime) τ'_p (β' : Option Lifetime) τ'_f,
         τ_r = .resBorrow (some α') τ'_p β' τ'_f →
-        (α' ∈ Γ.hidden → α' = α₀) ∧
-        (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-        (α₀ ∈ Γ.hidden → BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β')) ∧
+        (BC.LftLe Γ (some α₀) (some α') ∧ (α' ∈ Γ.hidden → α' = α₀)) ∧
+        ((∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
+          (BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β' ∨
+            ∃ γ ∈ Γ.toBC.live, some γ ≠ β' ∧ BC.LftLe Γ (some α₀) (some γ) ∧
+              BC.LftLe Γ β' (some γ)))) ∧
       (∀ (β' : Option Lifetime) τ'_p τ'_c, τ_r = .mutBorrow β' τ'_p τ'_c →
         (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-        (α₀ ∈ Γ.hidden → BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β')))
+        (BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β' ∨
+          ∃ γ ∈ Γ.toBC.live, some γ ≠ β' ∧ BC.LftLe Γ (some α₀) (some γ) ∧
+            BC.LftLe Γ β' (some γ))))
 
 /-- The path conditions of `hidden_constraints_valid(Γ, Ω)` for a constraint of shorter
     lifetime `λ` and a segment `P` read below `v`: `λ` is below the initial lifetime of every

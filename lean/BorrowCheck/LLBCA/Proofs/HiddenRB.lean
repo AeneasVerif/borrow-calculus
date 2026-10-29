@@ -40,28 +40,29 @@ theorem HiddenWf.rbs {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} (h : HiddenWf D �
   h.2.2.2.1
 
 /-- The condition the future-view conjunct of `hidden_wf` imposes on the image `τ_r`, in a
-    latest stored view, of a reserved borrow of initial reservation lifetime `α₀`. -/
+    stored view, of a reserved borrow of initial reservation lifetime `α₀`: a reserved-borrow
+    image satisfies `HiddenRBOk` with `α₀`, a mutable-borrow image its second item. -/
 def HiddenViewOk (Γ : LftCtx) (α₀ : Lifetime) (τ_r : BC.Value) : Prop :=
   (∀ (α' : Lifetime) τ'_p (β' : Option Lifetime) τ'_f,
-    τ_r = .resBorrow (some α') τ'_p β' τ'_f →
-    (α' ∈ Γ.hidden → α' = α₀) ∧
-    (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-    (α₀ ∈ Γ.hidden → BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β')) ∧
+    τ_r = .resBorrow (some α') τ'_p β' τ'_f → HiddenRBOk Γ α₀ α' β') ∧
   (∀ (β' : Option Lifetime) τ'_p τ'_c, τ_r = .mutBorrow β' τ'_p τ'_c →
     (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-    (α₀ ∈ Γ.hidden → BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β'))
+    (BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β' ∨
+      ∃ γ ∈ Γ.toBC.live, some γ ≠ β' ∧ BC.LftLe Γ (some α₀) (some γ) ∧
+        BC.LftLe Γ β' (some γ)))
 
-/-- The future-view conjunct of `hidden_wf` for a content `v_c` with latest view `τ_l`. -/
-def Value.HiddenFutureView (Γ : LftCtx) (v_c : Value) (τ_l : BC.Value) : Prop :=
+/-- The future-view conjunct of `hidden_wf` for a content `v_c` and one of its stored views
+    `τ_v`. -/
+def Value.HiddenFutureView (Γ : LftCtx) (v_c : Value) (τ_v : BC.Value) : Prop :=
   ∀ Pi_v Pi_t, Pi_v.withoutLoanIf = Pi_t.withoutLoanIf →
     ∀ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r,
       Read v_c Pi_v (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
-      ReadTy τ_l Pi_t τ_r → HiddenViewOk Γ α₀ τ_r
+      ReadTy τ_v Pi_t τ_r → HiddenViewOk Γ α₀ τ_r
 
-/-- The future-view conjunct of `hidden_wf`: the latest views of the stored contents of `Ω`
-    respect the reserved-borrow conjunct. -/
+/-- The future-view conjunct of `hidden_wf`: every view stored for a content of `Ω` respects
+    the reserved-borrow conjunct. -/
 def Env.HiddenFutureViews (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ v_c τ_l, StoredContentView Ω v_c τ_l → v_c.HiddenFutureView Γ τ_l
+  ∀ v_c τ_v, StoredContentView Ω v_c τ_v → v_c.HiddenFutureView Γ τ_v
 
 theorem HiddenWf.futureViews {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} (h : HiddenWf D Γ Ω) :
     Env.HiddenFutureViews Γ Ω :=
@@ -81,7 +82,7 @@ def Value.ViewHolder : Value → Prop
   | .activatedResBorrow .. => True
   | _ => False
 
-/-- The stored contents and latest views of `Ω'` are those of `Ω` when every view holder read
+/-- The stored contents and views of `Ω'` are those of `Ω` when every view holder read
     in `Ω'` is read in `Ω`. -/
 theorem StoredContentView.of_reads {Ω Ω' : Env} {v_c : Value} {τ_l : BC.Value}
     (hall : ∀ {π w}, EnvRead Ω' π w → w.ViewHolder → ∃ π', EnvRead Ω π' w)
@@ -393,7 +394,7 @@ theorem Value.ShellOf.eq_of_leaf {x₀ x : Value} (hs : x₀.ShellOf x)
   | cyclicResLoan _ h₁ _ => subst h₁; simp [Value.childAt] at hl
   | activatedResBorrow _ h₁ _ => subst h₁; simp [Value.childAt] at hl
 
-/-- The stored contents of `Ω'` come from those of `Ω` (same latest view, fewer reserved
+/-- The stored contents of `Ω'` come from those of `Ω` (same views, fewer reserved
     borrows) when every view holder of `Ω'` is the shell of one of `Ω`. -/
 theorem StoredContentView.of_shells {Ω Ω' : Env} {v_c : Value} {τ_l : BC.Value}
     (hall : ∀ {π x}, EnvRead Ω' π x → x.ViewHolder → ∃ π' x₀, EnvRead Ω π' x₀ ∧ x₀.ShellOf x)
