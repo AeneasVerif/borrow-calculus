@@ -1274,7 +1274,8 @@ theorem Env.AllValidLifetimes.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 /-- The well-formedness conjuncts of the simulation invariant along `L_φ`. -/
 theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (φ : Lifetime → Lifetime) (h : Env.WellFormed D Δ Γ Ω) :
+    (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
+    (h : Env.WellFormed D Δ Γ Ω) :
     Env.WellFormed D Δ Γ (Ω.layoutMap φ) := by
   -- TODO(exadt-w3): every BC and LLBCα judgement stored by `Env.WellFormed` along `L_φ`, `Γ`
   -- fixed (`Value.WellFormed`, `HasType`, `SharedSubtypeVT.UpToSat`, `relatedMutb`, the
@@ -1291,13 +1292,15 @@ theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   sorry
 
 theorem Env.WellFormedAndLive.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (φ : Lifetime → Lifetime) (h : Env.WellFormedAndLive D Δ Γ Ω) :
+    (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
+    (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ (Ω.layoutMap φ) :=
-  { toWellFormed := h.toWellFormed.layoutMap φ
+  { toWellFormed := h.toWellFormed.layoutMap φ hφ
     allLive := Env.AllValidLifetimes.layoutMap φ h.toWellFormed h.allLive }
 
 theorem Env.AnonDroppable.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (φ : Lifetime → Lifetime) (h : Env.AnonDroppable D Δ Γ Ω) :
+    (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
+    (h : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ (Ω.layoutMap φ) := by
   -- TODO(exadt-w3): LLBCα forgettability (`Forgettable₀`, `ForgettableU`) along `L_φ`, `Γ`
   -- fixed: a congruence induction on `ForgettableU` (its BC premises are extended
@@ -1590,13 +1593,16 @@ theorem Env.OuterFramesFrozen.layoutMap {Γ : LftCtx} {Ω : Env} (φ : Lifetime 
     (`L_φ`) in a fixed lifetime context keeps it. Layout annotations are not validated, are
     compared with each other only by equality (both renamed by `L_φ`), and with non-layout
     types only up to compatibility (`Compat`, which only depends on the shapes), except in
-    ExtSubtype-Shared-Adt-Struct-View (`adt(T, α⃗, τ⃗) ≤ cons(T, 0, τ⃗, τ⃗_f)`). -/
+    ExtSubtype-Shared-Adt-Struct-View (`adt(T, α⃗, τ⃗) ≤ cons(T, 0, τ⃗, τ⃗_f)`). `φ` has finite
+    support, so that fresh lifetimes of a derivation (ExtSubtype-FnPtr) can be re-picked outside
+    it. -/
 theorem Env.SimInvariant.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (φ : Lifetime → Lifetime) (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] (Ω.layoutMap φ) :=
   hinv.layoutMap_of_core φ
-    ⟨Env.WellFormedAndLive.layoutMap φ hinv.core.wellFormedAndLive,
-      Env.AnonDroppable.layoutMap φ hinv.core.anonDroppable,
+    ⟨Env.WellFormedAndLive.layoutMap φ hφ hinv.core.wellFormedAndLive,
+      Env.AnonDroppable.layoutMap φ hφ hinv.core.anonDroppable,
       Env.OuterFramesFrozen.layoutMap φ
         (fun p hp => (hinv.core.wellFormedAndLive.bindingsWf p
           (Env.mem_bindings_of_mem_outFrames hp)).unfoldedArgsFree
