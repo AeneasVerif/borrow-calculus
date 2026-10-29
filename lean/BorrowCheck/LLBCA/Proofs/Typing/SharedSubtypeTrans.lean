@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedSharedHidden
 public import BorrowCheck.BC.Proofs.ExtFieldTypes
+public import BorrowCheck.BC.Proofs.ExtSharedVariance
 public import BorrowCheck.Tactics.RestrictRec
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedHiddenConstraints
 public import BorrowCheck.LLBCA.Proofs.Typing.SatBelowMode
@@ -1737,7 +1738,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             -- SharedSubtype-ReservedBorrow-Right-Exists absorbs the step.
             subst h₁
             exact .resBorrowRightExists rfl hmv hv hstep
-        | sharedAdtStructView h₀ h₁ hm hd hone hsv hlenα hlenτv hnfα hnfτ hnfρ hf =>
+        | @sharedAdtStructView _ _ _ _ _ ρ T T_d αs τs τf' h₀ h₁ hm hd hone hsv hlenα hlenτv hnfα
+            hnfτ hnfρ hf =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
@@ -1748,28 +1750,43 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
-            | adt hαv hd' _ hlenτ₀ hcompat₀ hn hη hηρ hf₀ hlen hi =>
-                /- TODO(exadt-w3): SharedSubtype-Adt then ExtSubtype-Shared-Adt-Struct-View. The
-                   view checks the fields at the hidden lifetimes `η⃗` of the value, the step at
-                   `existsArgs 0 ρ^?`; the goal can only be concluded by SharedSubtype-Cons with
-                   the fields at `ρ^?`. This case is false (so is `SharedSubtypeVT.trans` as
-                   stated). Counterexample: `struct S<α> { ∃η. f : &α mut (&η mut (&η u32 | &η u32)
-                   | &η mut (&η u32 | &η u32)) }` (well formed: no function pointer), `Γ` with
-                   `ρ < η`, `α ≤ η`, `α` and `ρ` incomparable; `v` the `S` value with hidden list
-                   `[η]` whose field is a mutable borrow of initial lifetime `α` holding a mutable
-                   borrow of initial lifetime `η` and promised type `&η u32`. The view at `η`
-                   holds (both promised types match exactly), the recorded constraints (`ρ ≤ η`,
-                   and below every `λ ≤ ρ`) hold. The field must then be viewed at
-                   `&α mut (&ρ mut (&ρ u32 | …) | …)`: crossing the outer borrow reaches
-                   `cross(Γ, shared-exists(ρ), α) = shared-strict` (any witness `γ` lies between
-                   `α` and `α₀ = α`), and in `shared-strict` SharedSubtype-MutableBorrow needs
-                   `&ρ u32 ≤ &η u32`, i.e. `η ≤ ρ`. For the same reason the BC lemma
-                   `fieldTypes(η⃗) ≤ fieldTypes(ρ^?)` in `shared-exists(ρ^?)` (for `ρ ≤ η⃗`) is
-                   false even under well-formed existential lifetimes: e.g. the field
-                   `Option<&η mut (&η u32 | &η u32)>` (ExtSubtype-Adt compares type arguments in
-                   `shared-strict`, where the promised type is contravariant). Needs an owner
-                   decision on the rules (see reports, w1 session 21). -/
-                sorry
+            | @adt _ T_d' _ _ _ _ αs' _ τf vs ηs _ hαv hd' _ hlenτ₀ hcompat₀ hn hη hηρ hf₀ hlen hi =>
+                /- SharedSubtype-Adt then ExtSubtype-Shared-Adt-Struct-View: the fields viewed at
+                   the hidden lifetimes `η⃗` (with `η⃗ ≥ ρ^?`) are lowered to `ρ^?`, since the
+                   existential lifetimes are shared-covariant, and each field view is composed
+                   with its lowering step (SharedSubtype-Cons). -/
+                rw [BC.LftVar.map_ofOpt_inj] at hαv
+                subst hαv
+                obtain rfl := hd.unique hd'
+                obtain rfl := Nat.lt_one_iff.mp (hone ▸ hn)
+                subst hmv
+                have hτswf : ∀ w ∈ τs, w.WellFormed D Δ.toBC :=
+                  (BC.Value.WellFormed.adt_iff.mp (hτwf hwf hv)).2.1
+                have hηρ' : ∀ l (hl : l < (ηs.map some).length),
+                    LftGe Γ.toLftCtx (ηs.map some)[l] ρ := by
+                  intro l hl
+                  simp only [List.getElem_map]
+                  exact hηρ ρ rfl l (by simpa using hl)
+                have hlenf : (T_d.fieldTypes 0 αs τs (ηs.map some)).length =
+                    (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ)).length := by
+                  simp only [BC.TypeDecl.fieldTypes, List.length_map]
+                have hlenτf : τf.length = τf'.length := by
+                  rw [← hf₀, ← hf]
+                  exact hlenf
+                refine .cons rfl rfl hlenτ₀ hcompat₀ (hlen.trans hlenτf) fun k hk => ?_
+                have hkf : k < (T_d.fieldTypes 0 αs τs (ηs.map some)).length := by
+                  rw [hf₀]
+                  omega
+                have hlow := BC.TypeDecl.fieldTypes_lowerExists hD hd hsv hηρ'
+                  (by simpa using hη) hlenτv.symm hτswf (BC.LftLe.refl rfl) k hkf
+                simp only [hf₀, hf] at hlow
+                have hwk := Values.WellFormed.get hwf.2.1 k hk
+                exact ihs' hok.1 (hi k hk (by omega))
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  hwk (ShcOk.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc) hlow
             | adtView hαv hm' hd' _ hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
                 rw [BC.LftVar.map_ofOpt_inj] at hαv
                 subst hαv
