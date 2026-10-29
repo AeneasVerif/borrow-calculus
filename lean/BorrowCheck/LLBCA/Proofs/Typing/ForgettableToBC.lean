@@ -47,20 +47,24 @@ theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
   | none => trivial
   | some _ => trivial
 
-/-- `transportForgettableBackward_budget` at the root budget `hidden(v)`. -/
+/-- `transportForgettableBackward_budget_cone` at the root budget `hidden(v)`, when `μ^?` and the
+    lifetimes of the image are not hidden (the cone condition then follows from the upward
+    closure of the hidden lifetimes, `HiddenCone.of_not_hidden`). -/
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead) (hdist : v.HiddenDistinct)
     (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden)
+    (hμ : ∀ a, μ = some a → a ∉ Γ.hidden) (hvis : ∀ a ∈ τ.lifetimes, a ∉ Γ.hidden)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
     Forgettable D Δ (.ext Γ) μ Α v.hiddenOf inside v :=
-  transportForgettableBackward_budget hD hwf (le_refl _) hdist hhid hto hforget
+  transportForgettableBackward_budget_cone hD hwf (le_refl _) hdist hhid
+    (.of_not_hidden hhid hμ (hto ▸ hvis)) hto hforget
 
 /-- The value may be well formed at an index `Α'` retargeted into `Α`
-    (`transportForgettableBackward_budget_w`). -/
+    (`transportForgettableBackward_budget_cone_w`). -/
 theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
@@ -68,10 +72,12 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Α' allowDead)
     (hret : AlphaRetargetHidden Γ v.hiddenOf.toFinset Α' Α) (hdist : v.HiddenDistinct)
     (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden)
+    (hμ : ∀ a, μ = some a → a ∉ Γ.hidden) (hvis : ∀ a ∈ τ.lifetimes, a ∉ Γ.hidden)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α true τ) :
     Forgettable D Δ (.ext Γ) μ Α v.hiddenOf true v :=
-  transportForgettableBackward_budget_w hD hwf hret (le_refl _) hdist hhid hto hforget
+  transportForgettableBackward_budget_cone_w hD hwf hret (le_refl _) hdist hhid
+    (.of_not_hidden hhid hμ (hto ▸ hvis)) hto hforget
 
 end BorrowCheck.LLBCA
 

@@ -56,6 +56,8 @@ theorem store_held_result
           (hinv.hiddenWf.hiddenOf_hidden (π := ⟨i_l + 1, Pi_l⟩)
             (show EnvRead (Env.consAnon v Ω) ⟨i_l + 1, Pi_l⟩ old from
               .base ((consAnon_lookup_succ v Ω i_l).trans hlook) hread.toRead))
+          (fun _ h => by cases h)
+          (hinv.envAccess_hiddenFree (ν := id) (by simpa only [Env.toBCWithSymbols_id] using hacc))
           hto_old hdrop.toExt
       have hc : Compat D v old := by
         simpa only [Compat, hto, hto_old] using hcompat
