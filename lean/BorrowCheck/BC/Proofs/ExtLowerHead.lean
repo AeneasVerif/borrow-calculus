@@ -382,9 +382,10 @@ private theorem lowerHead_key {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     a step in `shared-exists(ρ'^?)` for `Γ₀ ⊢ ρ'^? ≤ ρ^?`. -/
 theorem ExtSubtype.lower_loanHead {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ₀ : LftCtx} {ρ ρ' : Option Lifetime} {τ₀ τ : Value}
-    (hτ₀ : (∃ (β : Option Lifetime) (X : Value), τ₀ = .mutLoan β X ∧ LftLe Γ₀ ρ β) ∨
+    (hτ₀ : (∃ (β : Option Lifetime) (X : Value), τ₀ = .mutLoan β X ∧
+        (LftLe Γ₀ ρ β ∨ ¬ LftDead Γ₀ β)) ∨
       (∃ (α : Option Lifetime) (p : Value) (β : Option Lifetime) (f : Value),
-        τ₀ = .resBorrow α p β f ∧ LftLe Γ₀ ρ α))
+        τ₀ = .resBorrow α p β f ∧ (LftLe Γ₀ ρ α ∨ ¬ LftDead Γ₀ α)))
     (hw : τ₀.WellFormed D Δ) (hle : LftLe Γ₀ ρ' ρ)
     (hs : ExtSubtype D Δ (.ext Γ₀) ∅ (.sharedExists ρ) τ₀ τ) :
     ExtSubtype D Δ (.ext Γ₀) ∅ (.sharedExists ρ') τ₀ τ := by
@@ -392,8 +393,14 @@ theorem ExtSubtype.lower_loanHead {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
   · exact ExtSubtype.sharedExists_equiv hD ⟨.deadLe hρ, .deadLe (hρ.leDead hle)⟩ hs hw
   · have hL : LowerLoanHead Γ₀ τ₀ := by
       rcases hτ₀ with ⟨β, X, rfl, hβ⟩ | ⟨α, p, β, f, rfl, hα⟩
-      · exact .mutLoan rfl (fun hd => absurd (hd.leDead hβ) hρ)
-      · exact .resBorrow rfl (fun hd => hρ (hd.leDead hα))
+      · refine .mutLoan rfl (fun hd => ?_)
+        rcases hβ with hβ | hβ
+        · exact absurd (hd.leDead hβ) hρ
+        · exact absurd hd hβ
+      · refine .resBorrow rfl (fun hd => ?_)
+        rcases hα with hα | hα
+        · exact hρ (hd.leDead hα)
+        · exact hα hd
     exact (lowerHead_key hD hs hL (Or.inr ⟨ρ, rfl, hρ⟩)).2 ρ rfl ⟨rfl, rfl⟩ hw ρ' hle
 
 end BorrowCheck.BC
