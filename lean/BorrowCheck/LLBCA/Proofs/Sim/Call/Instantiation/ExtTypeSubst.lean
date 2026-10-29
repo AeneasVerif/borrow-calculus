@@ -460,6 +460,48 @@ theorem apply (h : TyForgetOk D Δ Δ_d θ Γ) (hg : Γ.Good) {a : String} (ha :
 
 end TyForgetOk
 
+namespace ExtLftCtx.Good
+
+variable {Γ : ExtLftCtx}
+
+theorem below_seal (h : Γ.Good) : Γ.Below Γ.seal :=
+  ⟨Ctx.Le.refl _, (ExtLftCtx.forbidden_seal Γ).le, h.sealed⟩
+
+theorem below_restrict (h : Γ.Good) (α : Option Lifetime) : Γ.Below (Γ.restrict α) :=
+  ⟨Ctx.Le.refl _, (ExtLftCtx.forbidden_restrict Γ α).le, h.restrict α⟩
+
+theorem below_kill (h : Γ.Good) (α : Option Lifetime) : Γ.Below (Γ.kill α) :=
+  ⟨Ctx.Le.kill_self _ _, ExtLftCtx.forbidden_kill_subset Γ α, h.kill α⟩
+
+theorem below_sealKill (h : Γ.Good) (α : Option Lifetime) : Γ.Below (Γ.seal.kill α) :=
+  h.below_seal.trans (h.sealed.below_kill α)
+
+theorem below_split (h : Γ.Good) {Γs : List ExtLftCtx} (hs : Γ.Split Γs) (k : Nat)
+    (hk : k < Γs.length) : Γ.Below Γs[k] :=
+  ⟨by rw [hs.ctx_eq k hk]; exact Ctx.Le.refl _, hs.forbidden_subset k hk, h.split hs k hk⟩
+
+theorem below_withExists (h : Γ.Good) (s : Finset Lifetime) :
+    Γ.Below (Γ.withExists (Γ.exists \ s)) :=
+  ⟨Ctx.Le.refl _, ExtLftCtx.forbidden_withExists_diff_subset Γ s, h.withExists_diff s⟩
+
+theorem below_consExists (h : Γ.Good) {μ : Option Lifetime} (hμ : Γ.NotForbidden μ)
+    (γs : List Lifetime) :
+    Γ.Below ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)) :=
+  ⟨Ctx.Le.self_extend_nil _ _, (ExtLftCtx.forbidden_extendC_subset _ _).trans
+    (ExtLftCtx.forbidden_withExists_diff_subset Γ _), h.consExists hμ⟩
+
+end ExtLftCtx.Good
+
+/-- The field types of a constructor under a type substitution. -/
+theorem TypeDecl.fieldTypes_subst_id {D : DeclCtx} (hD : D.WellFormed) {θ : String → Value}
+    {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
+    {αs γs : List (Option Lifetime)} {τs : List Value}
+    (hlen : T_d.typeVars.length ≤ τs.length) :
+    (T_d.fieldTypes n αs τs γs).map (Value.subst ⟨id, θ⟩) =
+      T_d.fieldTypes n αs (τs.map (Value.subst ⟨id, θ⟩)) γs := by
+  have h := LLBCA.Call.fieldTypes_subst (σ := ⟨id, θ⟩) (n := n) (αs := αs) (γs := γs) hD hd hlen
+  simpa only [Option.map_id, List.map_id] using h
+
 end BorrowCheck.BC
 
 end
