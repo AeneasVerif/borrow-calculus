@@ -210,6 +210,141 @@ theorem Env.LayoutEquivalent.endLifetimes_left
       | cons hq ht =>
           exact .cons ⟨hp.1.trans hq.1, hp.2.endLifetimes_left hq.2⟩ (ih _ ht)
 
+/-- A binding's lifetimes are lifetimes of its environment. -/
+theorem Env.allLifetimes_of_mem {Ω : Env} {p : String × Value} (hp : p ∈ Ω.bindings) :
+    p.2.allLifetimes ⊆ Ω.allLifetimes := by
+  unfold Env.allLifetimes
+  have hacc : ∀ (l : List (String × Value)) (acc : Finset Lifetime),
+      acc ⊆ l.foldl (fun acc (_, τ) => acc ∪ τ.allLifetimes) acc := by
+    intro l
+    induction l with
+    | nil => intro acc; exact subset_refl _
+    | cons q l ih => intro acc; exact Finset.subset_union_left.trans (ih _)
+  have key : ∀ (l : List (String × Value)) (acc : Finset Lifetime), p ∈ l →
+      p.2.allLifetimes ⊆ l.foldl (fun acc (_, τ) => acc ∪ τ.allLifetimes) acc := by
+    intro l
+    induction l with
+    | nil => intro acc h; cases h
+    | cons q l ih =>
+        intro acc h
+        rcases List.mem_cons.mp h with rfl | h
+        · exact Finset.subset_union_right.trans (hacc l _)
+        · exact ih _ h
+  exact key _ ∅ hp
+
+/-- The lifetimes of a renamed environment are the renamed lifetimes. -/
+theorem Env.allLifetimes_substLifetimes (f : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.substLifetimes f).allLifetimes = Ω.allLifetimes.image f := by
+  unfold Env.allLifetimes Env.substLifetimes
+  simp only
+  have key : ∀ (l : List (String × Value)) (acc : Finset Lifetime),
+      (l.map fun p => (p.1, p.2.substLifetimes f)).foldl
+          (fun acc (_, τ) => acc ∪ τ.allLifetimes) (acc.image f) =
+        (l.foldl (fun acc (_, τ) => acc ∪ τ.allLifetimes) acc).image f := by
+    intro l
+    induction l with
+    | nil => intro acc; rfl
+    | cons q l ih =>
+        intro acc
+        simp only [List.map_cons, List.foldl_cons, Value.allLifetimes_substLifetimes,
+          ← Finset.image_union]
+        exact ih _
+  have := key Ω.bindings ∅
+  simpa only [Finset.image_empty] using this
+
+/-- **Freshening the layout annotations**: lifetimes of `Β`, fresh for `Γ` and for an
+    environment `Ω`, are renamed away from a layout-equivalent environment `Ω_a` by
+    Reorg-SubstLifetimes swaps with fresh lifetimes. They occur in `Ω_a` only in its layout
+    annotations, so the swaps fix `Γ` and keep `Ω_a` layout-equivalent to `Ω`. -/
+theorem Reorg.freshenLayout {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {Β : Finset Lifetime} (hD : D.WellFormed)
+    (hΒΓ : Β ∩ Γ.lifetimes = ∅) (hΒΩ : Β ∩ Ω.allLifetimes = ∅) :
+    ∀ (n : Nat) (Ω_a : Env), (Β ∩ Ω_a.allLifetimes).card = n →
+      (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) → Env.LayoutEquivalent D Ω_a Ω →
+      ∃ Ω_b, Reorg D Δ Γ Ω_a Γ Ω_b ∧ Env.LayoutEquivalent D Ω_b Ω ∧
+        (∀ p ∈ Ω_b.bindings, p.2.WellFormedV D Δ) ∧ Β ∩ Ω_b.allLifetimes = ∅ := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro Ω_a hn hwa hr
+    by_cases h0 : Β ∩ Ω_a.allLifetimes = ∅
+    · exact ⟨Ω_a, .refl, hr, hwa, h0⟩
+    obtain ⟨β, hβ⟩ := Finset.nonempty_iff_ne_empty.mpr h0
+    obtain ⟨hβΒ, hβΩa⟩ := Finset.mem_inter.mp hβ
+    obtain ⟨β', hβ'⟩ := Infinite.exists_notMem_finset
+      (Β ∪ Γ.lifetimes ∪ Ω.allLifetimes ∪ Ω_a.allLifetimes)
+    simp only [Finset.mem_union, not_or] at hβ'
+    obtain ⟨⟨⟨hβ'Β, hβ'Γ⟩, hβ'Ω⟩, hβ'Ωa⟩ := hβ'
+    have hne : β' ≠ β := fun h => hβ'Β (h ▸ hβΒ)
+    set σ : Lifetime → Lifetime := ⇑(Equiv.swap β β') with hσ
+    have hinj : Function.Injective σ := (Equiv.swap β β').injective
+    have hfix : ∀ x, x ≠ β → x ≠ β' → σ x = x := fun x h₁ h₂ =>
+      Equiv.swap_apply_of_ne_of_ne h₁ h₂
+    have hβΓ : β ∉ Γ.lifetimes := fun h =>
+      Finset.notMem_empty β (hΒΓ ▸ Finset.mem_inter.mpr ⟨hβΒ, h⟩)
+    have hΓfix : LftCtx.substLifetimes σ Γ = Γ :=
+      LftCtx.substLifetimes_eq_self (ρ := Equiv.swap β β') fun x hx =>
+        hfix x (fun h => hβΓ (h ▸ hx)) (fun h => hβ'Γ (h ▸ hx))
+    have hfrozen : ∀ α ∈ Γ.frozen, σ α = α := fun α hα => by
+      have hl : α ∈ Γ.lifetimes := by simp [LftCtx.lifetimes, hα]
+      exact hfix α (fun h => hβΓ (h ▸ hl)) (fun h => hβ'Γ (h ▸ hl))
+    have hstep : DirectReorg D Δ Γ Ω_a Γ (Ω_a.substLifetimes σ) :=
+      .substLifetimes hinj hfrozen hΓfix rfl
+    have hwa₁ := LLBCA.Call.directReorg_wellFormed_full hD hstep hwa
+    have hΩfix : ∀ q ∈ Ω.bindings, q.2.substLifetimes σ = q.2 := by
+      intro q hq
+      apply Value.substLifetimes_eq_self
+      intro x hx
+      have hxΩ := Env.allLifetimes_of_mem hq hx
+      refine hfix x (fun h => ?_) (fun h => hβ'Ω (h ▸ hxΩ))
+      exact Finset.notMem_empty β (hΒΩ ▸ Finset.mem_inter.mpr ⟨hβΒ, h ▸ hxΩ⟩)
+    have hr₁ : Env.LayoutEquivalent D (Ω_a.substLifetimes σ) Ω := by
+      unfold Env.LayoutEquivalent at hr ⊢
+      simp only [Env.substLifetimes]
+      rw [List.forall₂_map_left_iff]
+      have key : ∀ {ps qs : List (String × Value)},
+          List.Forall₂ (fun p q => p.1 = q.1 ∧ Value.LayoutEquivalent D p.2 q.2) ps qs →
+          (∀ q ∈ qs, q.2.substLifetimes σ = q.2) →
+          List.Forall₂ (fun p q => p.1 = q.1 ∧
+            Value.LayoutEquivalent D (p.2.substLifetimes σ) q.2) ps qs := by
+        intro ps qs h
+        induction h with
+        | nil => intro _; exact .nil
+        | @cons p q ps qs hpq _ ih =>
+            intro hq
+            refine .cons ⟨hpq.1, ?_⟩ (ih fun q' h' => hq q' (List.mem_cons_of_mem _ h'))
+            have := hpq.2.substLifetimes σ
+            rwa [hq q List.mem_cons_self] at this
+      exact key hr hΩfix
+    have hlt : (Β ∩ (Ω_a.substLifetimes σ).allLifetimes).card < n := by
+      rw [← hn]
+      apply Finset.card_lt_card
+      refine Finset.ssubset_iff_subset_ne.mpr ⟨?_, fun he => ?_⟩
+      · intro x hx
+        obtain ⟨hxΒ, hx⟩ := Finset.mem_inter.mp hx
+        rw [Env.allLifetimes_substLifetimes] at hx
+        obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+        by_cases hyβ : y = β
+        · subst hyβ
+          exact absurd (by simpa [hσ] using hxΒ) hβ'Β
+        by_cases hyβ' : y = β'
+        · subst hyβ'
+          exact absurd hy hβ'Ωa
+        rw [hfix y hyβ hyβ'] at hxΒ ⊢
+        exact Finset.mem_inter.mpr ⟨hxΒ, hy⟩
+      · have hβmem : β ∈ Β ∩ (Ω_a.substLifetimes σ).allLifetimes := he ▸ hβ
+        obtain ⟨-, hβ₁⟩ := Finset.mem_inter.mp hβmem
+        rw [Env.allLifetimes_substLifetimes] at hβ₁
+        obtain ⟨y, hy, hyβ⟩ := Finset.mem_image.mp hβ₁
+        have : y = β' := by
+          apply hinj
+          rw [hyβ]
+          simp [hσ]
+        exact hβ'Ωa (this ▸ hy)
+    obtain ⟨Ω_b, hreorg, hrb, hwb, hfresh⟩ :=
+      ih _ hlt (Ω_a.substLifetimes σ) rfl hwa₁ hr₁
+    exact ⟨Ω_b, Relation.ReflTransGen.head hstep hreorg, hrb, hwb, hfresh⟩
+
 /-- One reorganization step transported along a layout equivalence of the source
     environment. -/
 theorem DirectReorg.layoutEquivalent
@@ -218,57 +353,67 @@ theorem DirectReorg.layoutEquivalent
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hr : Env.LayoutEquivalent D Ω_a Ω) :
-    ∃ Ω_a', DirectReorg D Δ Γ Ω_a Γ' Ω_a' ∧
+    ∃ Ω_a', Reorg D Δ Γ Ω_a Γ' Ω_a' ∧
       Env.LayoutEquivalent D Ω_a' Ω' ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
-  suffices h : ∃ Ω_a', DirectReorg D Δ Γ Ω_a Γ' Ω_a' ∧
-      Env.LayoutEquivalent D Ω_a' Ω' from by
-    obtain ⟨Ω_a', he, hr⟩ := h
-    exact ⟨Ω_a', he, hr, LLBCA.Call.directReorg_wellFormed_full hD he hwa⟩
+  have wrap : ∀ {Ω_a'}, DirectReorg D Δ Γ Ω_a Γ' Ω_a' → Env.LayoutEquivalent D Ω_a' Ω' →
+      ∃ Ω_a', Reorg D Δ Γ Ω_a Γ' Ω_a' ∧ Env.LayoutEquivalent D Ω_a' Ω' ∧
+        (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := fun he hr =>
+    ⟨_, .single he, hr, LLBCA.Call.directReorg_wellFormed_full hD he hwa⟩
   cases he with
   | endLifetimes hg hend hfinish hΓ =>
-      exact ⟨Ω', .endLifetimes hg (hr.symm.endable hD hw hwa hend)
-        (hr.endLifetimes_left hfinish) hΓ, .refl Ω'⟩
+      have he' : DirectReorg D Δ Γ Ω_a Γ' Ω' :=
+        .endLifetimes hg (hr.symm.endable hD hw hwa hend) (hr.endLifetimes_left hfinish) hΓ
+      exact ⟨Ω', .single he', .refl Ω', LLBCA.Call.directReorg_wellFormed_full hD he' hwa⟩
   | subtype hΓ hs hv =>
-      exact ⟨Ω', .subtype hΓ (hr.subtype_leftV hD hwa hw hs) hv,
-        .refl Ω'⟩
-  | subtypeExists =>
-      -- TODO(exadt-w3): BC Reorg-Subtype-Exists along a layout equivalence of the source
-      -- environment (as Reorg-Subtype with `subtype_leftV`, taking `Ω'` itself as the result).
-      -- Missing, and not suppliable by the callers (the split contexts are existential inside
-      -- `ExtEnvSubtype`, the step is BC's): (a) the extended counterpart of
-      -- `LayoutEquivalent.subtype_leftV` for a layout-equivalent left endpoint. The `ExpandRel`
-      -- induction (`ExtRenameSymbols`, identity renaming) needs the left endpoint free of
-      -- forbidden lifetimes in its split context, which fails in general: ExtSubtype-Bot and
-      -- -Shared-Bot accept any left endpoint, e.g. a binding mentioning a lifetime hidden by
-      -- another binding, retargeted to `⊥`; a dedicated induction is needed. (b) `Β` fresh for
-      -- `Ω_a`: layout-equivalent environments agree on non-layout lifetimes, but `Ω_a`'s layout
-      -- annotations may mention `β ∈ Β`; then the step cannot be replayed with the same `Β`,
-      -- and the result context `Γ'` (which contains `Β`) would have to change: the statement
-      -- needs a renamed `Β` and a lifetime renaming of the result.
-      sorry
+      have he' : DirectReorg D Δ Γ Ω_a Γ' Ω' := .subtype hΓ (hr.subtype_leftV hD hwa hw hs) hv
+      exact ⟨Ω', .single he', .refl Ω', LLBCA.Call.directReorg_wellFormed_full hD he' hwa⟩
+  | @subtypeExists Α Β C Γ₁ Γ'' hΑ hΑf hcons hΒ hC hΓ₁ hsub hΓ'' hval hΓ' =>
+      have hΒs := hΒ
+      rw [Finset.inter_union_distrib_left, Finset.union_eq_empty] at hΒs
+      -- Reorg-SubstLifetimes swaps rename `Β` away from the layout annotations of `Ω_a`.
+      obtain ⟨Ω_b, hfr, hrb, hwb, hfresh⟩ :=
+        Reorg.freshenLayout (Δ := Δ) hD hΒs.1 hΒs.2 _ Ω_a rfl hwa hr
+      have hsub' : ExtEnvSubtype D Δ Γ₁ Ω_b Ω' := by
+        -- TODO(exadt-w3): the extended environment subtyping `hsub` (in `Γ₁`) with the
+        -- layout-equivalent left endpoint `Ω_b` (`hrb`): the extended counterpart of
+        -- `LayoutEquivalent.subtype_leftV`. Needs a dedicated induction on `ExtSubtype` carrying
+        -- "every left component copied to the right is free of the forbidden lifetimes of its
+        -- split context" (rules such as ResBorrow-Activate, Shared-ResLoan(-Activate),
+        -- MutBorrow-Exists copy a left component; it is then related to its layout-equivalent
+        -- counterpart by `ExtSubtype.of_layout`), justified by the validity of `Ω'` in `Γ''`
+        -- (no `Α` survives) and by `Β ∩ lifetimes(Ω) = ∅`; components with forbidden lifetimes
+        -- occur only in positions the rules drop (Bot, Shared-Bot, dead loans), where layout
+        -- equivalence suffices. The `ExpandRel` induction (`ExtRenameSymbols`) does not apply:
+        -- it needs whole left endpoints free of forbidden lifetimes.
+        sorry
+      have hfreshb : Β ∩ (Γ.lifetimes ∪ Ω_b.allLifetimes) = ∅ := by
+        rw [Finset.inter_union_distrib_left, hΒs.1, hfresh, Finset.union_empty]
+      have he' : DirectReorg D Δ Γ Ω_b Γ' Ω' :=
+        .subtypeExists hΑ hΑf hcons hfreshb hC hΓ₁ hsub' hΓ'' hval hΓ'
+      exact ⟨Ω', hfr.tail he', .refl Ω', LLBCA.Call.directReorg_wellFormed_full hD he' hwb⟩
   | equiv hle hge hΩ =>
       subst Ω'
-      exact ⟨Ω_a, .equiv hle hge rfl, hr⟩
+      exact wrap (.equiv hle hge rfl) hr
   | freshLifetime hf hΓ hΩ =>
       subst Ω'
-      exact ⟨Ω_a, .freshLifetime hf hΓ rfl, hr⟩
+      exact wrap (.freshLifetime hf hΓ rfl) hr
   | addConstraint hα hβ hΓ hΩ =>
       subst Ω'
-      exact ⟨Ω_a, .addConstraint hα hβ hΓ rfl, hr⟩
+      exact wrap (.addConstraint hα hβ hΓ rfl) hr
   | collapseLifetimes hm he hn hf hΓ hΩ =>
       subst Ω'
-      exact ⟨_, .collapseLifetimes hm he hn hf hΓ rfl,
-        hr.substLifetimes hD _ (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toL)⟩
+      exact wrap (.collapseLifetimes hm he hn hf hΓ rfl)
+        (hr.substLifetimes hD _ (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toL))
   | substLifetimes hi hf hΓ hΩ =>
       subst Ω'
-      exact ⟨_, .substLifetimes hi hf hΓ rfl,
-        hr.substLifetimes hD _ (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toL)⟩
+      exact wrap (.substLifetimes hi hf hΓ rfl)
+        (hr.substLifetimes hD _ (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toL))
   | freshSymbolic hf ha hwrite hΓ =>
       obtain ⟨v, ha', hv⟩ := hr.access ha
       obtain rfl := hv.eq_of_lit_right
       obtain ⟨Ω_a', hwrite', hr'⟩ := hr.write (.refl rfl) hwrite
-      exact ⟨Ω_a', .freshSymbolic (hr.symbols ▸ hf) ha' hwrite' hΓ, hr'⟩
+      exact wrap (.freshSymbolic (hr.symbols ▸ hf) ha' hwrite' hΓ) hr'
   | addIfThenElseTrue hg ha hc hl hwτ hwrite hΓ =>
       obtain ⟨guard, hg', hguard⟩ := hr.access hg
       obtain rfl := hguard.eq_of_symbolic_right
@@ -278,7 +423,7 @@ theorem DirectReorg.layoutEquivalent
       have hc' := (hτ.compatV hD hv'.toL hτw).trans hc
       obtain ⟨Ω_a', hwrite', hr'⟩ :=
         hr.write (.ifThenElse rfl rfl hτ (.refl rfl)) hwrite
-      exact ⟨Ω_a', .addIfThenElseTrue hg' ha' hc' hl hwτ hwrite' hΓ, hr'⟩
+      exact wrap (.addIfThenElseTrue hg' ha' hc' hl hwτ hwrite' hΓ) hr'
   | addIfThenElseFalse hg ha hc hl hwτ hwrite hΓ =>
       obtain ⟨guard, hg', hguard⟩ := hr.access hg
       obtain rfl := hguard.eq_of_symbolic_right
@@ -288,7 +433,7 @@ theorem DirectReorg.layoutEquivalent
       have hc' := (hτ.compatV hD hv'.toL hτw).trans hc
       obtain ⟨Ω_a', hwrite', hr'⟩ :=
         hr.write (.ifThenElse rfl rfl (.refl rfl) hτ) hwrite
-      exact ⟨Ω_a', .addIfThenElseFalse hg' ha' hc' hl hwτ hwrite' hΓ, hr'⟩
+      exact wrap (.addIfThenElseFalse hg' ha' hc' hl hwτ hwrite' hΓ) hr'
 
 /-- A reorganization transported along a layout equivalence of the source
     environment. -/
@@ -320,7 +465,7 @@ theorem Reorg.layoutEquivalent
         intro hw Ω_a hwa hr
         obtain ⟨Ω_i, hi, hri, hwi, hws⟩ := ih hw Ω_a hwa hr
         obtain ⟨Ω_a', he', hr', hw'⟩ := hstep.layoutEquivalent hD hws hwi hri
-        exact ⟨Ω_a', hi.tail he', hr', hw',
+        exact ⟨Ω_a', hi.trans he', hr', hw',
           LLBCA.Call.directReorg_wellFormed_full hD hstep hws⟩
   obtain ⟨Ω_a', he', hr', hw', -⟩ := key he hw Ω_a hwa hr
   exact ⟨Ω_a', he', hr', hw'⟩
