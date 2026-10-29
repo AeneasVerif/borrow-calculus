@@ -3087,8 +3087,17 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct
                     (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
                   hrest.1, hrest.2⟩) }
+        have hrb : HiddenRBOk (Γ.killSet Alpha) α₀ α_b β_b := by
+          /- TODO(exadt-w4): the reserved-borrow conjunct of `hidden_wf` (`Env.HiddenRBs`,
+             HiddenRB.lean) for the borrow `hborrow` in `kill(Γ, Α)`. It is not a conjunct of
+             `Env.ReorgInvariant` / `Env.ReorgHiddenInv` (adding it is an invariant change, owner
+             decision); with it, `HiddenRBOk.mono` transfers it from `Γ` to `kill(Γ, Α)`
+             (only its hidden-implication parts are used: `α_b` / `β_b` hidden only when equal
+             to the dead `α₀`). -/
+          sorry
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
-          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
+          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hrb
+          (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, -, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow
