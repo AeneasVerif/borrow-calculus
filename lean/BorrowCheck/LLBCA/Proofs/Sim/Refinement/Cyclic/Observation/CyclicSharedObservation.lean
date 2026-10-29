@@ -79,30 +79,33 @@ private theorem SharedSubtypeVT.adt_transparent
     (hal : v.AllValidLifetimes Γ)
     (hc : v.placeTransparentChild = some child) :
     SharedSubtypeVT D Δ Γ m child (.adt T αs τs) := by
-  cases h with
+  generalize ht : BC.Value.adt T αs τs = τ at h
+  induction h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
   | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs | ghost hv hs =>
-      subst hv
+      subst hv ht
       simp only [Value.placeTransparentChild, Option.some.injEq] at hc
       subst child
       exact hs
   | virtualMutLoan hv hle hmem hs =>
-      subst hv
+      subst hv ht
       exact (not_dead_of_live_le hal.1 hle (hs.mutLoan_adt_dead hlive)).elim
   | virtualMutLoanExists hv hm hle hmem hs =>
-      subst hv
+      subst hv ht
       exact (hlive.2 _ hm (BC.LftDead.leDead (hs.mutLoan_adt_dead hlive) hle)).elim
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
   | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
-  | lower hm hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value), which this `cases`-based inversion cannot do.
-      sorry
+  | lower hm hle _ ih =>
+      have hlive' : ExtModeLive _ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hlive.2 _ hm (hd.leDead hle)⟩
+      exact .lower hm hle (ih hlive' hal hc ht)
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
   | resLoanDeadRight | resBorrowRight =>
@@ -149,12 +152,18 @@ private theorem SharedSubtypeVT.resLoan_not_adt
     (h : SharedSubtypeVT D Δ Γ m (.resLoan res ℓ α₀ α p current vis β₀ β f ts)
       (.adt T αs τs)) :
     False := by
-  cases h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  generalize hv₀ : Value.resLoan res ℓ α₀ α p current vis β₀ β f ts = v at h
+  generalize ht₀ : BC.Value.adt T αs τs = τ at h
+  induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      subst hv₀
+      cases hv
   | resLoan hv ha hb hp hc hm hs =>
+      subst hv₀ ht₀
       cases hv
       exact (BC.LftDead.leDead (hs.resLoan_adt_dead hlive) hb).not_live hl
   | resLoanExists hv hmρ ha hb hp hc hm hs =>
+      subst hv₀ ht₀
       cases hv
       exact hlive.2 _ hmρ (BC.LftDead.leDead (hs.resLoan_adt_dead hlive) hb)
   | var | lit | tuple | box | mutBorrow | mutBorrowExists | deadMutBorrow | deadMutBorrowExists
@@ -166,9 +175,34 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resLoanDeadRight | resBorrowRight | fnPtr | ghost => simp_all only [reduceCtorEq]
-  | lower hm hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (still live, as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
-      sorry
+  | lower hm hle _ ih =>
+      have hlive' : ExtModeLive _ (.sharedExists _) :=
+        ⟨BC.ExtSubtypeMode.isShared_sharedExists _,
+          fun _ h hd => by cases h; exact hlive.2 _ hm (hd.leDead hle)⟩
+      exact ih hlive' hl hv₀ ht₀
+
+private theorem SharedSubtypeVT.ifThenElse_not_adt
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {s : SymbolId} {b : Bool} {child : Value} {other₀ other : BC.Value}
+    {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    (h : SharedSubtypeVT D Δ Γ m (.ifThenElse s b child other₀ other) (.adt T αs τs)) :
+    False := by
+  generalize hv₀ : Value.ifThenElse s b child other₀ other = v at h
+  generalize ht₀ : BC.Value.adt T αs τs = τ at h
+  induction h with
+  | var | lit | tuple | box | mutBorrow | mutBorrowExists | deadMutBorrow
+  | deadMutBorrowExists | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists
+  | cyclicMutBorrow | cyclicMutBorrowExists | cyclicMutLoan
+  | virtualMutLoan | virtualMutLoanExists | fakeMutLoan | fakeMutLoanExists
+  | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
+  | botBot | botEnter | shrLoanLeft | adt | adtView | cons | resLoan | resLoanExists
+  | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
+  | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
+  | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight | mutLoanRightExists
+  | resBorrowRightExists | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
+  | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr | ghost =>
+      simp_all only [reduceCtorEq]
+  | lower _ _ _ ih => exact ih hv₀ ht₀
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω : Env}
@@ -191,22 +225,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | ifThenElse hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ηs ho hn hr hT hex hs
       subst hv
-      cases hs with
-      | var | lit | tuple | box | mutBorrow | mutBorrowExists | deadMutBorrow
-      | deadMutBorrowExists | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists
-      | cyclicMutBorrow | cyclicMutBorrowExists | cyclicMutLoan
-      | virtualMutLoan | virtualMutLoanExists | fakeMutLoan | fakeMutLoanExists
-      | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
-      | botBot | botEnter | shrLoanLeft | adt | adtView | cons | resLoan | resLoanExists
-      | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
-      | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
-      | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists
-      | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
-      | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr | ghost =>
-          simp_all only [reduceCtorEq]
-      | lower hm hle hs' =>
-          -- TODO(exadt-w3): SharedSubtype-Lower case: a conditional has no ADT view; refuting the inner view in `shared-exists(ρ)` needs this `cases`-based inversion again.
-          sorry
+      exact hs.ifThenElse_not_adt.elim
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hT hex hs
       subst hv
