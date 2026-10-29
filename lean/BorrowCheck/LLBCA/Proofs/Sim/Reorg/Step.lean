@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
