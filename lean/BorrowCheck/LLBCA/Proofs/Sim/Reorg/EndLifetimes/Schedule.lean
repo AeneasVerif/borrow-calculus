@@ -449,9 +449,8 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | tuple htarget hlenY _ _ hlenU _ hUs hcomponents =>
       injection htarget
       subst_vars
-      exact ⟨_, (ForgettableU.mono_budget (hcomponents i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl
-        (hUs i (hlenU ▸ hi) (hlenY ▸ hi))).equiv
-        ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.subset_union_left⟩⟩
+      exact ⟨_, ForgettableU.mono_budget (hcomponents i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl
+        (hUs i (hlenU ▸ hi) (hlenY ▸ hi))⟩
   | lit htarget => cases htarget
   | mutBorrow htarget hsub hinner => cases htarget
   | deadMutBorrow htarget hinner => cases htarget

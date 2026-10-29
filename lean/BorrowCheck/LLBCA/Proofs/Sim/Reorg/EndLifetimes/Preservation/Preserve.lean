@@ -674,12 +674,12 @@ structure Value.EndWritePreserves
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside source →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside target
   /-- `forgettable` in every context `⟨Γ_e, ∅, C⟩`, with the funding budget moving `Y ↦ Y'`
-      and the binding budget `U` unchanged (P3): Forgettable-Tuple / -Adt check a component in a
-      context consuming its siblings' binding budgets, which must stay unchanged so that the
-      siblings keep their derivations. This is what the tuple and ADT cases of `forgettable`
+      and the binding budget `U` unchanged (P3): the binding budgets of the siblings of a
+      component of Forgettable-Tuple / -Adt must stay unchanged so that the siblings keep their
+      derivations. This is what the tuple and ADT cases of `forgettable`
       use. `Γ_e` weakens `Γ.killSet Alpha` (`BC.Ctx.Le`): Forgettable-Adt checks the fields
       in the context extended with `μ^? ≤ η⃗` (the side condition is read in `Γ_e`,
-      `ForgetSideE`). The consumed lifetimes `C` (the siblings' binding budgets) are hidden
+      `ForgetSideE`). The consumed lifetimes `C` (those of the context) are hidden
       lifetimes that no BC image inside `source` or `target` mentions: Forgettable-MutableBorrow
       and -ReservedLoan then prepend the BC-origin step of the write (`Value.write_origin_back`)
       to their chains in a context consuming `C` (K1(a)′). -/
@@ -2985,18 +2985,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 simp only [List.getElem_set_self]
                 have hc := hall index hi hiY hiU
                 rw [hget] at hc
-                /- The siblings' binding budgets are hidden (`hUH`); the written component's
-                   mutable borrows / reserved loans avoid them by their premise
-                   `no_forbidden(kill(Γ, β^?), toBC(v_c))` (rule change (a′)). -/
-                have hsibH : (lftBudgetSumExcept Us index).toFinset ⊆ (Γ.killSet Alpha).hidden :=
-                  fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
-                    (le_trans (lftBudgetSumExcept_le_sum Us index) hsumU)
-                    (Multiset.mem_toFinset.mp hx)))
                 have hUiH : Us[index].toFinset ⊆ (Γ.killSet Alpha).hidden :=
                   fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
                     (le_trans (lftBudgetSum_ge hiU) hsumU) (Multiset.mem_toFinset.mp hx)))
-                exact hpres.forgettableU hΓe (C := C ∪ (lftBudgetSumExcept Us index).toFinset)
-                  (Finset.union_subset hCH hsibH) hUiH hsideC hshC hcovC hc
+                exact hpres.forgettableU hΓe (C := C) hCH hUiH hsideC hshC hcovC hc
               case neg =>
                 simp only [List.getElem_set_ne hji]
                 exact hall j (by simpa only [List.length_set] using hj)
@@ -3174,8 +3166,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             have hfield : ∀ (Yk : Multiset Lifetime),
                 LftMultiset.ShiftLe Ys[index] Yk component.hiddenOf out.hiddenOf →
                 component.hiddenOf ≤ Ys[index] → Yk.toFinset ⊆ Y'.toFinset →
-                ForgettableU D Δ (Γf.withConsumed (if cons then Γf.consumed ∪
-                    (lftBudgetSumExcept Us index).toFinset else ∅)) μ Α' Yk Us[index] inside out := by
+                ForgettableU D Δ (Γf.withConsumed (if cons then Γf.consumed else ∅)) μ Α' Yk
+                  Us[index] inside out := by
               intro Yk hshk hcovk hYk
               have hc := hall index hi hiY hiU
               rw [hget] at hc
@@ -3206,19 +3198,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 exact hpres.forgettableU (hΓe.trans hΓe') (Finset.empty_subset _) hUiH hsideC hshk
                   hcovk hc
               | true =>
-                /- As in the tuple case: the other fields' binding budgets are hidden (`hUH`), and
-                   the written field's mutable borrows / reserved loans avoid them by their
-                   premise `no_forbidden(kill(Γ, β^?), toBC(v_c))` (rule change (a′)). -/
                 obtain ⟨-, hsumU, -⟩ := hconsT rfl
-                have hsibH : (lftBudgetSumExcept Us index).toFinset ⊆ (Γ.killSet Alpha).hidden :=
-                  fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
-                    (le_trans (lftBudgetSumExcept_le_sum Us index) hsumU)
-                    (Multiset.mem_toFinset.mp hx)))
                 have hUiH : Us[index].toFinset ⊆ (Γ.killSet Alpha).hidden :=
                   fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
                     (le_trans (lftBudgetSum_ge hiU) hsumU) (Multiset.mem_toFinset.mp hx)))
-                exact hpres.forgettableU (hΓe.trans hΓe') (Finset.union_subset hCH hsibH) hUiH
-                  hsideC hshk hcovk hc
+                exact hpres.forgettableU (hΓe.trans hΓe') hCH hUiH hsideC hshk hcovk hc
             cases cons with
             | false =>
                 have hYout : out.hiddenOf.toFinset ⊆ Y'.toFinset := by

@@ -562,7 +562,7 @@ theorem ForgettableU.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Op
               exact hfund k hk₀ hk')
             (by rw [hlenU]; simp) hsumU hUs
             (Forgettables.dropDeadHidden
-              (G := fun i => Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept _ i).toFinset))
+              (G := fun _ => Γ)
               vs hall)
       | _ => simp only [reduceCtorEq] at *
   | .mutBorrow _ _ _ _ _ c, Α, Y, U, inside, h => by

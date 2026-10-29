@@ -1628,8 +1628,7 @@ theorem Forgettable.tupleY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Life
     (hsum : lftBudgetSum Ys ≤ Y)
     (hfund : ∀ i (hi : i < vs.length) (hi' : i < Ys.length), vs[i].hiddenOf ≤ Ys[i])
     (hall : ∀ i (hi : i < vs.length) (hi' : i < Ys.length),
-      Forgettable D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)) μ Α
-        Ys[i] inside vs[i]) :
+      Forgettable D Δ Γ μ Α Ys[i] inside vs[i]) :
     Forgettable D Δ Γ μ Α Y inside v :=
   .tuple hv hlenY hsum hfund hlenY hsum (fun _ _ _ => le_rfl) (fun i hi hi' _ => hall i hi hi')
 
@@ -1652,8 +1651,7 @@ theorem Forgettable.adtY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifeti
     (hnconsY : cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
       Ys[k] = vs[k].hiddenOf)
     (hall : ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
-      Forgettable D Δ (Γ'.withConsumed
-        (if cons then Γ'.consumed ∪ (lftBudgetSumExcept Ys k).toFinset else ∅)) μ Α
+      Forgettable D Δ (Γ'.withConsumed (if cons then Γ'.consumed else ∅)) μ Α
         Ys[k] inside vs[k]) :
     Forgettable D Δ Γ μ Α Y inside v :=
   .adt hv hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenY

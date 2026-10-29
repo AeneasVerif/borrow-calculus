@@ -1305,24 +1305,6 @@ private theorem write_noForbidden_in {D : BC.DeclCtx} {Δ : TyVarCtx} {old new c
     (fun h => LeafCtx.sealCtx h) (fun h => LeafCtx.restrictCtx h _) hw hleafStep hr (Α := ∅) hk
     (noForbidden_of_avoid hk.1 hk.2.2 hcnf)).2
 
-private theorem mem_list_sum_multiset {γ : Lifetime} :
-    ∀ {l : List (Multiset Lifetime)}, γ ∈ l.sum → ∃ Z ∈ l, γ ∈ Z
-  | [], h => by simp at h
-  | Z :: l, h => by
-    rw [List.sum_cons, Multiset.mem_add] at h
-    rcases h with h | h
-    · exact ⟨Z, List.mem_cons_self, h⟩
-    · obtain ⟨Z', hZ', hγ⟩ := mem_list_sum_multiset h
-      exact ⟨Z', List.mem_cons_of_mem _ hZ', hγ⟩
-
-private theorem budgetSumExcept_subset_of_all {Ys : List (Multiset Lifetime)}
-    {K : Finset Lifetime} (hall : ∀ j (hj : j < Ys.length), Ys[j].toFinset ⊆ K) (i : Nat) :
-    (lftBudgetSumExcept Ys i).toFinset ⊆ K := by
-  intro γ hγ
-  obtain ⟨Z, hZ, hγZ⟩ := mem_list_sum_multiset (Multiset.mem_toFinset.mp hγ)
-  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_mem_eraseIdx hZ)
-  exact hall j hj (Multiset.mem_toFinset.mpr hγZ)
-
 /-- The hypotheses of `ForgettableU.write_back` at the child on the path. -/
 private theorem write_back_child {v c : Value} {e : PathElem} {Pi : PathElems}
     {K : Finset Lifetime} (hch : v.childAt e = some c)
@@ -1514,8 +1496,7 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
           simp only [List.getElem_set_self]
           have hc := hall i hi hj' hj''
           rw [hvi] at hc
-          have hΓK' : (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed
-              ⊆ K := Finset.union_subset hΓK (budgetExcept_subset hsumU hUK i)
+          have hΓK' : Γ.consumed ⊆ K := hΓK
           have hYK' : Ys[i].toFinset ⊆ K :=
             subset_of_le_budget ((lftBudgetSum_ge hj').trans hsumY) hYK
           have hUK' : Us[i].toFinset ⊆ K :=
@@ -1580,11 +1561,10 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
           simp only [List.getElem_set_self]
           have hc := hall i hi hj' hj''
           rw [hvi] at hc
-          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed ∪
-              (lftBudgetSumExcept Us i).toFinset else ∅)).consumed ⊆ K := by
+          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed else ∅)).consumed ⊆ K := by
             simp only [BC.ExtLftCtx.withConsumed]
             split
-            case isTrue => exact Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+            case isTrue => exact hΓ'c ▸ hΓK
             case isFalse => exact Finset.empty_subset _
           exact ih hadt hret hleafStep hleafForget hrc hpc hcK hΓ'e hΓK' (hYsK i hj')
             (hUsK i hj'') (noForbidden_of_avoid hΓ'e hΓK' hcnf) hc
@@ -2699,8 +2679,7 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
       by_cases hij : i = j
       · subst hij
         simp only [List.getElem_set_self]
-        have hΓK' : (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed
-            ⊆ K := Finset.union_subset hΓK (budgetExcept_subset hsumU hUK i)
+        have hΓK' : Γ.consumed ⊆ K := hΓK
         exact ih hleafStep hleafForget hrc (grow_child hch hgrow) hpc hcK hΓ hle hΓK'
           (subset_of_le_budget ((lftBudgetSum_ge hiY).trans hsumY) hYK)
           (subset_of_le_budget ((lftBudgetSum_ge hiU).trans hsumU) hUK)
@@ -2762,11 +2741,10 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
       · by_cases hij : i = j
         · subst hij
           simp only [List.getElem_set_self]
-          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed ∪
-              (lftBudgetSumExcept Us i).toFinset else ∅)).consumed ⊆ K := by
+          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed else ∅)).consumed ⊆ K := by
             simp only [BC.ExtLftCtx.withConsumed]
             split
-            case isTrue => exact Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+            case isTrue => exact hΓ'c ▸ hΓK
             case isFalse => exact Finset.empty_subset _
           exact ih hleafStep hleafForget hrc (grow_child hch hgrow) hpc hcK hΓ'e hle' hΓK' (hYsK i hiY) (hUsK i hiU)
             (noForbidden_of_avoid hΓ'e hΓK' hcnf) (hall i hi hiY hiU)
@@ -2959,8 +2937,7 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
       by_cases hij : i = j
       · subst hij
         simp only [List.getElem_set_self]
-        have hΓK' : (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed
-            ⊆ K := Finset.union_subset hΓK (budgetExcept_subset hsumU hUK i)
+        have hΓK' : Γ.consumed ⊆ K := hΓK
         exact ih hleafStep hleafForget hrc (grow_child hch hgrow) hcK hΓ hle hΓK'
           (subset_of_le_budget ((lftBudgetSum_ge hiY).trans hsumY) hYK)
           (subset_of_le_budget ((lftBudgetSum_ge hiU).trans hsumU) hUK) (hall i hi hiY hiU)
@@ -3021,11 +2998,10 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
       · by_cases hij : i = j
         · subst hij
           simp only [List.getElem_set_self]
-          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed ∪
-              (lftBudgetSumExcept Us i).toFinset else ∅)).consumed ⊆ K := by
+          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed else ∅)).consumed ⊆ K := by
             simp only [BC.ExtLftCtx.withConsumed]
             split
-            case isTrue => exact Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+            case isTrue => exact hΓ'c ▸ hΓK
             case isFalse => exact Finset.empty_subset _
           exact ih hleafStep hleafForget hrc (grow_child hch hgrow) hcK hΓ'e hle' hΓK' (hYsK i hiY) (hUsK i hiU) (hall i hi hiY hiU)
         · simp only [List.getElem_set_ne hij]
