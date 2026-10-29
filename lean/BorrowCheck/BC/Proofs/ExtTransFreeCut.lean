@@ -5384,4 +5384,352 @@ private theorem ExtSubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
   obtain ⟨m, h₁⟩ := h₁.hasHeight
   exact ExtSubtypeTFHeight.cut hD h₀ h₁ hw₀.toL true hw₀.closed hl₂
 
+/-! ### Completeness — trans elimination in `ext(Γ)` -/
+
+/-- A `fnptr`-mode variance-indexed comparison in `ext(Γ)` normalises to a trans-free one,
+    through the plain trans elimination (`Subtype.toTransFreeRec`). -/
+private theorem ExtSubtypeV.fnptr_toExtVTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (h : ExtSubtypeV D Δ (.ext Γ) .fnptr p a b) :
+    ExtSubtypeVTF D Δ Γ p a b := by
+  cases h.fnptr_toPlain with
+  | covariant h =>
+      exact .covariant (Subtype.toTransFreeRec hD hwa hwa.closed hwb.closed
+        h.fnptr_toRegular).toExtTF
+  | contravariant h =>
+      exact .contravariant (Subtype.toTransFreeRec hD hwb hwb.closed hwa.closed
+        h.fnptr_toRegular).toExtTF
+  | invariant h₀ h₁ =>
+      exact .invariant (Subtype.toTransFreeRec hD hwa hwa.closed hwb.closed
+          h₀.fnptr_toRegular).toExtTF
+        (Subtype.toTransFreeRec hD hwb hwb.closed hwa.closed h₁.fnptr_toRegular).toExtTF
+
+set_option maxHeartbeats 1000000 in
+/-- Trans elimination by induction on the extended derivation in a context which neither
+    binds nor consumes a lifetime, at the regular mode; the cut `ExtSubtypeTF.trans` discharges
+    ExtSubtype-Trans. -/
+private theorem ExtSubtype.toExtTFAux {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : ExtLftCtx} {Α : LftSet} {m : ExtSubtypeMode} {a b : Value}
+    (h : ExtSubtype D Δ Γ Α m a b) :
+    m = .regular → Γ.Plain → a.WellFormed D Δ → b.WellFormed D Δ →
+      ExtSubtypeTF D Δ Γ.ctx Α a b := by
+  apply ExtSubtype.recAll
+    (motive_1 := fun Γ Α m a b _ =>
+      m = .regular → Γ.Plain → a.WellFormed D Δ → b.WellFormed D Δ →
+        ExtSubtypeTF D Δ Γ.ctx Α a b)
+    (motive_2 := fun Γ m p a b _ =>
+      m = .regular → Γ.Plain → a.WellFormed D Δ → b.WellFormed D Δ →
+        ExtSubtypeVTF D Δ Γ.ctx p a b)
+    (motive_3 := fun _ _ _ _ _ _ => True) (t := h)
+  case refl =>
+    intro _ _ _ _ _ _ he₀ he₁ _ _ _ _ _
+    subst he₀ he₁
+    exact .refl rfl
+  case literalValue =>
+    intro _ _ _ _ _ _ he₀ he₁ _ _ _ _
+    exact .literalValue he₀ he₁
+  case transRule =>
+    intro Γ Α m v₀ v₁ v₂ h₀ _ ih₀ ih₁ hm hP hwa hwb
+    have hw₁ := h₀.wf_fwd hD hwa
+    exact ExtSubtypeTF.trans hD hwa hwb.closed (ih₀ hm hP.sealed hwa hw₁)
+      (ih₁ hm hP.sealed hw₁ hwb)
+  case mutBorrow =>
+    intro Γ Α m v₀ v₁ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hge _ _ _ ihp ihc hm hP hwa hwb
+    subst he₀ he₁ hm
+    rw [Value.WellFormed.mutBorrow_iff] at hwa hwb
+    exact .mutBorrow rfl rfl hge (ihp rfl hP.sealed hwb.2.1 hwa.2.1)
+      (ihc rfl hP hwa.2.2.1 hwb.2.2.1) hwb.2.1
+  case shrBorrow =>
+    intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ hge _ hs _ hm hP _ _
+    subst he₀ he₁ hm
+    obtain ⟨Γ₀, rfl⟩ : ∃ Γ₀, Γ = ExtLftCtx.ext Γ₀ := ⟨Γ.ctx, hP.eq_ext⟩
+    rw [ExtLftCtx.seal_ext] at hs
+    exact .shrBorrow rfl rfl (.single ⟨hge, hs⟩)
+  case mutLoan =>
+    intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ hle _ _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    rw [Value.WellFormed.mutLoan_iff] at hwa hwb
+    exact .mutLoan rfl rfl hle (ih rfl hP.sealed hwa.1 hwb.1)
+  case resBorrow =>
+    intro Γ Α m v₀ v₁ α α' β β' τ_p τ'_p τ_f τ'_f he₀ he₁ hle hge _ _ _ ihp ihf hm hP hwa hwb
+    subst he₀ he₁ hm
+    rw [Value.WellFormed.resBorrow_iff] at hwa hwb
+    exact .resBorrow rfl rfl hle hge (ihp rfl hP.sealed hwa.2.1 hwb.2.1)
+      (ihf rfl hP.sealed hwb.2.2.1 hwa.2.2.1) hwb.2.2.1
+  case resBorrowActivate =>
+    intro Γ Α m v₀ v₁ α β τ_p τ_f he₀ he₁ _ hd _ _ _ _ _
+    subst he₀ he₁
+    exact .resBorrowLeft rfl hd (.refl rfl)
+  case resBorrowRight =>
+    intro Γ Α m v₀ v₁ α β τ_p τ_f he₀ he₁ _ _ _ hwa _
+    subst he₀ he₁
+    exact .resBorrowRight rfl (.refl rfl) (Value.WellFormed.mutBorrow_iff.mp hwa).2.1
+  case resLoan =>
+    intro Γ Α m v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he₀ he₁ hge hle _ _ _ _ ihp ihc ihf
+      hm hP hwa hwb
+    subst he₀ he₁ hm
+    rw [Value.WellFormed.resLoan_iff] at hwa hwb
+    exact .resLoan rfl rfl hge hle (ihp rfl hP.sealed hwb.2.2.1 hwa.2.2.1)
+      (ihc rfl hP hwa.2.2.2.1 hwb.2.2.2.1) (ihf rfl hP.sealed hwa.2.2.2.2.1 hwb.2.2.2.2.1)
+      hwb.2.2.1
+  case resLoanActivate =>
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ _ hd hle _ hcf hguard _ _ ihf hm hP hwa
+      hwb
+    subst he₀ he₁ hm
+    obtain ⟨Γ₀, rfl⟩ : ∃ Γ₀, Γ = ExtLftCtx.ext Γ₀ := ⟨Γ.ctx, hP.eq_ext⟩
+    rw [Value.WellFormed.resLoan_iff] at hwa
+    rw [Value.WellFormed.mutLoan_iff] at hwb
+    refine .resLoanLeft rfl hwa.1 hcf (ExtSubtype.refl_ext _)
+      (Compat.refl rfl) ?_
+      (.mutLoan rfl rfl hle (ihf rfl hP.sealed hwa.2.2.2.2.1 hwb.1)) hwa.2.2.1
+    cases hguard with
+    | mutBorrow hv _ hs hfc =>
+        injection hv
+        subst_free
+        refine .mutBorrow (β := none) rfl (ExtLftCtx.notForbidden_ext _ _) ?_
+          (hfc.mu_plain ⟨rfl, rfl⟩ none).change_alpha_inside
+        rw [ExtLftCtx.kill_ext] at hs ⊢
+        rw [LftCtx.kill_eq_of_dead (show LftDead Γ₀ _ from hd)] at hs
+        simpa [LftCtx.kill] using hs
+    | _ => simp only [reduceCtorEq] at *
+  case resLoanDeadRight =>
+    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ hd _ _ _ hpc hcf _ _ _ hwb
+    subst he₀ he₁
+    rw [Value.WellFormed.resLoan_iff] at hwb
+    exact .resLoanRight rfl hd hpc hcf (.refl rfl) hwb.2.2.1 hwb.2.2.2.1
+  case shrLoan =>
+    intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ hle _ _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    rw [Value.WellFormed.shrLoan_iff] at hwa hwb
+    exact .shrLoan rfl rfl hle (ih rfl (hP.restrict α) hwa.1 hwb.1)
+  case shrLoanSubsumed =>
+    intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ _ hmem hle _ _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    exact .shrLoanSubsumed rfl rfl hmem hle
+      (ih rfl (hP.restrict α) (Value.WellFormed.shrLoan_iff.mp hwa).1 hwb)
+  case box =>
+    intro Γ Α m v₀ v₁ τ τ' he₀ he₁ _ ih hm hP hwa hwb
+    subst he₀ he₁
+    exact .box rfl rfl
+      (ih hm hP (Value.WellFormed.box_iff.mp hwa) (Value.WellFormed.box_iff.mp hwb))
+  case bot =>
+    intro Γ Α m v₀ v₁ τ τ_b he₀ he₁ hforg hc _ _ _ hP _ hwb
+    subst he₀ he₁
+    obtain ⟨Γ₀, rfl⟩ : ∃ Γ₀, Γ = ExtLftCtx.ext Γ₀ := ⟨Γ.ctx, hP.eq_ext⟩
+    exact .bot rfl rfl hforg hc (Value.WellFormed.bot_iff.mp hwb)
+  case mutLoanDeadLeft =>
+    intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ hdead _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    exact .mutLoanDeadLeft rfl rfl hdead
+      (ih rfl hP (Value.WellFormed.mutLoan_iff.mp hwa).1 hwb)
+  case shrLoanDeadLeft =>
+    intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ hdead _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    exact .shrLoanDeadLeft rfl rfl hdead
+      (ih rfl (hP.restrict α) (Value.WellFormed.shrLoan_iff.mp hwa).1 hwb)
+  case mutLoanRight =>
+    intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ hforg ih _ hm hP hwa hwb
+    subst he₀ he₁ hm
+    obtain ⟨Γ₀, rfl⟩ : ∃ Γ₀, Γ = ExtLftCtx.ext Γ₀ := ⟨Γ.ctx, hP.eq_ext⟩
+    exact .mutLoanRight rfl rfl
+      (ih rfl (hP.sealed.kill α) hwa (Value.WellFormed.mutLoan_iff.mp hwb).1) hforg
+  case mutLoanSame =>
+    intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    exact .mutLoanSame rfl rfl (ih rfl hP.sealed hwa (Value.WellFormed.mutLoan_iff.mp hwb).1)
+  case shrLoanRight =>
+    intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    exact .shrLoanRight rfl rfl
+      (ih rfl (hP.restrict α) hwa (Value.WellFormed.shrLoan_iff.mp hwb).1)
+  case tuple =>
+    intro Γ Α m v₀ v₁ τs τs' Γs he₀ he₁ hlen hsplit hlenΓ _ ih hm hP hwa hwb
+    subst he₀ he₁
+    refine .tuple rfl rfl hlen (fun i hi => ?_)
+    have hi' : i < Γs.length := by omega
+    have h₁ := ih i hi hm (hP.split hsplit i hi')
+      (Value.WellFormed.tuple_iff.mp hwa _ (List.getElem_mem hi))
+      (Value.WellFormed.tuple_iff.mp hwb _ (List.getElem_mem (by omega)))
+    rwa [hsplit.ctx_eq i hi'] at h₁
+  case cons =>
+    intro Γ Α m v₀ v₁ T n τs τs' υs υs' Γs he₀ he₁ hlenτ hcompat hlenυ hsplit hlenΓ _ ih hm hP
+      hwa hwb
+    subst he₀ he₁
+    obtain ⟨-, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
+    obtain ⟨hwτ', -, hwυ'⟩ := Value.WellFormed.cons_iff.mp hwb
+    refine .cons rfl rfl hlenτ hcompat hlenυ (fun k hk => ?_)
+      (fun j hj => hwτ' _ (List.getElem_mem hj))
+    have hk' : k < Γs.length := by omega
+    have h₁ := ih k hk hm (hP.split hsplit k hk') (hwυ _ (List.getElem_mem hk))
+      (hwυ' _ (List.getElem_mem (by omega)))
+    rwa [hsplit.ctx_eq k hk'] at h₁
+  case consAdt =>
+    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs τf γs Γs he₀ he₁ hd hlenα hlenτ hcompat hn hlenγ
+      hsub _ _ _ hf hlenυ hsplit hlenΓ _ ih hm hP hwa hwb
+    subst he₀ he₁
+    rw [hP.1] at hsub
+    have hγs : γs = [] := List.eq_nil_iff_forall_not_mem.mpr
+      (fun γ hγ => Finset.notMem_empty γ (hsub (List.mem_toFinset.mpr hγ)))
+    subst hγs
+    have hex : T_d.ctorExists n = [] := List.eq_nil_of_length_eq_zero hlenγ.symm
+    have hP' := hP.withExists_diff ([] : List Lifetime).toFinset
+    obtain ⟨-, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
+    have hwτ' := (Value.WellFormed.adt_iff.mp hwb).2.1
+    simp only [List.map_nil] at hf
+    have hlenf : υs.length = τf.length := by
+      rw [hlenυ, ← hf]
+      simp [TypeDecl.fieldTypes]
+    refine .consAdt rfl rfl hd hlenα hlenτ hcompat (fun j hj => hwτ' _ (List.getElem_mem hj))
+      hn hex hf hlenf (fun k hk => ?_)
+    have hk' : k < Γs.length := by omega
+    have h₁ := ih k hk (by omega) hm (hP'.split hsplit k hk') (hwυ _ (List.getElem_mem hk))
+      (by subst hf; exact TypeDecl.fieldTypes_wellFormed hD hd hwb k (by omega))
+    rwa [hsplit.ctx_eq k hk'] at h₁
+  case adtStruct =>
+    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs τf γs Γs he₀ he₁ hd hlenα hctor hlenτ hcompat hlenγ
+      hsub _ _ _ hf hlenυ hsplit hlenΓ _ ih hm hP hwa hwb
+    subst he₀ he₁
+    rw [hP.1] at hsub
+    have hγs : γs = [] := List.eq_nil_iff_forall_not_mem.mpr
+      (fun γ hγ => Finset.notMem_empty γ (hsub (List.mem_toFinset.mpr hγ)))
+    subst hγs
+    have hex : T_d.ctorExists 0 = [] := List.eq_nil_of_length_eq_zero hlenγ.symm
+    have hP' := hP.withExists_diff ([] : List Lifetime).toFinset
+    obtain ⟨hwτ', -, hwυ'⟩ := Value.WellFormed.cons_iff.mp hwb
+    have hwτ := (Value.WellFormed.adt_iff.mp hwa).2.1
+    simp only [List.map_nil] at hf
+    have hlenf : τf.length = υs.length := by
+      rw [hlenυ, ← hf]
+      simp [TypeDecl.fieldTypes]
+    refine .adtStruct rfl rfl hd hlenα hctor hex hlenτ hcompat hf hlenf (fun k hk => ?_)
+      (fun j hj => hwτ _ (List.getElem_mem hj)) (fun j hj => hwτ' _ (List.getElem_mem hj))
+    have hk₀ : k < υs.length := by omega
+    have hk' : k < Γs.length := by omega
+    have h₁ := ih k hk₀ hk hm (hP'.split hsplit k hk')
+      (by subst hf; exact TypeDecl.fieldTypes_wellFormed hD hd hwa k hk)
+      (hwυ' _ (List.getElem_mem hk₀))
+    rwa [hsplit.ctx_eq k hk'] at h₁
+  case adt =>
+    intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hlenτ hcomp _ _ h ih hm hP hwa hwb
+    subst he₀ he₁ hm
+    obtain ⟨Γ₀, rfl⟩ : ∃ Γ₀, Γ = ExtLftCtx.ext Γ₀ := ⟨Γ.ctx, hP.eq_ext⟩
+    have hwτ := (Value.WellFormed.adt_iff.mp hwa).2.1
+    have hwτ' := (Value.WellFormed.adt_iff.mp hwb).2.1
+    have hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        SubtypeMV D Δ Γ₀ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j] := by
+      intro j hj hc
+      have hj' := h j hj
+      rw [ExtLftCtx.seal_ext] at hj'
+      unfold TypeDecl.extAdtMode at hj'
+      rw [if_pos hc] at hj'
+      exact hj'.fnptr_toPlain
+    refine .adt rfl rfl hd hlenα hcomp hlenτ (fun j hj => ?_) hcall
+      (fun j hj => hwτ' _ (List.getElem_mem hj)) (fun j hj => hwτ _ (List.getElem_mem hj))
+    have hwj := hwτ _ (List.getElem_mem hj)
+    have hwj' := hwτ' _ (List.getElem_mem (show j < τs'.length by omega))
+    by_cases hc : T_d.callable[j]? = some true
+    case pos =>
+      have hj' := h j hj
+      rw [ExtLftCtx.seal_ext] at hj'
+      unfold TypeDecl.extAdtMode at hj'
+      rw [if_pos hc] at hj'
+      exact ExtSubtypeV.fnptr_toExtVTF hD hwj hwj' hj'
+    case neg =>
+      have hM : T_d.extAdtMode j ExtSubtypeMode.regular.strict = .regular := by
+        unfold TypeDecl.extAdtMode
+        rw [if_neg hc]
+        rfl
+      exact ih j hj hM ⟨rfl, rfl⟩ hwj hwj'
+  case fnPtr =>
+    intro Γ Γ' Γ'' Γ₃ Α m τ_fn τ'_fn γ δ n n' C C' τs τs' τ τ' βs ιs hnf hnf' hγ hΓ' hv₀ hv₁
+      hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ hm hP _ _
+    subst hm
+    obtain ⟨Γ₀, rfl⟩ : ∃ Γ₀, Γ = ExtLftCtx.ext Γ₀ := ⟨Γ.ctx, hP.eq_ext⟩
+    have node : ExtSubtype D Δ (.ext Γ₀) ∅ .regular τ_fn τ'_fn :=
+      .fnPtr hnf hnf' hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret
+    unfold Value.replaceDead at hv₀ hv₁
+    obtain ⟨_, _, _, hw₀⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+    obtain ⟨_, _, _, hw₁⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+    exact .fnPtr hw₀ hw₁ node
+  case symbolicElim =>
+    intro _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _
+    exact .symbolicElim he₀ he₁
+  case symbolicSubtype =>
+    intro Γ Α m v₀ v₁ s τ_lit τ'_lit he₀ he₁ _ _ ih hm hP _ _
+    exact .symbolicSubtype he₀ he₁ (ih hm hP (Value.WellFormed.lit_iff.mpr trivial)
+      (Value.WellFormed.lit_iff.mpr trivial))
+  case ifThenElse =>
+    intro Γ Α m v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s he₀ he₁ _ _ ih₀ ih₁ hm hP hwa hwb
+    subst he₀ he₁
+    rw [Value.WellFormed.ifThenElse_iff] at hwa hwb
+    exact .ifThenElse rfl rfl (ih₀ hm hP hwa.2.1 hwb.2.1) (ih₁ hm hP hwa.2.2 hwb.2.2)
+  case sharedShrLoanLeft =>
+    intro _ _ _ _ _ _ _ _ _ _ hsh _ _ hm
+    exact absurd hsh (fun h => ExtSubtypeMode.not_shared_of_regFn (Or.inl hm) h)
+  case sharedBot =>
+    intro _ _ _ _ _ _ _ _ _ hsh _ hm
+    exact absurd hsh (fun h => ExtSubtypeMode.not_shared_of_regFn (Or.inl hm) h)
+  case sharedMutLoanRight =>
+    intro _ _ _ _ _ _ _ _ _ _ hsh _ _ _ hm
+    exact absurd hsh (fun h => ExtSubtypeMode.not_shared_of_regFn (Or.inl hm) h)
+  case sharedResLoan =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hsh _ _ _ _ _ _ _ _ hm
+    exact absurd hsh (fun h => ExtSubtypeMode.not_shared_of_regFn (Or.inl hm) h)
+  case sharedResLoanActivate =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hsh _ _ _ _ hm
+    exact absurd hsh (fun h => ExtSubtypeMode.not_shared_of_regFn (Or.inl hm) h)
+  case mutBorrowExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ hm
+    exact (ExtSubtypeMode.ne_sharedExists_of_regFn (Or.inl hm) hmρ).elim
+  case sharedMutLoanExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ hm
+    exact (ExtSubtypeMode.ne_sharedExists_of_regFn (Or.inl hm) hmρ).elim
+  case sharedResLoanExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ hm
+    exact (ExtSubtypeMode.ne_sharedExists_of_regFn (Or.inl hm) hmρ).elim
+  case sharedResBorrowExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ hm
+    exact (ExtSubtypeMode.ne_sharedExists_of_regFn (Or.inl hm) hmρ).elim
+  case sharedAdtStructView =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ hm
+    exact (ExtSubtypeMode.ne_sharedExists_of_regFn (Or.inl hm) hmρ).elim
+  case sharedConsAdtView =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hm
+    exact (ExtSubtypeMode.ne_sharedExists_of_regFn (Or.inl hm) hmρ).elim
+  case covariant =>
+    intro _ _ _ _ _ ih hm hP hwa hwb
+    exact .covariant (ih hm hP hwa hwb)
+  case contravariant =>
+    intro _ _ _ _ _ ih hm hP hwa hwb
+    exact .contravariant (ih hm hP hwb hwa)
+  case invariant =>
+    intro _ _ _ _ _ _ ih ih' hm hP hwa hwb
+    exact .invariant (ih hm hP hwa hwb) (ih' hm hP hwb hwa)
+  case fVar => intros; trivial
+  case fBox => intros; trivial
+  case fLit => intros; trivial
+  case fShrBorrow => intros; trivial
+  case fBot => intros; trivial
+  case fFnPtr => intros; trivial
+  case fTuple => intros; trivial
+  case fMutLoan => intros; trivial
+  case fShrLoan => intros; trivial
+  case fMutBorrow => intros; trivial
+  case fResBorrow => intros; trivial
+  case fResLoan => intros; trivial
+  case fAdt => intros; trivial
+  case fCons => intros; trivial
+  case fConsExists => intros; trivial
+  case fStruct => intros; trivial
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
+
+/-- **Trans elimination for regular-mode extended subtyping in `ext(Γ)`**: every derivation
+    with a well-formed source normalises to a trans-free one. -/
+theorem ExtSubtype.toExtTransFreeRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
+    (h : ExtSubtype D Δ (.ext Γ) Α .regular v₀ v₁) : ExtSubtypeTF D Δ Γ Α v₀ v₁ :=
+  h.toExtTFAux hD rfl ⟨rfl, rfl⟩ hwf (h.wf_fwd hD hwf)
+
+
 end BorrowCheck.BC

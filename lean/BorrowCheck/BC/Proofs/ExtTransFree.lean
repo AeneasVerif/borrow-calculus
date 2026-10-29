@@ -955,16 +955,7 @@ theorem SubtypeTF.toExtTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
   case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
 
-/-! ### Completeness — trans elimination in `ext(Γ)` -/
-
-/-- **Trans elimination for regular-mode extended subtyping in `ext(Γ)`**: every derivation
-    between closed values with a well-formed source normalises to a trans-free one. -/
-theorem ExtSubtype.toExtTransFreeRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
-    (hl₀ : v₀.Closed) (hl₁ : v₁.Closed)
-    (h : ExtSubtype D Δ (.ext Γ) Α .regular v₀ v₁) : ExtSubtypeTF D Δ Γ Α v₀ v₁ := by
-  -- TODO(exadt-w3): trans elimination, adapting `Subtype.toTransFreeRec` (TransFree.lean).
-  sorry
+/-! ### Guided erasure -/
 
 /-- **Guided erasure in `ext(Γ)`**: the extended counterpart of `Subtype.guidedErase`
     (SnapErase.lean). A content relaxation `τ ≤_F σ` factors through an erasure `e` of `τ`
