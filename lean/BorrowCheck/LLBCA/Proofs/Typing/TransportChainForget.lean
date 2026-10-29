@@ -25,10 +25,18 @@ siblings' budgets. Their case lemmas are to come from `chainForget.tuple_inv` (e
 chain in `ext(Γ)`, the components' binders summing to at most the budget) and the induction; the
 obstacle is the funding: Forgettable-Tuple funds `hidden(vs[i])` and the binders `U_i` of the
 component from one budget `Y_i ⊇ hidden(vs[i]) ∪ U_i`, `⊎ Y_i ⊆ Y`, while a component's chain may
-bind a lifetime hidden in a sibling (e.g. `(S{&a}, S{&c} hiding [c])`, `a ≤ c`, `Y = [c]`: the
-first component's chain may weaken `&a` to `&c` and fold `S`, binding `c`), so the binders
-returned by `chainForget.tuple_inv` need not fit. Needed: a normal form for the components'
-chains binding only lifetimes the component's own forgettability needs.
+bind a lifetime hidden in a sibling, whose image does not show it. This is a genuine failure of
+`ChainTransport` at tuples (session 2026-10-29, par-w4): `struct S<∃'e> { f: &'e int }`,
+`a ≤ c`, `β ≤ β₀`, `c` hidden; `v = (MB(β, S, S{&a}), w)` with `w` a folded `S` hiding `[c]`;
+`Y = [c]`, `μ = none`, `Α = ∅`. BC: one ExtSubtype-Tuple step gives `c` to the first component,
+whose content step weakens `&a` to `&c` and folds `S` binding `c`; then the tuple is forgotten.
+LLBCα: Forgettable-Tuple forces `Y_2 ⊇ hidden(w) = [c]`, hence `U_1 ⊆ Y_1 = ∅`, while
+Forgettable-MutableBorrow needs a chain `cons S [&a int] ≤* S`, every one of which binds a budget
+lifetime (ExtSubtype-Cons-Adt binds the existential to `Γ.exists`). At the typed payloads the
+chain comes from an LLBCα typing (funded like Forgettable) followed by BC forgettability in
+`ext(Γ)`, which binds nothing, and a transport stated for that shape avoids the failure; the
+`chain_forget` premises of the leaf rules (Forgettable-ReservedBorrow, read by
+`Forgettable.mutBorrow_of_resBorrow`) are arbitrary BC chains, where it applies.
 
 Forms covered here (sorry-free): literal, type variable, shared borrows, bottom, function pointer,
 dead mutable borrow, the leaf loans / borrows (visible and hidden mutable loans, cyclic mutable
