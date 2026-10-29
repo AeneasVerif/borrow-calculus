@@ -353,6 +353,9 @@ private theorem SharedSubtypeVT.cons_transparent
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
   | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value), which this `cases`-based inversion cannot do.
+      sorry
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
   | resLoanDeadRight | resBorrowRight =>
@@ -384,6 +387,9 @@ private theorem SharedSubtypeVT.cml_cons_future
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | resLoanDeadRight | resBorrowRight | ghost => simp_all only [reduceCtorEq]
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
 
 private theorem SharedSubtypeVT.conditional_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
@@ -406,6 +412,9 @@ private theorem SharedSubtypeVT.conditional_cons
   | cyclicResLoan hv | cyclicResLoanExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv | ghost hv => cases hv
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
 
 /-- Two supported constructor views of the same actual value have the same
     index. At a cyclic loan, both observations have the actual retained image
@@ -443,6 +452,9 @@ theorem SharedSubtypeVT.cons_index_eq
       | cyclicResLoanExists | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
       | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
       | resLoanDeadRight | resBorrowRight | ghost => simp_all only [reduceCtorEq]
+      | lower hm hle hs' =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the second view is in `shared-exists(ρ)` for the same value; the recursive call does not decrease `sizeOf v`.
+          sorry
   | ghost hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
@@ -525,6 +537,9 @@ theorem SharedSubtypeVT.cons_index_eq
   | fnPtr hv ht => simp only [reduceCtorEq] at ht
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
   | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
+  | lower hmρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the first view is in `shared-exists(ρ)` for the same value; the recursive call does not decrease `sizeOf v`.
+      sorry
 termination_by sizeOf v
 decreasing_by
   all_goals

@@ -416,13 +416,19 @@ theorem SharedSubtypeVT.tuple_fields
     (h : SharedSubtypeVT D Δ Γ m (.tuple values) (.tuple types)) :
     ∃ hlen : values.length = types.length,
       ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ m values[i] types[i] := by
-  cases h with
+  generalize hv : Value.tuple values = v at h
+  generalize ht : BC.Value.tuple types = τ at h
+  induction h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight | ghost =>
       simp_all only [reduceCtorEq]
-  | tuple hv ht hlen hs => cases hv; cases ht; exact ⟨hlen, hs⟩
+  | tuple hv' ht' hlen hs =>
+      subst hv ht
+      cases hv'
+      cases ht'
+      exact ⟨hlen, hs⟩
   | lit | var | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -432,6 +438,9 @@ theorem SharedSubtypeVT.tuple_fields
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
   | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
       simp_all only [reduceCtorEq]
+  | lower hm hle _ ih =>
+      obtain ⟨hlen, hs⟩ := ih hv ht
+      exact ⟨hlen, fun i hi => .lower hm hle (hs i hi)⟩
 
 theorem MatchPreparation.rebuild_tuple
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω Ω' : Env}
@@ -503,13 +512,19 @@ theorem SharedSubtypeVT.cons_fields
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
       ∃ hlen : values.length = types.length,
         ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ m values[i] types[i] := by
-  cases h with
+  generalize hv : Value.adt T n cons αs τs values ηs = v at h
+  generalize ht : BC.Value.cons T n σs types = τ at h
+  induction h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight | ghost =>
       simp_all only [reduceCtorEq]
-  | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; exact ⟨hlenτ, hh, hlen, hs⟩
+  | cons hv' ht' hlenτ hh hlen hs =>
+      subst hv ht
+      cases hv'
+      cases ht'
+      exact ⟨hlenτ, hh, hlen, hs⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -519,6 +534,9 @@ theorem SharedSubtypeVT.cons_fields
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
   | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
       simp_all only [reduceCtorEq]
+  | lower hm hle _ ih =>
+      obtain ⟨hlenτ, hh, hlen, hs⟩ := ih hv ht
+      exact ⟨hlenτ, hh, hlen, fun i hi => .lower hm hle (hs i hi)⟩
 
 theorem MatchPreparation.rebuild_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ηs : List Lifetime} {m : BC.ExtSubtypeMode} {Ω Ω' : Env} {pre : Path}

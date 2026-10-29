@@ -667,6 +667,9 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | resBorrowRightExists hτ hm _ hs ih =>
       intro v' he
       exact .resBorrowRightExists hτ hm (ih _ he) hs
+  | lower hm hle _ ih =>
+      intro v' he
+      exact .lower hm hle (ih _ he)
   | adtView hv hτ hm hd hlenα hlenτ hcompat hn hfield hlen _ ih =>
       intro v' he
       subst hv

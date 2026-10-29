@@ -486,6 +486,9 @@ private theorem SharedSubtypeVT.toVTI {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf :
   | shrLoanRight ht hi => subst ht; exact .shrLoanRight rfl hi
   | mutLoanRightExists ht hm hi hs => subst ht; exact .mutLoanRightExists rfl hm hi hs
   | resBorrowRightExists ht hm hi hs => subst ht; exact .resBorrowRightExists rfl rfl hm hi hs
+  | lower hm hle hi =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: `VTI` has no class for the Lower rule; absorbing a step in `shared-exists(ρ')` needs `SharedSubtypeVT.trans` itself for the inner view in `shared-exists(ρ)`.
+      sorry
   | adt hv ht hd hlenα hlenτ hcompat hn hη hηρ hf hlen hi =>
       subst hv ht; exact .adt rfl hd hlenα hlenτ hcompat hn hη hηρ hf hlen hi
   | adtView hv ht hm hd hlenα hlenτ hcompat hn hf hlen hi =>
@@ -667,6 +670,9 @@ theorem SharedSubtypeVT.liftStrict {Δ : TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSub
       intro hshc
       subst hms; cases hm
   | resBorrowRightExists ht hm =>
+      intro hshc
+      subst hms; cases hm
+  | lower hm =>
       intro hshc
       subst hms; cases hm
   | adt hv ht hd hlenα hlenτ hcompat hn hη hηρ hf hlen hi ih =>
@@ -1738,12 +1744,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             -- SharedSubtype-ReservedBorrow-Right-Exists absorbs the step.
             subst h₁
             exact .resBorrowRightExists rfl hmv hv hstep
-        | @sharedAdtStructView _ _ _ _ _ ρ T T_d αs τs τf' h₀ h₁ hm hd hone hsv hlenα hlenτv hnfα
+        | @sharedAdtStructView _ _ _ _ _ ρ T T_d αs τs τf' h₀ h₁ hm hd hone hlenα hlenτv hnfα
             hnfτ hnfρ hf =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
-              (BC.ExtSubtype.sharedAdtStructView (D := D) (Δ := Δ.toBC) h₀ h₁ hm hd hone hsv hlenα
+              (BC.ExtSubtype.sharedAdtStructView (D := D) (Δ := Δ.toBC) h₀ h₁ hm hd hone hlenα
                 hlenτv hnfα hnfτ hnfρ hf)
             subst h₀ h₁ hm
             have hmv := (hok.2.resolve_right (fun h => by cases h)).symm
@@ -1777,7 +1783,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 have hkf : k < (T_d.fieldTypes 0 αs τs (ηs.map some)).length := by
                   rw [hf₀]
                   omega
-                have hlow := BC.TypeDecl.fieldTypes_lowerExists hD hd hsv hηρ'
+                have hlow := BC.TypeDecl.fieldTypes_lowerExists hD hd hηρ'
                   (by simpa using hη) hlenτv.symm hτswf (BC.LftLe.refl rfl) k hkf
                 simp only [hf₀, hf] at hlow
                 have hwk := Values.WellFormed.get hwf.2.1 k hk

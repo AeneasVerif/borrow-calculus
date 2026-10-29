@@ -370,7 +370,7 @@ private theorem ExtLiveReservedRoot.backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       intro _ ht
       subst hw
       simp only [ExtLiveReservedRoot] at ht
-  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ _ =>
+  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ =>
       intro _ ht
       subst hw
       simp only [ExtLiveReservedRoot] at ht
@@ -525,6 +525,9 @@ private theorem no_live_reserved_empty_future
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
   | mutLoanRightExists ht => cases ht
   | resBorrowRightExists ht => cases ht
+  | lower hmρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the inner view in `shared-exists(ρ)` has the same value (no decrease of the termination measure) and needs `ShcProv` at the longer mode `shared-exists(ρ)`.
+      sorry
   | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by

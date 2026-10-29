@@ -2501,7 +2501,13 @@ private theorem tfCounterCtx_wellFormed : tfCounterCtx.WellFormed := by
     DeclCtx.HasFunDecl, DeclCtx.empty, tfCounterDecl, TypeDecl.default,
     TypeDecl.WellFormed, TypeDecl.Consistent, TypeDecl.WellFormedCtors,
     TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfCallable,
-    TypeDecl.WfForgettable, TypeDecl.WfExists, TypeDecl.ctor, TypeDecl.ctorExists]
+    TypeDecl.WfForgettable, TypeDecl.WfExists, TypeDecl.WfSharedCovariant,
+    TypeDecl.ExistsSharedCovariant, TypeDecl.ctor, TypeDecl.ctorExists]
+  intro n k hk
+  exfalso
+  cases n with
+  | zero => simp at hk
+  | succ n => simp at hk
 
 private theorem symbolicCutRegression {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} :
     tfCounterCtx.WellFormed ∧

@@ -4138,6 +4138,9 @@ theorem SharedSubtypeVT.mono_strict {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | resBorrowRightExists hτ hm =>
       subst hms
       cases hm
+  | lower hm =>
+      subst hms
+      cases hm
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
       subst hms
       rw [hτ] at hw
@@ -4282,6 +4285,7 @@ theorem SharedSubtypeVT.equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubty
       exact .mutLoanRightExists hτ hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | resBorrowRightExists hτ hm _ hs ih =>
       exact .resBorrowRightExists hτ hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
+  | lower hm hle _ ih => exact .lower hm (hΓΓ'.lftLe hle) (ih hΓΓ' hΓ'Γ)
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs
         (fun ρ hmρ l hl => hΓΓ'.lftLe (hηρ ρ hmρ l hl)) hfield hlen

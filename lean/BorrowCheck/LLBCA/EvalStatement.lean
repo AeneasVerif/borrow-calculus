@@ -121,30 +121,41 @@ def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : LftCtx)
 
 /-- `Γ, Ω ⊢ π ⇝ Γ', Ω'`: the simulation of the instantiation of the existential
     lifetimes of the constructor of the ADT value at `π` by BC's `Eval-Match-Adt`.
-    Either the hidden lifetimes of the value are revealed (they keep their names,
-    and their hidden constraints are replaced by constraints `C` that entail them),
-    or the value is seen through a shared borrow and hidden constraints `C_H` are
-    recorded. Both may record further hidden constraints so that the result satisfies
-    `shc_closed(Γ', Ω')`. The contexts written as records or as extensions in the reference
-    are stated with `LftCtx.IsRecord` and `LftCtx.IsExtendC`. -/
+    Either the hidden lifetimes `η⃗` of the value are revealed as the lifetimes `γ⃗` chosen
+    by BC, after a renaming `σ` as in Reorg-RenameHidden (their hidden constraints are
+    replaced by constraints `C` that entail them), or the value is seen through a shared
+    borrow and hidden constraints `C_H` are recorded. Both may record further hidden
+    constraints so that the result satisfies `shc_closed(Γ', Ω')`. The contexts written as records or as extensions in the reference
+    are stated with `LftCtx.IsRecord` and `LftCtx.IsExtendC`, and `Γ₀ = σ(Γ)` with
+    `LftCtx.IsSubst`. -/
 @[rules "LLBCα instantiation of the existential lifetimes", "InstExists",
   typst "jinstexistsv" [true, true, true, true, true]]
 inductive InstExists (Γ : LftCtx) (Ω : Env) (π : Path) (Γ' : LftCtx) (Ω' : Env) : Prop where
   /-- InstExists-Reveal -/
   | reveal : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {γs : List Lifetime}
+      {σ : Lifetime → Lifetime} {Γ₀ : LftCtx} {Ω₀ : Env}
+      {αs'? : Option (List (Option Lifetime))} {τs' : List BC.Value} {υs' : List Value}
       {C C_H : Finset BC.LftConstraint} {Ω₁ : Env},
       EnvRead Ω π (.adt T n cons αs? τs υs ηs) →
+      γs.length = ηs.length →
+      Function.Bijective σ →
+      (∀ l (hl : l < ηs.length) (hl' : l < γs.length), σ ηs[l] = γs[l]) →
+      (∀ «λ», («λ» ∈ Γ.hidden ∨ Γ.fresh «λ») ∨ σ «λ» = «λ») →
+      LftCtx.IsSubst σ Γ Γ₀ →
+      Ω₀ = Env.substLifetimesNL σ Ω →
+      Ω₀.toBC = Ω.toBC →
+      EnvRead Ω₀ π (.adt T n cons αs'? τs' υs' γs) →
       (↑C : Set BC.LftConstraint) ⊆
-        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < ηs.length, c = ⟨«λ», ηs[l]⟩} →
+        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < γs.length, c = ⟨«λ», γs[l]⟩} →
       (↑C_H : Set BC.LftConstraint) ⊆
-        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ η ∈ Γ.hidden \ ηs.toFinset, c = ⟨«λ», η⟩} →
-      Γ'.IsRecord Γ.live Γ.frozen
-        (Γ.constraints.filter (fun c => c.longer ∉ ηs.toFinset) ∪ C ∪ C_H)
-        (Γ.hidden \ ηs.toFinset) →
-      (∀ c ∈ Γ.constraints, c.longer ∈ ηs → BC.LftLe Γ' (some c.shorter) (some c.longer)) →
-      EnvWrite Ω π (.adt T n cons αs? τs υs []) Ω₁ →
-      Ω' = Ω₁.stripRetained ηs.toFinset →
+        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ η ∈ Γ₀.hidden \ γs.toFinset, c = ⟨«λ», η⟩} →
+      Γ'.IsRecord Γ₀.live Γ₀.frozen
+        (Γ₀.constraints.filter (fun c => c.longer ∉ γs.toFinset) ∪ C ∪ C_H)
+        (Γ₀.hidden \ γs.toFinset) →
+      (∀ c ∈ Γ₀.constraints, c.longer ∈ γs → BC.LftLe Γ' (some c.shorter) (some c.longer)) →
+      EnvWrite Ω₀ π (.adt T n cons αs'? τs' υs' []) Ω₁ →
+      Ω' = Ω₁.stripRetained γs.toFinset →
       ShcClosed Γ' Ω' →
       HiddenConstraintsValid Γ' Ω' →
       InstExists Γ Ω π Γ' Ω'
@@ -615,7 +626,7 @@ attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue
 attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit
 
-attribute [docRule "Reveal"] InstExists.reveal
+attribute [docRule "Reveal", docKeepEqualities] InstExists.reveal
 attribute [docRule "View"] InstExists.view
 
 attribute [typst "oabort"] Outcome.abort

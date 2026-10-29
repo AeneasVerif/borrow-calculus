@@ -402,6 +402,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let σ ← ppArg args[args.size - 1]!
       return s!"{σ} : #kw(\"Lifetime\") arrow #kw(\"Lifetime\") quad \
         #kw(\"injective\") thin {σ}"
+    if fn == ``Function.Bijective then
+      let σ ← ppArg args[args.size - 1]!
+      return s!"{σ} : #kw(\"Lifetime\") arrow #kw(\"Lifetime\") thin #kw(\"bijective\")"
     -- Tuples `(a, b, …)` (right-nested `Prod.mk` flattened)
     if fn == ``Prod.mk then
       let a ← ppTypst args[2]!

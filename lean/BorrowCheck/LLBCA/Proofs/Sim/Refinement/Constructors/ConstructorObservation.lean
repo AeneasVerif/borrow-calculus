@@ -368,6 +368,11 @@ theorem SharedSubtypeVT.constructor_child
       -- valid constructor-sensitive head) does not apply; needs "an extended subtype
       -- of a constructor-sensitive head in a live shared mode is one, or a dead loan".
       sorry
+  | lower hm' hle hs ih =>
+      intro Α allow e child hm hdesc hw hvl htl hh
+      exact .lower hm' hle (ih ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
+          cases h
+          exact hm.2 _ hm' (BC.LftDead.leDead hd hle)⟩ hdesc hw hvl htl hh)
   | botBot hv ht hc | bot ht hc =>
       intro Α allow e child hm hdesc hw hvl htl hh
       cases ht
@@ -452,6 +457,10 @@ theorem SharedSubtypeVT.cml_constructor_base
       -- hypothesis at the intermediate type `τ₁` needs `τ₁` to be a valid
       -- constructor-sensitive head, which extended subtyping into the target does not
       -- give (see `constructor_child`).
+      sorry
+  | lower hm' hle hs ih =>
+      intro vis ℓ Α_c α future suffix Α allow hm he hw hD hl hh
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH gives `future ≤ τ` in `shared-exists(ρ)`; needs lowering extended subtyping from `shared-exists(ρ)` to `shared-exists(ρ')` (`ρ' ≤ ρ`).
       sorry
   | bot ht hc =>
       intro vis ℓ Α_c α future suffix Α allow hm he hw hD hl hh
@@ -591,6 +600,10 @@ theorem SharedSubtypeVT.reserved_constructor_base
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
+  | lower hm' hle hs ih =>
+      intro base Α allow hm he hw hD hl hh
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH gives `base ≤ τ` in `shared-exists(ρ)`; needs lowering extended subtyping from `shared-exists(ρ)` to `shared-exists(ρ')` (`ρ' ≤ ρ`).
+      sorry
   | bot ht hc =>
       intro base Α allow hm he hw hD hl hh
       cases ht
@@ -691,6 +704,11 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
+  | lower hm' hle hs ih =>
+      intro child hm he hvl htl hh htw
+      exact .lower hm' hle (ih ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
+          cases h
+          exact hm.2 _ hm' (BC.LftDead.leDead hd hle)⟩ he hvl htl hh htw)
   | bot ht hc =>
       intro child hm he hvl htl hh htw
       cases ht
@@ -763,6 +781,9 @@ theorem SharedSubtypeVT.conditional_constructor_child
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
+  | lower hm' hle hs ih =>
+      intro child he hl hh
+      exact .lower hm' hle (ih he hl hh)
   | bot ht hc =>
       intro child he hl hh
       cases ht
@@ -1331,6 +1352,9 @@ private theorem SharedSubtypeVT.activated_child
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
+  | lower hm' hle hs ih =>
+      intro child he hl hh htw
+      exact .lower hm' hle (ih he hl hh htw)
   | bot ht hc =>
       intro child he hl hh htw
       cases ht

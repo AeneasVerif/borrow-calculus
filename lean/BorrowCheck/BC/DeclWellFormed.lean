@@ -9,6 +9,7 @@ public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Moveable
+public import BorrowCheck.BC.SharedVariance
 
 @[expose] public section
 
@@ -721,6 +722,14 @@ def TypeDecl.WfExists (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
     { γ | γ ∈ T_d.ctorExists n } ∩ Value.fnLfts D T_d.constructors[n].fields[k] = ∅
 
+/-! ### Shared-covariant existential lifetimes -/
+
+/-- *Shared-covariant existential lifetimes*: the existential lifetimes of every
+    constructor are shared-covariant: `∀ n. exists_shared_covariant(𝒟, T_d, n)`.
+    See `doc/BC/15-adt.typ`, § Shared-covariant existential lifetimes. -/
+def TypeDecl.WfSharedCovariant (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ n, T_d.ExistsSharedCovariant D n
+
 /-! ### Well-formed constructors -/
 
 /-- A declaration has *well-formed constructors* when every declared field of
@@ -742,7 +751,8 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.WfMoveable D ∧
   T_d.WfCallable D ∧
   T_d.WfForgettable D hconsistent ∧
-  T_d.WfExists D
+  T_d.WfExists D ∧
+  T_d.WfSharedCovariant D
 
 /-! ### Well-formed function declarations
 

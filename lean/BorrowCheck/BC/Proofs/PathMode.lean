@@ -332,27 +332,24 @@ theorem PathMode.congr_ctx {Γ Γ' : LftCtx} {N : Lifetime → Prop}
   obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp hl
   exact hΩ b (List.mem_of_getElem? hb)
 
-/-- Proof-side: what Eval-Match-Adt (its premise `exists_shared_covariant` and
-    `InstExists`) gives about the `c`-th constructor, instantiated with `γs`, at a path
-    reached in the mode `m`: in a shared mode, its existential lifetimes are
-    shared-covariant and instantiated with the mode lifetime (there are none in
-    `shared-strict`). -/
-def TypeDecl.MatchInstMode (D : DeclCtx) (T_d : TypeDecl) (c : Nat)
+/-- Proof-side: what Eval-Match-Adt (its premise `InstExists`) gives about the `c`-th
+    constructor, instantiated with `γs`, at a path reached in the mode `m`: in a shared
+    mode, its existential lifetimes are instantiated with the mode lifetime (there are none
+    in `shared-strict`). Their shared covariance comes from the well-formedness of the
+    declaration (`DeclCtx.WellFormed.existsSharedCovariant`). -/
+def TypeDecl.MatchInstMode (T_d : TypeDecl) (c : Nat)
     (γs : List (Option Lifetime)) (m : ExtSubtypeMode) : Prop :=
   m.IsShared →
-    T_d.ExistsSharedCovariant D c ∧
     (∀ ρ, m = .sharedExists ρ → γs = T_d.existsArgs c ρ) ∧
     (m = .sharedStrict → T_d.ctorExists c = [])
 
 /-- The premises of Eval-Match-Adt for the `c`-th constructor give `MatchInstMode` at
     the mode of the matched path. -/
-theorem TypeDecl.MatchInstMode.of_instExists {D : DeclCtx} {T_d : TypeDecl} {c : Nat}
+theorem TypeDecl.MatchInstMode.of_instExists {T_d : TypeDecl} {c : Nat}
     {Γ Γ' : LftCtx} {Ω : Env} {π : Path} {γs : List (Option Lifetime)} {m : ExtSubtypeMode}
-    (hsv : ∀ m, PathMode Γ Ω π m → m.IsShared → T_d.ExistsSharedCovariant D c)
     (hinst : InstExists Γ Ω π (T_d.ctorExists c).length γs Γ')
-    (hm : PathMode Γ Ω π m) : T_d.MatchInstMode D c γs m := by
+    (hm : PathMode Γ Ω π m) : T_d.MatchInstMode c γs m := by
   intro hsh
-  refine ⟨hsv m hm hsh, ?_⟩
   cases hinst with
   | reveal hpm =>
       cases hm.det hpm

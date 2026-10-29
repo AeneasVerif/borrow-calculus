@@ -1120,6 +1120,8 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutLoanRightExists hσ hmρ (ih hsh hrel hw) hb
   | resBorrowRightExists hσ hmρ hs hb ih =>
       exact .resBorrowRightExists hσ hmρ (ih hsh hrel hw) hb
+  | lower hmρ hle hs ih =>
+      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hrel hw)
   | bot hσ hc => exact .bot hσ (hrel.compatType hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel

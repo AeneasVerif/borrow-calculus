@@ -217,6 +217,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
   | mutBorrow hv hτ hle hpromise hinner =>
       /- The ended borrow pins the shared core of the borrowed value as its
          initial current view, and every shared view of the value is bounded
@@ -438,6 +440,9 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
+      sorry
   | mutLoan hv hle hmem hbc =>
       subst hv
       injection hsrc
@@ -565,6 +570,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | lower hmρ hle hinner ih =>
+      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
   | shrBorrow hv hτ hle hshared =>
       /- The ended borrow keeps the stored initial view `τ₀` as its pin, seen
          through the dead lifetime `∅ ≥ α₀`. -/

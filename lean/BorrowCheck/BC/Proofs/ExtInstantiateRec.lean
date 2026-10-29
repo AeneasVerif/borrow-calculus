@@ -697,14 +697,14 @@ theorem ExtSubtype.inst_all {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
         hI.notForbidden hnf.2.2.2.1, hI.notForbidden hnf.2.2.2.2⟩
       (Compat.substLifetimes f hcp) (Compat.substLifetimes f hcf)
   case sharedAdtStructView =>
-    intro _ _ _ _ _ ρ _ T_d αs τs τf he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf _ _ f Γ'
+    intro _ _ _ _ _ ρ _ T_d αs τs τf he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf _ _ f Γ'
       Α' hI _
     subst he₀ he₁ hmρ hf
     have hf' := TypeDecl.fieldTypes_substLifetimes (σ := f) (rfl :
       T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ) = T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ))
     rw [TypeDecl.existsArgs_map] at hf'
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    refine .sharedAdtStructView rfl ?_ rfl hd hctor hsv (by simpa using hlenα) (by simpa using hlenτ)
+    refine .sharedAdtStructView rfl ?_ rfl hd hctor (by simpa using hlenα) (by simpa using hlenτ)
       (fun i hi => ?_) (fun j hj => ?_) (hI.notForbidden hnfρ) rfl
     · rw [hf']
     · simpa only [List.getElem_map] using hI.notForbidden (hnfα i (by simpa using hi))

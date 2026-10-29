@@ -97,6 +97,8 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutLoanRightExists hσ hmE (ih hrel hsrc hw) hb
   | resBorrowRightExists hσ hmE hs hb ih =>
       exact .resBorrowRightExists hσ hmE (ih hrel hsrc hw) hb
+  | lower hmE hle hs ih =>
+      exact .lower hmE hle (ih hrel hsrc hw)
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       rw [hrel.invert]

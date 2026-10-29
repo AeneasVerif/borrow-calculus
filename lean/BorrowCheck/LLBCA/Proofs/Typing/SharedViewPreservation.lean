@@ -357,6 +357,9 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | resBorrowRightExists ht hm hi hs ih =>
       intro α β p c f v ηs Γwf Α ad he hw
       exact .resBorrowRightExists ht hm (ih he hw) hs
+  | lower hm hle hi ih =>
+      intro α β p c f v ηs Γwf Α ad he hw
+      exact .lower hm hle (ih he hw)
   | bot ht hc =>
       intro α β p c f v ηs Γwf Α ad he hw
       rw [he] at hc hw
@@ -412,6 +415,9 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | resBorrowRightExists ht hm hi hs ih =>
       intro α β p f v Γwf Α ad he hw
       exact .resBorrowRightExists ht hm (ih he hw) hs
+  | lower hm hle hi ih =>
+      intro α β p f v Γwf Α ad he hw
+      exact .lower hm hle (ih he hw)
   | bot ht hc =>
       intro α β p f v Γwf Α ad he hw
       rw [he] at hc hw
@@ -898,6 +904,9 @@ private theorem SharedSubtypeVT.wrapLift {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' 
   | shrLoanRight ht hi ih => exact .shrLoanRight ht (ih hbot hcore hΓ' hm)
   | mutLoanRightExists ht hmρ hi hs ih => exact .mutLoanRightExists ht hmρ (ih hbot hcore hΓ' hm) hs
   | resBorrowRightExists ht hmρ hi hs ih => exact .resBorrowRightExists ht hmρ (ih hbot hcore hΓ' hm) hs
+  | lower hmρ hle hi ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `P Γ' (shared-exists(ρ))` for the longer `ρ`, while only `P Γ' (shared-exists(ρ'))` is known (`P` is not assumed monotone in the mode).
+      sorry
   | lit hv h0 h1 =>
       subst hv
       exact hcore hΓ' hm (.lit h0 h1)

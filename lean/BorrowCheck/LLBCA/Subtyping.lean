@@ -202,8 +202,10 @@ def _root_.BorrowCheck.BC.ExtLftCtx.withConsumed (Γ : BC.ExtLftCtx) (X : Finset
     use their stored initial lifetime/type views, and dead and cyclic mutable/shared
     borrows their retained lifetime and pinned initial type views, so no rule looks
     up a matching loan. The BC premises use extended subtyping in `ext(Γ)`, and the
-    modes evolve as in extended subtyping: the `-Exists` and `-View` rules are the
-    additional rules of `shared-exists(ρ^?)`. -/
+    modes evolve as in extended subtyping: the `-Exists` and `-View` rules and
+    SharedSubtype-Lower are the additional rules of `shared-exists(ρ^?)`;
+    SharedSubtype-Lower states that a view through a shared borrow also holds through a
+    shorter one. -/
 @[rules "Shared subtyping from LLBCα values to BC types", "SharedSubtype",
   typst "jsharedtypem" [true, true, true, true, true, true]]
 inductive SharedSubtypeVT :
@@ -656,6 +658,14 @@ inductive SharedSubtypeVT :
       m = .sharedExists ρ →
       SharedSubtypeVT D Δ Γ m v τ₁ →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.resBorrow α τ_p β τ_f) →
+      SharedSubtypeVT D Δ Γ m v τ
+  /-- SharedSubtype-Lower: a view through a shared borrow also holds through a shorter
+      one. -/
+  | lower : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ ρ' : Option Lifetime},
+      m = .sharedExists ρ' →
+      LftLe Γ ρ' ρ →
+      SharedSubtypeVT D Δ Γ (.sharedExists ρ) v τ →
       SharedSubtypeVT D Δ Γ m v τ
   /-- SharedSubtype-Adt: every field value must be below the declared field
       type instantiated at the *target* arguments, the existential lifetimes of
@@ -1787,6 +1797,7 @@ attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Right"] SharedSubtypeVT.shrLoanRight
 attribute [docRule "MutableLoan-Right-Exists"] SharedSubtypeVT.mutLoanRightExists
 attribute [docRule "ReservedBorrow-Right-Exists"] SharedSubtypeVT.resBorrowRightExists
+attribute [docRule "Lower"] SharedSubtypeVT.lower
 attribute [docRule "Adt"] SharedSubtypeVT.adt
 attribute [docRule "Adt-View"] SharedSubtypeVT.adtView
 attribute [docRule "Cons"] SharedSubtypeVT.cons

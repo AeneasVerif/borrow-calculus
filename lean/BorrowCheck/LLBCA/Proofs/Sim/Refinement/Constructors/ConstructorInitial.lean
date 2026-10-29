@@ -1123,6 +1123,9 @@ theorem SharedSubtypeVT.adt_constructor
       rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
       subst hf
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan

@@ -1191,6 +1191,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
+  | lower hmρ hle hinner ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: a non-base access needs the IH for the inner view in `shared-exists(ρ)`, i.e. `ShcProv Γ Ω (shared-exists(ρ)) v` (saturation below the longer `ρ`), while `hprov` only gives it below `ρ'`.
+      sorry
   | adtView hv hσ hmρ hview =>
       -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
       subst hv

@@ -558,6 +558,9 @@ theorem SharedSubtypeVT.ghost_inv
   | resBorrowRightExists ht hm hs hb ih =>
       intro v₀ ηs he
       exact .resBorrowRightExists ht hm (ih he) hb
+  | lower hm hle hs ih =>
+      intro v₀ ηs he
+      exact .lower hm hle (ih he)
   | ifThenElseTrue hv | ifThenElseFalse hv
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv

@@ -170,6 +170,9 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
       -- `shared-exists(ρ)`; as for SharedSubtype-ReservedBorrow-Exists (extended view step,
       -- plain conclusion).
       sorry
+  | lower hρ hle hi =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (still live, as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
+      sorry
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he
@@ -221,6 +224,9 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
   | shrLoanLeft he | mutLoanRight he | mutLoanRightExists he | resBorrowRightExists he | shrLoanRight he
   | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he | ghost he => cases he
+  | lower hρ hle hi =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
 
 private theorem SharedReservedRoot.not_observation
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
@@ -475,6 +481,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | adtView he ht =>
           cases ht
       | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht => cases ht
+      | lower hρ hle hc =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the view of `v` is in `shared-exists(ρ)` for the same value and type; the recursive reflection does not decrease the measure `(sizeOf η, sizeOf v)`.
+          sorry
       | fnPtr he ht => cases ht
     unfold BC.ConstructorRefines at hcf
     split at hcf
@@ -529,6 +538,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | deadShrBorrow | fakeMutLoan | fakeMutLoanExists | shrLoan | botBot | adt | adtView | cons
       | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | lower hρ hle hc =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the view of `v` is in `shared-exists(ρ)` for the same value and type; the recursive reflection does not decrease the measure `(sizeOf η, sizeOf v)`.
+          sorry
       | fnPtr he ht => cases ht
     case h_2 =>
       obtain ⟨rfl, rfl, hcf⟩ := hcf
@@ -632,6 +644,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | fakeMutLoanExists | shrLoan | box
       | botBot | adt | adtView | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | lower hρ hle hc =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the view of `v` is in `shared-exists(ρ)` for the same value and type; the recursive reflection does not decrease the measure `(sizeOf η, sizeOf v)`.
+          sorry
       | fnPtr he ht => cases ht
     case h_3 =>
       obtain ⟨rfl, hcf⟩ := hcf
@@ -690,6 +705,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | box | botBot | adt | adtView | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists
       | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | lower hρ hle hc =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the view of `v` is in `shared-exists(ρ)` for the same value and type; the recursive reflection does not decrease the measure `(sizeOf η, sizeOf v)`.
+          sorry
       | fnPtr he ht => cases ht
     case h_4 =>
       rename_i old new
@@ -781,6 +799,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | deadShrBorrow | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
       | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | lower hρ hle hc =>
+          -- TODO(exadt-w3): SharedSubtype-Lower case: the view of `v` is in `shared-exists(ρ)` for the same value and type; the recursive reflection does not decrease the measure `(sizeOf η, sizeOf v)`.
+          sorry
       | fnPtr he ht => cases ht
     case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, hcf⟩ := hcf
@@ -924,6 +945,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
                      the reserved-borrow target only by extended subtyping in `shared-exists(ρ)`;
                      needs "an extended subtype of a mutable-borrow view in a live shared mode keeps
                      its current component" to extract `p ≤ new`. -/
+                  sorry
+              | lower hρ hle hi =>
+                  -- TODO(exadt-w3): SharedSubtype-Lower case: the cyclic reserved borrow is seen in `shared-exists(ρ)`; extracting `p ≤ new` needs this `cases`-based inversion again on the inner view.
                   sorry
               | lit he ht => cases ht
               | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht

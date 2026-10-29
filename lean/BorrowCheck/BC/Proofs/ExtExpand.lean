@@ -827,7 +827,7 @@ private theorem expandBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (g
       (hp₁.compat_of gs gb hp₂ hcp hwv.2.1 hww.2.1 hcv.2.1 hcw.2.1 hD)
       (hf₁.compat_of gs gb hf₂ hcf hwv.2.2 hww.2.2 hcv.2.2.2 hcw.2.2.2 hD)
   case sharedAdtStructView =>
-    intro Γ Α m v₀ v₁ ρ T T_d αs τs τf he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf hX hwv
+    intro Γ Α m v₀ v₁ ρ T T_d αs τs τf he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf hX hwv
       hww hcv hcw v' w' hv' hw'
     subst he₀ he₁ hf
     have hwe := Value.WellFormedL.expandFn' gs gb hD hwv hcv
@@ -850,7 +850,7 @@ private theorem expandBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (g
       ExtLftCtx.not_mem_forbidden_existsArgs hnfρ
     have hA : ExtSubtype D Δ Γ.seal Α m (.adt T (αs.map LftVar.ofOpt) τs₁)
         (.cons T 0 τs₁ (T_d.fieldTypes 0 αs τs₁ (T_d.existsArgs 0 ρ))) :=
-      .sharedAdtStructView rfl rfl hmρ hd hctor hsv hlenα (by omega)
+      .sharedAdtStructView rfl rfl hmρ hd hctor hlenα (by omega)
         (fun i hi => (hnfα i hi).mono Γ.seal_forbidden_subset)
         (fun j hj => ((e₁ j hj (by omega)).noForbidden
           ((hnfτ j (by omega)).expandFn gs gb)).mono Γ.seal_forbidden_subset)

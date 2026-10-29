@@ -100,7 +100,7 @@ theorem source_match_folded
       c < T_d.constructors.length ∧
       Place Γ E p .immut (.adt T c cons αs' τs' vs ηs) π_v ∧
       ∀ γs Ω_r,
-        (∀ m, BC.PathMode Γ.toBC (E.toBCWithSymbols ν) π m → T_d.MatchInstMode D c γs m) →
+        (∀ m, BC.PathMode Γ.toBC (E.toBCWithSymbols ν) π m → T_d.MatchInstMode c γs m) →
         BC.EnvWrite (E.toBCWithSymbols ν) π
           (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_r →
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
@@ -186,7 +186,7 @@ theorem source_match_instExists
       hplace'.adt_constructor_eq hi.core.wellFormedAndLive.toWellFormed hplace
     subst hcc
     obtain ⟨E', η, href, hi', hη, hagree, hlayout, hv', -⟩ := hrefine γs Ω_r
-      (fun m hm => BC.TypeDecl.MatchInstMode.of_instExists hsv hinst hm) hwrite
+      (fun m hm => BC.TypeDecl.MatchInstMode.of_instExists hinst hm) hwrite
     exact ⟨Γ, E, E', η,
       InstExists.self hplace.read_at_output hi.shcClosed hi.hiddenConstraintsValid, rfl,
       href.toRaw hD hi, hi', hη, hagree, hlayout, hv'⟩

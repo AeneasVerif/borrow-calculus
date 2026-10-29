@@ -1,15 +1,16 @@
 /-
   BorrowCheck.BC.Proofs.ExtSharedVariance — lowering shared-covariant lifetimes.
 
-  `SharedVariance.lower`: if the lifetimes `X` are used shared-covariantly in a declared
-  type `τ` (`sv(𝒟, X, ς, τ)`, `doc/BC/15-adt.typ`, § Shared-covariant existential
+  `SharedVariance.lower`: if the lifetimes `Α` are used shared-covariantly in a declared
+  type `τ` (`sv(𝒟, Α, ς, τ)`, the mode state written `m` in the reference being named `ς`
+  here, `m` being the extended-subtyping mode; `doc/BC/15-adt.typ`, § Shared-covariant existential
   lifetimes), then instantiating them with lifetimes `η⃗` that outlive `ρ^?` gives a subtype,
   in `ext(Γ)`, of the instantiation with `ρ^?`, in every mode matching the mode state `ς`
   (`E⁺`: `shared-exists(μ)` with `μ ≤ ρ^?`; `E`: any `shared-exists(μ)`; `S`: any shared mode).
 
-  `TypeDecl.fieldTypes_lowerExists`: the consequence for the field types of a constructor
-  whose existential lifetimes are shared-covariant (`exists_shared_covariant(𝒟, T_d, n)`), the
-  premise of ExtSubtype-Shared-Adt-Struct-View and of Eval-Match-Adt under a shared path.
+  `TypeDecl.fieldTypes_lowerExists`: the consequence for the field types of a constructor of
+  a declaration of a well-formed declaration context, whose existential lifetimes are
+  shared-covariant (`exists_shared_covariant(𝒟, T_d, n)`, part of `wf_decl`).
   Proof-only.
 -/
 module
@@ -173,45 +174,45 @@ theorem Value.substDecl_congr_on {T_d : TypeDecl} (τ : Value) :
 
 section Lower
 
-variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {X : Finset Lifetime} {B : TypeDecl}
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Finset Lifetime} {B : TypeDecl}
   {as bs : List (Option Lifetime)} {τs : List Value} {ρ : Option Lifetime}
 
 private theorem lftArg_ofOpt (B : TypeDecl) (as : List (Option Lifetime)) (a : Lifetime) :
     B.lftArg (as.map LftVar.ofOpt) a = LftVar.ofOpt (B.lftArg as a) :=
   (TypeDecl.lftArg_map rfl).symm
 
-/-- Both instantiations agree on a type that does not mention `X`. -/
+/-- Both instantiations agree on a type that does not mention `Α`. -/
 private theorem substDecl_eq_of_disjoint
-    (hout : ∀ a, a ∉ X → B.lftArg as a = B.lftArg bs a) {σ : Value}
-    (hσ : X ∩ σ.allLifetimes = ∅) :
+    (hout : ∀ a, a ∉ Α → B.lftArg as a = B.lftArg bs a) {σ : Value}
+    (hσ : Α ∩ σ.allLifetimes = ∅) :
     σ.substDecl B (as.map LftVar.ofOpt) τs = σ.substDecl B (bs.map LftVar.ofOpt) τs := by
   refine Value.substDecl_congr_on σ _ _ τs fun a ha => ?_
-  have haX : a ∉ X := fun haX => by
-    have hmem : a ∈ X ∩ σ.allLifetimes := Finset.mem_inter.mpr ⟨haX, ha⟩
+  have haX : a ∉ Α := fun haX => by
+    have hmem : a ∈ Α ∩ σ.allLifetimes := Finset.mem_inter.mpr ⟨haX, ha⟩
     rw [hσ] at hmem
     simp at hmem
   rw [lftArg_ofOpt, lftArg_ofOpt, hout a haX]
 
-/-- Instantiating an optional lifetime not in `X` gives the same lifetime on both sides. -/
+/-- Instantiating an optional lifetime not in `Α` gives the same lifetime on both sides. -/
 private theorem bind_eq_of_notIn
-    (hout : ∀ a, a ∉ X → B.lftArg as a = B.lftArg bs a) {α : Option Lifetime}
-    (hα : LftOptNotIn α X) : α.bind (B.lftArg as) = α.bind (B.lftArg bs) := by
+    (hout : ∀ a, a ∉ Α → B.lftArg as a = B.lftArg bs a) {α : Option Lifetime}
+    (hα : LftOptNotIn α Α) : α.bind (B.lftArg as) = α.bind (B.lftArg bs) := by
   rcases α with _ | a
   · rfl
   · exact hout a (hα a rfl)
 
 /-- Instantiating an optional lifetime: the left instantiation outlives the right one. -/
 private theorem bind_ge
-    (hout : ∀ a, a ∉ X → B.lftArg as a = B.lftArg bs a)
-    (hge : ∀ a ∈ X, LftGe Γ (B.lftArg as a) (B.lftArg bs a)) (α : Option Lifetime) :
+    (hout : ∀ a, a ∉ Α → B.lftArg as a = B.lftArg bs a)
+    (hge : ∀ a ∈ Α, LftGe Γ (B.lftArg as a) (B.lftArg bs a)) (α : Option Lifetime) :
     LftGe Γ (α.bind (B.lftArg as)) (α.bind (B.lftArg bs)) := by
   rcases α with _ | a
   · exact LftLe.refl rfl
-  · by_cases ha : a ∈ X
+  · by_cases ha : a ∈ Α
     case pos => exact hge a ha
     case neg => exact LftLe.refl (hout a ha).symm
 
-private theorem notIn_of_not_in {α : Option Lifetime} (h : ¬ LftOptIn α X) : LftOptNotIn α X :=
+private theorem notIn_of_not_in {α : Option Lifetime} (h : ¬ LftOptIn α Α) : LftOptNotIn α Α :=
   fun a ha haX => h ⟨a, ha, haX⟩
 
 private theorem nf' (α : Option Lifetime) : (ExtLftCtx.ext Γ).NotForbidden α :=
@@ -220,18 +221,18 @@ private theorem nf' (α : Option Lifetime) : (ExtLftCtx.ext Γ).NotForbidden α 
 private theorem nF' (τ : Value) : (ExtLftCtx.ext Γ).NoForbidden τ :=
   ExtLftCtx.noForbidden_ext Γ τ
 
-/-- **Lowering shared-covariant lifetimes.** If the lifetimes `X` are used
+/-- **Lowering shared-covariant lifetimes.** If the lifetimes `Α` are used
     shared-covariantly in `τ` in the mode state `ς`, and are instantiated on the left with
     lifetimes outliving their instantiation `ρ^?` on the right (the other lifetimes being
     instantiated identically), then the left instantiation of `τ` is an extended subtype of
     the right one in `ext(Γ)`, in every mode matching `ς`. -/
 theorem SharedVariance.lower
-    (hout : ∀ a, a ∉ X → B.lftArg as a = B.lftArg bs a)
-    (hge : ∀ a ∈ X, LftGe Γ (B.lftArg as a) (B.lftArg bs a))
-    (hρ : ∀ a ∈ X, B.lftArg bs a = ρ)
+    (hout : ∀ a, a ∉ Α → B.lftArg as a = B.lftArg bs a)
+    (hge : ∀ a ∈ Α, LftGe Γ (B.lftArg as a) (B.lftArg bs a))
+    (hρ : ∀ a ∈ Α, B.lftArg bs a = ρ)
     (hC : ∀ σ : Value, σ.WellFormed D B.tyVarCtx →
       Compat D (σ.substDecl B (as.map LftVar.ofOpt) τs) (σ.substDecl B (bs.map LftVar.ofOpt) τs))
-    {ς : SvState} {τ : Value} (h : SharedVariance D X ς τ) :
+    {ς : SvState} {τ : Value} (h : SharedVariance D Α ς τ) :
     τ.WellFormed D B.tyVarCtx → ∀ {m : ExtSubtypeMode}, ς.Fits Γ ρ m →
     ExtSubtype D Δ (.ext Γ) ∅ m (τ.substDecl B (as.map LftVar.ofOpt) τs)
       (τ.substDecl B (bs.map LftVar.ofOpt) τs) := by
@@ -257,12 +258,6 @@ theorem SharedVariance.lower
       rw [Value.WellFormed.box_iff] at hw
       simp only [Value.substDecl]
       exact .box rfl rfl (ih hw hfit)
-  | @ifThenElse ς τ s τ₀ τ₁ heq _ _ ih₀ ih₁ =>
-      subst heq
-      intro hw m hfit
-      rw [Value.WellFormed.ifThenElse_iff] at hw
-      simp only [Value.substDecl]
-      exact .ifThenElse rfl rfl (ih₀ hw.2.1 hfit) (ih₁ hw.2.2 hfit)
   | @cons ς τ U n ts υs heq _ ih =>
       subst heq
       intro hw m hfit
@@ -284,7 +279,7 @@ theorem SharedVariance.lower
       simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       refine .shrBorrow rfl rfl (bind_ge hout hge α) ⟨nf' _, nf' _⟩ ?_
       rw [ExtLftCtx.seal_ext, hfit.isShared.share_eq]
-      by_cases hin : LftOptIn α X
+      by_cases hin : LftOptIn α Α
       case pos =>
         obtain ⟨a, rfl, haX⟩ := hin
         have hρa : (some a).bind (B.lftArg bs) = ρ := hρ a haX
@@ -311,7 +306,7 @@ theorem SharedVariance.lower
         (hC _ hw.2.1) ?_
       rw [LftSet.filterLe_empty]
       refine ih hw.2.2.1 ?_
-      by_cases hc : ς = .exLe ∧ LftOptIn α X
+      by_cases hc : ς = .exLe ∧ LftOptIn α Α
       case pos =>
         rw [if_pos hc]
         obtain ⟨rfl, a, rfl, haX⟩ := hc
@@ -340,7 +335,7 @@ theorem SharedVariance.lower
       intro hw m hfit
       rw [Value.WellFormed.mutLoan_iff] at hw
       simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-      by_cases hn : LftOptNotIn α X
+      by_cases hn : LftOptNotIn α Α
       case pos =>
         rw [bind_eq_of_notIn hout hn]
         refine .mutLoan rfl rfl (LftLe.refl rfl) ⟨nf' _, nf' _⟩ ?_
@@ -350,7 +345,7 @@ theorem SharedVariance.lower
         have hςe : ς = .exLe := hα.resolve_right hn
         subst hςe
         obtain ⟨μ, rfl, hle⟩ := hfit
-        have hin : LftOptIn α X := by
+        have hin : LftOptIn α Α := by
           by_contra hin
           exact hn (notIn_of_not_in hin)
         obtain ⟨a, rfl, haX⟩ := hin
@@ -394,6 +389,88 @@ theorem SharedVariance.lower
         case neg =>
           rw [substDecl_eq_of_disjoint hout (hfree j hj' hc)]
           exact ExtSubtypeV.refl_ext _
+  | @lit ς τ τ_lit heq =>
+      subst heq
+      intro _ m _
+      rw [substDecl_eq_of_disjoint hout (by simp [Value.allLifetimes])]
+      exact ExtSubtype.refl_ext _
+  | @var ς τ a heq =>
+      subst heq
+      intro _ m _
+      rw [substDecl_eq_of_disjoint hout (by simp [Value.allLifetimes])]
+      exact ExtSubtype.refl_ext _
+  | @fnPtr ς v n C ts τ heq hΑ =>
+      subst heq
+      intro _ m _
+      rw [substDecl_eq_of_disjoint hout hΑ]
+      exact ExtSubtype.refl_ext _
+  | @bot ς v τ heq =>
+      subst heq
+      intro hw m hfit
+      rw [Value.WellFormed.bot_iff] at hw
+      simp only [Value.substDecl]
+      exact .sharedBot rfl rfl hfit.isShared (.bot rfl (hC _ hw))
+  | @resBorrow ς τ α β τ_p τ_f heq hα _ hf ih =>
+      subst heq
+      intro hw m hfit
+      rw [Value.WellFormed.resBorrow_iff] at hw
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      have hm := hfit.isShared
+      refine .resBorrow rfl rfl (LftLe.refl (bind_eq_of_notIn hout hα))
+        (bind_ge hout hge β) ⟨nf' _, nf' _, nf' _, nf' _⟩ ?_ ?_
+      · rw [ExtLftCtx.seal_ext, LftSet.filterLe_empty, hm.strict_eq]
+        exact ih hw.2.1 ExtSubtypeMode.isShared_sharedStrict
+      · rw [ExtLftCtx.seal_ext, substDecl_eq_of_disjoint hout hf]
+        exact ExtSubtype.refl_ext _
+  | @resBorrowExists ς τ α β τ_p τ_f heq hς hα =>
+      subst heq hς
+      intro hw m hfit
+      rw [Value.WellFormed.resBorrow_iff] at hw
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      obtain ⟨μ, rfl, hle⟩ := hfit
+      obtain ⟨a, rfl, haΑ⟩ := hα
+      have hρa : (some a).bind (B.lftArg bs) = ρ := hρ a haΑ
+      rw [hρa]
+      exact .sharedResBorrowExists rfl rfl rfl hle (bind_ge hout hge β)
+        ⟨nf' _, nf' _, nf' _, nf' _, nf' _⟩ (hC _ hw.2.1) (hC _ hw.2.2.1)
+  | @resLoan ς τ α β τ_p τ_c τ_f heq hβ _ _ ihc ihf =>
+      subst heq
+      intro hw m hfit
+      rw [Value.WellFormed.resLoan_iff] at hw
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      refine .sharedResLoan rfl rfl hfit.isShared (bind_ge hout hge α)
+        (LftLe.refl (bind_eq_of_notIn hout hβ)) ⟨nf' _, nf' _, nf' _, nf' _⟩
+        (hC _ hw.2.2.1) ?_ ?_
+      · rw [LftSet.filterLe_empty]
+        exact ihc hw.2.2.2.1 ExtSubtypeMode.isShared_sharedStrict
+      · rw [ExtLftCtx.seal_ext]
+        exact ihf hw.2.2.2.2.1 ExtSubtypeMode.isShared_sharedStrict
+  | @resLoanExists ς τ α β τ_p τ_c τ_f heq hς hβ _ _ ihc ihf =>
+      subst heq hς
+      intro hw m hfit
+      rw [Value.WellFormed.resLoan_iff] at hw
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      obtain ⟨μ, rfl, hle⟩ := hfit
+      obtain ⟨b, rfl, hbΑ⟩ := hβ
+      have hρb : (some b).bind (B.lftArg bs) = ρ := hρ b hbΑ
+      rw [hρb]
+      refine .sharedResLoanExists rfl rfl rfl (bind_ge hout hge α) hle
+        ⟨nf' _, nf' _, nf' _, nf' _, nf' _⟩ (hC _ hw.2.2.1) ?_ ?_
+      · rw [LftSet.filterLe_empty]
+        refine ihc hw.2.2.2.1 ?_
+        by_cases hin : LftOptIn α Α
+        case pos =>
+          rw [if_pos hin]
+          obtain ⟨a, rfl, haΑ⟩ := hin
+          have hρa : (some a).bind (B.lftArg bs) = ρ := hρ a haΑ
+          rw [hρa]
+          refine ⟨μ, ?_, hle⟩
+          simp only [ExtSubtypeMode.cross, ExtLftCtx.ext, hle, ↓reduceIte]
+        case neg =>
+          rw [if_neg hin]
+          exact (ExtSubtypeMode.isShared_sharedExists μ).cross_isShared _ _
+      · rw [ExtLftCtx.seal_ext]
+        exact ihf hw.2.2.2.2.1 ExtSubtypeMode.isShared_sharedStrict
 
 end Lower
 
@@ -465,14 +542,21 @@ private theorem lftArg_ctorBinders_exists {T_d : TypeDecl} {n : Nat}
   rw [List.getElem?_append_right (by simpa using hiL)]
   simp
 
-/-- **Lowering the existential lifetimes of a constructor.** If they are shared-covariant,
+/-- The existential lifetimes of every constructor of a declaration of a well-formed
+    declaration context are shared-covariant. -/
+theorem DeclCtx.WellFormed.existsSharedCovariant {D : DeclCtx} (hD : D.WellFormed)
+    {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat) :
+    T_d.ExistsSharedCovariant D n := by
+  obtain ⟨-, -, -, -, -, -, -, hsv⟩ := hD.1 T T_d hd
+  exact hsv n
+
+/-- **Lowering the existential lifetimes of a constructor.** As they are shared-covariant,
     the field types of the `n`-th constructor of a declared type with its existential
     lifetimes instantiated with lifetimes `η?⃗` outliving `ρ^?` are extended subtypes, in
     `ext(Γ)` and `shared-exists(μ)` with `μ ≤ ρ^?`, of the field types with these lifetimes
     instantiated with `ρ^?`. -/
 theorem TypeDecl.fieldTypes_lowerExists {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
-    (hsv : T_d.ExistsSharedCovariant D n)
     {αs : List (Option Lifetime)} {τs : List Value} {ηs : List (Option Lifetime)}
     {ρ : Option Lifetime}
     (hηρ : ∀ l (hl : l < ηs.length), LftGe Γ ηs[l] ρ)
@@ -511,11 +595,11 @@ theorem TypeDecl.fieldTypes_lowerExists {D : DeclCtx} (hD : D.WellFormed) {Δ : 
     intro l hl
     rw [hρl l hl, List.getElem?_eq_getElem (by omega), Option.getD_some]
     exact hηρ l (by omega)
-  refine SharedVariance.lower (X := (T_d.ctorExists n).toFinset) (ρ := ρ)
+  refine SharedVariance.lower (Α := (T_d.ctorExists n).toFinset) (ρ := ρ)
     (fun a ha => lftArg_ctorBinders_notExists ha)
     (fun a ha => ?_) (fun a ha => ?_)
     (fun σ hσ => Value.compat_substDecl hok hσ.toLayout.toBound)
-    (hsv k hk) hwff ⟨μ, rfl, hμ⟩
+    (hD.existsSharedCovariant hd n k hk) hwff ⟨μ, rfl, hμ⟩
   · obtain ⟨l, hl, h₁⟩ := lftArg_ctorBinders_exists (αs := αs) (γs := ηs) hdisj ha
     obtain ⟨l', hl', h₂⟩ := lftArg_ctorBinders_exists (αs := αs)
       (γs := T_d.existsArgs n ρ) hdisj ha

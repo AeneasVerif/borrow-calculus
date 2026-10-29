@@ -382,6 +382,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | resBorrowRight ht
   | resLoanDeadRight ht | bot ht =>
       cases htarget.trans ht
+  | lower hmρ hle hs ih =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `ShcProv Γ Ω (shared-exists(ρ)) v` (saturation below the longer `ρ`), while `hprov` only gives it below `ρ'`.
+      sorry
 
 theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {m : BC.ExtSubtypeMode} {v : Value} {π : Path} {β : Lifetime}

@@ -3806,6 +3806,9 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubt
   | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv | ghost hv => cases hv
   | bot ht | mutLoanRight ht | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
+  | lower hm hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
 
 
 private theorem Value.ExactCopyResult.ifThenElse
@@ -4401,6 +4404,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | shrLoan _ _ => simp_all
       | symbolic hs | ifThenElse hs => subst_vars; simp_all
       | fnPtr _ _ => simp_all
+  | lower hmρ hle hinner =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: the inner view in `shared-exists(ρ)` (live, as `ρ' ≤ ρ`) has the same value and type, so `recurse` (measure `(sizeOf v, sizeOf τ)`) does not apply.
+      sorry
   | adt hv hτ | adtView hv hτ =>
       -- The shared view is a folded ADT, which `BC.Copy` cannot consume.
       clear recurse

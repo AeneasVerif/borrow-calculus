@@ -56,6 +56,9 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | resBorrowRightExists hσ hmρ h hs ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       exact .resBorrowRightExists hσ hmρ (ih hm heq hsub hcurrent) hs
+  | lower hmρ hle h ih =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) heq hsub hcurrent)
   | resLoanDeadRight hσ hd hpc hcf h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       exact .resLoanDeadRight hσ hd hpc hcf (ih hm heq hsub hcurrent)

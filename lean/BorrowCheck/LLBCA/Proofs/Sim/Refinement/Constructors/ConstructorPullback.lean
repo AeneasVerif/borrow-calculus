@@ -883,6 +883,9 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
       -- live shared mode is one, or a dead loan" (as in `constructor_child`).
       sorry
+  | lower hm' hle hs ih =>
+      intro s b child pin other he hl hh
+      exact ih he hl hh
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv
   | shrBorrow hv | deadShrBorrow hv
@@ -1104,6 +1107,9 @@ theorem SharedSubtypeVT.constructor_source
       exact (hm.2 _ hρ (BC.LftDead.leDead hd hle)).elim
   | cyclicMutLoan hv hmem hs => exact (hcyclic _ _ _ _ _ _ hv).elim
   | ghost hv hs => exact (hghost _ _ hv).elim
+  | lower hρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type, still live as `ρ' ≤ ρ`), which this `cases`-based inversion cannot do.
+      sorry
 
 theorem SharedSubtypeVT.box_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
@@ -1125,6 +1131,9 @@ theorem SharedSubtypeVT.box_components
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
   | activatedResLoanSkip | resLoanDeadRight | fnPtr | ghost =>
       simp_all only [reduceCtorEq]
+  | lower hρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (then the Lower rule on the component), which this `cases`-based inversion cannot do.
+      sorry
 
 theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
@@ -1164,6 +1173,9 @@ theorem SharedSubtypeVT.mutBorrow_components
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
   | activatedResLoanSkip | resLoanDeadRight | fnPtr | ghost =>
       simp_all only [reduceCtorEq]
+  | lower hρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
 
 private theorem SharedSubtypeVT.crb_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
@@ -1206,6 +1218,9 @@ private theorem SharedSubtypeVT.crb_components
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
   | activatedResLoanSkip | resLoanDeadRight | fnPtr | ghost =>
       simp_all only [reduceCtorEq]
+  | lower hρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` (same value and type), which this `cases`-based inversion cannot do.
+      sorry
 
 theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
@@ -1235,6 +1250,9 @@ theorem SharedSubtypeVT.shrBorrow_components
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
   | activatedResLoanSkip | resLoanDeadRight | fnPtr | ghost =>
       simp_all only [reduceCtorEq]
+  | lower hρ hle hs =>
+      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` and lowering its extended step from `shared-exists(ρ)` to `shared-exists(ρ')`, which this `cases`-based inversion cannot do.
+      sorry
 
 /-- A mutable loan seen through extended subtyping in a live shared mode as a
     reserved loan with a live observer has a dead lifetime. -/
@@ -1604,6 +1622,9 @@ theorem SharedSubtypeVT.constructor_pullback
               | fnPtr he ht => cases ht
               | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
               | shrLoanRight ht => cases ht
+              | lower hρ hle hi =>
+                  -- TODO(exadt-w3): SharedSubtype-Lower case: the old view of `v` at the reserved loan is in `shared-exists(ρ)`; refuting it needs this `cases`-based inversion again.
+                  sorry
     · cases β with
       | none => exact hheadI.elim
       | some β =>
@@ -1628,6 +1649,9 @@ theorem SharedSubtypeVT.constructor_pullback
                    `τ₁ ≤ &β^? res_borrow(…)` in `shared-exists(ρ)`; needs "an extended subtype of a
                    reserved borrow in a live shared mode comes from a mutable-borrow view" to
                    recover `v ⊑ &β mut (f | p)` (as for MutableLoan-Right-Exists). -/
+                sorry
+            | lower hρ hle hi =>
+                -- TODO(exadt-w3): SharedSubtype-Lower case: the view `v ⊑ &β^? res_borrow(…)` in `shared-exists(ρ)` must be inverted again (to recover `v ⊑ &β mut (f | p)`), which this `cases`-based inversion cannot do.
                 sorry
             | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
                 subst v

@@ -190,7 +190,7 @@ theorem refinePlace_frameTransport
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c)
-    (hmode : ∀ m, BC.PathMode Γ Ω.toBC π m → T_d.MatchInstMode D c γs m) :
+    (hmode : ∀ m, BC.PathMode Γ Ω.toBC π m → T_d.MatchInstMode c γs m) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
@@ -235,7 +235,7 @@ theorem refinePlace_framed
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c)
-    (hmode : ∀ m, BC.PathMode Γ Ω.toBC π m → T_d.MatchInstMode D c γs m) :
+    (hmode : ∀ m, BC.PathMode Γ Ω.toBC π m → T_d.MatchInstMode c γs m) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
