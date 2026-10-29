@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
 
 @[expose] public section
 
@@ -323,7 +324,7 @@ theorem Value.cyclicSnapshot_pairs
       exact (hcmb.2.2.1.wf_compat hD (hcmb.2.2.2.1.weak hD).toBCWF).symm
     · show HasType D Δ Γ ∅ (c.cyclicSnapshot bases true A) (bases ℓ)
       rw [htable]
-      exact HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge (HasType.refl c)
+      exact HasType.of_subtype hdec
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨c, ts₀, rfl, -, hcurrent⟩ := hsub.invert_back
@@ -342,7 +343,7 @@ theorem Value.cyclicSnapshot_pairs
     have hdec := hrepr.toBC_subtype_empty
       (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1 (hcw.weak hD)
     exact ⟨Q, b, fb₀, fb, p, _, hborrow',
-      ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge hp.1, hp.2⟩, hf.1,
+      Value.CompatTransport.of_subtypeBack hD (hcw.weak hD) hdec ht, hf.1,
       HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge hf.2⟩
 
 end BorrowCheck.LLBCA

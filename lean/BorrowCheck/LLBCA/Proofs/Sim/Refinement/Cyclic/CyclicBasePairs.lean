@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicBaseConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
 
 @[expose] public section
 
@@ -219,8 +220,9 @@ theorem EnvWrite.rebase_cyclicBase_pairs
           HasType D Δ Γ ∅ current p' := by
         rcases hw.read_cases hborrow' with hdisj | hinside | habove
         · cases hborrow.det hdisj.2
-          exact ⟨htyped.imp fun _ hp =>
-            ⟨HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge hp.1, hp.2⟩,
+          exact ⟨Value.CompatTransport.of_subtypeBack hwf.declsWf
+            (hloan₀.weak_value fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf).1
+            (hback ∅) htyped,
             HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge hcontent⟩
         · obtain ⟨S, hpath, hh⟩ := hinside
           obtain ⟨rfl, hv⟩ := hh.cyclicResBorrow_eq
