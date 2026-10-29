@@ -802,14 +802,34 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
   have hleafLoan : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
       (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
       (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) := by
-    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-CyclicReservedBorrow's loan write, in
-       a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
-       lifetimes): a positional typing of `CRL(ℓ, Α_c, β₀, β_l, τ_f, τ⃗, v)` (HasType-Exact
-       owning `hidden(v)`, -Tail, -Bot) gives one of the ghost `GH(ML(ℓ, β₀, β_l, τ_f, τ⃗),
-       hidden(v))` (HasType-Exact owning the same lifetimes, same image), and
-       Forgettable-CyclicReservedLoan gives Forgettable-Ghost over Forgettable-MutableLoan (as the
-       `ext` transport below does). -/
-    sorry
+    obtain ⟨_, hwfL⟩ := hinv.wellFormed.wellFormed_read hloan
+    refine Value.EndWriteLeaf.of_step hD (hwfL.weak hD) hgrowLoan.le ?_ trivial
+      (hinv.read_hiddenOf_live hhid hloan) ?_ ?_ ?_
+    · simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, Multiset.coe_toList]
+      refine Multiset.le_iff_count.mpr fun x => ?_
+      simp only [Multiset.count_sub, Multiset.count_add]
+      omega
+    · cases vis with
+      | false => exact BCOriginStep.refl (by simp only [Value.toBC])
+      | true => exact BCOriginStep.refl (by simp only [Value.toBC]; rfl)
+    · refine Value.newBC_of_subset ?_
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact subset_rfl
+      | true =>
+          simp only [Value.toBC]
+          exact subset_rfl
+    · intro Γ' μ Α Y U inside _ hf
+      cases hf with
+      | cyclicResLoan hv hcf =>
+          cases hv
+          exact .ghost rfl (.mutLoan rfl hcf)
+      | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
+      | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
+      | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
+      | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+      | cyclicResBorrow hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
   have hlocal₁ : Env.EndWritePreserves D Δ Γ Alpha Ω₁ true := by
     refine EnvWrite.endWrite_preserves_transport_side hD hinv.wellFormed.bindingsWf
       hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hinv.allValid

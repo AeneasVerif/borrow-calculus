@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.WriteOrigin
+public import BorrowCheck.LLBCA.Proofs.Typing.ToChainAvoid
 
 @[expose] public section
 
@@ -1023,6 +1024,110 @@ theorem Value.EndWriteLeaf.of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
       hleafForget hL hYH
       hUH ht,
     hleafForget⟩
+
+/-- **The leaf obligations of a mutable borrow replaced by a dead mutable borrow** retaining the
+    hidden lifetimes of its content (ReorgEnd-MutableBorrow-Kill): HasType-Exact / -Tail / -Bot
+    as in `HasTypeY.leaf_of_step_le`; HasType-MutableBorrow becomes HasType-Tail over
+    HasType-Exact of the dead borrow (which owns all its hidden lifetimes), along the leaf step
+    followed by the chain of the borrow's typing (`HasTypeY.toChain_avoid`, funded by the
+    content's binding budget); a dead borrow of lifetime `∅` is forgettable. -/
+theorem Value.EndWriteLeaf.mutBorrow_deadMutBorrow {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value} {ηs : List Lifetime}
+    (hwf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WeakWellFormed D Δ)
+    (hle : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenOf ≤
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs).hiddenOf)
+    (hoH : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenOf.toFinset ⊆ Γ.hidden)
+    (hnewOrigin : BCOriginStep D Δ.toBC Γ ∅
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs).toBC
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC)
+    (hnewBC : ∀ x ∈ (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs).toBC.lifetimes,
+      x ∈ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.lifetimes ∨ x ∉ Γ.hidden) :
+    Value.EndWriteLeaf D Δ Γ (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs) := by
+  set old : Value := .mutBorrow ℓ α₀ α τ_p_0 τ_p v with hold
+  set new : Value := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs with hnew
+  have hS : new.hiddenOf = old.hiddenOf + (new.hiddenOf - old.hiddenOf) :=
+    (add_tsub_cancel_of_le hle).symm
+  have hown0 : new.hiddenOf - (new.own : Multiset Lifetime) = 0 := by
+    simp only [hnew, Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own,
+      Finset.empty_val, zero_add]
+    ext x
+    simp only [Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
+  have hown : new.hiddenOf - (new.own : Multiset Lifetime) ≤
+      old.hiddenOf - (old.own : Multiset Lifetime) + (new.hiddenOf - old.hiddenOf) := by
+    rw [hown0]
+    exact Multiset.zero_le _
+  have hleafStep : ∀ {Γ' : BC.ExtLftCtx} {Α : BC.LftSet}, LeafCtx Γ.toLftCtx Γ.hidden Γ' →
+      Γ'.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ' Α .regular new.toBC old.toBC ∧ Γ'.NoForbidden new.toBC :=
+    fun hL hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC hL hnf
+  have hF : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ.toLftCtx Γ.hidden Γ' →
+      ForgettableU D Δ Γ' μ Α Y U inside old →
+      ForgettableU D Δ Γ' μ Α (Y + (new.hiddenOf - old.hiddenOf)) U inside new :=
+    fun _ _ => .deadMutBorrow rfl (fun _ h => nomatch h)
+  refine ⟨fun {Γ'} {Α} {Y} {U} {τ} hL hYH hUH h => ?_, hF⟩
+  generalize hv : old = w at h
+  induction h with
+  | exact htgt hY hnf =>
+    subst hv htgt
+    exact HasTypeY.leaf_exact_le hown hleafStep hL hY hnf
+  | tail _ hch hY hU hU₁ hcons hnf ih =>
+    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ hv) hch hY hU hU₁ hcons hnf
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+    subst hv htgt
+    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hc hch hxf
+      hcompat hf hct hnf
+  | @mutBorrow Γ'' Α'' Y'' U'' Y_c U_c _ _ _ _ _ β _ _ τ'_p τ'_c _ hsrc htgt hge hnf hp hnfp
+      hnfp' hYc hUc hUcY hdisj hc =>
+    subst hv htgt
+    have hmb : HasTypeY D Δ Γ'' Α'' Y_c U_c old (.mutBorrow β τ'_p τ'_c) :=
+      .mutBorrow hsrc rfl hge hnf hp hnfp hnfp' le_rfl le_rfl hUcY hdisj hc
+    obtain ⟨hch, hnfo, hnft⟩ := hmb.toChain_avoid hL.1
+    obtain ⟨hst, hnfn⟩ := hleafStep (Α := Α'') hL hnfo
+    have hfl : U_c.filter (fun γ => γ ∉ Γ''.consumed) ≤ U_c := Multiset.filter_le _ _
+    refine .tail (Y₁ := 0) (U₁ := 0) (.exact rfl (by rw [hown0]) hnfn) (Chain.cons hst hch)
+      ?_ ?_ le_rfl ?_ hnft
+    · rw [zero_add]
+      exact hfl.trans (hUcY.trans (hYc.trans (Multiset.le_add_right _ _)))
+    · rw [zero_add]
+      exact hfl.trans hUc
+    · refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
+      obtain ⟨h₁, h₂⟩ := Finset.mem_inter.mp hγ
+      exact (Multiset.mem_filter.mp (Multiset.mem_toFinset.mp h₁)).2 h₂
+  | tuple hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | cons hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | resLoan hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | shrLoanHidden hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | ghost hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | box hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | ifThenElseTrue hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | ifThenElseFalse hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
 
 /-- A shift under growing hidden lifetimes covers the source budget plus the growth. -/
 theorem LftMultiset.ShiftLe.add_sub {Y Y' s t : Multiset Lifetime}
