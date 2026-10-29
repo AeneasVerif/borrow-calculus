@@ -132,18 +132,6 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
   | cons =>
       simp only [reduceCtorEq] at *
 
-/-- A pinned shared-core view extended by a plain subtyping step of its target. -/
-private theorem pinned_trans_plain {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx}
-    {X : Finset Lifetime} {a b c : BC.Value}
-    (h : BC.ExtSubtype D Δ ⟨Γ₀, X, ∅⟩ ∅ .sharedStrict a b)
-    (h' : BC.Subtype D Δ Γ₀ ∅ b c) :
-    BC.ExtSubtype D Δ ⟨Γ₀, X, ∅⟩ ∅ .sharedStrict a c := by
-  -- TODO(exadt-w3): right composition of an extended shared view in the binding context
-  -- `⟨Γ₀, X, ∅⟩` with a plain subtyping step `b ≤ c` (no lifetime bound): ExtSubtype-Trans
-  -- seals both premises, so the binding of `X` in the first one must be kept by an
-  -- induction on `h` (the plain step only compares the components already pinned).
-  sorry
-
 /-! ### Local inversion of `Forgettable` at the loan shapes -/
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
