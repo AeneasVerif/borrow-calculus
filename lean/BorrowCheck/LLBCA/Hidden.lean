@@ -174,38 +174,38 @@ inductive ReadTy : BC.Value → PathElems → BC.Value → Prop where
       projs = .deref :: Pi →
       ReadTy τ Pi τ' →
       ReadTy v projs τ'
-  | derefMutBorrow : ∀ {v τ' : BC.Value} {α : Option BC.LftVar}
+  | derefMutBorrow : ∀ {v τ' : BC.Value} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {projs Pi : PathElems},
       v = .mutBorrow α τ_p τ_c →
       projs = .deref :: Pi →
       ReadTy τ_c Pi τ' →
       ReadTy v projs τ'
   /-- `cycle` enters the current type of a mutable borrow type. -/
-  | cycleMutBorrow : ∀ {v τ' : BC.Value} {α : Option BC.LftVar}
+  | cycleMutBorrow : ∀ {v τ' : BC.Value} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {projs Pi : PathElems},
       v = .mutBorrow α τ_p τ_c →
       projs = .cycle :: Pi →
       ReadTy τ_c Pi τ' →
       ReadTy v projs τ'
-  | mutLoan : ∀ {v τ' τ : BC.Value} {α : Option BC.LftVar}
+  | mutLoan : ∀ {v τ' τ : BC.Value} {α : Option Lifetime}
       {projs Pi : PathElems},
       v = .mutLoan α τ →
       projs = .loan :: Pi →
       ReadTy τ Pi τ' →
       ReadTy v projs τ'
-  | derefShrBorrow : ∀ {v τ' τ : BC.Value} {α : Option BC.LftVar}
+  | derefShrBorrow : ∀ {v τ' τ : BC.Value} {α : Option Lifetime}
       {projs Pi : PathElems},
       v = .shrBorrow α τ →
       projs = .deref :: Pi →
       ReadTy τ Pi τ' →
       ReadTy v projs τ'
-  | shrLoan : ∀ {v τ' τ : BC.Value} {α : Option BC.LftVar}
+  | shrLoan : ∀ {v τ' τ : BC.Value} {α : Option Lifetime}
       {projs Pi : PathElems},
       v = .shrLoan α τ →
       projs = .loan :: Pi →
       ReadTy τ Pi τ' →
       ReadTy v projs τ'
-  | resLoan : ∀ {v τ' τ_p τ_c τ_f : BC.Value} {α β : Option BC.LftVar}
+  | resLoan : ∀ {v τ' τ_p τ_c τ_f : BC.Value} {α β : Option Lifetime}
       {projs Pi : PathElems},
       v = .resLoan α τ_p τ_c β τ_f →
       projs = .loan :: Pi →
