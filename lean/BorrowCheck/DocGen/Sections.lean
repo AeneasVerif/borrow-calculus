@@ -46,7 +46,8 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,
         ``BC.Value.WellFormed,
-        ``BC.WfVariance, ``BC.Value.InFnVars, ``BC.Value.InFnLfts ])
+        ``BC.WfVariance, ``BC.Value.InFnVars, ``BC.Value.InFnLfts,
+        ``BC.SharedVariance ])
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
         ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,

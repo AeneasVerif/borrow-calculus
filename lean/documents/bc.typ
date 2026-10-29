@@ -1013,7 +1013,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ExtSubtype-Shared-Adt-Struct-View],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #pnotforbidden($Gamma$, $#ov($alpha^?$)_(i)$) quad forall j < #kw("len")\(tau s\), #pnoforbidden($Gamma$, $tau s_(j)$) quad #pnotforbidden($Gamma$, $rho^?$)$, $#dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$, $#dexistsargs($T_(d)$, $0$, $rho^?$)$) = tau f$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #pexsharedcov($D$, $T_(d)$, $0$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\) quad forall i < #kw("len")\(#ov($alpha^?$)\), #pnotforbidden($Gamma$, $#ov($alpha^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #pnoforbidden($Gamma$, $tau s_(j)$) quad #pnotforbidden($Gamma$, $rho^?$) quad #dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$, $#dexistsargs($T_(d)$, $0$, $rho^?$)$) = tau f$),
       $#jxsubtype($D$, $Delta$, $Gamma$, $Α$, $#msharedexists($rho^?$)$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s$, $tau f$)$)$,
     ) $)
   #v(1.4em)
@@ -1764,7 +1764,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Match-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $π$) quad #dlookupeq($D$, $T$, $T_(d)$) quad forall k in "branches", k < #kw("len")\(T_(d)."constructors"\)$, $forall n < #kw("len")\(T_(d)."constructors"\), n in "branches"$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jinstexists($Gamma$, $Omega$, $π$, $#kw("len")\(#dconsexists($T_(d)$, $k$)\)$, $gamma s? \(k\)$, $Gamma s \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jenvwrite($Omega$, $π$, $#tcons($T$, $k$, $tau s$, $(#dfieldtypes($T_(d)$, $k$, $#ov($alpha^?$)$, $tau s$, $gamma s? \(k\)$))$)$, $Omega s \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jevalblock($D$, $Delta$, $Gamma s \(k\)$, $Omega s \(k\)$, $b$, $"outs" \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double "outs" \(k\) subset.eq "Out"$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $π$) quad #dlookupeq($D$, $T$, $T_(d)$) quad forall k in "branches", k < #kw("len")\(T_(d)."constructors"\)$, $forall n < #kw("len")\(T_(d)."constructors"\), n in "branches"$, $forall k, forall b, "branches"_(k) = b arrow.r.double forall m, #jpathmode($Gamma$, $Omega$, $π$, $m$) arrow.r.double #pisshared($m$) arrow.r.double #pexsharedcov($D$, $T_(d)$, $k$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jinstexists($Gamma$, $Omega$, $π$, $#kw("len")\(#dconsexists($T_(d)$, $k$)\)$, $gamma s? \(k\)$, $Gamma s \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jenvwrite($Omega$, $π$, $#tcons($T$, $k$, $tau s$, $(#dfieldtypes($T_(d)$, $k$, $#ov($alpha^?$)$, $tau s$, $gamma s? \(k\)$))$)$, $Omega s \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jevalblock($D$, $Delta$, $Gamma s \(k\)$, $Omega s \(k\)$, $b$, $"outs" \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double "outs" \(k\) subset.eq "Out"$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ematch($p$, $"branches"$)$, $"Out"$)$,
     ) $)
   #v(1.4em)
@@ -3199,6 +3199,83 @@
   )
 ],
   caption: [Lifetimes used in function pointers],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [SharedVariance-Free],
+      $X inter #plfts($tau$) = emptyset$,
+      $#psv($D$, $X$, $ς$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-Tuple],
+      $forall i < #kw("len")\(tau s\), #psv($D$, $X$, $ς$, $tau s_(i)$)$,
+      $#psv($D$, $X$, $ς$, $#ttuple($tau s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-Box],
+      $#psv($D$, $X$, $ς$, $tau_(0)$)$,
+      $#psv($D$, $X$, $ς$, $#tbox($tau_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-IfThenElse],
+      $#psv($D$, $X$, $ς$, $tau_(0)$) quad #psv($D$, $X$, $ς$, $tau_(1)$)$,
+      $#psv($D$, $X$, $ς$, $#tite($s$, $tau_(0)$, $tau_(1)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-Cons],
+      $forall k < #kw("len")\(upsilon s\), #psv($D$, $X$, $ς$, $upsilon s_(k)$)$,
+      $#psv($D$, $X$, $ς$, $#tcons($U$, $n$, $tau s$, $upsilon s$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedVariance-SharedBorrow],
+      $#psv($D$, $X$, $#kw("if") thin #plftoptin($alpha^?$, $X$) thin #kw("then") thin #svexle thin #kw("else") thin #svex$, $tau_(0)$)$,
+      $#psv($D$, $X$, $ς$, $#tshrb($alpha^?$, $tau_(0)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedVariance-MutBorrow-Exists],
+      $ς in #fsetinsert($#svexle$, $#fsetsingleton($#svex$)$) quad #psv($D$, $X$, $#kw("if") thin ς = #svexle and #plftoptin($alpha^?$, $X$) thin #kw("then") thin #svexle thin #kw("else") thin #svstrict$, $tau_(c)$)$,
+      $#psv($D$, $X$, $ς$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [SharedVariance-MutBorrow-Strict],
+      $X inter #plfts($tau_(p)$) = emptyset quad #psv($D$, $X$, $#svstrict$, $tau_(c)$)$,
+      $#psv($D$, $X$, $#svstrict$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-MutLoan],
+      $ς = #svexle or #plftoptnotin($alpha^?$, $X$) quad #psv($D$, $X$, $#svstrict$, $tau_(0)$)$,
+      $#psv($D$, $X$, $ς$, $#tmutl($alpha^?$, $tau_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedVariance-SharedLoan],
+      $#psv($D$, $X$, $ς$, $tau_(0)$)$,
+      $#psv($D$, $X$, $ς$, $#tshrl($alpha^?$, $tau_(0)$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedVariance-Adt],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $U$, $U_(d)$) quad #kw("len")\(U_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(U_(d)."typeVars"\) = #kw("len")\(tau s\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #plftoptnotin($#ov($alpha^?$)_(i)$, $X$)$, $forall j < #kw("len")\(tau s\), #dtyvariance($U_(d)$, $j$) = #vcovar and U_(d)."callable"_(j) != #lltrue arrow.r.double #psv($D$, $X$, $#svstrict$, $tau s_(j)$)$, $forall j < #kw("len")\(tau s\), not (#dtyvariance($U_(d)$, $j$) = #vcovar and U_(d)."callable"_(j) != #lltrue) arrow.r.double X inter #plfts($tau s_(j)$) = emptyset$),
+      $#psv($D$, $X$, $ς$, $#tadt($U$, $#ov($alpha^?$)$, $tau s$)$)$,
+    ) $)
+],
+  caption: [Shared variance rules],
 )
 
 #pagebreak()

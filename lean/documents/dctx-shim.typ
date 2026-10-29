@@ -144,3 +144,8 @@
 #let lxwithconsumed(g, v) = helpers.lxwith(g, "consumed", v)
 // `chain_forget(𝒟, Δ, Γ, μ^?, Α, Y, inside, τ)`: the reference writes it with a local macro `cf`.
 #let pchainforget(dctx, delta, g, al, a, y, i, t) = $#box[#raw("chain_forget")$(#dctx, #delta, #g, #al, #a, #y, #i, #t)$]$
+
+// `α^? ∈ X` / `α^? ∉ X` for an optional lifetime and a set of lifetimes (`BC.LftOptIn`,
+// `BC.LftOptNotIn`), written inline in the reference (shared variance rules).
+#let plftoptin(a, x) = $#a in #x$
+#let plftoptnotin(a, x) = $#a in.not #x$
