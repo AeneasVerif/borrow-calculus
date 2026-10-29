@@ -231,7 +231,15 @@ theorem ExtSubtype.loanLower_both {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
       (fun _ _ _ _ _ _ => True)
       (fun Γ μ Α inside τ _ => ExtForgettable D Δ Γ μ Α inside τ → ∀ τ', Value.LoanLower τ' τ →
         ExtForgettable D Δ Γ μ Α inside τ')
-      ?refl ?literalValue ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate ?mutBorrowExists ?sharedMutLoanExists ?sharedResLoanExists ?sharedResBorrowExists ?sharedAdtStructView ?sharedConsAdtView ?covariant ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fConsExists ?fStruct ?fSymbolic ?fIfThenElse,
+      ?refl ?literalValue ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?mutBorrowExists ?sharedMutLoanExists ?sharedResLoanExists ?sharedResBorrowExists
+      ?sharedAdtStructView ?sharedConsAdtView ?covariant ?contravariant ?invariant ?fVar ?fBox
+      ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan ?fShrLoan ?fMutBorrow ?fResBorrow
+      ?fResLoan ?fAdt ?fCons ?fConsExists ?fStruct ?fSymbolic ?fIfThenElse,
       @ExtForgettable.recAll D Δ
       (fun Γ Α m τ τ₁ _ => ExtSubtype D Δ Γ Α m τ τ₁ → ∀ τ₀', Value.LoanLower τ₀' τ →
       τ.WellFormedL D Δ → τ.Closed → ∃ τ₁', Value.LoanLower τ₁' τ₁ ∧
@@ -239,7 +247,15 @@ theorem ExtSubtype.loanLower_both {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
       (fun _ _ _ _ _ _ => True)
       (fun Γ μ Α inside τ _ => ExtForgettable D Δ Γ μ Α inside τ → ∀ τ', Value.LoanLower τ' τ →
         ExtForgettable D Δ Γ μ Α inside τ')
-      ?refl ?literalValue ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate ?mutBorrowExists ?sharedMutLoanExists ?sharedResLoanExists ?sharedResBorrowExists ?sharedAdtStructView ?sharedConsAdtView ?covariant ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fConsExists ?fStruct ?fSymbolic ?fIfThenElse⟩
+      ?refl ?literalValue ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?mutBorrowExists ?sharedMutLoanExists ?sharedResLoanExists ?sharedResBorrowExists
+      ?sharedAdtStructView ?sharedConsAdtView ?covariant ?contravariant ?invariant ?fVar ?fBox
+      ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan ?fShrLoan ?fMutBorrow ?fResBorrow
+      ?fResLoan ?fAdt ?fCons ?fConsExists ?fStruct ?fSymbolic ?fIfThenElse⟩
     case refl =>
       intros
       rename_i he₀ he₁ hnf hder τ₀' hlow _ _
