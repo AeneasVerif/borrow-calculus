@@ -934,11 +934,19 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
           | base hvi => exact hb hmv hshc hv hvi
           | lower hm hle hU hi hvi =>
               exact .lower hm hle hU (hb (Or.inr ⟨_, rfl⟩) (hshc.lower hm hU) hi hvi)
+        /- The mixed case `hmix` (a root SharedSubtype-Lower node from `shared-exists(ρ)` and a
+           BC step in `shared-exists(ρ')`) receives the base handler: when the class of the inner
+           view pushes to `shared-exists(ρ')` (children lowered), the base handler applies to
+           the lowered view. -/
         have viaBase : ∀ {Γ : LftCtx} {mx mv : BC.ExtSubtypeMode} {τ τ' : BC.Value},
             ModeOk mx mv → ShcOkB Γ U mv v → SharedSubtypeVTB U D Δ Γ mv v τ →
             (∀ {ρ ρ' : Option Lifetime}, mv = .sharedExists ρ' → mx = mv → LftLe Γ ρ' ρ →
               (∀ u ∈ U, LftLe Γ ρ u) → SharedSubtypeVTB U D Δ Γ (.sharedExists ρ) v τ →
-              VTIB0 D Δ Γ U (.sharedExists ρ) v τ → SharedSubtypeVTB U D Δ Γ mv v τ') →
+              VTIB0 D Δ Γ U (.sharedExists ρ) v τ →
+              (∀ {mv : BC.ExtSubtypeMode}, ModeOk mx mv → ShcOkB Γ U mv v →
+                SharedSubtypeVTB U D Δ Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
+                SharedSubtypeVTB U D Δ Γ mv v τ') →
+              SharedSubtypeVTB U D Δ Γ mv v τ') →
             (∀ {mv : BC.ExtSubtypeMode}, ModeOk mx mv → ShcOkB Γ U mv v →
               SharedSubtypeVTB U D Δ Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
               SharedSubtypeVTB U D Δ Γ mv v τ') →
@@ -948,7 +956,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
           | base hvi => exact hb hok hshc hv hvi
           | lower hm hle hU hi hvi =>
               rcases hok.2 with heq | hstr
-              · exact hmix hm heq hle hU hi hvi
+              · exact hmix hm heq hle hU hi hvi hb
               · -- The BC step is in `shared-strict`: it lifts to `shared-exists(ρ)`.
                 exact .lower hm hle hU
                   (hb ⟨Or.inr ⟨_, rfl⟩, Or.inr hstr⟩ (hshc.lower hm hU) hi hvi)
@@ -1062,7 +1070,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1093,7 +1101,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1126,7 +1134,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1158,7 +1166,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1192,7 +1200,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1236,7 +1244,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1273,7 +1281,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1297,7 +1305,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1317,7 +1325,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1338,7 +1346,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1381,7 +1389,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1439,7 +1447,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1460,7 +1468,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1521,7 +1529,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1550,7 +1558,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1593,7 +1601,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1662,7 +1670,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1679,7 +1687,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1694,7 +1702,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1711,7 +1719,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1734,7 +1742,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1758,7 +1766,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1799,7 +1807,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1821,7 +1829,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1901,7 +1909,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -1961,7 +1969,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
@@ -2023,7 +2031,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
             refine viaBase hok hshc hv
-              (fun _ _ _ _ _ _ => by
+              (fun _ _ _ _ _ _ _ => by
                 -- TODO(exadt-w1): mixed-mode trans: view in shared-exists(ρ) below SharedSubtype-Lower, BC step in shared-exists(ρ')
                 sorry)
               (fun {mv} hok hshc hv hvi => ?_)
