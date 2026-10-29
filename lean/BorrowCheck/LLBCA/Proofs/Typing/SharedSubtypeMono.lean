@@ -553,9 +553,11 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hf.mono_ext hD hΓΓ' hw.2.1)
         (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw.2.2.1))
   | cyclicResBorrowExists hv ht hm hb hmem hf hc =>
-      rw [ht] at hw
-      exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf
-        (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw))
+      -- TODO(exadt-w1): SharedSubtype-CyclicReservedBorrow-Exists now has a pinned premise in
+      -- `m = shared-exists(ρ)`; as for SharedSubtype-CyclicMutableBorrow-Exists, carrying a
+      -- step binding `X` to `⟨Γ', X, ∅⟩` by `BC.ExtSubtype.mono_gen` needs `ρ ∉ X`, which pins
+      -- do not record. Missing: `pin(ext(Γ'), ∅, m, &β₀ mut (τ_f,0 | τ_view), τ)`.
+      exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf sorry
   | activatedResBorrow hv ht hi ih =>
       rw [ht, BC.Value.WellFormed.resBorrow_iff] at hw
       exact .activatedResBorrow hv ht (ih hsh hΓΓ' hnew (BC.Value.WellFormed.mutBorrow_iff.mpr
@@ -573,28 +575,17 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
         (ih hsh.strict_isShared hΓΓ' hnew hrl.2.2.2.1 Value.SatBelowMode.modeStrict) hmem
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
-  | @resLoanExists _ _ _ v_c ρ _ _ _ τ'_c _ _ _ _ _ _ α₀ _ _ α' _ _ hv hm ha hb hp hcontent hmem
-      hs ih =>
-      subst hm hv
+  | resLoanExists hv hm hμ ha hb hp hcontent hmem hs ih =>
+      subst hm
       have hwsrc := hs.wf_bwd hD hw
-      have hwc := (BC.Value.WellFormed.resLoan_iff.mp hwsrc).2.2.2.1
-      have ha' := hΓΓ'.lftLe ha
-      refine .resLoanExists rfl rfl ha' (hΓΓ'.lftLe hb) hp ?_ hmem (hs.mono_ext hD hΓΓ' hwsrc)
-      rcases cross_newHidden hΓΓ' hnew ρ α' with heq | ⟨hstrict, ρ₀, «λ», rfl, hcross, hlam, hlamρ, hlamγ⟩
-      case inl =>
-        rw [heq]
-        refine ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓΓ' hnew hwc ?_
-        rw [← heq]
-        exact hsat.cross ha' (fun «λ» hlam => shc_resLoan_eq «λ» hlam)
-      case inr =>
-        rw [hcross]
-        have hstrictView : SharedSubtypeVT D Δ Γ' .sharedStrict v_c τ'_c := by
-          rw [hstrict] at hcontent
-          exact hcontent.mono_strict hD hΓΓ' hwc
-        have hα : BC.LftLe Γ' (some «λ») (some α₀) := hlamγ.trans ha'
-        refine hstrictView.liftStrict Γ' (BC.ExtSubtypeMode.isShared_sharedExists _) ?_
-        rw [← shc_resLoan_eq «λ» hα]
-        exact hsat ρ₀ rfl «λ» hlam hlamρ
+      refine .resLoanExists hv rfl (hΓΓ'.lftLe hμ) (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp ?_ hmem
+        (hs.mono_ext hD hΓΓ' hwsrc)
+      -- TODO(exadt-w1): SharedSubtype-ReservedLoan-Exists checks the content at
+      -- `cross(Γ, shared-exists(μ), α')` with `ρ ≤ μ`: the IH needs the hidden constraints of
+      -- the content below `cross(μ, α')` (`SatBelowMode Γ' Γ.hidden (cross(μ, α')) v_c`), while
+      -- `hsat` only provides them below `ρ` (as for the SharedSubtype-Lower case). The bounded
+      -- judgement `SharedSubtypeVTB` with `SatBelowModes` at the bound covers it.
+      sorry
   | cyclicResLoan hv hb hmem hs =>
       exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | cyclicResLoanExists hv hm hb hmem hs =>

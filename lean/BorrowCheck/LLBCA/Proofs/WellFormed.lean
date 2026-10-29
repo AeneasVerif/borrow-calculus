@@ -3934,14 +3934,16 @@ theorem Pin.mono_sharedStrict {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.L
     Pin D Δ (.ext Γ') Α .sharedStrict a b := by
   have H := Pin.induction_back_ext
     (P := fun c => BC.Value.WellFormed D Δ.toBC c ∧ Pin D Δ (.ext Γ') Α .sharedStrict c b) h
-    ⟨hw, Relation.ReflTransGen.refl⟩ (fun X a' b' hab hP => by
+    ⟨hw, Relation.ReflTransGen.refl⟩ (fun X m' a' b' hm hab hP => by
+      obtain rfl := hm.eq_sharedStrict
       have hwa := hab.wf_bwd hD hP.1
       have hstep := BC.ExtSubtype.mono_gen.1 hab hD hwa hP.1
         ⟨Γ', X, ∅⟩ Α .sharedStrict
         ⟨hle, subset_rfl, subset_rfl, subset_rfl, fun _ _ h => absurd h (Finset.notMem_empty _)⟩
         (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
         (fun _ hm => by cases hm)
-      exact ⟨hwa, Relation.ReflTransGen.head ⟨X, by rw [Chain.ext_ctx]; exact hstep⟩ hP.2⟩)
+      exact ⟨hwa, Relation.ReflTransGen.head
+        ⟨X, .sharedStrict, Or.inl rfl, by rw [Chain.ext_ctx]; exact hstep⟩ hP.2⟩)
   exact H.2
 
 /-- **LLBC^α shared subtyping in `shared-strict` is preserved by a one-way context
@@ -4250,15 +4252,15 @@ theorem SharedSubtypeVT.equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubty
         (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hc)
   | cyclicResBorrowExists hv ht hm hb hmem hf hc =>
       exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf
-        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hc)
+        (hc.ext_equiv hΓΓ' hΓ'Γ)
   | activatedResBorrow hv ht hi ih => exact .activatedResBorrow hv ht (ih hΓΓ' hΓ'Γ)
   | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hΓΓ' hΓ'Γ)
   | resBorrowRight hτ hinner ih => exact .resBorrowRight hτ (ih hΓΓ' hΓ'Γ)
   | resLoan hv ha hb hp hi hmem hs ih =>
       exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp (ih hΓΓ' hΓ'Γ) hmem
         (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
-  | resLoanExists hv hm ha hb hp hi hmem hs ih =>
-      exact .resLoanExists hv hm (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
+  | resLoanExists hv hm hμ ha hb hp hi hmem hs ih =>
+      exact .resLoanExists hv hm (hΓΓ'.lftLe hμ) (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
         (cross_eq_of_equiv hΓΓ' hΓ'Γ _ _ ▸ ih hΓΓ' hΓ'Γ) hmem
         (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | cyclicResLoan hv hb hmem hs =>

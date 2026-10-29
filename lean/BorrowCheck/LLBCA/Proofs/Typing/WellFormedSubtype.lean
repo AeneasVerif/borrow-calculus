@@ -144,7 +144,7 @@ theorem BC.LftSet.filterLe_ctxLe_kept_to {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le �
 private theorem Pin.tail_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b c : BC.Value} (h : Pin D Δ (.ext Γ₀) Α m a b)
     (hs : BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α m b c) : Pin D Δ (.ext Γ₀) Α m a c :=
-  Relation.ReflTransGen.tail h ⟨∅, by rw [Chain.empty_ctx]; exact hs⟩
+  Relation.ReflTransGen.tail h ⟨∅, m, Or.inl rfl, by rw [Chain.empty_ctx]; exact hs⟩
 
 /-- **A regular chain in `ext(Γ)` is a pinned relation in `shared-strict` in a one-way
     weakening `Γ'`**: each step binding `X` is a `shared-strict` step
@@ -164,7 +164,8 @@ theorem Chain.toPin_mono {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx
         ⟨hle, subset_rfl, subset_rfl, subset_rfl, fun _ _ h => absurd h (Finset.notMem_empty _)⟩
         (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
         (fun _ hm => by cases hm)
-      exact ⟨hwb, Relation.ReflTransGen.tail hP.2 ⟨X, by rw [Chain.ext_ctx]; exact hstep⟩⟩)
+      exact ⟨hwb, Relation.ReflTransGen.tail hP.2
+        ⟨X, .sharedStrict, Or.inl rfl, by rw [Chain.ext_ctx]; exact hstep⟩⟩)
   exact H.2
 
 /-- `Value.WellFormed.subtype_of_le` with the derivation's index `Α` decoupled
