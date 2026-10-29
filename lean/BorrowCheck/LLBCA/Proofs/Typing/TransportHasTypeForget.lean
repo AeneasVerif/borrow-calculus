@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportChainForgetA
-public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableInside
 
 @[expose] public section
 
