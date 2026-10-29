@@ -30,9 +30,9 @@ theorem SharedSubtypeVTB.shrBorrow_deref {U : List (Option Lifetime)} {Δ : TyVa
     (hD : D.WellFormed) {v : Value} {α β : Option Lifetime} {τ₀ τ' : BC.Value}
     (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hαU : ∀ u ∈ U, LftLe Γ α u)
     (hsatU : Value.SatBelowModes Γ ∅ U v) (hal : Value.AllValidLifetimes Γ v)
-    (hv : SharedSubtypeVTB U D Δ Γ (.sharedExists α) v τ₀)
+    (hv : SharedSubtypeVTB D Δ U Γ (.sharedExists α) v τ₀)
     (hs : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow α τ₀) (.shrBorrow β τ')) :
-    SharedSubtypeVTB U D Δ Γ (.sharedExists β) v τ' := by
+    SharedSubtypeVTB D Δ U Γ (.sharedExists β) v τ' := by
   have hfn : m ≠ .fnptr := by
     rcases hm with rfl | ⟨ρ, rfl⟩
     case inl => intro h; cases h
@@ -41,9 +41,9 @@ theorem SharedSubtypeVTB.shrBorrow_deref {U : List (Option Lifetime)} {Δ : TyVa
   simp only [BC.Value.shrCore] at hchain
   have key : ∀ {x y : BC.Value}, BC.ShrCoreChain D Δ.toBC Γ.toLftCtx x y →
       ∀ {a : Option Lifetime} {σ : BC.Value}, x = .shrBorrow a σ → (∀ u ∈ U, LftLe Γ a u) →
-      SharedSubtypeVTB U D Δ Γ (.sharedExists a) v σ →
+      SharedSubtypeVTB D Δ U Γ (.sharedExists a) v σ →
       ∃ (b : Option Lifetime) (σ' : BC.Value), y = .shrBorrow b σ' ∧ (∀ u ∈ U, LftLe Γ b u) ∧
-        SharedSubtypeVTB U D Δ Γ (.sharedExists b) v σ' := by
+        SharedSubtypeVTB D Δ U Γ (.sharedExists b) v σ' := by
     intro x y hxy
     induction hxy with
     | refl =>
@@ -57,7 +57,7 @@ theorem SharedSubtypeVTB.shrBorrow_deref {U : List (Option Lifetime)} {Δ : TyVa
         simp only [BC.Value.shrBorrow.injEq, BC.LftVar.monadLift_inj] at hy'
         obtain ⟨rfl, rfl⟩ := hy'
         have hcU : ∀ u ∈ U, LftLe Γ c u := fun u hu => BC.LftLe.trans hge (hbU u hu)
-        have hlow : SharedSubtypeVTB U D Δ Γ (.sharedExists c) v _ :=
+        have hlow : SharedSubtypeVTB D Δ U Γ (.sharedExists c) v _ :=
           .lower rfl hge hbU hvb
         exact ⟨c, σ₃, hz, hcU, SharedSubtypeVTB.trans (BC.ExtSubtypeMode.isShared_sharedExists c)
           hD hwf (hsatU.atAny hcU) hsatU (fun _ _ => hal) hlow hstep⟩

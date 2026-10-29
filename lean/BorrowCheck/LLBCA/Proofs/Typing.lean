@@ -13,10 +13,12 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransB
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMonoB
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeUpToSatB
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeDerefB
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransportB
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservationB
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
 public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBox

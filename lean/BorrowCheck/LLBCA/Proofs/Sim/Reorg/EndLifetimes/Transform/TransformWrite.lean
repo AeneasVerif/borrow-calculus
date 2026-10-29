@@ -40,12 +40,12 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (Value.box source) →
-      SharedSubtypeVT D Δ Γ' m (Value.box source) τ →
-      SharedSubtypeVT D Δ Γ' m (Value.box target) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+      Value.SatBelowModeB Γ' U m (Value.box source) →
+      SharedSubtypeVTB D Δ U Γ' m (Value.box source) τ →
+      SharedSubtypeVTB D Δ U Γ' m (Value.box target) τ := by
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.box source) σ →
       CompatType D (Value.box target) σ := by
@@ -74,16 +74,16 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | box he hτ hi ih =>
       subst he
       cases hsrc
@@ -322,12 +322,12 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (α : Option Lifetime) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (Value.fakeMutLoan α source) →
-      SharedSubtypeVT D Δ Γ' m (Value.fakeMutLoan α source) τ →
-      SharedSubtypeVT D Δ Γ' m (Value.fakeMutLoan α target) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+      Value.SatBelowModeB Γ' U m (Value.fakeMutLoan α source) →
+      SharedSubtypeVTB D Δ U Γ' m (Value.fakeMutLoan α source) τ →
+      SharedSubtypeVTB D Δ U Γ' m (Value.fakeMutLoan α target) τ := by
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.fakeMutLoan α source) σ →
       CompatType D (Value.fakeMutLoan α target) σ := by
@@ -357,27 +357,27 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | fakeMutLoan he hτ hle hi ih =>
       subst he
       cases hsrc
       exact .fakeMutLoan rfl hτ hle (h.sharedView hm.strict_isShared hΓΓ'
-        Value.SatBelowMode.modeStrict hi)
+        Value.SatBelowModeB.modeStrict hi)
   | fakeMutLoanExists he hτ hmρ hle hi ih =>
       subst he
       cases hsrc
       exact .fakeMutLoanExists rfl hτ hmρ hle
         (h.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hΓΓ'
-        Value.SatBelowMode.sharedStrict hi)
+        Value.SatBelowModeB.sharedStrict hi)
   | fakeMutLoanSkip he hi ih =>
       subst he
       cases hsrc
@@ -619,11 +619,11 @@ private theorem Value.EndTransform.ghost_sharedView {Δ : TyVarCtx}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (ηs : List Lifetime) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (Value.ghost source ηs) →
-      SharedSubtypeVT D Δ Γ' m (Value.ghost source ηs) τ →
-      SharedSubtypeVT D Δ Γ' m (Value.ghost target ηs) τ :=
+      Value.SatBelowModeB Γ' U m (Value.ghost source ηs) →
+      SharedSubtypeVTB D Δ U Γ' m (Value.ghost source ηs) τ →
+      SharedSubtypeVTB D Δ U Γ' m (Value.ghost target ηs) τ :=
   fun hm hΓΓ' hsat hview => .ghost rfl (h.sharedView hm hΓΓ'
     (hsat.child (fun _ => by simp [Value.sharedHiddenConstraints])) (hview.ghost_inv rfl))
 
@@ -847,15 +847,15 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m
+      Value.SatBelowModeB Γ' U m
         (.virtualMutLoan α₀ α source τ_f τs) →
-      SharedSubtypeVT D Δ Γ' m
+      SharedSubtypeVTB D Δ U Γ' m
         (.virtualMutLoan α₀ α source τ_f τs) τ →
-      SharedSubtypeVT D Δ Γ' m
+      SharedSubtypeVTB D Δ U Γ' m
         (.virtualMutLoan α₀ α target τ_f τs) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
         (Value.virtualMutLoan α₀ α source τ_f τs) σ →
@@ -877,16 +877,16 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | virtualMutLoan he hle hmem hs =>
       subst he
       cases hsrc
@@ -1133,12 +1133,12 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target) (τ_b : BC.Value) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (Value.bot (some source) τ_b) →
-      SharedSubtypeVT D Δ Γ' m (Value.bot (some source) τ_b) τ →
-      SharedSubtypeVT D Δ Γ' m (Value.bot (some target) τ_b) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+      Value.SatBelowModeB Γ' U m (Value.bot (some source) τ_b) →
+      SharedSubtypeVTB D Δ U Γ' m (Value.bot (some source) τ_b) τ →
+      SharedSubtypeVTB D Δ U Γ' m (Value.bot (some target) τ_b) τ := by
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.bot (some source) τ_b) σ →
       CompatType D (Value.bot (some target) τ_b) σ := by
@@ -1158,16 +1158,16 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | botBot he hτ hc =>
       subst he
       cases hsrc
@@ -1402,7 +1402,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ
-      (Value.SatBelowMode.of_empty (fun _ => Value.sharedHiddenConstraints_var _)) hview
+      (Value.SatBelowModeB.of_empty (fun _ => Value.sharedHiddenConstraints_var _)) hview
     shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_var _)
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1449,7 +1449,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
         exact ⟨.var name target, π, .base hP rfl,
           fun _ => ⟨⟨Α, htargetWf⟩,
             fun hm _ hview => hshared.sharedView hm (BC.Ctx.Le.refl Γ)
-              (Value.SatBelowMode.of_empty (fun _ => Value.sharedHiddenConstraints_var _))
+              (Value.SatBelowModeB.of_empty (fun _ => Value.sharedHiddenConstraints_var _))
               hview⟩⟩
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
@@ -1586,12 +1586,12 @@ private theorem Read.cyclicMutBorrow_root_or_inner
 private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     {source target : Value}
     (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-      SharedSubtypeVT D Δ Γ' m
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+      SharedSubtypeVTB D Δ U Γ' m
         (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source) τ →
-      SharedSubtypeVT D Δ Γ' m
+      SharedSubtypeVTB D Δ U Γ' m
         (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) τ := by
-  intro Γ' m τ hm hview
+  intro U Γ' m τ hm hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
         (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source) σ →
@@ -1618,8 +1618,8 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hsrc)
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hsrc)
   | cyclicMutBorrow he hτ hle hp hc =>
       subst he
       cases hsrc

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeDerefB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BoundAtTransport
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransportB
 
 @[expose] public section
 
@@ -18,11 +19,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLe)
 
-/-- Lean-only: no hidden lifetime is below every bound of `U` (e.g. `U` holds `∅` or a lifetime
-    which is not hidden: hidden lifetimes are closed upwards). Proof-only. -/
-def Value.BoundsVisible (Γ : LftCtx) (U : List (Option Lifetime)) : Prop :=
-  ∀ r : Lifetime, (∀ u ∈ U, LftLe Γ (some r) u) → r ∉ Γ.hidden
-
 /-- Lean-only: `v` is saturated below every lifetime which is not hidden and is below every bound
     of `U` (`Value.ShcProv` for the bounds). Proof-only. -/
 def Value.ShcProvU (Γ : LftCtx) (Ω : Env) (U : List (Option Lifetime)) (v : Value) : Prop :=
@@ -32,7 +28,7 @@ def Value.ShcProvU (Γ : LftCtx) (Ω : Env) (U : List (Option Lifetime)) (v : Va
 def SharedSubtypeVTSatB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (v : Value)
     (τ : BC.Value) : Prop :=
   ∃ (m : BC.ExtSubtypeMode) (U : List (Option Lifetime)), ExtModeLive Γ m ∧
-    SharedSubtypeVTB U D Δ Γ m v τ ∧ Value.ShcProv Γ Ω m v ∧ Value.BoundsVisible Γ U ∧
+    SharedSubtypeVTB D Δ U Γ m v τ ∧ Value.ShcProv Γ Ω m v ∧ Value.BoundsVisible Γ U ∧
     Value.ShcProvU Γ Ω U v
 
 /-- Lean-only: the conjunct `Env.WellFormedAndLive.sbToSl` stated on its own (the view of the
@@ -51,30 +47,6 @@ def Env.SbToSlB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop
 theorem Value.HiddenSatBelow.of_dead {Γ : LftCtx} {Ω : Env} {ρ : Lifetime} {v : Value}
     (hd : BC.LftDead Γ (some ρ)) : Value.HiddenSatBelow Γ Ω ρ v :=
   fun _ _ _ hlam _ _ => .deadLe (hd.leDead hlam)
-
-theorem Value.BoundsVisible.cons {Γ : LftCtx} {U : List (Option Lifetime)}
-    (h : Value.BoundsVisible Γ U) (x : Option Lifetime) : Value.BoundsVisible Γ (x :: U) :=
-  fun r hr => h r (fun u hu => hr u (List.mem_cons_of_mem _ hu))
-
-/-- A bound list holding a lifetime which is not hidden: hidden lifetimes are closed upwards. -/
-theorem Value.BoundsVisible.of_mem {Γ : LftCtx} {U : List (Option Lifetime)} {ρ_o : Lifetime}
-    (hmem : some ρ_o ∈ U) (hvis : ρ_o ∉ Γ.hidden) : Value.BoundsVisible Γ U :=
-  fun _ hr => LftCtx.not_hidden_of_le (hr _ hmem) hvis
-
-/-- A bound list holding `∅`: only dead lifetimes are below it. -/
-theorem Value.BoundsVisible.of_mem_none {Γ : LftCtx} {U : List (Option Lifetime)}
-    (hmem : Option.none ∈ U) : Value.BoundsVisible Γ U := by
-  intro r hr hh
-  have hd : BC.LftDead Γ (some r) := BC.LftDead.leDead .empty (hr Option.none hmem)
-  cases hd with
-  | mem hn => exact hn (Γ.hiddenLive hh)
-
-/-- Only dead lifetimes are below `∅`. -/
-theorem Value.BoundsVisible.ofNone (Γ : LftCtx) : Value.BoundsVisible Γ [Option.none] := by
-  intro r hr hh
-  have hd : BC.LftDead Γ (some r) := BC.LftDead.leDead .empty (hr Option.none List.mem_cons_self)
-  cases hd with
-  | mem hn => exact hn (Γ.hiddenLive hh)
 
 theorem Value.ShcProvU.ofNone (Γ : LftCtx) (Ω : Env) (v : Value) : Value.ShcProvU Γ Ω [Option.none] v :=
   fun _ _ hr => .of_dead (BC.LftDead.leDead .empty (hr Option.none List.mem_cons_self))
@@ -124,24 +96,6 @@ theorem Value.BoundAt.shcProvU {Γ : LftCtx} {Ω : Env} (hsatL : Env.LoansHidden
   obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hw⟩ := h
   exact hsatL hl (hρU ρ_o hρo) hρ lam η x hlam (((hw Γ ρ hρU).lowerLam hlam).trans hlog) hadt
 
-/-- The bounds of a value below a shared loan are visible: no hidden lifetime lies below all of
-    them. -/
-theorem Value.BoundAt.boundsVisible {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)}
-    {v : Value} (hb : Value.BoundAt Ω U v) : Value.BoundsVisible Γ U := by
-  obtain ⟨-, -, -, ρ_o, -, -, hρo, -⟩ := hb
-  cases ρ_o with
-  | none => exact Value.BoundsVisible.of_mem_none hρo
-  | some r_o =>
-      by_cases hr_o : r_o ∈ Γ.hidden
-      case neg => exact Value.BoundsVisible.of_mem hρo hr_o
-      case pos =>
-        -- TODO(exadt-w3): (G2) the bounding shared loan of `Value.BoundAt` has a hidden lifetime
-        -- `r_o`, so a hidden lifetime may lie below every bound of `U` (`Value.BoundsVisible`
-        -- fails) and `Env.LoansHiddenSat` gives no recorded constraint at the SharedSubtype-Lower
-        -- nodes of the view whose inner lifetime is hidden (needed when a shared borrow is
-        -- dereferenced). No invariant excludes a shared loan with a hidden lifetime.
-        sorry
-
 /-- **The bounded view of a shared loan's content at a saturated state**, with the recorded
     constraints below its bounds (the hypotheses of `SharedSubtypeVTB.shrBorrow_deref` and
     `SharedSubtypeVTB.trans`). -/
@@ -152,7 +106,7 @@ theorem SharedSubtypeVTB.UpToSat.atLoanSat {U : List (Option Lifetime)} {D : BC.
     (hw : BC.Value.WellFormed D Δ.toBC τ) (hsatL : Env.LoansHiddenSat Γ Ω)
     (hl : EnvRead Ω π_l (.shrLoan vis ℓ β v)) (hα : LftLe Γ (some α₀) β)
     (hb : Value.BoundAt Ω U v) :
-    SharedSubtypeVTB U D Δ Γ (.sharedExists (some α₀)) v τ ∧ Value.SatBelowModes Γ ∅ U v :=
+    SharedSubtypeVTB D Δ U Γ (.sharedExists (some α₀)) v τ ∧ Value.SatBelowModes Γ ∅ U v :=
   ⟨h.atLoan hw hsatL hl hα hb, (hb.shcProvU hsatL).satBelowModes hb.boundsVisible⟩
 
 theorem SharedSubtypeVTSatB.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -163,7 +117,7 @@ theorem SharedSubtypeVTSatB.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
 
 theorem SharedSubtypeVTSatB.of_modeStrict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (hm : m.IsShared) (h : SharedSubtypeVTB U D Δ Γ m.strict v τ) :
+    (hm : m.IsShared) (h : SharedSubtypeVTB D Δ U Γ m.strict v τ) :
     SharedSubtypeVTSatB D Δ Γ Ω v τ := by
   rw [hm.strict_eq] at h
   exact .of_strict h.toVT
@@ -318,7 +272,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, .cyclicResLoan rfl hb hm hfinal, hprov, hvis, hprovU⟩, hal⟩
   | activatedResLoanSkip hv hi ih =>
       subst hv
-      obtain ⟨va, π', he, ht, hl⟩ := ih decr decrV hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
+      obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
         hal.2.2.1 halσ (hread.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
@@ -327,7 +281,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       exact ⟨va, π', .enterActivatedResLoan rfl he, ht, hl⟩
   | ghost hv hi ih =>
       subst hv
-      obtain ⟨va, π', he, ht, hl⟩ := ih decr decrV hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
+      obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
         hal halσ (hread.append (.ghost rfl rfl (.base rfl rfl)))
         (hzr.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
@@ -336,7 +290,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       exact ⟨va, π', .enterGhost rfl he, ht, hl⟩
   | activatedResBorrowSkip hv hi ih =>
       subst hv
-      obtain ⟨va, π', he, ht, hl⟩ := ih decr decrV hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
+      obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
         hal.2.2.1 halσ (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
@@ -362,7 +316,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
       | _ => simp only [reduceCtorEq] at *
-  | @cyclicResBorrow _ _ _ Γ₀ m₀ source target f₀ f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
+  | @cyclicResBorrow _ Γ₀ m₀ source target f₀ f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -418,7 +372,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @var _ _ _ _ _ _ _ name v_inner hv hσ hcontains =>
+  | @var _ _ _ _ _ name v_inner hv hσ hcontains =>
       subst_vars
       cases hacc with
       | base hP hτ hPi =>
@@ -427,7 +381,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @tuple _ _ _ _ _ _ _ vs τs hv hσ hlen hcomponents ih =>
+  | @tuple _ _ _ _ _ vs τs hv hσ hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
@@ -468,7 +422,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @mutBorrow _ _ _ _ _ _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c
+  | @mutBorrow _ _ _ _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c
       hv hσ hge hc hcur _ =>
       subst hv
       subst hσ
@@ -509,7 +463,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @shrBorrow _ _ _ Γs _ _ _ ℓ α₀ τ₀ α β τ_b τ'
+  | @shrBorrow _ Γs _ _ _ ℓ α₀ τ₀ α β τ_b τ'
       hv hσ hge hshared =>
       subst hv
       subst hσ
@@ -568,7 +522,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           clear decr
           subst σ₀
           simp only [reduceCtorEq] at *
-  | @shrLoan _ _ _ _ _ _ _ vis ℓ α β v_inner τ' hv hσ hinner _ =>
+  | @shrLoan _ _ _ _ _ vis ℓ α β v_inner τ' hv hσ hinner _ =>
       subst hv
       subst hσ
       subst σ₀
@@ -599,7 +553,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @box _ _ _ _ _ _ _ v_inner τ' hv hσ hinner _ =>
+  | @box _ _ _ _ _ v_inner τ' hv hσ hinner _ =>
       subst hv
       subst hσ
       subst σ₀
@@ -628,7 +582,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
   | botEnter hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih decr decrV hwf hsb hsatL _ hσ₀
+        ih hwf hsb hsatL _ hσ₀
           (pre ++ [PathElem.bot]) _ hal halσ
           (hread.append
             (Read.bot rfl rfl (Read.base rfl rfl)))
@@ -640,7 +594,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
   | shrLoanLeft hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih decr decrV hwf hsb hsatL _ hσ₀
+        ih hwf hsb hsatL _ hσ₀
           (pre ++ [PathElem.loan]) _ hal.2 halσ
           (hread.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl)))
@@ -658,7 +612,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih decr decrV hwf hsb hsatL _ hσ₀
+        ih hwf hsb hsatL _ hσ₀
           (pre ++ [PathElem.loan]) _
           hal.2.2.1 halσ
           (hread.append
@@ -674,7 +628,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         | deref δ hk hk' => exact Or.inr ⟨δ, hk'⟩
       exact ⟨v_a, π', PlaceEval.enterVirtualMutLoan rfl hallow' hpe,
         hrel, hal_a⟩
-  | @shrLoanRight _ _ _ _ _ v_inner _ α τ' hσ hinner ih =>
+  | @shrLoanRight _ _ _ v_inner _ α τ' hσ hinner ih =>
       subst hσ
       subst σ₀
       cases hacc with
@@ -736,7 +690,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cyclicMutLoan Uc _ _ Γc mc _ _ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan Uc Γc mc _ _ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
       /- A cyclic mutable loan stores no value: the value that belongs here is
          the content `v_c` of the matching cyclic mutable borrow, which
          `PlaceProj-CyclicMutableLoan` reaches. `Env.WellFormed.cmlToCmb` types
@@ -758,7 +712,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hprovC : Value.ShcProv Γc Ω mc v_c := hprov.cml_content hborrow
       have hprovUC : Value.ShcProvU Γc Ω Uc v_c := hprovU.cml_content hborrow
-      have hviewC : SharedSubtypeVTB Uc _ _ Γc mc v_c _ :=
+      have hviewC : SharedSubtypeVTB _ _ Uc Γc mc v_c _ :=
         SharedSubtypeVTB.liftStrict Γc hmd.1 hprovC.satBelowMode.shc
           ((HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
             Value.SatBelowMode.sharedStrict hwfC hcmlWf.2.2.1 hmem
@@ -1053,7 +1007,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
   | fakeMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih decr decrV hwf hsb hsatL _ hσ₀
+        ih hwf hsb hsatL _ hσ₀
           (pre ++ [PathElem.loan]) _
           hal.2 halσ
           (hread.append
@@ -1077,7 +1031,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cons _ _ _ Γ₁ _ _ _ T n consFlag βs τs' τs'' vs ηs μs
+  | @cons _ Γ₁ _ _ _ T n consFlag βs τs' τs'' vs ηs μs
       hv hσ hlenτ hcompat hlen hcomponents ih =>
       subst hv
       subst hσ
@@ -1346,7 +1300,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
           cases h
           exact hmd.2 _ hmρ (BC.LftDead.leDead hd hle)⟩
-      exact ih decr decrV hwf hsb hsatL P₀ hσ₀ pre ρ hal halσ hread hzr hmdρ
+      exact ih hwf hsb hsatL P₀ hσ₀ pre ρ hal halσ hread hzr hmdρ
         (hprovU.prov hvis hU) hvis hprovU hacc hinner
   | adtView hv hσ hmρ hview =>
       -- A folded ADT admits no projection in BC, so only `Access-Base` applies.

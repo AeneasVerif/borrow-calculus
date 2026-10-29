@@ -207,19 +207,19 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
     Value → BC.Value → Prop where
   | absorb {v : Value} {τ : BC.Value} :
       (∀ {τ' : BC.Value}, BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ τ' →
-        SharedSubtypeVTB U D Δ Γ m v τ') →
+        SharedSubtypeVTB D Δ U Γ m v τ') →
       (∀ {ρ ρ' : Option Lifetime} {τ' : BC.Value}, Value.AllValidLifetimes Γ v →
         D.WellFormed → BC.Value.WellFormed D Δ.toBC τ →
         m = .sharedExists ρ → LftLe Γ ρ' ρ → (∀ u ∈ U, LftLe Γ ρ u) →
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') τ τ' →
-        SharedSubtypeVTB U D Δ Γ (.sharedExists ρ') v τ') →
+        SharedSubtypeVTB D Δ U Γ (.sharedExists ρ') v τ') →
       VTIB0 D Δ Γ U m v τ
   | skip {v v₀ : Value} {τ : BC.Value} {Γw : LftCtx} {Αw : BC.LftSet} {ad : Bool} :
-      SharedSubtypeVTB U D Δ Γ m v₀ τ →
+      SharedSubtypeVTB D Δ U Γ m v₀ τ →
       sizeOf v₀ < sizeOf v → v₀.WellFormed D Δ Γw Αw ad →
       (∀ {m' : BC.ExtSubtypeMode}, ShcOkB Γ U m' v → ShcOkB Γ U m' v₀) →
-      (∀ {m' : BC.ExtSubtypeMode} {τ' : BC.Value}, SharedSubtypeVTB U D Δ Γ m' v₀ τ' →
-        SharedSubtypeVTB U D Δ Γ m' v τ') →
+      (∀ {m' : BC.ExtSubtypeMode} {τ' : BC.Value}, SharedSubtypeVTB D Δ U Γ m' v₀ τ' →
+        SharedSubtypeVTB D Δ U Γ m' v τ') →
       VTIB0 D Δ Γ U m v τ
   | lit {transparent : Bool} {lit : BC.Literal.Val} {τ_lit : BC.Literal.Ty} :
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.lit (.val lit)) (.lit τ_lit) →
@@ -232,7 +232,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       βv = (β : Option BC.LftVar) →
       LftGe Γ (some α₀) β →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      SharedSubtypeVTB U D Δ Γ m.strict v_c τ'_c →
+      SharedSubtypeVTB D Δ U Γ m.strict v_c τ'_c →
       VTIB0 D Δ Γ U m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) (.mutBorrow βv τ'_p τ'_c)
   | mutBorrowExists {ρ : Option Lifetime} {ℓ : LoanId} {α₀ : Lifetime} {α γ β : Option Lifetime}
       {τ_p_0 τ_p τ''_p τ''_c τ'_p τ'_c : BC.Value} {v_c : Value}
@@ -242,7 +242,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       LftGe Γ (some α₀) γ →
       LftGe Γ (some α₀) β →
       BC.Compat D τ_p_0 τ''_p →
-      SharedSubtypeVTB (some α₀ :: U) D Δ Γ (BC.ExtSubtypeMode.cross Γ m γ) v_c τ''_c →
+      SharedSubtypeVTB D Δ (some α₀ :: U) Γ (BC.ExtSubtypeMode.cross Γ m γ) v_c τ''_c →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutBorrow γ τ''_p τ''_c) (.mutBorrow β τ'_p τ'_c) →
       VTIB0 D Δ Γ U m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) (.mutBorrow βv τ'_p τ'_c)
   | cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
@@ -297,19 +297,19 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       {βv : Option BC.LftVar} :
       βv = (β : Option BC.LftVar) →
       LftLe Γ α β →
-      SharedSubtypeVTB U D Δ Γ m.strict v_inner τ' →
+      SharedSubtypeVTB D Δ U Γ m.strict v_inner τ' →
       VTIB0 D Δ Γ U m (.fakeMutLoan α v_inner) (.mutLoan βv τ')
   | fakeMutLoanExists {ρ α β : Option Lifetime} {v_inner : Value} {τ' : BC.Value}
       {βv : Option BC.LftVar} :
       βv = (β : Option BC.LftVar) →
       m = .sharedExists ρ →
       LftLe Γ ρ β →
-      SharedSubtypeVTB U D Δ Γ .sharedStrict v_inner τ' →
+      SharedSubtypeVTB D Δ U Γ .sharedStrict v_inner τ' →
       VTIB0 D Δ Γ U m (.fakeMutLoan α v_inner) (.mutLoan βv τ')
   | shrLoan {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {v_inner : Value} {τ' : BC.Value}
       {βv : Option BC.LftVar} :
       βv = (β : Option BC.LftVar) →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ' →
+      SharedSubtypeVTB D Δ U Γ m v_inner τ' →
       VTIB0 D Δ Γ U m (.shrLoan vis ℓ α v_inner) (.shrLoan βv τ')
   | cyclicResBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β β' : Option Lifetime}
       {τ_f_0 τ_f τ'_f τ_p τ'_c τ_view : BC.Value} {τs : List BC.Value}
@@ -334,13 +334,13 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       {αv : Option BC.LftVar} {βv : Option BC.LftVar} :
       αv = (α' : Option BC.LftVar) →
       βv = (β' : Option BC.LftVar) →
-      SharedSubtypeVTB U D Δ Γ m v_b (.mutBorrow β' τ'_f τ'_p) →
+      SharedSubtypeVTB D Δ U Γ m v_b (.mutBorrow β' τ'_f τ'_p) →
       VTIB0 D Δ Γ U m (.activatedResBorrow α τ_p β τ_f v_b) (.resBorrow αv τ'_p βv τ'_f)
   | resBorrowRight {v : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
       {αv : Option BC.LftVar} {βv : Option BC.LftVar} :
       αv = (α : Option BC.LftVar) →
       βv = (β : Option BC.LftVar) →
-      SharedSubtypeVTB U D Δ Γ m v (.mutBorrow β τ_f τ_p) →
+      SharedSubtypeVTB D Δ U Γ m v (.mutBorrow β τ_f τ_p) →
       VTIB0 D Δ Γ U m v (.resBorrow αv τ_p βv τ_f)
   | activatedResLoan {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value}
       {v_l : Value}
@@ -350,7 +350,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       LftDead Γ α' →
       BC.Compat D τ_p τ'_p →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ_c τ'_c →
-      SharedSubtypeVTB U D Δ Γ m v_l (.mutLoan β' τ'_f) →
+      SharedSubtypeVTB D Δ U Γ m v_l (.mutLoan β' τ'_f) →
       VTIB0 D Δ Γ U m (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) (.resLoan αv τ'_p τ'_c βv τ'_f)
   | resLoanDeadRight {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
       {αv : Option BC.LftVar} {βv : Option BC.LftVar} :
@@ -359,14 +359,14 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       LftDead Γ α →
       BC.Compat D τ_p τ_c →
       BC.Compat D τ_c τ_f →
-      SharedSubtypeVTB U D Δ Γ m v (.mutLoan β τ_f) →
+      SharedSubtypeVTB D Δ U Γ m v (.mutLoan β τ_f) →
       VTIB0 D Δ Γ U m v (.resLoan αv τ_p τ_c βv τ_f)
   | box {v_inner : Value} {τ' : BC.Value} :
-      SharedSubtypeVTB U D Δ Γ m v_inner τ' →
+      SharedSubtypeVTB D Δ U Γ m v_inner τ' →
       VTIB0 D Δ Γ U m (.box v_inner) (.box τ')
   | tuple {vs : List Value} {τs : List BC.Value} :
       (hlen : vs.length = τs.length) →
-      (∀ i (hi : i < vs.length), SharedSubtypeVTB U D Δ Γ m vs[i] τs[i]) →
+      (∀ i (hi : i < vs.length), SharedSubtypeVTB D Δ U Γ m vs[i] τs[i]) →
       VTIB0 D Δ Γ U m (.tuple vs) (.tuple τs)
   | fnPtr {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value} {n : Nat}
       {C' : List BC.LftVarConstraint} {τs' : List BC.Value} {τ'_out : BC.Value} :
@@ -381,18 +381,18 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
   | mutLoanRight {v : Value} {α : Option Lifetime} {τ' : BC.Value}
       {αv : Option BC.LftVar} :
       αv = (α : Option BC.LftVar) →
-      SharedSubtypeVTB U D Δ (Γ.kill α) .sharedStrict v τ' →
+      SharedSubtypeVTB D Δ U (Γ.kill α) .sharedStrict v τ' →
       VTIB0 D Δ Γ U m v (.mutLoan αv τ')
   | shrLoanRight {v : Value} {α : Option Lifetime} {τ' : BC.Value}
       {αv : Option BC.LftVar} :
       αv = (α : Option BC.LftVar) →
-      SharedSubtypeVTB U D Δ Γ m v τ' →
+      SharedSubtypeVTB D Δ U Γ m v τ' →
       VTIB0 D Δ Γ U m v (.shrLoan αv τ')
   | mutLoanRightExists {v : Value} {ρ α : Option Lifetime} {τ₁ τ' : BC.Value}
       {αv : Option BC.LftVar} :
       αv = (α : Option BC.LftVar) →
       m = .sharedExists ρ →
-      SharedSubtypeVTB U D Δ Γ m v τ₁ →
+      SharedSubtypeVTB D Δ U Γ m v τ₁ →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.mutLoan α τ') →
       VTIB0 D Δ Γ U m v (.mutLoan αv τ')
   | resBorrowRightExists {v : Value} {ρ α β : Option Lifetime} {τ₁ τ_p τ_f : BC.Value}
@@ -400,7 +400,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       αv = (α : Option BC.LftVar) →
       βv = (β : Option BC.LftVar) →
       m = .sharedExists ρ →
-      SharedSubtypeVTB U D Δ Γ m v τ₁ →
+      SharedSubtypeVTB D Δ U Γ m v τ₁ →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.resBorrow α τ_p β τ_f) →
       VTIB0 D Δ Γ U m v (.resBorrow αv τ_p βv τ_f)
   | adt {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
@@ -419,7 +419,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
       (hlen : vs.length = τf.length) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-        SharedSubtypeVTB U D Δ Γ m vs[k] τf[k]) →
+        SharedSubtypeVTB D Δ U Γ m vs[k] τf[k]) →
       VTIB0 D Δ Γ U m (.adt T n cons αs? τs vs ηs) (.adt T αvs τs')
   | adtView {ρ : Option Lifetime} {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
@@ -436,7 +436,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       T_d.fieldTypes n αs' τs' (T_d.existsArgs n ρ) = τf →
       (hlen : vs.length = τf.length) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-        SharedSubtypeVTB U D Δ Γ m vs[k] τf[k]) →
+        SharedSubtypeVTB D Δ U Γ m vs[k] τf[k]) →
       VTIB0 D Δ Γ U m (.adt T n cons αs? τs vs ηs) (.adt T αvs τs')
   | cons {T : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
@@ -444,21 +444,21 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hlen : vs.length = μs.length) →
-      (∀ k (hk : k < vs.length), SharedSubtypeVTB U D Δ Γ m vs[k] μs[k]) →
+      (∀ k (hk : k < vs.length), SharedSubtypeVTB D Δ U Γ m vs[k] μs[k]) →
       VTIB0 D Δ Γ U m (.adt T n cons αs? τs vs ηs) (.cons T n τs' μs)
   | symbolicElim {s : SymbolId} {vis : Bool} {v_lit : Literal} {τ_lit : BC.Literal.Ty} :
-      SharedSubtypeVTB U D Δ Γ m (.lit none v_lit) (.lit τ_lit) →
+      SharedSubtypeVTB D Δ U Γ m (.lit none v_lit) (.lit τ_lit) →
       VTIB0 D Δ Γ U m (.lit (some (s, vis)) v_lit) (.lit τ_lit)
   | symbolicSubtype {s : SymbolId} {vis : Bool} {v_lit : Literal} {τ_lit : BC.Literal.Ty} :
-      SharedSubtypeVTB U D Δ Γ m (.lit none v_lit) (.lit τ_lit) →
+      SharedSubtypeVTB D Δ U Γ m (.lit none v_lit) (.lit τ_lit) →
       VTIB0 D Δ Γ U m (.lit (some (s, vis)) v_lit) (.symbolic s τ_lit)
   | ifThenElseTrue {v : Value} {τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId} :
-      SharedSubtypeVTB U D Δ Γ m v τ'₀ →
+      SharedSubtypeVTB D Δ U Γ m v τ'₀ →
       PinB U D Δ (.ext Γ) ∅ m τ_i_0 τ'₁ →
       VTIB0 D Δ Γ U m (.ifThenElse s true v τ_i_0 τ) (.ifThenElse s τ'₀ τ'₁)
   | ifThenElseFalse {v : Value} {τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId} :
       PinB U D Δ (.ext Γ) ∅ m τ_i_0 τ'₀ →
-      SharedSubtypeVTB U D Δ Γ m v τ'₁ →
+      SharedSubtypeVTB D Δ U Γ m v τ'₁ →
       VTIB0 D Δ Γ U m (.ifThenElse s false v τ_i_0 τ) (.ifThenElse s τ'₀ τ'₁)
 
 
@@ -469,7 +469,7 @@ private inductive VTIB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List 
   | base : VTIB0 D Δ Γ U m v τ → VTIB D Δ Γ U m v τ
   | lower {ρ ρ' : Option Lifetime} :
       m = .sharedExists ρ' → LftLe Γ ρ' ρ → (∀ u ∈ U, LftLe Γ ρ u) →
-      SharedSubtypeVTB U D Δ Γ (.sharedExists ρ) v τ →
+      SharedSubtypeVTB D Δ U Γ (.sharedExists ρ) v τ →
       VTIB0 D Δ Γ U (.sharedExists ρ) v τ →
       VTIB D Δ Γ U m v τ
 
@@ -521,7 +521,7 @@ private theorem lowerResBorrowLive {Δ : TyVarCtx} {Γ : LftCtx} {ρ ρ' α β :
 private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
     {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {allowDead : Bool}
-    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (h : SharedSubtypeVTB U D Δ Γ m v τ) :
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     VTIB D Δ Γ U m v τ := by
   induction h with
   | lit hv ht hs => subst hv ht; exact .base <| .lit hs
@@ -731,8 +731,8 @@ private theorem VTIB0.push {Δ : TyVarCtx} {Γ : LftCtx} {U : List (Option Lifet
     (h : VTIB0 D Δ Γ U (.sharedExists ρ) v τ) :
     VTIB0 D Δ Γ U mv v τ := by
   subst hm
-  have lw : ∀ {w : Value} {σ : BC.Value}, SharedSubtypeVTB U D Δ Γ (.sharedExists ρ) w σ →
-      SharedSubtypeVTB U D Δ Γ (.sharedExists ρ') w σ :=
+  have lw : ∀ {w : Value} {σ : BC.Value}, SharedSubtypeVTB D Δ U Γ (.sharedExists ρ) w σ →
+      SharedSubtypeVTB D Δ U Γ (.sharedExists ρ') w σ :=
     fun hi => .lower rfl hle hU hi
   cases h with
   | absorb habs hlow =>
@@ -780,16 +780,16 @@ private theorem VTIB0.push {Δ : TyVarCtx} {Γ : LftCtx} {U : List (Option Lifet
 /-- A strict view is bounded by any bounds. -/
 private theorem SharedSubtypeVTB.strictU {U U₂ : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB U D Δ Γ m v τ) (hm : m = .sharedStrict) :
-    SharedSubtypeVTB U₂ D Δ Γ m v τ :=
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) (hm : m = .sharedStrict) :
+    SharedSubtypeVTB D Δ U₂ Γ m v τ :=
   h.toVT.toVTB_strict hm U₂
 
 /-- `SharedSubtypeVT.mono_strict` for a bounded view. -/
 private theorem SharedSubtypeVTB.mono_strictB {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hw : BC.Value.WellFormed D Δ.toBC τ)
-    (h : SharedSubtypeVTB U D Δ Γ .sharedStrict v τ) :
-    SharedSubtypeVTB U D Δ Γ' .sharedStrict v τ :=
+    (h : SharedSubtypeVTB D Δ U Γ .sharedStrict v τ) :
+    SharedSubtypeVTB D Δ U Γ' .sharedStrict v τ :=
   (h.toVT.mono_strict hD hΓΓ' hw).toVTB_strict rfl U
 
 /-- A bounded shared view in `shared-strict` is a shared view in any shared mode, bounded by any
@@ -801,7 +801,7 @@ theorem SharedSubtypeVTB.liftStrict {U U₂ : List (Option Lifetime)} {Δ : TyVa
     {v : Value} {τ : BC.Value} (Γ₀ : LftCtx) (hmv : mv.IsShared)
     (hshc : ∀ c ∈ Value.sharedHiddenConstraints Γ₀ mv v,
       BC.LftLe Γ (some c.shorter) (some c.longer))
-    (h : SharedSubtypeVTB U D Δ Γ .sharedStrict v τ) : SharedSubtypeVTB U₂ D Δ Γ mv v τ := by
+    (h : SharedSubtypeVTB D Δ U Γ .sharedStrict v τ) : SharedSubtypeVTB D Δ U₂ Γ mv v τ := by
   revert hshc
   have hst : mv.strict = .sharedStrict := hmv.strict_eq
   have up : ∀ {Γ₁ : BC.ExtLftCtx} {a b : BC.Value},
@@ -1150,9 +1150,9 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
     (hsat : Value.SatBelowMode Γ ∅ m v)
     (hsatU : Value.SatBelowModes Γ ∅ U v)
     (hal : ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v)
-    (h : SharedSubtypeVTB U D Δ Γ m v τ)
+    (h : SharedSubtypeVTB D Δ U Γ m v τ)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α m τ τ') :
-    SharedSubtypeVTB U D Δ Γ m v τ' := by
+    SharedSubtypeVTB D Δ U Γ m v τ' := by
   /- Strong induction on the value (the components of a value are handled by the
      statement for smaller values), then induction on the BC derivation, generalized
      over a weaker view context (for the killed contexts of the mutable-loan rules)
@@ -1163,7 +1163,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
       ∀ {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {mx : BC.ExtSubtypeMode} {τ τ' : BC.Value},
       BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α mx τ τ' →
       ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode}, BC.Ctx.Le Γ₀ Γ → ModeOk mx mv →
-      ShcOkB Γ U mv v → SharedSubtypeVTB U D Δ Γ mv v τ → SharedSubtypeVTB U D Δ Γ mv v τ' := by
+      ShcOkB Γ U mv v → SharedSubtypeVTB D Δ U Γ mv v τ → SharedSubtypeVTB D Δ U Γ mv v τ' := by
     intro n
     induction n with
     | zero =>
@@ -1176,12 +1176,12 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             ∀ {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {mx : BC.ExtSubtypeMode} {τ τ' : BC.Value},
             BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α mx τ τ' →
             ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode}, BC.Ctx.Le Γ₀ Γ → ModeOk mx mv →
-            ShcOkB Γ U mv v₀ → SharedSubtypeVTB U D Δ Γ mv v₀ τ → SharedSubtypeVTB U D Δ Γ mv v₀ τ' :=
+            ShcOkB Γ U mv v₀ → SharedSubtypeVTB D Δ U Γ mv v₀ τ → SharedSubtypeVTB D Δ U Γ mv v₀ τ' :=
           fun hlt hw => ihn (by omega) hw
         clear ihn
         have hτwf : ∀ {v₀ : Value} {Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
             {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {τ : BC.Value},
-            v₀.WellFormed D Δ Γwf₀ Αwf₀ allowDead₀ → SharedSubtypeVTB U D Δ Γ mv v₀ τ →
+            v₀.WellFormed D Δ Γwf₀ Αwf₀ allowDead₀ → SharedSubtypeVTB D Δ U Γ mv v₀ τ →
             BC.Value.WellFormed D Δ.toBC τ :=
           fun hw hv => (hv.toVT.wellFormed hD hw).toWF (hv.toVT.closed hD hw)
         generalize hΓx : (BC.ExtLftCtx.ext Γ₀) = Γx at h'
@@ -1190,23 +1190,23 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {τ τ' : BC.Value},
             mv.IsShared → sizeOf v₀ < sizeOf v → v₀.WellFormed D Δ Γwf₀ Αwf₀ allowDead₀ →
             ShcOkB Γ U mv v₀ → BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ mv τ τ' →
-            SharedSubtypeVTB U D Δ Γ mv v₀ τ → SharedSubtypeVTB U D Δ Γ mv v₀ τ' :=
+            SharedSubtypeVTB D Δ U Γ mv v₀ τ → SharedSubtypeVTB D Δ U Γ mv v₀ τ' :=
           fun hmv hlt hw hsh hs hi => ihv hlt hw hs (BC.Ctx.Le.refl _) ⟨hmv, Or.inl rfl⟩ hsh hi
         have ihs' : ∀ {v₀ : Value} {Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
             {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {τ τ' : BC.Value},
-            mv.IsShared → SharedSubtypeVTB U D Δ Γ mv v₀ τ → sizeOf v₀ < sizeOf v →
+            mv.IsShared → SharedSubtypeVTB D Δ U Γ mv v₀ τ → sizeOf v₀ < sizeOf v →
             v₀.WellFormed D Δ Γwf₀ Αwf₀ allowDead₀ → ShcOkB Γ U mv v₀ →
-            BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ mv τ τ' → SharedSubtypeVTB U D Δ Γ mv v₀ τ' :=
+            BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ mv τ τ' → SharedSubtypeVTB D Δ U Γ mv v₀ τ' :=
           fun hmv hi hlt hw hsh hs => ihs hmv hlt hw hsh hs hi
         /- A root SharedSubtype-Lower node of the view (from `shared-exists(ρ)`): when the BC step
            lifts to `shared-exists(ρ)` (it is in `shared-strict`, or the statement holds in every
            shared mode), the case for a view classified by `VTIB0` applies to the inner view. -/
         have liftLower : ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {τ τ' : BC.Value},
-            mv.IsShared → ShcOkB Γ U mv v → SharedSubtypeVTB U D Δ Γ mv v τ →
+            mv.IsShared → ShcOkB Γ U mv v → SharedSubtypeVTB D Δ U Γ mv v τ →
             (∀ {mv : BC.ExtSubtypeMode}, mv.IsShared → ShcOkB Γ U mv v →
-              SharedSubtypeVTB U D Δ Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
-              SharedSubtypeVTB U D Δ Γ mv v τ') →
-            SharedSubtypeVTB U D Δ Γ mv v τ' := by
+              SharedSubtypeVTB D Δ U Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
+              SharedSubtypeVTB D Δ U Γ mv v τ') →
+            SharedSubtypeVTB D Δ U Γ mv v τ' := by
           intro Γ mv τ τ' hmv hshc hv hb
           cases hv.toVTIB hwf with
           | base hvi => exact hb hmv hshc hv hvi
@@ -1217,18 +1217,18 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
            view pushes to `shared-exists(ρ')` (children lowered), the base handler applies to
            the lowered view. -/
         have viaBase : ∀ {Γ : LftCtx} {mx mv : BC.ExtSubtypeMode} {τ τ' : BC.Value},
-            ModeOk mx mv → ShcOkB Γ U mv v → SharedSubtypeVTB U D Δ Γ mv v τ →
+            ModeOk mx mv → ShcOkB Γ U mv v → SharedSubtypeVTB D Δ U Γ mv v τ →
             (∀ {ρ ρ' : Option Lifetime}, mv = .sharedExists ρ' → mx = mv → LftLe Γ ρ' ρ →
-              (∀ u ∈ U, LftLe Γ ρ u) → SharedSubtypeVTB U D Δ Γ (.sharedExists ρ) v τ →
+              (∀ u ∈ U, LftLe Γ ρ u) → SharedSubtypeVTB D Δ U Γ (.sharedExists ρ) v τ →
               VTIB0 D Δ Γ U (.sharedExists ρ) v τ →
               (∀ {mv : BC.ExtSubtypeMode}, ModeOk mx mv → ShcOkB Γ U mv v →
-                SharedSubtypeVTB U D Δ Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
-                SharedSubtypeVTB U D Δ Γ mv v τ') →
-              SharedSubtypeVTB U D Δ Γ mv v τ') →
+                SharedSubtypeVTB D Δ U Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
+                SharedSubtypeVTB D Δ U Γ mv v τ') →
+              SharedSubtypeVTB D Δ U Γ mv v τ') →
             (∀ {mv : BC.ExtSubtypeMode}, ModeOk mx mv → ShcOkB Γ U mv v →
-              SharedSubtypeVTB U D Δ Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
-              SharedSubtypeVTB U D Δ Γ mv v τ') →
-            SharedSubtypeVTB U D Δ Γ mv v τ' := by
+              SharedSubtypeVTB D Δ U Γ mv v τ → VTIB0 D Δ Γ U mv v τ →
+              SharedSubtypeVTB D Δ U Γ mv v τ') →
+            SharedSubtypeVTB D Δ U Γ mv v τ' := by
           intro Γ mx mv τ τ' hok hshc hv hmix hb
           cases hv.toVTIB hwf with
           | base hvi => exact hb hok hshc hv hvi
@@ -1242,8 +1242,8 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             {p p' c c' : BC.Value}, mv.IsShared → LftGe Γ α β →
             BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict p' p →
             BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict c c' →
-            ShcOkB Γ U mv v → SharedSubtypeVTB U D Δ Γ mv v (.mutBorrow α p c) →
-            SharedSubtypeVTB U D Δ Γ mv v (.mutBorrow β p' c') := by
+            ShcOkB Γ U mv v → SharedSubtypeVTB D Δ U Γ mv v (.mutBorrow α p c) →
+            SharedSubtypeVTB D Δ U Γ mv v (.mutBorrow β p' c') := by
           intro Γ mv α β p p' c c' hmv hge hp hc hshc hv
           refine liftLower hmv hshc hv (fun {mv} hmv hshc hv hvi => ?_)
           have hstep := mbStep hmv hge hp hc
@@ -1315,10 +1315,10 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
         have keyLoan : ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {α β : Option Lifetime}
             {f f' : BC.Value}, mv.IsShared → LftLe Γ α β →
             BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict f f' →
-            (SharedSubtypeVTB U D Δ (Γ.kill α) .sharedStrict v f →
-              SharedSubtypeVTB U D Δ (Γ.kill β) .sharedStrict v f') →
-            ShcOkB Γ U mv v → SharedSubtypeVTB U D Δ Γ mv v (.mutLoan α f) →
-            SharedSubtypeVTB U D Δ Γ mv v (.mutLoan β f') := by
+            (SharedSubtypeVTB D Δ U (Γ.kill α) .sharedStrict v f →
+              SharedSubtypeVTB D Δ U (Γ.kill β) .sharedStrict v f') →
+            ShcOkB Γ U mv v → SharedSubtypeVTB D Δ U Γ mv v (.mutLoan α f) →
+            SharedSubtypeVTB D Δ U Γ mv v (.mutLoan β f') := by
           intro Γ mv α β f f' hmv hle hf hkill hshc hv
           have hstep := mlStep hmv hle hf
           rcases hmv with hstr | ⟨ρ, hρ⟩
@@ -1485,8 +1485,8 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             have hcs := closedRL.mp (hv.toVT.closed hD hwf)
             have hwt := BC.Value.WellFormedL.resLoan_iff.mp
               ((hstep.wellFormedL_iff hD (hv.toVT.closed hD hwf)).mp (hv.toVT.wellFormed hD hwf))
-            have hkill : SharedSubtypeVTB U D Δ (Γ.kill _) .sharedStrict v _ →
-                SharedSubtypeVTB U D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
+            have hkill : SharedSubtypeVTB D Δ U (Γ.kill _) .sharedStrict v _ →
+                SharedSubtypeVTB D Δ U (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
                 ShcOkB.strict (hk.mono_strictB hD (killLe hb') (hτwf hwf hk))
             cases hvi with
@@ -1521,8 +1521,8 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             have hb' := hΓ.lftLe hb
             have hw0 := BC.Value.WellFormed.resLoan_iff.mp (hτwf hwf hv)
             have hf' := hok.toStrict.view hD hw0.2.2.2.2.1 hΓ hf
-            have hkill : SharedSubtypeVTB U D Δ (Γ.kill _) .sharedStrict v _ →
-                SharedSubtypeVTB U D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
+            have hkill : SharedSubtypeVTB D Δ U (Γ.kill _) .sharedStrict v _ →
+                SharedSubtypeVTB D Δ U (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
                 ShcOkB.strict (hk.mono_strictB hD (killLe hb') (hτwf hwf hk))
             cases hvi with
@@ -2047,8 +2047,8 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
             have hf' := hss.view hD hw0.2.2.2.2.1 hΓ hf
             have hwt := BC.Value.WellFormedL.resLoan_iff.mp
               ((hstep.wellFormedL_iff hD (hv.toVT.closed hD hwf)).mp (hv.toVT.wellFormed hD hwf))
-            have hkill : SharedSubtypeVTB U D Δ (Γ.kill _) .sharedStrict v _ →
-                SharedSubtypeVTB U D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
+            have hkill : SharedSubtypeVTB D Δ U (Γ.kill _) .sharedStrict v _ →
+                SharedSubtypeVTB D Δ U (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hss
                 ShcOkB.strict (hk.mono_strictB hD (killLe hb') (hτwf hwf hk))
             cases hvi with

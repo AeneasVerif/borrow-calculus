@@ -441,8 +441,8 @@ theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.V
 private theorem SharedSubtypeVTB.of_eraseCyclicSets_aux {U : List (Option Lifetime)}
     {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB U D Δ Γ m v τ) :
-    ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets → SharedSubtypeVTB U D Δ Γ m v' τ := by
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
+    ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets → SharedSubtypeVTB D Δ U Γ m v' τ := by
   induction h with
   | lit hv hτ hs =>
       intro v' he
@@ -710,8 +710,8 @@ private theorem SharedSubtypeVTB.of_eraseCyclicSets_aux {U : List (Option Lifeti
     sets (`SharedSubtypeVT.of_eraseCyclicSets`). -/
 theorem SharedSubtypeVTB.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v v' : Value} {τ : BC.Value}
-    (h : SharedSubtypeVTB U D Δ Γ m v τ)
-    (he : v'.eraseCyclicSets = v.eraseCyclicSets) : SharedSubtypeVTB U D Δ Γ m v' τ :=
+    (h : SharedSubtypeVTB D Δ U Γ m v τ)
+    (he : v'.eraseCyclicSets = v.eraseCyclicSets) : SharedSubtypeVTB D Δ U Γ m v' τ :=
   SharedSubtypeVTB.of_eraseCyclicSets_aux h v' he
 
 /-- Erasing the stored cyclic sets keeps the list held by the root. -/

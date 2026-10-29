@@ -35,12 +35,12 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (.tuple vs) →
-      SharedSubtypeVT D Δ Γ' m (.tuple vs) τ →
-      SharedSubtypeVT D Δ Γ' m (.tuple (vs.set i target)) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+      Value.SatBelowModeB Γ' U m (.tuple vs) →
+      SharedSubtypeVTB D Δ U Γ' m (.tuple vs) τ →
+      SharedSubtypeVTB D Δ U Γ' m (.tuple (vs.set i target)) τ := by
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -77,16 +77,16 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | tuple hsource hτ hlen hcomponents =>
       subst hsource
       injection hsrc with hvalues
@@ -615,12 +615,12 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     (htargetWf :
       (Value.adt T n? cons αs τs
         (vs.set i target) ηs).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      Value.SatBelowMode Γ' ∅ m (.adt T n? cons αs τs vs ηs) →
-      SharedSubtypeVT D Δ Γ' m (.adt T n? cons αs τs vs ηs) τ →
-      SharedSubtypeVT D Δ Γ' m (.adt T n? cons αs τs (vs.set i target) ηs) τ := by
-  intro Γ' m τ hm hΓΓ' hsat hview
+      Value.SatBelowModeB Γ' U m (.adt T n? cons αs τs vs ηs) →
+      SharedSubtypeVTB D Δ U Γ' m (.adt T n? cons αs τs vs ηs) τ →
+      SharedSubtypeVTB D Δ U Γ' m (.adt T n? cons αs τs (vs.set i target) ηs) τ := by
+  intro U Γ' m τ hm hΓΓ' hsat hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -636,13 +636,14 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       Value.EndTransform.adt_subtypeBack h hlookup (BC.Ctx.Le.refl _)
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
   have hfields : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τf : List BC.Value}
+      {U'' : List (Option Lifetime)}
       (hlen : vs.length = τf.length), m''.IsShared → BC.Ctx.Le Γ Γ'' →
-      Value.SatBelowMode Γ'' ∅ m'' (.adt T n? cons αs τs vs ηs) →
+      Value.SatBelowModeB Γ'' U'' m'' (.adt T n? cons αs τs vs ηs) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-        SharedSubtypeVT D Δ Γ'' m'' vs[k] τf[k]) →
+        SharedSubtypeVTB D Δ U'' Γ'' m'' vs[k] τf[k]) →
       ∀ k (hk : k < (vs.set i target).length) (hk' : k < τf.length),
-        SharedSubtypeVT D Δ Γ'' m'' (vs.set i target)[k] τf[k] := by
-    intro Γ'' m'' τf hlen hm'' hΓΓ'' hsat'' hcomponents j hj hj'
+        SharedSubtypeVTB D Δ U'' Γ'' m'' (vs.set i target)[k] τf[k] := by
+    intro Γ'' m'' τf U'' hlen hm'' hΓΓ'' hsat'' hcomponents j hj hj'
     have hjSource : j < vs.length := by simpa using hj
     by_cases hji : j = i
     · subst j
@@ -668,16 +669,16 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
-        Value.SatBelowMode.sharedStrict hsrc)
+        Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (hsat.lower hmρ hU) hsrc)
   | adt hsource hτv hd hα hlenτ hcompat hn hηs hηρ hfield hlen hcomponents =>
       subst hsource
       injection hsrc with e1 e2 e3 e4 e5 e6 e7

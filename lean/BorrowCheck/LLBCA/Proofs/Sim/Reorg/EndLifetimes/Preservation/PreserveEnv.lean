@@ -32,7 +32,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
-  obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, -⟩ :=
+  obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, U, hαU, hU, hup⟩ :=
     hwf.sbToSl hborrow
   have hα₀Live :
       BC.LftLive (Γ.killSet Alpha) α₀ :=
@@ -40,17 +40,18 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   have husable :
       UsableSharedLifetime (Γ.killSet Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
-  obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, -, -⟩ :=
+  obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hvt, -⟩ :=
     h.sharedLoanTarget hloan husable
-  refine ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
-  -- TODO(exadt-w1): the bounded view and its bounds along a root end transform. The view:
-  -- `Value.LoanViewTransport` (part 1) and the end-transform `sharedView` lemmas restated on
-  -- `SharedSubtypeVTB U` (their SharedSubtype-Lower cases then close with
-  -- `Value.SatBelowModes U`), with the reverse transport of `Value.SatBelowBound`, used as
-  -- `Value.LoanViewTransport.upToSat` before the bounded switch. The bounds: `Value.BoundAt`
-  -- relocated along the transform (the bounding shared loan is kept with a larger lifetime,
-  -- `sharedLoanTarget`, and the logical read is transported).
-  sorry
+  have hup' := hvt.upToSat hαU hU.boundsVisible hup
+  obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe (Γ.killSet Alpha) u₀ x ∧
+      Value.BoundAt Ω' (x :: U) v_l' := by
+    -- TODO(exadt-w1): the bounds of a shared loan's content along a root end transform:
+    -- `Value.BoundAt Ω U v_l` relocated to `Ω'` (the bounding shared loan, of a lifetime above
+    -- `α₀` hence usable, is kept with a larger lifetime `x`, `sharedLoanTarget`, and the logical
+    -- read from its content to `v_l` is transported along the transform to one to `v_l'`).
+    sorry
+  exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
+    lftLe_bounds_cons hαU hu₀ hx, hU', hup'.addBound hu₀ hx⟩
 
 /-- A root end-transform preserves well-formedness when its physical symbolic
     reads and conditional headers originate in the source environment.

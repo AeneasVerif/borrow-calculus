@@ -170,8 +170,17 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
     shape := congrArg BC.Value.shape hto
-    sharedView := fun hm hΓ _ hs =>
-      hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl hΓ
+    sharedView := fun {U Γ' m τ} hm hΓ _ hs => by
+      have hvt := hs.toVT.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl hΓ
+      rcases hm with hms | ⟨ρ, hmρ⟩
+      case inl => exact hvt.toVTB_strict hms U
+      case inr =>
+        /- TODO(exadt-w1): the bounded view of the value given back by the activation of a
+           reserved loan, in `shared-exists(ρ)`: `SharedSubtypeVT.activate_loan_view` restated on
+           `SharedSubtypeVTB U` (the views `hviews` of the activated value bounded, and the
+           composition with the BC step by `SharedSubtypeVTB.trans`, which also requires
+           `Value.AllValidLifetimes` of the activated value). -/
+        sorry
     shcRev := Value.ShcRev.of_deadResLoan hdead }
 
 private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -310,7 +319,17 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     shape := (Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) (f₀ := f₀) hD hn
       (hviews BC.ExtSubtypeMode.isShared_sharedStrict (.refl Γ) (.refl rfl)
         (latestFuture_mem p ts) hpin)).toShape
-    sharedView := fun hm hΓ hsat hs => hs.activate_borrow_view hD hn hpin @hviews hm rfl hΓ hsat
+    sharedView := fun {U Γ' m τ} hm hΓ hsat hs => by
+      have hvt := hs.toVT.activate_borrow_view hD hn hpin @hviews hm rfl hΓ hsat.1
+      rcases hm with hms | ⟨ρ, hmρ⟩
+      case inl => exact hvt.toVTB_strict hms U
+      case inr =>
+        /- TODO(exadt-w1): the bounded view of the borrow activated with a reserved borrow, in
+           `shared-exists(ρ)`: `SharedSubtypeVT.activate_borrow_view` restated on
+           `SharedSubtypeVTB U` (the views `hviews` bounded, the composition by
+           `SharedSubtypeVTB.trans`, which also requires `Value.AllValidLifetimes` of the activated
+           value; its SharedSubtype-Lower case then closes with `Value.SatBelowModeB.lower`). -/
+        sorry
     shcRev := Value.ShcRev.of_empty
       (fun _ _ => Value.sharedHiddenConstraints_resBorrow _ _ _ _ _ _ _ _ _ _) }
 

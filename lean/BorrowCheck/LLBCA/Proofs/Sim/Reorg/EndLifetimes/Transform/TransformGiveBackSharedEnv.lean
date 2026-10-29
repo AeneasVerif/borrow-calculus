@@ -637,21 +637,22 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow⟩ := hSharedBorrow hborrow'
-  obtain ⟨π_l, vis, β, v_l, hloan, hα₀β, -⟩ :=
+  obtain ⟨π_l, vis, β, v_l, hloan, hα₀β, U, hαU, hU, hup⟩ :=
     hwf.sbToSl hborrow
   have husable : UsableSharedLifetime Γ β :=
     ⟨α₀, hlive hborrow hborrow', hα₀β⟩
-  obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, -⟩ :=
+  obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, htr⟩ :=
     hSharedLoan hloan husable
-  refine ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
-  -- TODO(exadt-w1): the bounded view and its bounds along a shared transform (give-back below a
-  -- live shared loan). The view: `Value.SharedTransform.sharedView` restated on
-  -- `SharedSubtypeVTB U` (its SharedSubtype-Lower cases then close with
-  -- `Value.SatBelowModes U`), with the reverse transport of `Value.SatBelowBound`, used as the VT
-  -- transport before the bounded switch (`SharedSubtypeVT.UpToSat.transport`). The bounds:
-  -- `Value.BoundAt` relocated along the transform (the bounding shared loan is kept with a
-  -- larger lifetime, `hSharedLoan`, and the logical read is transported).
-  sorry
+  have hup' := htr.upToSat hαU hU.boundsVisible hup
+  obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
+      Value.BoundAt Ω' (x :: U) v_l' := by
+    -- TODO(exadt-w1): the bounds of a shared loan's content along a shared transform
+    -- (give-back below a live shared loan): `Value.BoundAt Ω U v_l` relocated to `Ω'` (the
+    -- bounding shared loan, of a lifetime above `α₀` hence usable, is kept with a larger
+    -- lifetime `x`, `hSharedLoan`, and the logical read is transported along the transform).
+    sorry
+  exact ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
+    lftLe_bounds_cons hαU hu₀ hx, hU', hup'.addBound hu₀ hx⟩
 
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}

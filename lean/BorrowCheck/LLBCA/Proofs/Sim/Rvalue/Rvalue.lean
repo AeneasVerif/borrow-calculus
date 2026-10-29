@@ -1176,7 +1176,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         (hto_a ▸ (hwf_a.weak hD).toBCWF))
   have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c :=
     hstrict_a.liftStrict Γ' hm hshc
-  have hrel_aB : SharedSubtypeVTB [some α] D Δ Γ' (.sharedExists (some β)) v_a τ_c :=
+  have hrel_aB : SharedSubtypeVTB D Δ [some α] Γ' (.sharedExists (some β)) v_a τ_c :=
     SharedSubtypeVTB.liftStrict Γ' hm hshc (hstrict_a.toVTB_strict rfl [])
   have hwfτcL : BC.Value.WellFormedL D Δ.toBC τ_c :=
     (hss.wellFormedL_iff hD).mp (hto_a ▸ hwf_a.toBC)

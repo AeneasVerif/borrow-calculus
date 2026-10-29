@@ -39,12 +39,195 @@ theorem Value.SatBelowModes.atAny {Γ' : LftCtx} {H : Finset Lifetime}
   exact h (some «λ») (fun u hu => hle.trans (hρ u hu))
     (fun r' hr' => by cases hr'; exact hlam) «λ» rfl «λ» hlam (LftLe.refl rfl) c hc
 
+/-- The mode lifetime of the content of a mutable borrow or a reserved loan of initial lifetime
+    `α₀` crossed at `γ ≤ α₀`, from a mode `shared-exists(μ)` bounded by `U`, is bounded by
+    `α₀ :: U`. -/
+theorem lftLe_bounds_cross {Γ' : LftCtx} {U : List (Option Lifetime)} {μ γ ρc : Option Lifetime}
+    {α₀ : Lifetime} (hμ : ∀ u ∈ U, BC.LftLe Γ' μ u) (hγ : BC.LftLe Γ' γ (some α₀))
+    (hc : BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ = .sharedExists ρc) :
+    ∀ u ∈ some α₀ :: U, BC.LftLe Γ' ρc u := by
+  simp only [BC.ExtSubtypeMode.cross] at hc
+  by_cases h₁ : BC.LftLe Γ' μ γ
+  case pos =>
+    rw [if_pos h₁] at hc
+    cases hc
+    intro u hu
+    rcases List.mem_cons.mp hu with rfl | hu
+    case inl => exact h₁.trans hγ
+    case inr => exact hμ u hu
+  case neg =>
+    rw [if_neg h₁] at hc
+    by_cases h₂ : BC.LftLe Γ' γ μ
+    case pos =>
+      rw [if_pos h₂] at hc
+      cases hc
+      intro u hu
+      rcases List.mem_cons.mp hu with rfl | hu
+      case inl => exact hγ
+      case inr => exact h₂.trans (hμ u hu)
+    case neg =>
+      rw [if_neg h₂] at hc
+      cases hc
+
+/-- Lean-only: the recorded constraints below every mode lifetime bounded by `U`
+    (`Value.SatBelowModes Γ' ∅ U v`) when the mode is `shared-exists`: the hypothesis of the
+    bounded view transports at their SharedSubtype-Lower nodes (a view in `shared-strict` has
+    none, so the hypothesis is void there, in particular in the killed contexts of the
+    mutable-loan rules). Proof-only. -/
+def Value.SatBelowModesIf (Γ' : LftCtx) (U : List (Option Lifetime)) (m : BC.ExtSubtypeMode)
+    (v : Value) : Prop :=
+  ∀ ρ, m = .sharedExists ρ → Value.SatBelowModes Γ' ∅ U v
+
+namespace Value.SatBelowModesIf
+
+variable {Γ' : LftCtx} {U : List (Option Lifetime)}
+
+theorem sharedStrict {v : Value} : Value.SatBelowModesIf Γ' U .sharedStrict v := by
+  intro ρ h
+  cases h
+
+theorem modeStrict {m : BC.ExtSubtypeMode} {v : Value} :
+    Value.SatBelowModesIf Γ' U m.strict v := by
+  intro ρ h
+  cases m with
+  | sharedExists _ => cases h
+  | regular => cases h
+  | fnptr => cases h
+  | sharedStrict => cases h
+
+theorem sub {m : BC.ExtSubtypeMode} {v w : Value}
+    (hsub : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w ⊆
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v)
+    (h : Value.SatBelowModesIf Γ' U m v) : Value.SatBelowModesIf Γ' U m w :=
+  fun ρ hm => (h ρ hm).sub hsub
+
+theorem child {m : BC.ExtSubtypeMode} {v w : Value}
+    (heq : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v =
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w)
+    (h : Value.SatBelowModesIf Γ' U m v) : Value.SatBelowModesIf Γ' U m w :=
+  h.sub (fun «λ» => (heq «λ»).symm.subset)
+
+/-- The hypothesis at the inner mode of a SharedSubtype-Lower node. -/
+theorem lower {ρ ρ' : Option Lifetime} {m : BC.ExtSubtypeMode} {v : Value}
+    (hm : m = .sharedExists ρ') (h : Value.SatBelowModesIf Γ' U m v) :
+    Value.SatBelowModesIf Γ' U (.sharedExists ρ) v :=
+  fun _ _ => h ρ' hm
+
+/-- The recorded constraints at the inner mode of a SharedSubtype-Lower node. -/
+theorem atLower {ρ ρ' : Option Lifetime} {m : BC.ExtSubtypeMode} {v : Value}
+    (hm : m = .sharedExists ρ') (h : Value.SatBelowModesIf Γ' U m v)
+    (hU : ∀ u ∈ U, BC.LftLe Γ' ρ u) : Value.SatBelowMode Γ' ∅ (.sharedExists ρ) v :=
+  (h ρ' hm).atAny hU
+
+/-- The content of a mutable borrow of initial lifetime `α₀`, with `α₀` added to the bounds. -/
+theorem crossMutBorrow {ρ : Option Lifetime} {m m' : BC.ExtSubtypeMode} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hm : m = .sharedExists ρ)
+    (h : Value.SatBelowModesIf Γ' U m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
+    Value.SatBelowModesIf Γ' (some α₀ :: U) m' v_c :=
+  fun _ _ => (h ρ hm).crossMutBorrow
+
+/-- The content of a reserved loan of initial lifetime `α₀`, with `α₀` added to the bounds. -/
+theorem crossResLoan {ρ : Option Lifetime} {m m' : BC.ExtSubtypeMode} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (hm : m = .sharedExists ρ)
+    (h : Value.SatBelowModesIf Γ' U m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
+    Value.SatBelowModesIf Γ' (some α₀ :: U) m' v_c :=
+  fun _ _ => (h ρ hm).crossResLoan
+
+/-- The recorded constraints of the content of a reserved loan of initial lifetime `α₀` at
+    the mode `cross(Γ', shared-exists(μ), γ)` of SharedSubtype-ReservedLoan-Exists, for a `μ`
+    bounded by `U` and `γ ≤ α₀`. -/
+theorem atCrossResLoan {ρ μ γ : Option Lifetime} {m : BC.ExtSubtypeMode} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (hm : m = .sharedExists ρ)
+    (h : Value.SatBelowModesIf Γ' U m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs))
+    (hμ : ∀ u ∈ U, BC.LftLe Γ' μ u) (hγ : BC.LftLe Γ' γ (some α₀)) :
+    Value.SatBelowMode Γ' ∅ (BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ) v_c := by
+  have hc := (h ρ hm).crossResLoan
+  generalize hcm : BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ = mc
+  intro r hr
+  subst hr
+  exact hc.atAny (lftLe_bounds_cross hμ hγ hcm) r rfl
+
+end Value.SatBelowModesIf
+
+/-- Lean-only: the hypothesis of the bounded view transports: the recorded constraints below the
+    mode (`Value.SatBelowMode Γ' ∅ m v`, the hypothesis of the unbounded ones) and below every
+    mode lifetime bounded by `U` (`Value.SatBelowModesIf Γ' U m v`). Proof-only. -/
+def Value.SatBelowModeB (Γ' : LftCtx) (U : List (Option Lifetime)) (m : BC.ExtSubtypeMode)
+    (v : Value) : Prop :=
+  Value.SatBelowMode Γ' ∅ m v ∧ Value.SatBelowModesIf Γ' U m v
+
+namespace Value.SatBelowModeB
+
+variable {Γ' : LftCtx} {U : List (Option Lifetime)}
+
+theorem sharedStrict {v : Value} : Value.SatBelowModeB Γ' U .sharedStrict v :=
+  ⟨Value.SatBelowMode.sharedStrict, Value.SatBelowModesIf.sharedStrict⟩
+
+theorem modeStrict {m : BC.ExtSubtypeMode} {v : Value} :
+    Value.SatBelowModeB Γ' U m.strict v :=
+  ⟨Value.SatBelowMode.modeStrict, Value.SatBelowModesIf.modeStrict⟩
+
+theorem sub {m : BC.ExtSubtypeMode} {v w : Value}
+    (hsub : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w ⊆
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v)
+    (h : Value.SatBelowModeB Γ' U m v) : Value.SatBelowModeB Γ' U m w :=
+  ⟨h.1.sub hsub, h.2.sub hsub⟩
+
+theorem child {m : BC.ExtSubtypeMode} {v w : Value}
+    (heq : ∀ «λ» : Lifetime,
+      Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v =
+        Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) w)
+    (h : Value.SatBelowModeB Γ' U m v) : Value.SatBelowModeB Γ' U m w :=
+  ⟨h.1.child heq, h.2.child heq⟩
+
+/-- The hypothesis at the inner mode of a SharedSubtype-Lower node. -/
+theorem lower {ρ ρ' : Option Lifetime} {m : BC.ExtSubtypeMode} {v : Value}
+    (hm : m = .sharedExists ρ') (hU : ∀ u ∈ U, LftLe Γ' ρ u)
+    (h : Value.SatBelowModeB Γ' U m v) : Value.SatBelowModeB Γ' U (.sharedExists ρ) v :=
+  ⟨h.2.atLower hm hU, h.2.lower hm⟩
+
+/-- The content of a mutable borrow of initial lifetime `α₀`, crossed at `γ ≤ α₀`, with `α₀`
+    added to the bounds (SharedSubtype-MutableBorrow-Exists). -/
+theorem crossMutBorrow {ρ γ : Option Lifetime} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hm : m = .sharedExists ρ) (hγ : LftLe Γ' γ (some α₀))
+    (h : Value.SatBelowModeB Γ' U m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
+    Value.SatBelowModeB Γ' (some α₀ :: U) (BC.ExtSubtypeMode.cross Γ' m γ) v_c :=
+  ⟨h.1.crossMutBorrow hm hγ, h.2.crossMutBorrow hm⟩
+
+/-- The content of a reserved loan of initial lifetime `α₀` at the mode
+    `cross(Γ', shared-exists(μ), γ)` of SharedSubtype-ReservedLoan-Exists, for a `μ` bounded by
+    `U` and `γ ≤ α₀`, with `α₀` added to the bounds. -/
+theorem crossResLoan {ρ μ γ : Option Lifetime} {m : BC.ExtSubtypeMode} {res vis : Bool}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value} (hm : m = .sharedExists ρ)
+    (hμ : ∀ u ∈ U, LftLe Γ' μ u) (hγ : LftLe Γ' γ (some α₀))
+    (h : Value.SatBelowModeB Γ' U m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
+    Value.SatBelowModeB Γ' (some α₀ :: U)
+      (BC.ExtSubtypeMode.cross Γ' (.sharedExists μ) γ) v_c :=
+  ⟨h.2.atCrossResLoan hm hμ hγ, h.2.crossResLoan hm⟩
+
+/-- Along a subtyping step (which records no new hidden constraint). -/
+theorem subtype {m : BC.ExtSubtypeMode} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γx Α Λ v v') (h : Value.SatBelowModeB Γ' U m v) :
+    Value.SatBelowModeB Γ' U m v' :=
+  h.sub (fun «λ» => hsub.sharedHiddenConstraints_subset Γ' (.sharedExists (some «λ»)))
+
+end Value.SatBelowModeB
+
 /-- `SharedSubtypeVT.mono_strict` for a bounded view in `shared-strict`. -/
 theorem SharedSubtypeVTB.mono_sharedStrict {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hw : BC.Value.WellFormed D Δ.toBC τ)
-    (h : SharedSubtypeVTB U D Δ Γ m v τ) (hm : m = .sharedStrict) :
-    SharedSubtypeVTB U D Δ Γ' m v τ := by
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) (hm : m = .sharedStrict) :
+    SharedSubtypeVTB D Δ U Γ' m v τ := by
   subst hm
   exact (h.toVT.mono_strict hD hΓΓ' hw).toVTB_strict rfl U
 
@@ -55,21 +238,21 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
     (hw : BC.Value.WellFormed D Δ.toBC τ)
     (hsat : Value.SatBelowMode Γ' Γ.hidden m v)
     (hsatU : Value.SatBelowModes Γ' Γ.hidden U v)
-    (h : SharedSubtypeVTB U D Δ Γ m v τ) :
-    SharedSubtypeVTB U D Δ Γ' m v τ := by
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
+    SharedSubtypeVTB D Δ U Γ' m v τ := by
   induction h generalizing Γ' with
   | lit hv hτ hs => exact .lit hv hτ (hs.mono_ext hD hΓΓ' (.lit rfl))
   | symbolicElim hv hτ hs ih =>
-      exact .symbolicElim hv hτ (ih hD hsh hΓΓ' hnew (.lit rfl)
+      exact .symbolicElim hv hτ (ih hsh hΓΓ' hnew (.lit rfl)
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | symbolicSubtype hv hτ hs ih =>
-      exact .symbolicSubtype hv hτ (ih hD hsh hΓΓ' hnew (.lit rfl)
+      exact .symbolicSubtype hv hτ (ih hsh hΓΓ' hnew (.lit rfl)
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | ifThenElseTrue hv hτ hs hc ih =>
       rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
-      have hin := ih hD hsh hΓΓ' hnew hw.2.1
+      have hin := ih hsh hΓΓ' hnew hw.2.1
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
         (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
       rcases hsh with rfl | ⟨ρ, rfl⟩
@@ -86,7 +269,7 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
         exact .ifThenElseTrue hv hτ hin sorry
   | ifThenElseFalse hv hτ hc hs ih =>
       rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
-      have hin := ih hD hsh hΓΓ' hnew hw.2.2
+      have hin := ih hsh hΓΓ' hnew hw.2.2
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
         (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
       rcases hsh with rfl | ⟨ρ, rfl⟩
@@ -102,14 +285,14 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
   | fnPtr hv hτ hs => exact .fnPtr hv hτ (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | tuple hv hτ hlen _ ih =>
       rw [hτ, BC.Value.WellFormed.tuple_iff] at hw
-      exact .tuple hv hτ hlen (fun i hi => ih i hi hD hsh hΓΓ' hnew (hw _ (List.getElem_mem _))
+      exact .tuple hv hτ hlen (fun i hi => ih i hi hsh hΓΓ' hnew (hw _ (List.getElem_mem _))
         (hsat.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_tuple_subset i hi))
         (hsatU.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_tuple_subset i hi)))
   | mutBorrow hv hτ hα hp hc _ =>
       rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
       exact .mutBorrow hv hτ (hΓΓ'.lftLe hα) (hp.mono_ext hD hΓΓ' hw.2.1)
         (hc.mono_sharedStrict hD hΓΓ' hw.2.2.1 hsh.strict_eq)
-  | @mutBorrowExists U D Δ _ _ _ _ ρ _ α₀ _ γ _ _ _ _ τ''_c _ _ v_c hv hτ hm hγ hβ hc hcontent hs
+  | @mutBorrowExists U _ _ _ _ ρ _ α₀ _ γ _ _ _ _ τ''_c _ _ v_c hv hτ hm hγ hβ hc hcontent hs
       ih =>
       subst hm hv
       rw [hτ] at hw
@@ -121,13 +304,13 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
       rcases cross_newHidden hΓΓ' hnew ρ γ with heq | ⟨hstrict, ρ₀, «λ», rfl, hcross, hlam, hlamρ, hlamγ⟩
       case inl =>
         rw [heq]
-        refine ih hD ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓΓ' hnew hwc
+        refine ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓΓ' hnew hwc
           ?_ hsatU.crossMutBorrow
         rw [← heq]
         exact hsat.cross hγ' (fun «λ» hlam => shc_mutBorrow_eq «λ» hlam)
       case inr =>
         rw [hcross]
-        have hstrictView : SharedSubtypeVTB (some α₀ :: U) D Δ Γ' .sharedStrict v_c τ''_c := by
+        have hstrictView : SharedSubtypeVTB D Δ (some α₀ :: U) Γ' .sharedStrict v_c τ''_c := by
           rw [hstrict] at hcontent
           exact hcontent.mono_sharedStrict hD hΓΓ' hwc rfl
         have hα : BC.LftLe Γ' (some «λ») (some α₀) := hlamγ.trans hγ'
@@ -174,7 +357,7 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
   | virtualMutLoanExists hv hm hα hmem hshared =>
       exact .virtualMutLoanExists hv hm (hΓΓ'.lftLe hα) hmem
         (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
-  | @cyclicMutLoan U₀ D₀ Δ₀ Γ₀ m₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan U₀ Γ₀ m₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
       rcases hsh with rfl | ⟨ρ, rfl⟩
       · exact .cyclicMutLoan hv hmem (Pin.mono_sharedStrict hD hΓΓ' hw hshared)
       · -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan uses the pinned relation; as in
@@ -189,16 +372,16 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
       exact .fakeMutLoanExists hv hτ hm (hΓΓ'.lftLe hα) (hi.mono_sharedStrict hD hΓΓ' hw.1 rfl)
   | virtualMutLoanSkip hv _ ih =>
-      exact .virtualMutLoanSkip hv (ih hD hsh hΓΓ' hnew hw
+      exact .virtualMutLoanSkip hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | fakeMutLoanSkip hv _ ih =>
-      exact .fakeMutLoanSkip hv (ih hD hsh hΓΓ' hnew hw
+      exact .fakeMutLoanSkip hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | shrLoan hv hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
-      exact .shrLoan hv hτ (ih hD hsh hΓΓ' hnew hw.1
+      exact .shrLoan hv hτ (ih hsh hΓΓ' hnew hw.1
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | resBorrow hv ha hb hmem hf hs =>
@@ -220,24 +403,24 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
       exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf sorry
   | activatedResBorrow hv ht hi ih =>
       rw [ht, BC.Value.WellFormed.resBorrow_iff] at hw
-      exact .activatedResBorrow hv ht (ih hD hsh hΓΓ' hnew (BC.Value.WellFormed.mutBorrow_iff.mpr
+      exact .activatedResBorrow hv ht (ih hsh hΓΓ' hnew (BC.Value.WellFormed.mutBorrow_iff.mpr
         ⟨BC.Compat.symm hw.1, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩)
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | activatedResBorrowSkip hv hi ih =>
-      exact .activatedResBorrowSkip hv (ih hD hsh hΓΓ' hnew hw
+      exact .activatedResBorrowSkip hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | resBorrowRight hτ hinner ih =>
       rw [hτ, BC.Value.WellFormed.resBorrow_iff] at hw
-      exact .resBorrowRight hτ (ih hD hsh hΓΓ' hnew (BC.Value.WellFormed.mutBorrow_iff.mpr
+      exact .resBorrowRight hτ (ih hsh hΓΓ' hnew (BC.Value.WellFormed.mutBorrow_iff.mpr
         ⟨BC.Compat.symm hw.1, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩) hsat hsatU)
   | resLoan hv ha hb hp hi hmem hs _ =>
       have hrl := BC.Value.WellFormed.resLoan_iff.mp (hs.wf_bwd hD hw)
       exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
         (hi.mono_sharedStrict hD hΓΓ' hrl.2.2.2.1 hsh.strict_eq) hmem
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
-  | @resLoanExists U D Δ _ _ _ v_c _ _ _ _ τ'_c _ _ _ _ _ _ α₀ _ _ α' _ _ μ hv hm hμ hμU ha hb hp
+  | @resLoanExists U _ _ _ v_c _ _ _ _ τ'_c _ _ _ _ _ _ α₀ _ _ α' _ _ μ hv hm hμ hμU ha hb hp
       hcontent hmem hs ih =>
       subst hm hv
       have hwsrc := hs.wf_bwd hD hw
@@ -250,13 +433,13 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
       rcases cross_newHidden hΓΓ' hnew μ α' with heq | ⟨hstrict, μ₀, «λ», rfl, hcross, hlam, hlamμ, hlamα⟩
       case inl =>
         rw [heq]
-        refine ih hD ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓΓ' hnew hwc
+        refine ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓΓ' hnew hwc
           ?_ hsatU.crossResLoan
         rw [← heq]
         exact hsatμ.cross ha' (fun «λ» hlam => shc_resLoan_eq «λ» hlam)
       case inr =>
         rw [hcross]
-        have hstrictView : SharedSubtypeVTB (some α₀ :: U) D Δ Γ' .sharedStrict v_c τ'_c := by
+        have hstrictView : SharedSubtypeVTB D Δ (some α₀ :: U) Γ' .sharedStrict v_c τ'_c := by
           rw [hstrict] at hcontent
           exact hcontent.mono_sharedStrict hD hΓΓ' hwc rfl
         have hα : BC.LftLe Γ' (some «λ») (some α₀) := hlamα.trans ha'
@@ -272,35 +455,35 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
       rw [ht, BC.Value.WellFormed.resLoan_iff] at hw
       exact .activatedResLoan hv ht (hΓΓ'.lftDead hd) hp
         (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw.2.2.2.1))
-        (ih hD hsh hΓΓ' hnew (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩)
+        (ih hsh hΓΓ' hnew (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩)
           (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | ghost hv hi ih =>
-      exact .ghost hv (ih hD hsh hΓΓ' hnew hw
+      exact .ghost hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | activatedResLoanSkip hv hi ih =>
-      exact .activatedResLoanSkip hv (ih hD hsh hΓΓ' hnew hw
+      exact .activatedResLoanSkip hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       rw [hτ, BC.Value.WellFormed.resLoan_iff] at hw
       exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf
-        (ih hD hsh hΓΓ' hnew (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩)
+        (ih hsh hΓΓ' hnew (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩)
           hsat hsatU)
   | box hv hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.box_iff] at hw
-      exact .box hv hτ (ih hD hsh hΓΓ' hnew hw
+      exact .box hv hτ (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | botBot hv hτ hcompat => exact .botBot hv hτ hcompat
   | botEnter hv _ ih =>
-      exact .botEnter hv (ih hD hsh hΓΓ' hnew hw
+      exact .botEnter hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | bot hτ hcompat => exact .bot hτ hcompat
   | shrLoanLeft hv _ ih =>
-      exact .shrLoanLeft hv (ih hD hsh hΓΓ' hnew hw
+      exact .shrLoanLeft hv (ih hsh hΓΓ' hnew hw
         (hsat.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints]))
           (hsatU.child (fun _ => by subst hv; simp [Value.sharedHiddenConstraints])))
   | mutLoanRight hτ hinner _ =>
@@ -308,24 +491,24 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
       exact .mutLoanRight hτ (hinner.mono_sharedStrict hD (LftCtx.ctxLe_kill hΓΓ' _) hw.1 rfl)
   | shrLoanRight hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
-      exact .shrLoanRight hτ (ih hD hsh hΓΓ' hnew hw.1 hsat hsatU)
+      exact .shrLoanRight hτ (ih hsh hΓΓ' hnew hw.1 hsat hsatU)
   | mutLoanRightExists hτ hm _ hs ih =>
       rw [hτ] at hw
-      exact .mutLoanRightExists hτ hm (ih hD hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat hsatU)
+      exact .mutLoanRightExists hτ hm (ih hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat hsatU)
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | resBorrowRightExists hτ hm _ hs ih =>
       rw [hτ] at hw
-      exact .resBorrowRightExists hτ hm (ih hD hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat hsatU)
+      exact .resBorrowRightExists hτ hm (ih hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat hsatU)
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
-  | @lower U _ _ _ _ _ _ ρ _ hm hle hU _ ih =>
+  | @lower U _ _ _ _ ρ _ hm hle hU _ ih =>
       have hU' : ∀ u ∈ U, LftLe Γ' ρ u := fun u hu => hΓΓ'.lftLe (hU u hu)
       exact .lower hm (hΓΓ'.lftLe hle) hU'
-        (ih hD (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hnew hw (hsatU.atAny hU') hsatU)
+        (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hnew hw (hsatU.atAny hU') hsatU)
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
       rw [hτ] at hw
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs
         (fun ρ hmρ l hl => hΓΓ'.lftLe (hηρ ρ hmρ l hl)) hfield hlen
-        (fun k hk hk' => ih k hk hk' hD hsh hΓΓ' hnew (by
+        (fun k hk hk' => ih k hk hk' hsh hΓΓ' hnew (by
           subst hfield
           exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk')
           (hsat.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_adt_subset k hk))
@@ -333,7 +516,7 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
   | adtView hv hτ hmρ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
       rw [hτ] at hw
       exact .adtView hv hτ hmρ hd hlenα hlenτ hcompat hm hfield hlen
-        (fun k hk hk' => ih k hk hk' hD hsh hΓΓ' hnew (by
+        (fun k hk hk' => ih k hk hk' hsh hΓΓ' hnew (by
           subst hfield
           exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk')
           (hsat.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_adt_subset k hk))
@@ -341,7 +524,7 @@ theorem SharedSubtypeVTB.mono {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ �
   | cons hv hτ hlenτ hcompat hlen _ ih =>
       rw [hτ, BC.Value.WellFormed.cons_iff] at hw
       exact .cons hv hτ hlenτ hcompat hlen
-        (fun k hk => ih k hk hD hsh hΓΓ' hnew (hw.2.2 _ (List.getElem_mem _))
+        (fun k hk => ih k hk hsh hΓΓ' hnew (hw.2.2 _ (List.getElem_mem _))
           (hsat.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_adt_subset k hk))
           (hsatU.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_adt_subset k hk)))
 

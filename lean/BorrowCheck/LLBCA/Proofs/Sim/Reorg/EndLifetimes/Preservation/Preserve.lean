@@ -4503,15 +4503,17 @@ structure Value.MutBorrowEndTargets
         PathElems.borrowTrace Q ∧
       BC.LftGe Γ α β ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p
 
-/-- Lean-only: the shared views of the content `v` of a shared loan are transported to its
-    content `v'` after an end transform, in every weakening of the context (given the recorded
-    hidden constraints of `v` below the mode), and the hidden constraints justified inside `v'`
-    below the mode give those of `v` (so that the views up to saturation transport). -/
+/-- Lean-only: the bounded shared views of the content `v` of a shared loan are transported to
+    its content `v'` after an end transform, in every weakening of the context (given the
+    recorded hidden constraints of `v` below the mode and below the bounds), and the hidden
+    constraints justified inside `v'` below the mode give those of `v` (so that the views up to
+    saturation transport). -/
 def Value.LoanViewTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v v' : Value) :
     Prop :=
-  (∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared → BC.Ctx.Le Γ Γ' →
-    Value.SatBelowMode Γ' ∅ m v → SharedSubtypeVT D Δ Γ' m v τ →
-    SharedSubtypeVT D Δ Γ' m v' τ) ∧
+  (∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
+    m.IsShared → BC.Ctx.Le Γ Γ' →
+    Value.SatBelowModeB Γ' U m v → SharedSubtypeVTB D Δ U Γ' m v τ →
+    SharedSubtypeVTB D Δ U Γ' m v' τ) ∧
   (∀ {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}, BC.Ctx.Le Γ Γ' →
     Value.SatBelow Γ' H m v' → Value.SatBelow Γ' H m v)
 
@@ -4519,13 +4521,17 @@ theorem Value.LoanViewTransport.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (v : Value) : Value.LoanViewTransport D Δ Γ v v :=
   ⟨fun _ _ _ h => h, fun _ h => h⟩
 
-/-- The views up to saturation of a shared loan's content are transported by a
-    `Value.LoanViewTransport`. -/
+/-- The bounded views up to saturation of a shared loan's content, in a mode below visible
+    bounds, are transported by a `Value.LoanViewTransport`. -/
 theorem Value.LoanViewTransport.upToSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v v' : Value} {α₀ : Lifetime} {τ : BC.Value} (h : Value.LoanViewTransport D Δ Γ v v')
-    (hv : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ) :
-    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v' τ :=
-  hv.transport h.2 (fun hm hle hsat _ hview => h.1 hm hle hsat hview)
+    {U : List (Option Lifetime)} {v v' : Value} {α₀ : Lifetime} {τ : BC.Value}
+    (h : Value.LoanViewTransport D Δ Γ v v') (hαU : ∀ u ∈ U, BC.LftLe Γ (some α₀) u)
+    (hvis : Value.BoundsVisible Γ U)
+    (hv : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ) :
+    SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v' τ :=
+  hv.transport hαU hvis h.2
+    (fun hle hs => Value.SatBelowBound.rev_of_satBelow (fun ht => h.2 hle ht) hs)
+    (fun hm hle hsat _ hview => h.1 hm hle hsat hview)
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
@@ -4547,10 +4553,10 @@ structure Value.SharedLoanEndTargets
           PlaceEval Γ Ω π v'_inner P capa out' π' ∧
           (∀ {Α : BC.LftSet}, out.WellFormed D Δ Γ Α true →
             (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-            ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-              Value.SatBelowMode Γ ∅ m out →
-              SharedSubtypeVT D Δ Γ m out τ →
-              SharedSubtypeVT D Δ Γ m out' τ))
+            ∀ {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+              Value.SatBelowModeB Γ U m out →
+              SharedSubtypeVTB D Δ U Γ m out τ →
+              SharedSubtypeVTB D Δ U Γ m out' τ))
 
 inductive Value.BorrowEdge
     (v : Value) (source target : LoanId) : Prop where
@@ -4673,13 +4679,15 @@ structure Value.EndTransform
       that the typing `has_type` of the source, which may bind them, transports to the
       target. -/
   hiddenGrows : Value.HiddenGrows source target
-  /-- The view transport needs the hidden constraints recorded for the source below the mode
-      (`Value.SatBelowMode`, the hypothesis of `SharedSubtypeVT.subtype`). -/
-  sharedView : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+  /-- The bounded view transport needs the hidden constraints recorded for the source below the
+      mode and below the bounds (`Value.SatBelowModeB`, the hypothesis of
+      `SharedSubtypeVTB.subtype_of_le`). -/
+  sharedView : ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode}
+    {τ : BC.Value}, m.IsShared →
     BC.Ctx.Le Γ Γ' →
-    Value.SatBelowMode Γ' ∅ m source →
-    SharedSubtypeVT D Δ Γ' m source τ →
-    SharedSubtypeVT D Δ Γ' m target τ
+    Value.SatBelowModeB Γ' U m source →
+    SharedSubtypeVTB D Δ U Γ' m source τ →
+    SharedSubtypeVTB D Δ U Γ' m target τ
   /-- Lean-only: the hidden constraints recorded for the source are recorded for the target or
       entailed, in every weakening of the context (so that the hypothesis of `sharedView` follows
       from that of the target, which the views up to saturation provide). -/
@@ -4692,10 +4700,10 @@ structure Value.EndTransform
       PlaceEval Γ Ω π target P capa out' π' ∧
       (∀ {Α₀ : BC.LftSet}, out.WellFormed D Δ Γ Α₀ true →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-          Value.SatBelowMode Γ ∅ m out →
-          SharedSubtypeVT D Δ Γ m out τ →
-          SharedSubtypeVT D Δ Γ m out' τ)
+        ∀ {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          Value.SatBelowModeB Γ U m out →
+          SharedSubtypeVTB D Δ U Γ m out τ →
+          SharedSubtypeVTB D Δ U Γ m out' τ)
   mutLoanTargets : source.MutLoanTargets D Δ Γ target
   mutLoanOrigins : source.MutLoanOrigins D Δ Γ target
   mutBorrowTargets : source.MutBorrowEndTargets D Δ Γ target
@@ -4792,7 +4800,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         hsub.placeEval_sameEnv hpe hcap _
       exact ⟨out', π', hpe', fun hwf =>
         ⟨hsteps.wellFormed hD ⟨_, hwf⟩,
-          fun hm hsat hview => hsteps.sharedSubtype_true hD hm
+          fun hm hsat hview => hsteps.sharedSubtypeB_true hD hm
             ⟨_, hwf.to_allowDead⟩ hsat hview⟩⟩
     mutLoanTargets := hsub.mutLoanTargets hD hsourceWf
     mutLoanOrigins := hsub.mutLoanOrigins hD hsourceWf
@@ -4826,7 +4834,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       hsub.sharedLoanTargets.read hread husable
     exact ⟨Q', vis', β, v'_inner, htarget,
       hbranches, hle,
-      ⟨fun hm hle' hsat hview => hsteps.sharedSubtype_of_le hD hm hle' (BC.Ctx.Le.refl _)
+      ⟨fun hm hle' hsat hview => hsteps.sharedSubtypeB_of_le hD hm hle' (BC.Ctx.Le.refl _)
         (BC.Ctx.Le.refl _) hle'
         (hsourceWf.read
           (hread.append
@@ -4839,7 +4847,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         exact ⟨out', π', hpe',
           fun hwf => ⟨hsteps'.wellFormed hD ⟨_, hwf⟩,
             fun hm hsat hview =>
-              hsteps'.sharedSubtype_true hD hm ⟨_, hwf.to_allowDead⟩ hsat hview⟩⟩⟩
+              hsteps'.sharedSubtypeB_true hD hm ⟨_, hwf.to_allowDead⟩ hsat hview⟩⟩⟩
   · intro huniq ℓ ℓ' hedge
     cases hedge with
     | @mutLoan Q R vis α₀ α τ_p_0 τ_p current
@@ -5201,10 +5209,10 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
           PlaceEval Γ Ω'' ρ v'_inner P capa out' ρ' ∧
           (∀ {Α₀ : BC.LftSet}, out.WellFormed D Δ Γ Α₀ true →
             (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-            ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-              Value.SatBelowMode Γ ∅ m out →
-              SharedSubtypeVT D Δ Γ m out τ →
-              SharedSubtypeVT D Δ Γ m out' τ)) := by
+            ∀ {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+              Value.SatBelowModeB Γ U m out →
+              SharedSubtypeVTB D Δ U Γ m out τ →
+              SharedSubtypeVTB D Δ U Γ m out' τ)) := by
   cases hread with
   | @base root hlook hinner =>
       by_cases hpos : π.pos = changed

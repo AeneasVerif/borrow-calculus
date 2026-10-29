@@ -1291,10 +1291,10 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).WellFormed D Δ Γ Α true)
     (hshape : (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).toBC.shape =
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-      SharedSubtypeVT D Δ Γ' m (.mutLoan vis ℓ α₀ α_l τ_f τs) τ →
-      SharedSubtypeVT D Δ Γ' m (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) τ := by
-  intro Γ' m τ hm hview
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+      SharedSubtypeVTB D Δ U Γ' m (.mutLoan vis ℓ α₀ α_l τ_f τs) τ →
+      SharedSubtypeVTB D Δ U Γ' m (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) τ := by
+  intro U Γ' m τ hm hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.mutLoan vis ℓ α₀ α_l τ_f τs) σ →
       CompatType D (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) σ := by
@@ -1326,8 +1326,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hsrc)
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hsrc)
   | mutLoan he hle hmem hshared =>
       subst he
       cases hsrc
@@ -1391,11 +1391,11 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).WellFormed D Δ Γ Α true)
     (hshape : (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC.shape =
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape) :
-    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+    ∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ →
-      SharedSubtypeVT D Δ Γ' m (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) τ := by
-  intro Γ' m τ hm hΓΓ' hview
+      SharedSubtypeVTB D Δ U Γ' m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ →
+      SharedSubtypeVTB D Δ U Γ' m (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) τ := by
+  intro U Γ' m τ hm hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) σ →
       CompatType D (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) σ := by
@@ -1428,13 +1428,13 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | lower hmρ hle hinner ih =>
-      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
+  | lower hmρ hle hU hinner ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
   | mutBorrow he hτ hle hpromise hinner ih =>
       subst he
       cases hsrc
       subst hτ
-      have hcoreLe := hinner.toSharedCore_le hm.strict_isShared hD hsourceWf.2.2.2.1 hΓΓ'
+      have hcoreLe := hinner.toVT.toSharedCore_le hm.strict_isShared hD hsourceWf.2.2.2.1 hΓΓ'
       rw [hcore] at hcoreLe
       exact .cyclicMutBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hpromise
         hcoreLe
@@ -1444,7 +1444,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       subst hτ
       subst hmρ
       have hcoreLe :=
-        hinner.toSharedCore_le (BC.ExtSubtypeMode.IsShared.cross_isShared hm _ _) hD
+        hinner.toVT.toSharedCore_le (BC.ExtSubtypeMode.IsShared.cross_isShared hm _ _) hD
           hsourceWf.2.2.2.1 hΓΓ'
       rw [hcore] at hcoreLe
       have hγdead := (hΓΓ'.lftDead hfixed).leDead hγ
@@ -1452,8 +1452,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
         (.deadLe ((hΓΓ'.lftDead hfixed).leDead hβ))
         (mutBorrowExists_pin_compat hD hsourceWf.2.2.1 hsourceWf.2.2.2.2 htargetWf.1
           htargetWf.2.2.2.2.2.2.2.1 htargetWf.2.2.2.2.2.2.2.2 hcomp hγdead hcoreLe hsub)
-        (pinned_trans (Chain.mutBorrowExists_lift hD htargetWf.2.2.2.2.2.2.2.2 hcomp hγdead
-          hcoreLe) hsub)
+        ((Chain.mutBorrowExists_liftB hD htargetWf.2.2.2.2.2.2.2.2 hcomp hγdead
+          hcoreLe).snoc hsub)
   | lit he | var he | cyclicMutBorrow he | cyclicMutBorrowExists he | deadMutBorrow he
   | deadMutBorrowExists he | shrBorrow he | deadShrBorrow he | mutLoan he | mutLoanExists he
   | virtualMutLoan he | virtualMutLoanExists he | cyclicMutLoan he | fakeMutLoan he

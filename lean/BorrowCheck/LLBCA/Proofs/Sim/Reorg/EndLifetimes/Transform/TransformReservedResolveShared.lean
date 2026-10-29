@@ -1080,7 +1080,7 @@ theorem Env.resolveReserved_sbToSl
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some a₀)) value initial := by
   intro πb k a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
-  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, U, hαU, -⟩ := hwf.sbToSl hsource
+  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, U, hαU, hU₀, -⟩ := hwf.sbToSl hsource
   have halive := hnosb hsource
   obtain ⟨πl, vis', a', value', hloan', hle', hrel⟩ :=
     resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan ⟨a₀, halive, hle⟩
@@ -1104,7 +1104,8 @@ theorem Env.resolveReserved_sbToSl
     sorry
   exact ⟨x :: U, lftLe_bounds_cons hαU hu₀ hx, hU',
     (hresolved.subtypeSteps hrel hwf.declsWf
-      (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)).addBound hu₀ hx⟩
+      (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot) hαU
+      hU₀.boundsVisible).addBound hu₀ hx⟩
 
 end
 
