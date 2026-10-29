@@ -61,8 +61,9 @@ end TransportSide
     lifetimes of `v`), the funding `F` of the hidden lifetimes of `v` kept apart from the
     lifetimes `Z` the chain binds, and the forgettability concluded at `F ⊎ Z`. As in
     HasType-Exact, the lifetimes `own(v)` held by the root of `v` need no funding (forgettability
-    does not descend into them). The side conditions (`HiddenBudget`, `TransportSide`) concern
-    the chain's budget and the lifetimes read in `v`. Proof-only. -/
+    does not descend into them). The side conditions (`HiddenBudget`, `TransportSide`, the hidden
+    lifetimes of `v` hidden in `Γ`) concern the chain's budget and the lifetimes read in `v`.
+    Proof-only. -/
 def ChainTransportW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ (μ : Option Lifetime) (Α Αw : BC.LftSet) (S : Finset Lifetime) (F Z : Multiset Lifetime)
     (inside allowDead : Bool),

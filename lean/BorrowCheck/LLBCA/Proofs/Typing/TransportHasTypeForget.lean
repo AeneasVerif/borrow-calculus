@@ -567,12 +567,39 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
       -- `hidden(v_c) ⊆ Γ.hidden`, not recorded by `ChainTransportW`.
       sorry
     | virtualMutLoan α₀ α inner τ_f τs =>
-      -- TODO(exadt-w3): N3 at the VML content: `inner` from its stored forgettability
-      -- `Forgettable₀ (ext Γ) Αw true inner` (the `none → μ^?` change and the `inside = false`
-      -- loan conditions, as in `transportForgettableBackward_aux`) or from its stored typing
-      -- `has_type(inner, τ_f)` in `kill(Γ, α₀)` (`HasTypeY.forgetA`, with the side conditions of
-      -- the typing's budget `hidden(inner)`).
-      sorry
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hle : inner.hiddenOf ≤ (Value.virtualMutLoan α₀ α inner τ_f τs).hiddenOf := by
+        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+      have hiF : inner.hiddenOf ≤ F + Z := by
+        have hF' := hF
+        simp only [Value.own, Multiset.coe_nil, tsub_zero] at hF'
+        exact le_trans (le_trans hle hF') (Multiset.le_add_right F Z)
+      simp only [Value.toBC] at h
+      refine .virtualMutLoan rfl (h.mono_budget (Multiset.le_add_left Z F)) ?_
+      cases inside with
+      | true =>
+        -- the content from its stored forgettability `Forgettable₀ (ext Γ) Αw true inner`,
+        -- retargeted into `Α` and moved from `μ^? = ∅` to `μ^?` (`ForgettableU.mono_cone_mu`)
+        have hiS : ∀ a ∈ inner.hiddenOf, a ∈ S := fun a ha => hH a (Multiset.mem_of_le hle ha)
+        have hiH : ∀ a ∈ inner.hiddenOf, a ∈ Γ.hidden := fun a ha =>
+          hHH a (Multiset.mem_of_le hle ha)
+        have h₁ := hwf.2.2.2.2.1.change_alpha_core hret
+          (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hiS hiS
+        have h₂ : ForgettableU D Δ (.ext Γ) μ Α inner.hiddenOf inner.hiddenOf true inner :=
+          ForgettableU.mono_cone_mu hD (E := inner.hiddenOf.toFinset) h₁
+            ⟨rfl, rfl, rfl, BC.Ctx.Le.refl _, fun _ _ _ h => h⟩
+            (Or.inr ⟨.deadLe .empty, fun x hx =>
+              LftCtx.not_le_of_hidden (hiH x (Multiset.mem_toFinset.mp hx)) hb.2.2⟩)
+            (LftSet.Retarget.refl' _) le_rfl (fun x hx => Multiset.mem_toFinset.mpr hx)
+            (fun x hx => Multiset.mem_toFinset.mpr hx) ⟨_, _, _, hwf.1⟩
+        exact h₂.mono_budget hiF hiF
+      | false =>
+        -- TODO(exadt-w3): N3 at the VML content at `inside = false`: the stored
+        -- forgettability `Forgettable₀ (ext Γ) Αw true inner` is at `inside = true`; the
+        -- `inside = false` loan conditions of `inner` (from `h`: `α`, hence `α₀`, dead) or its
+        -- stored typing `has_type(inner, τ_f)` in `kill(Γ, α₀) = Γ` (`HasTypeY.forgetA`, with
+        -- a `chain_forget` of `τ_f` from the image's) are needed.
+        sorry
     | fakeMutLoan α inner =>
       exact .fakeMutLoan α (ihs _ (by simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
     | shrLoan vis ℓ α inner =>
