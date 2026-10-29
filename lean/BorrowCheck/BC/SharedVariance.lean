@@ -64,10 +64,10 @@ inductive SharedVariance (D : DeclCtx) (X : Finset Lifetime) : SvState → Value
       (∀ i (hi : i < τs.length), SharedVariance D X ς τs[i]) →
       SharedVariance D X ς τ
   /-- SharedVariance-Box -/
-  | box : ∀ {ς : SvState} {τ τ₀ : Value},
-      τ = .box τ₀ →
-      SharedVariance D X ς τ₀ →
-      SharedVariance D X ς τ
+  | box : ∀ {ς : SvState} {v τ : Value},
+      v = .box τ →
+      SharedVariance D X ς τ →
+      SharedVariance D X ς v
   /-- SharedVariance-IfThenElse -/
   | ifThenElse : ∀ {ς : SvState} {τ : Value} {s : SymbolId} {τ₀ τ₁ : Value},
       τ = .ifThenElse s τ₀ τ₁ →
@@ -80,10 +80,10 @@ inductive SharedVariance (D : DeclCtx) (X : Finset Lifetime) : SvState → Value
       (∀ k (hk : k < υs.length), SharedVariance D X ς υs[k]) →
       SharedVariance D X ς τ
   /-- SharedVariance-SharedBorrow -/
-  | shrBorrow : ∀ {ς : SvState} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrBorrow α τ₀ →
-      SharedVariance D X (if LftOptIn α X then .exLe else .ex) τ₀ →
-      SharedVariance D X ς τ
+  | shrBorrow : ∀ {ς : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .shrBorrow α τ →
+      SharedVariance D X (if LftOptIn α X then .exLe else .ex) τ →
+      SharedVariance D X ς v
   /-- SharedVariance-MutBorrow-Exists -/
   | mutBorrowExists : ∀ {ς : SvState} {τ : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       τ = .mutBorrow α τ_p τ_c →
@@ -98,16 +98,16 @@ inductive SharedVariance (D : DeclCtx) (X : Finset Lifetime) : SvState → Value
       SharedVariance D X .strict τ_c →
       SharedVariance D X ς τ
   /-- SharedVariance-MutLoan -/
-  | mutLoan : ∀ {ς : SvState} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .mutLoan α τ₀ →
+  | mutLoan : ∀ {ς : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .mutLoan α τ →
       ς = .exLe ∨ LftOptNotIn α X →
-      SharedVariance D X .strict τ₀ →
-      SharedVariance D X ς τ
+      SharedVariance D X .strict τ →
+      SharedVariance D X ς v
   /-- SharedVariance-SharedLoan -/
-  | shrLoan : ∀ {ς : SvState} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrLoan α τ₀ →
-      SharedVariance D X ς τ₀ →
-      SharedVariance D X ς τ
+  | shrLoan : ∀ {ς : SvState} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .shrLoan α τ →
+      SharedVariance D X ς τ →
+      SharedVariance D X ς v
   /-- SharedVariance-Adt -/
   | adt : ∀ {ς : SvState} {τ : Value} {U : String} {U_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value},

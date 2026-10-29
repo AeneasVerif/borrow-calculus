@@ -3221,8 +3221,8 @@
     ) $,
     $ #nrule(
       name: [SharedVariance-Box],
-      $#psv($D$, $X$, $ς$, $tau_(0)$)$,
-      $#psv($D$, $X$, $ς$, $#tbox($tau_(0)$)$)$,
+      $#psv($D$, $X$, $ς$, $tau$)$,
+      $#psv($D$, $X$, $ς$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-IfThenElse],
@@ -3238,8 +3238,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedVariance-SharedBorrow],
-      $#psv($D$, $X$, $#kw("if") thin #plftoptin($alpha^?$, $X$) thin #kw("then") thin #svexle thin #kw("else") thin #svex$, $tau_(0)$)$,
-      $#psv($D$, $X$, $ς$, $#tshrb($alpha^?$, $tau_(0)$)$)$,
+      $#psv($D$, $X$, $#kw("if") thin #plftoptin($alpha^?$, $X$) thin #kw("then") thin #svexle thin #kw("else") thin #svex$, $tau$)$,
+      $#psv($D$, $X$, $ς$, $#tshrb($alpha^?$, $tau$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
@@ -3259,13 +3259,13 @@
     ) $,
     $ #nrule(
       name: [SharedVariance-MutLoan],
-      $ς = #svexle or #plftoptnotin($alpha^?$, $X$) quad #psv($D$, $X$, $#svstrict$, $tau_(0)$)$,
-      $#psv($D$, $X$, $ς$, $#tmutl($alpha^?$, $tau_(0)$)$)$,
+      $ς = #svexle or #plftoptnotin($alpha^?$, $X$) quad #psv($D$, $X$, $#svstrict$, $tau$)$,
+      $#psv($D$, $X$, $ς$, $#tmutl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [SharedVariance-SharedLoan],
-      $#psv($D$, $X$, $ς$, $tau_(0)$)$,
-      $#psv($D$, $X$, $ς$, $#tshrl($alpha^?$, $tau_(0)$)$)$,
+      $#psv($D$, $X$, $ς$, $tau$)$,
+      $#psv($D$, $X$, $ς$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
   )
   #v(1.4em)
