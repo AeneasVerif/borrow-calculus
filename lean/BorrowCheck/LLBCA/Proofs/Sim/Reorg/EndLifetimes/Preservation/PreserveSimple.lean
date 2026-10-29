@@ -355,27 +355,467 @@ private theorem endLftOpt_toFinset_subset {Γ : BC.LftCtx} (α : Option Lifetime
     simp at hx
   case isFalse => exact Finset.Subset.refl _
 
+/-- Lean-only: `α'^?` is `α^?`, or `∅` in place of a dead `α^?`. Proof-only. -/
+private def LftNorm (Γ : BC.LftCtx) (α' α : Option Lifetime) : Prop :=
+  α' = α ∨ (α' = none ∧ BC.LftDead Γ α)
+
+private theorem LftNorm.mono {Γ Γ' : BC.LftCtx} (hle : BC.Ctx.Le Γ Γ') {α' α : Option Lifetime}
+    (h : LftNorm Γ α' α) : LftNorm Γ' α' α := by
+  rcases h with h | ⟨h, hd⟩
+  case inl => exact Or.inl h
+  case inr => exact Or.inr ⟨h, hle.lftDead hd⟩
+
+private theorem LftNorm.endLftOpt {Γ Γ' : BC.LftCtx} (hle : BC.Ctx.Le Γ Γ') (α : Option Lifetime) :
+    LftNorm Γ' (endLftOpt Γ α) α := by
+  unfold LLBCA.endLftOpt
+  split
+  case isTrue hd => exact Or.inr ⟨rfl, hle.lftDead hd⟩
+  case isFalse => exact Or.inl rfl
+
+private theorem notForbidden_endLftOpt {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {α : Option Lifetime}
+    (h : Γ.NotForbidden α) : Γ.NotForbidden (endLftOpt Γ₀ α) := by
+  unfold LLBCA.endLftOpt
+  split
+  case isTrue =>
+    intro a ha
+    cases ha
+  case isFalse => exact h
+
+/-- Lean-only: `τ₀` is `τ` with some of the lifetimes at the head of a mutable loan, a mutable
+    borrow or a reserved borrow replaced by `∅`, when they are dead. Proof-only. -/
+private inductive DeadHead (Γ : BC.LftCtx) (τ₀ τ : BC.Value) : Prop where
+  | mutLoan : ∀ {α' α : Option Lifetime} {σ : BC.Value},
+      τ₀ = .mutLoan α' σ → τ = .mutLoan α σ → LftNorm Γ α' α → DeadHead Γ τ₀ τ
+  | mutBorrow : ∀ {α' α : Option Lifetime} {σ_p σ_c : BC.Value},
+      τ₀ = .mutBorrow α' σ_p σ_c → τ = .mutBorrow α σ_p σ_c → LftNorm Γ α' α →
+      DeadHead Γ τ₀ τ
+  | resBorrow : ∀ {α' α β' β : Option Lifetime} {σ_p σ_f : BC.Value},
+      τ₀ = .resBorrow α' σ_p β' σ_f → τ = .resBorrow α σ_p β σ_f → LftNorm Γ α' α →
+      LftNorm Γ β' β → DeadHead Γ τ₀ τ
+
+/-- **`chain_forget` at a head whose dead lifetimes are replaced by `∅`**. -/
+private theorem chainForget.deadHead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool}
+    {τ₀ τ : BC.Value} (hd : DeadHead Γ.ctx τ₀ τ) (h : chainForget D Δ Γ μ Α U inside τ) :
+    chainForget D Δ Γ μ Α U inside τ₀ := by
+  /- TODO(exadt-w3): `chain_forget` of a mutable loan / mutable borrow / reserved borrow image
+     whose dead head lifetimes are replaced by `∅`. Prepending the step `τ₀ ≤ τ`
+     (`chainForget.cons`) needs ExtSubtype-Refl on the stored components (`σ ≤ σ` in `Γ°`),
+     i.e. `no_forbidden(Γ, σ)`, which fails when `Γ` consumes a hidden lifetime the stored types
+     mention (the contexts `LeafCtx` of the growth write-backs consume the siblings' binding
+     budgets; no premise of `chain_forget` excludes a consumed lifetime from a stored type that
+     only reaches ExtSubtype-Bot / -ReservedBorrow-Activate / -ReservedLoan-Dead-Right, which do
+     not check it). Without the prepended step, the chain must be replayed from `τ₀`: its
+     ExtSubtype-ReservedBorrow-Activate / -ReservedBorrow-Right / -ReservedLoan-Dead-Right steps
+     copy the dead head lifetime into the next type, and ExtSubtype-MutableLoan-Right / -Same /
+     -SharedLoan-Right then carry it below a new head, so the replay needs a simulation for the
+     replacement of dead lifetimes by `∅` at any position (a dead lifetime is not forbidden,
+     not bindable, and `LftEq` to `∅`), over the mutual recursion of `BC.ExtSubtype` /
+     `ExtSubtypeV` / `ExtForgettable` in both directions (contravariant premises). -/
+  sorry
+
+/-- Lean-only: the value-level replacement performed by one `DirectSimpleEnd` step, with the
+    ended lifetime metadata dead in `Γ`. Proof-only. -/
+private inductive SimpleEndPair (Γ : BC.LftCtx) (old new : Value) : Prop where
+  | resLoanKeep : ∀ {res ℓ α₀ α p c vis β₀ β f ts},
+      old = .resLoan res ℓ α₀ α p c vis β₀ β f ts →
+      new = .resLoan res ℓ α₀ none p c vis β₀ β f ts → BC.LftDead Γ α →
+      SimpleEndPair Γ old new
+  | resBorrowKeep : ∀ {res_b ℓ α₀ α p ts β₀ β f₀ f},
+      old = .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f →
+      new = .resBorrow res_b ℓ α₀ α p ts β₀ none f₀ f → BC.LftDead Γ β →
+      SimpleEndPair Γ old new
+  | cyclicResBorrowKeep : ∀ {ℓ Α_c β₀ β f₀ f p ts},
+      old = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
+      new = .cyclicResBorrow ℓ Α_c β₀ none f₀ f p ts → BC.LftDead Γ β →
+      SimpleEndPair Γ old new
+  | activatedResLoan : ∀ {α p c β f v} {ηs : List Lifetime},
+      old = .activatedResLoan α p c β f v ηs →
+      new = .activatedResLoan (endLftOpt Γ α) p c (endLftOpt Γ β) f v ηs →
+      SimpleEndPair Γ old new
+  | activatedResBorrow : ∀ {α p β f v},
+      old = .activatedResBorrow α p β f v →
+      new = .activatedResBorrow (endLftOpt Γ α) p (endLftOpt Γ β) f v →
+      SimpleEndPair Γ old new
+  | deadMutBorrow : ∀ {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+      {ηs : List Lifetime},
+      old = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
+      new = .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs → SimpleEndPair Γ old new
+  | deadShrBorrow : ∀ {α : Option Lifetime} {τ₀ τ : BC.Value},
+      old = .deadShrBorrow α τ₀ τ → new = .deadShrBorrow none τ₀ τ → SimpleEndPair Γ old new
+  | shrBorrowKeep : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
+      {τ : BC.Value},
+      old = .shrBorrow ℓ α₀ τ₀ α τ → new = .shrBorrow ℓ α₀ τ₀ none τ → SimpleEndPair Γ old new
+  | shrLoan : ∀ {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
+      old = .shrLoan vis ℓ α v → new = .shrLoan vis ℓ none v → BC.LftDead Γ α →
+      SimpleEndPair Γ old new
+  | mutBorrowKeep : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p : BC.Value} {v : Value},
+      old = .mutBorrow ℓ α₀ α τ_p_0 τ_p v → new = .mutBorrow ℓ α₀ none τ_p_0 τ_p v →
+      BC.LftDead Γ α → SimpleEndPair Γ old new
+  | cyclicMutBorrowKeep : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value},
+      old = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v →
+      new = .cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v → BC.LftDead Γ β →
+      SimpleEndPair Γ old new
+  | fakeMutLoan : ∀ {α : Option Lifetime} {v : Value},
+      old = .fakeMutLoan α v → new = .fakeMutLoan none v → SimpleEndPair Γ old new
+  | cyclicMutLoan : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      old = .cyclicMutLoan vis ℓ Α_c α τ_f τs → new = .cyclicMutLoan vis ℓ Α_c none τ_f τs →
+      BC.LftDead Γ α → SimpleEndPair Γ old new
+
+private theorem SimpleEndPair.own_eq {Γ : BC.LftCtx} {old new : Value}
+    (h : SimpleEndPair Γ old new) : new.own = old.own := by
+  cases h with
+  | resLoanKeep hold hnew _ => subst hold hnew; rfl
+  | resBorrowKeep hold hnew _ => subst hold hnew; rfl
+  | cyclicResBorrowKeep hold hnew _ => subst hold hnew; rfl
+  | activatedResLoan hold hnew => subst hold hnew; rfl
+  | activatedResBorrow hold hnew => subst hold hnew; rfl
+  | deadMutBorrow hold hnew => subst hold hnew; rfl
+  | deadShrBorrow hold hnew => subst hold hnew; rfl
+  | shrBorrowKeep hold hnew => subst hold hnew; rfl
+  | shrLoan hold hnew _ => subst hold hnew; rfl
+  | mutBorrowKeep hold hnew _ => subst hold hnew; rfl
+  | cyclicMutBorrowKeep hold hnew _ => subst hold hnew; rfl
+  | fakeMutLoan hold hnew => subst hold hnew; rfl
+  | cyclicMutLoan hold hnew _ => subst hold hnew; rfl
+
+private theorem optLftSet_cons_none_subset (α : Option Lifetime) (l : List (Option Lifetime)) :
+    optLftSet (none :: l) ⊆ optLftSet (α :: l) := by
+  intro x hx
+  cases α with
+  | none => exact hx
+  | some a =>
+    simp only [optLftSet, List.filterMap_cons, id] at hx ⊢
+    exact List.mem_toFinset.mpr (List.mem_cons_of_mem _ (List.mem_toFinset.mp hx))
+
+/-- A dead lifetime keeps no enclosing shared loan below it. -/
+private theorem filterLe_dead {Γ : BC.LftCtx} {α : Option Lifetime} (hd : BC.LftDead Γ α)
+    (Α : BC.LftSet) : BC.LftSet.filterLe Γ α Α = ∅ := by
+  cases α with
+  | none => rfl
+  | some a =>
+    ext x
+    simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter, Finset.notMem_empty,
+      iff_false, not_exists, not_and]
+    intro γ hγ _
+    have hdγ : BC.LftDead Γ (some γ) := hd.leDead hγ.2.1
+    cases hdγ with
+    | mem hn => exact hn hγ.1
+
+/-- **The forgettability leaf of a metadata-only `ReorgEnd` write**, in a context reached by the
+    growth write-backs. -/
+private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {old new : Value} (hpair : SimpleEndPair Γ₀ old new) {Γ : BC.ExtLftCtx}
+    (hle : BC.Ctx.Le Γ₀ Γ.ctx) {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
+    {inside : Bool} (h : ForgettableU D Δ Γ μ Α Y U inside old) :
+    ForgettableU D Δ Γ μ Α Y U inside new := by
+  cases hpair with
+  | resLoanKeep hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | resLoan hv hY hcs ht hnf hc hl =>
+      cases hv
+      rw [extKill_dead hd'] at ht hnf
+      exact .resLoan rfl hY hcs ht hnf (hc.mu_dead_none hd') hl
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
+    | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+    | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | resBorrowKeep hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | resBorrow hv hbT hbF =>
+      cases hv
+      exact .resBorrow rfl
+        (fun hr => (hbT hr).deadHead (.resBorrow (α' := some _) (α := some _) rfl rfl (Or.inl rfl)
+          (Or.inr ⟨rfl, hd'⟩)))
+        (fun hr => (hbF hr).deadHead (.mutBorrow rfl rfl (Or.inr ⟨rfl, hd'⟩)))
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv
+    | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+    | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | cyclicResBorrowKeep hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | cyclicResBorrow hv hb =>
+      cases hv
+      exact .cyclicResBorrow rfl (hb.deadHead (.mutBorrow rfl rfl (Or.inr ⟨rfl, hd'⟩)))
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv
+    | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | activatedResLoan hold hnew =>
+    subst hold hnew
+    cases h with
+    | activatedResLoan hv hnf hloan hi =>
+      cases hv
+      exact .activatedResLoan rfl (notForbidden_endLftOpt hnf)
+        (hloan.deadHead (.mutLoan rfl rfl (LftNorm.endLftOpt hle _))) hi
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+    | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | activatedResBorrow hold hnew =>
+    subst hold hnew
+    cases h with
+    | activatedResBorrow hv hm hi =>
+      cases hv
+      exact .activatedResBorrow rfl
+        (hm.deadHead (.resBorrow rfl rfl (LftNorm.endLftOpt hle _) (LftNorm.endLftOpt hle _))) hi
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+    | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | deadMutBorrow hold hnew =>
+    subst hold hnew
+    exact .deadMutBorrow rfl (fun _ h => nomatch h)
+  | deadShrBorrow hold hnew =>
+    subst hold hnew
+    exact .deadShrBorrow rfl
+  | shrBorrowKeep hold hnew =>
+    subst hold hnew
+    exact .shrBorrow rfl
+  | @shrLoan vis ℓ α v hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | shrLoan hv _ hc =>
+      cases hv
+      cases vis with
+      | false => exact .shrLoan rfl (fun hf => nomatch hf) hc
+      | true =>
+        refine .shrLoan rfl (fun _ => Or.inr (Or.inl .empty)) ?_
+        simp only [↓reduceIte] at hc ⊢
+        exact hc.change_alpha_core (S := Γ.forbidden ∪ Y.toFinset ∪ U.toFinset ∪ _)
+          (fun β hβ => by
+            rcases Finset.mem_insert.mp hβ with rfl | hβ
+            case inl => exact Or.inl hd'
+            case inr => exact Or.inr (Or.inl (Finset.mem_insert_of_mem hβ)))
+          (fun _ hx => Finset.mem_union_left _ (Finset.mem_union_left _
+            (Finset.mem_union_left _ hx)))
+          (fun _ hx => Finset.mem_union_left _ (Finset.mem_union_left _
+            (Finset.mem_union_right _ (Multiset.mem_toFinset.mpr hx))))
+          (fun _ hx => Finset.mem_union_left _ (Finset.mem_union_right _
+            (Multiset.mem_toFinset.mpr hx)))
+          (fun _ hx => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr hx))
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
+    | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+    | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | mutBorrowKeep hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | mutBorrow hv hY hcs hch hnf hc =>
+      cases hv
+      rw [extKill_dead hd'] at hch hnf
+      exact .mutBorrow rfl hY hcs hch hnf (hc.mu_dead_none hd')
+    | var hv | lit hv | tuple hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+    | box hv | adt hv | bot hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | cyclicMutBorrowKeep hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | cyclicMutBorrow hv hY hcs hch hc =>
+      cases hv
+      exact .cyclicMutBorrow rfl hY hcs hch (hc.mu_dead_none hd')
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+    | box hv | adt hv | bot hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | fakeMutLoan hold hnew =>
+    subst hold hnew
+    cases h with
+    | fakeMutLoan hv _ hi =>
+      cases hv
+      exact .fakeMutLoan rfl (Or.inr .empty) hi
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+    | box hv | adt hv | bot hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+  | cyclicMutLoan hold hnew hd =>
+    subst hold hnew
+    have hd' := hle.lftDead hd
+    cases h with
+    | cyclicMutLoan hv hbc =>
+      cases hv
+      exact .cyclicMutLoan rfl (hbc.deadHead (.mutLoan rfl rfl (Or.inr ⟨rfl, hd'⟩)))
+    | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+    | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+    | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+    | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+    | box hv | adt hv | bot hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
+
+/-- **The positional-typing leaf of a metadata-only `ReorgEnd` write**, in a context reached
+    by the growth write-backs: HasType-Exact / -Tail / -Bot as in `HasTypeY.leaf_of_step_le`;
+    the structural typings of a mutable borrow, a reserved loan and a hidden shared loan are
+    rebuilt for the written node (the ended lifetime is dead, so it bounds every lifetime it
+    bounded and keeps no enclosing shared loan). -/
+private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ₀ : BC.LftCtx} {H : Finset Lifetime} {old new : Value} (hpair : SimpleEndPair Γ₀ old new)
+    (hwf : old.WeakWellFormed D Δ) (hsame : new.hiddenOf = old.hiddenOf)
+    (hoH : old.hiddenOf.toFinset ⊆ H)
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, LeafCtx Γ₀ H Γ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value}
+    (hL : LeafCtx Γ₀ H Γ) (hYH : Y.toFinset ⊆ H) (hUH : U.toFinset ⊆ H)
+    (h : HasTypeY D Δ Γ Α Y U old τ) :
+    HasTypeY D Δ Γ Α (Y + 0) U new τ := by
+  have hS : new.hiddenOf = old.hiddenOf + 0 := by rw [add_zero, hsame]
+  have hown : new.hiddenOf - (new.own : Multiset Lifetime) ≤
+      old.hiddenOf - (old.own : Multiset Lifetime) + 0 := by
+    rw [add_zero, hsame, hpair.own_eq]
+  have hF : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ H Γ →
+      ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + 0) U inside new :=
+    fun hL hf => by
+      rw [add_zero]
+      exact ForgettableU.simpleEnd hpair hL.2.1 hf
+  generalize hv : old = v at h
+  induction h with
+  | exact htgt hY hnf =>
+    subst hv htgt
+    exact HasTypeY.leaf_exact_le hown hleafStep hL hY hnf
+  | tail _ hch hY hU hU₁ hcons hnf ih =>
+    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ hv) hch hY hU hU₁ hcons hnf
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+    subst hv htgt
+    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hc hch hxf
+      hcompat hf hct hnf
+  | tuple hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | cons hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj hc =>
+    subst hv hsrc htgt
+    cases hpair with
+    | mutBorrowKeep hold hnew hd =>
+      cases hold
+      subst hnew
+      have hd' := hL.2.1.lftDead hd
+      rw [filterLe_dead hd'] at hc
+      rw [add_zero]
+      refine .mutBorrow rfl rfl (.deadLe (hd'.leDead hge)) ⟨(fun _ h => nomatch h), hnf.2⟩ hp
+        hnfp hnfp' hYc hUc hUcY ?_ hc
+      refine Finset.subset_empty.mp (hdisj ▸ Finset.inter_subset_inter subset_rfl ?_)
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (optLftSet_cons_none_subset _ _) subset_rfl) subset_rfl
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj hc =>
+    subst hv hsrc htgt
+    cases hpair with
+    | resLoanKeep hold hnew hd =>
+      cases hold
+      subst hnew
+      have hd' := hL.2.1.lftDead hd
+      rw [filterLe_dead hd'] at hc
+      rw [add_zero]
+      refine .resLoan rfl rfl (.deadLe (hd'.leDead hge)) hle
+        ⟨(fun _ h => nomatch h), hnf.2.1, hnf.2.2.1, hnf.2.2.2⟩ hp hf hnfp hnfp' hnff hnff' hYc
+        hUc hUcY ?_ hc
+      refine Finset.subset_empty.mp (hdisj ▸ Finset.inter_subset_inter subset_rfl ?_)
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (optLftSet_cons_none_subset _ _) subset_rfl) subset_rfl)
+        subset_rfl) subset_rfl
+    | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | shrLoanHidden hsrc hin =>
+    subst hv hsrc
+    cases hpair with
+    | shrLoan hold hnew _ =>
+      cases hold
+      subst hnew
+      rw [add_zero]
+      exact .shrLoanHidden rfl hin
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | ghost hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | box hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | ifThenElseTrue hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | ifThenElseFalse hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+
 /-- **The leaf obligations of a metadata-only `ReorgEnd` write** (`Value.EndWriteLeaf`): every
     `DirectSimpleEnd` step replaces a node by the same node with some of its lifetime metadata
     ended (its hidden lifetimes, children and stored types unchanged), so the positional typings
     and forgettability of the replaced node transfer to the written one in every context the
-    growth write-backs reach. -/
-private theorem DirectSimpleEnd.endWriteLeaf {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : Path} {old new : Value} (hD : D.WellFormed)
-    (hstep : DirectSimpleEnd (Γ.killSet Alpha) Ω Ω')
-    (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
-    (hwf : ∃ Α, old.WellFormed D Δ (Γ.killSet Alpha) Α true) :
-    Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new := by
-  /- TODO(exadt-w3): per `DirectSimpleEnd` constructor (resLoanKeep, resBorrowKeep,
-     cyclicResBorrowKeep, activatedResLoan, activatedResBorrow, deadMutBorrow, deadShrBorrow,
-     shrBorrowKeep, shrLoan, mutBorrowKeep, cyclicMutBorrowKeep, fakeMutLoan, cyclicMutLoan):
-     invert `HasTypeY` / `ForgettableU` of the node in a context `Γ'` with `LeafCtx` (binding
-     nothing, weakening `kill(Γ, Α)`, consuming hidden lifetimes) and rebuild them for the
-     written node (the growth is `0`: hidden lists and retained lists are unchanged). The
-     constructors without structural typing (`Value.NoStructuralTyping`) go through
-     HasType-Exact / -Tail / -Bot with the leaf step of the write's BC-origin step; the ended
-     metadata is checked against `Γ'` (dead in `kill(Γ, Α)`, hence in every weakening). -/
-  sorry
+    growth write-backs reach (the ended metadata is dead in `kill(Γ, Α)`, hence in every
+    weakening). -/
+private theorem SimpleEndPair.endWriteLeaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {old new : Value} (hpair : SimpleEndPair Γ.toLftCtx old new)
+    (hwf : old.WeakWellFormed D Δ) (hsame : new.hiddenOf = old.hiddenOf)
+    (hoH : old.hiddenOf.toFinset ⊆ Γ.hidden)
+    (hnewOrigin : BCOriginStep D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden) :
+    Value.EndWriteLeaf D Δ Γ old new := by
+  have hz : new.hiddenOf - old.hiddenOf = 0 := by
+    rw [hsame]
+    ext x
+    simp only [Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
+  refine ⟨fun hL hYH hUH ht => ?_, fun hL hf => ?_⟩
+  · rw [hz]
+    exact HasTypeY.simpleEnd hD hpair hwf hsame hoH
+      (fun hL' hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC hL' hnf) hL hYH hUH ht
+  · rw [hz, add_zero]
+    exact ForgettableU.simpleEnd hpair hL.2.1 hf
 
 /-- One `ReorgEnd` step that rewrites a single value in place.
 
@@ -394,6 +834,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hstep : DirectSimpleEnd
       (Γ.killSet Alpha) Ω Ω')
+    (hpair : SimpleEndPair (Γ.killSet Alpha) old new)
     (hnewWf : ∀ {Α : BC.LftSet},
       old.WellFormed D Δ (Γ.killSet Alpha) Α true →
       new.WellFormed D Δ (Γ.killSet Alpha) Α true)
@@ -435,9 +876,12 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       (hsub hwf).toEndTransform hinv.wellFormed.declsWf hwf hback
   have hnewVal : new.AllValidLifetimes Γ :=
     (hstep.allValid hinv.allValid).read hwrite.read_written
-  have hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new :=
-    DirectSimpleEnd.endWriteLeaf hinv.wellFormed.declsWf hstep hread hwrite
-      (hinv.wellFormed.wellFormed_read hread)
+  have hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new := by
+    obtain ⟨_, hwfOld⟩ := hinv.wellFormed.wellFormed_read hread
+    exact SimpleEndPair.endWriteLeaf hinv.wellFormed.declsWf hpair
+      (hwfOld.weak hinv.wellFormed.declsWf)
+      (by simp only [Value.hiddenOf, hnewHidden'.1, hnewHidden'.2])
+      (hinv.read_hiddenOf_live hhid hread) hnewOrigin (Value.newBC_of_subset hnewLfts)
   have hlocalPres :=
     hwrite.endWrite_preserves_transport hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -556,7 +1000,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (.activatedResLoan hread hmem hwrite)
+        (.activatedResLoan hread hmem hwrite) (.activatedResLoan rfl rfl)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_ ?_
       · intro μ Α Y inside hf
         cases hf with
@@ -623,7 +1067,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (.activatedResBorrow hread hmem hwrite)
+        (.activatedResBorrow hread hmem hwrite) (.activatedResBorrow rfl rfl)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_ ?_
       · intro μ Α Y inside hf
         cases hf with
@@ -678,7 +1122,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (.resLoanKeep hread hmem hlive hwrite)
+        (.resLoanKeep hread hmem hlive hwrite) (.resLoanKeep rfl rfl hd)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_ ?_
       · intro μ Α Y inside hf
         cases hf with
@@ -745,7 +1189,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
         (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
-        (.resBorrowKeep hread hmem hlive hwrite)
+        (.resBorrowKeep hread hmem hlive hwrite) (.resBorrowKeep rfl rfl hd)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_ ?_
       · intro μ Α Y inside hf
         cases hf with
@@ -799,6 +1243,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
         (.cyclicResBorrowKeep hread hmem hlive hwrite)
+        (.cyclicResBorrowKeep rfl rfl hd)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_ ?_
       · intro μ Α Y inside hf
         cases hf with
@@ -889,7 +1334,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
         (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
-        (.deadMutBorrow hread hmem hwrite)
+        (.deadMutBorrow hread hmem hwrite) (.deadMutBorrow rfl rfl)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ₀ τ
@@ -951,7 +1396,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
         (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
-        (.deadShrBorrow hread hmem hwrite)
+        (.deadShrBorrow hread hmem hwrite) (.deadShrBorrow rfl rfl)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ τ₀ α τ
@@ -1009,7 +1454,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
         (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
-        (.shrBorrowKeep hread hmem hdead hlive hwrite)
+        (.shrBorrowKeep hread hmem hdead hlive hwrite) (.shrBorrowKeep rfl rfl)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | shrLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ α inner
@@ -1110,7 +1555,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (.shrLoan hread hmem hdead hwrite)
+        (.shrLoan hread hmem hdead hwrite) (.shrLoan rfl rfl hdead)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p_0 τ_p current
@@ -1181,6 +1626,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           | deref => exact h
           | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
+        (.mutBorrowKeep rfl rfl hdead)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | cyclicMutBorrowKeep hread hmem hwrite =>
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current
@@ -1250,7 +1696,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | cycle => exact h
           | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (.cyclicMutBorrowKeep hread hmem hwrite)
+        (.cyclicMutBorrowKeep hread hmem hwrite) (.cyclicMutBorrowKeep rfl rfl hdead)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α inner
@@ -1308,7 +1754,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
-        (.fakeMutLoan hread hmem hdead hwrite)
+        (.fakeMutLoan hread hmem hdead hwrite) (.fakeMutLoan rfl rfl)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback horigin
   | cyclicMutLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ Α_c α τ_f τs
@@ -1383,7 +1829,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (hnewCovered := Value.HardCovered.of_head
           (fun _ => by simp only [Value.HardHeadLive, BC.LftLiveOpt])
           fun _ _ h => by simp [Value.childAt] at h)
-        (.cyclicMutLoan hread hmem hdead hwrite)
+        (.cyclicMutLoan hread hmem hdead hwrite) (.cyclicMutLoan rfl rfl hdead)
         hnewWf hnewForget hnewEnd
         (fun _ => by simp only [Value.NoHardPendingIn, BC.LftLiveOpt]) hnewFrozen hsub hback horigin
 

@@ -203,16 +203,16 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret)
   have hleaf_b : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₂) := by
-    /- TODO(exadt-w3): the leaf obligations of ReorgEnd-MutableBorrow-Kill's borrow write, in
-       a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming hidden
-       lifetimes): a positional typing of `MB(ℓ, α₀, α, τ_(p,0), τ_p, v_c)` (HasType-MutableBorrow
-       typing `v_c` at its funding, or HasType-Exact / -Tail / -Bot) gives one of
-       `DMB(∅, τ_(p,0), τ_p, sharedCore(v_c), toBC(v_c), η⃗_r)` at the funding raised by
-       `η⃗_r ∖ hidden(v_c)` (HasType-Exact owning `η⃗_r`, then HasType-Tail along the BC step
-       `toBC(DMB) ≤ toBC(MB)`, `α` dead); and the forgettability of the borrow
-       (Forgettable-MutableBorrow) gives that of the dead borrow (Forgettable-DeadMutableBorrow),
-       as `hdeadForget` does in `ext(kill(Γ, Α))`. -/
-    sorry
+    obtain ⟨_, hbWf⟩ := hinv.wellFormed.wellFormed_read hborrow
+    exact Value.EndWriteLeaf.mutBorrow_deadMutBorrow hD (hbWf.weak hD) hdeadGrows.le
+      (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin
+      (Value.newBC_of_subset (by
+        intro x hx
+        simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, htoCurrent] at hx ⊢
+        rcases hx with (hx | hx) | hx
+        · simp at hx
+        · exact Or.inl (Or.inr hx)
+        · exact Or.inr hx))
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
