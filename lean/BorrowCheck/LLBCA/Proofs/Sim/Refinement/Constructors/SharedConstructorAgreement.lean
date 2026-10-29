@@ -501,7 +501,7 @@ theorem SharedSubtypeVT.cons_index_eq
       subst hv
       have hl := (hΩ.allLive_of_envRead hr).2.2.1
       exact ((BC.LftDead.leDead (hs.resLoan_cons_dead hlive) hb).not_live hl).elim
-  | resLoanExists hv hmρ ha hb hp hc hm hs =>
+  | resLoanExists hv hmρ _ ha hb hp hc hm hs =>
       subst ht₀
       exact (hlive.2 _ hmρ (BC.LftDead.leDead (hs.resLoan_cons_dead hlive) hb)).elim
   | cyclicResLoan hv hb hm hs =>

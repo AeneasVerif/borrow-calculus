@@ -162,7 +162,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
       subst hv₀ ht₀
       cases hv
       exact (BC.LftDead.leDead (hs.resLoan_adt_dead hlive) hb).not_live hl
-  | resLoanExists hv hmρ ha hb hp hc hm hs =>
+  | resLoanExists hv hmρ _ ha hb hp hc hm hs =>
       subst hv₀ ht₀
       cases hv
       exact hlive.2 _ hmρ (BC.LftDead.leDead (hs.resLoan_adt_dead hlive) hb)

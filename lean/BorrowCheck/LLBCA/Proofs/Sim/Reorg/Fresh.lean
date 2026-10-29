@@ -483,24 +483,28 @@ private theorem extSubtype_substLifetimes_layout {Δ : TyVarCtx} {Γ₀ : BC.Lft
     (binding `X_i`) in a context binding and consuming nothing are renamed along
     `swap(α, δ)` (`BC.ExtSubtype.substLifetimes`, `δ` fresh), which fixes the context and makes
     the intermediate types and the bound sets avoid `α`; every renamed step then transports
-    by `BC.ExtSubtype.addLive`. The renamed endpoints differ from the original ones in layout
-    annotations only (`α` occurs in neither non-layout part), and are related to them by
-    steps binding nothing. -/
+    by `BC.ExtSubtype.addLive`, in its renamed mode (each step has its own mode `m_i`). The
+    renamed endpoints differ from the original ones in layout annotations only (`α` occurs in
+    neither non-layout part), and are related to them by steps binding nothing, in any
+    mode `m`. -/
 private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     {α : Lifetime} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {n : Nat}
     {τs : Fin (n + 1) → BC.Value} {Xs : Fin n → Finset Lifetime}
+    {ms : Fin n → BC.ExtSubtypeMode}
     (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : Γ.exists = ∅)
     (hco : Γ.consumed = ∅) (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
-    (hcons : Γ'.consumed = Γ.consumed) (hm : ∀ ρ, m = .sharedExists ρ → ρ ≠ some α)
+    (hcons : Γ'.consumed = Γ.consumed)
     (hΑ : ∀ β ∈ Α, β ≠ some α)
     (E : Finset Lifetime)
     (hwa : (τs 0).WellFormed D Δ.toBC) (h₀ : α ∉ (τs 0).lifetimes)
-    (hsteps : ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+    (hsteps : ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α (ms i)
       (τs i.castSucc) (τs i.succ)) :
-    ∃ δ : Lifetime, (∀ i, δ ∉ Xs i) ∧ δ ∉ E ∧
+    ∃ δ : Lifetime, (∀ i, δ ∉ Xs i) ∧ δ ∉ E ∧ δ ≠ α ∧
+      (∀ i r, ms i = .sharedExists (some r) → r ≠ δ) ∧
       (∀ j, α ∉ ((τs j).substLifetimes (Equiv.swap α δ)).allLifetimes) ∧
       (∀ i, BC.ExtSubtype D Δ.toBC (Γ'.withExists (Γ'.exists ∪ (Xs i).image (Equiv.swap α δ)))
-        Α m ((τs i.castSucc).substLifetimes (Equiv.swap α δ))
+        Α ((ms i).substLifetimes (Equiv.swap α δ))
+        ((τs i.castSucc).substLifetimes (Equiv.swap α δ))
         ((τs i.succ).substLifetimes (Equiv.swap α δ))) ∧
       BC.ExtSubtype D Δ.toBC Γ' Α m (τs 0) ((τs 0).substLifetimes (Equiv.swap α δ)) ∧
       (α ∉ (τs (Fin.last n)).lifetimes →
@@ -516,12 +520,18 @@ private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
   obtain ⟨δ, hδ⟩ := Infinite.exists_notMem_finset (Γ.ctx.lifetimes ∪ {α} ∪
     Finset.univ.biUnion (fun i => (τs i).allLifetimes) ∪ Finset.univ.biUnion Xs ∪
     Α.biUnion (fun β => β.toList.toFinset) ∪
-    (match m with
+    Finset.univ.biUnion (fun i => match ms i with
       | .sharedExists r => r.toList.toFinset
       | _ => ∅) ∪ E)
   simp only [Finset.mem_union, Finset.mem_singleton, Finset.mem_biUnion, Finset.mem_univ,
     true_and, not_or, not_exists] at hδ
   obtain ⟨⟨⟨⟨⟨⟨hδΓ, hδα⟩, hδτ⟩, hδX⟩, hδΑ⟩, hδm⟩, hδE⟩ := hδ
+  have hδms : ∀ i r, ms i = .sharedExists (some r) → r ≠ δ := by
+    intro i r hr hrδ
+    subst hrδ
+    have := hδm i
+    rw [hr] at this
+    simp at this
   have hfix : ∀ x, x ≠ α → x ≠ δ → Equiv.swap α δ x = x :=
     fun x hxα hxδ => Equiv.swap_apply_of_ne_of_ne hxα hxδ
   have hαΓ := BC.LftCtx.not_mem_lifetimes_of_fresh hfresh
@@ -544,18 +554,24 @@ private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
       have hxα : x ≠ α := fun he => hΑ _ hβ (he ▸ rfl)
       have hxδ : x ≠ δ := fun he => hδΑ _ ⟨hβ, by simp [he]⟩
       simp only [Option.map_some, id, hfix x hxα hxδ]
-  have hmfix : m.substLifetimes (Equiv.swap α δ) = m := by
-    cases m with
-    | regular => rfl
-    | fnptr => rfl
-    | sharedStrict => rfl
+  have hmα : ∀ i ρ, (ms i).substLifetimes (Equiv.swap α δ) = .sharedExists ρ →
+      ρ ≠ some α := by
+    intro i ρ hρ hρα
+    subst hρα
+    generalize hM : ms i = M at hρ
+    cases M with
+    | regular => cases hρ
+    | fnptr => cases hρ
+    | sharedStrict => cases hρ
     | sharedExists r =>
+      simp only [BC.ExtSubtypeMode.substLifetimes] at hρ
+      injection hρ with hρ
       rcases r with _ | x
-      case none => rfl
+      case none => cases hρ
       case some =>
-        have hxα : x ≠ α := fun he => hm _ rfl (he ▸ rfl)
-        have hxδ : x ≠ δ := fun he => hδm (by simp [he])
-        simp only [BC.ExtSubtypeMode.substLifetimes, Option.map_some, hfix x hxα hxδ]
+        simp only [Option.map_some, Option.some.injEq, Equiv.swap_apply_eq_iff,
+          Equiv.swap_apply_left] at hρ
+        exact hδms i x hM hρ
   have havoid : ∀ j, α ∉ ((τs j).substLifetimes (Equiv.swap α δ)).allLifetimes := by
     intro j hj'
     rw [BC.Value.allLifetimes_substLifetimes] at hj'
@@ -575,7 +591,7 @@ private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     hfix x (fun he => h₀ (he ▸ hx))
       (fun he => hδτ 0 (he ▸ BC.Value.lifetimes_subset_allLifetimes _ hx))
   have ha := extSubtype_substLifetimes_layout (Γ₀ := Γ'.ctx) (Α := Α) (m := m) hD hwa hfixa
-  refine ⟨δ, hδX, hδE, havoid, fun i => ?_, hΓ' ▸ ha.1, fun h₁ => ?_⟩
+  refine ⟨δ, hδX, hδE, fun he => hδα he, hδms, havoid, fun i => ?_, hΓ' ▸ ha.1, fun h₁ => ?_⟩
   case refine_2 =>
     have hfixb : ∀ x ∈ (τs (Fin.last n)).lifetimes, Equiv.swap α δ x = x := fun x hx =>
       hfix x (fun he => h₁ (he ▸ hx))
@@ -584,10 +600,10 @@ private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     exact hΓ' ▸ hb.2
   have hr := (BC.ExtSubtype.substLifetimes (D := D) (Δ := Δ.toBC) (Equiv.swap α δ)).1
     (hsteps i)
-  rw [hctxfix (Xs i), hΑfix, hmfix] at hr
+  rw [hctxfix (Xs i), hΑfix] at hr
   refine BC.ExtSubtype.addLive (Γ := Γ.withExists (Γ.exists ∪ (Xs i).image (Equiv.swap α δ)))
     (Γ' := Γ'.withExists (Γ'.exists ∪ (Xs i).image (Equiv.swap α δ))) hfresh ?_ ?_ hctx ?_
-    hcons hm hΑ (havoid _) (havoid _) hr
+    hcons (hmα i) hΑ (havoid _) (havoid _) hr
   case refine_1 =>
     simp only [BC.ExtLftCtx.withExists, hX, Finset.empty_union]
     exact hαX i
@@ -610,8 +626,8 @@ private theorem Chain.addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Y : LftMu
     (h : Chain D Δ Γ Y Α .regular a b) : Chain D Δ Γ' Y Α .regular a b := by
   obtain ⟨n, τs, Xs, h0, hn, hcov, hsteps⟩ := h
   subst h0 hn
-  obtain ⟨δ, hδX, -, -, hstep, ha, hb⟩ := steps_addLive hD hfresh hX hC hctx hex hcons
-    (fun _ he => by cases he) hΑ ∅ hwa h₀ hsteps
+  obtain ⟨δ, hδX, -, -, -, -, hstep, ha, hb⟩ := steps_addLive (m := .regular) hD hfresh hX hC
+    hctx hex hcons hΑ ∅ hwa h₀ hsteps
   have hαX : ∀ i, α ∉ Xs i := by
     intro i hx
     have := LftMultiset.Covers.bounds hcov i α hx
@@ -625,33 +641,44 @@ private theorem Chain.addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Y : LftMu
       fun i => himage i ▸ hstep i⟩
   exact Chain.cons ha (Chain.snoc hchain (hb h₁))
 
-/-- A pinned relation as an explicit sequence of steps. -/
+/-- A pinned relation as an explicit sequence of steps, each in its own step mode. -/
 private theorem Pin.toSteps {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value} (h : Pin D Δ Γ Α m a b) :
-    ∃ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime),
-      τs 0 = a ∧ τs (Fin.last n) = b ∧
-      ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+    ∃ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime)
+      (ms : Fin n → BC.ExtSubtypeMode),
+      τs 0 = a ∧ τs (Fin.last n) = b ∧ (∀ i, Pin.StepMode Γ m (ms i)) ∧
+      ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α (ms i)
         (τs i.castSucc) (τs i.succ) := by
   induction h using Relation.ReflTransGen.head_induction_on with
-  | refl => exact ⟨0, fun _ => b, Fin.elim0, rfl, rfl, fun i => i.elim0⟩
+  | refl => exact ⟨0, fun _ => b, Fin.elim0, Fin.elim0, rfl, rfl, fun i => i.elim0,
+      fun i => i.elim0⟩
   | @head a' c hac _ ih =>
-    obtain ⟨X, hX⟩ := hac
-    obtain ⟨n, τs, Xs, h0, hn, hsteps⟩ := ih
-    refine ⟨n + 1, Fin.cons a' τs, Fin.cons X Xs, rfl, ?_, ?_⟩
+    obtain ⟨X, m', hm', hX⟩ := hac
+    obtain ⟨n, τs, Xs, ms, h0, hn, hms, hsteps⟩ := ih
+    refine ⟨n + 1, Fin.cons a' τs, Fin.cons X Xs, Fin.cons m' ms, rfl, ?_, ?_, ?_⟩
     · rw [← hn, ← Fin.succ_last]
       exact Fin.cons_succ (α := fun _ => BC.Value) a' τs (Fin.last n)
     · intro i
       induction i using Fin.cases with
       | zero =>
+        rw [Fin.cons_zero]
+        exact hm'
+      | succ i =>
+        rw [Fin.cons_succ]
+        exact hms i
+    · intro i
+      induction i using Fin.cases with
+      | zero =>
         have e : (0 : Fin (n + 1)).castSucc = 0 := rfl
-        rw [e, Fin.cons_zero, Fin.cons_zero, Fin.cons_succ, h0]
+        rw [e, Fin.cons_zero, Fin.cons_zero, Fin.cons_zero, Fin.cons_succ, h0]
         exact hX
       | succ i =>
         have e : i.succ.castSucc = i.castSucc.succ := rfl
         have h1 := Fin.cons_succ (α := fun _ => BC.Value) a' τs i.castSucc
         have h2 := Fin.cons_succ (α := fun _ => BC.Value) a' τs i.succ
         have h3 := Fin.cons_succ (α := fun _ => Finset Lifetime) X Xs i
-        rw [e, h1, h2, h3]
+        have h4 := Fin.cons_succ (α := fun _ => BC.ExtSubtypeMode) m' ms i
+        rw [e, h1, h2, h3, h4]
         exact hsteps i
 
 /-- A lifetime outside both `hidden_adt(c)` and `retained(c)` is not hidden in `c`. -/
@@ -1274,9 +1301,9 @@ private theorem chainForget.addLive {Δ : TyVarCtx} {Γ : LftCtx} {C : Finset Li
     omega
   obtain ⟨n, τs, Xs, h0, hn, hcov, hsteps⟩ := hch
   subst h0 hn
-  obtain ⟨δ, hδX, hδE, havoid, hstep, ha, -⟩ :=
-    steps_addLive (Γ := ⟨Γ, ∅, ∅⟩) (Γ' := ⟨Γ.addLive α, ∅, ∅⟩) hD hfresh rfl rfl rfl rfl rfl
-      (fun _ he => by cases he) hΑ
+  obtain ⟨δ, hδX, hδE, -, -, havoid, hstep, ha, -⟩ :=
+    steps_addLive (m := .regular) (Γ := ⟨Γ, ∅, ∅⟩) (Γ' := ⟨Γ.addLive α, ∅, ∅⟩) hD hfresh
+      rfl rfl rfl rfl rfl hΑ
       (X ∪ (Γ : BC.LftCtx).lifetimes ∪ μ.toList.toFinset ∪ Α.biUnion (fun β => β.toList.toFinset))
       hwτ (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hτ) hsteps
   simp only [Finset.mem_union, Finset.mem_biUnion, not_or, not_exists, not_and] at hδE
@@ -1779,17 +1806,52 @@ private theorem pinned_addLive {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifetime}
     (h₀ : BC.Value.AllValidLifetimes Γ τ₀) (h₁ : BC.Value.AllValidLifetimes Γ τ₁)
     (h : Pin D Δ (.ext Γ) ∅ m τ₀ τ₁) :
     Pin D Δ (.ext (Γ.addLive α)) ∅ m τ₀ τ₁ := by
-  obtain ⟨n, τs, Xs, h0, hn, hsteps⟩ := Pin.toSteps h
+  obtain ⟨n, τs, Xs, ms, h0, hn, hms, hsteps⟩ := Pin.toSteps h
   subst h0 hn
-  obtain ⟨δ, -, -, -, hstep, ha, hb⟩ := steps_addLive (Γ := .ext Γ) (Γ' := .ext (Γ.addLive α))
-    hD hfresh rfl rfl rfl rfl rfl hm BC.LftSet.empty_ne ∅ hw₀
+  obtain ⟨δ, -, -, hδα, hδms, -, hstep, ha, hb⟩ := steps_addLive (m := m) (Γ := .ext Γ)
+    (Γ' := .ext (Γ.addLive α)) hD hfresh rfl rfl rfl rfl rfl BC.LftSet.empty_ne ∅ hw₀
     (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₀) hsteps
+  -- the renamed step modes are step modes of `m` in the revived context: a longer mode
+  -- `shared-exists(α)` (above a dead `ρ`, as `α` is dead in `Γ`) becomes `shared-exists(δ)`
+  have hmode : ∀ i, Pin.StepMode (.ext (Γ.addLive α)) m
+      ((ms i).substLifetimes (Equiv.swap α δ)) := by
+    intro i
+    have hfixρ : ∀ ρ : Option Lifetime, (∀ r, ρ = some r → r ≠ δ) → ρ ≠ some α →
+        ρ.map (Equiv.swap α δ) = ρ := by
+      intro ρ hρδ hρα
+      rcases ρ with _ | x
+      case none => rfl
+      case some =>
+        have hxα : x ≠ α := fun he => hρα (he ▸ rfl)
+        simp only [Option.map_some, Equiv.swap_apply_of_ne_of_ne hxα (hρδ x rfl)]
+    rcases hms i with hmi | ⟨ρ, μ, hmρ, hmμ, hρμ⟩
+    case inl =>
+      refine Or.inl ?_
+      rw [hmi]
+      cases m with
+      | regular => rfl
+      | fnptr => rfl
+      | sharedStrict => rfl
+      | sharedExists ρ =>
+        simp only [BC.ExtSubtypeMode.substLifetimes]
+        rw [hfixρ ρ (fun r hr => hδms i r (hmi ▸ hr ▸ rfl)) (hm ρ rfl)]
+    case inr =>
+      refine Or.inr ⟨ρ, μ.map (Equiv.swap α δ), hmρ, by rw [hmμ]; rfl, ?_⟩
+      have hρα := hm ρ hmρ
+      by_cases hμα : μ = some α
+      case pos =>
+        subst hμα
+        have hdead : BC.LftDead Γ ρ := BC.LftDead.leDead (.mem hfresh.1) hρμ
+        exact .deadLe (BC.LftDead.addLive_of_ne hfresh hρα hdead)
+      case neg =>
+        rw [hfixρ μ (fun r hr => hδms i r (hmμ ▸ hr ▸ rfl)) hμα]
+        exact BC.LftLe.addLive_of_ne hfresh hρα hρμ
   have hall : ∀ i : Fin (n + 1), Pin D Δ (.ext (Γ.addLive α)) ∅ m
       ((τs 0).substLifetimes (Equiv.swap α δ)) ((τs i).substLifetimes (Equiv.swap α δ)) := by
     intro i
     induction i using Fin.induction with
     | zero => exact .refl _
-    | succ i ih => exact ih.trans (.of_step (hstep i))
+    | succ i ih => exact ih.trans (.of_stepMode (hmode i) (hstep i))
   exact Pin.cons ha (Pin.snoc (hall _) (hb (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₁)))
 
 /-- A well-formed function pointer stays well formed when a fresh lifetime

@@ -624,11 +624,12 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
       subst hv
       exact .resLoan rfl ha hb' hp
         (ih hm.strict_isShared hΓ (strict_not_exists _).elim (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hmem hs
-  | resLoanExists hv hmρ ha hb' hp hc hmem hs ih =>
+  | resLoanExists hv hmρ hμ ha hb' hp hc hmem hs ih =>
       intro hm hΓ hΓeq π hr
       subst hv
-      exact .resLoanExists rfl hmρ ha hb' hp
-        (ih (hm.cross_isShared _ _) hΓ (fun h => hΓeq (cross_exists_of h)) (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hmem hs
+      exact .resLoanExists rfl hmρ hμ ha hb' hp
+        (ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hΓ
+          (fun _ => hΓeq ⟨_, hmρ⟩) (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hmem hs
   | resBorrow hv ha hb' hmem hf hs =>
       intro hm hΓ hΓeq π hr
       subst hv
@@ -684,8 +685,15 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         obtain rfl := hΓeq ⟨_, rfl⟩
-        exact .mutBorrowExists rfl rfl rfl (.refl rfl) hge (BC.Compat.refl rfl)
-          (resolve_returned_view hwf hl hb hcurrent hsequence (hm.cross_isShared _ _) hmem) hs
+        refine .mutBorrowExists rfl rfl rfl (.refl rfl) hge (BC.Compat.refl rfl)
+          (resolve_returned_view hwf hl hb hcurrent hsequence (hm.cross_isShared _ _) hmem) ?_
+        -- TODO(exadt-w1): SharedSubtype-CyclicReservedBorrow-Exists now relates
+        -- `&β₀ mut (τ_f,0 | τ_view)` to `τ` by a pinned relation `hs` in `m`, while
+        -- SharedSubtype-MutableBorrow-Exists (the resolved live borrow) takes a single extended
+        -- step in `ext(Γ)`. Missing: absorbing the leading pinned steps into the content view
+        -- (`SharedSubtypeVT.trans` for a pinned step, as for `SharedSubtypeVT.coreChild_skip`),
+        -- or a pinned premise in SharedSubtype-MutableBorrow-Exists.
+        sorry
       · exact .cyclicResBorrowExists rfl ht hmρ hge hmem hc hs
   | adt hv ht hd hα hlenτ hcompat hn hη hηρ hf hlen hs ih =>
       intro hm hΓ hΓeq π hr
