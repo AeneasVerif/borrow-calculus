@@ -54,6 +54,33 @@ private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
   rw [substSymbols_perm_symm] at this
   exact this
 
+/-- Orderings between lifetimes which are not hidden agree in `Γ` and in `toBC(Γ)`. -/
+theorem lftLe_iff_toBC_of_not_hidden {Γ : LftCtx} {a b : Option Lifetime}
+    (ha : ∀ x, a = some x → x ∉ Γ.hidden) (hb : ∀ x, b = some x → x ∉ Γ.hidden) :
+    BC.LftLe Γ a b ↔ BC.LftLe Γ.toBC a b := by
+  cases a with
+  | none => exact ⟨fun _ => .deadLe .empty, fun _ => .deadLe .empty⟩
+  | some x =>
+      by_cases hl : BC.LftLive Γ x
+      · exact ⟨fun h => LftLe.toBC_of_not_hidden h hl (ha x rfl) hb,
+          LftLe.of_toBC_not_hidden (ha x rfl)⟩
+      · exact ⟨fun _ => .deadLe (.mem (fun hl' => hl (Finset.mem_sdiff.mp hl').1)),
+          fun _ => .deadLe (.mem hl)⟩
+
+/-- The mode reached along a path of the BC image of an environment satisfying the
+    invariant, in the lifetime context of `Γ`, is the mode reached along that path of its
+    namespace-renamed image, in `toBC(Γ)`: the image mentions no hidden lifetime, and
+    orderings between lifetimes which are not hidden agree in both contexts. -/
+theorem pathMode_toBCWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
+    (hi : Env.SimInvariant D Δ Γ [] E) (ν : SymbolId → SymbolId) {π : BC.Path}
+    {m : BC.ExtSubtypeMode} (h : BC.PathMode Γ E.toBC π m) :
+    BC.PathMode Γ.toBC (E.toBCWithSymbols ν) π m := by
+  have hvalid := hi.image_allValid_toBC_held id
+  simp only [Env.toBCWithSymbols, BC.Env.substSymbols_id] at hvalid
+  exact (h.congr_ctx (N := fun x => x ∉ Γ.hidden)
+    (fun _ _ ha hb => lftLe_iff_toBC_of_not_hidden ha hb)
+    (BCEnvHiddenFree.of_toBC hvalid)).substSymbols ν
+
 /-- Observe a folded constructor on the original physical input and refine
     its checked branch under a namespace agreeing on the caller support. -/
 theorem source_match_folded
@@ -72,8 +99,10 @@ theorem source_match_folded
       (τs' : List BC.Value) (vs : List Value) (ηs : List Lifetime) (π_v : Path),
       c < T_d.constructors.length ∧
       Place Γ E p .immut (.adt T c cons αs' τs' vs ηs) π_v ∧
-      ∀ γs Ω_r, BC.EnvWrite (E.toBCWithSymbols ν) π
-        (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_r →
+      ∀ γs Ω_r,
+        (∀ m, BC.PathMode Γ.toBC (E.toBCWithSymbols ν) π m → T_d.MatchInstMode D c γs m) →
+        BC.EnvWrite (E.toBCWithSymbols ν) π
+          (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_r →
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
@@ -90,7 +119,7 @@ theorem source_match_folded
   rw [← coeLft_eq_map αs] at ha₀
   obtain ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp⟩ := matchPlace_adt hi hsat ha₀ hd
   refine ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp, ?_⟩
-  intro γs Ω_r hw
+  intro γs Ω_r hmode hw
   rw [← hinput] at hw
   have hw₀ := hw.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hw₀
@@ -100,6 +129,7 @@ theorem source_match_folded
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
   obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
     refinePlace_frameTransport hD hi hv ha₀ hd hp hwrite
+      (fun m hm => hmode m (pathMode_toBCWithSymbols hi ν hm))
   have hout := env_layout_substSymbols hlayout η
   rw [env_substSymbols_perm_symm] at hout
   refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩
@@ -126,6 +156,8 @@ theorem source_match_instExists
     (hc : c < T_d.constructors.length)
     (hplace : Place Γ E p .immut (.adt T c cons αs' τs' vs ηs) π_v)
     {γs : List (Option Lifetime)} {Γc : BC.LftCtx} {Ω_r : BC.Env}
+    (hsv : ∀ m, BC.PathMode Γ.toBC (E.toBCWithSymbols ν) π m → m.IsShared →
+      T_d.ExistsSharedCovariant D c)
     (hinst : BC.InstExists Γ.toBC (E.toBCWithSymbols ν) π (T_d.ctorExists c).length γs Γc)
     (hwrite : BC.EnvWrite (E.toBCWithSymbols ν) π
       (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_r) :
@@ -153,7 +185,8 @@ theorem source_match_instExists
     have hcc : c' = c :=
       hplace'.adt_constructor_eq hi.core.wellFormedAndLive.toWellFormed hplace
     subst hcc
-    obtain ⟨E', η, href, hi', hη, hagree, hlayout, hv', -⟩ := hrefine γs Ω_r hwrite
+    obtain ⟨E', η, href, hi', hη, hagree, hlayout, hv', -⟩ := hrefine γs Ω_r
+      (fun m hm => BC.TypeDecl.MatchInstMode.of_instExists hsv hinst hm) hwrite
     exact ⟨Γ, E, E', η,
       InstExists.self hplace.read_at_output hi.shcClosed hi.hiddenConstraintsValid, rfl,
       href.toRaw hD hi, hi', hη, hagree, hlayout, hv'⟩
@@ -166,6 +199,13 @@ theorem source_match_instExists
       -- loses `ηs`, `hidden_constraints_valid` keeps the remaining hidden constraints) and
       -- the unfolding and refinement of `source_match_folded` at `Γ_l`, with the field types
       -- instantiated at `γs` (`hwrite`).
+      -- Obstacles: (1) BC chooses `γs` freely (fresh for `toBC(Γ)` and the image only), while
+      -- LLBCα Eval-Match has no Reorg premise before InstExists and `statement_sim` returns a
+      -- single `EvalStmt`, so there is no place for the Reorg-RenameHidden `ηs ↦ γs` (nor for
+      -- renaming away an LLBCα-only hidden lifetime which BC picked in `γs`); (2) InstExists-
+      -- Reveal requires the constraints of `Γ` into `ηs` to stay derivable in `Γ_l`, so
+      -- `toBC(Γ_l)` contains them, while BC's `C` is an arbitrary subset: `toBC(Γ_l) = Γc`
+      -- fails when BC drops one of them. Both need an owner decision (rule or statement).
       sorry
   | view hpm hlen hρ hΓ' => exact hkeep hΓ'
   | none hn hγs hΓ' => exact hkeep hΓ'

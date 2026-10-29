@@ -88,6 +88,7 @@ public import BorrowCheck.BC.Proofs.ExtCollapse
 public import BorrowCheck.BC.Proofs.ExtInstantiate
 public import BorrowCheck.BC.Proofs.ExtInstantiateRec
 public import BorrowCheck.BC.Proofs.ExtEquivTypes
+public import BorrowCheck.BC.Proofs.PathMode
 public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.BC.Proofs.ExtMutLoanLower
 public import BorrowCheck.BC.Proofs.ExtBorrowRooted
