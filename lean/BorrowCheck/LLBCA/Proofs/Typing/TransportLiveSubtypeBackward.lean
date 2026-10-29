@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenValidity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.ExtTransFreeCut
+public import BorrowCheck.BC.Proofs.ExtSnapErase
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Typing

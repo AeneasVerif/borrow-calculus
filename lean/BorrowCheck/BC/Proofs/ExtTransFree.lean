@@ -955,22 +955,6 @@ theorem SubtypeTF.toExtTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
   case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
 
-/-! ### Guided erasure -/
-
-/-- **Guided erasure in `ext(Γ)`**: the extended counterpart of `Subtype.guidedErase`
-    (SnapErase.lean). A content relaxation `τ ≤_F σ` factors through an erasure `e` of `τ`
-    with `e ≤_∅ σ`, and `e` mentions no lifetime `τ` does not. -/
-theorem ExtSubtype.guidedErase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : LftSet}
-    {τ σ : Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
-    (h : ExtSubtype D Δ (.ext Γ) F .regular τ σ) :
-    ∃ e, ExtSubtype D Δ (.ext Γ) F .regular τ e ∧ ExtSubtype D Δ (.ext Γ) ∅ .regular e σ ∧
-      (∀ Γ' : LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ') ∧
-      e.lifetimes ⊆ τ.lifetimes := by
-  -- TODO(exadt-w3): port `SnapErasure` and `Subtype.erasure_pullback` (SnapErase.lean) to
-  -- regular-mode extended subtyping in `ext(Γ)`.
-  sorry
-
-
 end BorrowCheck.BC
 
 end
