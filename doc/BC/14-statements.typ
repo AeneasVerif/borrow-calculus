@@ -135,6 +135,8 @@ We give the rules for statement evaluation below.
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
+      $forall k, thin #pisshared($#ppathmode($Gamma$, $Omega$, $pi$)$)
+        arrow.r.double #pexsharedcov($cal(D)$, $T_d$, $n_k$)$,
       $forall k, thin #jinstexists($Gamma$, $Omega$, $pi$,
         $#dconsexists($T_d$, $n_k$).#kw("length")$, $#ov($gamma^?$)_k$, $Gamma_k$)$,
       $forall k, thin #jwrite($Omega$, $pi$,

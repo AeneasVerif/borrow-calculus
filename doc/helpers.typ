@@ -440,6 +440,15 @@
 /// wf_variance(𝒟, polarity, T_d, τ)
 #let pwfvariance(dctx, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #polar, #decl, #t)$]$
 
+/// Shared variance of the lifetimes X in τ, in mode state ς: sv(𝒟, X, ς, τ)
+#let psv(dctx, x, s, t) = $#box[#raw("sv")$(#dctx, #x, #s, #t)$]$
+/// Mode states of sv: E⁺ (shared-exists below ρ), E (shared-exists), S (shared-strict)
+#let svexle = $#kw("E")^+$
+#let svex = kw("E")
+#let svstrict = kw("S")
+/// exists_shared_covariant(𝒟, T_d, n)
+#let pexsharedcov(dctx, decl, n) = $#box[#raw("exists_shared_covariant")$(#dctx, #decl, #n)$]$
+
 /// wf_decl(𝒟, T_d): T_d is a well-formed type declaration
 #let pwfdecl(dctx, decl) = $#box[#raw("wf_decl")$(#dctx, #decl)$]$
 
