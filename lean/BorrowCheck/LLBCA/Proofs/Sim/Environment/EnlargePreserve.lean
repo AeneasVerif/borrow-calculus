@@ -2174,17 +2174,85 @@ private theorem EnvRead.adt_of_cyclicSetsEq {Ω Ω' : Env} (heq : Env.CyclicSets
   obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets he.symm
   exact ⟨us, hv⟩
 
+/-- The stored contents and latest views of an environment equal to `Ω` up to its stored cyclic
+    sets are those of `Ω`, up to the cyclic sets of the contents. -/
+theorem StoredContentView.of_cyclicSetsEq {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
+    {v_c : Value} {τ_l : BC.Value} (h : StoredContentView Ω' v_c τ_l) :
+    ∃ u_c, StoredContentView Ω u_c τ_l ∧ u_c.eraseCyclicSets = v_c.eraseCyclicSets := by
+  cases h with
+  | virtualMutLoan hr hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨u, rfl, hu⟩ := Value.eq_virtualMutLoan_of_eraseCyclicSets he.symm
+    exact ⟨u, .virtualMutLoan hw hτ, hu⟩
+  | mutLoan hr hr' hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    have hl := Value.eq_mutLoan_of_eraseCyclicSets he.symm
+    subst hl
+    obtain ⟨w', hw', he'⟩ := hr'.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he'
+    obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he'.symm
+    exact ⟨u, .mutLoan hw hw' hτ, hu⟩
+  | cyclicMutLoan hr hr' hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨Α₁, rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets he.symm
+    obtain ⟨w', hw', he'⟩ := hr'.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he'
+    obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets he'.symm
+    simp only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq] at he'
+    exact ⟨u, .cyclicMutLoan hw hw' hτ, he'.2.2.2.2.2.2.2.symm⟩
+  | resLoan hr hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨u, rfl, hu⟩ := Value.eq_resLoan_of_eraseCyclicSets he.symm
+    exact ⟨u, .resLoan hw hτ, hu⟩
+  | resLoanResBorrow hr hr' hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨u, rfl, hu⟩ := Value.eq_resLoan_of_eraseCyclicSets he.symm
+    obtain ⟨w', hw', he'⟩ := hr'.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he'
+    have hb := Value.eq_resBorrow_of_eraseCyclicSets he'.symm
+    subst hb
+    exact ⟨u, .resLoanResBorrow hw hw' hτ, hu⟩
+  | cyclicResLoan hr hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨Α₁, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he.symm
+    simp only [Value.eraseCyclicSets, Value.cyclicResLoan.injEq] at he
+    exact ⟨u, .cyclicResLoan hw hτ, he.2.2.2.2.2.2.2.symm⟩
+  | cyclicResLoanCyclicResBorrow hr hr' hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨Α₁, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he.symm
+    simp only [Value.eraseCyclicSets, Value.cyclicResLoan.injEq] at he
+    obtain ⟨w', hw', he'⟩ := hr'.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he'
+    obtain ⟨Α₂, rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets he'.symm
+    exact ⟨u, .cyclicResLoanCyclicResBorrow hw hw' hτ, he.2.2.2.2.2.2.2.symm⟩
+  | activatedResBorrow hr hτ =>
+    obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨u, rfl, hu⟩ := Value.eq_activatedResBorrow_of_eraseCyclicSets he.symm
+    exact ⟨u, .activatedResBorrow hw hτ, hu⟩
+
 /-- `hidden_wf` only depends on the environment up to its stored cyclic sets. -/
 theorem HiddenWf.of_cyclicSetsEq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : HiddenWf D Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') : HiddenWf D Γ Ω' := by
-  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆, -⟩ := h
+  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆, h₇⟩ := h
   refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   case refine_7 =>
-    -- TODO(exadt-w3): the future-view conjunct of `hidden_wf` only depends on `Ω` up to the
-    -- stored cyclic sets (they are wildcards in `StoredContentView`, and the reserved borrows
-    -- carry none). Missing: `Value.ShellOf` up to the sets `Α_c` of CML/CMB/CRL/CRB, and the
-    -- inversion of `Value.eraseCyclicSets` at view holders.
-    sorry
+    intro v_c τ_l hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
+    obtain ⟨u_c, hu, hue⟩ := hv.of_cyclicSetsEq heq
+    have hr' := Read.eraseCyclicSets hr
+    rw [← hue] at hr'
+    obtain ⟨r, hr'', hre⟩ := Read.of_eraseCyclicSets hr'
+    simp only [Value.eraseCyclicSets] at hre
+    have hrb := Value.eq_resBorrow_of_eraseCyclicSets hre.symm
+    subst hrb
+    exact h₇ u_c τ_l hu Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr'' ht
   case refine_1 =>
     intro π T n cons αs? τs vs ηs hr
     obtain ⟨us, hu⟩ := EnvRead.adt_of_cyclicSetsEq heq hr
