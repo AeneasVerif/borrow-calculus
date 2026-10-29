@@ -766,7 +766,11 @@ theorem InitialViews.own_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨hh, -⟩ := h
       cases hh
       exact Value.own_adt_congr
-  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15
+  case h_5 =>
+      obtain ⟨hh, hrec⟩ := h
+      cases hh
+      simp only [Value.own, hrec.hiddenOf_eq]
+  case h_1 | h_4 | h_6 | h_7 | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15
   | h_16 | h_17 =>
       obtain ⟨hh, -⟩ := h
       cases hh

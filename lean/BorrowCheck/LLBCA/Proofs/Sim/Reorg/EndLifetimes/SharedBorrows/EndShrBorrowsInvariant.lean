@@ -349,12 +349,17 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
     subst hv
     exact .var rfl htv
   case tuple =>
-    -- TODO(exadt-w3): Forgettable-Tuple checks each component in `Γ.withConsumed (…)`, which is
-    -- not of the form `ext(Γ₁)` this induction tracks; the hidden lifetimes and the budgets are
-    -- unchanged, but the first chain step prepended at a (reserved) mutable borrow (`hstep`, an
-    -- extended subtyping step in `ext(Γ₂)`) must be lifted to a context consuming lifetimes.
     intros
-    sorry
+    rename_i Γ μ Α Y U inside v vs Ys Us hv hlenY hsum hfund hlenU hsumU hUs _ ih hΓ hst
+    subst hv
+    simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map]
+    refine .tuple rfl (by simp [hlenY]) hsum (fun i hi hi' => ?_) (by simp [hlenU]) hsumU hUs
+      (fun i hi hi' hi'' => ?_)
+    · have hv : i < vs.length := by simpa using hi
+      simpa only [List.getElem_map, Value.endHardShrBorrows_hiddenOf] using hfund i hv hi'
+    · have hv : i < vs.length := by simpa using hi
+      simpa only [List.getElem_map] using ih i hv hi' hi'' hΓ
+        (fun hr => hst (.fieldTuple rfl (List.getElem?_eq_getElem hv) rfl hr))
   case mutBorrow =>
     intros
     rename_i Γ _ _ _ _ _ _ _ _ β _ _ _ hv hY hcs hch _ _ ih hΓ hst
@@ -457,11 +462,35 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
     subst hv
     exact .box rfl (ih hΓ (fun hr => hst (.derefBox rfl rfl hr)))
   case adt =>
-    -- TODO(exadt-w3): as for tuples: Forgettable-Adt checks each field in
-    -- `(Γ ∪ {μ^? ≤ η⃗}).withConsumed (…)`, not of the form `ext(Γ₂)`; the prepended chain step
-    -- at a (reserved) mutable borrow must be lifted to a context consuming lifetimes.
     intros
-    sorry
+    rename_i Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs Γ' Ys Us hv hd hshape hlenτ hn hlenvs
+      hfold hΓ' hlenY hlenU hconsY hnconsY hUs _ ih hΓ hst
+    subst hv hΓ'
+    obtain ⟨Γ₁, rfl, hle⟩ := hΓ
+    have hext : ∃ Γ₂, ((BC.ExtLftCtx.ext Γ₁).extendC (BC.LftOptConstraint.leEach μ ηs)).withConsumed
+        (if cons = true then ((BC.ExtLftCtx.ext Γ₁).extendC
+          (BC.LftOptConstraint.leEach μ ηs)).consumed else ∅) = .ext Γ₂ ∧ BC.Ctx.Le Γ₀ Γ₂ := by
+      refine ⟨((BC.ExtLftCtx.ext Γ₁).extendC (BC.LftOptConstraint.leEach μ ηs)).ctx, ?_,
+        hle.trans (BC.ExtLftCtx.ctxLe_extendC (.ext Γ₁) _)⟩
+      cases cons with
+      | true =>
+        simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withConsumed,
+          BC.ExtLftCtx.ext]
+      | false =>
+        simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withConsumed,
+          BC.ExtLftCtx.ext]
+    simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map]
+    refine .adt rfl hd hshape hlenτ hn (by simpa using hlenvs) hfold rfl (by simp [hlenY])
+      (by simp [hlenU]) (fun hc => ?_) (fun hc k hk hk' => ?_) hUs (fun k hk hk' hk'' => ?_)
+    · obtain ⟨h₁, h₂, h₃⟩ := hconsY hc
+      refine ⟨h₁, h₂, fun k hk hk' => ?_⟩
+      have hv : k < vs.length := by simpa using hk
+      simpa only [List.getElem_map, Value.endHardShrBorrows_hiddenOf] using h₃ k hv hk'
+    · have hv : k < vs.length := by simpa using hk
+      simpa only [List.getElem_map, Value.endHardShrBorrows_hiddenOf] using hnconsY hc k hv hk'
+    · have hv : k < vs.length := by simpa using hk
+      simpa only [List.getElem_map] using ih k hv hk' hk'' hext
+        (fun hr => hst (.fieldAdt rfl (List.getElem?_eq_getElem hv) rfl hr))
   case bot =>
     intros
     rename_i v_inner _ hv _ _

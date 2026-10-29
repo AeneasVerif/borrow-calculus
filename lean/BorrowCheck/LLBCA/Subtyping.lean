@@ -171,15 +171,18 @@ def Pin (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
       BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m τ τ')
     τ_a τ_b
 
-/-- `own(v)`: the list held by the root of `v` (`doc/Proofs/llbca.typ`, § Basic): the hidden
-    list of a constructor application, and the retained list of a DMB, an ARL or a GH value;
-    `[]` otherwise. -/
+/-- `own(v)`: the hidden lifetimes held by the root of `v` (`doc/Proofs/llbca.typ`, § Basic):
+    the hidden list of a constructor application, the retained list of a DMB, an ARL or a GH
+    value, and the hidden lifetimes `hidden(v_c)` of the value retained by a CMB (enumerated
+    with multiplicities, as the retained list of the DMB that ReorgEnd-CyclicMutableBorrow
+    replaces it with); `[]` otherwise. -/
 @[typst "pown" [true] false]
-def Value.own : Value → List Lifetime
+noncomputable def Value.own : Value → List Lifetime
   | .adt _ _ true _ _ _ ηs => ηs
   | .deadMutBorrow _ _ _ _ _ ηs => ηs
   | .activatedResLoan _ _ _ _ _ _ ηs => ηs
   | .ghost _ ηs => ηs
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v_c => v_c.hiddenOf.toList
   | _ => []
 
 /-- `{α⃗^?}`: the set of the lifetimes among the optional lifetimes `α⃗^?` (`∅` contributes
