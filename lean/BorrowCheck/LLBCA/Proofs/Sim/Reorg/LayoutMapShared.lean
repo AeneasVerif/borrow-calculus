@@ -670,9 +670,8 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       exact .resBorrowRightExists rfl hm (ih hwf hwX hcX _ (.refl rfl) hwX hcX)
         (BC.ExtSubtype.ext_layout hD hs (.refl rfl) hL hwX hcX hwX hcX hw₁ hc₁)
   | lower hm hle hvi ih =>
-      -- TODO(exadt-w2): SharedSubtype-Lower (its redesign is pending, exadt-w1): under the
-      -- current rule the case is `.lower hm hle (ih hwf hwτ hcτ τ₁ hL hw₁ hc₁)`.
-      sorry
+      intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
+      exact .lower hm hle (ih hwf hwτ hcτ τ₁ hL hw₁ hc₁)
   | symbolicElim hv hτ hs ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
