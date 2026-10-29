@@ -374,60 +374,6 @@ private theorem return_sharedLoan_target
       hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
     exact ⟨π, visible, a, inner', hr', .refl rfl, hs⟩
 
-include hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot in
-private theorem return_cmb_target
-    {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise currentType₀ currentType inner)) :
-    ∃ π' b promise'₀ promise' currentType'₀ currentType' inner',
-      EnvRead Ω' π' (.cyclicMutBorrow k Α_c b promise'₀ promise' currentType'₀ currentType' inner') ∧
-      Value.SharedTransform D Δ Γ inner inner' := by
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-      (by intro he; cases he)
-    have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
-    have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf).2.2.2.1
-    obtain ⟨innerCut, hcutRead, hcutShared⟩ := hcut.cmbTarget_shared hwf.declsWf
-      hwCurrent hwCut hborrow hlocalCut hi hn
-    obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', inner₁, ht, -, -⟩ :=
-      hlinks.cyclicLinks.borrowTarget hcutRead
-    obtain ⟨π', hr'⟩ := hwrite.returned_read ht
-    refine ⟨π', b, promise'₀, promise', currentType'₀, currentType', inner₁, hr', ?_⟩
-    -- TODO(exadt-w3): `SharedTransform inner inner₁` from `hcutShared` (to `innerCut`) and the
-    -- content subtyping steps `ContentRel innerCut inner₁` (Subtype-CyclicMutableBorrow): the
-    -- shared transform is not transported along content subtyping steps in general.
-    exact (fun _ => sorry) hcutShared
-  · obtain ⟨inner', hr', hs⟩ := hwrite.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf hloan
-      hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
-    exact ⟨π, a, promise₀, promise, currentType₀, currentType, inner', hr', hs⟩
-
-include hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot in
-private theorem return_crl_target (hdead : BC.LftDead Γ (some β₀))
-    {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
-    {future : BC.Value} {suffix : List BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicResLoan visible k Α_c a₀ a future suffix inner)) (hlive : BC.LftLive Γ a₀) :
-    ∃ π' visible' b suffix' inner',
-      EnvRead Ω' π' (.cyclicResLoan visible' k Α_c a₀ b future suffix' inner') ∧
-      Value.SharedTransform D Δ Γ inner inner' := by
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-      (by intro he; cases he; exact hdead.not_live hlive)
-    have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
-    have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf).2.2.2.1
-    obtain ⟨innerCut, hcutRead, hcutShared⟩ := hcut.crlTarget_shared hwf.declsWf
-      hwCurrent hwCut hborrow hlocalCut hi hn
-    obtain ⟨R, visible', b, suffix', inner₁, ht, -⟩ := hlinks.cyclicResLoanTarget hcutRead
-    obtain ⟨π', hr'⟩ := hwrite.returned_read ht
-    refine ⟨π', visible', b, suffix', inner₁, hr', ?_⟩
-    -- TODO(exadt-w3): `SharedTransform inner inner₁` from `hcutShared` (to `innerCut`) and the
-    -- content subtyping steps `ContentSteps innerCut inner₁` (Subtype-CyclicReservedLoan): the
-    -- shared transform is not transported along content subtyping steps in general.
-    exact (fun _ => sorry) hcutShared
-  · obtain ⟨inner', hr', hs⟩ := hwrite.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf hloan
-      hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
-    exact ⟨π, visible, a, suffix, inner', hr', hs⟩
-
 end SharedTargets
 
 private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -356,60 +356,6 @@ private theorem activation_sharedLoan_target
       hb₁ hlocalBorrow (fun hl hv => hwBorrow.return_targetRoot_wf hbindings₂ hl hv hwf.declsWf) hm hn
     exact ⟨π, visible, a, last, ht, .refl rfl, hrel₀.trans hrel⟩
 
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
-private theorem activation_cmb_target
-    {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored inner)) :
-    ∃ π' b promise'₀ promise' stored'₀ stored' inner',
-      EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise'₀ promise' stored'₀ stored' inner') ∧
-      Value.SharedTransform D Δ Γ inner inner' := by
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-      (by intro he; cases he)
-    obtain ⟨R, b, promise'₀, promise', stored'₀, stored', inner₁, ht, -, -⟩ :=
-      hlinks.cyclicLinks.borrowTarget hi
-    refine ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise'₀, promise',
-      stored'₀, stored', inner₁,
-      Env.activateReserved_returned_read hwBorrow ht, ?_⟩
-    -- TODO(exadt-w3): `SharedTransform inner inner₁` along the content subtyping steps
-    -- `ContentRel inner inner₁` (Subtype-CyclicMutableBorrow); only the reflexive case was
-    -- available.
-    sorry
-  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf
-      hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
-    have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
-    have hn := hb₁.activation_rb_not_prefix hm (by intro he; cases he)
-    obtain ⟨last, ht, hrel⟩ := hwBorrow.cyclicMutBorrowTarget_outside hwf.declsWf hbindings₁
-      hb₁ hlocalBorrow (fun hl hv => hwBorrow.return_targetRoot_wf hbindings₂ hl hv hwf.declsWf) hm hn
-    exact ⟨π, a, promise₀, promise, stored₀, stored, last, ht, hrel₀.trans hrel⟩
-
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
-private theorem activation_crl_target
-    {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
-    {future : BC.Value} {suffix : List BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicResLoan visible k Α_c a₀ a future suffix inner)) :
-    ∃ π' visible' b suffix' inner', EnvRead Ω₂ π' (.cyclicResLoan visible' k Α_c a₀ b future suffix' inner') ∧
-      Value.SharedTransform D Δ Γ inner inner' := by
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-      (by intro he; cases he)
-    obtain ⟨R, visible', b, suffix', inner₁, ht, -⟩ := hlinks.cyclicResLoanTarget hi
-    refine ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', b, suffix',
-      inner₁, Env.activateReserved_returned_read hwBorrow ht, ?_⟩
-    -- TODO(exadt-w3): `SharedTransform inner inner₁` along the content subtyping steps
-    -- `ContentSteps inner inner₁` (Subtype-CyclicReservedLoan); only the reflexive case was
-    -- available.
-    sorry
-  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf
-      hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
-    have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
-    have hn := hb₁.activation_rb_not_prefix hm (by intro he; cases he)
-    obtain ⟨last, ht, hrel⟩ := hwBorrow.cyclicResLoanTarget_outside hwf.declsWf hbindings₁
-      hb₁ hlocalBorrow (fun hl hv => hwBorrow.return_targetRoot_wf hbindings₂ hl hv hwf.declsWf) hm hn
-    exact ⟨π, visible, a, suffix, last, ht, hrel₀.trans hrel⟩
-
 include hloan hlinks hwLoan hwBorrow in
 private theorem activation_sharedBorrow_origin
     {π : Path} {k : LoanId} {a₀ : Lifetime}
