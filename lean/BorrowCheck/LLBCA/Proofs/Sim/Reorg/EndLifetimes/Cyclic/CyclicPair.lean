@@ -1448,7 +1448,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
         (.deadLe ((hΓΓ'.lftDead hfixed).leDead hβ))
         (mutBorrowExists_pin_compat hD hsourceWf.2.2.1 hsourceWf.2.2.2.2 htargetWf.1
           htargetWf.2.2.2.2.2.2.2.1 htargetWf.2.2.2.2.2.2.2.2 hcomp hγdead hcoreLe hsub)
-        (pinned_trans (Chain.mutBorrowExists_lift hcomp hγdead hcoreLe) hsub)
+        (pinned_trans (Chain.mutBorrowExists_lift hD htargetWf.2.2.2.2.2.2.2.2 hcomp hγdead
+          hcoreLe) hsub)
   | lit he | var he | cyclicMutBorrow he | cyclicMutBorrowExists he | deadMutBorrow he
   | deadMutBorrowExists he | shrBorrow he | deadShrBorrow he | mutLoan he | mutLoanExists he
   | virtualMutLoan he | virtualMutLoanExists he | cyclicMutLoan he | fakeMutLoan he

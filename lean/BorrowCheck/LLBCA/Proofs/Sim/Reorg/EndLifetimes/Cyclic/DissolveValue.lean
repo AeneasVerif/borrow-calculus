@@ -2551,9 +2551,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
         -- HasType-Exact with a last ExtSubtype-Bot step) fails on budgets: HasType-Bot binds
         -- `Y₁ ⊎ X ⊆ U` and funds hidden lifetimes through forgettability, HasType-Exact + -Tail
         -- need `(hidden(u') − own(u')) ⊎ Y₁ ⊎ X ⊆ Y ⊎ growth` (false at a root folded ADT
-        -- typed by Bot with `Y = U = Y₁ ⊎ X = hidden(u)`, `own = []`). Candidate (owner
-        -- decision, rule change): HasType-MutableBorrow / -ReservedLoan type the content at
-        -- `filter(Γ, α₀, Α)` (D-FILT), which ties the positional and well-formedness indices.
+        -- typed by Bot with `Y = U = Y₁ ⊎ X = hidden(u)`, `own = []`). The rule change typing
+        -- the content of HasType-MutableBorrow / -ReservedLoan at `filter(Γ, α₀, Α)` was
+        -- REJECTED (owner decision, session 26): it makes `HasTypeY.toChain` false (BC
+        -- ExtSubtype-MutableBorrow checks the content at the current lifetime). Left together
+        -- with the CML-leaf TODO of `forgettable_dissolveAt_step` (both: the restored value's
+        -- forgettability at an index lacking witnesses of `Α_l`).
         sorry
     refine ⟨?_, ?_⟩
     · intro Α mode hmode hwf hunique hdist hval

@@ -1112,6 +1112,17 @@ private theorem ExtSubtype.endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : 
     exact .ifThenElse rfl (ih₀ hP hr.2.1 (by lcv_close) μ hctx ha₀)
       (ih₁ hP hr.2.2 (by lcv_close) μ hctx ha₁)
 
+/-- **Ending lifetimes transports extended subtyping in `ext(Γ)`** at any enclosing
+    shared-loan set `Α`, which is ended with the types. -/
+theorem ExtSubtype.endLifetimesImage {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx} (hctx : EndCtx Γ Γ' Ξ) {Α : LftSet}
+    {m : ExtSubtypeMode} {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : ExtSubtype D Δ (.ext Γ) Α m τ₀ τ₁)
+    (hw : τ₀.WellFormedL D Δ) (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.Closed := by lcv_close) :
+    ExtSubtype D Δ (.ext Γ') (Α.image (LftCtx.endLft Ξ)) (m.endLft Ξ) τ'₀ τ'₁ :=
+  ExtSubtype.endTransport hD h ⟨rfl, rfl⟩ hw ((h.wellFormedL_iff hD hl₀).mp hw)
+    hl₀ ((h.closed_iff hD).mp hl₀) hctx h₀ h₁
+
 /-- **Ending lifetimes transports extended subtyping in `ext(Γ)`** between sanitized
     endpoints: the counterpart of `SharedSubtype.endLifetimesSan`. -/
 theorem ExtSubtype.endLifetimesSan {D : DeclCtx} (hD : D.WellFormed)

@@ -2535,11 +2535,17 @@ private theorem ExtSubtype.endLifetimesRec {Δ : BC.TyVarCtx} (hD : D.WellFormed
     (hw : τ₀.WellFormed D Δ)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
     BC.ExtSubtype D Δ (.ext Γ') Α (m.endLft Ξ) τ'₀ τ'₁ := by
-  -- TODO(exadt-w3): ExtSubtype metatheory: the extended counterpart of
-  -- `BC.Subtype.endLifetimesCtx_imageRec` / `BC.SharedSubtype.endLifetimesRec`
-  -- (unsanitized endpoints, any `Α` fixed by the ending), by induction on extended
-  -- subtyping as for `ExtSubtype.endLifetimesSan`.
-  sorry
+  have ht := BC.ExtSubtype.endLifetimesImage hD hctx h hw.toL h₀ h₁ hw.closed
+  have hA : Α.image (BC.LftCtx.endLft Ξ) = Α := by
+    ext x
+    simp only [Finset.mem_image]
+    constructor
+    · rintro ⟨y, hy, rfl⟩
+      rw [hΑ y hy]
+      exact hy
+    · intro hx
+      exact ⟨x, hx, hΑ x hx⟩
+  rwa [hA] at ht
 
 /-- `ExtSubtype.endLifetimesRec` in the regular mode. -/
 private theorem ExtSubtype.endLifetimesCtx_alphaRec {Δ : BC.TyVarCtx} (hD : D.WellFormed)
@@ -2581,9 +2587,14 @@ private theorem extSubtypePinnedEnd {Δ : TyVarCtx} (hD : D.WellFormed)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
     Pin D Δ (.ext Γ') ∅ m τ'₀ τ'₁ := by
   -- TODO(exadt-w3): ExtSubtype metatheory (pinned views): each step of the chain, in a
-  -- context binding `X_i`, transported by the ending of lifetimes (the counterpart of
-  -- `BC.SharedSubtype.endLifetimesRec` for bindable lifetimes, the intermediate types having
-  -- `EndLifetimes` images).
+  -- context `⟨Γ, X_i, ∅⟩`, transported by the ending of lifetimes (the intermediate types
+  -- having `EndLifetimes` images). `BC.ExtSubtype.endLifetimesImage` (the private
+  -- `BC.ExtSubtype.endTransport`) only handles plain contexts (nothing bindable). Needs:
+  -- (a) `endTransport` generalized to contexts whose bindable lifetimes are not ended by `Ξ`,
+  -- and (b) since `X_i` may contain lifetimes dead in `Γ` (ended to `∅`), re-binding such a
+  -- bound lifetime to a fresh dead one `δ` in the ended derivation (`∅ ≡ δ`, both dead):
+  -- the re-pointing of `ExtSubtype.of_mapOpt_equiv` / `ExtSubtype.mono_gen_rp` inside a
+  -- non-plain context, in the mode `m` (not only shared modes).
   sorry
 
 private theorem subtypeSequence.endLifetimesCtx {Δ : TyVarCtx}
@@ -2702,9 +2713,12 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
   -- (ended with the types), the `BC.ExtForgettable` premises (needs the extended
   -- counterpart of `BC.Forgettable.endLifetimesCtx_imageRec`), the `with_hidden`
   -- `BC.ExtSubtype` premises of Forgettable-MutableBorrow / -ReservedLoan /
-  -- -CyclicMutableBorrow in `kill(Γ, β)[exists := hidden(v_c)]` (extended subtyping
-  -- transported by ending, `ExtSubtype.endLifetimesSan` generalized), and
-  -- Forgettable-Adt in `Γ ∪ {μ ≤ η⃗}`.
+  -- -CyclicMutableBorrow in `kill(Γ, β)[exists := hidden(v_c)]`, and Forgettable-Adt in
+  -- `Γ ∪ {μ ≤ η⃗}`. The ending of extended subtyping exists only for plain contexts
+  -- (`BC.ExtSubtype.endLifetimesImage`); the `with_hidden` premises need it generalized to
+  -- contexts whose bindable lifetimes are not ended by `Ξ`, and that the hidden lifetimes
+  -- `hidden(v_c)` are not ended (Reorg-EndLifetimes requires `Α ∩ hidden(Ω) = ∅`, to be
+  -- threaded here as for `hηlive` in the ADT case of the WF transport).
   sorry
 
 /-- `Forgettable.endLifetimesStructural` at `μ^? = ∅`. -/
