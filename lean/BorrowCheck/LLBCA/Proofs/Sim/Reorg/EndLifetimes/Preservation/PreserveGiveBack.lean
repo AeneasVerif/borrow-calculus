@@ -433,7 +433,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hfakeWf) hloanForget hfakeEnd
+        exact hfakeWf) (fun hs hsh hc _ hf => hloanForget hs hsh hc hf) hfakeEnd
       (fun h => absurd h.1 hα₀.not_live) (fun h _ => absurd h.1 hα₀.not_live) hloanFrozen
       hloanBack hloanOrigin hvalid₁ hnewVal
       (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))

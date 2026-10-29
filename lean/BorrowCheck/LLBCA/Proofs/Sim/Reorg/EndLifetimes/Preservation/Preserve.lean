@@ -2613,7 +2613,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Value.alphaAt (Γ.killSet Alpha) Α source P) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
-      old.hiddenOf ≤ Y →
+      old.hiddenOf ≤ Y → Y.toFinset ⊆ (Γ.killSet Alpha).hidden →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside new)
     (hnewEndable :
@@ -2891,7 +2891,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         fun hvisible => hnewEndable (hsourceEndable hvisible),
         hnewSubtype.of_empty_alpha, ?_, ?_⟩
       · intro μ Α' Y Y' inside hside hsh hcov hYH hf
-        exact hnewForget hside hsh hcov hf
+        exact hnewForget hside hsh hcov hYH hf
       · intro Γe C μ Α' Y Y' U inside hΓe hCH hUH hside hsh hcov hf
         have hL : LeafCtx (Γ.killSet Alpha).toLftCtx (Γ.killSet Alpha).hidden
             ((BC.ExtLftCtx.ext Γe).withConsumed C) :=
@@ -3836,7 +3836,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Value.alphaAt (Γ.killSet Alpha) Α source P) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
-      old.hiddenOf ≤ Y →
+      old.hiddenOf ≤ Y → Y.toFinset ⊆ (Γ.killSet Alpha).hidden →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside new)
     (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
@@ -3894,7 +3894,7 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
       Q ++ R = P → Write c R new c' → c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf)) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
   Value.endWrite_preserves_transport_side hD hsourceWf hsourceEndable hread
-    hwrite hnewWf (fun _ hsh _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le))
+    hwrite hnewWf (fun _ hsh _ _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le))
     hnewEndable hnewFrozen hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden hnewFresh hnewBC
     hsrcHidden hleaf hgrowP
 
@@ -3941,7 +3941,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           cases hAD : allowDead with
           | false => exact (hAD ▸ hnewWf).of_empty_alpha
           | true => exact absurd (hm hAD) (by simp))
-    (fun _ hsh _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le))
+    (fun _ hsh _ _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le))
     hnewEndable hnewFrozen hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden hnewFresh hnewBC
     hsrcHidden hleaf hgrowP
 
@@ -4005,7 +4005,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
-      old.hiddenOf ≤ Y →
+      old.hiddenOf ≤ Y → Y.toFinset ⊆ (Γ.killSet Alpha).hidden →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside new)
     (hnewEndable :
@@ -4173,7 +4173,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
-      old.hiddenOf ≤ Y →
+      old.hiddenOf ≤ Y → Y.toFinset ⊆ (Γ.killSet Alpha).hidden →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside new)
     (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
@@ -4267,7 +4267,7 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
         c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf)) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_side hD hbindingsWf hall hdrop hread
-    hnewWf (fun _ hsh _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le)) hnewEndable
+    hnewWf (fun _ hsh _ _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le)) hnewEndable
     hnewNoHard hnewCovered hnewFrozen hnewSubtype hnewOrigin hval hnewVal hnewHidden hnewFresh
     hnewBC hΩHidden hleaf hgrowP
 

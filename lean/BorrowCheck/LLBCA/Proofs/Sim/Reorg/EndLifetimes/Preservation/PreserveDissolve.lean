@@ -430,7 +430,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hfakeWf) hloanForget hfakeEnd hfakeNoHard hfakeCovered hloanFrozen hloanBack
+        exact hfakeWf) (fun hs hsh hc _ hf => hloanForget hs hsh hc hf) hfakeEnd hfakeNoHard hfakeCovered hloanFrozen hloanBack
         hloanOrigin
       hvalid₁ hnewVal
       (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
@@ -864,7 +864,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         (by simp only [Value.hiddenAdtM]; exact Multiset.zero_le _) hgrowLoan.le)
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
-    · intro μ Α Y Y' inside hside hsh _ hf
+    · intro μ Α Y Y' inside hside hsh _ _ hf
       cases hf with
       | ifThenElse hv => cases hv
       | cyclicResLoan hv hf =>
@@ -962,7 +962,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · simpa only [CompatType, hto] using hw.2.2.1.symm
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout
-  · intro μ Α Y Y' inside hside hsh _ hf
+  · intro μ Α Y Y' inside hside hsh _ _ hf
     cases hf with
     | ifThenElse hv => cases hv
     | cyclicResBorrow hv hf =>

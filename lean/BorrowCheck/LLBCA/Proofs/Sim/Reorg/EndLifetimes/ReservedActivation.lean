@@ -360,7 +360,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro mode hm hold
     obtain rfl := hm rfl
     exact hmk hold
-  · intro μ Α' Y Y' inside _ hsh _ hforget
+  · intro μ Α' Y Y' inside _ hsh _ _ hforget
     exact (hforget.resBorrow_makeCyclic (fun _ =>
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩)).mono_budget (hsh.mono (by
       simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
@@ -591,6 +591,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hforget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
+      Y.toFinset ⊆ (Γ.killSet Alpha).hidden →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside new)
     (hnotFrozen : ¬ old.FrozenValue (Γ.killSet Alpha))
@@ -616,7 +617,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       have he : mode = true := hm rfl
       subst mode
       exact hn)
-    (fun hside hsh _ hf => hforget hside hsh hf) he (fun h => (hnoHard h.hardHeadLive).elim)
+    (fun hside hsh _ hYH hf => hforget hside hsh hYH hf) he (fun h => (hnoHard h.hardHeadLive).elim)
     (fun h _ => (hnoHard h).elim)
     (fun hf => (hnotFrozen hf).elim) (.refl hto) (BCOriginStep.refl hto)
     hval hnewVal hnewHidden hnewFresh (Value.newBC_of_subset (hto ▸ subset_rfl)) hΩHidden
@@ -840,7 +841,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
             | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
             | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
         | true => simp only [↓reduceIte, Value.toBC])
-    (fun _ hsh hf => (Forgettable.resLoan_activation hwL.2.1 hf).mono_budget
+    (fun _ hsh _ hf => (Forgettable.resLoan_activation hwL.2.1 hf).mono_budget
       (hsh.mono Value.resLoan_activation_hiddenGrows.le))
     (fun hf => hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hf.1))
     (fun h => hdead.not_live h.1) hinv.allValid
@@ -942,7 +943,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
     (by cases res_b with
         | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
         | true => simp only [↓reduceIte, Value.toBC]; rfl)
-    (fun {μ Α' Y Y' _} hfside hsh hf => by
+    (fun {μ Α' Y Y' _} hfside hsh hYH hf => by
       have hsum : returned.hiddenOf + Y ≤ Y' := by
         refine Multiset.le_iff_count.mpr fun γ => ?_
         have h1 := hsh γ
@@ -986,17 +987,23 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
           right
           rw [← hretained]
           exact h
+      -- the budget is hidden: supplied by the callback (`EndWritePreserves.forgettable`)
+      have hYhid : ∀ γ ∈ Y, γ ∈ (Γ.killSet Alpha).hidden :=
+        fun γ hγ => hYH (Multiset.mem_toFinset.mpr hγ)
       /- TODO(exadt-w4): the remaining side conditions of N3 at the mutable borrow
-         (`Forgettable.mutBorrow_of_resBorrow`): the budget `Y` and the index `Α'` are those of
-         an arbitrary Forgettable of the reserved borrow (`EnvWrite.activation_local`'s
-         `hforget` relates them to `Γ` only through `ForgetSide`), so
-         `HiddenBudget(kill(Γ, Α), μ^?, Α', Y)` (`Y` hidden, `Α'` and `μ^?` not hidden) and
-         `TransportSide` of the new mutable borrow (`β_b` and the lifetimes of the borrows /
-         reserved loans / visible shared loans of `returned` not hidden) need the callback
-         restricted to the positions where `endWrite_preserves_transport_side` applies it. -/
-      have hsides : HiddenBudget (Γ.killSet Alpha) μ Α' Y ∧
+         (`Forgettable.mutBorrow_of_resBorrow`): the index `Α'` and `μ^?` not hidden
+         (`HiddenBudget`; `μ^?` is not used by the mutable-borrow transport, which resets it to
+         `β_b`, but the statement of `ChainTransportW` asks for it; `Α'` is used through
+         `HiddenBudget.filterLe` at `β₀`) and `TransportSide` of the new mutable borrow (`β_b` and
+         the lifetimes of the borrows / reserved loans / visible shared loans of `returned` not
+         hidden). `Α'` and `μ^?` are those of an arbitrary Forgettable of the reserved borrow
+         handed to the callback of `endWrite_preserves_transport_side`, which records nothing
+         about them; `TransportSide` is not recorded for values below folded ADTs. -/
+      have hsides : (∀ γ ∈ Α', ∀ a, γ = some a → a ∉ (Γ.killSet Alpha).hidden) ∧
+          (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) ∧
           TransportSide (Γ.killSet Alpha) (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned) := sorry
-      obtain ⟨hbud, hside⟩ := hsides
+      obtain ⟨hΑ', hμ, hside⟩ := hsides
+      have hbud : HiddenBudget (Γ.killSet Alpha) μ Α' Y := ⟨hYhid, hΑ', hμ⟩
       exact (hf.resBorrow_activate hinv.wellFormed.declsWf hwm hto hretHid.1 le_rfl hret'
         (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_of_le hsum ha))
         (fun a ha => Multiset.mem_toFinset.mpr
@@ -1208,7 +1215,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
             | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC,
                 Value.activationCyclicResLoan_toBC]
         | true => simp only [↓reduceIte, Value.toBC, hto])
-    (fun _ hsh hf => (hforgetNew hf).mono_budget (hsh.mono hgrowNew.le))
+    (fun _ hsh _ hf => (hforgetNew hf).mono_budget (hsh.mono hgrowNew.le))
     (fun hf => hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hf.1))
     (fun h => hdead.not_live h.1) hinv.allValid
     (Value.resLoan_cyclic_lifetimes (hinv.allValid.read hloan) hlCut hlCutBC)

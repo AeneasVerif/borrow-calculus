@@ -687,7 +687,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       have he : mode = true := hm rfl
       subst mode
       exact hnewWf)
-    hforget hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
+    (fun hs hsh hc _ hf => hforget hs hsh hc hf) hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
     hfrozen hback horigin hinv.allValid hlNew hgrN
     (fun x hx hΩ => by
       have hx' : x ∈ v_f.hiddenAdt := by
