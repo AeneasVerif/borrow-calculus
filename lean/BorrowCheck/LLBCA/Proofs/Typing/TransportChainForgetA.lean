@@ -77,6 +77,12 @@ end TransportSide
     `0`, which funds `hidden(GH(lit l, [e])) = [e] ≤ Ys[0] ≤ 0`: impossible. The CMB case of
     `chainTransportW` is proved when `hidden(v_c) ≤ F` (and the index `Α_c` is free of hidden
     lifetimes); the remaining case is a TODO(exadt-w4) there.
+
+    Also FALSE at a constructor application (`cons = true`; session 2026-10-29, exadt/w4):
+    ExtForgettable-Cons-Exists may bind the existential lifetimes of the constructor to hidden
+    lifetimes `γ⃗` of the budget and assume `μ^? ≤ γ⃗` in the fields, which Forgettable-Adt only
+    assumes for the hidden list of the value. Counterexample in the `cons` case of
+    `HasTypeY.forgetA` (TransportHasTypeForget.lean).
     Proof-only. -/
 def ChainTransportW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ (μ : Option Lifetime) (Α Αw : BC.LftSet) (S : Finset Lifetime) (F Z : Multiset Lifetime)

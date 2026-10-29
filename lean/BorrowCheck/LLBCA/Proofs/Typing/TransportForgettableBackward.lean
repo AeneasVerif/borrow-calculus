@@ -860,13 +860,15 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     -- decompositions (ChainForgetBorrow, D-TUP).
                     sorry
                 | adt hv _ _ _ _ _ _ _ =>
-                    -- TODO(exadt-w3): field of a folded ADT forgotten by ExtForgettable-Adt: the
-                    -- declared field types `T_d.fieldTypes m lfts τs (ηs.map some)` are extended
-                    -- forgettable in `ext(Γ₀)` at `μ^?` from `ExtAdtLftForgettable` and the
-                    -- forgettability of the type arguments (the `ExtForgettable` counterpart of
-                    -- `TypeDecl.fieldTypes_forgettableLC` for constructors with existential
-                    -- lifetimes, not available); then, as in the struct case, N3 with the
-                    -- root retargeting `hret`.
+                    -- TODO(exadt-w4): field of a folded ADT forgotten by ExtForgettable-Adt:
+                    -- the declared field types `T_d.fieldTypes m lfts τs (ηs.map some)` are
+                    -- extended forgettable in `ext(Γ₀)` at `μ^?` by `BC.ExtForgettable.adt_fieldTypes`
+                    -- (no condition on the hidden instantiation `η⃗`), provided the forget-selected
+                    -- type arguments are plainly forgettable; ExtForgettable-Adt only gives their
+                    -- extended forgettability, which does not imply the plain one (counterexample
+                    -- in the docstring there). Missing: the extended instantiation of declared
+                    -- field forgettability (an extended `Forgettable.substDeclCS`); then, as in
+                    -- the struct case, N3 with the root retargeting `hret`.
                     sorry
                 | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv
                 | mutLoan hv | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | cons hv
