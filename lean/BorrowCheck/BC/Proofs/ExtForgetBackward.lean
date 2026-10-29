@@ -19,6 +19,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.ExtFieldTypes
+public import BorrowCheck.BC.Proofs.ExtSubstDecl
 public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import BorrowCheck.Tactics.SubstFree
@@ -873,15 +874,33 @@ theorem ExtForgettable.ofDeclField {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     {n : Nat} (hn : n < T_d.constructors.length) (hex : T_d.ctorExists n = [])
     {f : Value} (hf : f ∈ (T_d.ctor n).fields) :
     ExtForgettable D Δ (.ext Γ) none ∅ false (f.substDecl T_d (αs.map LftVar.ofOpt) τs) := by
-  -- TODO(exadt-w2): induction on the declared derivation
-  -- `Forgettable D T_d.tyVarCtx (T_d.ctorLftCtx n _) ∅ false f` (`TypeDecl.WfForgettable`),
-  -- as `Forgettable.substDeclAux`, with extended conclusions: the subtyping premise of
-  -- Forgettable-MutableBorrow needs the instantiation of a plain subtyping derivation into
-  -- regular-mode extended subtyping in `ext(Γ)` with extended-forgettable type arguments (the
-  -- `Subtype.substDeclAux` cases, Substitution.lean); plain `SubtypeM.substDeclFn` /
-  -- `SharedSubtype.substDecl` and `SubtypeM.toExt` cover the `fnptr`-mode and shared
-  -- premises.
-  sorry
+  have hcon := (hD.1 T T_d hd).1
+  have hdecl : Forgettable D T_d.tyVarCtx (T_d.lftCtx hcon) ∅ false f := by
+    rw [← TypeDecl.ctorLftCtx_of_ctorExists_nil hcon hex]
+    exact (hD.1 T T_d hd).2.2.2.2.2.1.1 n hn f hf
+  have hfw : f.WellFormed D T_d.tyVarCtx := by
+    have hctor : T_d.ctor n ∈ T_d.constructors := by
+      simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
+      exact List.getElem_mem hn
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
+    exact hD.wellFormedCtors hd _ hctor i hi
+  have h := Forgettable.extSubstDecl (Δ := Δ) hD hdecl T_d αs τs Γ
+    ⟨LftSubstOk.of_entailed hcons, ?_, le_of_eq hlen.symm, hargs,
+      fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha)⟩ hfw.toLayout none
+  case refine_1 =>
+    intro a hb Γ' hle
+    simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
+    rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, hvi, heq⟩
+    case inl => exact absurd heq (by simp)
+    case inr =>
+      injection heq with hname hcap
+      subst hname
+      have hiρ : i < τs.length := by omega
+      rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.2.2.1 hi,
+        List.getElem?_eq_getElem hiρ, Option.getD_some]
+      exact (hvars i hiρ hvi).mono hD hle ⟨rfl, rfl⟩ ⟨rfl, rfl⟩
+        (hargs _ (List.getElem_mem hiρ))
+  rwa [Finset.image_empty] at h
 
 /-- **Every instantiated field type of a forgettable ADT is extended forgettable**, at a
     constructor without existential lifetime: the counterpart of
@@ -911,6 +930,194 @@ theorem TypeDecl.fieldTypes_extForgettable {D : DeclCtx} (hD : D.WellFormed)
       (TypeDecl.lftArg_bridge (hD.lookup_nodup hd).1 hlenα hcompα))
     (ExtForgettable.ofDeclField hD hd hlen hargs hcons hvars hn hex hf) ⟨rfl, rfl⟩
     (Ctx.Le.refl Γ) (hD.ctor_wfDeclTy hd n hex hf)).1 Variance.le_refl rfl
+
+private theorem TypeDecl.lftArg_eq_none_of_not_bound' {L : Type} {T_d : TypeDecl}
+    {αs : List (Option L)} {x : Lifetime} (hx : x ∉ T_d.boundLifetimes) :
+    T_d.lftArg αs x = none := by
+  cases hfind : T_d.lifetimes.findIdx? (fun b => b.name = x) with
+  | none => simp [TypeDecl.lftArg, hfind]
+  | some i =>
+      exfalso
+      obtain ⟨hilt, hname, _⟩ := List.findIdx?_eq_some_iff_getElem.mp hfind
+      refine hx ?_
+      simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
+      exact ⟨T_d.lifetimes[i], List.getElem_mem hilt, by simpa using hname⟩
+
+/-- The binders of a constructor read a lifetime bound by the declaration at the declaration's
+    own (padded) arguments. -/
+theorem TypeDecl.lftArg_ctorBinders_of_bound {T_d : TypeDecl} {n : Nat}
+    {αs γs : List (Option Lifetime)} {a : Lifetime} (ha : a ∈ T_d.boundLifetimes) :
+    (T_d.ctorBinders n).lftArg (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs) a =
+      T_d.lftArg αs a := by
+  simp only [TypeDecl.lftArg, TypeDecl.ctorBinders, List.findIdx?_append]
+  cases hidx : T_d.lifetimes.findIdx? (fun b => b.name = a) with
+  | some i =>
+      have hi : i < T_d.lifetimes.length := (List.findIdx?_eq_some_iff_findIdx_eq.mp hidx).1
+      simp only [Option.some_or, List.getElem?_append_left
+        (show i < (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none)).length by simpa),
+        List.getElem?_mapIdx, List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
+  | none =>
+      exfalso
+      simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map] at ha
+      obtain ⟨b, hb, rfl⟩ := ha
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb
+      rw [List.findIdx?_eq_none_iff] at hidx
+      simpa using hidx _ (List.getElem_mem hi)
+
+/-- The lifetime context of a constructor (`TypeDecl.ctorLftCtx`) is simulated by any context
+    entailing the declared lifetime constraints at the arguments, whatever the instantiation
+    `γ⃗` of the existential lifetimes. -/
+theorem LftSubstOk.ctorLftCtx {T_d : TypeDecl} {n : Nat} {hcon : T_d.Consistent} {Γ : LftCtx}
+    {αs γs : List (Option Lifetime)}
+    (hlft : ∀ c ∈ T_d.lifetimeConstraints,
+      LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer)) :
+    LftSubstOk (T_d.ctorBinders n) (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs)
+      (T_d.ctorLftCtx n hcon) Γ := by
+  have hdead : ∀ {α : Option Lifetime}, LftDead (T_d.ctorLftCtx n hcon) α →
+      LftDead Γ (α.bind ((T_d.ctorBinders n).lftArg
+        (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs))) := by
+    intro α hd
+    cases hd with
+    | @mem x hnot =>
+        have hx : x ∉ (T_d.ctorBinders n).boundLifetimes := by
+          rw [TypeDecl.boundLifetimes_ctorBinders]
+          exact hnot
+        simp only [Option.bind_some, TypeDecl.lftArg_eq_none_of_not_bound' hx]
+        exact .empty
+    | empty => exact .empty
+  refine ⟨fun h => ?_, hdead⟩
+  induction h with
+  | refl heq => exact .refl (by rw [heq])
+  | @assum a b hmem =>
+      have hc := (LftConstraint.mem_toFinset T_d.boundLifetimes T_d.lifetimeConstraints
+        hcon.2.2.1 ⟨a, b⟩).mp hmem
+      obtain ⟨ha, hb⟩ := hcon.2.2.1 ⟨a, b⟩ hc
+      simp only [Option.bind_some, TypeDecl.lftArg_ctorBinders_of_bound ha,
+        TypeDecl.lftArg_ctorBinders_of_bound hb]
+      exact hlft ⟨a, b⟩ hc
+  | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd => exact .deadLe (hdead hd)
+
+/-- **Every instantiated field type of a forgettable ADT is extended forgettable**, at any
+    constructor and any instantiation `γ⃗` of its existential lifetimes: the declared
+    forgettability of the field types (`TypeDecl.WfForgettable`, in the context
+    `TypeDecl.ctorLftCtx` where the existential lifetimes are live and unconstrained) is
+    instantiated at the weakened arguments `α'?⃗` of `ext_adt_lft_forgettable`
+    (`Forgettable.extSubstDecl`), then carried back to `α?⃗` along the declared variance
+    (`ExtForgettable.substDeclTrans`). The general form of
+    `TypeDecl.fieldTypes_extForgettable`: what a folded ADT forgotten by
+    ExtForgettable-Adt hands down to its fields. -/
+theorem TypeDecl.fieldTypes_extForgettable_exists {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
+    {αs γs : List (Option Lifetime)} {τs : List Value}
+    (hd : D.HasTypeDecl T T_d)
+    (hlen : τs.length = T_d.typeVars.length)
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ)
+    (hlft : ExtAdtLftForgettable D (.ext Γ) T αs)
+    (hvars : ∀ j (hj : j < τs.length),
+      T_d.forget[j]? = some true → ExtForgettable D Δ (.ext Γ) none ∅ false τs[j])
+    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs γs) :
+    ExtForgettable D Δ (.ext Γ) none ∅ false τ := by
+  unfold TypeDecl.fieldTypes at hτ
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
+  have hn : n < T_d.constructors.length := by
+    by_contra hn
+    simp only [TypeDecl.ctor, List.getElem?_eq_none (Nat.le_of_not_lt hn),
+      Option.getD_none] at hf
+    simp at hf
+  have hctor : T_d.ctor n ∈ T_d.constructors := by
+    simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
+    exact List.getElem_mem hn
+  have hcon := (hD.1 T T_d hd).1
+  obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd
+  obtain ⟨T_dl, hdl, αs', hlenα, hcompα, _, hcons⟩ := hlft
+  rw [hdl.unique hd] at hcompα hcons
+  -- the binders of the constructor and their two instantiations
+  set A := T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs with hA
+  set A' := T_d.lifetimes.mapIdx (fun i _ => (αs'[i]?).getD none) ++ γs with hA'
+  have hnd : ((T_d.ctorBinders n).lifetimes.map LftBinder.name).Nodup := by
+    simp only [TypeDecl.ctorBinders, List.map_append, List.map_map]
+    refine List.nodup_append.mpr ⟨hndl, ?_, ?_⟩
+    · simpa [Function.comp_def, TypeDecl.ctorExists] using (hcon.2.2.2.1 _ hctor).1
+    · intro a ha b hb hab
+      subst hab
+      simp only [List.mem_map, Function.comp_apply] at hb
+      obtain ⟨b, hb, rfl⟩ := hb
+      exact (hcon.2.2.2.1 _ hctor).2 _ hb (by simpa [TypeDecl.boundLifetimes] using ha)
+  have hpad : ∀ (ls : List (Option Lifetime)) i, i < T_d.lifetimes.length →
+      ((T_d.lifetimes.mapIdx (fun i _ => (ls[i]?).getD none) ++ γs)[i]?).getD none =
+        (ls[i]?).getD none := by
+    intro ls i hi
+    rw [List.getElem?_append_left (by simpa using hi)]
+    simp [List.getElem?_mapIdx, List.getElem?_eq_getElem hi]
+  have hcomp : ∀ i (hi : i < A.length),
+      LftComp Γ ((T_d.ctorBinders n).lftVariance i) A[i] (A'[i]'(by simpa [hA, hA'] using hi)) := by
+    intro i hi
+    have hi' : i < A'.length := by simpa [hA, hA'] using hi
+    by_cases hiL : i < T_d.lifetimes.length
+    case pos =>
+      have h1 := hpad αs i hiL
+      have h2 := hpad αs' i hiL
+      rw [← hA, List.getElem?_eq_getElem hi, Option.getD_some] at h1
+      rw [← hA', List.getElem?_eq_getElem hi', Option.getD_some] at h2
+      rw [h1, h2]
+      have hv : (T_d.ctorBinders n).lftVariance i = T_d.lftVariance i := by
+        simp only [TypeDecl.lftVariance, TypeDecl.ctorBinders, List.getElem?_append_left hiL]
+      rw [hv]
+      by_cases hlt : i < αs.length
+      case pos =>
+        rw [List.getElem?_eq_getElem hlt,
+          List.getElem?_eq_getElem (show i < αs'.length by omega)]
+        exact hcompα i hlt
+      case neg =>
+        rw [List.getElem?_eq_none (by omega),
+          List.getElem?_eq_none (show αs'.length ≤ i by omega)]
+        exact LftComp.refl_self
+    case neg =>
+      simp only [hA, hA']
+      rw [List.getElem_append_right (by simpa using hiL),
+        List.getElem_append_right (by simpa using hiL)]
+      simp only [List.length_mapIdx]
+      exact LftComp.refl_self
+  have hhdr : ExtSubstHdrF D Δ Γ (T_d.ctorBinders n) A A' τs τs :=
+    ⟨⟨⟨hD, hlen.symm, hlen.symm, fun v hv => (hargs v hv).toL, fun v hv => (hargs v hv).toL, rfl,
+        fun v hv => (hargs v hv).toLayout.closed _, fun v hv => (hargs v hv).toLayout.closed _⟩,
+      hargs, hargs, hndt⟩,
+      TypeDecl.lftArg_bridge hnd (by simp [hA, hA']) hcomp,
+      fun _ _ _ _ => ExtSubtypeV.refl_ext _, fun _ _ _ _ _ _ _ _ _ h => h,
+      fun _ _ _ _ _ _ _ _ _ h => h⟩
+  have hfw : f.WellFormed D T_d.tyVarCtx := hD.ctor_wellFormed hd n hf
+  have hwdecl : WfDeclTy D .covariant (T_d.ctorBinders n) f := by
+    refine ⟨WfVariance.extendLfts (γs := T_d.ctorExists n) _ _ (Nat.lt_succ_self _)
+        (hD.ctor_wfVariance hd n hf), hfw, hD.ctor_noEmptyLifetime hd n hf, ?_,
+      hD.ctor_fnVars hd n hf⟩
+    intro a ha
+    rw [TypeDecl.boundLifetimes_ctorBinders]
+    simpa [TypeDecl.ctorExists] using (hcon.1 _ hctor f hf).1 ha
+  -- the declared forgettability, instantiated at the weakened arguments
+  have hdecl : Forgettable D T_d.tyVarCtx (T_d.ctorLftCtx n hcon) ∅ false f :=
+    (hD.1 T T_d hd).2.2.2.2.2.1.1 n hn f hf
+  have h := Forgettable.extSubstDecl (Δ := Δ) hD hdecl (T_d.ctorBinders n) A' τs Γ
+    ⟨LftSubstOk.ctorLftCtx hcons, ?_, le_of_eq hlen.symm, hargs,
+      fun a ha => Or.inl (show a ∈ T_d.boundTypeVars by simpa [TypeDecl.tyVarCtx] using ha)⟩
+    hfw.toLayout none
+  case refine_1 =>
+    intro a hb Γ' hle
+    simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
+    rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, hvi, heq⟩
+    case inl => exact absurd heq (by simp)
+    case inr =>
+      injection heq with hname hcap
+      subst hname
+      have hiρ : i < τs.length := by omega
+      rw [show (T_d.ctorBinders n).tyArg τs (T_d.typeVars[i]).name = T_d.tyArg τs
+          (T_d.typeVars[i]).name from rfl, TypeDecl.tyArg_getElem hndt hi,
+        List.getElem?_eq_getElem hiρ, Option.getD_some]
+      exact (hvars i hiρ hvi).mono hD hle ⟨rfl, rfl⟩ ⟨rfl, rfl⟩
+        (hargs _ (List.getElem_mem hiρ))
+  rw [Finset.image_empty] at h
+  exact (ExtForgettable.substDeclTrans hD hhdr h ⟨rfl, rfl⟩ (Ctx.Le.refl Γ) hwdecl).1
+    Variance.le_refl rfl
 
 /-! ### Backward forgettability -/
 

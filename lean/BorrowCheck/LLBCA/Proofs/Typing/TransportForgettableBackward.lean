@@ -782,11 +782,11 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 | adt hv _ _ _ _ _ _ _ =>
                     -- TODO(exadt-w3): field of a folded ADT forgotten by ExtForgettable-Adt: the
                     -- declared field types `T_d.fieldTypes m lfts τs (ηs.map some)` are extended
-                    -- forgettable in `ext(Γ₀)` at `μ^?` from `ExtAdtLftForgettable` and the
-                    -- forgettability of the type arguments (the `ExtForgettable` counterpart of
-                    -- `TypeDecl.fieldTypes_forgettableLC` for constructors with existential
-                    -- lifetimes, not available); then, as in the struct case, N3 with the
-                    -- root retargeting `hret`.
+                    -- forgettable in `ext(Γ₀)` at `μ^? = ∅` from `ExtAdtLftForgettable` and the
+                    -- forgettability of the type arguments
+                    -- (`BC.TypeDecl.fieldTypes_extForgettable_exists`, then
+                    -- `ExtForgettable.mu_plain` and `extForgettable_ext_mono` into the field
+                    -- context); then, as in the struct case, N3 with the root retargeting `hret`.
                     sorry
                 | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv
                 | mutLoan hv | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | cons hv
