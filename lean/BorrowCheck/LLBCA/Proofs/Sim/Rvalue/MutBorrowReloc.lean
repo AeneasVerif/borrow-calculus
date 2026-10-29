@@ -1475,7 +1475,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp,
                   by simp⟩ hborrow
-            obtain ⟨source_l, vis, γ, v_l, hloanSource, hle, hshared⟩ :=
+            obtain ⟨source_l, vis, γ, v_l, hloanSource, hle, U, hαU, hU, hshared⟩ :=
               hwf.sbToSl hborrowSource
             obtain ⟨π_l, -, hloan⟩ :=
               mutBorrowReloc_out_simple
@@ -1483,7 +1483,26 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
-            exact ⟨π_l, vis, γ, v_l, hloan, hle, hshared⟩
+            refine ⟨π_l, vis, γ, v_l, hloan, hle, U, hαU,
+              hU.relocate ?_ ⟨?_, ?_⟩, hshared⟩
+            · intro _ _ _ _ _ hr
+              exact (mutBorrowReloc_out_simple
+                  hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hr).imp fun _ h => h.2
+            · intro _ _ _ _ _ _ _ _ _ hr
+              exact (mutBorrowReloc_out_simple
+                  hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hr).imp fun _ h => h.2
+            · intro _ _ _ _ _ _ _ _ _ hr
+              exact (mutBorrowReloc_out_simple
+                  hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hr).imp fun _ h => h.2
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem

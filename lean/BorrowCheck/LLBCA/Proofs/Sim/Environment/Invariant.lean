@@ -195,14 +195,20 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       value, below the lifetimes not hidden under `α₀`, hold (`Value.SatBelow`). A give-back below a live shared loan (ReorgEnd-MutableBorrow-Kill) and
       `shc_close` create views that need hidden constraints only Reorg-AddHiddenConstraint
       steps add; at a saturated context the view holds in `Γ` itself
-      (`SharedSubtypeVT.UpToSat.here`). -/
+      (`SharedSubtypeVTB.UpToSat.here`).
+
+      Lean-only: the view is bounded (`SharedSubtypeVTB U`): its SharedSubtype-Lower nodes
+      are bounded by the lifetime of an enclosing shared loan and the initial lifetimes crossed
+      in between (`Value.BoundAt Ω U v_l`), all of which outlive `α₀`; the saturation is also
+      required below those bounds (`Value.SatBelowBound`). -/
   sbToSl : ∀ {π_b : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l τ₀
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧ Value.BoundAt Ω U v_l ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
   symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}
       {v_lit v'_lit : Literal},

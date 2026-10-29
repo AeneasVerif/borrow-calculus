@@ -2062,7 +2062,9 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
         (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
+          Value.BoundAt Ω' U v_l' ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2072,7 +2074,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
       hbranchesBorrow, hα'α, hττ'⟩ :=
     BindingRetargets.envRead_sharedBorrow_origin hD (fun p hp => (hwf.bindingsWf p hp).to_allowDead)
       hpointwise hborrow'
-  obtain ⟨π_l, visL, β, v_l, hloan, hα₀β, hshared⟩ :=
+  obtain ⟨π_l, visL, β, v_l, hloan, hα₀β, U, hαU, hU, hshared⟩ :=
     hwf.sbToSl hborrow
   have hallBorrow := hwf.allLive_of_envRead hborrow
   have husable : UsableSharedLifetime Γ β :=
@@ -2084,9 +2086,20 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
   have hrootLoan := hloan.append
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hwf_l := hwf.wellTyped_of_envRead hrootLoan
-  have hshared' : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
+  have hshared' : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
     hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l
-  exact ⟨π_l', visL', γ, v_l', hloan', .trans hα₀β hβγ, hshared'⟩
+  obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
+      Value.BoundAt Ω' (x :: U) v_l' := by
+    -- TODO(exadt-w1): relocation of the bounds along Reorg-Subtype: the bounding shared loan of
+    -- `Value.BoundAt Ω U v_l` is retargeted to a shared loan of `Ω'` whose lifetime `x` is
+    -- above its old one (`envRead_sharedLoan_target`), and the logical read from its content
+    -- to `v_l` transports to one to `v_l'` (`HiddenLogicalRead.transport` along the
+    -- retargeting; the same missing transport as the `hidden_constraints_valid` preservation
+    -- by Reorg-Subtype below).
+    sorry
+  exact ⟨π_l', visL', γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
+    lftLe_bounds_cons hαU hu₀ hx,
+    hU', hshared'.addBound hu₀ hx⟩
 
 private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}

@@ -7,6 +7,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBoundedDef
 
 @[expose] public section
 
@@ -33,11 +34,11 @@ private theorem Value.shcOpaque_eraseCyclicSets (v : Value) :
   | cyclicResLoan | box | adt | ifThenElse | lit | mutLoan | shrBorrow | deadMutBorrow
   | deadShrBorrow | resBorrow | fnPtr => simp only [Value.eraseCyclicSets, Value.ShcOpaque]
 
-/-- The hidden constraints justified inside a value below the mode do not depend on the cyclic
+/-- The hidden constraints justified inside a value below a lifetime do not depend on the cyclic
     sets it stores. -/
-theorem Value.SatBelow.of_eraseCyclicSets {Γ' : LftCtx} {H : Finset Lifetime}
-    {m : BC.ExtSubtypeMode} {u v : Value} (he : u.eraseCyclicSets = v.eraseCyclicSets)
-    (h : Value.SatBelow Γ' H m u) : Value.SatBelow Γ' H m v := by
+theorem Value.PlainSatBelow.of_eraseCyclicSets {Γ' : LftCtx} {ρ : Lifetime} {u v : Value}
+    (he : u.eraseCyclicSets = v.eraseCyclicSets)
+    (h : Value.PlainSatBelow Γ' ρ u) : Value.PlainSatBelow Γ' ρ v := by
   refine h.of_reads ?_ ?_ ?_ ?_
   · intro P T n cons αs? τs vs ηs hr
     obtain ⟨r', hr', hrr⟩ := Read.of_eraseCyclicSets_eq he hr
@@ -59,6 +60,20 @@ theorem Value.SatBelow.of_eraseCyclicSets {Γ' : LftCtx} {H : Finset Lifetime}
     refine ⟨r', hr', ?_⟩
     rw [← Value.shcOpaque_eraseCyclicSets, hrr, Value.shcOpaque_eraseCyclicSets]
     exact hx
+
+/-- The hidden constraints justified inside a value below the mode do not depend on the cyclic
+    sets it stores. -/
+theorem Value.SatBelow.of_eraseCyclicSets {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {u v : Value} (he : u.eraseCyclicSets = v.eraseCyclicSets)
+    (h : Value.SatBelow Γ' H m u) : Value.SatBelow Γ' H m v :=
+  fun α₀ ρ hm hρ hle => (h α₀ ρ hm hρ hle).of_eraseCyclicSets he
+
+/-- The hidden constraints justified inside a value below its bounds do not depend on the cyclic
+    sets it stores. -/
+theorem Value.SatBelowBound.of_eraseCyclicSets {Γ' : LftCtx} {H : Finset Lifetime}
+    {U : List (Option Lifetime)} {u v : Value} (he : u.eraseCyclicSets = v.eraseCyclicSets)
+    (h : Value.SatBelowBound Γ' H U u) : Value.SatBelowBound Γ' H U v :=
+  fun ρ hρ hU => (h ρ hρ hU).of_eraseCyclicSets he
 
 end BorrowCheck.LLBCA
 

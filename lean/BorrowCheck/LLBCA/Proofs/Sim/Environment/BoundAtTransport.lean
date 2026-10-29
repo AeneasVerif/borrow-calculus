@@ -11,6 +11,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenSaturated
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeUpToSatB
+public import BorrowCheck.LLBCA.Proofs.Typing.BoundAtBasic
 
 @[expose] public section
 
@@ -18,17 +19,8 @@ namespace BorrowCheck.LLBCA
 
 /-- The bounds are kept by an environment change keeping the shared loans and the jump targets. -/
 theorem Value.BoundAt.of_sharedLoansIn {Ω Ω' : Env} {U : List (Option Lifetime)} {v : Value}
-    (hin : Env.SharedLoansIn Ω Ω') (h : Value.BoundAt Ω U v) : Value.BoundAt Ω' U v := by
-  obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hlog⟩ := h
-  obtain ⟨π', hl'⟩ := hin.1 hl
-  exact ⟨π', vis, ℓ, ρ_o, w, hl', hρo, fun Γ ρ hρ => (hlog Γ ρ hρ).of_jumpsIn hin.2⟩
-
-/-- The content of a shared loan is below it, for every bound list containing the loan's
-    lifetime. -/
-theorem Value.BoundAt.loanSelf {Ω : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {ρ_l : Option Lifetime} {v : Value} (hl : EnvRead Ω π_l (.shrLoan vis ℓ ρ_l v))
-    {U : List (Option Lifetime)} (hU : ρ_l ∈ U) : Value.BoundAt Ω U v :=
-  ⟨π_l, vis, ℓ, ρ_l, v, hl, hU, fun _ _ _ => .read (Read.base rfl rfl) ShcPath.nil⟩
+    (hin : Env.SharedLoansIn Ω Ω') (h : Value.BoundAt Ω U v) : Value.BoundAt Ω' U v :=
+  h.relocate hin.1 hin.2
 
 end BorrowCheck.LLBCA
 

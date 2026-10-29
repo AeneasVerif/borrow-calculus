@@ -19,430 +19,13 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMono
 public import BorrowCheck.LLBCA.Proofs.Typing.SatBelowMode
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBoundedDef
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftDead LftGe LftLe)
-
-/-- Lean-only: the pinned relation `Pin` whose steps in a longer mode `shared-exists(μ)`
-    (when `m = shared-exists(ρ)`, `ρ ≤ μ`) are bounded by `U`: `Γ ⊢ μ ≤ u` for every `u ∈ U`.
-    Proof-only. -/
-def PinB (U : List (Option Lifetime)) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx)
-    (Α : BC.LftSet) (m : BC.ExtSubtypeMode) (τ_a τ_b : BC.Value) : Prop :=
-  Relation.ReflTransGen
-    (fun τ τ' => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode),
-      (m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ ∧
-        ∀ u ∈ U, LftLe Γ.ctx μ u) ∧
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' τ τ')
-    τ_a τ_b
-
-/-- Lean-only: `SharedSubtypeVT` whose SharedSubtype-Lower nodes are bounded by `U` (see the
-    module docstring). Proof-only. -/
-inductive SharedSubtypeVTB :
-    List (Option Lifetime) → BC.DeclCtx → TyVarCtx → LftCtx → BC.ExtSubtypeMode → Value →
-      BC.Value → Prop where
-  /-- SharedSubtype-Literal (bounded copy) -/
-  | lit : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {transparent : Bool} {lit : BC.Literal.Val} {τ_lit : BC.Literal.Ty},
-      v = .lit none ⟨transparent, lit⟩ →
-      τ = .lit τ_lit →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.lit (.val lit)) (.lit τ_lit) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Var (bounded copy) -/
-  | var : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {name : String} {v_inner : Value},
-      v = .var name v_inner →
-      τ = .var name →
-      Δ.Contains name →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-MutableBorrow (bounded copy) -/
-  | mutBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
-      τ = .mutBorrow β τ'_p τ'_c →
-      LftGe Γ (some α₀) β →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      SharedSubtypeVTB U D Δ Γ m.strict v_c τ'_c →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-MutableBorrow-Exists (bounded copy) -/
-  | mutBorrowExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {γ β : Option Lifetime} {τ_p_0 τ_p τ''_p τ''_c τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
-      τ = .mutBorrow β τ'_p τ'_c →
-      m = .sharedExists ρ →
-      LftGe Γ (some α₀) γ →
-      LftGe Γ (some α₀) β →
-      BC.Compat D τ_p_0 τ''_p →
-      SharedSubtypeVTB (some α₀ :: U) D Δ Γ (BC.ExtSubtypeMode.cross Γ m γ) v_c τ''_c →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutBorrow γ τ''_p τ''_c) (.mutBorrow β τ'_p τ'_c) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicMutableBorrow (bounded copy) -/
-  | cyclicMutBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
-      τ = .mutBorrow β τ'_p τ'_c →
-      LftGe Γ α β →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      Pin D Δ (.ext Γ) ∅ m.strict τ_c_0 τ'_c →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicMutableBorrow-Exists (bounded copy) -/
-  | cyclicMutBorrowExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
-      τ = .mutBorrow β τ'_p τ'_c →
-      m = .sharedExists ρ →
-      LftGe Γ α β →
-      BC.Compat D τ_p_0 τ'_p →
-      PinB U D Δ (.ext Γ) ∅ m (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-DeadMutableBorrow (bounded copy) -/
-  | deadMutBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {ηs : List Lifetime},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
-      τ = .mutBorrow β τ'_p τ'_c →
-      LftGe Γ α β →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      Pin D Δ (.ext Γ) ∅ m.strict τ_c_0 τ'_c →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-DeadMutableBorrow-Exists (bounded copy) -/
-  | deadMutBorrowExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {ηs : List Lifetime},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
-      τ = .mutBorrow β τ'_p τ'_c →
-      m = .sharedExists ρ →
-      LftGe Γ α β →
-      BC.Compat D τ_p_0 τ'_p →
-      PinB U D Δ (.ext Γ) ∅ m (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-SharedBorrow (bounded copy) -/
-  | shrBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {τ_b τ' : BC.Value},
-      v = .shrBorrow ℓ α₀ τ₀ α τ_b →
-      τ = .shrBorrow β τ' →
-      LftGe Γ (some α₀) β →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow (some α₀) τ₀) (.shrBorrow β τ') →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-DeadSharedBorrow (bounded copy) -/
-  | deadShrBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {τ₀ τ_b τ' : BC.Value},
-      v = .deadShrBorrow α τ₀ τ_b →
-      τ = .shrBorrow β τ' →
-      LftGe Γ α β →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow α τ₀) (.shrBorrow β τ') →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-MutableLoan (bounded copy) -/
-  | mutLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime} {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .mutLoan vis ℓ α₀ α τ_f τ_seq →
-      LftLe Γ (some α₀) β →
-      τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-MutableLoan-Exists (bounded copy) -/
-  | mutLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime} {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .mutLoan vis ℓ α₀ α τ_f τ_seq →
-      m = .sharedExists ρ →
-      LftLe Γ ρ β →
-      τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-VirtualMutableLoan (bounded copy) -/
-  | virtualMutLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α₀ α : Lifetime} {β : Option Lifetime} {v_inner : Value} {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
-      LftLe Γ (some α₀) β →
-      τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-VirtualMutableLoan-Exists (bounded copy) -/
-  | virtualMutLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α₀ α : Lifetime} {β : Option Lifetime} {v_inner : Value} {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
-      m = .sharedExists ρ →
-      LftLe Γ ρ β →
-      τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicMutableLoan (bounded copy) -/
-  | cyclicMutLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {β : Option Lifetime} {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_seq →
-      τ_view ∈ τ_f :: τ_seq →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-FakeMutableLoan (bounded copy) -/
-  | fakeMutLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {β : Option Lifetime} {v_inner : Value} {τ' : BC.Value},
-      v = .fakeMutLoan α v_inner →
-      τ = .mutLoan β τ' →
-      LftLe Γ α β →
-      SharedSubtypeVTB U D Δ Γ m.strict v_inner τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-FakeMutableLoan-Exists (bounded copy) -/
-  | fakeMutLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α : Option Lifetime} {β : Option Lifetime} {v_inner : Value} {τ' : BC.Value},
-      v = .fakeMutLoan α v_inner →
-      τ = .mutLoan β τ' →
-      m = .sharedExists ρ →
-      LftLe Γ ρ β →
-      SharedSubtypeVTB U D Δ Γ .sharedStrict v_inner τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-VirtualMutableLoan-Skip (bounded copy) -/
-  | virtualMutLoanSkip : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α₀ α : Lifetime} {v_inner : Value} {τ_f : BC.Value} {τ_seq : List BC.Value},
-      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-FakeMutableLoan-Skip (bounded copy) -/
-  | fakeMutLoanSkip : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {v_inner : Value},
-      v = .fakeMutLoan α v_inner →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-SharedLoan (bounded copy) -/
-  | shrLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime} {v_inner : Value} {τ' : BC.Value},
-      v = .shrLoan vis ℓ α v_inner →
-      τ = .shrLoan β τ' →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedBorrow (bounded copy) -/
-  | resBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ τ_p τ_f_0 τ_f τ'_f τ_view : BC.Value} {τs : List BC.Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
-      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
-      LftLe Γ (some α₀) α' →
-      LftGe Γ (some β₀) β' →
-      τ_view ∈ τ_p :: τs →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_f τ_f_0 →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resBorrow α' τ_view β' τ'_f) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedBorrow-Exists (bounded copy) -/
-  | resBorrowExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {ρ : Option Lifetime} {τ τ_p τ_f_0 τ_f τ'_f τ_view : BC.Value} {τs : List BC.Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
-      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
-      m = .sharedExists ρ →
-      LftLe Γ ρ α' →
-      LftGe Γ (some β₀) β' →
-      τ_view ∈ τ_p :: τs →
-      BC.Compat D τ_f_0 τ'_f →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resBorrow α' τ_view β' τ'_f) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicReservedBorrow (bounded copy) -/
-  | cyclicResBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ τ_f_0 τ_f τ'_f τ_p τ'_c τ_view : BC.Value} {τs : List BC.Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
-      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
-      τ = .mutBorrow β' τ'_f τ'_c →
-      LftGe Γ (some β₀) β' →
-      τ_view ∈ τ_p :: τs →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_f τ_f_0 →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ_view τ'_c →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicReservedBorrow-Exists (bounded copy) -/
-  | cyclicResBorrowExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {ρ : Option Lifetime} {τ τ_f_0 τ_f τ'_f τ_p τ'_c τ_view : BC.Value} {τs : List BC.Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
-      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
-      τ = .mutBorrow β' τ'_f τ'_c →
-      m = .sharedExists ρ →
-      LftGe Γ (some β₀) β' →
-      τ_view ∈ τ_p :: τs →
-      BC.Compat D τ_f_0 τ'_f →
-      PinB U D Δ (.ext Γ) ∅ m (.mutBorrow (some β₀) τ_f_0 τ_view) (.mutBorrow β' τ'_f τ'_c) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ActivatedReservedBorrow (bounded copy) -/
-  | activatedResBorrow : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_b : Value} {τ τ_p τ'_p τ_f τ'_f : BC.Value} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
-      v = .activatedResBorrow α τ_p β τ_f v_b →
-      τ = .resBorrow α' τ'_p β' τ'_f →
-      SharedSubtypeVTB U D Δ Γ m v_b (.mutBorrow β' τ'_f τ'_p) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ActivatedReservedBorrow-Skip (bounded copy) -/
-  | activatedResBorrowSkip : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_b : Value} {τ τ_p τ_f : BC.Value} {α β : Option Lifetime},
-      v = .activatedResBorrow α τ_p β τ_f v_b →
-      SharedSubtypeVTB U D Δ Γ m v_b τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedBorrow-Right (bounded copy) -/
-  | resBorrowRight : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ τ_p τ_f : BC.Value} {α β : Option Lifetime},
-      τ = .resBorrow α τ_p β τ_f →
-      SharedSubtypeVTB U D Δ Γ m v (.mutBorrow β τ_f τ_p) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedLoan (bounded copy) -/
-  | resLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_c : Value} {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime},
-      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      LftGe Γ (some α₀) α' →
-      LftLe Γ (some β₀) β' →
-      BC.Compat D τ_p τ'_p →
-      SharedSubtypeVTB U D Δ Γ m.strict v_c τ'_c →
-      τ_view ∈ τ_f :: τs →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α' τ'_p τ'_c β' τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedLoan-Exists (bounded copy) -/
-  | resLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_c : Value} {ρ : Option Lifetime} {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime} {μ : Option Lifetime},
-      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      m = .sharedExists ρ →
-      LftLe Γ ρ μ →
-      (∀ u ∈ U, LftLe Γ μ u) →
-      LftGe Γ (some α₀) α' →
-      LftLe Γ ρ β' →
-      BC.Compat D τ_p τ'_p →
-      SharedSubtypeVTB (some α₀ :: U) D Δ Γ (BC.ExtSubtypeMode.cross Γ (.sharedExists μ) α') v_c τ'_c →
-      τ_view ∈ τ_f :: τs →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α' τ'_p τ'_c β' τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicReservedLoan (bounded copy) -/
-  | cyclicResLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_c : Value} {τ τ_f τ_view : BC.Value} {τs : List BC.Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {β' : Option Lifetime},
-      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
-      LftLe Γ (some β₀) β' →
-      τ_view ∈ τ_f :: τs →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β' τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-CyclicReservedLoan-Exists (bounded copy) -/
-  | cyclicResLoanExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_c : Value} {ρ : Option Lifetime} {τ τ_f τ_view : BC.Value} {τs : List BC.Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {β' : Option Lifetime},
-      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
-      m = .sharedExists ρ →
-      LftLe Γ ρ β' →
-      τ_view ∈ τ_f :: τs →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β' τ_view) τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ActivatedReservedLoan (bounded copy) -/
-  | activatedResLoan : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_l : Value} {τ τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value} {α : Option Lifetime} {α' : Option Lifetime} {β : Option Lifetime} {β' : Option Lifetime} {ηs : List Lifetime},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
-      τ = .resLoan α' τ'_p τ'_c β' τ'_f →
-      LftDead Γ α' →
-      BC.Compat D τ_p τ'_p →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ_c τ'_c →
-      SharedSubtypeVTB U D Δ Γ m v_l (.mutLoan β' τ'_f) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ActivatedReservedLoan-Skip (bounded copy) -/
-  | activatedResLoanSkip : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v_l : Value} {τ τ_p τ_c τ_f : BC.Value} {α β : Option Lifetime} {ηs : List Lifetime},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
-      SharedSubtypeVTB U D Δ Γ m v_l τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Ghost (bounded copy) -/
-  | ghost : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v₀ : Value} {τ : BC.Value} {ηs : List Lifetime},
-      v = .ghost v₀ ηs →
-      SharedSubtypeVTB U D Δ Γ m v₀ τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedLoan-Dead-Right (bounded copy) -/
-  | resLoanDeadRight : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ τ_p τ_c τ_f : BC.Value} {α β : Option Lifetime},
-      τ = .resLoan α τ_p τ_c β τ_f →
-      LftDead Γ α →
-      BC.Compat D τ_p τ_c →
-      BC.Compat D τ_c τ_f →
-      SharedSubtypeVTB U D Δ Γ m v (.mutLoan β τ_f) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Box (bounded copy) -/
-  | box : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {v_inner : Value} {τ' : BC.Value},
-      v = .box v_inner →
-      τ = .box τ' →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Tuple (bounded copy) -/
-  | tuple : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {vs : List Value} {τs : List BC.Value},
-      v = .tuple vs →
-      τ = .tuple τs →
-      (hlen : vs.length = τs.length) →
-      (∀ i (hi : i < vs.length), SharedSubtypeVTB U D Δ Γ m vs[i] τs[i]) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-FnPtr: (bounded copy) -/
-  | fnPtr : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ' : BC.Value} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value} {n : Nat} {C' : List BC.LftVarConstraint} {τs' : List BC.Value} {τ'_out : BC.Value},
-      v = .fnPtr f τs τ_fn τ_fn_0 →
-      τ' = .fnPtr n C' τs' τ'_out →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ_fn_0 τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ'
-  /-- SharedSubtype-Bot-Bot (bounded copy) -/
-  | botBot : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {v_inner : Option Value} {τ₀ τ_b : BC.Value},
-      v = .bot v_inner τ₀ →
-      τ = .bot τ_b →
-      BC.Compat D τ₀ τ_b →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Bot-Enter (bounded copy) -/
-  | botEnter : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {v_inner : Value} {τ₀ : BC.Value},
-      v = .bot (some v_inner) τ₀ →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Bot (bounded copy) -/
-  | bot : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {τ_b : BC.Value},
-      τ = .bot τ_b →
-      CompatType D v τ_b →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-SharedLoan-Left (bounded copy) -/
-  | shrLoanLeft : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v_inner : Value},
-      v = .shrLoan vis ℓ α v_inner →
-      SharedSubtypeVTB U D Δ Γ m v_inner τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-MutableLoan-Right (bounded copy) -/
-  | mutLoanRight : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {τ' : BC.Value},
-      τ = .mutLoan α τ' →
-      SharedSubtypeVTB U D Δ (Γ.kill α) .sharedStrict v τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-SharedLoan-Right (bounded copy) -/
-  | shrLoanRight : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {α : Option Lifetime} {τ' : BC.Value},
-      τ = .shrLoan α τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ' →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-MutableLoan-Right-Exists (bounded copy) -/
-  | mutLoanRightExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α : Option Lifetime} {τ₁ τ' : BC.Value},
-      τ = .mutLoan α τ' →
-      m = .sharedExists ρ →
-      SharedSubtypeVTB U D Δ Γ m v τ₁ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.mutLoan α τ') →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-ReservedBorrow-Right-Exists (bounded copy) -/
-  | resBorrowRightExists : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α β : Option Lifetime} {τ₁ τ_p τ_f : BC.Value},
-      τ = .resBorrow α τ_p β τ_f →
-      m = .sharedExists ρ →
-      SharedSubtypeVTB U D Δ Γ m v τ₁ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.resBorrow α τ_p β τ_f) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Lower: (bounded copy) -/
-  | lower : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ ρ' : Option Lifetime},
-      m = .sharedExists ρ' →
-      LftLe Γ ρ' ρ →
-      (∀ u ∈ U, LftLe Γ ρ u) →
-      SharedSubtypeVTB U D Δ Γ (.sharedExists ρ) v τ →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Adt: (bounded copy) -/
-  | adt : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {αs' : List (Option Lifetime)} {τs' τf : List BC.Value} {vs : List Value} {ηs : List Lifetime},
-      v = .adt T n cons αs? τs vs ηs →
-      τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
-      D.HasTypeDecl T T_d →
-      αs'.length = T_d.lifetimes.length →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (hn : n < T_d.constructors.length) →
-      ηs.length = (T_d.ctorExists n).length →
-      (∀ ρ, m = .sharedExists ρ → ∀ l (hl : l < ηs.length), LftGe Γ (some ηs[l]) ρ) →
-      T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
-      (hlen : vs.length = τf.length) →
-      (∀ k (hk : k < vs.length) (hk' : k < τf.length), SharedSubtypeVTB U D Δ Γ m vs[k] τf[k]) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Adt-View: (bounded copy) -/
-  | adtView : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {αs' : List (Option Lifetime)} {τs' τf : List BC.Value} {vs : List Value} {ηs : List Lifetime},
-      v = .adt T n cons αs? τs vs ηs →
-      τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
-      m = .sharedExists ρ →
-      D.HasTypeDecl T T_d →
-      αs'.length = T_d.lifetimes.length →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (hn : n < T_d.constructors.length) →
-      T_d.fieldTypes n αs' τs' (T_d.existsArgs n ρ) = τf →
-      (hlen : vs.length = τf.length) →
-      (∀ k (hk : k < vs.length) (hk' : k < τf.length), SharedSubtypeVTB U D Δ Γ m vs[k] τf[k]) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Cons: (bounded copy) -/
-  | cons : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {μs : List BC.Value},
-      v = .adt T n cons αs? τs vs ηs →
-      τ = .cons T n τs' μs →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (hlen : vs.length = μs.length) →
-      (∀ k (hk : k < vs.length), SharedSubtypeVTB U D Δ Γ m vs[k] μs[k]) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-Symbolic-Elim (bounded copy) -/
-  | symbolicElim : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {s : SymbolId} {vis : Bool} {v_lit : Literal} {τ_lit : BC.Literal.Ty},
-      v = .lit (some (s, vis)) v_lit →
-      τ = .lit τ_lit →
-      SharedSubtypeVTB U D Δ Γ m (.lit none v_lit) (.lit τ_lit) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-SymbolicSubtype (bounded copy) -/
-  | symbolicSubtype : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {s : SymbolId} {vis : Bool} {v_lit : Literal} {τ_lit : BC.Literal.Ty},
-      v = .lit (some (s, vis)) v_lit →
-      τ = .symbolic s τ_lit →
-      SharedSubtypeVTB U D Δ Γ m (.lit none v_lit) (.lit τ_lit) →
-      SharedSubtypeVTB U D Δ Γ m v τ
-  /-- SharedSubtype-IfThenElse-True (bounded copy) -/
-  | ifThenElseTrue : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {source v : Value} {target τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
-      source = .ifThenElse s true v τ_i_0 τ →
-      target = .ifThenElse s τ'₀ τ'₁ →
-      SharedSubtypeVTB U D Δ Γ m v τ'₀ →
-      PinB U D Δ (.ext Γ) ∅ m τ_i_0 τ'₁ →
-      SharedSubtypeVTB U D Δ Γ m source target
-  /-- SharedSubtype-IfThenElse-False (bounded copy) -/
-  | ifThenElseFalse : ∀ {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {source v : Value} {target τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
-      source = .ifThenElse s false v τ_i_0 τ →
-      target = .ifThenElse s τ'₀ τ'₁ →
-      PinB U D Δ (.ext Γ) ∅ m τ_i_0 τ'₀ →
-      SharedSubtypeVTB U D Δ Γ m v τ'₁ →
-      SharedSubtypeVTB U D Δ Γ m source target
 
 /-- A bounded pinned relation is a pinned relation. -/
 theorem PinB.toPin {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -977,20 +560,219 @@ theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
       intro U₂ hU
       exact .ifThenElseFalse h0 h1 (h2.weaken hU) (ih3 U₂ hU)
 
-/-- Lean-only: the hidden constraints justified inside `v` (as in `hidden_constraints_valid`)
-    below every lifetime which is not in `H` and below every bound of `U` are entailed by `Γ'`:
-    the saturation of the hidden constraints at the bounds of a bounded view. Proof-only. -/
-def Value.SatBelowBound (Γ' : LftCtx) (H : Finset Lifetime) (U : List (Option Lifetime))
-    (v : Value) : Prop :=
-  ∀ ρ : Lifetime, ρ ∉ H → (∀ u ∈ U, BC.LftLe Γ' (some ρ) u) → Value.PlainSatBelow Γ' ρ v
+/-- Lean-only: every lifetime below all the bounds of `U₁` is below all the bounds of `U₂`
+    in `Γ`. Proof-only. -/
+def BoundsLe (Γ : BC.LftCtx) (U₁ U₂ : List (Option Lifetime)) : Prop :=
+  ∀ ρ : Option Lifetime, (∀ u ∈ U₁, LftLe Γ ρ u) → ∀ u ∈ U₂, LftLe Γ ρ u
 
-/-- Lean-only: the hidden constraints recorded below every mode lifetime bounded by `U` hold in
-    `Γ'` (the hypothesis of the bounded view transports at a SharedSubtype-Lower node).
-    Proof-only. -/
-def Value.SatBelowModes (Γ' : LftCtx) (H : Finset Lifetime) (U : List (Option Lifetime))
-    (v : Value) : Prop :=
-  ∀ ρ : Option Lifetime, (∀ u ∈ U, BC.LftLe Γ' ρ u) → (∀ r, ρ = some r → r ∉ H) →
-    Value.SatBelowMode Γ' H (.sharedExists ρ) v
+theorem BoundsLe.cons {Γ : BC.LftCtx} {U₁ U₂ : List (Option Lifetime)} {a : Option Lifetime}
+    (h : BoundsLe Γ U₁ U₂) : BoundsLe Γ (a :: U₁) (a :: U₂) := by
+  intro ρ hρ u hu
+  rcases List.mem_cons.mp hu with rfl | hu
+  case inl => exact hρ _ List.mem_cons_self
+  case inr => exact h ρ (fun u' hu' => hρ u' (List.mem_cons_of_mem _ hu')) u hu
+
+theorem BoundsLe.of_subset {Γ : BC.LftCtx} {U₁ U₂ : List (Option Lifetime)} (h : U₂ ⊆ U₁) :
+    BoundsLe Γ U₁ U₂ :=
+  fun _ hρ u hu => hρ u (h hu)
+
+/-- One more bound, above one of the bounds. -/
+theorem BoundsLe.addBound {Γ : BC.LftCtx} {U : List (Option Lifetime)} {x u₀ : Option Lifetime}
+    (hu₀ : u₀ ∈ U) (hx : LftLe Γ u₀ x) : BoundsLe Γ U (x :: U) := by
+  intro ρ hρ u hu
+  rcases List.mem_cons.mp hu with rfl | hu
+  case inl => exact (hρ u₀ hu₀).trans hx
+  case inr => exact hρ u hu
+
+/-- A lifetime below all the bounds is below one more bound above one of them. -/
+theorem lftLe_bounds_cons {Γ : BC.LftCtx} {U : List (Option Lifetime)} {a x u₀ : Option Lifetime}
+    (h : ∀ u ∈ U, LftLe Γ a u) (hu₀ : u₀ ∈ U) (hx : LftLe Γ u₀ x) : ∀ u ∈ x :: U, LftLe Γ a u :=
+  fun u hu => (List.mem_cons.mp hu).elim (fun he => he ▸ (h u₀ hu₀).trans hx) (h u)
+
+/-- Changing the bounds of a bounded pinned relation to bounds above which nothing new lies. -/
+theorem PinB.mapBounds {U₁ U₂ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (hU : BoundsLe Γ.ctx U₁ U₂) (h : PinB U₁ D Δ Γ Α m a b) : PinB U₂ D Δ Γ Α m a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm, hX⟩ := hs
+    refine ih.tail ⟨X, m', ?_, hX⟩
+    rcases hm with hm | ⟨ρ, μ, h1, h2, h3, h4⟩
+    case inl => exact Or.inl hm
+    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3, hU _ h4⟩
+
+/-- **Changing the bounds** of a bounded view to bounds such that every lifetime below all the
+    old bounds is below all the new ones (e.g. fewer bounds, or one more bound above an old
+    one). -/
+theorem SharedSubtypeVTB.mapBounds {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTB U₁ D Δ Γ m v τ) :
+    ∀ U₂ : List (Option Lifetime), BoundsLe Γ U₁ U₂ → SharedSubtypeVTB U₂ D Δ Γ m v τ := by
+  induction h with
+  | lit h0 h1 h2 =>
+      intro U₂ hU
+      exact .lit h0 h1 h2
+  | var h0 h1 h2 =>
+      intro U₂ hU
+      exact .var h0 h1 h2
+  | mutBorrow h0 h1 h2 h3 h4 ih4 =>
+      intro U₂ hU
+      exact .mutBorrow h0 h1 h2 h3 (ih4 U₂ hU)
+  | mutBorrowExists h0 h1 h2 h3 h4 h5 h6 h7 ih6 =>
+      intro U₂ hU
+      exact .mutBorrowExists h0 h1 h2 h3 h4 h5 (ih6 (_ :: U₂) (BoundsLe.cons hU)) h7
+  | cyclicMutBorrow h0 h1 h2 h3 h4 =>
+      intro U₂ hU
+      exact .cyclicMutBorrow h0 h1 h2 h3 h4
+  | cyclicMutBorrowExists h0 h1 h2 h3 h4 h5 =>
+      intro U₂ hU
+      exact .cyclicMutBorrowExists h0 h1 h2 h3 h4 (h5.mapBounds hU)
+  | deadMutBorrow h0 h1 h2 h3 h4 =>
+      intro U₂ hU
+      exact .deadMutBorrow h0 h1 h2 h3 h4
+  | deadMutBorrowExists h0 h1 h2 h3 h4 h5 =>
+      intro U₂ hU
+      exact .deadMutBorrowExists h0 h1 h2 h3 h4 (h5.mapBounds hU)
+  | shrBorrow h0 h1 h2 h3 =>
+      intro U₂ hU
+      exact .shrBorrow h0 h1 h2 h3
+  | deadShrBorrow h0 h1 h2 h3 =>
+      intro U₂ hU
+      exact .deadShrBorrow h0 h1 h2 h3
+  | mutLoan h0 h1 h2 h3 =>
+      intro U₂ hU
+      exact .mutLoan h0 h1 h2 h3
+  | mutLoanExists h0 h1 h2 h3 h4 =>
+      intro U₂ hU
+      exact .mutLoanExists h0 h1 h2 h3 h4
+  | virtualMutLoan h0 h1 h2 h3 =>
+      intro U₂ hU
+      exact .virtualMutLoan h0 h1 h2 h3
+  | virtualMutLoanExists h0 h1 h2 h3 h4 =>
+      intro U₂ hU
+      exact .virtualMutLoanExists h0 h1 h2 h3 h4
+  | cyclicMutLoan h0 h1 h2 =>
+      intro U₂ hU
+      exact .cyclicMutLoan h0 h1 h2
+  | fakeMutLoan h0 h1 h2 h3 ih3 =>
+      intro U₂ hU
+      exact .fakeMutLoan h0 h1 h2 (ih3 U₂ hU)
+  | fakeMutLoanExists h0 h1 h2 h3 h4 ih4 =>
+      intro U₂ hU
+      exact .fakeMutLoanExists h0 h1 h2 h3 (ih4 U₂ hU)
+  | virtualMutLoanSkip h0 h1 ih1 =>
+      intro U₂ hU
+      exact .virtualMutLoanSkip h0 (ih1 U₂ hU)
+  | fakeMutLoanSkip h0 h1 ih1 =>
+      intro U₂ hU
+      exact .fakeMutLoanSkip h0 (ih1 U₂ hU)
+  | shrLoan h0 h1 h2 ih2 =>
+      intro U₂ hU
+      exact .shrLoan h0 h1 (ih2 U₂ hU)
+  | resBorrow h0 h1 h2 h3 h4 h5 =>
+      intro U₂ hU
+      exact .resBorrow h0 h1 h2 h3 h4 h5
+  | resBorrowExists h0 h1 h2 h3 h4 h5 h6 =>
+      intro U₂ hU
+      exact .resBorrowExists h0 h1 h2 h3 h4 h5 h6
+  | cyclicResBorrow h0 h1 h2 h3 h4 h5 =>
+      intro U₂ hU
+      exact .cyclicResBorrow h0 h1 h2 h3 h4 h5
+  | cyclicResBorrowExists h0 h1 h2 h3 h4 h5 h6 =>
+      intro U₂ hU
+      exact .cyclicResBorrowExists h0 h1 h2 h3 h4 h5 (h6.mapBounds hU)
+  | activatedResBorrow h0 h1 h2 ih2 =>
+      intro U₂ hU
+      exact .activatedResBorrow h0 h1 (ih2 U₂ hU)
+  | activatedResBorrowSkip h0 h1 ih1 =>
+      intro U₂ hU
+      exact .activatedResBorrowSkip h0 (ih1 U₂ hU)
+  | resBorrowRight h0 h1 ih1 =>
+      intro U₂ hU
+      exact .resBorrowRight h0 (ih1 U₂ hU)
+  | resLoan h0 h1 h2 h3 h4 h5 h6 ih4 =>
+      intro U₂ hU
+      exact .resLoan h0 h1 h2 h3 (ih4 U₂ hU) h5 h6
+  | resLoanExists h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 ih7 =>
+      intro U₂ hU
+      exact .resLoanExists h0 h1 h2 (hU _ h3) h4 h5 h6
+        (ih7 (_ :: U₂) (BoundsLe.cons hU)) h8 h9
+  | cyclicResLoan h0 h1 h2 h3 =>
+      intro U₂ hU
+      exact .cyclicResLoan h0 h1 h2 h3
+  | cyclicResLoanExists h0 h1 h2 h3 h4 =>
+      intro U₂ hU
+      exact .cyclicResLoanExists h0 h1 h2 h3 h4
+  | activatedResLoan h0 h1 h2 h3 h4 h5 ih5 =>
+      intro U₂ hU
+      exact .activatedResLoan h0 h1 h2 h3 h4 (ih5 U₂ hU)
+  | activatedResLoanSkip h0 h1 ih1 =>
+      intro U₂ hU
+      exact .activatedResLoanSkip h0 (ih1 U₂ hU)
+  | ghost h0 h1 ih1 =>
+      intro U₂ hU
+      exact .ghost h0 (ih1 U₂ hU)
+  | resLoanDeadRight h0 h1 h2 h3 h4 ih4 =>
+      intro U₂ hU
+      exact .resLoanDeadRight h0 h1 h2 h3 (ih4 U₂ hU)
+  | box h0 h1 h2 ih2 =>
+      intro U₂ hU
+      exact .box h0 h1 (ih2 U₂ hU)
+  | tuple h0 h1 h2 h3 ih3 =>
+      intro U₂ hU
+      exact .tuple h0 h1 h2 (fun x0 x1 => ih3 x0 x1 U₂ hU)
+  | fnPtr h0 h1 h2 =>
+      intro U₂ hU
+      exact .fnPtr h0 h1 h2
+  | botBot h0 h1 h2 =>
+      intro U₂ hU
+      exact .botBot h0 h1 h2
+  | botEnter h0 h1 ih1 =>
+      intro U₂ hU
+      exact .botEnter h0 (ih1 U₂ hU)
+  | bot h0 h1 =>
+      intro U₂ hU
+      exact .bot h0 h1
+  | shrLoanLeft h0 h1 ih1 =>
+      intro U₂ hU
+      exact .shrLoanLeft h0 (ih1 U₂ hU)
+  | mutLoanRight h0 h1 ih1 =>
+      intro U₂ hU
+      exact .mutLoanRight h0 (h1.toVT.toVTB_strict rfl U₂)
+  | shrLoanRight h0 h1 ih1 =>
+      intro U₂ hU
+      exact .shrLoanRight h0 (ih1 U₂ hU)
+  | mutLoanRightExists h0 h1 h2 h3 ih2 =>
+      intro U₂ hU
+      exact .mutLoanRightExists h0 h1 (ih2 U₂ hU) h3
+  | resBorrowRightExists h0 h1 h2 h3 ih2 =>
+      intro U₂ hU
+      exact .resBorrowRightExists h0 h1 (ih2 U₂ hU) h3
+  | lower h0 h1 h2 h3 ih3 =>
+      intro U₂ hU
+      exact .lower h0 h1 (hU _ h2) (ih3 U₂ hU)
+  | adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 ih11 =>
+      intro U₂ hU
+      exact .adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 (fun x0 x1 x2 => ih11 x0 x1 x2 U₂ hU)
+  | adtView h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 ih10 =>
+      intro U₂ hU
+      exact .adtView h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 (fun x0 x1 x2 => ih10 x0 x1 x2 U₂ hU)
+  | cons h0 h1 h2 h3 h4 h5 ih5 =>
+      intro U₂ hU
+      exact .cons h0 h1 h2 h3 h4 (fun x0 x1 => ih5 x0 x1 U₂ hU)
+  | symbolicElim h0 h1 h2 ih2 =>
+      intro U₂ hU
+      exact .symbolicElim h0 h1 (ih2 U₂ hU)
+  | symbolicSubtype h0 h1 h2 ih2 =>
+      intro U₂ hU
+      exact .symbolicSubtype h0 h1 (ih2 U₂ hU)
+  | ifThenElseTrue h0 h1 h2 h3 ih2 =>
+      intro U₂ hU
+      exact .ifThenElseTrue h0 h1 (ih2 U₂ hU) (h3.mapBounds hU)
+  | ifThenElseFalse h0 h1 h2 h3 ih3 =>
+      intro U₂ hU
+      exact .ifThenElseFalse h0 h1 (h2.mapBounds hU) (ih3 U₂ hU)
 
 /-- **Saturation at the bounds gives the recorded constraints at every bounded mode**, in
     particular at every SharedSubtype-Lower node of a view bounded by `U`. -/

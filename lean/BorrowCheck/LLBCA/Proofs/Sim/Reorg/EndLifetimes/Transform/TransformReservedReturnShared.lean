@@ -434,7 +434,9 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       EnvRead Ω' π_b (.shrBorrow k a₀ initial b t) →
       ∃ π_l' visible β loan,
         EnvRead Ω' π_l' (.shrLoan visible k β loan) ∧ BC.LftLe Γ (some a₀) β ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some a₀)) loan initial := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some a₀) u) ∧
+          Value.BoundAt Ω' U loan ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some a₀)) loan initial := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwBorrow := hwLoan.2.2.2.1.read_at hborrow

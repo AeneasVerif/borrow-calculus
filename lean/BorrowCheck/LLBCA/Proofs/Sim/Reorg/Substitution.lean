@@ -2923,14 +2923,15 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.renameLifetimes σ (hvals.2 τ₀ hτ₀)
   exact key (sizeOf v + 1) v Α allowDead (Nat.lt_succ_self _) hval h
 
-private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
+private theorem SharedSubtypeVTB.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
-    {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
+    {Γ Γ' : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value}
+    {τ : BC.Value}
     [hcompat : LftSubstCompat σ Γ]
     (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ)
     (hH : Γ'.hidden = Γ.hidden.image σ)
-    (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) :
-    SharedSubtypeVT.UpToSat D Δ Γ' (ExtSubtypeMode.rename σ m)
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) :
+    SharedSubtypeVTB.UpToSat (U.map (Option.map σ)) D Δ Γ' (ExtSubtypeMode.rename σ m)
       (v.substLifetimes σ) (τ.substLifetimes σ) := by
   -- TODO(exadt-w3): views up to saturation: each extension of `Γ'` is pulled back along `σ`
   -- (injective) to an extension of `Γ`; then the previous induction on `h`, now with the mode (renamed by
@@ -5247,14 +5248,25 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     obtain ⟨v₀, hread₀, hv₀⟩ := EnvRead.substLifetimes_inv σ hread
     obtain ⟨α₀', τ₀', α', τ', rfl, hα₀, hτ₀, hα, hτ⟩ :=
       Value.substLifetimes_eq_shrBorrow hv₀
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread₀
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread₀
     have hloan' := EnvRead.substLifetimes σ hloan
     simp only [Value.substLifetimes] at hloan'
-    refine ⟨π_l, vis, β.map σ, v_l.substLifetimes σ, hloan', ?_, ?_⟩
+    refine ⟨π_l, vis, β.map σ, v_l.substLifetimes σ, hloan', ?_, U.map (Option.map σ), ?_, ?_,
+      ?_⟩
     · simpa only [Option.map_some, hα₀] using
         BC.LftLe.substLifetimesTight σ hle
+    · intro u hu
+      obtain ⟨u₀, hu₀, rfl⟩ := List.mem_map.mp hu
+      simpa only [Option.map_some, hα₀] using
+        BC.LftLe.substLifetimesTight σ (hαU u₀ hu₀)
+    · -- TODO(exadt-w1): the bounds of a shared loan's content along a lifetime substitution:
+      -- `Value.BoundAt Ω U v_l` renamed by `σ` (the bounding shared loan is renamed in place,
+      -- `EnvRead.substLifetimes`; the logical read for a lifetime below the renamed bounds in a
+      -- context is the renaming of one for the original bounds, pulled back along the
+      -- injective `σ`, as for the views up to saturation in `SharedSubtypeVTB.substLifetimes`).
+      sorry
     · simpa only [hτ₀, hα₀, ExtSubtypeMode.rename, Option.map_some] using
-        SharedSubtypeVT.substLifetimes σ (Γ' := Γ') rfl rfl hsub
+        SharedSubtypeVTB.substLifetimes σ (Γ' := Γ') rfl rfl hsub
   · intro p hp
     rw [Env.bindings_substLifetimes] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -5361,9 +5373,9 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle,
-      hsub.ext hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hhidEq⟩
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, U, fun u hu => hΓΓ'.lftLe (hαU u hu), hU,
+      SharedSubtypeVTB.UpToSat.ext hsub hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hhidEq⟩
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)
@@ -5709,8 +5721,9 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
       tyT hwb.2.2.2.1 (Value.hiddenOf_child_sub (e := .cycle) rfl (hidRead hread)) htype⟩
   case sbToSl =>
     intro π_b ℓ α₀ τ₀ α τ hread
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.ext hΓΓ' hnew hhidEq⟩
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, U, fun u hu => hΓΓ'.lftLe (hαU u hu), hU,
+      SharedSubtypeVTB.UpToSat.ext hsub hΓΓ' hnew hhidEq⟩
   case allLive =>
     intro p hp
     exact Value.AllValidLifetimes.monoLive hlive

@@ -5501,9 +5501,9 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
   · intro π_b ℓ α₀ τ₀ α τ hborrow'
     obtain ⟨borrow, hborrow, hendBorrow⟩ :=
       hend.read_right hborrow'
-    obtain ⟨σ₀, σ, rfl, h₀, hτ⟩ :=
+    obtain ⟨σ₀, σ, rfl, -, -⟩ :=
       hendBorrow.shrBorrow_right_inv
-    obtain ⟨π_l, vis_l, β, v_l, hloan, hle, hsub⟩ :=
+    obtain ⟨π_l, vis_l, β, v_l, hloan, hle, -⟩ :=
       hwf.sbToSl hborrow
     obtain ⟨loan', hloan', hendLoan⟩ :=
       hend.read hloan
@@ -5520,22 +5520,17 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hα₀ : BC.LftLiveOpt (Γ.killSet Alpha) (some α₀) := hborrowNone.1
         rw [BorrowCheck.BC.LftCtx.endLft_eq_self hα₀,
           BC.endLifetime_eq_self' hloanNone.1] at hle'
-        have hrootLoan := hloan.append
-          (Read.shrLoan rfl rfl (Read.base rfl rfl))
-        have hm : (BC.ExtSubtypeMode.sharedExists (some α₀)).endLft (Γ.killSet Alpha) =
-            .sharedExists (some α₀) := by
-          simp only [BC.ExtSubtypeMode.endLft]
-          rw [BorrowCheck.BC.LftCtx.endLft_eq_self hα₀]
-        have hwσ := (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.1
-        refine ⟨π_l, vis_l, β, _, hloan', hle', fun _ Γ'' hle'' hnew hs => ?_⟩
-        have hsub' :=
-          (hsub hwσ Γ'' hle'' hnew (hs.of_endLifetimes hv_l)).endLifetimesCtxRec hwf.declsWf
-            (SharedEndCtx.of_ctxLe hle'')
-            (Env.wellFormed_read_at hwf.bindingsWf hrootLoan).bcWellFormed
-            ((Env.wellFormed_read_at hwf.bindingsWf hrootLoan).weak hwf.declsWf)
-            hwσ hv_l h₀ (hvalid.read hrootLoan)
-        rw [hm] at hsub'
-        exact hsub'
+        refine ⟨π_l, vis_l, β, _, hloan', hle', ?_⟩
+        -- TODO(exadt-w1): the bounded view and its bounds along the metadata ending
+        -- (`EndLifetimes` of every value, `hv_l` for the loan's content). The view:
+        -- `SharedSubtypeVT.endLifetimesCtxRec` (`Typing/SharedSubtypeEndLifetimes.lean`) restated
+        -- on `SharedSubtypeVTB U`, used as for the VT view before the bounded switch
+        -- (`Value.SatBelow.of_endLifetimes`, then `endLifetimesCtxRec` at the mode
+        -- `shared-exists(α₀)`, kept by `endLft` since `α₀` is live); the bounds `U` are above the
+        -- live `α₀`, hence not ended. The bounds: `Value.BoundAt` relocated along `hend` (the
+        -- bounding shared loan is above `α₀`, hence kept, and the logical read is kept by
+        -- `EndLifetimes`).
+        sorry
     | _ => simp only [reduceCtorEq] at *
 
 private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}

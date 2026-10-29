@@ -26,11 +26,13 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
         (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
-        SharedSubtypeVT.UpToSat D Δ (Γ.killSet Alpha) (.sharedExists (some α₀)) v_l' τ₀ := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe (Γ.killSet Alpha) (some α₀) u) ∧
+          Value.BoundAt Ω' U v_l' ∧
+          SharedSubtypeVTB.UpToSat U D Δ (Γ.killSet Alpha) (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
-  obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, hshared⟩ :=
+  obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, -⟩ :=
     hwf.sbToSl hborrow
   have hα₀Live :
       BC.LftLive (Γ.killSet Alpha) α₀ :=
@@ -38,9 +40,17 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   have husable :
       UsableSharedLifetime (Γ.killSet Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
-  obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
+  obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, -, -⟩ :=
     h.sharedLoanTarget hloan husable
-  exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ, hloanView.upToSat hshared⟩
+  refine ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
+  -- TODO(exadt-w1): the bounded view and its bounds along a root end transform. The view:
+  -- `Value.LoanViewTransport` (part 1) and the end-transform `sharedView` lemmas restated on
+  -- `SharedSubtypeVTB U` (their SharedSubtype-Lower cases then close with
+  -- `Value.SatBelowModes U`), with the reverse transport of `Value.SatBelowBound`, used as
+  -- `Value.LoanViewTransport.upToSat` before the bounded switch. The bounds: `Value.BoundAt`
+  -- relocated along the transform (the bounding shared loan is kept with a larger lifetime,
+  -- `sharedLoanTarget`, and the logical read is transported).
+  sorry
 
 /-- A root end-transform preserves well-formedness when its physical symbolic
     reads and conditional headers originate in the source environment.

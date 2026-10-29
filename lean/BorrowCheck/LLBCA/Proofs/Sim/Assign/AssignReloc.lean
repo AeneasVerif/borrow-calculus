@@ -322,11 +322,12 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
   · intro π_b ℓ α₀ τ₀ α τ hborrow
     obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
       envRead_swap_heads hborrow
-    obtain ⟨source_l, vis, β, v_l, hloanSource, hle, hshared⟩ :=
+    obtain ⟨source_l, vis, β, v_l, hloanSource, hle, U, hαU, hU, hshared⟩ :=
       hwf.sbToSl hborrowSource
     obtain ⟨π_l, -, hloan⟩ :=
       envRead_swap_heads hloanSource
-    exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hle, U, hαU,
+      hU.relocateAll fun hr => (envRead_swap_heads hr).imp fun _ h => h.2, hshared⟩
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem ⊢
     rcases hmem with rfl | rfl | hmem
@@ -480,9 +481,10 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hread₀.pushAnon_to_consAnon
       hread₁.pushAnon_to_consAnon hid₀ hid₁
   · intro π_b ℓ α₀ τ₀ α τ_b hborrow
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hshared⟩ :=
       hwf.sbToSl hborrow.pushAnon_to_consAnon
-    exact ⟨π_l, vis, β, v_l, hloan.consAnon_to_pushAnon, hle, hshared⟩
+    exact ⟨π_l, vis, β, v_l, hloan.consAnon_to_pushAnon, hle, U, hαU,
+      hU.relocateAll fun hr => ⟨_, hr.consAnon_to_pushAnon⟩, hshared⟩
   · intro entry hmem
     simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
@@ -1455,12 +1457,21 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨π_b', hrel_b, hborrow'⟩ :=
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
-    obtain ⟨π_l', vis, β, v_l, hloan', hle, hshared⟩ :=
+    obtain ⟨π_l', vis, β, v_l, hloan', hle, U, hαU, hU, hshared⟩ :=
       hwf.sbToSl hborrow'
     obtain ⟨π_l, -, hloan⟩ :=
       reloc_in_simple hlook hread_v hwrite
         ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan'
-    exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
+    refine ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU.relocate ?_ ⟨?_, ?_⟩, hshared⟩
+    · intro _ _ _ _ _ hr
+      exact (reloc_in_simple hlook hread_v hwrite
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hr).imp fun _ h => h.2
+    · intro _ _ _ _ _ _ _ _ _ hr
+      exact (reloc_in_simple hlook hread_v hwrite
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hr).imp fun _ h => h.2
+    · intro _ _ _ _ _ _ _ _ _ hr
+      exact (reloc_in_simple hlook hread_v hwrite
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hr).imp fun _ h => h.2
 
 @[simp] theorem Env.toBC_pushAnon
     (Ω : Env) (v : Value) :

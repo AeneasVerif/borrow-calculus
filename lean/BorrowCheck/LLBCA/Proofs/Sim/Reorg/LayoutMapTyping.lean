@@ -2045,12 +2045,17 @@ theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
     obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.layoutMap_eq_shrBorrow he
     obtain ⟨_, hwb⟩ := h.read_wf hr₀
-    obtain ⟨π_l, vis, β, v_l, hrl, hle, hsat⟩ := h.sbToSl hr₀
-    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    obtain ⟨π_l, vis, β, v_l, hrl, hle, U, hαU, -⟩ := h.sbToSl hr₀
     have hrl' := hmap hrl
     simp only [Value.layoutMap] at hrl'
-    exact ⟨π_l, vis, β, _, hrl', hle,
-      SharedSubtypeVT.UpToSat.layoutMap hD φ hsat hwl.2 hwb.2.2.1⟩
+    refine ⟨π_l, vis, β, _, hrl', hle, U, hαU, ?_⟩
+    -- TODO(exadt-w1): the bounded view and its bounds along the layout map `L_φ`. The view:
+    -- `SharedSubtypeVT.layoutMapRel` (its only use, through `SharedSubtypeVT.UpToSat.layoutMap`)
+    -- restated on `SharedSubtypeVTB U` (with `PinB` for the pinned premises), and
+    -- `Value.SatBelowBound` pulled back along `L_φ` as `Value.SatBelow` is in
+    -- `SharedSubtypeVT.UpToSat.layoutMap`. The bounds: `Value.BoundAt` relocated along `L_φ`
+    -- (`hmap`; shared loans keep their lifetimes, the logical read is mapped by `Read.layoutMap`).
+    sorry
   case symbolicAgreement =>
     intro π π' s vis vis' v_lit v'_lit hr hr'
     obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr

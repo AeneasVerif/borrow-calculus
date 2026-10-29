@@ -370,10 +370,11 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
-    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, U, hαU, hU, hsub⟩ :=
       hwf.sbToSl hread_s
     obtain ⟨π_l', -, hEl'⟩ := envRead_stack_to_cons hEl
-    exact ⟨π_l', vis, β, v_l, hEl', hle, hsub⟩
+    exact ⟨π_l', vis, β, v_l, hEl', hle, U, hαU,
+      hU.relocateAll fun hr => (envRead_stack_to_cons hr).imp fun _ h => h.2, hsub⟩
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

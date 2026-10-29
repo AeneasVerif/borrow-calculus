@@ -1075,17 +1075,19 @@ theorem Env.resolveReserved_sbToSl
       EnvRead Ω₂ π_b (.shrBorrow k a₀ initial β currentType) →
       ∃ π_l vis α value,
         EnvRead Ω₂ π_l (.shrLoan vis k α value) ∧ BC.LftLe Γ (some a₀) α ∧
-        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some a₀)) value initial := by
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some a₀) u) ∧
+          Value.BoundAt Ω₂ U value ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some a₀)) value initial := by
   intro πb k a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
-  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, hview⟩ := hwf.sbToSl hsource
+  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, U, hαU, -⟩ := hwf.sbToSl hsource
   have halive := hnosb hsource
   obtain ⟨πl, vis', a', value', hloan', hle', hrel⟩ :=
     resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan ⟨a₀, halive, hle⟩
   have hroot := hloan.append (.shrLoan rfl rfl (.base rfl rfl))
   refine ⟨πl, vis', a', value', hloan', .trans hle hle', ?_⟩
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some a₀)
-  have hresolved : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some a₀))
+  have hresolved : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some a₀))
       (Value.resolveReservedAt ℓ returned value₀) initial := by
     /- TODO(exadt-w3): the views up to saturation through the reserved-loan resolution, in each
        extension `Γ'` of `Γ`: `resolve_shared_view` is restricted to `Γ' = Γ` in the
@@ -1093,8 +1095,16 @@ theorem Env.resolveReserved_sbToSl
        established at `Γ`), and the reverse transport of the hidden constraints justified inside
        the resolved content is missing. -/
     exact sorry
-  exact hresolved.subtypeSteps hrel hwf.declsWf
-    (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)
+  obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
+      Value.BoundAt Ω₂ (x :: U) value' := by
+    -- TODO(exadt-w1): the bounds of a shared loan's content along the reserved-loan resolution:
+    -- `Value.BoundAt Ω U value₀` relocated to `Ω₂` (the bounding shared loan is kept with a
+    -- larger lifetime `x`, `resolve_sharedLoan_target`, and the logical read is transported
+    -- along the resolution and the subtyping steps `hrel`).
+    sorry
+  exact ⟨x :: U, lftLe_bounds_cons hαU hu₀ hx, hU',
+    (hresolved.subtypeSteps hrel hwf.declsWf
+      (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)).addBound hu₀ hx⟩
 
 end
 

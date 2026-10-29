@@ -131,9 +131,9 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle,
-      hsub.ext hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hHiddenEq⟩
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, U, fun u hu => hΓΓ'.lftLe (hαU u hu), hU,
+      SharedSubtypeVTB.UpToSat.ext hsub hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hHiddenEq⟩
 /-- The reserved-borrow conjunct of `hidden_wf` holds in an ending context: orderings and
     deadness survive a kill (`BC.LftLe.killSet_mono`), the hidden lifetimes shrink, and a
     killed visible upper bound of `β?` kills `β?`. -/

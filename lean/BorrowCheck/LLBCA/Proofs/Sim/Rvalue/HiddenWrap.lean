@@ -890,12 +890,16 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   · intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_l, vis, β, v_l, hl', hle, hss⟩ := hwf.sbToSl hr₀
-    obtain ⟨ρ, c', hl'', hrel⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hl'
-    refine ⟨ρ, vis, β, c', hl'', hle, ?_⟩
-    rcases hrel with rfl | ⟨S, hrS, hwS⟩
-    · exact hss
-    · exact hss.map (fun _ hs => hs.of_hwrap hrS hwS) (fun _ _ h => h.hwrap hrS hwS)
+    obtain ⟨π_l, vis, β, v_l, hl', hle, U, hαU, -⟩ := hwf.sbToSl hr₀
+    obtain ⟨ρ, c', hl'', -⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hl'
+    refine ⟨ρ, vis, β, c', hl'', hle, U, hαU, ?_⟩
+    -- TODO(exadt-w1): the bounded view and its bounds along a hidden wrap. The view: unchanged,
+    -- or (the wrap below the loan) `SharedSubtypeVT.hwrap` and `Value.SatBelow.of_hwrap`
+    -- restated on `SharedSubtypeVTB U` / `Value.SatBelowBound`, used through
+    -- `SharedSubtypeVTB.UpToSat.map` as for the VT view before the bounded switch. The bounds:
+    -- `Value.BoundAt` relocated along the wrap (`Env.hwrap_shrLoan_forward` for the bounding
+    -- loan; the logical read crosses the new hidden ADT wrapper, which adds no path condition).
+    sorry
   · intro π π' s vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
