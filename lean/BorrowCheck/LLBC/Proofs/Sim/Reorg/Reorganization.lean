@@ -7,6 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Rehide
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -1064,11 +1065,9 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       -- the non-lifetime-erasing renaming `Env.substLifetimesNL σ`, as under
       -- `Env.substLifetimes σ` for Reorg-SubstLifetimes).
       sorry
-  | subtypeExists hΑ hΑf hΑc hΒ hC hCH hrehide hΓ₁ hsub hrec hle hvalid hhw hΓ' =>
-      -- TODO(exadt-w3): Reorg-Subtype-Exists transfers to LLBC: `Env.Rehide Ω Ω₁` is
-      -- invisible in LLBC, then the environment subtyping in
-      -- `⟨Γ ∪ (C ∪ C_H), Α ∪ Β, ∅⟩` transfers as in Reorg-Subtype (`envSubtype_transfer`).
-      sorry
+  | subtypeExists _ _ _ _ _ _ hrehide _ hsub _ _ _ _ _ =>
+      exact envSubtype_transfer (hrehide.reorgMemory hweak) hsub (hrehide.toLLBC hEnv)
+        (hrehide.weak_bindings hweak.declsWf hweak.bindingsWf)
 
 theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
@@ -1257,6 +1256,131 @@ theorem ghost_unwrap_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ρ ρ' u u' hR hR' hu hu' hbot hbot'
     exact (GhostPath.functional hR hR').symm
 
+/-- Closed cycles transport along a relation of paths which maps every cyclic head to one
+    with the same identity and preserves the `cycle`/`loan` prefix relations of the pairs. -/
+private theorem Env.ClosedCycles.relocate {Ω Ω' : Env} (hc : Ω.ClosedCycles)
+    (R : Path → Path → Prop)
+    (hfwd : ∀ {π v}, EnvRead Ω π v → v.cycleHead ≠ none →
+      ∃ ρ w, EnvRead Ω' ρ w ∧ R π ρ ∧ w.cycleHead = v.cycleHead)
+    (hback : ∀ {ρ w}, EnvRead Ω' ρ w → w.cycleHead ≠ none →
+      ∃ π v, EnvRead Ω π v ∧ R π ρ ∧ w.cycleHead = v.cycleHead)
+    (hpre : ∀ {π π' ρ ρ' : Path} {e : PathElem}, R π ρ → R π' ρ' →
+      Path.IsPrefix (π ++ [e]) π' → Path.IsPrefix (ρ ++ [e]) ρ') :
+    Ω'.ClosedCycles := by
+  constructor
+  · intro π_l vis ℓ A α τ_f τs hx
+    obtain ⟨π₀, y, hy, hR, hhy⟩ := hback hx (by simp [Value.cycleHead])
+    obtain ⟨vis', α', f', ts', rfl⟩ := Value.cycleHead_cml (by rw [← hhy]; rfl)
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hpb⟩ := hc.1 hy
+    obtain ⟨ρ_b, z, hz, hRb, hhz⟩ := hfwd hb (by simp [Value.cycleHead])
+    obtain ⟨β', p'₀, p', c'₀, c', v', rfl⟩ := Value.cycleHead_cmb (by rw [hhz]; rfl)
+    exact ⟨ρ_b, β', p'₀, p', c'₀, c', v', hz, hpre hRb hR hpb⟩
+  · intro π_b ℓ A β₀ β_b τ_b_0 τ_b τ_p τs hx
+    obtain ⟨π₀, y, hy, hR, hhy⟩ := hback hx (by simp [Value.cycleHead])
+    obtain ⟨β, f₀, f, p, ts, rfl⟩ := Value.cycleHead_crb (by rw [← hhy]; rfl)
+    obtain ⟨π_l, vis, β', τ_f, τs', v_c, hl, hpl⟩ := hc.2 hy
+    obtain ⟨ρ_l, z, hz, hRl, hhz⟩ := hfwd hl (by simp [Value.cycleHead])
+    obtain ⟨vis'', β'', f'', ts'', v'', rfl⟩ := Value.cycleHead_crl (by rw [hhz]; rfl)
+    exact ⟨ρ_l, vis'', β'', f'', ts'', v'', hz, hpre hRl hR hpl⟩
+
+private theorem GhostPath.isPrefix {cut π π' ρ ρ' : Path} {e : PathElem}
+    (hR : GhostPath cut π ρ) (hR' : GhostPath cut π' ρ')
+    (hp : Path.IsPrefix (π ++ [e]) π') : Path.IsPrefix (ρ ++ [e]) ρ' := by
+  obtain ⟨hpos, hproj⟩ := hp
+  change π.pos = π'.pos at hpos
+  change π.projs ++ [e] <+: π'.projs at hproj
+  rcases hR with ⟨hn, hρ⟩ | ⟨Q, hπ, hρ⟩
+  · subst ρ
+    rcases hR' with ⟨_, hρ'⟩ | ⟨Q', hπ', hρ'⟩
+    · subst ρ'
+      exact ⟨hpos, hproj⟩
+    · subst π' ρ'
+      refine ⟨hpos, ?_⟩
+      change π.projs ++ [e] <+: cut.projs ++ Q'
+      change π.projs ++ [e] <+: cut.projs ++ (PathElem.loan :: Q') at hproj
+      change π.pos = cut.pos at hpos
+      rcases List.prefix_or_prefix_of_prefix hproj (List.prefix_append _ _) with h | h
+      · exact h.trans (List.prefix_append _ _)
+      · by_cases hc : cut.projs <+: π.projs
+        · exact (hn ⟨hpos.symm, hc⟩).elim
+        · have hlen : cut.projs.length = π.projs.length + 1 := by
+            have h₁ := h.length_le
+            have h₂ : ¬ cut.projs.length ≤ π.projs.length := by
+              intro hle
+              exact hc (List.prefix_of_prefix_length_le h (List.prefix_append _ _) hle)
+            simp only [List.length_append, List.length_singleton] at h₁
+            omega
+          have heq : cut.projs = π.projs ++ [e] :=
+            h.eq_of_length (by simp [hlen])
+          rw [heq]
+          exact List.prefix_append _ _
+  · subst π ρ
+    rcases hR' with ⟨hn', hρ'⟩ | ⟨Q', hπ', hρ'⟩
+    · subst ρ'
+      refine (hn' ⟨hpos, ?_⟩).elim
+      change cut.projs ++ (PathElem.loan :: Q) ++ [e] <+: π'.projs at hproj
+      exact (List.prefix_append _ _).trans ((List.prefix_append _ _).trans hproj)
+    · subst π' ρ'
+      refine ⟨hpos, ?_⟩
+      change cut.projs ++ Q ++ [e] <+: cut.projs ++ Q'
+      change cut.projs ++ (PathElem.loan :: Q) ++ [e] <+: cut.projs ++ (PathElem.loan :: Q')
+        at hproj
+      simp only [List.append_assoc, List.cons_append, List.prefix_append_right_inj,
+        List.cons_prefix_cons, true_and] at hproj ⊢
+      exact hproj
+
+/-- Reorg-UnwrapGhost keeps closed cycles: the cyclic heads under the holder move from
+    `cut ++ (loan :: Q)` to `cut ++ Q`, the others keep their path. -/
+private theorem ghost_unwrap_closedCycles {Ω Ω' : Env} {cut : Path} {v : Value}
+    {ηs : List Lifetime} (hc : Ω.ClosedCycles) (hr : EnvRead Ω cut (.ghost v ηs))
+    (hw : EnvWrite Ω cut v Ω') : Ω'.ClosedCycles := by
+  apply Env.ClosedCycles.relocate hc (GhostPath cut)
+  · intro π u hu hhead
+    by_cases hunder : cut.IsPrefix π
+    · obtain ⟨Q, hQ⟩ := PathElems.isPrefix_exists_append hunder.2
+      have hπ : π = cut ++ Q := congrArg₂ Path.mk hunder.1.symm hQ
+      subst π
+      obtain ⟨mid, hmid, hchild⟩ := hu.split
+      have he := hmid.det hr
+      subst mid
+      cases Q with
+      | nil =>
+          have he := hchild.det (.base rfl rfl)
+          subst u
+          simp [Value.cycleHead] at hhead
+      | cons e Q =>
+          obtain ⟨child, hch, hrest⟩ := Read.cons_iff.mp hchild
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hch
+              subst child
+              exact ⟨cut ++ Q, u, hw.readback.append hrest, .inr ⟨Q, rfl, rfl⟩, rfl⟩
+          | var | deref | ifThenElse | bot | cycle | field =>
+              simp [Value.childAt] at hch
+    · rcases (hw.reverse hr).read_cases hu with ⟨_, hold⟩ | ⟨S, he, _⟩ |
+        ⟨S, _, hS, old, hold, hwrite⟩
+      · exact ⟨π, u, hold, .inl ⟨hunder, rfl⟩, rfl⟩
+      · exact (hunder ⟨by rw [he]; rfl, by rw [he]; exact List.prefix_append _ _⟩).elim
+      · exact ⟨π, old, hold, .inl ⟨hunder, rfl⟩, hwrite.cycleHead_eq hS⟩
+  · intro ρ u hu hhead
+    rcases hw.read_cases hu with ⟨hd, hold⟩ | ⟨Q, he, hread⟩ |
+      ⟨Q, he, hn, old, hold, hwrite⟩
+    · exact ⟨ρ, u, hold, .inl ⟨hd.1, rfl⟩, rfl⟩
+    · subst ρ
+      exact ⟨cut ++ (.loan :: Q), u, hr.append (Read.cons_iff.mpr ⟨v, rfl, hread⟩),
+        .inr ⟨Q, rfl, rfl⟩, rfl⟩
+    · have houtside : ¬ cut.IsPrefix ρ := by
+        intro hp
+        have hlen := List.IsPrefix.length_le hp.2
+        have heq := congrArg (fun p : Path => p.projs.length) he
+        change cut.projs.length = (ρ.projs ++ Q).length at heq
+        simp only [List.length_append] at heq
+        have hnon := List.length_pos_iff.mpr hn
+        omega
+      exact ⟨ρ, old, hold, .inl ⟨houtside, rfl⟩, (hwrite.cycleHead_eq hn).symm⟩
+  · intro π π' ρ ρ' e hR hR' hp
+    exact GhostPath.isPrefix hR hR' hp
+
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) : LLBC.SimInv D Δ Γ' Ω' := by
@@ -1321,14 +1445,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact Env.ClosedCycles.enlargeCyclicSets he hs
   | unwrapGhost hΓ hr hdisj hw _ =>
       subst hΓ
-      refine ⟨ghost_unwrap_weak_preservation hs.1 hr hw, ?_⟩
-      -- TODO(exadt-w3): Reorg-UnwrapGhost keeps closed cycles: the reads of `Ω[π ← v]`
-      -- (`Ω(π) = GH(v, η⃗)`) are those of `Ω` with `π ++ (loan :: Q) ↦ π ++ Q` (the holder has
-      -- no cyclic head; the cyclic borrows strictly above `π` keep their identity,
-      -- `Write`-ancestor heads), and this map preserves the prefix relations
-      -- `π_b ++ [cycle] ≤ π_l` / `π_l ++ [loan] ≤ π_b` of `Env.ClosedCycles`.
-      -- (`Env.ClosedCycles.envWrite` does not apply: no `CycleFreePath` for `π`.)
-      sorry
+      exact ⟨ghost_unwrap_weak_preservation hs.1 hr hw, ghost_unwrap_closedCycles hs.2 hr hw⟩
   | renameHidden hη hη' hσ hΓ hΩ =>
       -- TODO(exadt-w3): Reorg-RenameHidden preserves the LLBC simulation invariant:
       -- weak well-formedness and closed cycles of `σ_nl(Ω)` in the renamed context
