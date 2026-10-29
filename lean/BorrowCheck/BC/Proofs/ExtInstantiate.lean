@@ -363,6 +363,93 @@ theorem split (h : InstOk f Γ Γ') {Γs : List ExtLftCtx} (hs : Γ.Split Γs) :
           Finset.mem_inter.mpr ⟨h.exists_map x (hsub k hk hx), hc⟩)
       · exact hn ⟨x, hx, rfl⟩
 
+/-- The image of a bindable lifetime stays below nothing else once the constraints `α^? ≤ γ_l`
+    of ExtForgettable-Cons-Exists are added, for `α^?` not forbidden. -/
+theorem onlyBelow_extendPre_leEach (h : InstOk f Γ Γ') {α : Option Lifetime}
+    (hα : Γ.NotForbidden α) {γs : List Lifetime} {x : Lifetime} (hx : x ∈ Γ.exists) :
+    (Γ'.ctx.extendPre [] (LftOptConstraint.leEach (α.map f) (γs.map f))).OnlyBelowSelf (f x) := by
+  intro c hc hs
+  obtain ⟨u, v⟩ := c
+  simp only at hs
+  subst hs
+  rcases LftCtx.mem_extendPre_constraints hc with hc | ⟨⟨e, he, hu, -⟩, -⟩
+  · exact h.onlyBelow x hx _ hc rfl
+  · exfalso
+    simp only [LftOptConstraint.leEach, List.map_map, List.mem_map, Function.comp] at he
+    obtain ⟨γ, -, rfl⟩ := he
+    simp only at hu
+    rcases α with _ | a
+    · cases hu
+    · simp only [Option.map_some, Option.some.injEq] at hu
+      exact hα a rfl (h.exists_refl a (hu ▸ h.exists_map x hx))
+
+/-- **The context of ExtForgettable-Cons-Exists along an instantiation**, for an innermost
+    forgotten borrow `α^?` which is not forbidden. -/
+theorem consExists (h : InstOk f Γ Γ') {α : Option Lifetime} (hα : Γ.NotForbidden α)
+    {γs : List Lifetime} (hγ : γs.toFinset ⊆ Γ.exists) :
+    InstOk f ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach α γs))
+      ((Γ'.withExists (Γ'.exists \ (γs.map f).toFinset)).extendC
+        (LftOptConstraint.leEach (α.map f) (γs.map f))) := by
+  have hW := h.withExists_diff hγ
+  have hmap : (γs.map f).toFinset = γs.toFinset.image f := by
+    ext y; simp
+  rw [hmap]
+  have hE : (LftOptConstraint.leEach α γs).map (LftMorph.optMap (Option.map f)) =
+      LftOptConstraint.leEach (α.map f) (γs.map f) := by
+    simp [LftOptConstraint.leEach, LftMorph.optMap, List.map_map, Function.comp_def]
+  have hm : LftMorph (Option.map f) (Γ.ctx.extend [] (LftOptConstraint.leEach α γs))
+      (Γ'.ctx.extend [] (LftOptConstraint.leEach (α.map f) (γs.map f))) := by
+    have := hW.morph.extend' (βs := []) (fun _ hb => absurd hb List.not_mem_nil)
+      (fun _ hb => absurd hb List.not_mem_nil) (LftOptConstraint.leEach α γs)
+    rw [hE] at this
+    exact this
+  -- the image of a remaining bindable lifetime is live in the extended target
+  have hlive : ∀ x ∈ Γ.exists, f x ∈ (Γ'.ctx.extend [] (LftOptConstraint.leEach (α.map f)
+      (γs.map f))).live := by
+    intro x hx
+    have hxl : f x ∈ (Γ'.ctx.extendPre [] (LftOptConstraint.leEach (α.map f)
+        (γs.map f))).live :=
+      LftCtx.mem_extendPre_live.mpr (Or.inl (h.live (h.exists_map x hx)))
+    rw [LftCtx.extend_eq_killSet]
+    refine Finset.mem_filter.mpr ⟨hxl, fun ⟨k, hk, hle⟩ => ?_⟩
+    obtain ⟨-, e, he, hek, -⟩ := LftCtx.mem_extendKilled.mp hk
+    have hkx := (h.onlyBelow_extendPre_leEach hα hx).le_eq hxl hle rfl
+    simp only [Option.some.injEq] at hkx
+    subst hkx
+    simp only [LftOptConstraint.leEach, List.map_map, List.mem_map, Function.comp] at he
+    obtain ⟨γ, -, rfl⟩ := he
+    simp only at hek
+    rcases α with _ | a
+    · cases hek
+    · simp only [Option.map_some, Option.some.injEq] at hek
+      exact hα a rfl (h.exists_refl a (hek ▸ h.exists_map x hx))
+  refine ⟨hm, fun x hx => ?_, fun x hx => hW.consumed_refl x hx, fun x hx => ?_,
+    fun x hx y hy => hW.inj x (Finset.mem_inter.mp hx).1 y
+      (ExtLftCtx.forbidden_extendC_subset _ _ hy),
+    fun x hx => (Finset.mem_inter.mp hx).2, fun x hx => ?_, ?_⟩
+  · obtain ⟨hxW, -⟩ := Finset.mem_inter.mp hx
+    exact Finset.mem_inter.mpr ⟨hW.exists_map x hxW, hlive x (Finset.mem_sdiff.mp hxW).1⟩
+  · obtain ⟨hxW, hxl⟩ := Finset.mem_inter.mp hx
+    simp only [ExtLftCtx.forbidden, ExtLftCtx.extendC, ExtLftCtx.extend, Finset.mem_union,
+      Finset.mem_inter]
+    rcases Finset.mem_union.mp (hW.exists_refl x hxW) with hx' | hx'
+    · refine Or.inl ⟨hx', ?_⟩
+      by_contra hd
+      have hdead := hm.dead x hd
+      simp only [Option.map_some] at hdead
+      cases hdead with
+      | mem hn => exact hn hxl
+    · exact Or.inr hx'
+  · intro c hc hs
+    have hx' : x ∈ Γ.exists := (Finset.mem_sdiff.mp (Finset.mem_inter.mp hx).1).1
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists] at hc
+    rw [LftCtx.extend_eq_killSet] at hc
+    exact h.onlyBelow_extendPre_leEach hα hx' c (Finset.mem_filter.mp hc).1 hs
+  · apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, Finset.mem_inter] at hx
+    exact Finset.notMem_empty x (hW.disj ▸ Finset.mem_inter.mpr ⟨hx.1.1, hx.2⟩)
+
 end ExtLftCtx.InstOk
 
 end BorrowCheck.BC
