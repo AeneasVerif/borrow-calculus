@@ -42,11 +42,12 @@ theorem transportSubtypeSequenceBackwardHidden {Δ : TyVarCtx}
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
-      v'.hiddenAdt ⊆ v.hiddenAdt ∧ v'.retained = v.retained :=
-  (transportSubtypeBackwardCore hD hΛ hwf hvalid hto
+      v'.hiddenAdt ⊆ v.hiddenAdt ∧ v'.retained = v.retained := by
+  obtain ⟨v', hs, he, hw, hv, hc, hh, -, hr⟩ := (transportSubtypeBackwardCore hD hΛ hwf hvalid hto
     (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ) (hfree τ List.mem_cons_self)
     (hfree τ List.mem_cons_self) hdist).2 hΛ₀ hallτs hseq
     (fun σ hσ => hfree σ (List.mem_cons_of_mem _ hσ))
+  exact ⟨v', hs, he, hw, hv, hc, hh, hr⟩
 
 theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
@@ -110,7 +111,7 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
       (Γ' := LftCtx.ofBC Γ.frozenOrHidden) (Γh := LftCtx.ofBC Γ) hD hΛ hwf hH hl
       hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ) (hfree τ List.mem_cons_self) (hfree τ List.mem_cons_self) hdist).2 hΛ₀ hfτs hseq
         (fun σ hσ => hfree σ (List.mem_cons_of_mem _ hσ))
-    exact ⟨v', hs, he, hw, hv.toValid hl, hc, fun _ => hv.frozenLifetimes, hr⟩
+    exact ⟨v', hs, he, hw, hv.toValid hl, hc, fun _ => hv.frozenLifetimes, hr.2⟩
   · obtain ⟨v', hs, he, hw, hv, hc, hr⟩ :=
       transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq hfree hdist
     exact ⟨v', hs, he, hw, hv, hc, fun h => absurd h hP, hr⟩

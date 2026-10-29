@@ -370,7 +370,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
   obtain ⟨hsteps, hi, hn, hm⟩ := hinv.resBorrow_activate_from_sequence_checked hhid hnosb
     hloan hborrow hdead hdisj hcurrent hfuture hs hw hl hto
-    (Value.hardCountIn_le_of_forall hc) hret hwL hwB
+    (Value.hardCountIn_le_of_forall hc) hret.2 hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
     subtypedValSequence.links hD hcurWfA hs, hwL, hwB, hsteps, hi, hn, hm⟩
 

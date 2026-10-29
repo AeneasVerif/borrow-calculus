@@ -316,18 +316,13 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     rcases hσ with rfl | rfl
     · exact hτh
     · exact hτ'h
-  obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
+  obtain ⟨w, hsteps, he, hw, hl, hcount, hcyc, -⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
       hhidden.1 hhidden.2
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
-  have hkeep : Value.CyclicContentsKept D Δ Γ v w := by
-    -- TODO(exadt-w3): the transported value keeps the retained values of the cyclic families
-    -- (`Value.CyclicContentsKept v w`): `transportLiveSubtypeSequenceBackward` (via
-    -- `transportSubtypeBackwardCoreH`) mirrors Subtype-CyclicMutableBorrow /
-    -- -CyclicReservedLoan in place with an identity content step; it should record it.
-    exact sorry
+  have hkeep : Value.CyclicContentsKept D Δ Γ v w := .of_cyclicSet hcyc
   cases allowDead with
   | true =>
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
