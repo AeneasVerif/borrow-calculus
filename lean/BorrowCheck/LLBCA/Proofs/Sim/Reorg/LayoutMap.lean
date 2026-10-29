@@ -253,6 +253,95 @@ theorem Env.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime} (hσ : �
       simp only [Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
   | frame => rfl
 
+/-! ### Reads along a layout map -/
+
+theorem Env.bindings_layoutMap (φ : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.layoutMap φ).bindings = Ω.bindings.map (fun (b, v) => (b, v.layoutMap φ)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => simpa [Env.layoutMap] using ih
+          | binding b v => simpa [Env.layoutMap] using ih
+
+theorem Env.lookup_layoutMap (φ : Lifetime → Lifetime) (Ω : Env) (i : Nat) :
+    (Ω.layoutMap φ).lookup i = (Ω.lookup i).map (Value.layoutMap φ) := by
+  unfold Env.lookup
+  rw [Env.bindings_layoutMap]
+  simp [List.getElem?_map, Function.comp_def]
+
+/-- Taking a child commutes with `L_φ`. -/
+theorem Value.childAt_layoutMap (φ : Lifetime → Lifetime) (v : Value) (e : PathElem) :
+    (v.layoutMap φ).childAt e = (v.childAt e).map (Value.layoutMap φ) := by
+  cases v with
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | ghost | cyclicResLoan
+  | box | adt | fnPtr | ifThenElse =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp [Value.layoutMap, Value.childAt, List.getElem?_map]
+  | bot inner τ =>
+      cases inner with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse =>
+              simp [Value.layoutMap, Value.childAt]
+      | some w =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse =>
+              simp [Value.layoutMap, Value.childAt]
+
+/-- A read in `v` gives the `L_φ`-image read in `L_φ(v)`. -/
+theorem Read.layoutMap (φ : Lifetime → Lifetime) :
+    ∀ (P : PathElems) {v w : Value}, Read v P w → Read (v.layoutMap φ) P (w.layoutMap φ) := by
+  intro P
+  induction P with
+  | nil =>
+      intro v w h
+      rw [h.det (.base rfl rfl)]
+      exact .base rfl rfl
+  | cons e P ih =>
+      intro v w h
+      obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
+      refine Read.cons_iff.mpr ⟨c.layoutMap φ, ?_, ih hr⟩
+      rw [Value.childAt_layoutMap, hc]
+      rfl
+
+/-- A read in `L_φ(v)` is the `L_φ`-image of a read in `v`. -/
+theorem Read.layoutMap_inv (φ : Lifetime → Lifetime) :
+    ∀ (P : PathElems) {v w : Value}, Read (v.layoutMap φ) P w →
+      ∃ w₀, Read v P w₀ ∧ w₀.layoutMap φ = w := by
+  intro P
+  induction P with
+  | nil =>
+      intro v w h
+      exact ⟨v, .base rfl rfl, (h.det (.base rfl rfl)).symm⟩
+  | cons e P ih =>
+      intro v w h
+      obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
+      rw [Value.childAt_layoutMap] at hc
+      obtain ⟨c₀, hc₀, rfl⟩ := Option.map_eq_some_iff.mp hc
+      obtain ⟨w₀, hr₀, hw⟩ := ih hr
+      exact ⟨w₀, Read.cons_iff.mpr ⟨c₀, hc₀, hr₀⟩, hw⟩
+
+theorem EnvRead.layoutMap (φ : Lifetime → Lifetime) {Ω : Env} {π : Path} {v : Value}
+    (h : EnvRead Ω π v) : EnvRead (Ω.layoutMap φ) π (v.layoutMap φ) := by
+  cases h with
+  | base hlook hread =>
+      exact .base (by rw [Env.lookup_layoutMap, hlook]; rfl) (Read.layoutMap φ _ hread)
+
+theorem EnvRead.layoutMap_inv (φ : Lifetime → Lifetime) {Ω : Env} {π : Path} {v : Value}
+    (h : EnvRead (Ω.layoutMap φ) π v) : ∃ v₀, EnvRead Ω π v₀ ∧ v₀.layoutMap φ = v := by
+  cases h with
+  | base hlook hread =>
+      rw [Env.lookup_layoutMap] at hlook
+      obtain ⟨u₀, hlook₀, rfl⟩ := Option.map_eq_some_iff.mp hlook
+      obtain ⟨w₀, hread₀, hw⟩ := Read.layoutMap_inv φ _ hread
+      exact ⟨w₀, .base hlook₀ hread₀, hw⟩
+
 variable {D : BC.DeclCtx}
 
 /-- **The simulation invariant ignores the lifetimes of the layout annotations**: renaming them
