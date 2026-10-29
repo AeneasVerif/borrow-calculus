@@ -287,12 +287,22 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
             simp only [Value.hiddenAdtM, hsequence.hiddenAdtM_eq, zero_add, add_zero, le_refl]
           exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2,
             (by
-              have hcur : current.HiddenRBs Γ :=
+              have hcur : current.HiddenRBs (Γ.killSet Alpha) :=
                 (hinv.hiddenInv.hiddenRBs.read hloan).of_read
                   (.cyclicResLoan rfl rfl (.base rfl rfl))
+              have houtOk : out.RBsHiddenOk (Γ.killSet Alpha) := by
+                -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
+                -- reference), at the reserved borrows of the latest stored view (`toBC` of the restored
+                -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
+                exact sorry
+              have houtOkβ : out.RBsHiddenBorrowOk (Γ.killSet Alpha) := by
+                -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the restored reserved borrows
+                -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
+                -- conjunct (hidden-implication parts only); decision pending.
+                exact sorry
               exact (hinv.hiddenInv.hiddenRBs.write
                 (Value.HiddenRBs.ghost Value.HiddenRBs.mutLoan) hwLoan).write
-                (Value.HiddenRBs.mutBorrow (hsequence.hiddenRBs hcur)) hwBorrow)⟩) },
+                (Value.HiddenRBs.mutBorrow (hsequence.hiddenRBs hcur houtOk houtOkβ)) hwBorrow)⟩) },
     hn₂, hhard, hcount, hmass,
     ((hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written).append
       (.ghost rfl rfl (.base rfl rfl)),

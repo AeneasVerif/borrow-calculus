@@ -1006,8 +1006,9 @@ structure Env.ReorgHiddenInv (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) 
       hidden lifetimes. -/
   transportFree : Env.TransportHiddenFree Ω
   /-- The reserved-borrow conjunct of `hidden_wf` (L-RB, `HiddenWf.rbs`) for the reserved
-      borrows of `Ω`, in the context `Γ` of the phase. -/
-  hiddenRBs : Env.HiddenRBs Γ Ω
+      borrows of `Ω`, in the ending context `kill(Γ, Α)` (where the restorations' subtyping
+      steps run, so that their orderings compose). -/
+  hiddenRBs : Env.HiddenRBs (Γ.killSet Alpha) Ω
 
 private theorem subset_foldl_union {α : Type} (f : α → Finset Lifetime) (l : List α)
     (s : Finset Lifetime) : s ⊆ l.foldl (fun acc a => acc ∪ f a) s := by

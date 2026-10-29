@@ -134,6 +134,33 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle,
       hsub.ext hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hHiddenEq⟩
+/-- The reserved-borrow conjunct of `hidden_wf` holds in an ending context: orderings and
+    deadness survive a kill (`BC.LftLe.killSet_mono`), the hidden lifetimes shrink, and a
+    killed visible upper bound of `β?` kills `β?`. -/
+theorem HiddenRBOk.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {α₀ α : Lifetime}
+    {β : Option Lifetime} (h : HiddenRBOk Γ α₀ α β) : HiddenRBOk (Γ.killSet Alpha) α₀ α β := by
+  obtain ⟨⟨hαle, hαhid⟩, hβhid, hβ⟩ := h
+  have hhid : ∀ {x}, x ∈ (Γ.killSet Alpha).hidden → x ∈ Γ.hidden :=
+    fun hx => (Finset.mem_inter.mp hx).1
+  refine ⟨⟨BC.LftLe.killSet_mono Alpha hαle, fun hm => hαhid (hhid hm)⟩,
+    fun b hb hm => hβhid b hb (hhid hm), ?_⟩
+  rcases hβ with hd | hl | ⟨γ, hγ, hne, h₁, h₂⟩
+  · exact Or.inl (BC.LftDead.killSet_mono Alpha hd)
+  · exact Or.inr (Or.inl (BC.LftLe.killSet_mono Alpha hl))
+  · by_cases hγk : BC.LftDead (Γ.killSet Alpha).toLftCtx (some γ)
+    · exact Or.inl (hγk.leDead (BC.LftLe.killSet_mono Alpha h₂))
+    · refine Or.inr (Or.inr ⟨γ, ?_, hne, BC.LftLe.killSet_mono Alpha h₁,
+        BC.LftLe.killSet_mono Alpha h₂⟩)
+      have hlive : γ ∈ (Γ.killSet Alpha).live := by
+        by_contra hn
+        exact hγk (.mem hn)
+      exact Finset.mem_sdiff.mpr ⟨hlive, fun hm => (Finset.mem_sdiff.mp hγ).2 (hhid hm)⟩
+
+theorem Env.HiddenRBs.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.HiddenRBs Γ Ω) : Env.HiddenRBs (Γ.killSet Alpha) Ω :=
+  fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr =>
+    (h π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr).killSet
+
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -272,7 +299,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         -- of named bindings; the stored views recorded before a lifetime became hidden are the
         -- open "check item" of `reports/exadt-retarget-hidden.md`.
         exact sorry,
-      by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.rbs⟩⟩
+      Env.HiddenRBs.killSet (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.rbs)⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

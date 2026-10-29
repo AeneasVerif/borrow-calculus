@@ -2919,7 +2919,17 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
                   exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2,
-                  hinv.hiddenInv.hiddenRBs.resBorrow_activation hloan hseq hwLoan hwBorrow⟩) }
+                  hinv.hiddenInv.hiddenRBs.resBorrow_activation (by
+                    -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
+                    -- reference), at the reserved borrows of the latest promised view (`toBC` of the returned
+                    -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
+                    exact sorry)
+                  (by
+                    -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the returned reserved borrows
+                    -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
+                    -- conjunct (hidden-implication parts only); decision pending.
+                    exact sorry)
+                    hloan hseq hwLoan hwBorrow⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
@@ -3089,23 +3099,25 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
                   hrest.1, hrest.2,
                   (by
-                    have hcurRB : current.HiddenRBs Γ :=
+                    have hcurRB : current.HiddenRBs (Γ.killSet Alpha) :=
                       (hinv.hiddenInv.hiddenRBs.read hloan).of_read
                         (.resLoan rfl rfl (.base rfl rfl))
                     have hborrowNew : (if res_b then
                         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
                           (.cyclicResBorrow ℓ ∅ β₀ β_b f_b_0 f_b p_b ts_b)
-                      else .cyclicResBorrow ℓ ∅ β₀ β_b f_b_0 f_b p_b ts_b).HiddenRBs Γ := by
+                      else .cyclicResBorrow ℓ ∅ β₀ β_b f_b_0 f_b p_b ts_b).HiddenRBs
+                        (Γ.killSet Alpha) := by
                       cases res_b with
                       | false => exact Value.HiddenRBs.cyclicResBorrow
                       | true =>
                           exact Value.HiddenRBs.activatedResBorrow Value.HiddenRBs.cyclicResBorrow
-                    have hcutRB : cut.HiddenRBs Γ := hcurRB.write hborrowNew hwrite
+                    have hcutRB : cut.HiddenRBs (Γ.killSet Alpha) := hcurRB.write hborrowNew hwrite
                     have hloanNew : (if res then
                         Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
                           (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut)
                           current.hiddenOf.toList
-                      else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).HiddenRBs Γ := by
+                      else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).HiddenRBs
+                        (Γ.killSet Alpha) := by
                       cases res with
                       | false => exact Value.HiddenRBs.activationCyclicResLoan hcutRB
                       | true =>
@@ -3278,13 +3290,24 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
                     ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub),
                   (by
-                    have hcurRB : current.HiddenRBs Γ :=
+                    have hcurRB : current.HiddenRBs (Γ.killSet Alpha) :=
                       (hinv.hiddenInv.hiddenRBs.read hloan).of_read
                         (.cyclicResLoan rfl rfl (.base rfl rfl))
-                    have hfRB : v_f.HiddenRBs Γ :=
-                      hseqF.hiddenRBs (hseqP.hiddenRBs
-                        (hcurRB.write Value.HiddenRBs.deadMutBorrow hwrite))
-                    have hnewRB : (if vis then Value.fakeMutLoan β'_l v_f else v_f).HiddenRBs Γ := by
+                    have hfOk : v_f.RBsHiddenOk (Γ.killSet Alpha) := by
+                      -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
+                      -- reference), at the reserved borrows of the latest stored view (`toBC` of the restored
+                      -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
+                      exact sorry
+                    have hfOkβ : v_f.RBsHiddenBorrowOk (Γ.killSet Alpha) := by
+                      -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the restored reserved borrows
+                      -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
+                      -- conjunct (hidden-implication parts only); decision pending.
+                      exact sorry
+                    have hfRB : v_f.HiddenRBs (Γ.killSet Alpha) :=
+                      Value.HiddenRBs.of_rbOrigin (hseqP.rbOrigin.trans hseqF.rbOrigin)
+                        (hcurRB.write Value.HiddenRBs.deadMutBorrow hwrite) hfOk hfOkβ
+                    have hnewRB : (if vis then Value.fakeMutLoan β'_l v_f else v_f).HiddenRBs
+                        (Γ.killSet Alpha) := by
                       cases vis with
                       | false => exact hfRB
                       | true => exact Value.HiddenRBs.fakeMutLoan hfRB

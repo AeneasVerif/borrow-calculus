@@ -410,6 +410,16 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     simpa only [Value.Endable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r (hhard_r.pendingFuturesValid hwf_r)
+  have hrOk : v_r.RBsHiddenOk (Γ.killSet Alpha) := by
+    -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
+    -- reference), at the reserved borrows of the latest stored view (`toBC` of the restored
+    -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
+    exact sorry
+  have hrOkβ : v_r.RBsHiddenBorrowOk (Γ.killSet Alpha) := by
+    -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the restored reserved borrows
+    -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
+    -- conjunct (hidden-implication parts only); decision pending.
+    exact sorry
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.bcEnd
   rw [← hto] at hend
@@ -546,7 +556,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           ((hinv.hiddenInv.hiddenRBs.read hread).of_read
             (Read.cons_iff.mpr ⟨v,
               (rfl : (Value.virtualMutLoan α₀ α v τ_f τs).childAt .loan = some v),
-              .base rfl rfl⟩))))
+              .base rfl rfl⟩)) hrOk hrOkβ))
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -684,7 +694,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           ((hinv.hiddenInv.hiddenRBs.read hread).of_read
             (Read.cons_iff.mpr ⟨v,
               (rfl : (Value.virtualMutLoan α₀ α v τ_f τs).childAt .loan = some v),
-              .base rfl rfl⟩))))
+              .base rfl rfl⟩)) hrOk hrOkβ))
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -1403,7 +1413,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
             (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2,
             (by
-              have hv : v.HiddenRBs Γ :=
+              have hv : v.HiddenRBs (Γ.killSet Alpha) :=
                 (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
                   (.derefMutBorrow rfl rfl (.base rfl rfl))
               exact hinv.hiddenInv.hiddenRBs.write
