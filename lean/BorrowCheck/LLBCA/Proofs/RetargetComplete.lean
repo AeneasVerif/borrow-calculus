@@ -18,6 +18,252 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+private theorem Values.strictView_eq_map' (vs : List Value) :
+    Values.strictView vs = vs.map Value.strictView := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp only [Values.strictView, List.map_cons, ih]
+
+/-- A value read in `strictView(v)` is read in `v`, either as is or as the strict view of a
+    value which is not an empty hidden shared loan (the only node `strictView` removes). -/
+theorem Read.strictView_reflect :
+    ∀ (v : Value) {Q : PathElems} {u : Value}, Read v.strictView Q u →
+      ∃ (Q' : PathElems) (u' : Value), Read v Q' u' ∧
+        (u = u' ∨ (u = u'.strictView ∧ ∀ ℓ w, u' ≠ .shrLoan false ℓ none w))
+  | .shrLoan false ℓ none c, Q, u, h => by
+      simp only [Value.strictView] at h
+      obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c h
+      exact ⟨.loan :: Q', u', .shrLoan rfl rfl hr, hu⟩
+  | .shrLoan false ℓ (some α) c, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | shrLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .shrLoan rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .shrLoan true ℓ α c, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | shrLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .shrLoan rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .mutBorrow ℓ α₀ α p₀ p c, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | derefMutBorrow hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.deref :: Q', u', .derefMutBorrow rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .virtualMutLoan α₀ α c f ts, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | virtualMutLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .virtualMutLoan rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .fakeMutLoan α c, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | fakeMutLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .fakeMutLoan rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .resLoan res ℓ α₀ α p c vis β₀ β f ts, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | resLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .resLoan rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .activatedResLoan α p cτ β f c ηs, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | activatedResLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .activatedResLoan rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .activatedResBorrow α p β f c, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | activatedResBorrow hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .activatedResBorrow rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .ghost c ηs, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | ghost hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.loan :: Q', u', .ghost rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .box c, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | derefBox hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.deref :: Q', u', .derefBox rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .bot (some c) τ, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | bot hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.bot :: Q', u', .bot rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .ifThenElse s b c τ_i_0 τ, Q, u, h => by
+      simp only [Value.strictView] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          exact ⟨[], _, .base rfl rfl, .inr ⟨hu, fun _ _ he => by cases he⟩⟩
+      | ifThenElse hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect c hi
+          exact ⟨.ifThenElse :: Q', u', .ifThenElse rfl rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .tuple vs, Q, u, h => by
+      simp only [Value.strictView, Values.strictView_eq_map'] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          refine ⟨[], _, .base rfl rfl, .inr ⟨?_, fun _ _ he => by cases he⟩⟩
+          simp only [hu, Value.strictView, Values.strictView_eq_map']
+      | fieldTuple hv hg hp hi =>
+          cases hv
+          rw [List.getElem?_map] at hg
+          obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp hg
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect w hi
+          exact ⟨.field _ :: Q', u', .fieldTuple rfl hw rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .adt T n cons αs ts vs ηs, Q, u, h => by
+      simp only [Value.strictView, Values.strictView_eq_map'] at h
+      cases h with
+      | base hp hu =>
+          subst hp
+          refine ⟨[], _, .base rfl rfl, .inr ⟨?_, fun _ _ he => by cases he⟩⟩
+          simp only [hu, Value.strictView, Values.strictView_eq_map']
+      | fieldAdt hv hg hp hi =>
+          cases hv
+          rw [List.getElem?_map] at hg
+          obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp hg
+          obtain ⟨Q', u', hr, hu⟩ := Read.strictView_reflect w hi
+          exact ⟨.field _ :: Q', u', .fieldAdt rfl hw rfl hr, hu⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .lit .., Q, u, h | .var .., Q, u, h | .mutLoan .., Q, u, h | .deadMutBorrow .., Q, u, h
+  | .cyclicMutLoan .., Q, u, h | .cyclicMutBorrow .., Q, u, h | .shrBorrow .., Q, u, h
+  | .deadShrBorrow .., Q, u, h | .resBorrow .., Q, u, h | .cyclicResLoan .., Q, u, h
+  | .cyclicResBorrow .., Q, u, h | .bot none _, Q, u, h | .fnPtr .., Q, u, h =>
+      ⟨Q, u, h, .inl rfl⟩
+termination_by v => sizeOf v
+decreasing_by
+  all_goals simp_wf
+  all_goals first
+    | omega
+    | (have := List.sizeOf_lt_of_mem (List.mem_of_getElem? ‹_›); omega)
+
+private theorem Value.strictView_eq_cmb {u' : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    (hne : ∀ ℓ w, u' ≠ .shrLoan false ℓ none w)
+    (h : u'.strictView = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) :
+    u' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
+  cases u' with
+  | cyclicMutBorrow => simpa only [Value.strictView] using h
+  | shrLoan vis ℓ' α w =>
+      cases vis with
+      | false =>
+          cases α with
+          | none => exact (hne ℓ' w rfl).elim
+          | some α => simp only [Value.strictView, reduceCtorEq] at h
+      | true => simp only [Value.strictView, reduceCtorEq] at h
+  | bot o τ =>
+      cases o with
+      | none => simp only [Value.strictView, reduceCtorEq] at h
+      | some w => simp only [Value.strictView, reduceCtorEq] at h
+  | _ => simp only [Value.strictView, reduceCtorEq] at h
+
+private theorem Value.strictView_eq_crl {u' : Value} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value}
+    (hne : ∀ ℓ w, u' ≠ .shrLoan false ℓ none w)
+    (h : u'.strictView = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) :
+    u' = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c := by
+  cases u' with
+  | cyclicResLoan => simpa only [Value.strictView] using h
+  | shrLoan vis' ℓ' α w =>
+      cases vis' with
+      | false =>
+          cases α with
+          | none => exact (hne ℓ' w rfl).elim
+          | some α => simp only [Value.strictView, reduceCtorEq] at h
+      | true => simp only [Value.strictView, reduceCtorEq] at h
+  | bot o τ =>
+      cases o with
+      | none => simp only [Value.strictView, reduceCtorEq] at h
+      | some w => simp only [Value.strictView, reduceCtorEq] at h
+  | _ => simp only [Value.strictView, reduceCtorEq] at h
+
+/-- `strictView` keeps the cyclic values: those read in `strictView(w)` are read in `w`. -/
+theorem Value.CyclicContentsKept.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : Value.CyclicContentsKept D Δ Γ v w) :
+    Value.CyclicContentsKept D Δ Γ v w.strictView := by
+  refine ⟨fun hr => ?_, fun hr => ?_⟩
+  · obtain ⟨Q', u', hr', hu⟩ := Read.strictView_reflect w hr
+    rcases hu with hu | ⟨hu, hne⟩
+    · subst hu
+      exact h.1 hr'
+    · rw [Value.strictView_eq_cmb hne hu.symm] at hr'
+      exact h.1 hr'
+  · obtain ⟨Q', u', hr', hu⟩ := Read.strictView_reflect w hr
+    rcases hu with hu | ⟨hu, hne⟩
+    · subst hu
+      exact h.2 hr'
+    · rw [Value.strictView_eq_crl hne hu.symm] at hr'
+      exact h.2 hr'
+
 /-- Retargeting preserves the original WF mode and ordinary/shared borrow
     linkage. Exact materialization uses source and target validity in the same
     checking context; it does not depend on generic ending transport. -/
@@ -79,13 +325,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
-        hstrict, hstrict.mutLoanLinked, hmb, hsb, by
-          -- TODO(exadt-w3): `Value.strictView` leaves the cyclic values (and their retained
-          -- values) unchanged and only erases hidden shared loans of `∅` above them, so every
-          -- cyclic mutable borrow / cyclic reserved loan read in `w.strictView` is read in `w`
-          -- (a `Read` reflection for `strictView`, as `Read.dropDeadHidden_reflect`); compose
-          -- with `hkeep`.
-          exact sorry⟩
+        hstrict, hstrict.mutLoanLinked, hmb, hsb, hkeep.strictView⟩
 
 end BorrowCheck.LLBCA
 
