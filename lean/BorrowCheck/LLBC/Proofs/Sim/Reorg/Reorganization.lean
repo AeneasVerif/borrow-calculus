@@ -8,6 +8,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Rehide
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.RenameHidden
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -1060,11 +1061,9 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact ⟨w, ToLLBC.cases_iff.mp hv, ValueChange.refl D Ω.loanSet w,
         Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf (by simpa only [Value.WeakWellFormed] using hcw)⟩
   | renameHidden hη hη' hσ hΓ hΩ =>
-      -- TODO(exadt-w3): Reorg-RenameHidden is invisible in LLBC: `σ_nl(Ω)` relates to
-      -- the same LLBC environment `Ω_l` (`EnvToLLBC` and `ReorgMemory` are stable under
-      -- the non-lifetime-erasing renaming `Env.substLifetimesNL σ`, as under
-      -- `Env.substLifetimes σ` for Reorg-SubstLifetimes).
-      sorry
+      subst hσ hΩ
+      obtain ⟨hEnv', hm'⟩ := renameHidden_transfer hm hEnv hweak
+      exact ⟨Ω_l, .refl rfl, hEnv', hm'⟩
   | subtypeExists _ _ _ _ _ _ hrehide _ hsub _ _ _ _ _ =>
       exact envSubtype_transfer (hrehide.reorgMemory hweak) hsub (hrehide.toLLBC hEnv)
         (hrehide.weak_bindings hweak.declsWf hweak.bindingsWf)
@@ -1481,10 +1480,8 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hΓ
       exact ⟨ghost_unwrap_weak_preservation hs.1 hr hw, ghost_unwrap_closedCycles hs.2 hr hw⟩
   | renameHidden hη hη' hσ hΓ hΩ =>
-      -- TODO(exadt-w3): Reorg-RenameHidden preserves the LLBC simulation invariant:
-      -- weak well-formedness and closed cycles of `σ_nl(Ω)` in the renamed context
-      -- `Γ'` (`σ` swaps the hidden or dead `η` with a fresh `η'`, `LftCtx.IsSubst σ Γ Γ'`).
-      sorry
+      subst hσ hΩ
+      exact renameHidden_simInv hη hη' hΓ hs
   | subtypeExists hΑ hΑf hΑc hΒ hC hCH hrehide hΓ₁ hsub hrec hle hvalid hhw hΓ' =>
       subst hΓ'
       have hweak := hsub.weak_preservation (hrehide.weakWellFormed hs.1)
