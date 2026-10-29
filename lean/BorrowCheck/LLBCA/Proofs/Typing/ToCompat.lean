@@ -861,7 +861,7 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have hview : ∀ t ∈ _ :: _, BC.Value.WellFormedL D Δ.toBC t ∧ t.Closed :=
         List.forall_mem_cons.mpr ⟨wfc hwf.2.2.2.1, fun t ht => wfc (hwf.2.2.2.2 t ht)⟩
       have hv := hview _ hmem
-      exact sharedFwd hD hshared
+      exact sharedFwdPinned hD hshared
         ⟨BC.Value.WellFormedL.mutLoan_iff.mpr hv.1, closed_mutLoan.mpr hv.2⟩
   | virtualMutLoan hv hα hmem hshared =>
       intro hwf

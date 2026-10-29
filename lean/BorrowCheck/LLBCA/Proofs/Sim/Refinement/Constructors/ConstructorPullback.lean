@@ -1708,8 +1708,9 @@ theorem SharedSubtypeVT.constructor_pullback
     obtain ⟨ζ, hc, hs, ht⟩ :=
       BC.ExtSubtype.constructor_pullback hm hD hwF hicl hli hlb hbc hbase hctor hs ht (by have hww := hvw.weak hD; simp only [Value.WeakWellFormed] at hww; exact hww.1)
     exact ⟨ζ, hc, .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
-      (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm.1
-        (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl))) hs), ht⟩
+      (.of_ext (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm.1
+        (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl))) hs)),
+      ht⟩
   by_cases hreservedBase : ∃ σ, v.reservedViewBase = some σ
   · obtain ⟨σ, he⟩ := hreservedBase
     have hs := hold.reserved_constructor_base hm he hvw hD hli hheadI

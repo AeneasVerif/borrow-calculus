@@ -193,13 +193,19 @@ theorem HiddenWf.regroup {D : BC.DeclCtx} {Γ : LftCtx}
     (hWhid : ∀ x ∈ W.hiddenOf, ∃ c ∈ vals, x ∈ c.hiddenOf)
     (hWrb : ∀ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
       W ≠ .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f)
+    (hWvh : ¬ W.ViewHolder)
     (h : HiddenWf D Γ (Env.consAnonList vals.reverse E)) :
     HiddenWf D Γ (Env.consAnon W E) := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := h
   have hbind : (Env.consAnon W E).bindings = (.anon, W) :: E.bindings := by
     simp [Env.consAnon]
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+    Env.HiddenFutureViews.of_reads (h := hfv) fun {q x} hr hx => ?_⟩
+  case refine_7 =>
+    rcases Env.regroup_back hW₂ hr with ⟨-, hW⟩ | ⟨π₀, h₀, -⟩
+    case inl => subst hW; exact (hWvh hx).elim
+    case inr => exact ⟨π₀, h₀⟩
   case refine_1 =>
     rcases Env.regroup_back hW₂ hr with ⟨-, hW⟩ | ⟨π₀, h₀, -⟩
     case inl =>

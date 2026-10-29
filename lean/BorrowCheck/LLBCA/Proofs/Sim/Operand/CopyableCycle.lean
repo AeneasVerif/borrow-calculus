@@ -486,9 +486,15 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hread : EnvRead Ω ρ (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hmem : τ_view ∈ τ_f :: τs)
     {m : BC.ExtSubtypeMode} (hmlive : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
-    (hshared : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
+    (hshared : Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcopyable : BC.Copyable Δ.toBC τ) : False := by
+  -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
+  -- relation `pn` (reference 30384077). Missing: `copyableD_live` along a `Pin` (steps in
+  -- contexts binding lifetimes, in longer shared-exists modes); the argument below still uses a
+  -- single extended-subtyping step.
+  have hshared := (sorry : ∀ {a b : BC.Value}, Pin D Δ (.ext Γ) ∅ m a b →
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m a b) hshared
   have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
       BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd

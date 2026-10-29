@@ -84,15 +84,59 @@ theorem Env.HiddenRBs.of_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr =>
     h ⟨π.pos + 1, π.projs⟩ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (consAnon_envRead_succ.mpr hr)
 
+/-- A value without child which is not a view holder only reads itself. -/
+theorem Value.noViewHolder_of_leaf {v : Value} (hleaf : ∀ e, v.childAt e = none)
+    (hv : ¬ v.ViewHolder) : ∀ P w, Read v P w → ¬ w.ViewHolder := by
+  intro P w hr
+  cases P with
+  | nil =>
+      obtain rfl := hr.det (.base rfl rfl)
+      exact hv
+  | cons e P =>
+      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+      rw [hleaf e] at hc
+      cases hc
+
+/-- After writing over `old` a value whose reserved borrows are within `old`, every view holder
+    is one of the source environment, one of the written value, or the shell of one of the
+    source environment. -/
+theorem EnvWrite.shell_cases {Ω Ω' : Env} {π : Path} {w old : Value}
+    (ho : EnvRead Ω π old) (hwold : w.RBsWithin old)
+    (hw : EnvWrite Ω π w Ω') {σ : Path} {x : Value} (hr : EnvRead Ω' σ x)
+    (hx : x.ViewHolder) :
+    (∃ S, Read w S x) ∨ (∃ σ' x₀, EnvRead Ω σ' x₀ ∧ x₀.ShellOf x) := by
+  rcases hw.read_cases hr with ⟨-, hr₀⟩ | ⟨S, -, hrS⟩ | ⟨S, hq, hS, old', hro, hwo⟩
+  · exact Or.inr ⟨σ, x, hr₀, .same rfl⟩
+  · exact Or.inl ⟨S, hrS⟩
+  · refine Or.inr ⟨σ, old', hro, hwo.shellOf ?_ hwold hS hx⟩
+    obtain ⟨pos, P⟩ := σ
+    subst hq
+    obtain ⟨mid, hmid, hrest⟩ := EnvRead.split ho
+    obtain rfl := EnvRead.det hro hmid
+    exact hrest
+
+/-- After writing a value without reserved borrow, every view holder is the shell of a view
+    holder of the environment holding the written value as an extra anonymous binding. -/
+theorem EnvWrite.shells {Ω Ω' : Env} {π : Path} {w old : Value} (ho : EnvRead Ω π old)
+    (hwrb : ∀ P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
+      ¬ Read w P (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f))
+    (hw : EnvWrite Ω π w Ω') {σ : Path} {x : Value} (hr : EnvRead Ω' σ x)
+    (hx : x.ViewHolder) : ∃ σ' x₀, EnvRead (Env.consAnon w Ω) σ' x₀ ∧ x₀.ShellOf x := by
+  rcases hw.shell_cases ho (.of_noRB hwrb) hr hx with ⟨S, hrS⟩ | ⟨σ', x₀, hr₀, hs⟩
+  · exact ⟨⟨0, S⟩, x, consAnon_envRead_zero.mpr hrS, .same rfl⟩
+  · exact ⟨⟨σ'.pos + 1, σ'.projs⟩, x₀, consAnon_envRead_succ.mpr hr₀, hs⟩
+
 /-- `hidden_wf` transfers to a weaker lifetime context with the same hidden lifetimes and
     more live lifetimes. -/
 theorem HiddenWf.mono {D : BC.DeclCtx} {Γ Γ' : LftCtx} {Ω : Env}
     (hle : BC.Ctx.Le Γ Γ') (hhidden : Γ'.hidden = Γ.hidden)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ' Ω := by
-  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆⟩ := h
+  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆, h₇⟩ := h
   refine ⟨h₁, ⟨h₂, h₃, hhidden ▸ h₄⟩, fun x w hm => hhidden ▸ h₅ x w hm,
-    fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => ?_⟩
+    fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => ?_,
+    Env.HiddenFutureViews.mono (Γ := Γ) (fun hl => hle.lftLe hl) (fun hd => hle.lftDead hd)
+      hhidden.subset h₇⟩
   refine HiddenRBOk.mono (Γ := Γ) (fun hl => hle.lftLe hl) (fun hl => hle.lftLe hl)
     hhidden.subset ?_ (fun hd => hle.lftDead hd) (h₆ π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr)
   intro γ hγ
@@ -106,12 +150,13 @@ theorem Value.HiddenRBs.of_not_read {Γ : LftCtx} {v : Value}
   fun P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => (h P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr).elim
 
 /-- Pushing an anonymous value that contains no ADT value and whose hidden lifetimes are
-    hidden keeps `hidden_wf`. -/
-theorem HiddenWf.consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
+    hidden keeps `hidden_wf`, given the future-view conjunct of the result. -/
+theorem HiddenWf.consAnon_fv {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     (hadt : ∀ P T n cons αs? τs vs ηs, ¬ Read v P (.adt T n cons αs? τs vs ηs))
     (hhid : v.hiddenOf.toFinset ⊆ Γ.hidden) (hrb : v.HiddenRBs Γ)
+    (hfv' : Env.HiddenFutureViews Γ (Env.consAnon v Ω))
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ (Env.consAnon v Ω) := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, -⟩ := h
   have back : ∀ {π : Path} {T n cons αs? τs vs ηs},
       EnvRead (Env.consAnon v Ω) π (.adt T n cons αs? τs vs ηs) →
         ∃ i, π.pos = i + 1 ∧ EnvRead Ω ⟨i, π.projs⟩ (.adt T n cons αs? τs vs ηs) := by
@@ -121,7 +166,8 @@ theorem HiddenWf.consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     | zero => exact absurd (consAnon_envRead_zero.mp hr) (hadt _ _ _ _ _ _ _ _)
     | succ i => exact ⟨i, rfl, consAnon_envRead_succ.mp hr⟩
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+    hfv'⟩
   · obtain ⟨i, -, hr⟩ := back hr
     exact hdecl _ T n cons αs? τs vs ηs hr
   · obtain ⟨i, -, hr⟩ := back hr
@@ -148,12 +194,27 @@ theorem HiddenWf.consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     | zero => exact hrb P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (consAnon_envRead_zero.mp hr)
     | succ i => exact hrbs _ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (consAnon_envRead_succ.mp hr)
 
+/-- Pushing an anonymous value that contains no ADT value, whose hidden lifetimes are hidden
+    and which holds no view holder keeps `hidden_wf`. -/
+theorem HiddenWf.consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
+    (hadt : ∀ P T n cons αs? τs vs ηs, ¬ Read v P (.adt T n cons αs? τs vs ηs))
+    (hhid : v.hiddenOf.toFinset ⊆ Γ.hidden) (hrb : v.HiddenRBs Γ)
+    (hnh : ∀ P w, Read v P w → ¬ w.ViewHolder)
+    (h : HiddenWf D Γ Ω) : HiddenWf D Γ (Env.consAnon v Ω) :=
+  h.consAnon_fv hadt hhid hrb
+    (Env.HiddenFutureViews.of_reads (h := h.futureViews) fun {π w} hr hw => by
+      obtain ⟨pos, P⟩ := π
+      cases pos with
+      | zero => exact absurd hw (hnh _ _ (consAnon_envRead_zero.mp hr))
+      | succ i => exact ⟨_, consAnon_envRead_succ.mp hr⟩)
+
 /-- Popping an anonymous value keeps `hidden_wf`. -/
 theorem HiddenWf.of_consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : HiddenWf D Γ (Env.consAnon v Ω)) : HiddenWf D Γ Ω := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := h
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+    Env.HiddenFutureViews.of_reads (h := hfv) fun {π _} hr _ => ⟨⟨π.pos + 1, π.projs⟩, consAnon_envRead_succ.mpr hr⟩⟩
   · obtain ⟨i, P⟩ := π
     exact hdecl _ T n cons αs? τs vs ηs (consAnon_envRead_succ.mpr hr)
   · obtain ⟨i, P⟩ := π
@@ -419,7 +480,7 @@ private theorem HiddenWf.swap_binder {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Bind
     {v : Value} {es : List EnvElem}
     (hn : ∀ x, b' = .named x → b = .named x ∨ v.toBC.lifetimes ∩ Γ.hidden = ∅)
     (h : HiddenWf D Γ ⟨.binding b v :: es⟩) : HiddenWf D Γ ⟨.binding b' v :: es⟩ := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := h
   have hr : ∀ {π : Path} {w : Value},
       EnvRead ⟨.binding b' v :: es⟩ π w → EnvRead ⟨.binding b v :: es⟩ π w :=
     fun hw => envRead_head_iff.mpr (envRead_head_iff.mp hw)
@@ -428,7 +489,8 @@ private theorem HiddenWf.swap_binder {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Bind
     fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hw hw' hne =>
       hdisj π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' (hr hw) (hr hw') hne,
     hiddenOf_head ▸ hsub⟩, ?_, fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hw =>
-      hrbs π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (hr hw)⟩
+      hrbs π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (hr hw),
+    Env.HiddenFutureViews.of_reads (h := hfv) fun {π _} hw _ => ⟨π, hr hw⟩⟩
   intro x w hm
   rw [bindings_head, List.mem_cons] at hm
   rcases hm with hm | hm
@@ -444,10 +506,11 @@ theorem HiddenWf.replace_head {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Binder} {v 
     {es : List EnvElem}
     (hadt : ∀ P T n cons αs? τs vs ηs, ¬ Read v' P (.adt T n cons αs? τs vs ηs))
     (hhid : v'.hiddenOf = 0) (hbc : v'.toBC.lifetimes ∩ Γ.hidden = ∅) (hrb : v'.HiddenRBs Γ)
+    (hnh : ∀ P w, Read v' P w → ¬ w.ViewHolder)
     (h : HiddenWf D Γ ⟨.binding b v :: es⟩) : HiddenWf D Γ ⟨.binding b' v' :: es⟩ :=
   HiddenWf.swap_binder (b := .anon) (fun _ _ => Or.inr hbc)
     ((HiddenWf.of_consAnon (v := v) (HiddenWf.swap_binder (b' := .anon)
-      (fun _ he => by cases he) h)).consAnon (Ω := ⟨es⟩) hadt (by rw [hhid]; simp) hrb)
+      (fun _ he => by cases he) h)).consAnon (Ω := ⟨es⟩) hadt (by rw [hhid]; simp) hrb hnh)
 
 /-- Replacing a head binding holding no shared loan by any binding keeps every hidden
     constraint justified. -/
@@ -525,7 +588,7 @@ private theorem consAnon_box_read_back {Ω : Env} {v w : Value} {π : Path}
     deeper, with the same hidden lists. -/
 theorem HiddenWf.consAnon_box {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : HiddenWf D Γ (Env.consAnon v Ω)) : HiddenWf D Γ (Env.consAnon (.box v) Ω) := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := h
   have back : ∀ {π : Path} {T n cons αs? τs vs ηs},
       EnvRead (Env.consAnon (.box v) Ω) π (.adt T n cons αs? τs vs ηs) →
         ∃ π₀ : Path, EnvRead (Env.consAnon v Ω) π₀ (.adt T n cons αs? τs vs ηs) ∧
@@ -534,7 +597,11 @@ theorem HiddenWf.consAnon_box {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Val
             | i + 1 => ⟨i + 1, π₀.projs⟩) :=
     fun hr => consAnon_box_read_back (by simp) hr
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+    Env.HiddenFutureViews.of_reads (h := hfv) fun {π w} hr hw => ?_⟩
+  rotate_right
+  · obtain ⟨π₀, hr₀, -⟩ := consAnon_box_read_back (by rintro rfl; exact hw) hr
+    exact ⟨π₀, hr₀⟩
   · obtain ⟨π₀, hr₀, -⟩ := back hr
     exact hdecl π₀ T n cons αs? τs vs ηs hr₀
   · obtain ⟨π₀, hr₀, -⟩ := back hr

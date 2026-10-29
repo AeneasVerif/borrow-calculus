@@ -320,7 +320,15 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
          `PlaceProj-CyclicMutableLoan` jump. -/
       subst hv
       rw [← htarget] at hshared
-      rcases hshared.mutLoan_source_inv hmd with
+      -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
+      -- pinned relation `pn` (reference 30384077). Missing: the head inversion of a `Pin` at a
+      -- mutable-loan source (`BC.ExtSubtype.mutLoan_source_inv` along pinned steps, whose
+      -- contexts bind lifetimes), with `Pin` remainders. The case below still uses a single
+      -- extended-subtyping step.
+      have hsharedE := (sorry : ∀ {a b : BC.Value}, Pin D Δ (.ext Γc) ∅ m₀ a b →
+        BC.ExtSubtype D Δ.toBC (.ext Γc) ∅ m₀ a b) hshared
+      clear hshared
+      rcases hsharedE.mutLoan_source_inv hmd with
         ⟨_, _, hσ, _⟩ | ⟨_, _, hσ, _⟩ | ⟨_, hσ⟩ |
         ⟨_, _, _, hσ, _⟩ | ⟨_, _, hσ, hdeadb⟩ | ⟨hdeadβ, hsub⟩ |
         ⟨_, _, _, _, _, hσ, _⟩ | ⟨_, _, _, _, hσ, _⟩

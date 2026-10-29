@@ -494,9 +494,21 @@ private theorem not_notAboveCut {Q S : PathElems} (hS : S ≠ []) :
 theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
     (hvw : vw = false ∨ ∀ a, βw = some a → a ∉ Γ.hidden) (h : HiddenWf D Γ Ω) :
     HiddenWf D Γ (Ω.update i out) := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
+  have hfv := h.futureViews
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, -⟩ := h
+  have hch : ∀ e' c', (Value.shrLoan vw ℓ' βw cur).childAt e' = some c' →
+      e' = .loan ∧ c' = cur := by
+    intro e' c' hc
+    cases e' with
+    | loan =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact ⟨rfl, hc.symm⟩
+    | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
+    Env.HiddenFutureViews.wrapAt (π := ⟨i, P⟩) (.base hl hcur) (.base hl hwrite rfl)
+      (Value.RBsWithin.of_oneChild (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) hch (.inl rfl))
+      (Value.viewHolders_of_oneChild id hch) hfv⟩
   case refine_6 =>
     intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
     obtain ⟨σ, hr₀⟩ := Env.hwrap_resBorrow_origin hl hcur hwrite hr

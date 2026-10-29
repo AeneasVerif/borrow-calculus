@@ -1893,8 +1893,14 @@ private theorem EnvRead.adt_of_cyclicSetsEq {Ω Ω' : Env} (heq : Env.CyclicSets
 /-- `hidden_wf` only depends on the environment up to its stored cyclic sets. -/
 theorem HiddenWf.of_cyclicSetsEq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : HiddenWf D Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') : HiddenWf D Γ Ω' := by
-  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆⟩ := h
-  refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆, -⟩ := h
+  refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  case refine_7 =>
+    -- TODO(exadt-w3): the future-view conjunct of `hidden_wf` only depends on `Ω` up to the
+    -- stored cyclic sets (they are wildcards in `StoredContentView`, and the reserved borrows
+    -- carry none). Missing: `Value.ShellOf` up to the sets `Α_c` of CML/CMB/CRL/CRB, and the
+    -- inversion of `Value.eraseCyclicSets` at view holders.
+    sorry
   case refine_1 =>
     intro π T n cons αs? τs vs ηs hr
     obtain ⟨us, hu⟩ := EnvRead.adt_of_cyclicSetsEq heq hr

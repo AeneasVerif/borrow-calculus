@@ -885,6 +885,16 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       hinv.borrowDepAcyclic hd
   · have hwf₀ : HiddenWf D Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    have hch : ∀ e' c, (Value.ifThenElse s b v τ τ).childAt e' = some c →
+        e' = .ifThenElse ∧ c = v := fun e' c hc => by
+      cases e' with
+      | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
+      | deref => simp [Value.childAt] at hc
+      | loan => simp [Value.childAt] at hc
+      | bot => simp [Value.childAt] at hc
+      | var => simp [Value.childAt] at hc
+      | cycle => simp [Value.childAt] at hc
+      | field i => simp [Value.childAt] at hc
     have hwf₁ : HiddenWf D Γ Ω' :=
       HiddenWf.wrapAt (e := .ifThenElse) (X := τ.lifetimes) hr hw
         (fun _ _ hr hadt => Read.adt_of_oneChild (by simp) (fun e' c hc => by
@@ -905,15 +915,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true => simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.Subset.refl])
         (fun _ _ _ a ha => LftCtx.not_hidden_of_toBC_live (hliveBC.live_of_mem τ ha))
         (Value.HiddenRBs.of_oneChild (e := .ifThenElse) (fun _ _ _ _ _ _ _ _ _ _ h => by cases h)
-          (fun e' c hc => by
-            cases e' with
-            | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
-            | deref => simp [Value.childAt] at hc
-            | loan => simp [Value.childAt] at hc
-            | bot => simp [Value.childAt] at hc
-            | var => simp [Value.childAt] at hc
-            | cycle => simp [Value.childAt] at hc
-            | field i => simp [Value.childAt] at hc)) hwf₀
+          hch)
+        (Env.HiddenFutureViews.wrapAt hr hw
+          (Value.RBsWithin.of_oneChild (fun _ _ _ _ _ _ _ _ _ _ h => by cases h) hch (.inr rfl))
+          (Value.viewHolders_of_oneChild id hch) hwf₀.futureViews) hwf₀
     simpa only [Env.consAnonList_nil] using hwf₁
   · have hcv₀ : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid

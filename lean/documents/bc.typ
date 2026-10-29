@@ -5180,7 +5180,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [SharedSubtype-CyclicMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $tau_("view") in (tau_(f) :: tau_("seq"))$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $m$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $tau_("view") in (tau_(f) :: tau_("seq"))$, $#ppin($D$, $Delta$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $m$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
       $#jsharedtypem($D$, $Delta$, $Gamma$, $m$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
     ) $,
     $ #nrule(
