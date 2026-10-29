@@ -158,23 +158,26 @@ private theorem funded_set_eq {vs : List Value} {Ys : List (Multiset Lifetime)} 
     forgettability of the whole value, provided `new` is forgettable wherever `old` is. The
     chain premises of the borrows crossed keep their source image and budget, and the funded
     splits of the tuples / ADTs crossed stay funded. -/
-theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old new : Value}
-    {P : PathElems} (hwrite : Write source P new target) (hread : Read source P old)
+theorem ForgettableU.write_in {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old new : Value}
+    {P : PathElems} {R : BC.ExtLftCtx → Prop}
+    (hR : ∀ {Γ : BC.ExtLftCtx} (c : List BC.LftOptConstraint) (cons : Bool), R Γ →
+      R ((Γ.extendC c).withConsumed (if cons then (Γ.extendC c).consumed else ∅)))
+    (hwrite : Write source P new target) (hread : Read source P old)
     (himg : new.toBC = old.toBC) (hadt : new.hiddenAdt = old.hiddenAdt)
     (hret : new.retained = old.retained)
     (hsub : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool},
-      ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α Y U inside new) :
+      R Γ → ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α Y U inside new) :
     ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool},
-      ForgettableU D Δ Γ μ Α Y U inside source → ForgettableU D Δ Γ μ Α Y U inside target := by
+      R Γ → ForgettableU D Δ Γ μ Α Y U inside source → ForgettableU D Δ Γ μ Α Y U inside target := by
   induction hwrite generalizing old with
   | base hP hout =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hold := hread.det (.base rfl rfl)
       subst hold
-      exact hsub hf
+      exact hsub hRΓ hf
   | var hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       cases hf with
       | var hv' htv =>
@@ -186,27 +189,27 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | activatedResLoan hv' | cyclicResLoan hv' | box hv' | bot hv' | fnPtr hv' | tuple hv'
       | mutBorrow hv' | adt hv' | ifThenElse hv' | ghost hv' => cases hv'
   | derefBox hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | box hv' hin =>
           cases hv'
-          exact .box rfl (ih hr himg hadt hret hsub hin)
+          exact .box rfl (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
       | cyclicResBorrow hv' | resLoan hv' | activatedResLoan hv' | cyclicResLoan hv'
       | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv' | ifThenElse hv' | ghost hv' => cases hv'
   | derefMutBorrow hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       have hbc := hinner.toBC_congr hr himg
       cases hf with
       | mutBorrow hv' hY₁ hcs hch hnf hc =>
           cases hv'
-          refine .mutBorrow rfl hY₁ hcs ?_ ?_ (ih hr himg hadt hret hsub hc)
+          refine .mutBorrow rfl hY₁ hcs ?_ ?_ (ih hr himg hadt hret hsub hRΓ hc)
           · rw [hbc]
             exact hch
           · rw [hbc]
@@ -217,13 +220,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | cyclicResBorrow hv' | resLoan hv' | activatedResLoan hv' | cyclicResLoan hv'
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | adt hv' | ifThenElse hv' | ghost hv' => cases hv'
   | cyclicMutBorrow hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | cyclicMutBorrow hv' hY₁ hcs hch hin =>
           cases hv'
-          exact .cyclicMutBorrow rfl hY₁ hcs hch (ih hr himg hadt hret hsub hin)
+          exact .cyclicMutBorrow rfl hY₁ hcs hch (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -231,13 +234,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | virtualMutLoan hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | virtualMutLoan hv' hbc hin =>
           cases hv'
-          exact .virtualMutLoan rfl hbc (ih hr himg hadt hret hsub hin)
+          exact .virtualMutLoan rfl hbc (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -245,13 +248,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | fakeMutLoan hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | fakeMutLoan hv' hor hin =>
           cases hv'
-          exact .fakeMutLoan rfl hor (ih hr himg hadt hret hsub hin)
+          exact .fakeMutLoan rfl hor (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -259,17 +262,17 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | bot hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       exact .bot rfl
   | shrLoan hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | shrLoan hv' hguard hin =>
           cases hv'
-          exact .shrLoan rfl hguard (ih hr himg hadt hret hsub hin)
+          exact .shrLoan rfl hguard (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -277,13 +280,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | activatedResBorrow hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | activatedResBorrow hv' hbc hin =>
           cases hv'
-          exact .activatedResBorrow rfl hbc (ih hr himg hadt hret hsub hin)
+          exact .activatedResBorrow rfl hbc (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv'
@@ -291,14 +294,14 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | resLoan hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       have hbc := hinner.toBC_congr hr himg
       cases hf with
       | resLoan hv' hY₁ hcs hch hnf hc hfut =>
           cases hv'
-          refine .resLoan rfl hY₁ hcs ?_ ?_ (ih hr himg hadt hret hsub hc) hfut
+          refine .resLoan rfl hY₁ hcs ?_ ?_ (ih hr himg hadt hret hsub hRΓ hc) hfut
           · rw [hbc]
             exact hch
           · rw [hbc]
@@ -310,13 +313,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | ghost hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | ghost hv' hin =>
           cases hv'
-          exact .ghost rfl (ih hr himg hadt hret hsub hin)
+          exact .ghost rfl (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -324,13 +327,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' => cases hv'
   | activatedResLoan hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | activatedResLoan hv' hnf hbc hin =>
           cases hv'
-          exact .activatedResLoan rfl hnf hbc (ih hr himg hadt hret hsub hin)
+          exact .activatedResLoan rfl hnf hbc (ih hr himg hadt hret hsub hRΓ hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -338,7 +341,7 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | cyclicResLoan hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       cases hf with
       | cyclicResLoan hv' hbc =>
@@ -351,7 +354,7 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | fieldTuple hv hget hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
@@ -367,7 +370,7 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
             (forgettable_set hfields (fun hiY hiU => ?_))
           have hfi' := hfi hiY hiU
           rw [hvi] at hfi'
-          exact ih hr himg hadt hret hsub hfi'
+          exact ih hr himg hadt hret hsub hRΓ hfi'
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -375,7 +378,7 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | mutBorrow hv' | adt hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | fieldAdt hv hget hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
@@ -397,7 +400,7 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
             · rw [if_neg hik]
           · have hfi := hfields _ hi hiY hiU
             rw [hvi] at hfi
-            exact ih hr himg hadt hret hsub hfi
+            exact ih hr himg hadt hret hsub (by rw [hΓ']; exact hR _ cons hRΓ) hfi
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -405,18 +408,52 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv'
       | ifThenElse hv' | ghost hv' => cases hv'
   | ifThenElse hv hP hout hinner ih =>
-      intro Γ μ Α Y U inside hf
+      intro Γ μ Α Y U inside hRΓ hf
       subst_vars
       have hr := hread.after_child rfl
       cases hf with
       | ifThenElse hv' hin hbc =>
           cases hv'
-          exact .ifThenElse rfl (ih hr himg hadt hret hsub hin) hbc
+          exact .ifThenElse rfl (ih hr himg hadt hret hsub hRΓ hin) hbc
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
       | cyclicResBorrow hv' | resLoan hv' | activatedResLoan hv' | cyclicResLoan hv'
       | box hv' | bot hv' | fnPtr hv' | tuple hv' | mutBorrow hv' | adt hv' | ghost hv' => cases hv'
+
+/-- `ForgettableU.write_in` with no restriction on the contexts. -/
+theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old new : Value}
+    {P : PathElems} (hwrite : Write source P new target) (hread : Read source P old)
+    (himg : new.toBC = old.toBC) (hadt : new.hiddenAdt = old.hiddenAdt)
+    (hret : new.retained = old.retained)
+    (hsub : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool},
+      ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α Y U inside new)
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
+    (h : ForgettableU D Δ Γ μ Α Y U inside source) : ForgettableU D Δ Γ μ Α Y U inside target :=
+  ForgettableU.write_in (R := fun _ => True) (fun _ _ _ => trivial) hwrite hread himg hadt hret
+    (fun _ hf => hsub hf) trivial h
+
+/-- `ForgettableU.write_in` in contexts binding and consuming nothing: Forgettable keeps the
+    context of a value for its parts, and the field contexts of Forgettable-Adt consume at most
+    the context's consumed lifetimes. -/
+theorem ForgettableU.write_extLike {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old new : Value}
+    {P : PathElems} (hwrite : Write source P new target) (hread : Read source P old)
+    (himg : new.toBC = old.toBC) (hadt : new.hiddenAdt = old.hiddenAdt)
+    (hret : new.retained = old.retained)
+    (hsub : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool},
+      Γ.exists = ∅ → Γ.consumed = ∅ →
+      ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α Y U inside new)
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
+    (hΓe : Γ.exists = ∅) (hΓc : Γ.consumed = ∅)
+    (h : ForgettableU D Δ Γ μ Α Y U inside source) : ForgettableU D Δ Γ μ Α Y U inside target := by
+  refine ForgettableU.write_in (R := fun Γ => Γ.exists = ∅ ∧ Γ.consumed = ∅) ?_ hwrite hread himg
+    hadt hret (fun hR hf => hsub hR.1 hR.2 hf) ⟨hΓe, hΓc⟩ h
+  intro Γ c cons hR
+  constructor
+  · simp [BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hR.1]
+  · cases cons with
+    | true => simp [BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hR.2]
+    | false => simp [BC.ExtLftCtx.withConsumed]
 
 /-- `ForgettableU.inside_true` at `U = Y`. -/
 theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
