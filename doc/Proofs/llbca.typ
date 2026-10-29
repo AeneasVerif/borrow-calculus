@@ -377,7 +377,19 @@ $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, if:
   $x |-> w$ of $Omega$, in every frame,
   $#plftsnl($#tobc($w$)$) inter #lhidden($Gamma$) = emptyset$ (in particular, they may occur in
   anonymous bindings, in the fields of folded ADT values, in initial lifetimes and pinned
-  views, and in layout annotations).
+  views, and in layout annotations);
+- the lifetimes of the reserved borrows are hidden only together with their initial reservation
+  lifetime: for every reserved borrow
+  $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$
+  of $Omega$ (in every frame, in named and anonymous bindings):
+  - $Gamma tack.r alpha_0 <= alpha$, and $alpha in #lhidden($Gamma$) arrow.r.double alpha = alpha_0$;
+  - $beta^? in #lhidden($Gamma$) arrow.r.double beta^? = alpha_0$, and
+    $Gamma tack.r #ldead($beta^?$)$ or $Gamma tack.r alpha_0 <= beta^?$ or
+    $exists gamma in #tobc($Gamma$).#kw("live"). thin gamma != beta^? and Gamma tack.r alpha_0 <= gamma and Gamma tack.r beta^? <= gamma$
+  (so Reorg-Subtype-Exists cannot hide $alpha$ or $beta^?$ without hiding $alpha_0$). This conjunct is preserved by the
+  steps the simulation takes, not by every #llbca step: Reorg-Subtype moving $alpha$ or $beta^?$ to a hidden lifetime
+  other than $alpha_0$ (in an anonymous binding or at a typed hidden position), or Rv-ReservedBorrow with a hidden
+  $beta != alpha$, would break it.
 
 The hidden constraints are *valid* in $Gamma$ and $Omega$, written
 $#phcvalid($Gamma$, $Omega$)$, if for every $(lambda <= eta) in #lhconstraints($Gamma$)$, there
