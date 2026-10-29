@@ -920,11 +920,18 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         rw [hrel.hiddenOf_eq]
         exact hfund i hi₀ hi'
       intro i hi hi' hi''
-      -- TODO(exadt-w3): Forgettable-Tuple checks the component in
-      -- `ext(Γ).withConsumed (⊎_(j≠i) U_j)`, not of the form `ext(Γ)` this transport
-      -- (`Value.cyclicSnapshot_frozen_forgettable`) is stated in; the snapshot prepends chain
-      -- steps, which must be lifted to a context consuming lifetimes.
-      sorry
+      have hi₀ : i < vs.length := by simpa only [Values.cyclicSnapshot_length] using hi
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+      have hwi := Values.WellFormed.get hw i hi
+      simp only [Values.cyclicSnapshot_get bases hidden _ vs i hi₀] at hwi
+      rw [Values.cyclicSnapshot_get _ _ _ _ i hi₀]
+      exact Value.cyclicSnapshot_frozen_forgettable hidden hD (Values.WellFormed.get hv i hi₀) hwi
+        (hb.subread_at
+          (Read.fieldTuple rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+          (Value.alphaAt_fieldTuple hi₀))
+        (hs.mono (Value.sizeOf_childAt (e := .field i)
+          (by simp only [Value.childAt, List.getElem?_eq_getElem hi₀])))
+        (Values.Frozen.get hfr i hi₀) (hf i hi₀ hi' hi'')
   | @mutBorrow _ _ Α_f _ _ inside v c ℓ β₀ β τ_p_0 τ_p Y₁ heq hY hcs hsub _ hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -1069,11 +1076,48 @@ theorem Value.cyclicSnapshot_frozen_forgettable
             -- snapshot facts (`SnapshotBounds`, local well-formedness) are stated in `Γ`.
             sorry
         | none =>
-            -- TODO(exadt-w3): as for tuples: Forgettable-Adt checks the field in
-            -- `ext(Γ).withConsumed (⊎_(j≠i) U_j)`, not of the form `ext(Γ)` the snapshot
-            -- transport (`Value.cyclicSnapshot_frozen_forgettable`)
-            -- is stated in.
-            sorry
+            have hi₀ : i < vs.length := by
+              simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
+            have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+            have hfi := hf i hi₀ hi' hi''
+            have hctxE : ∀ b : Bool, (((BC.ExtLftCtx.ext bases.ctx.toLftCtx).extendC
+                (BC.LftOptConstraint.leEach none ηs)).withConsumed
+                  (if b then ((BC.ExtLftCtx.ext bases.ctx.toLftCtx).extendC
+                    (BC.LftOptConstraint.leEach none ηs)).consumed else ∅)) =
+                BC.ExtLftCtx.ext bases.ctx.toLftCtx := by
+              intro b
+              rw [BC.ExtLftCtx.ext_extendC_leEach_none]
+              cases b with
+              | true => rfl
+              | false => rfl
+            rw [hctxE] at hfi ⊢
+            have hbc := hb.subread_at
+              (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+              (Value.alphaAt_fieldAdt hi₀)
+            have hlt := Value.sizeOf_childAt (v := .adt T n cons αs τs vs ηs) (c := vs[i])
+              (e := .field i)
+              (by simp only [Value.childAt, List.getElem?_eq_getElem hi₀])
+            have hvi := (Values.WellFormed.get hv.2.1 i hi₀).to_allowDead hD
+            have hwi' := vs[i].cyclicSnapshot_wellFormed_of hidden hD hvi hbc
+              (fun _ => rfl) (hs.mono hlt)
+            have hrec := Value.cyclicSnapshot_frozen_forgettable hidden hD hvi hwi' hbc
+              (hs.mono hlt) (Values.Frozen.get hfr.1 i hi₀) hfi
+            rw [SnapTable.realizeFields_getElem, Values.cyclicSnapshot_get _ _ _ _ i hi₀]
+            cases cons with
+            | true =>
+                simp only [SnapTable.realizeAt]
+                exact hrec
+            | false =>
+                cases hidden with
+                | false =>
+                    simp only [SnapTable.realizeAt]
+                    exact hrec
+                | true =>
+                    -- TODO(exadt-w3): the hidden-mode snapshot exposes the folded ADT and
+                    -- realizes its fields from the table (`SnapTable.realize`): the realized
+                    -- field's forgettability at the root budget from that of the snapshot of
+                    -- the field (`hrec`) across `Value.Realized` (not available).
+                    sorry
   | bot heq =>
       subst v
       exact .bot (by rw [Value.cyclicSnapshot])
