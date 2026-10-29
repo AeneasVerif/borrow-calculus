@@ -308,23 +308,31 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     show v_r.hiddenAdtM.Nodup
     rw [hsequence.hiddenAdtM_eq]
     exact (hinv.hiddenInv.hiddenDistinct.read hread).read (.virtualMutLoan rfl rfl (.base rfl rfl))
+  have hvrHid : ∀ a ∈ v_r.hiddenOf, a ∈ (Γ.killSet Alpha).hidden :=
+    Value.hiddenOf_mem_of_hiddenAdtM_eq hsequence.hiddenAdtM_eq
+      (fun a ha => by
+        rw [hretEq_r] at ha
+        exact Multiset.mem_of_le (Multiset.le_add_left _ _) ha)
+      (Read.hiddenOf_mem (fun _ ha => hinv.read_hiddenOf_live hhid hread
+        (Multiset.mem_toFinset.mpr ha)) (.virtualMutLoan rfl rfl (.base rfl rfl)))
   have hforget_r : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
         (Value.virtualMutLoan α₀ α v τ_f τs) →
       LftMultiset.ShiftLe Y Y' v.hiddenOf v_r.hiddenOf →
       v.hiddenOf ≤ Y →
+      (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
       BC.ExtForgettable D Δ.toBC (.ext (Γ.killSet Alpha)) μ Α' inside
         (latestFuture τ_f τs) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside v_r := by
-    intro μ Α' Y Y' inside hside hsh hcov hbc
+    intro μ Α' Y Y' inside hside hsh hcov hμ hbc
     have hY : v_r.hiddenOf ≤ Y' := hsh.cover hcov
     rcases hside with hins | hfrozen | hretarget
-    · exact transportForgettableBackward_budget_w hD hwf_r hins hY hvrDist hto_r
+    · exact transportForgettableBackward_budget_w hD hwf_r hins hY hvrDist hvrHid hμ hto_r
         hbc
     · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
       exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
     · exact transportForgettableBackward_budget hD (hwf_r.change_alpha_core (.of_kept hretarget))
-        hY hvrDist hto_r hbc
+        hY hvrDist hvrHid hμ hto_r hbc
   have hfresh_r : ∀ x ∈ v_r.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ v.hiddenAdt := by
     intro x hx _
     rw [← Value.mem_hiddenAdtM, ← hsequence.hiddenAdtM_eq, Value.mem_hiddenAdtM]
@@ -459,11 +467,12 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         LftMultiset.ShiftLe Y Y' (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf
           (Value.fakeMutLoan α' v_r).hiddenOf →
         (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf ≤ Y →
+        (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
           (Value.fakeMutLoan α' v_r) := by
-      intro μ Α' Y Y' inside hside hsh hcov hf
+      intro μ Α' Y Y' inside hside hsh hcov hμ hf
       obtain ⟨_hbc, -⟩ := Forgettable.virtualMutLoan_inv hf
       /- TODO(exadt-w3): invert `chain_forget` of the loan image `mutLoan α latest(τ_f, τ⃗)`
          (`_hbc`) at a mutable-loan head: the BC forgettability of the future type
@@ -480,7 +489,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simp only [Value.retained]))
         (LftMultiset.cover_of_le
           (le_of_eq (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained])) hcov)
-        hbcInner)
+        hμ hbcInner)
     /- The BC step back is read off the two `toBC` images directly: both are
        mutable loans of the same future type, and the new one's lifetime is
        below the old one's. -/
@@ -592,11 +601,12 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         LftMultiset.ShiftLe Y Y' (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf
           (Value.fakeMutLoan α' v_r).hiddenOf →
         (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf ≤ Y →
+        (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
           (Value.fakeMutLoan α' v_r) := by
-      intro μ Α' Y Y' inside hside hsh hcov hf
+      intro μ Α' Y Y' inside hside hsh hcov hμ hf
       obtain ⟨_hbc, -⟩ := Forgettable.virtualMutLoan_inv hf
       /- TODO(exadt-w3): invert `chain_forget` of the loan image `mutLoan α latest(τ_f, τ⃗)`
          (`_hbc`) at a mutable-loan head: the BC forgettability of the future type
@@ -612,7 +622,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simp only [Value.retained]))
         (LftMultiset.cover_of_le
           (le_of_eq (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained])) hcov)
-        hbcInner)
+        hμ hbcInner)
     have hback :
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
           (Value.fakeMutLoan α' v_r).toBC

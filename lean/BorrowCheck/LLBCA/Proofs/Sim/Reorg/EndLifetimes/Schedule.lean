@@ -2517,9 +2517,13 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
         (by simpa only [Value.toBC] using (hw.weak hDw).toBC_closed)).1 (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
       have hdist : current.HiddenDistinct :=
         (hinv.hiddenInv.hiddenDistinct.read hr).read (.resLoan rfl rfl (.base rfl rfl))
+      have hcurHidden : ∀ a ∈ current.hiddenOf, a ∈ (Γ.killSet Alpha).hidden :=
+        Read.hiddenOf_mem (fun _ ha => LftCtx.hidden_subset_killSet hhid
+          (hinv.hiddenInv.hiddenSub (hr.hiddenOf_subset (Multiset.mem_toFinset.mpr ha))))
+          (.resLoan rfl rfl (.base rfl rfl))
       exact ⟨HasType.of_subtype ht, Forgettable.of_toBC hinv.wellFormed.declsWf
         (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h)) hdist
-        rfl (BC.Forgettable.toExt hf)⟩
+        hcurHidden nofun rfl (BC.Forgettable.toExt hf)⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2933,7 +2937,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hforgetCut : Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true cut :=
           hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl
             (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
-            hforgetCurrent
+            nofun hforgetCurrent
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow
         have hlCut : cut.AllValidLifetimes Γ :=
@@ -3109,7 +3113,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hcutM : cut.hiddenAdtM = current.hiddenAdtM := by
           simpa only [Value.hiddenAdtM, add_zero] using Write.hiddenAdtM_add hwrite hinner
         have hlocal := hinv.preserve_cyclicResBorrow_return_local hhid hloan hdead hβ htoF hwF hlF
-          houterWrite hgrowF ((hseqF.hiddenAdtM_eq.trans hseqP.hiddenAdtM_eq).trans hcutM)
+          houterWrite hgrowF ((hseqF.hiddenAdtM_eq.trans hseqP.hiddenAdtM_eq).trans hcutM) hretF
         have hlLoan := hinv.allValid.read hloan
         have hβValid : BC.LftLiveOpt Γ β'_l := by
           rw [hβ]

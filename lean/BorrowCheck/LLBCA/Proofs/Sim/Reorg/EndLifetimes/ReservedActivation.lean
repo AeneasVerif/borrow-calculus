@@ -307,7 +307,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro mode hm hold
     obtain rfl := hm rfl
     exact hmk hold
-  · intro μ Α' Y Y' inside _ hsh _ hforget
+  · intro μ Α' Y Y' inside _ hsh _ _ hforget
     exact (hforget.resBorrow_makeCyclic (fun _ =>
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩)).mono_budget (hsh.mono (by
       simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
@@ -554,7 +554,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       have he : mode = true := hm rfl
       subst mode
       exact hn)
-    (fun _ hsh _ hf => hforget hsh hf) he (fun h => (hnoHard h.hardHeadLive).elim)
+    (fun _ hsh _ _ hf => hforget hsh hf) he (fun h => (hnoHard h.hardHeadLive).elim)
     (fun h _ => (hnoHard h).elim)
     (fun hf => (hnotFrozen hf).elim) (.refl hto) (BCOriginStep.refl hto)
     hval hnewVal hnewHidden hnewFresh (Value.newBC_of_subset (hto ▸ subset_rfl)) hΩHidden

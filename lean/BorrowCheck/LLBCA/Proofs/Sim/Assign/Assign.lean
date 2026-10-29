@@ -226,8 +226,8 @@ theorem assign_sim_realization_of_namespace
             exact LftCtx.forgettable_of_toBC hD hfree (hwf_dest.toBC hD)
               (hwf_dest.weak hD).toBC_closed hdrop
           have hforget_dest : Forgettable₀ D Δ (.ext Γ₁) ∅ false v_dest :=
-            Forgettable.of_toBC hD hwf_dest (hinv₁.hiddenWf.hiddenDistinct hreadHeld) hto_dest
-              hdrop_Γ.toExt
+            Forgettable.of_toBC hD hwf_dest (hinv₁.hiddenWf.hiddenDistinct hreadHeld)
+              (hinv₁.hiddenWf.hiddenOf_hidden hreadHeld) nofun hto_dest hdrop_Γ.toExt
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by

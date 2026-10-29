@@ -30,6 +30,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
       old.hiddenOf ≤ Y →
+      (∀ a, μ = some a → a ∉ (Γ.killSet Alpha).hidden) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y' inside new)
     (hback :
