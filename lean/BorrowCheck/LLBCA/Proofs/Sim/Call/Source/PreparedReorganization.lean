@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 public import BorrowCheck.BC.Proofs.HR.ReorgLCv
+public import BorrowCheck.BC.Proofs.ExtRenameSymbols
 
 @[expose] public section
 
@@ -92,6 +93,37 @@ theorem env_allValid_substSymbols {Ξ : BC.LftCtx} {Ω : BC.Env}
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   exact (allValidLifetimes_substSymbols ρ Ξ q.2).mpr (h q hq)
 
+/-- Renaming symbols keeps the lifetimes of a BC environment. -/
+theorem env_allLifetimes_substSymbols (ρ : SymbolId → SymbolId) (Ω : BC.Env) :
+    (Ω.substSymbols ρ).allLifetimes = Ω.allLifetimes := by
+  unfold BC.Env.allLifetimes BC.Env.substSymbols
+  simp only
+  generalize (∅ : Finset Lifetime) = acc
+  induction Ω.bindings generalizing acc with
+  | nil => rfl
+  | cons p ps ih =>
+      simp only [List.map_cons, List.foldl_cons, BC.Value.allLifetimes_substSymbols]
+      exact ih _
+
+/-- The extended environment subtyping renamed by `ρ` (the extended counterpart of
+    `envSubtype_renameSymbols`). -/
+theorem extEnvSubtype_renameSymbols
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx} {Ω Ω' : BC.Env}
+    (ρ : SymbolId → SymbolId) (hD : D.WellFormed) (hX : Γ.exists ∩ Γ.consumed = ∅)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
+    (h : BC.ExtEnvSubtype D Δ Γ Ω Ω') :
+    BC.ExtEnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
+  obtain ⟨Γs, hs, hl₁, hl₂, hall⟩ := h
+  refine ⟨Γs, hs, by simpa only [BC.Env.substSymbols, List.length_map] using hl₁,
+    by simpa only [BC.Env.substSymbols, List.length_map] using hl₂, fun i hi => ?_⟩
+  obtain ⟨x, τ, τ', h₁, h₂, hsub⟩ := hall i hi
+  refine ⟨x, τ.substSymbols ρ, τ'.substSymbols ρ, ?_, ?_, ?_⟩
+  · simp only [BC.Env.substSymbols, List.getElem?_map, h₁, Option.map_some]
+  · simp only [BC.Env.substSymbols, List.getElem?_map, h₂, Option.map_some]
+  · have hwτ := hw (x, τ) (List.mem_of_getElem? h₁)
+    exact BC.ExtSubtype.substSymbolsRec hD ρ hsub hwτ.2 hwτ.1
+      (BC.ExtLftCtx.disj_split hX hs i hi)
+
 theorem directReorg_renameSymbols
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env}
     {ρ : SymbolId → SymbolId} (hρ : Function.Injective ρ) (hD : D.WellFormed)
@@ -139,12 +171,11 @@ theorem directReorg_renameSymbols
       exact .endLifetimes hg
         (he.substSymbolsRec hD (fun p hp => (hw p hp).toL) (fun p hp => (hw p hp).1) ρ)
         (hf.substSymbols ρ) hΓ
-  | subtypeExists =>
-      -- TODO(exadt-w3): BC Reorg-Subtype-Exists under a symbol renaming: the extended
-      -- environment subtyping (`ExtEnvSubtype` in `⟨Γ ∪ C, Α ∪ Β, ∅⟩`) renamed by `ρ`
-      -- (the extended counterpart of `envSubtype_renameSymbols`), and the freshness of `Β`
-      -- for the renamed environment (renaming symbols keeps the lifetimes).
-      sorry
+  | subtypeExists hΑ hΑf hcons hΒ hC hΓ₁ hsub hΓ'' hval hΓ' =>
+      refine .subtypeExists hΑ hΑf hcons (by rw [env_allLifetimes_substSymbols]; exact hΒ) hC hΓ₁
+        (extEnvSubtype_renameSymbols ρ hD ?_ hw hsub) hΓ'' (env_allValid_substSymbols ρ hval) hΓ'
+      subst hΓ₁
+      exact Finset.inter_empty _
 
 theorem reorg_renameSymbols
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env}
