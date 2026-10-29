@@ -641,7 +641,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       intro child hm he hvl htl hh htw
       cases hv
       exact (not_dead_of_live_le hvl.2.2.1 hle (hb.constructor_resLoan_dead hm htl hh)).elim
-  | resLoanExists hv hρ hge hle hc hs hmem hb ih =>
+  | resLoanExists hv hρ _ hge hle hc hs hmem hb ih =>
       intro child hm he hvl htl hh htw
       subst_vars
       exact (hm.2 _ rfl (BC.LftDead.leDead (hb.constructor_resLoan_dead hm htl hh) hle)).elim

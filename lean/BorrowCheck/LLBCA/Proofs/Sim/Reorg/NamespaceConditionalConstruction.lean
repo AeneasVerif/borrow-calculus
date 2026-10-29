@@ -267,7 +267,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
         fun hd => (BC.LftDead.leDead hd hb).not_live hall.2.2.1
       exact ((ExtReservedRoot.resLoan hm hnotDead hj).copy
         (Δc := Δ.toBC) (by simp) (.symbolic rfl rfl)).elim
-  | resLoanExists hs hmρ ha hb hc hi hmem hj ih =>
+  | resLoanExists hs hmρ _ ha hb hc hi hmem hj ih =>
       subst hs
       subst heq
       subst hmρ

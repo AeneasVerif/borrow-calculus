@@ -328,7 +328,7 @@ theorem Pin.mutBorrowExists_lift_step {D : BC.DeclCtx} (hD : D.WellFormed)
         (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a' b' →
       Pin D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a') (.mutBorrow γ τ_p b') := by
     intro Y a' b' hnf hab
-    refine Relation.ReflTransGen.single ⟨Y, ?_⟩
+    refine Relation.ReflTransGen.single ⟨Y, _, Or.inl rfl, ?_⟩
     rw [Chain.ext_ctx]
     exact BC.ExtSubtype.mutBorrowExists rfl rfl rfl (BC.LftLe.refl rfl) ⟨hnf, hnf⟩
       (BC.Compat.refl rfl) (by rw [BC.LftSet.filterLe_empty]; exact hab)
@@ -504,10 +504,22 @@ theorem Chain.mutBorrowExists_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   induction h with
   | refl => exact Relation.ReflTransGen.refl
   | tail hab hbc ih =>
-      obtain ⟨X, hbc⟩ := hbc
+      obtain ⟨X, m₁, hm₁, hbc⟩ := hbc
       rw [Chain.ext_ctx] at hbc
-      exact ih.trans (Pin.mutBorrowExists_lift_step hD hγdead
-        (Pin.wf_fwd hab hD hw) hbc)
+      rcases hm₁ with rfl | ⟨r, μ, hr, rfl, hrμ⟩
+      case inl =>
+        exact ih.trans (Pin.mutBorrowExists_lift_step hD hγdead
+          (Pin.wf_fwd hab hD hw) hbc)
+      case inr =>
+        -- TODO(exadt-w1): a pinned step in a longer mode `shared-exists(μ)` (`r ≤ μ`, where
+        -- `shared-exists(r) = cross(shared-exists(ρ), γ)`) cannot be lifted under `&γ mut`
+        -- by ExtSubtype-MutableBorrow-Exists: with `γ` dead, every outer mode
+        -- `shared-exists(ρ')` (`ρ ≤ ρ'`) crosses `γ` into `shared-exists(min(ρ', γ))`, which
+        -- is not `μ` when `μ ≰ γ`; when `μ ≤ γ` the step must still be moved to an equivalent
+        -- dead mode (`ExtSubtype.mono_gen_rp`, renaming a bound `γ` as in
+        -- `Pin.mutBorrowExists_lift_step`). Needs a mode-shortening lemma for extended
+        -- subtyping under a dead borrow, or pins of shared cores whose steps stay in mode.
+        sorry
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip

@@ -970,7 +970,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq
           cases heq
-  | resLoanExists hv hmρ hα hβ hp hc hm hs ih =>
+  | resLoanExists hv hmρ hμ hα hβ hp hc hm hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel
       split at hrel
@@ -979,10 +979,12 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases heq
           rcases hrel with ⟨hh, hr⟩
           cases hh
-          exact .resLoanExists rfl hmρ hα hβ hp (ih (hsh.cross_isShared _ _) hr hw.2.2.2.1) hm hs
+          exact .resLoanExists rfl hmρ hμ hα hβ hp
+            (ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hr hw.2.2.2.1)
+            hm hs
       case h_18 =>
           cases hrel
-          exact .resLoanExists rfl hmρ hα hβ hp hc hm hs
+          exact .resLoanExists rfl hmρ hμ hα hβ hp hc hm hs
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
       | h_8 | h_9 | h_10 | h_11 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq

@@ -4006,7 +4006,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
       exact ((ExtReservedRoot.resLoan hm hnotDead hs).copy halτ hcp).elim
-  | resLoanExists hv hmρ ha hb hp hc hmem hs =>
+  | resLoanExists hv hmρ _ ha hb hp hc hmem hs =>
       subst hΓ₀ hv₀ hτ₀
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=

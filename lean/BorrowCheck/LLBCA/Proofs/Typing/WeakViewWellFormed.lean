@@ -62,7 +62,7 @@ private theorem compat_via_pin {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {σ τ : BC.Value} (hc : BC.Compat D v.toBC σ)
     (hs : Pin D Δ Γ Α m σ τ) : BC.Compat D v.toBC τ :=
   hs.induction (fun c => BC.Compat D v.toBC c) hc
-    (fun _ _ _ hab hca => compat_via hD hw hca hab)
+    (fun _ _ _ _ _ hab hca => compat_via hD hw hca hab)
 
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
@@ -461,11 +461,11 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hwhole := hw
       obtain ⟨hfp, hwf, hfpin, hwfpin, hp, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
-      refine compat_via hD hwhole ?_ hs
+      refine compat_via_pin hD hwhole ?_ hs
       simp only [Value.toBC]
       exact .mutBorrow (β := some _) rfl rfl hfpin hlatest
-  | resLoanExists hv hρ hl hβ hp hs hm hsub ih =>
-      rename_i outp outc f view ts res vis ℓ α₀ β₀ α α' β β'
+  | resLoanExists hv hρ hμ hl hβ hp hs hm hsub ih =>
+      rename_i outp outc f view ts res vis ℓ α₀ β₀ α α' β β' μ
       subst hv
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hw
       have hcur := ih hwc

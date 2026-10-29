@@ -651,11 +651,11 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       subst hv
       obtain ⟨Α', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets he
       exact .cyclicResBorrowExists rfl hτ hm hb hmem hcompat hs
-  | resLoanExists hv hm ha hb hp hi hmem hs ih =>
+  | resLoanExists hv hm hμ ha hb hp hi hmem hs ih =>
       intro v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_resLoan_of_eraseCyclicSets he
-      exact .resLoanExists rfl hm ha hb hp (ih _ hu) hmem hs
+      exact .resLoanExists rfl hm hμ ha hb hp (ih _ hu) hmem hs
   | cyclicResLoanExists hv hm hb hmem hs =>
       intro v' he
       subst hv

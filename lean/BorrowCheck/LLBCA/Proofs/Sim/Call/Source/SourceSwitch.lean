@@ -85,7 +85,7 @@ theorem normalize_literal_place
       exact ((ExtReservedRoot.resLoan hm
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy halτ
         (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | resLoanExists hv hmρ ha hb hp hc hmem hs =>
+  | resLoanExists hv hmρ _ ha hb hp hc hmem hs =>
       subst hv
       subst htarget
       exact ((ExtReservedRoot.resLoan hm
@@ -324,7 +324,7 @@ theorem normalize_symbolic_place
       exact ((ExtReservedRoot.resLoan hm
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy halτ
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | resLoanExists hv hmρ ha hb hp hc hmem hs =>
+  | resLoanExists hv hmρ _ ha hb hp hc hmem hs =>
       subst hv
       subst htarget
       exact ((ExtReservedRoot.resLoan hm

@@ -99,8 +99,8 @@ theorem Pin.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     Pin D Δ Γ Α m (a.expandFn s c) (b.expandFn s c) :=
   h.mapInv (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed) (BC.Value.expandFn s c)
     ⟨hw, hc⟩
-    (fun _ _ _ ⟨hwa, hca⟩ hab =>
-      ⟨⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩,
+    (fun _ m₁ _ _ ⟨hwa, hca⟩ hm₁ hab =>
+      ⟨⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩, m₁, hm₁,
         hab.expandRec hD s c hwa hca (inter_eq_empty_of_forall (fun γ _ hγ => by
           change γ ∈ Γ.consumed at hγ
           rw [hX] at hγ

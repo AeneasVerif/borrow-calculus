@@ -491,8 +491,8 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       have he := hs.latestFuture_shape.trans ((subtypeSequence.mem_shape hs hmem).trans ht.2)
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow (hwf.2.2.2.1.toShape.trans ht.1) he
-  | resLoanExists hv hm ha hb hp hcurrent hmem hshared ih =>
-      rename_i res vis ℓ α₀ β₀ α α' β β'
+  | resLoanExists hv hm hμ ha hb hp hcurrent hmem hshared ih =>
+      rename_i res vis ℓ α₀ β₀ α α' β β' μ
       intro hwf
       subst_vars
       obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
@@ -600,7 +600,7 @@ private theorem sharedFwdPinned (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.Ext
     (h : a.WellFormedL D Δ.toBC ∧ a.Closed) :
     b.WellFormedL D Δ.toBC ∧ b.Closed :=
   hs.induction (fun c => c.WellFormedL D Δ.toBC ∧ c.Closed) h
-    (fun _ _ _ hab hwa => sharedFwd hD hab hwa)
+    (fun _ _ _ _ _ hab hwa => sharedFwd hD hab hwa)
 
 /-- Shared subtyping transports structural well-formedness and closedness backward. -/
 theorem sharedBwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -1108,13 +1108,13 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwff.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.1⟩
       have hwc := hwview _ hmem
-      exact sharedFwd hD hs' ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
+      exact sharedFwdPinned hD hs' ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨BC.Compat.ofShapeRec hpin.1 hwc.1 hpin.2 hwc.2
           (hsub.toShape.symm.trans (hcl.toShape.trans (hseq.latestFuture_shape.trans
             (subtypeSequence.mem_shape hseq hmem)))), hpin.1, hwc.1⟩,
         closed_mutBorrow (β := some _) |>.mpr ⟨hpin.2, hwc.2⟩⟩
-  | resLoanExists hv hm ha hb hp hcurrent hmem hshared ih =>
-      rename_i τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ α α' β β'
+  | resLoanExists hv hm hμ ha hb hp hcurrent hmem hshared ih =>
+      rename_i τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ α α' β β' μ
       intro hwf
       subst_vars
       obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf

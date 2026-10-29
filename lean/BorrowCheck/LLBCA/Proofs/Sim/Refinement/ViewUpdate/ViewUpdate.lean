@@ -430,7 +430,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have hr := ExtReservedRoot.resLoan hmd
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs
       simp only [ExtReservedRoot] at hr
-  | resLoanExists hv hρ ha hb hp hc hm hs ih =>
+  | resLoanExists hv hρ _ ha hb hp hc hm hs ih =>
       subst hv
       subst hρ
       rw [← htarget] at hs
@@ -653,7 +653,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hr := ExtReservedRoot.resLoan hmd
           (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs
         simp only [ExtReservedRoot] at hr
-    | resLoanExists hv hρ ha hb hp hc hm hs ih =>
+    | resLoanExists hv hρ _ ha hb hp hc hm hs ih =>
         subst hv
         subst hρ
         rw [← htarget] at hs

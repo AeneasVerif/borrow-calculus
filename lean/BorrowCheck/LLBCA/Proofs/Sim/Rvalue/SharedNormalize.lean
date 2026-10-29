@@ -183,7 +183,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       have hroot := ExtReservedRoot.resLoan hmd hnotDead hs
       simp only [ExtReservedRoot] at hroot
       exact (hroot.not_live hβlive).elim
-  | resLoanExists hv hmρ ha hb hp hc hm hs ih =>
+  | resLoanExists hv hmρ _ ha hb hp hc hm hs ih =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hb)

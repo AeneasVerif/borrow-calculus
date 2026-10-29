@@ -3077,14 +3077,16 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         (ih hm.strict_isShared hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩
           Value.SatBelowMode.modeStrict)
         hmem hs
-  | resLoanExists hv hmρ ha hb hp hc hmem hs ih =>
+  | resLoanExists hv hmρ hμ ha hb hp hc hmem hs ih =>
       rintro hm hΓ ⟨Α, hw, hocc⟩ hsat
       subst hv
-      exact .resLoanExists rfl hmρ ha hb hp
-        (ih (hm.cross_isShared _ _) hΓ
-          ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩
-          (by simp only [Value.dissolveAt] at hsat; exact hsat.crossResLoan hmρ ha))
-        hmem hs
+      refine .resLoanExists rfl hmρ hμ ha hb hp ?_ hmem hs
+      -- TODO(exadt-w1): SharedSubtype-ReservedLoan-Exists checks the content at
+      -- `cross(Γ', shared-exists(μ), α')` with `ρ ≤ μ`: the IH needs the hidden constraints
+      -- of the content below `cross(μ, α')` (`SatBelowMode Γ' ∅ (cross(μ, α')) (dissolveAt ℓ₀ v_f v_c)`), while
+      -- `hsat.crossResLoan` only provides them below `cross(ρ, α')`. The bounded judgement
+      -- `SharedSubtypeVTB` with `SatBelowModes` at the bound covers it.
+      sorry
   | resBorrow hv ha hb hmem hf hs =>
       intro _ _ _ _
       subst hv
