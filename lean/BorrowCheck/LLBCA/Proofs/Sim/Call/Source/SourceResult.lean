@@ -235,7 +235,8 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
       w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
+    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (hvs : BC.Env.AllValidLifetimes Ξ Ω_s) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Γc.hidden Ω Out
       (.state r Γc Ω) := by
   have ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
@@ -246,7 +247,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     · exact ⟨rfl, rfl, hb⟩
     · intro r' Ξ' Ω' hstate
       cases hstate
-      exact ⟨hs, hw, hp⟩
+      exact ⟨hs, hw, hp, hvs⟩
   exact ⟨ρ, hρ, ⟨hi, ν, hν, ho⟩, ⟨ν, hν, ha, ho⟩, HFrameTransport.refl _ _, hv⟩
 
 theorem prepareCheckingMap_prepared {F K : Finset SymbolId} (h : Disjoint K F) :

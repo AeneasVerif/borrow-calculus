@@ -9,6 +9,8 @@ public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.Expand
+public import BorrowCheck.BC.Proofs.ExpandFn
 
 /-! # Evaluation preserves `valid(Ω)`
 
@@ -153,6 +155,14 @@ theorem Env.AllValidLifetimes.substLifetimes {Γ : LftCtx} {Ω : Env}
   rintro (_ | a) ha
   · trivial
   · exact Finset.mem_image_of_mem σ ha
+
+/-- Simplifying the conditional types on a symbolic value preserves `valid(Ω)`. -/
+theorem Env.AllValidLifetimes.expandFn {Γ : LftCtx} {Ω : Env}
+    (h : Env.AllValidLifetimes Γ Ω) (s : SymbolId) (b : Bool) :
+    Env.AllValidLifetimes Γ (Ω.expandFn s b) := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact Value.AllValidLifetimes.expandFn s b q.2 (h q hq)
 
 /-- Ending lifetimes gives an environment valid in the target context. -/
 theorem Env.EndLifetimes.allValid {D : DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
@@ -423,5 +433,25 @@ theorem EvalStmt.allValid_of_simple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
   | matchAdt hs => exact absurd hs (hm _ _)
   | loop hs => exact absurd hs (hl _)
   | switchSymbolic hs => exact absurd hs (hsw _ _ _)
+
+/-- The initial environment of a well-formed function body is valid in its
+    signature context. -/
+theorem FunDecl.env_allValid {D : DeclCtx} {f_d : FunDecl} (hwf : f_d.WellFormed D)
+    (h : ∀ c ∈ f_d.lifetimeConstraints, c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes) :
+    Env.AllValidLifetimes (f_d.lftCtx h) f_d.env := by
+  obtain ⟨_, _, _, _, hbound, _, _, _, _, hwdecl, _⟩ := hwf
+  intro p hp
+  simp only [FunDecl.env, List.mem_append, List.mem_map, List.mem_reverse,
+    List.mem_singleton] at hp
+  rcases hp with (⟨q, _, rfl⟩ | hp) | rfl
+  · exact .bot rfl
+  · have hτ : p.2 ∈ f_d.inputs.map Prod.snd ++ [f_d.output] :=
+      List.mem_append_left _ (List.mem_map_of_mem hp)
+    have hwτ : p.2.WellFormed D f_d.tyVarCtx := hwdecl p.2 (List.mem_append_left _
+      (List.mem_map_of_mem (List.mem_append_left _ hp)))
+    refine (Value.allValid_own (hwτ.closed _)).mono ?_
+    intro α hα
+    exact (hbound p.2 hτ).1 (Value.lifetimes_subset_allLifetimes _ hα)
+  · exact .bot rfl
 
 end BorrowCheck.BC

@@ -28,7 +28,7 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) → BC.Env.AllValidLifetimes Ξ Ω_s →
     Env.SimInvariant D Δ Γc [] E → ((∀ b, s ≠ .loop b) → HiddenSaturated Γc E) →
     Γc.toBC = liftContext Γ Ξ σ.applyLft →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
@@ -61,7 +61,7 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) → BC.Env.AllValidLifetimes Ξ Ω_s →
     Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
@@ -92,7 +92,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) → BC.Env.AllValidLifetimes Ξ Ω_s →
     Env.SimInvariant D Δ Γc [] E → ((∀ b, s ≠ .loop b) → HiddenSaturated Γc E) →
     Γc.toBC = liftContext Γ Ξ σ.applyLft →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
@@ -124,7 +124,7 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) → BC.Env.AllValidLifetimes Ξ Ω_s →
     Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
@@ -139,8 +139,8 @@ theorem SourceStatementLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceStatementLayoutAt D Δ Γ₀ n) :
     SourceStatementAt D Δ Γ₀ n := by
   intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Hs Ω_s s Out
-    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hsat hΓc hb hv hframe he
-  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hsat hΓc ?_ hv hframe
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hvs hi hsat hΓc hb hv hframe he
+  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hvs hi hsat hΓc ?_ hv hframe
     he
   rw [hb]
   exact .refl _
@@ -149,8 +149,8 @@ theorem SourceBlockLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceBlockLayoutAt D Δ Γ₀ n) :
     SourceBlockAt D Δ Γ₀ n := by
   intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Hs Ω_s b Out
-    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hΓc hb hv hframe he
-  apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hΓc ?_ hv hframe he
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hvs hi hΓc hb hv hframe he
+  apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hvs hi hΓc ?_ hv hframe he
   rw [hb]
   exact .refl _
 

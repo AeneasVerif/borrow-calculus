@@ -585,7 +585,8 @@ theorem call_frozen_induction_step
               (fun _ _ => rfl) himported Finset.subset_union_left
               (callee_source_symbols_empty hwf) hprepared
               htransport hty hΓ₀ hcBC hsig
-              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hΓc hentryPrepared
+              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV)
+              (BC.FunDecl.env_allValid hwf hwf.validLftCtx) hi_lift hΓc hentryPrepared
               (payloads_frozen_hidden_mono hcle.2.subset hv_e) hsaved hbodyPrepared
           have hprefix : Reorg D Δ Γ.freeze Ω_e Γc Ω_e :=
             Reorg.single (.equiv hcle hcge rfl)
@@ -612,7 +613,7 @@ theorem call_frozen_induction_step
               obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
               have hi_b := hsim_b.1
               obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
-              obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
+              obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b, -⟩ :=
                 SourceOutcomeWithSymbols.preimage hsource_b
               obtain ⟨Ξ, Ω', he, hbottoms, houtput, hle⟩ := hbodyOut _ hmem_b
               cases he

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+public import BorrowCheck.BC.Proofs.EvalAllValid
 
 @[expose] public section
 
@@ -157,80 +158,10 @@ private theorem Values.allValid_get {Γ : LftCtx} :
   intro τs i τ h hi
   exact Values.allValid_iff.mp h τ (List.mem_of_getElem? hi)
 
-private theorem Values.allValid_set {Γ : LftCtx} {τ : Value}
-    (hτ : τ.AllValidLifetimes Γ) {τs : List Value} {i : Nat}
-    (h : Values.AllValidLifetimes Γ τs) :
-    Values.AllValidLifetimes Γ (τs.set i τ) := by
-  rw [Values.allValid_iff] at h ⊢
-  intro σ hσ
-  rcases List.mem_or_eq_of_mem_set hσ with hσ | rfl
-  · exact h σ hσ
-  · exact hτ
-
-theorem Write.allValid {Γ : LftCtx} :
-    ∀ {τ : Value} {P : PathElems} {τ_n out : Value}, Write τ P τ_n out →
-      τ_n.AllValidLifetimes Γ → τ.AllValidLifetimes Γ → out.AllValidLifetimes Γ := by
-  intro τ P τ_n out h
-  induction h with
-  | base _ hout => intro hn _; subst hout; exact hn
-  | derefBox hv _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_box] at hτ ⊢
-      exact ih hn hτ
-  | derefMutBorrow hv _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_mutBorrow] at hτ ⊢
-      exact ⟨hτ.1, hτ.2.1, ih hn hτ.2.2⟩
-  | mutLoan hv _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_mutLoan] at hτ ⊢
-      exact ⟨hτ.1, ih hn hτ.2⟩
-  | derefShrBorrow hv _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_shrBorrow] at hτ ⊢
-      exact ⟨hτ.1, ih hn hτ.2⟩
-  | shrLoan hv _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_shrLoan] at hτ ⊢
-      exact ⟨hτ.1, ih hn hτ.2⟩
-  | resLoan hv _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_resLoan] at hτ ⊢
-      exact ⟨hτ.1, hτ.2.1, hτ.2.2.1, ih hn hτ.2.2.2.1, hτ.2.2.2.2⟩
-  | fieldTuple hv hget _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_tuple] at hτ ⊢
-      exact Values.allValid_set (ih hn (Values.allValid_get hτ hget)) hτ
-  | fieldCons hv hget _ hout _ ih =>
-      intro hn hτ
-      subst hv hout
-      rw [Value.AllValidLifetimes_cons] at hτ ⊢
-      exact Values.allValid_set (ih hn (Values.allValid_get hτ hget)) hτ
-
 private theorem Env.allValid_lookup {Γ : LftCtx} {Ω : Env} {i : Nat} {τ : Value}
     (hΩ : Env.AllValidLifetimes Γ Ω) (hl : Ω.lookup i = some τ) : τ.AllValidLifetimes Γ := by
   obtain ⟨⟨x, τ'⟩, hget, rfl⟩ := Option.map_eq_some_iff.mp hl
   exact hΩ _ (List.mem_of_getElem? hget)
-
-theorem EnvWrite.allValid {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {τ_n : Value}
-    (h : EnvWrite Ω π τ_n Ω') (hΩ : Env.AllValidLifetimes Γ Ω)
-    (hn : τ_n.AllValidLifetimes Γ) : Env.AllValidLifetimes Γ Ω' := by
-  obtain ⟨hl, hw, rfl⟩ := h
-  have hτ' := Write.allValid hw hn (Env.allValid_lookup hΩ hl)
-  intro q hq
-  unfold Env.update at hq
-  split at hq
-  · rcases List.mem_or_eq_of_mem_set hq with hq | rfl
-    · exact hΩ q hq
-    · exact hτ'
-  · exact hΩ q hq
 
 private theorem LftDead.eq_none_of_valid {Γ : LftCtx} {α : Option Lifetime}
     (hd : LftDead Γ α) (hv : LftLiveOpt Γ α) : α = none := by

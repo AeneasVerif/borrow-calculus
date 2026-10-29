@@ -48,7 +48,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) Ω →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) → BC.Env.AllValidLifetimes Ξ Ω →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ.toBC) →
     BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
     ∃ (ρ : SymbolId → SymbolId) (Out' : Set BC.Outcome),
@@ -470,7 +470,7 @@ theorem callee_sourceTransport
     exact ⟨τ_a, Ω_a', he', hτa, hΩa, hwτa, hwΩa, hτ, hwΩ',
       evalOp_prepared hprepared he⟩
   · intro ν imported protectedSymbols Ξ Ω Ω_a s Out hν himport hprotected hprotectedEmpty
-      hprepared he hs hwΩ hwa hr
+      hprepared he hs hwΩ hvΩ hwa hr
     have hsymS : statementSymbols s = ∅ := by
       subst hprotectedEmpty
       simpa only [Finset.image_empty, Finset.subset_empty] using hprotected
@@ -570,9 +570,9 @@ theorem callee_sourceTransport
       (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toLayout hf')
       hreorgMapped hsubMapped hle hvalidMapped
     have M_r := renamedCheckingBodyMap (f_d := f_d) ρ hD hρ.1
-    obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ (Ω.substSymbols ρ)
+    obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ hvΩ (Ω.substSymbols ρ)
       (env_wellFormed_substSymbols ρ hwΩ) (.refl _)
-    obtain ⟨Out_a, htarget, hCa⟩ := M_a.statement hD he hsymS hs hwΩ Ω_a hwa hrρ
+    obtain ⟨Out_a, htarget, hCa⟩ := M_a.statement hD he hsymS hs hwΩ hvΩ Ω_a hwa hrρ
     rw [hfixS] at hchecking htarget
     refine ⟨ρ, Out_a, hρ, ⟨Out_r, ?_, ?_⟩, ?_, ?_⟩
     · simpa only [hfixS, id_eq] using hchecking
@@ -589,8 +589,8 @@ theorem callee_sourceTransport
       · cases o_s with
         | state r Ξ' E => exact hrel
       · intro r Ξ' E heq
-        obtain ⟨hs', hwE⟩ := hsource r Ξ' E heq
-        exact ⟨hs', hwE, hpreparedEnd E⟩
+        obtain ⟨hs', hwE, hvE⟩ := hsource r Ξ' E heq
+        exact ⟨hs', hwE, hpreparedEnd E, hvE⟩
   · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a hν himport hprepared hs hwΩ he hc' hwa hr
     obtain ⟨ρ, hρ, hchecking, hinst, hp⟩ :=
       callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh

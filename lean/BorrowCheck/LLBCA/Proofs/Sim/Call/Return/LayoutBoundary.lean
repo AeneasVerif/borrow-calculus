@@ -16,7 +16,7 @@ theorem SourceOutcomeWithSymbols.preimage
       BC.Env.LayoutEquivalent D Ω' (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
-      PreparedSourceNamespace F K (Ω.substSymbols ρ) := by
+      PreparedSourceNamespace F K (Ω.substSymbols ρ) ∧ BC.Env.AllValidLifetimes Ξ Ω := by
   obtain ⟨o, ho, he, hw⟩ := h
   cases o with
   | state r' Ξ Ω =>

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 public import BorrowCheck.BC.Proofs.EndRename
+public import BorrowCheck.BC.Proofs.EvalAllValid
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
 /-! # Evaluation along a layout equivalence
@@ -352,7 +353,7 @@ theorem DirectReorg.layoutEquivalent
     (hD : D.WellFormed) (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : Env.LayoutEquivalent D Ω_a Ω) :
+    (hr : Env.LayoutEquivalent D Ω_a Ω) (hvalid : Env.AllValidLifetimes Γ Ω) :
     ∃ Ω_a', Reorg D Δ Γ Ω_a Γ' Ω_a' ∧
       Env.LayoutEquivalent D Ω_a' Ω' ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
@@ -368,30 +369,32 @@ theorem DirectReorg.layoutEquivalent
   | subtype hΓ hs hv =>
       have he' : DirectReorg D Δ Γ Ω_a Γ' Ω' := .subtype hΓ (hr.subtype_leftV hD hwa hw hs) hv
       exact ⟨Ω', .single he', .refl Ω', LLBCA.Call.directReorg_wellFormed_full hD he' hwa⟩
-  | @subtypeExists Α Β C Γ₁ Γ'' hΑ hΑf hcons hΒ hC hΓ₁ hsub hΓ'' hval hΓ' =>
-      have hΒs := hΒ
-      rw [Finset.inter_union_distrib_left, Finset.union_eq_empty] at hΒs
-      -- Reorg-SubstLifetimes swaps rename `Β` away from the layout annotations of `Ω_a`.
-      obtain ⟨Ω_b, hfr, hrb, hwb, hfresh⟩ :=
-        Reorg.freshenLayout (Δ := Δ) hD hΒs.1 hΒs.2 _ Ω_a rfl hwa hr
-      have hsub' : ExtEnvSubtype D Δ Γ₁ Ω_b Ω' := by
-        -- TODO(exadt-w3): the extended environment subtyping `hsub` (in `Γ₁`) with the
-        -- layout-equivalent left endpoint `Ω_b` (`hrb`): the extended counterpart of
-        -- `LayoutEquivalent.subtype_leftV`. Needs a dedicated induction on `ExtSubtype` carrying
-        -- "every left component copied to the right is free of the forbidden lifetimes of its
-        -- split context" (rules such as ResBorrow-Activate, Shared-ResLoan(-Activate),
-        -- MutBorrow-Exists copy a left component; it is then related to its layout-equivalent
-        -- counterpart by `ExtSubtype.of_layout`), justified by the validity of `Ω'` in `Γ''`
-        -- (no `Α` survives) and by `Β ∩ lifetimes(Ω) = ∅`; components with forbidden lifetimes
-        -- occur only in positions the rules drop (Bot, Shared-Bot, dead loans), where layout
-        -- equivalence suffices. The `ExpandRel` induction (`ExtRenameSymbols`) does not apply:
-        -- it needs whole left endpoints free of forbidden lifetimes.
-        sorry
-      have hfreshb : Β ∩ (Γ.lifetimes ∪ Ω_b.allLifetimes) = ∅ := by
-        rw [Finset.inter_union_distrib_left, hΒs.1, hfresh, Finset.union_empty]
-      have he' : DirectReorg D Δ Γ Ω_b Γ' Ω' :=
-        .subtypeExists hΑ hΑf hcons hfreshb hC hΓ₁ hsub' hΓ'' hval hΓ'
-      exact ⟨Ω', hfr.tail he', .refl Ω', LLBCA.Call.directReorg_wellFormed_full hD he' hwb⟩
+  | subtypeExists hΑ hΑf hcons hΒ hC hΓ₁ hsub hΓ'' hval hΓ' =>
+      -- A Reorg-Subtype step first relates `Ω_a` to the source environment `Ω`.
+      have hsub₀ : EnvSubtype D Δ Γ Ω_a Ω := by
+        unfold Env.LayoutEquivalent at hr
+        unfold EnvSubtype
+        have key : ∀ {ps qs : List (String × Value)},
+            List.Forall₂ (fun p q => p.1 = q.1 ∧ Value.LayoutEquivalent D p.2 q.2) ps qs →
+            (∀ p ∈ ps, p.2.WellFormedV D Δ) → (∀ q ∈ qs, q.2.WellFormedV D Δ) →
+            List.Forall₂ (fun p q => p.1 = q.1 ∧ Subtype D Δ Γ ∅ p.2 q.2) ps qs := by
+          intro ps qs h
+          induction h with
+          | nil => intro _ _; exact .nil
+          | cons hpq _ ih =>
+              intro hps hqs
+              exact .cons ⟨hpq.1, (hpq.2.subtypeV hD Δ Γ ∅ (hps _ List.mem_cons_self)
+                  (hqs _ List.mem_cons_self)).1⟩
+                (ih (fun p hp => hps p (List.mem_cons_of_mem _ hp))
+                  (fun q hq => hqs q (List.mem_cons_of_mem _ hq)))
+        exact key hr hwa hw
+      have he₀ : DirectReorg D Δ Γ Ω_a Γ Ω := .subtype rfl hsub₀ hvalid
+      have he' : DirectReorg D Δ Γ Ω Γ' Ω' :=
+        .subtypeExists hΑ hΑf hcons hΒ hC hΓ₁ hsub hΓ'' hval hΓ'
+      have hreorg : Reorg D Δ Γ Ω_a Γ' Ω' :=
+        Relation.ReflTransGen.tail (b := (Γ, Ω)) (Relation.ReflTransGen.single he₀) he'
+      exact ⟨Ω', hreorg, .refl Ω',
+        LLBCA.Call.directReorg_wellFormed_full hD he' hw⟩
   | equiv hle hge hΩ =>
       subst Ω'
       exact wrap (.equiv hle hge rfl) hr
@@ -442,32 +445,32 @@ theorem Reorg.layoutEquivalent
     (hD : D.WellFormed) (he : Reorg D Δ Γ Ω Γ' Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
-    (hr : Env.LayoutEquivalent D Ω_a Ω) :
+    (hr : Env.LayoutEquivalent D Ω_a Ω) (hvalid : Env.AllValidLifetimes Γ Ω) :
     ∃ Ω_a', Reorg D Δ Γ Ω_a Γ' Ω_a' ∧
       Env.LayoutEquivalent D Ω_a' Ω' ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
   have key : ∀ {s t : LftCtx × Env},
       Relation.ReflTransGen (fun s t : LftCtx × Env =>
         DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
-      (∀ p ∈ s.2.bindings, p.2.WellFormedV D Δ) →
+      (∀ p ∈ s.2.bindings, p.2.WellFormedV D Δ) → Env.AllValidLifetimes s.1 s.2 →
       ∀ Ω_a, (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
       Env.LayoutEquivalent D Ω_a s.2 →
       ∃ Ω_a', Reorg D Δ s.1 Ω_a t.1 Ω_a' ∧
         Env.LayoutEquivalent D Ω_a' t.2 ∧
         (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) ∧
-        (∀ p ∈ t.2.bindings, p.2.WellFormedV D Δ) := by
+        (∀ p ∈ t.2.bindings, p.2.WellFormedV D Δ) ∧ Env.AllValidLifetimes t.1 t.2 := by
     intro s t h
     induction h with
     | refl =>
-        intro hw Ω_a hwa hr
-        exact ⟨Ω_a, .refl, hr, hwa, hw⟩
+        intro hw hv Ω_a hwa hr
+        exact ⟨Ω_a, .refl, hr, hwa, hw, hv⟩
     | tail hpre hstep ih =>
-        intro hw Ω_a hwa hr
-        obtain ⟨Ω_i, hi, hri, hwi, hws⟩ := ih hw Ω_a hwa hr
-        obtain ⟨Ω_a', he', hr', hw'⟩ := hstep.layoutEquivalent hD hws hwi hri
+        intro hw hv Ω_a hwa hr
+        obtain ⟨Ω_i, hi, hri, hwi, hws, hvs⟩ := ih hw hv Ω_a hwa hr
+        obtain ⟨Ω_a', he', hr', hw'⟩ := hstep.layoutEquivalent hD hws hwi hri hvs
         exact ⟨Ω_a', hi.trans he', hr', hw',
-          LLBCA.Call.directReorg_wellFormed_full hD hstep hws⟩
-  obtain ⟨Ω_a', he', hr', hw', -⟩ := key he hw Ω_a hwa hr
+          LLBCA.Call.directReorg_wellFormed_full hD hstep hws, hstep.allValid hvs⟩
+  obtain ⟨Ω_a', he', hr', hw', -⟩ := key he hw hvalid Ω_a hwa hr
   exact ⟨Ω_a', he', hr', hw'⟩
 
 /-- Inversion of a layout equivalence with a function pointer on the right. -/
