@@ -662,12 +662,38 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
       | true =>
         exact .resLoan hD (ihs _ (by simp only [Value.resLoan.sizeOf_spec]; omega))
       | false =>
-        -- TODO(exadt-w3): N3 at a `res = false` reserved loan: the content `v_c` from its
-        -- stored forgettability `Forgettable₀ (ext Γ) (filter(Γ, α₀, Αw)) true v_c` (`α` dead,
-        -- `μ^? = α` dead: `Forgettable.none_mu_dead`, retargeted, as in
-        -- `transportForgettableBackward_aux`), the kill chain from the stored typing, and the
-        -- future part from the image's `chain_forget`; the content is funded by `F`.
-        sorry
+        -- the content from its stored forgettability at the dead `μ^? = α`, the kill chain from
+        -- its stored typing (`kill(Γ, α) = Γ`), the future part from the image's
+        -- `chain_forget`; the content is funded by `F`
+        intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+        obtain ⟨hd, ht, hfc⟩ := hwf.2.2.2.2.2.2.2.1 rfl
+        have hle : v_c.hiddenOf ≤
+            (Value.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).hiddenOf := by
+          simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+        have hcF : v_c.hiddenOf ≤ F + Z := by
+          have hF' := hF
+          simp only [Value.own, Multiset.coe_nil, tsub_zero] at hF'
+          exact le_trans (le_trans hle hF') (Multiset.le_add_right F Z)
+        have hfuture : chainForget D Δ (.ext Γ) μ Α Z inside
+            (.mutLoan β (latestFuture τ_f τs)) := by
+          cases vis with
+          | false =>
+            simp only [Value.toBC] at h
+            exact chainForget.of_dead_mutLoan (hwf.2.2.2.2.2.2.2.2.1 rfl) h
+          | true =>
+            simp only [Value.toBC] at h
+            exact h
+        have hchain : Chain D Δ ((BC.ExtLftCtx.ext Γ).kill α) v_c.hiddenOf ∅ .regular
+            v_c.toBC τ_p := by
+          rw [BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hd]
+          exact ht.toChain
+        have hdead : BC.LftDead (BC.ExtLftCtx.ext (Γ : BC.LftCtx)).ctx α := hd
+        have hcS : ∀ a ∈ v_c.hiddenOf, a ∈ S := fun a ha => hH a (Multiset.mem_of_le hle ha)
+        exact .resLoan rfl hcF (by simp [BC.ExtLftCtx.ext]) hchain
+          (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
+          ((Forgettable.none_mu_dead hdead (hfc.change_alpha_core (hret.filterLe (some α₀))
+            (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hcS hcS)).mono_budget hcF)
+          (hfuture.mono_budget (Multiset.le_add_left Z F))
     | activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
       -- the payload from its stored typing `has_type(v_l, mutLoan β τ_f)` at `Αw`
       -- (`HasTypeY.forgetA`) and the `chain_forget` of `mutLoan β τ_f`: the image's, prefixed by
