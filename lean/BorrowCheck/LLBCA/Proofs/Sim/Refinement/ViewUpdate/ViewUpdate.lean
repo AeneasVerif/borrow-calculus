@@ -1514,7 +1514,8 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           | some as => exact ⟨as, rfl⟩
         obtain ⟨as, rfl⟩ := hsome
         obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb, hkeep⟩ :=
-          Value.retargetFoldedAdt hD hΩ hT hr hwf
+          Value.retargetFoldedAdt hD hΩ
+            (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hT hr hwf
         have hto' : w'.toBC =
             .cons T c τs (T_d.fieldTypes c ((some as).getD []) τs γs) := by
           by_cases hex : T_d.ctorExists c = []

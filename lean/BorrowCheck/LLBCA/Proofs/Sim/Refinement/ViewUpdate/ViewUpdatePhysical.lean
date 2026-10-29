@@ -102,7 +102,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hhw : HiddenWf D Γ Ω)
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs ηs))
     (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs)) :
@@ -165,12 +165,17 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hside : Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt ∧
             Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt ∧ vs[i].HiddenDistinct ∧
             (∀ a ∈ vs[i].hiddenOf, a ∈ Γ.hidden) := by
-          -- TODO(exadt-w3): the hidden side conditions of `BC.Subtype.retargetValue` for a
-          -- field of a folded ADT: `hidden_wf` (not among the hypotheses here, only
-          -- `Env.WellFormedAndLive`) makes the hidden lists distinct and hidden in `Γ`, and the
-          -- field types are instantiated at the parent's hidden lifetimes `ηs`, disjoint from
-          -- the field's own.
-          sorry
+          have hdisj : Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt ∧
+              Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt := by
+            -- TODO(exadt-w3): (1) the image of a field of a folded ADT avoids the field's own
+            -- hidden lists: `hidden_wf` only makes the images of NAMED bindings free of
+            -- `Γ.hidden`, and this folded ADT may sit in an anonymous binding. (2) the field
+            -- types are instantiated at the parent's `αs`, `τs` and hidden lifetimes `ηs`:
+            -- `ηs` avoids the field's hidden lists (`HiddenDistinct` of the parent), `αs`, `τs`
+            -- avoid `Γ.hidden` when the parent's image does (`envAccess_hiddenFree` at the
+            -- caller; `BC.Value.not_mem_fieldTypes_lifetimes` is private in Fresh.lean).
+            sorry
+          exact ⟨hdisj.1, hdisj.2, hhw.hiddenDistinct hr_i, hhw.hiddenOf_hidden hr_i⟩
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget, hkeepTarget⟩ :=
           BC.Subtype.retargetValue
