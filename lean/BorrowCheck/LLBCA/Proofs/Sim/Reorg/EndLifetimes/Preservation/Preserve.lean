@@ -220,7 +220,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : Opti
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
     ∃ Y₁ : Multiset Lifetime, Y₁ ≤ Y ∧ Chain D Δ (.ext Γ) Y₁ ∅ .regular τ_c τ_p ∧
-      Forgettable D Δ (.ext Γ) β Α_c Y true v := by
+      Forgettable D Δ (.ext Γ) β Α_c (v.hiddenOf + Y) true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv | ghost hv => cases hv
@@ -596,6 +596,15 @@ def LftMultiset.ShiftLe (Y Y' : Multiset Lifetime) (s t : Multiset Lifetime) : P
 theorem LftMultiset.ShiftLe.root (s t : Multiset Lifetime) : LftMultiset.ShiftLe s t s t :=
   fun γ => by omega
 
+/-- The shift of budgets funding a node's own hidden lifetimes on top
+    (Forgettable-CyclicMutableBorrow). -/
+theorem LftMultiset.ShiftLe.add_own {Y Y' s t : Multiset Lifetime}
+    (h : Y ≤ Y') : LftMultiset.ShiftLe (s + Y) (t + Y') s t :=
+  fun γ => by
+    have := Multiset.count_le_of_le γ h
+    simp only [Multiset.count_add]
+    omega
+
 /-- Under growing hidden lifetimes the target budget covers the source budget. -/
 theorem LftMultiset.ShiftLe.mono {Y Y' : Multiset Lifetime} {s t : Multiset Lifetime}
     (h : LftMultiset.ShiftLe Y Y' s t) (hg : s ≤ t) : Y ≤ Y' :=
@@ -867,7 +876,7 @@ theorem HasTypeY.leaf_bot_le {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     (hY : Y₁ + X.val ≤ U) (hc : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
     (hch : Chain D Δ Γ Y₁ Α .regular old.toBC τ')
     (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
-    (hcompat : BC.Compat D τ' τ_b) (hf : ForgettableU D Δ Γ none Α Y U false old)
+    (hcompat : BC.Compat D τ' τ_b) (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false old)
     (hct : CompatType D old τ_b) (hnf : Γ.NoForbidden old.toBC) :
     HasTypeY D Δ Γ Α (Y + S) U new (.bot τ_b) := by
   have hKH : Γ.consumed ∪ (Y + U + old.hiddenOf).toFinset ⊆ H := by
@@ -3091,15 +3100,22 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         obtain ⟨Y₁, hY₁, hsub_cf, hin_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
         have hhid : inner.hiddenOf ≤ out.hiddenOf := (hinner.hiddenGrows hreadInner hgr).le
         have hshC : LftMultiset.ShiftLe Y Y' inner.hiddenOf out.hiddenOf := by shift_unwrap
+        have hinH := Value.hiddenSub_child hsH (e := .cycle) rfl
         exact .cyclicMutBorrow rfl (le_trans hY₁ (hshC.mono hhid)) (Finset.inter_empty _) hsub_cf
-          (hpres.forgettable ForgetSide.tied hshC (by cover_unwrap) hYH hin_cf)
+          (hpres.forgettable ForgetSide.tied (LftMultiset.ShiftLe.add_own (hshC.mono hhid)) (Multiset.le_add_right _ _)
+            (by rw [Multiset.toFinset_add]; exact Finset.union_subset hinH hYH) hin_cf)
       · intro Γe C μ Α' Y Y' U inside hΓe hCH hUH hside hsh hcov hf
         cases hf with
         | cyclicMutBorrow hv hY₁ hcs hsub_cf hin_cf =>
             cases hv
+            have hhid : inner.hiddenOf ≤ out.hiddenOf := (hinner.hiddenGrows hreadInner hgr).le
             have hshC : LftMultiset.ShiftLe Y Y' inner.hiddenOf out.hiddenOf := by shift_unwrap
+            have hinH := Value.hiddenSub_child hsH (e := .cycle) rfl
             exact .cyclicMutBorrow rfl hY₁ hcs hsub_cf
-              (hpres.forgettableU hΓe hCH hUH ForgetSideE.tied hshC (by cover_unwrap) hin_cf)
+              ((hpres.forgettableU hΓe hCH
+                (by rw [Multiset.toFinset_add]; exact Finset.union_subset hinH hUH)
+                ForgetSideE.tied (LftMultiset.ShiftLe.add_own (hshC.mono hhid)) (Multiset.le_add_right _ _) hin_cf).mono_budget
+                le_rfl (add_le_add hhid le_rfl))
         | _ => simp only [reduceCtorEq] at *
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
@@ -3596,17 +3612,17 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             (.adt T nn cons αs τs (vs.set index out) ηs) := by
         intro Γe C μ Α' Y Y' U inside hΓe hCH hUH hside hsh hcov hf
         cases hf with
-        | @adt _ _ _ _ _ _ _ _ T_d' _ _ _ _ _ _ Γf Ys Us hv hd' hconsIff hlenτ' hn' hlenvs'
-            hfold hΓf hlenY hlenU hconsT hconsF hUs hall =>
+        | @adt _ _ _ _ _ _ _ _ T_d' _ _ _ _ _ _ γs Γf Ys Us hv hd' hconsIff hlenτ' hn' hlenvs'
+            hfold hnil hγ hγcs hΓf hlenY hlenU hconsT hconsF hUs hall =>
             cases hv
             have hiY : index < Ys.length := hlenY ▸ hi
             have hiU : index < Us.length := hlenU ▸ hi
             have hg : component.hiddenOf ≤ out.hiddenOf :=
               (hinner.hiddenGrows hreadInner hgr).le
-            have hΓe' : BC.Ctx.Le Γe (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs)) :=
+            have hΓe' : BC.Ctx.Le Γe (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)) :=
               BC.Ctx.Le.self_extend_nil Γe _
             have hctxE : ∀ X : Finset Lifetime, Γf.withConsumed X =
-                (BC.ExtLftCtx.ext (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs))).withConsumed
+                (BC.ExtLftCtx.ext (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs))).withConsumed
                   X := by
               intro X
               subst hΓf
@@ -3623,7 +3639,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               have hc := hall index hi hiY hiU
               rw [hget] at hc
               rw [hctxE] at hc ⊢
-              have hsideC : ForgetSideE Γ Alpha (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs))
+              have hsideC : ForgetSideE Γ Alpha (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs))
                   Yk.toFinset Α Α' component := by
                 refine ((hside.descend (fun h => ?_)).mono_ctx hΓe').mono_budget hYk
                 simp only [Value.FrozenValue, Value.Frozen] at h ⊢
@@ -3652,7 +3668,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 obtain ⟨-, hsumU, -⟩ := hconsT rfl
                 have hUiH : Us[index].toFinset ⊆ (Γ.killSet Alpha).hidden :=
                   fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
-                    (le_trans (lftBudgetSum_ge hiU) hsumU) (Multiset.mem_toFinset.mp hx)))
+                    (le_trans (lftBudgetSum_ge hiU) ((Multiset.le_add_left _ _).trans hsumU))
+                    (Multiset.mem_toFinset.mp hx)))
                 exact hpres.forgettableU (hΓe.trans hΓe') hCH hUiH hsideC hshk hcovk hc
             cases cons with
             | false =>
@@ -3668,7 +3685,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   rw [hget] at h
                   exact h
                 refine .adt (Ys := Ys.set index out.hiddenOf) (Us := Us) rfl hd' hconsIff hlenτ'
-                  hn' (by simpa only [List.length_set] using hlenvs') hfold hΓf
+                  hn' (by simpa only [List.length_set] using hlenvs') hfold hnil hγ hγcs hΓf
                   (by simpa only [List.length_set] using hlenY)
                   (by simpa only [List.length_set] using hlenU) (fun hc => by cases hc) ?_ ?_ ?_
                 case refine_1 =>
@@ -3745,7 +3762,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   exact h.trans hsum'
                 refine .adt (Ys := Ys.set index (Ys[index] + (out.hiddenOf - component.hiddenOf)))
                   (Us := Us) rfl hd' hconsIff hlenτ' hn'
-                  (by simpa only [List.length_set] using hlenvs') hfold hΓf
+                  (by simpa only [List.length_set] using hlenvs') hfold hnil hγ hγcs hΓf
                   (by simpa only [List.length_set] using hlenY)
                   (by simpa only [List.length_set] using hlenU) (fun _ => ⟨hsum', hsumU, ?_⟩)
                   (fun hc => by cases hc) ?_ ?_

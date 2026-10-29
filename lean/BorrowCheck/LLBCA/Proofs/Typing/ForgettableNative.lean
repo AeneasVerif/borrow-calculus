@@ -117,7 +117,9 @@ theorem ForgettableU.write_in {D : BC.DeclCtx} {Δ : TyVarCtx} {source target ol
       cases hf with
       | cyclicMutBorrow hv' hY₁ hcs hch hin =>
           cases hv'
-          exact .cyclicMutBorrow rfl hY₁ hcs hch (ih hr himg hadt hret hsub hRΓ hin)
+          refine .cyclicMutBorrow rfl hY₁ hcs hch ?_
+          rw [hinner.hiddenOf_congr hr hadt hret]
+          exact ih hr himg hadt hret hsub hRΓ hin
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -274,13 +276,14 @@ theorem ForgettableU.write_in {D : BC.DeclCtx} {Δ : TyVarCtx} {source target ol
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
       cases hf with
-      | adt hv' hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs hfields =>
+      | adt hv' hd hshape hlenτ hm hlenvs hclause hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs
+          hfields =>
           cases hv'
-          rename_i _ _ υ' _ _ cons _ _ _ _ f _ _ _ Ys Us
+          rename_i _ _ υ' _ _ cons _ _ _ _ f _ _ _ _ Ys Us
           have hhid := (hinner.hiddenOf_congr hr hadt hret).trans
             (congrArg Value.hiddenOf hvi).symm
           refine .adt rfl hd hshape hlenτ hm (by rw [List.length_set]; exact hlenvs) hclause
-            hΓ' (by rw [List.length_set]; exact hlenY) (by rw [List.length_set]; exact hlenU)
+            hnil hγ hγcs hΓ' (by rw [List.length_set]; exact hlenY) (by rw [List.length_set]; exact hlenU)
             (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, funded_set_eq (hconsY hc).2.2 hi hhid⟩)
             (fun hc k hk hk' => ?_) hUs (forgettable_set hfields (fun hiY hiU => ?_))
           · rw [hnconsY hc k (by simpa only [List.length_set] using hk) hk', List.getElem_set]

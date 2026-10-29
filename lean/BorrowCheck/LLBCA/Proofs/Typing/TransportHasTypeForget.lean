@@ -786,22 +786,8 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
           (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
           ⟨hb.1, hΑc, hβH⟩ (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr)
           (hdist.read hr) le_rfl hSH hc
-        by_cases hfund : v_c.hiddenOf ≤ F
-        · case pos =>
-          exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
-            hkill (hfb.mono_budget (add_le_add hfund le_rfl))
-        · case neg =>
-          -- TODO(exadt-w4): funding of the CMB content. Forgettable-CyclicMutableBorrow checks
-          -- `v_c` at the node's budget `F ⊎ Z`, and the content transport above concludes at
-          -- `hidden(v_c) ⊎ Z`; but `own(CMB) = hidden(v_c)` is not funded by `F`
-          -- (`hF : hidden(v) - own(v) ≤ F`). Missing: `hidden(v_c) ⊎ Z ≤ F ⊎ Z`. This is FALSE
-          -- in general, so `ChainTransportW` is FALSE at a CMB root as stated (counterexample in
-          -- the docstring of `ChainTransportW`). Needs the route (b) restatement: the CMB's own
-          -- hidden lifetimes funded at the node (e.g. a `hidden(v_c) ≤ F` hypothesis for a CMB
-          -- root, then supplied by `HasTypeY.forgetA`'s HasType-Exact case, where the leaf
-          -- budget can be `0` in the Tail-over-Exact / mutable-borrow-content configurations:
-          -- the content's own lifetimes must not be double-counted with the chain's binders).
-          sorry
+        exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
+          hkill (hfb.mono_budget (add_le_add le_rfl (Multiset.le_add_left Z F)))
       · case neg =>
         -- TODO(exadt-w4): `HiddenBudget Γ β Α_c Z` for `HasTypeY.forgetA` at the content needs
         -- the index `Α_c` of the cyclic pair free of hidden lifetimes; `Α_c` may hold one (an

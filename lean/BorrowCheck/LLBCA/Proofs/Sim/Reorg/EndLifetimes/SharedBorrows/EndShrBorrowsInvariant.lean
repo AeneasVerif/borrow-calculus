@@ -388,7 +388,9 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
     intros
     rename_i hv hY hcs hch _ ih hΓ hst
     subst hv
-    exact .cyclicMutBorrow rfl hY hcs hch (ih hΓ (fun hr => hst (.cyclicMutBorrow rfl rfl hr)))
+    refine .cyclicMutBorrow rfl hY hcs hch ?_
+    rw [Value.endHardShrBorrows_hiddenOf]
+    exact ih hΓ (fun hr => hst (.cyclicMutBorrow rfl rfl hr))
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih hΓ hst
@@ -463,14 +465,17 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
     exact .box rfl (ih hΓ (fun hr => hst (.derefBox rfl rfl hr)))
   case adt =>
     intros
-    rename_i Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs Γ' Ys Us hv hd hshape hlenτ hn hlenvs
-      hfold hΓ' hlenY hlenU hconsY hnconsY hUs _ ih hΓ hst
+    rename_i Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs γs Γ' Ys Us hv hd hshape hlenτ hn
+      hlenvs hfold hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs _ ih hΓ hst
     subst hv hΓ'
     obtain ⟨Γ₁, rfl, hle⟩ := hΓ
-    have hext : ∃ Γ₂, ((BC.ExtLftCtx.ext Γ₁).extendC (BC.LftOptConstraint.leEach μ ηs)).withConsumed
+    have hext : ∃ Γ₂, ((BC.ExtLftCtx.ext Γ₁).extendC (BC.LftOptConstraint.leEach μ ηs ∪
+        BC.LftOptConstraint.leEach μ γs)).withConsumed
         (if cons = true then ((BC.ExtLftCtx.ext Γ₁).extendC
-          (BC.LftOptConstraint.leEach μ ηs)).consumed else ∅) = .ext Γ₂ ∧ BC.Ctx.Le Γ₀ Γ₂ := by
-      refine ⟨((BC.ExtLftCtx.ext Γ₁).extendC (BC.LftOptConstraint.leEach μ ηs)).ctx, ?_,
+          (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).consumed
+          else ∅) = .ext Γ₂ ∧ BC.Ctx.Le Γ₀ Γ₂ := by
+      refine ⟨((BC.ExtLftCtx.ext Γ₁).extendC (BC.LftOptConstraint.leEach μ ηs ∪
+        BC.LftOptConstraint.leEach μ γs)).ctx, ?_,
         hle.trans (BC.ExtLftCtx.ctxLe_extendC (.ext Γ₁) _)⟩
       cases cons with
       | true =>
@@ -480,7 +485,8 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
         simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withConsumed,
           BC.ExtLftCtx.ext]
     simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map]
-    refine .adt rfl hd hshape hlenτ hn (by simpa using hlenvs) hfold rfl (by simp [hlenY])
+    refine .adt rfl hd hshape hlenτ hn (by simpa using hlenvs) hfold hnil hγ hγcs rfl
+      (by simp [hlenY])
       (by simp [hlenU]) (fun hc => ?_) (fun hc k hk hk' => ?_) hUs (fun k hk hk' hk'' => ?_)
     · obtain ⟨h₁, h₂, h₃⟩ := hconsY hc
       refine ⟨h₁, h₂, fun k hk hk' => ?_⟩

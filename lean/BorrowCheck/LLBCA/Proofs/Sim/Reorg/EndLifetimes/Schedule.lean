@@ -490,7 +490,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | ghost hv => cases hv
-  | adt htarget _ _ _ _ _ _ hΓ' hlenY hlenU _ _ hUs hfields =>
+  | adt htarget _ _ _ _ _ _ _ _ _ hΓ' hlenY hlenU _ _ hUs hfields =>
       injection htarget
       subst_vars
       exact ⟨_, _, (ForgettableU.mono_budget (hfields i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl

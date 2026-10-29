@@ -1886,9 +1886,12 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           exact (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
             (Read.hiddenOf_le (v := .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
               (Value.dissolveAt ℓ₀ v_f inner)) (.cyclicMutBorrow rfl rfl (.base rfl rfl))))).trans h
+        have hg := (Value.HiddenGrows.dissolveAt ℓ₀ v_f inner).le
         exact .cyclicMutBorrow rfl hY₁ hcs hsub
-          (ihfT (sizeOf inner) (by simp at hsize ⊢; omega) hwf.2.2.2.1 hocc .tied rfl
-            hshc hdistc hin hval.2.2.2.2.2.2 hΓx hYS hcovc)
+          ((ihfT (sizeOf inner) (by simp at hsize ⊢; omega) hwf.2.2.2.1 hocc .tied rfl
+            (LftMultiset.ShiftLe.add_own (hshc.mono hg)) hdistc hin hval.2.2.2.2.2.2 hΓx
+            (by rw [Multiset.toFinset_add]; exact Finset.union_subset hcovc hYS) hcovc).mono_budget
+            le_rfl (add_le_add hg le_rfl))
   | @virtualMutLoan _ _ _ _ _ _ _ inner β₀ β τ'_f τ's hv hbc hinner =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' inner.hiddenOf
@@ -1963,8 +1966,8 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (fun hread => hunique (.derefBox rfl rfl hread))
         (hside.step (fun _ _ hread => ⟨_, .derefBox rfl rfl hread⟩))
         rfl hshc hdistc hinner hval hΓx hYS (hcovR (.derefBox rfl rfl (.base rfl rfl)))
-  | @adt _ _ _ _ _ _ _ T T_d nc cons αs σs vs ηs Γ' Ys Us hv hd hlenα hlenτ hm
-      hlenvs hclause hΓ' hlenY hlenU hsum hroot hUs hfields =>
+  | @adt _ _ _ _ _ _ _ T T_d nc cons αs σs vs ηs γs Γ' Ys Us hv hd hlenα hlenτ hm
+      hlenvs hclause hnil hγ hγcs hΓ' hlenY hlenU hsum hroot hUs hfields =>
       subst hv hΓ'
       have hdist' : (Value.adt T nc cons αs σs (vs.map (Value.dissolveAt ℓ₀ v_f)) ηs).HiddenDistinct := by
         simpa only [Value.dissolveAt, Values.dissolveAt_eq_map] using hdist
@@ -1986,9 +1989,10 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (Yk : Multiset Lifetime),
           LftMultiset.ShiftLe Ys[k] Yk vs[k].hiddenOf (Value.dissolveAt ℓ₀ v_f vs[k]).hiddenOf →
           Yk.toFinset ⊆ S →
-          ForgettableU D Δ ((Γx.extendC (BC.LftOptConstraint.leEach μ ηs)).withConsumed
-            (if cons = true then (Γx.extendC (BC.LftOptConstraint.leEach μ ηs)).consumed
-              else ∅)) μ Α Yk Us[k] inside (Value.dissolveAt ℓ₀ v_f vs[k]) := by
+          ForgettableU D Δ ((Γx.extendC (BC.LftOptConstraint.leEach μ ηs ∪
+            BC.LftOptConstraint.leEach μ γs)).withConsumed
+            (if cons = true then (Γx.extendC (BC.LftOptConstraint.leEach μ ηs ∪
+              BC.LftOptConstraint.leEach μ γs)).consumed else ∅)) μ Α Yk Us[k] inside (Value.dissolveAt ℓ₀ v_f vs[k]) := by
         intro k hk hkY hkU Yk hshk hsubk
         have hlt : sizeOf vs[k] < n := by
           have := List.sizeOf_lt_of_mem (List.getElem_mem hk)
@@ -2008,7 +2012,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       cases cons with
       | false =>
         refine .adt (Ys := vs.map fun w => (Value.dissolveAt ℓ₀ v_f w).hiddenOf) (Us := Us)
-          rfl hd hlenα hlenτ hm (by simpa using hlenvs) hclause rfl (by simp) (by simp [hlenU])
+          rfl hd hlenα hlenτ hm (by simpa using hlenvs) hclause hnil hγ hγcs rfl (by simp) (by simp [hlenU])
           (fun hc => absurd hc (by simp)) (fun _ k hk hk' => by simp) (fun k hk hk' => ?_)
           (fun k hk hk' hk'' => ?_)
         · have hkv : k < vs.length := by omega
@@ -2050,7 +2054,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           omega
         refine .adt (Us := Us) (Ys := List.zipWith (fun Y v => Y +
             ((Value.dissolveAt ℓ₀ v_f v).hiddenOf - v.hiddenOf)) Ys vs)
-          rfl hd hlenα hlenτ hm (by simpa using hlenvs) hclause rfl hlenZ (by simp [hlenU])
+          rfl hd hlenα hlenτ hm (by simpa using hlenvs) hclause hnil hγ hγcs rfl hlenZ (by simp [hlenU])
           (fun _ => ⟨hsumZ, hsumU, fun k hk hk' => ?_⟩) (fun hc => absurd hc (by simp))
           (fun k hk hk' => ?_) (fun k hk hk' hk'' => ?_)
         · have hkv : k < vs.length := by simpa using hk
@@ -2376,7 +2380,7 @@ theorem HasTypeY.dissolveAt {Γ : LftCtx} (hD : D.WellFormed)
     obtain ⟨hst, hnf'⟩ := Value.extSubtype_dissolveAt hto _ rfl hwfc hu (Α := Αn) hΓx hnf
     have hw := hwfc.weak hD
     exact .bot rfl hY hc (Chain.cons hst hch) hxf hcompat
-      (hbotF (.base rfl rfl) hwfc hΓx hdist hf)
+      (hbotF (.base rfl rfl) hwfc ⟨rfl, hΓx.2⟩ hdist hf)
       ((hst.toCompatRec_target hD hw.toBC hw.toBC_closed).trans hct) hnf'
   | @ifThenElseTrue _ _ _ _ _ _ _ v_c _ τ_i_0 τ₁ _ s hsrc htgt hYv hUv hUvY hdisj hnf hcont ih =>
     intro hwf hu hΓx hdist hbotF

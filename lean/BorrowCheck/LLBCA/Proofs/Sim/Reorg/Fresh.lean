@@ -1527,13 +1527,14 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         (Nat.eq_zero_of_le_zero (((Multiset.count_le_of_le α (lftBudgetSum_ge hi'')).trans
           (Multiset.count_le_of_le α hsumU)).trans_eq hYα)))
   case adt =>
-    intro Γx μ _ Y U inside v T T_d n cns αs τs vs ηs Γ' Ys Us
-      hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs hfields ih C hΓx hC hμ
-      hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v T T_d n cns αs τs vs ηs γs Γ' Ys Us
+      hv hd hshape hlenτ hm hlenvs hclause hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs hfields
+      ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
-    refine .adt rfl hd hshape hlenτ hm hlenvs ?_ rfl hlenY hlenU hconsY hnconsY hUs ?_
+    refine .adt rfl hd hshape hlenτ hm hlenvs ?_ hnil hγ (by simpa [BC.ExtLftCtx.ext] using hγcs)
+      rfl hlenY hlenU hconsY hnconsY hUs ?_
     · intro hc
       obtain ⟨lfts, he, hα, hhead⟩ := hclause hc
       have hall : BC.Value.AllValidLifetimes Γ (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
@@ -1633,7 +1634,10 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1) hsub)
       (ih C rfl hC (BC.LftLiveOpt.ne_fresh hfresh hal.1)
         (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.1 γ hγ))
-        hal.2.2.2.2.2.2 ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα)
+        hal.2.2.2.2.2.2 ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret)
+        (by
+          rw [Multiset.count_add, hYα, count_hidden_zero_of hfresh hal.2.2.2.2.2.2
+            (by simpa only [Value.retained] using hret)]))
   case virtualMutLoan =>
     intro Γx μ _ Y U inside v v_inner β₀ β τ_f τs hv hforget hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
@@ -1837,7 +1841,8 @@ private theorem HasTypeY.addLiveBot {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {α : Li
     (hYX : Y₁ + X.val ≤ U) (hcons : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
     (hch : Chain D Δ Γ Y₁ Α .regular v.toBC τ')
     (hforg : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
-    (hcompat : BC.Compat D τ' τ_b) (hforgU : ForgettableU D Δ Γ none Α Y U false v)
+    (hcompat : BC.Compat D τ' τ_b)
+    (hforgU : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false v)
     (hct : CompatType D v τ_b) (hnf : Γ.NoForbidden v.toBC) (hbb : BC.Compat D τ_b τ'_b) :
     HasTypeY D Δ (addLiveX Γ α) Α Y U v (.bot τ'_b) := by
   -- TODO(exadt-w3): HasType-Bot across `addLive α`. The chain `v.toBC ≤* τ'` and the BC

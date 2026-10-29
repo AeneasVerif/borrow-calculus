@@ -327,9 +327,9 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hdead hal.1,
               ih (by omega) hwfInner hal.2 hinner'⟩
-        | adt hv _ _ _ _ _ _ hΓ' hlenY hlenU _ _ _ hfields =>
+        | adt hv _ _ _ _ _ _ _ _ _ hΓ' hlenY hlenU _ _ _ hfields =>
             subst hv hΓ'
-            rw [BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
+            rw [BC.ExtLftCtx.extendC_leEach_union, BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
             simp only [Value.StructMoveable]
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw

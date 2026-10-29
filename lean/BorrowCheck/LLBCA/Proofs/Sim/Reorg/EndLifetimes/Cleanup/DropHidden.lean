@@ -613,10 +613,11 @@ theorem ForgettableU.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Op
       | _ => simp only [reduceCtorEq] at *
   | .adt _ _ _ _ _ vs _, Α, Y, U, inside, h => by
       cases h with
-      | adt hv hd hlenα hlenτ hm hlenvs hcons hΓ' hlenY hlenU hconsY hnconsY hUs hall =>
+      | adt hv hd hlenα hlenτ hm hlenvs hcons hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs
+          hall =>
           cases hv
           exact .adt (vs := Values.dropDeadHidden vs) rfl hd hlenα hlenτ hm
-            (by simpa using hlenvs) hcons hΓ' (by rw [hlenY]; simp) (by rw [hlenU]; simp)
+            (by simpa using hlenvs) hcons hnil hγ hγcs hΓ' (by rw [hlenY]; simp) (by rw [hlenU]; simp)
             (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun k hk hk' => by
               have hk₀ : k < vs.length := by simpa using hk
               rw [Values.dropDeadHidden_getElem hk₀, Value.hiddenOf_dropDeadHidden]

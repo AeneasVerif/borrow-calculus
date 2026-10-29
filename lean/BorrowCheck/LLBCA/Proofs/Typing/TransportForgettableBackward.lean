@@ -460,7 +460,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) le_rfl
                 (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc'
               rw [add_zero] at hfb
-              exact hfb.mono_budget (budget_of_hiddenOf_le hle hY)
+              exact hfb.mono_budget (Multiset.le_add_right _ _)
           · case neg =>
               -- TODO(exadt-w4): the CMB content is forgotten from its own stored typing above
               -- when (i) `Γ₀ = Γ`, (ii) the index `Α_c` of the cyclic pair holds no hidden

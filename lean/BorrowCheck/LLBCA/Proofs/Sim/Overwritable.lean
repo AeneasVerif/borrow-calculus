@@ -170,10 +170,10 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact .deadShrBorrow rfl
         | box hv => exact .box hv
-        | adt hv hd hα hτ hn hlen hclause hΓ' hlenY hlenU _ _ _ hfields =>
-            rename_i Τ T_d n cons αs τs vs ηs Γ' _ _ _ _ _
+        | adt hv hd hα hτ hn hlen hclause _ _ _ hΓ' hlenY hlenU _ _ _ hfields =>
+            rename_i Τ T_d n cons αs τs vs ηs γs Γ' _ _ _ _ _ _ _ _
             subst hv hΓ'
-            rw [BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
+            rw [BC.ExtLftCtx.extendC_leEach_union, BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
             refine .adt rfl ?_
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw

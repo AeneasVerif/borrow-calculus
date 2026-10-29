@@ -265,7 +265,9 @@ private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftS
   | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     subst hv
     refine .bot htgt hY hc (activationCut_image ▸ hch) hxf hcompat
-      (Forgettable.of_resBorrow_activate (resBorrow_notForbidden_of_image hnf) hf) ?_
+      (Forgettable.of_resBorrow_activate
+        (resBorrow_notForbidden_of_image (ℓ := ℓ) (α₀ := α₀) (p_b := p_b) (ts_b := ts_b)
+          (β₀ := β₀) (f_b_0 := f_b_0) (f_b := f_b) (BC.ExtLftCtx.noForbidden_ext _ _)) hf) ?_
       (activationCut_image ▸ hnf)
     unfold CompatType at hct ⊢
     rw [activationCut_image]

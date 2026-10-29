@@ -320,13 +320,15 @@ theorem ForgettableU.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
     exact .box hv (ih hμ)
   case adt =>
     intros
-    rename_i Γ μ _ _ _ _ _ _ _ _ _ _ _ _ ηs _ _ _ hv hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
-      hlenU hconsY hnconsY hUY _ ih hμ
+    rename_i Γ μ _ _ _ _ _ _ _ _ _ _ _ _ ηs γs _ _ _ hv hd hcons hlenτ hn hlenvs hfold hnil hγ
+      hγcs hΓ' hlenY hlenU hconsY hnconsY hUY _ ih hμ
     subst hΓ'
-    have heq : Γ.extendC (BC.LftOptConstraint.leEach μ ηs) =
-        Γ.extendC (BC.LftOptConstraint.leEach none ηs) := by
+    have heq : Γ.extendC (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs) =
+        Γ.extendC (BC.LftOptConstraint.leEach none ηs ∪ BC.LftOptConstraint.leEach none γs) := by
+      rw [BC.ExtLftCtx.extendC_leEach_union, BC.ExtLftCtx.extendC_leEach_union]
       simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.LftCtx.extend_leEach_dead hμ]
-    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hlenU hconsY hnconsY hUY
+    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) hnil hγ hγcs rfl hlenY hlenU hconsY
+      hnconsY hUY
       (fun k hk hk' hk'' => ?_)
     · obtain ⟨αs, h₁, h₂, hf⟩ := hfold hc
       exact ⟨αs, h₁, h₂, chainForget.mu_dead_none hμ hf⟩
@@ -448,13 +450,15 @@ theorem ForgettableU.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
     exact .box hv (ih h0 hμ)
   case adt =>
     intros
-    rename_i Γ μ₀ _ _ _ _ _ _ _ _ _ _ _ _ ηs _ _ _ hv hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
-      hlenU hconsY hnconsY hUY _ ih h0 hμ
+    rename_i Γ μ₀ _ _ _ _ _ _ _ _ _ _ _ _ ηs γs _ _ _ hv hd hcons hlenτ hn hlenvs hfold hnil hγ
+      hγcs hΓ' hlenY hlenU hconsY hnconsY hUY _ ih h0 hμ
     subst hΓ' h0
-    have heq : Γ.extendC (BC.LftOptConstraint.leEach μ ηs) =
-        Γ.extendC (BC.LftOptConstraint.leEach none ηs) := by
+    have heq : Γ.extendC (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs) =
+        Γ.extendC (BC.LftOptConstraint.leEach none ηs ∪ BC.LftOptConstraint.leEach none γs) := by
+      rw [BC.ExtLftCtx.extendC_leEach_union, BC.ExtLftCtx.extendC_leEach_union]
       simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.LftCtx.extend_leEach_dead hμ]
-    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hlenU hconsY hnconsY hUY
+    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) hnil hγ hγcs rfl hlenY hlenU hconsY
+      hnconsY hUY
       (fun k hk hk' hk'' => ?_)
     · obtain ⟨αs, h₁, h₂, hf⟩ := hfold hc
       exact ⟨αs, h₁, h₂, chainForget.none_mu_dead hμ hf⟩

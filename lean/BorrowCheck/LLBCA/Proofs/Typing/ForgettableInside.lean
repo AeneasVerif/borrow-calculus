@@ -109,12 +109,13 @@ theorem ForgettableU.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .box hv hin
   case adt =>
     intros
-    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs _ ih
+    rename_i hv hd hshape hlenτ hm hlenvs hclause hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs
+      _ ih
     exact .adt hv hd hshape hlenτ hm hlenvs
       (fun hc => by
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
         exact ⟨αs, hsome, hlenα, hforget.inside_true⟩)
-      hΓ' hlenY hlenU hconsY hnconsY hUs ih
+      hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs ih
   case bot =>
     intros
     rename_i hv

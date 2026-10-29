@@ -354,7 +354,10 @@ theorem ForgettableU.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .cyclicMutBorrow rfl hY hcs
             (hchain.expandRec hD s c hw.2.2.2.2.1.toL hw.2.2.2.2.1.closed
               (chain_disjoint_of_empty hX hcs))
-            (ih (by simp at hsz; omega) hin hw.2.2.1 hv.2.2.2.2.2.2 (hg.child (e := .cycle) rfl) hX)
+            (by
+              rw [Value.hiddenOf_expandFn]
+              exact ih (by simp at hsz; omega) hin hw.2.2.1 hv.2.2.2.2.2.2
+                (hg.child (e := .cycle) rfl) hX)
       | virtualMutLoan he hbc hin =>
           subst he
           rename_i w β₀ β f ts
@@ -563,12 +566,14 @@ theorem ForgettableU.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .mutBorrow rfl hY hcs hsub'
             (by rw [Value.toBC_expand s c w hgw]; exact hnf.expandFn s c)
             (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.2.2 hgw hX)
-      | adt he hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenU hconsY hnconsY hUs hin =>
+      | adt he hd hshape hlenτ hn hlenvs hfold hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs
+          hin =>
           subst he
-          rename_i T T_d n cons αs ts vs ηs Γ' Ys Us
+          rename_i T T_d n cons αs ts vs ηs γs Γ' Ys Us
           simp only [Value.WeakWellFormed] at hw
           simp only [Value.expandFn]
-          refine .adt rfl hd hshape ?_ hn (by simpa only [List.length_map] using hlenvs) ?_ hΓ'
+          refine .adt rfl hd hshape ?_ hn (by simpa only [List.length_map] using hlenvs) ?_ hnil hγ
+            hγcs hΓ'
             (by simpa only [List.length_map] using hlenY)
             (by simpa only [List.length_map] using hlenU) ?_ ?_ hUs ?_
           · cases cons with
@@ -902,7 +907,7 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     obtain ⟨hat', hcomp'⟩ := hat.expandRec hD s c hw.toBC hw.toBC_closed
       (exists_inter_consumed_of_empty hΓ)
     exact HasTypeY.bot_of_at (by simp only [BC.Value.expandFn]) (hbc ▸ hat')
-      (hcomp'.trans hcompat) (hf.expandFn hD s c hw hv hg hΓ)
+      (hcomp'.trans hcompat) (hf.expandFn hD s c hw hv hg rfl)
       (CompatType.expand_left s c hw hg hct) (hbc ▸ noForbidden_expandFn s c hnf)
   | @ifThenElseTrue Γ Α Y U Y_v U_v _ v_c _ τ_i_0 τ τ' s' hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro hΓ hw hv hg

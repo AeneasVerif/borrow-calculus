@@ -299,8 +299,10 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       obtain ⟨Α', u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets he
       have hu : u.eraseCyclicSets = v_c.eraseCyclicSets := by
         simpa only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq, true_and] using he
-      exact .cyclicMutBorrow rfl hY hcs hs ((ih _ hu (hg.child (e := .cycle) rfl rfl)).mono_alpha
-        (hg (Read.base rfl rfl) (Read.base rfl rfl)))
+      refine .cyclicMutBorrow rfl hY hcs hs ?_
+      rw [Value.hiddenOf_eq_of_eraseCyclicSets hu]
+      exact (ih _ hu (hg.child (e := .cycle) rfl rfl)).mono_alpha
+        (hg (Read.base rfl rfl) (Read.base rfl rfl))
   case virtualMutLoan =>
       intro Γ μ Α Y U inside v v_inner β₀ β τ_f τs hv hf hc ih v' he hg
       subst hv
@@ -387,12 +389,12 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       rw [← Value.toBC_eq_of_eraseCyclicSets hu] at hs hnf
       exact .mutBorrow rfl hY hcs hs hnf (ih _ hu (hg.child (e := .deref) rfl rfl))
   case adt =>
-      intro Γ μ Α Y U inside v T T_d n cons αs τs vs ηs Γ' Ys Us hv hd hcons hlenτ hn hlenvs hfold
-        hΓ' hlenY hlenU hconsY hnconsY hUs hc ih v' he hg
+      intro Γ μ Α Y U inside v T T_d n cons αs τs vs ηs γs Γ' Ys Us hv hd hcons hlenτ hn hlenvs
+        hfold hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs hc ih v' he hg
       subst hv
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
       obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
-      exact .adt rfl hd hcons hlenτ hn (by omega) hfold hΓ' (by omega) (by omega)
+      exact .adt rfl hd hcons hlenτ hn (by omega) hfold hnil hγ hγcs hΓ' (by omega) (by omega)
         (fun hc' => ⟨(hconsY hc').1, (hconsY hc').2.1, fun k hk hk' => by
           rw [Value.hiddenOf_eq_of_eraseCyclicSets (hget k hk (by omega))]
           exact (hconsY hc').2.2 k (by omega) hk'⟩)

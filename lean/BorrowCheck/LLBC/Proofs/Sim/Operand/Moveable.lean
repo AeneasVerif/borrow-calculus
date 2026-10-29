@@ -401,9 +401,9 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       simp only [moveShape]
   | box hv hi => subst hv; simp only [moveShape]
-  | adt hv hd hα hτ hm hlen hc hΓ' hlenY hlenU _ _ _ hs =>
+  | adt hv hd hα hτ hm hlen hc _ _ _ hΓ' hlenY hlenU _ _ _ hs =>
       subst hv
-      rw [hΓ', BC.ExtLftCtx.ext_extendC_leEach_none] at hs
+      rw [hΓ', BC.ExtLftCtx.extendC_leEach_union, BC.ExtLftCtx.ext_extendC_leEach_none] at hs
       simp only [moveShape]
       intro w hwmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem

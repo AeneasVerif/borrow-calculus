@@ -538,7 +538,8 @@ private theorem HasTypeY.write_congr_aux
   | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     intro P out hΓK _ hok hr hw _
     have hbc' := hw.toBC_congr hr hbc
-    refine .bot htgt hY hc (hbc' ▸ hch) hxf hcompat (hforget hΓK hok hr hw hf) ?_ (hbc' ▸ hnf)
+    refine .bot htgt hY hc (hbc' ▸ hch) hxf hcompat
+      (hforget (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hok hr hw hf) ?_ (hbc' ▸ hnf)
     unfold CompatType at hct ⊢
     rw [hbc']
     exact hct
@@ -693,7 +694,8 @@ private theorem HasTypeY.write_back_aux
       Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ Γ none Α Y U false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u → CompatType D u τ_b →
+      Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α Y U u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (h : HasTypeY D Δ Γ Α Y U v τ) :
@@ -875,7 +877,8 @@ theorem HasTypeY.write_back
       Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ Γ none Α Y U false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u → CompatType D u τ_b →
+      Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α Y U u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (h : HasTypeY D Δ Γ Α Y U v τ) (hΓ : Γ.exists = ∅) (hΓK : Γ.consumed ⊆ K)
@@ -906,7 +909,8 @@ theorem HasType.write_back
       Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ Γ none Α Y U false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u → CompatType D u τ_b →
+      Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α Y U u' (.bot τ_b))
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (h : HasType D Δ Γ Α v τ) (hvK : v.hiddenOf.toFinset ⊆ K) {P : PathElems} {out : Value}
@@ -1399,6 +1403,12 @@ private theorem write_noForbidden_in {D : BC.DeclCtx} {Δ : TyVarCtx} {old new c
     (fun h => LeafCtx.sealCtx h) (fun h => LeafCtx.restrictCtx h _) hw hleafStep hr (Α := ∅) hk
     (noForbidden_of_avoid hk.1 hk.2.2 hcnf)).2
 
+/-- The support of a sum of budgets bounded by `K`. -/
+theorem toFinset_add_subset {m m' : Multiset Lifetime} {K : Finset Lifetime}
+    (hm : m.toFinset ⊆ K) (hm' : m'.toFinset ⊆ K) : (m + m').toFinset ⊆ K := by
+  rw [Multiset.toFinset_add]
+  exact Finset.union_subset hm hm'
+
 /-- The hypotheses of `ForgettableU.write_back` at the child on the path. -/
 private theorem write_back_child {v c : Value} {e : PathElem} {Pi : PathElems}
     {K : Finset Lifetime} (hch : v.childAt e = some c)
@@ -1479,8 +1489,11 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
     cases h with
     | cyclicMutBorrow he hY hcs hch hin =>
       cases he
-      exact .cyclicMutBorrow rfl hY hcs hch (ih hadt hret hleafStep hleafForget (hr.after_child rfl) hpc hcK hΓ hΓK
-        hYK hUK (noForbidden_of_avoid hΓ hΓK hcnf) hin)
+      have hrc := hr.after_child rfl
+      refine .cyclicMutBorrow rfl hY hcs hch ?_
+      rw [hinner.hiddenOf_congr hrc hadt hret]
+      exact ih hadt hret hleafStep hleafForget hrc hpc hcK hΓ hΓK (toFinset_add_subset hcK hYK)
+        (toFinset_add_subset hcK hUK) (noForbidden_of_avoid hΓ hΓK hcnf) hin
     | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hv hP hout hinner ih =>
     subst hv hP hout
@@ -1608,7 +1621,8 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
     have hhid := hinner.hiddenOf_congr hrc hadt hret
     obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
     cases h with
-    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
+    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hnil hγ hγcs
+        hΓ' hlenY
         hlenU hconsY hnconsY hUs hall =>
       cases he
       have hYsK : ∀ j (hj : j < Ys.length), Ys[j].toFinset ⊆ K := by
@@ -1633,7 +1647,7 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
       have hΓ'c : Γ'.consumed = Γ.consumed := by
         subst hΓ'
         simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend]
-      refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hΓ'
+      refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hnil hγ hγcs hΓ'
         (by simpa using hlenY) (by simpa using hlenU)
         (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun j hj hj' => ?_⟩)
         (fun hc j hj hj' => ?_) hUs (fun j hj hj' hj'' => ?_)
@@ -1738,8 +1752,10 @@ theorem ForgettableU.write_back_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : V
     cases h with
     | cyclicMutBorrow he hY hcs hch hin =>
       cases he
-      exact .cyclicMutBorrow rfl hY hcs hch
-        (ih hadt hret hleafStep hleafForget (hr.after_child rfl) hΓ hin)
+      have hrc := hr.after_child rfl
+      refine .cyclicMutBorrow rfl hY hcs hch ?_
+      rw [hinner.hiddenOf_congr hrc hadt hret]
+      exact ih hadt hret hleafStep hleafForget hrc hΓ hin
     | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hv hP hout hinner ih =>
     subst hv hP hout
@@ -1848,13 +1864,14 @@ theorem ForgettableU.write_back_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : V
     have hhid := hinner.hiddenOf_congr hrc hadt hret
     obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
     cases h with
-    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
+    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hnil hγ hγcs
+        hΓ' hlenY
         hlenU hconsY hnconsY hUs hall =>
       cases he
       have hΓ'e : Γ'.exists = ∅ := by
         subst hΓ'
         simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hΓ]
-      refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hΓ'
+      refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hnil hγ hγcs hΓ'
         (by simpa using hlenY) (by simpa using hlenU)
         (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun j hj hj' => ?_⟩)
         (fun hc j hj hj' => ?_) hUs (fun j hj hj' hj'' => ?_)
@@ -1906,22 +1923,22 @@ theorem HasTypeY.bot_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       Q' ≠ [] → c.toBC.lifetimes ∩ K = ∅)
     (huK : u.hiddenOf.toFinset ⊆ K)
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U Y₁ : Multiset Lifetime} {τ_b τ' : BC.Value}
-    {X : Finset Lifetime} (hΓ : Γ.exists = ∅) (hΓK : Γ.consumed ⊆ K) (hYK : Y.toFinset ⊆ K)
+    {X : Finset Lifetime} (hΓ : Γ.exists = ∅) (_hΓK : Γ.consumed ⊆ K) (hYK : Y.toFinset ⊆ K)
     (hUK : U.toFinset ⊆ K) (hY : Y₁ + X.val ≤ U)
     (hc : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
     (hch : Chain D Δ Γ Y₁ Α .regular u.toBC τ')
     (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
     (hcompat : BC.Compat D τ' τ_b)
-    (hf : ForgettableU D Δ Γ none Α Y U false u) (hct : CompatType D u τ_b)
+    (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u) (hct : CompatType D u τ_b)
     (hnf : Γ.NoForbidden u.toBC) :
     HasTypeY D Δ Γ Α Y U u' (.bot τ_b) := by
   obtain ⟨hstep, hnf'⟩ := Write.extSubtype_back hw hleafStep hr (Α := Α) hΓ hnf
   have hch' : Chain D Δ Γ Y₁ Α .regular u'.toBC τ' :=
     (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
       (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
-  have hf' : ForgettableU D Δ Γ none Α Y U false u' :=
-    ForgettableU.write_back hadt hret hleafStep hleafForget hw hr K hpath huK hΓ hΓK hYK hUK hnf
-      hf
+  have hf' : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u' :=
+    ForgettableU.write_back hadt hret hleafStep hleafForget hw hr K hpath huK rfl
+      (by simp [BC.ExtLftCtx.ext]) hYK hUK (BC.ExtLftCtx.noForbidden_ext _ _) hf
   have hct' : CompatType D u' τ_b :=
     (hstep.toCompatRec_target hD hwf.toBC hwf.toBC_closed).trans hct
   exact .bot rfl hY hc hch' hxf hcompat hf' hct' hnf'
@@ -2060,15 +2077,15 @@ theorem HasTypeY.bot_write_back_nf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
     (hch : Chain D Δ Γ Y₁ Α .regular u.toBC τ')
     (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
     (hcompat : BC.Compat D τ' τ_b)
-    (hf : ForgettableU D Δ Γ none Α Y U false u) (hct : CompatType D u τ_b)
+    (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u) (hct : CompatType D u τ_b)
     (hnf : Γ.NoForbidden u.toBC) :
     HasTypeY D Δ Γ Α Y U u' (.bot τ_b) := by
   obtain ⟨hstep, hnf'⟩ := Write.extSubtype_back hw hleafStep hr (Α := Α) hΓ hnf
   have hch' : Chain D Δ Γ Y₁ Α .regular u'.toBC τ' :=
     (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
       (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
-  have hf' : ForgettableU D Δ Γ none Α Y U false u' :=
-    ForgettableU.write_back_nf hadt hret hleafStep hleafForget hw hr hΓ hf
+  have hf' : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u' :=
+    ForgettableU.write_back_nf hadt hret hleafStep hleafForget hw hr rfl hf
   have hct' : CompatType D u' τ_b :=
     (hstep.toCompatRec_target hD hwf.toBC hwf.toBC_closed).trans hct
   exact .bot rfl hY hc hch' hxf hcompat hf' hct' hnf'
@@ -2157,7 +2174,9 @@ theorem ForgettableU.write_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Val
     cases h with
     | cyclicMutBorrow he hY hcs hch hin =>
       cases he
-      exact .cyclicMutBorrow rfl hY hcs hch (ih hbc hadt hret hleaf hrc hin)
+      refine .cyclicMutBorrow rfl hY hcs hch ?_
+      rw [hinner.hiddenOf_congr hrc hadt hret]
+      exact ih hbc hadt hret hleaf hrc hin
     | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hv hP hout hinner ih =>
     subst hv hP hout
@@ -2264,9 +2283,9 @@ theorem ForgettableU.write_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Val
     have hhid := hinner.hiddenOf_congr hrc hadt hret
     obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
     cases h with
-    | adt he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY hlenU hconsY hnconsY hUs hall =>
+    | adt he hd hcons hlenτ hn hlenvs hfold hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs hall =>
       cases he
-      refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hΓ'
+      refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hnil hγ hγcs hΓ'
         (by simpa using hlenY) (by simpa using hlenU)
         (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun j hj hj' => ?_⟩)
         (fun hc j hj hj' => ?_) hUs (fun j hj hj' hj'' => ?_)
@@ -2400,7 +2419,8 @@ private theorem HasTypeY.write_back_grow_aux
       Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ Γ none Α Y U false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u → CompatType D u τ_b →
+      Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α (Y + S) U u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (h : HasTypeY D Δ Γ Α Y U v τ) :
@@ -2582,7 +2602,8 @@ theorem HasTypeY.write_back_grow
       Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ Γ none Α Y U false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u → CompatType D u τ_b →
+      Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α (Y + S) U u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (h : HasTypeY D Δ Γ Α Y U v τ) (hΓ : Γ.exists = ∅) (hle : BC.Ctx.Le Γ₀ Γ.ctx)
@@ -2667,8 +2688,15 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
     cases h with
     | cyclicMutBorrow he hY hcs hch hin =>
       cases he
-      exact .cyclicMutBorrow rfl hY hcs hch (ih hleafStep hleafForget (hr.after_child rfl) (grow_child rfl hgrow) hpc hcK hΓ hle hΓK
-        hYK hUK (noForbidden_of_avoid hΓ hΓK hcnf) hin)
+      have hgc := grow_child rfl hgrow (Read.base rfl rfl) rfl hinner
+      refine .cyclicMutBorrow rfl hY hcs hch ?_
+      have hc' := ih hleafStep hleafForget (hr.after_child rfl) (grow_child rfl hgrow) hpc hcK hΓ hle
+        hΓK (toFinset_add_subset hcK hYK) (toFinset_add_subset hcK hUK)
+        (noForbidden_of_avoid hΓ hΓK hcnf) hin
+      rw [hgc]
+      refine hc'.mono_budget ?_ ?_
+      · exact Multiset.le_iff_count.mpr fun a => by simp only [Multiset.count_add]; omega
+      · exact Multiset.le_iff_count.mpr fun a => by simp only [Multiset.count_add]; omega
     | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hv hP hout hinner ih =>
     subst hv hP hout
@@ -2793,7 +2821,8 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
     obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
     subst hvi
     cases h with
-    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
+    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hnil hγ hγcs
+        hΓ' hlenY
         hlenU hconsY hnconsY hUs hall =>
       cases he
       have hiY : i < Ys.length := hlenY ▸ hi
@@ -2824,7 +2853,7 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
         subst hΓ'
         simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend]
       refine .adt (Ys := Ys.set i (Ys[i] + S)) rfl hd hcons hlenτ hn (by simpa using hlenvs)
-        hfold hΓ' (by simpa using hlenY) (by simpa using hlenU)
+        hfold hnil hγ hγcs hΓ' (by simpa using hlenY) (by simpa using hlenU)
         (fun hc => ⟨by rw [lftBudgetSum_set_add hiY]; exact add_le_add_left (hconsY hc).1 S,
           (hconsY hc).2.1, fund_set_grow hi hiY (hconsY hc).2.2 hhid⟩)
         (fun hc j hj hj' => ?_) (uses_set_grow hUs hiY) (fun j hj hj' hj'' => ?_)
@@ -2932,8 +2961,14 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
     cases h with
     | cyclicMutBorrow he hY hcs hch hin =>
       cases he
-      exact .cyclicMutBorrow rfl hY hcs hch (ih hleafStep hleafForget (hr.after_child rfl) (grow_child rfl hgrow) hcK hΓ hle hΓK
-        hYK hUK hin)
+      have hgc := grow_child rfl hgrow (Read.base rfl rfl) rfl hinner
+      refine .cyclicMutBorrow rfl hY hcs hch ?_
+      have hc' := ih hleafStep hleafForget (hr.after_child rfl) (grow_child rfl hgrow) hcK hΓ hle
+        hΓK (toFinset_add_subset hcK hYK) (toFinset_add_subset hcK hUK) hin
+      rw [hgc]
+      refine hc'.mono_budget ?_ ?_
+      · exact Multiset.le_iff_count.mpr fun a => by simp only [Multiset.count_add]; omega
+      · exact Multiset.le_iff_count.mpr fun a => by simp only [Multiset.count_add]; omega
     | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hv hP hout hinner ih =>
     subst hv hP hout
@@ -3050,7 +3085,8 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
     obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hget
     subst hvi
     cases h with
-    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
+    | @adt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' Ys Us he hd hcons hlenτ hn hlenvs hfold hnil hγ hγcs
+        hΓ' hlenY
         hlenU hconsY hnconsY hUs hall =>
       cases he
       have hiY : i < Ys.length := hlenY ▸ hi
@@ -3081,7 +3117,7 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
         subst hΓ'
         simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend]
       refine .adt (Ys := Ys.set i (Ys[i] + S)) rfl hd hcons hlenτ hn (by simpa using hlenvs)
-        hfold hΓ' (by simpa using hlenY) (by simpa using hlenU)
+        hfold hnil hγ hγcs hΓ' (by simpa using hlenY) (by simpa using hlenU)
         (fun hc => ⟨by rw [lftBudgetSum_set_add hiY]; exact add_le_add_left (hconsY hc).1 S,
           (hconsY hc).2.1, fund_set_grow hi hiY (hconsY hc).2.2 hhid⟩)
         (fun hc j hj hj' => ?_) (uses_set_grow hUs hiY) (fun j hj hj' hj'' => ?_)
@@ -3154,7 +3190,7 @@ theorem HasTypeY.bot_write_back_grow {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     (hch : Chain D Δ Γ Y₁ Α .regular u.toBC τ')
     (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
     (hcompat : BC.Compat D τ' τ_b)
-    (hf : ForgettableU D Δ Γ none Α Y U false u) (hct : CompatType D u τ_b)
+    (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u) (hct : CompatType D u τ_b)
     (hnf : Γ.NoForbidden u.toBC) :
     HasTypeY D Δ Γ Α (Y + S) U u' (.bot τ_b) := by
   obtain ⟨hstep, hnf'⟩ := Write.extSubtype_back_in (R := LeafCtx Γ₀ K) (fun h => h.1)
@@ -3162,9 +3198,9 @@ theorem HasTypeY.bot_write_back_grow {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
   have hch' : Chain D Δ Γ Y₁ Α .regular u'.toBC τ' :=
     (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
       (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
-  have hf' : ForgettableU D Δ Γ none Α (Y + S) U false u' :=
-    ForgettableU.write_back_grow hleafStep hleafForget hw hr hgrow hpath huK hΓ hle hΓK hYK hUK
-      hnf hf
+  have hf' : ForgettableU D Δ (.ext Γ.ctx) none Α (Y + S) U false u' :=
+    ForgettableU.write_back_grow hleafStep hleafForget hw hr hgrow hpath huK rfl hle
+      (by simp [BC.ExtLftCtx.ext]) hYK hUK (BC.ExtLftCtx.noForbidden_ext _ _) hf
   have hct' : CompatType D u' τ_b :=
     (hstep.toCompatRec_target hD hwf.toBC hwf.toBC_closed).trans hct
   exact .bot rfl hY hc hch' hxf hcompat hf' hct' hnf'
@@ -3246,7 +3282,7 @@ theorem HasTypeY.bot_write_back_grow_nf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
     (hch : Chain D Δ Γ Y₁ Α .regular u.toBC τ')
     (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
     (hcompat : BC.Compat D τ' τ_b)
-    (hf : ForgettableU D Δ Γ none Α Y U false u) (hct : CompatType D u τ_b)
+    (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false u) (hct : CompatType D u τ_b)
     (hnf : Γ.NoForbidden u.toBC) :
     HasTypeY D Δ Γ Α (Y + S) U u' (.bot τ_b) := by
   obtain ⟨hstep, hnf'⟩ := Write.extSubtype_back_in (R := LeafCtx Γ₀ K) (fun h => h.1)
@@ -3255,8 +3291,9 @@ theorem HasTypeY.bot_write_back_grow_nf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
   have hch' : Chain D Δ Γ Y₁ Α .regular u'.toBC τ' :=
     (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
       (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
-  have hf' : ForgettableU D Δ Γ none Α (Y + S) U false u' :=
-    ForgettableU.write_back_grow_nf hleafStep hleafForget hw hr hgrow huK hΓ hle hΓK hYK hUK hf
+  have hf' : ForgettableU D Δ (.ext Γ.ctx) none Α (Y + S) U false u' :=
+    ForgettableU.write_back_grow_nf hleafStep hleafForget hw hr hgrow huK rfl hle
+      (by simp [BC.ExtLftCtx.ext]) hYK hUK hf
   have hct' : CompatType D u' τ_b :=
     (hstep.toCompatRec_target hD hwf.toBC hwf.toBC_closed).trans hct
   exact .bot rfl hY hc hch' hxf hcompat hf' hct' hnf'
