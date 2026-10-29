@@ -542,6 +542,11 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
         (hwrapBack α') (hwrapBC α' (Or.inl rfl)) (hleafVF α')
+        (Value.HiddenRBs.fakeMutLoan (hsequence.hiddenRBs
+          ((hinv.hiddenInv.hiddenRBs.read hread).of_read
+            (Read.cons_iff.mpr ⟨v,
+              (rfl : (Value.virtualMutLoan α₀ α v τ_f τs).childAt .loan = some v),
+              .base rfl rfl⟩))))
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -675,6 +680,11 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
         (hwrapBack α') (hwrapBC α' (Or.inr rfl)) (hleafVF α')
+        (Value.HiddenRBs.fakeMutLoan (hsequence.hiddenRBs
+          ((hinv.hiddenInv.hiddenRBs.read hread).of_read
+            (Read.cons_iff.mpr ⟨v,
+              (rfl : (Value.virtualMutLoan α₀ α v τ_f τs).childAt .loan = some v),
+              .base rfl rfl⟩))))
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -1391,7 +1401,12 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
               (Finset.ext fun x => by rw [← Value.mem_hiddenAdtM, ← Value.mem_hiddenAdtM, hM])
               hwrite_b
           exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
-            (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2⟩)⟩,
+            (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2,
+            (by
+              -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after this hard ending step (borrow write): the reserved borrows of
+              -- the written values are reserved borrows of the pre-step environment (or moved
+              -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
+              exact sorry)⟩)⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)

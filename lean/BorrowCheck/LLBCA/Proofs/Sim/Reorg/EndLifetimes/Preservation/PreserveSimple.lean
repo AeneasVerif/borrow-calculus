@@ -441,6 +441,52 @@ private theorem SimpleEndPair.own_eq {Γ : BC.LftCtx} {old new : Value}
   | fakeMutLoan hold hnew => subst hold hnew; rfl
   | cyclicMutLoan hold hnew _ => subst hold hnew; rfl
 
+/-- The reserved borrows of a value whose head satisfies the reserved-borrow conjunct and whose
+    children are children of `old` satisfy it when those of `old` do. -/
+private theorem Value.HiddenRBs.of_head {Γ : LftCtx} {old new : Value}
+    (h : old.HiddenRBs Γ)
+    (hhead : ∀ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
+      new = .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f → HiddenRBOk Γ α₀ α β)
+    (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c) : new.HiddenRBs Γ := by
+  intro S res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  cases S with
+  | nil => exact hhead _ _ _ _ _ _ _ _ _ _ (hr.det (.base rfl rfl)).symm
+  | cons e S' =>
+    obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+    exact h (e :: S') _ _ _ _ _ _ _ _ _ _ (Read.cons_iff.mpr ⟨c, hch e c hc, hrc⟩)
+
+private theorem childAt_same {old new : Value}
+    (h : ∀ e, new.childAt e = old.childAt e) :
+    ∀ e c, new.childAt e = some c → old.childAt e = some c :=
+  fun e _ hc => (h e) ▸ hc
+
+/-- A simple ending step keeps the reserved-borrow conjunct of `hidden_wf` (a reserved borrow
+    only loses its dead borrow lifetime, and `∅` is dead). -/
+private theorem SimpleEndPair.hiddenRBs {Γk : BC.LftCtx} {Γ : LftCtx} {old new : Value}
+    (h : SimpleEndPair Γk old new) (ho : old.HiddenRBs Γ) : new.HiddenRBs Γ := by
+  cases h with
+  | resBorrowKeep hold hnew _ =>
+    subst hold hnew
+    refine ho.of_head (fun res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f he => ?_) (childAt_same (fun e => by cases e with
+      | var => rfl | deref => rfl | loan => rfl | cycle => rfl | bot => rfl | field => rfl
+      | ifThenElse => rfl))
+    cases he
+    obtain ⟨h₁, -, -⟩ := ho [] _ _ _ _ _ _ _ _ _ _ (.base rfl rfl)
+    refine ⟨h₁, ⟨fun b hb _ => ?_, Or.inl BC.LftDead.empty⟩⟩
+    cases hb
+  | resLoanKeep hold hnew _ | cyclicResBorrowKeep hold hnew _ | shrLoan hold hnew _
+  | mutBorrowKeep hold hnew _ | cyclicMutBorrowKeep hold hnew _ | cyclicMutLoan hold hnew _ =>
+    subst hold hnew
+    exact ho.of_head (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) (childAt_same (fun e => by cases e with
+      | var => rfl | deref => rfl | loan => rfl | cycle => rfl | bot => rfl | field => rfl
+      | ifThenElse => rfl))
+  | activatedResLoan hold hnew | activatedResBorrow hold hnew | deadMutBorrow hold hnew
+  | deadShrBorrow hold hnew | shrBorrowKeep hold hnew | fakeMutLoan hold hnew =>
+    subst hold hnew
+    exact ho.of_head (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) (childAt_same (fun e => by cases e with
+      | var => rfl | deref => rfl | loan => rfl | cycle => rfl | bot => rfl | field => rfl
+      | ifThenElse => rfl))
+
 private theorem optLftSet_cons_none_subset (α : Option Lifetime) (l : List (Option Lifetime)) :
     optLftSet (none :: l) ⊆ optLftSet (α :: l) := by
   intro x hx
@@ -931,7 +977,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hiddenDistinct :=
         hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM.le
       cyclicCover := hcover
-      transportFree := hfree }⟩,
+      transportFree := hfree
+      hiddenRBs := hinv.hiddenInv.hiddenRBs.write
+        (hpair.hiddenRBs (hinv.hiddenInv.hiddenRBs.read hread)) hwrite }⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

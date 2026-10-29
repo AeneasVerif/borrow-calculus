@@ -8,6 +8,42 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvSubtype
 
 namespace BorrowCheck.LLBCA
 
+/-- The reserved-borrow conjunct of `hidden_wf` along a subtyped value sequence. -/
+theorem subtypedValSequence.hiddenRBs {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {Γ : LftCtx} {v v_r : Value}
+    {τs : List BC.Value} (hseq : subtypedValSequence D Δ Γe Α Λ v τs v_r)
+    (h : v.HiddenRBs Γ) : v_r.HiddenRBs Γ := by
+  -- TODO(exadt-w3): Subtype-ReservedBorrow (and the -Right rules) relate
+  -- `RB res ℓ α₀ α … β₀ β …` to `RB res' ℓ α₀ α' … β₀ β' …` with `α ≤ α'`, `β' ≤ β`; the
+  -- reserved-borrow conjunct of `hidden_wf` for `(α₀, α', β')` needs `α'`, `β'` not hidden
+  -- unless equal to `α₀`, and the third clause for `β'`. Not derivable from the rule's
+  -- premises alone (they do not record that `α'`, `β'` avoid `Γ.hidden`).
+  sorry
+
+/-- A value without children which is not a reserved borrow satisfies the reserved-borrow
+    conjunct of `hidden_wf`. -/
+theorem Value.HiddenRBs.deadMutBorrow {Γ : LftCtx} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime} :
+    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs).HiddenRBs Γ := by
+  refine Value.HiddenRBs.of_not_read fun P _ _ _ _ _ _ _ _ _ _ hr => ?_
+  cases P with
+  | nil => cases hr.det (.base rfl rfl)
+  | cons e P' =>
+    obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+
+/-- A fake mutable loan of a value satisfying the reserved-borrow conjunct satisfies it. -/
+theorem Value.HiddenRBs.fakeMutLoan {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+    (h : v.HiddenRBs Γ) : (Value.fakeMutLoan α v).HiddenRBs Γ :=
+  Value.HiddenRBs.of_oneChild (e := .loan) (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+    (fun e' c hc => by
+      cases e' with
+      | loan =>
+        simp only [Value.childAt, Option.some.injEq] at hc
+        exact ⟨rfl, hc.symm⟩
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc) h
+
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
@@ -64,7 +100,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden)
     /- The leaf obligations of the replacement for the typings re-established along the write
        path (`HasType.endWrite_back`). -/
-    (hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new) :
+    (hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new)
+    /- The reserved-borrow conjunct of `hidden_wf` for the replacement. -/
+    (hnewRB : new.HiddenRBs Γ) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -151,7 +189,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
           hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
             ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub)⟩
       exact ⟨hsub, hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM,
-        hrest.1, hrest.2⟩)⟩,
+        hrest.1, hrest.2, hinv.hiddenInv.hiddenRBs.write hnewRB hwrite⟩)⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

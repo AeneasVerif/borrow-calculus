@@ -825,7 +825,18 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
         -- scopes hidden lifetimes to their value); the moved anchors also need the restored
         -- value's cyclic covers to be live in `toBC(Γ)` (WF gives liveness only).
         exact sorry
-      exact ⟨hsub, hdistinct, hrest.1, hrest.2⟩)⟩,
+      have hcurRB : current.HiddenRBs Γ := (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
+        (Read.cons_iff.mpr ⟨current,
+          (rfl : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).childAt .deref = some current),
+          .base rfl rfl⟩)
+      have hresRB : restored.HiddenRBs Γ := hsequence.hiddenRBs hcurRB
+      have hnewRB : (if vis then Value.fakeMutLoan α'_l restored else restored).HiddenRBs Γ := by
+        cases vis with
+        | false => exact hresRB
+        | true => exact Value.HiddenRBs.fakeMutLoan hresRB
+      exact ⟨hsub, hdistinct, hrest.1, hrest.2,
+        (hinv.hiddenInv.hiddenRBs.write Value.HiddenRBs.deadMutBorrow hwrite_b).write hnewRB
+          hwrite_l⟩)⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry
