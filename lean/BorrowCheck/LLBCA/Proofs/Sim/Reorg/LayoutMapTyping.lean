@@ -7,11 +7,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapExt
 /-! # Typing judgements along a layout map
 
 The BC and LLBCα judgements stored by the simulation invariant, along `L_φ` in a fixed
-lifetime context. Extended subtyping is not transported along `L_φ` in general (an ill-formed
-constructor application under a `⊥` breaks it, `reports/exadt-par-w2.md`, Session 24); every
-stored judgement is instead re-derived by adding layout steps (`ExtSubtype.of_layout`) in a
-context binding nothing: by ExtSubtype-Trans for the sealed facts, at the ends of the chains
-and pins, and by HasType-Tail for the positional typing, which keeps its type. -/
+lifetime context. Extended subtyping and forgettability are transported between the images of
+closed structurally well-formed types (`ExtSubtype.layoutMapRec`, LayoutMapExt.lean; ill-formed
+endpoints are a counterexample, `reports/exadt-par-w2.md`, Session 24); chains and pins are
+transported step by step (extended subtyping preserves closedness and structural
+well-formedness), LLBCα forgettability and positional typing by congruence inductions along the
+well-formedness of the value, which provides the well-formedness of every stored type. -/
 
 namespace BorrowCheck.LLBCA
 
@@ -762,7 +763,8 @@ theorem BCValue.compat_layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime
 /-! ### Value well-formedness along `L_φ` -/
 
 /-- The frozen-value condition of a type variable's value along `L_φ`. -/
-theorem Value.FrozenValue.layoutMap (φ : Lifetime → Lifetime) {Γ : LftCtx} {v : Value}
+theorem Value.FrozenValue.layoutMap (φ : Lifetime → Lifetime)
+    (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x) {Γ : LftCtx} {v : Value}
     (h : v.FrozenValue Γ) : (v.layoutMap φ).FrozenValue Γ := by
   -- TODO(exadt-w2): `Value.Frozen` along `L_φ`: every clause but the function-pointer one is
   -- unchanged (layout annotations are not inspected, `BCValueAllFrozenDeep` ignores `⊥` and the
@@ -782,7 +784,7 @@ private theorem values_wf_map {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {ad
 
 /-- **Value well-formedness along `L_φ`.** -/
 theorem Value.WellFormed.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
-    {Δ : TyVarCtx} {Γ : LftCtx} :
+    (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x) {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ {v : Value} {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ Α ad →
       (v.layoutMap φ).WellFormed D Δ Γ Α ad := by
   have hext : ∀ X : Finset Lifetime, (BC.ExtLftCtx.ext Γ).withExists X = ⟨Γ, X, ∅⟩ :=
@@ -846,7 +848,7 @@ theorem Value.WellFormed.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifeti
             obtain ⟨τ, hlook, hwf_w, hty, hfz, hwτ, hfg⟩ := hwf
             have hw' := ih hwf_w (by simp only [Value.var.sizeOf_spec] at hsize; omega)
             simp only [Value.layoutMap]
-            refine ⟨τ, hlook, hw', ?_, Value.FrozenValue.layoutMap φ hfz, hwτ,
+            refine ⟨τ, hlook, hw', ?_, Value.FrozenValue.layoutMap φ hφ hfz, hwτ,
               fun hf => hforget (hfg hf) hwf_w⟩
             exact HasType.layoutMap_retype hD φ hty hwf_w hwτ.toL
               (BC.Value.WellFormed.closed _ hwτ) (BC.Value.LayoutEquivalent.refl rfl) hwτ.toL
@@ -1136,24 +1138,342 @@ theorem Value.WellFormed.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifeti
   intro v Α ad hwf
   exact key _ hwf (Nat.lt_succ_self _)
 
+/-! ### Environment well-formedness along `L_φ` -/
+
+private theorem inv_mutLoan {φ : Lifetime → Lifetime} {v : Value} {vis : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : v.layoutMap φ = .mutLoan vis ℓ α₀ α τ_f τs) :
+    ∃ τ_f' τs', v = .mutLoan vis ℓ α₀ α τ_f' τs' ∧ τ_f = BCL φ τ_f' ∧
+      τs = τs'.map (BCL φ) := by
+  cases v with
+  | mutLoan vis' ℓ' α₀' α' τ_f' τs' =>
+      simp only [Value.layoutMap, Value.mutLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_f', τs', rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_mutBorrow {φ : Lifetime → Lifetime} {v : Value} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (h : v.layoutMap φ = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) :
+    ∃ τ_p_0' τ_p' v_c', v = .mutBorrow ℓ α₀ α τ_p_0' τ_p' v_c' ∧ τ_p_0 = BCL φ τ_p_0' ∧
+      τ_p = BCL φ τ_p' ∧ v_c = v_c'.layoutMap φ := by
+  cases v with
+  | mutBorrow ℓ' α₀' α' τ_p_0' τ_p' v_c' =>
+      simp only [Value.layoutMap, Value.mutBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_p_0', τ_p', v_c', rfl, rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_resBorrow {φ : Lifetime → Lifetime} {v : Value} {res : Bool} {ℓ : LoanId}
+    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
+    {τs : List BC.Value}
+    (h : v.layoutMap φ = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) :
+    ∃ τ_p' τs' τ_f_0' τ_f', v = .resBorrow res ℓ α₀ α τ_p' τs' β₀ β τ_f_0' τ_f' ∧
+      τ_p = BCL φ τ_p' ∧ τs = τs'.map (BCL φ) ∧ τ_f_0 = BCL φ τ_f_0' ∧ τ_f = BCL φ τ_f' := by
+  cases v with
+  | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+      simp only [Value.layoutMap, Value.resBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_p', τs', τ_f_0', τ_f', rfl, rfl, rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_resLoan {φ : Lifetime → Lifetime} {v : Value} {res : Bool}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
+    {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value}
+    (h : v.layoutMap φ = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) :
+    ∃ τ_p' v_c' τ_f' τs', v = .resLoan res ℓ α₀ α τ_p' v_c' vis β₀ β τ_f' τs' ∧
+      τ_p = BCL φ τ_p' ∧ v_c = v_c'.layoutMap φ ∧ τ_f = BCL φ τ_f' ∧
+      τs = τs'.map (BCL φ) := by
+  cases v with
+  | resLoan res' ℓ' α₀' α' τ_p' v_c' vis' β₀' β' τ_f' τs' =>
+      simp only [Value.layoutMap, Value.resLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨τ_p', v_c', τ_f', τs', rfl, rfl, rfl, rfl, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_lit {φ : Lifetime → Lifetime} {v : Value} {q : Option (SymbolId × Bool)}
+    {l : Literal} (h : v.layoutMap φ = .lit q l) : v = .lit q l := by
+  cases v with
+  | lit q' l' =>
+      simp only [Value.layoutMap] at h
+      exact h
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem inv_ifThenElse {φ : Lifetime → Lifetime} {v : Value} {s : SymbolId} {b : Bool}
+    {w : Value} {τ_i_0 τ : BC.Value} (h : v.layoutMap φ = .ifThenElse s b w τ_i_0 τ) :
+    ∃ w' τ_i_0' τ', v = .ifThenElse s b w' τ_i_0' τ' := by
+  cases v with
+  | ifThenElse s' b' w' τ_i_0' τ' =>
+      simp only [Value.layoutMap, Value.ifThenElse.injEq] at h
+      obtain ⟨rfl, rfl, -, -, -⟩ := h
+      exact ⟨w', τ_i_0', τ', rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
+private theorem loanId_layoutMap (φ : Lifetime → Lifetime) (v : Value) :
+    (v.layoutMap φ).loanId = v.loanId := by
+  cases v with
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap, Value.loanId]
+      | some w => simp [Value.layoutMap, Value.loanId]
+  | _ => simp [Value.layoutMap, Value.loanId]
+
+private theorem mutBorrowId_layoutMap (φ : Lifetime → Lifetime) (v : Value) :
+    (v.layoutMap φ).mutBorrowId = v.mutBorrowId := by
+  cases v with
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap, Value.mutBorrowId]
+      | some w => simp [Value.layoutMap, Value.mutBorrowId]
+  | _ => simp [Value.layoutMap, Value.mutBorrowId]
+
+private theorem Env.WellFormed.read_wf {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormed D Δ Γ Ω) {π : Path} {v : Value} (hr : EnvRead Ω π v) :
+    ∃ Α', v.WellFormed D Δ Γ Α' true := by
+  cases hr with
+  | base hlook hread =>
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      exact (h.bindingsWf (b, _) hmem).read hread h.declsWf
+
+/-- The shared views of the shared borrows along `L_φ`. -/
+theorem SharedSubtypeVT.UpToSat.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
+    {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) {Α₀ : BC.LftSet} {ad : Bool}
+    (hwf : v.WellFormed D Δ Γ Α₀ ad) (hτ : τ.WellFormed D Δ.toBC) :
+    SharedSubtypeVT.UpToSat D Δ Γ m (v.layoutMap φ) (BCL φ τ) := by
+  -- TODO(exadt-w2): shared subtyping (`SharedSubtypeVT`) along `L_φ` (a congruence induction
+  -- whose BC premises go through `ExtSubtype.layoutMapRec` / `Pin.layoutMap`), and
+  -- `Value.SatBelow` of `L_φ(v)` (`L_φ` keeps the hidden constraints,
+  -- `Value.sharedHiddenConstraints_layoutMap`).
+  sorry
+
 /-- The well-formedness conjuncts of the simulation invariant along `L_φ`. -/
 theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
     (h : Env.WellFormed D Δ Γ Ω) :
     Env.WellFormed D Δ Γ (Ω.layoutMap φ) := by
-  -- TODO(exadt-w3): every BC and LLBCα judgement stored by `Env.WellFormed` along `L_φ`, `Γ`
-  -- fixed (`Value.WellFormed`, `HasType`, `SharedSubtypeVT.UpToSat`, `relatedMutb`, the
-  -- sealed `ExtSubtype` facts of the reserved and cyclic pairs, `Compat`). The pairing,
-  -- unicity and symbolic conjuncts transfer through `EnvRead.layoutMap(_inv)` and the
-  -- inversion lemmas `Value.layoutMap_eq_*`. Sealed `ext(Γ)` facts: `τ` and `L_φ(τ)` are
-  -- layout-equivalent for closed well-formed `τ` (as `Value.layoutEquivalent_mapOptLifetimes`,
-  -- with `BCValue.layoutMap_openLft` / `BCValue.layoutMap_congr` for function pointers), so
-  -- ExtSubtype-Trans with `ExtSubtype.of_layout` re-derives them; the LLBCα judgements need a
-  -- congruence induction (the chains of HasType-Tail bind lifetimes, so not every BC premise
-  -- is sealed). Avoid the proof cases of the rules under change (shared variance premise of
-  -- ExtSubtype-Shared-Adt-Struct-View / Eval-Match-Adt, SharedSubtype-Lower,
-  -- InstExists-Reveal).
-  sorry
+  have hdisj : (BC.ExtLftCtx.ext Γ).exists ∩ (BC.ExtLftCtx.ext Γ).consumed = ∅ := by
+    simp [BC.ExtLftCtx.ext]
+  have hD := h.declsWf
+  have hsub : ∀ {τ τ' : BC.Value}, BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ τ' →
+      τ.WellFormed D Δ.toBC →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (BCL φ τ) (BCL φ τ') :=
+    fun hs hw => BC.ExtSubtype.layoutMapRec hD φ hs hw.toL (BC.Value.WellFormed.closed _ hw)
+      hdisj
+  have hcomp : ∀ {τ τ' : BC.Value}, BC.Compat D τ τ' → τ.WellFormed D Δ.toBC →
+      τ'.WellFormed D Δ.toBC → BC.Compat D (BCL φ τ) (BCL φ τ') :=
+    fun hc hw hw' => BCValue.compat_layoutMap hD φ hc hw.toL (BC.Value.WellFormed.closed _ hw)
+      hw'.toL (BC.Value.WellFormed.closed _ hw')
+  have hmap : ∀ {π : Path} {v : Value}, EnvRead Ω π v →
+      EnvRead (Ω.layoutMap φ) π (v.layoutMap φ) := fun hr => EnvRead.layoutMap φ hr
+  refine
+    { declsWf := hD
+      tyVarsWf := h.tyVarsWf
+      bindingsWf := ?bindingsWf
+      mlToMb := ?mlToMb
+      mbToMl := ?mbToMl
+      cmlToCmb := ?cmlToCmb
+      cmbToCml := ?cmbToCml
+      rlToRb := ?rlToRb
+      rbToRl := ?rbToRl
+      crlToCrb := ?crlToCrb
+      crbToCrl := ?crbToCrl
+      loanUnique := ?loanUnique
+      borrowUnique := ?borrowUnique
+      sbToSl := ?sbToSl
+      symbolicAgreement := ?symbolicAgreement
+      symbolicConditionalAgreement := ?symbolicConditionalAgreement
+      conditionalAgreement := ?conditionalAgreement
+      cmbContent := ?cmbContent
+      crlContent := ?crlContent }
+  case bindingsWf =>
+    intro p hp
+    rw [Env.bindings_layoutMap] at hp
+    obtain ⟨⟨b, v⟩, hmem, rfl⟩ := List.mem_map.mp hp
+    exact Value.WellFormed.layoutMap hD φ hφ (h.bindingsWf _ hmem)
+  case mlToMb =>
+    intro π_l vis ℓ α_l₀ α_l τ_f τs hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', rfl, rfl, rfl⟩ := inv_mutLoan he
+    obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hrb, heq, hs⟩ := h.mlToMb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, α_b₀, α_b, _, _, _, hrb', heq, hsub hs hwb.2.2.2.2⟩
+  case mbToMl =>
+    intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p_0', τ_p', v_cur', rfl, rfl, rfl, rfl⟩ := inv_mutBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hrl, heq, hs⟩ := h.mbToMl hr₀
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, α_l₀, α_l, _, _, hrl', heq, hsub hs hwb.2.2.2.2⟩
+  case cmlToCmb =>
+    intro π_l vis ℓ Α_c α τ_f τs hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', rfl, rfl, rfl⟩ := Value.layoutMap_eq_cyclicMutLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hrb, hc⟩ := h.cmlToCmb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, β, _, _, _, _, _, hrb', hcomp hc hwb.2.2.2.2.2.1 hwl.2.2.2.1⟩
+  case cmbToCml =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p_0', τ_p', τ_c_0', τ_c', v_c', rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.layoutMap_eq_cyclicMutBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, α, τ_f, τs, hrl, hc⟩ := h.cmbToCml hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, α, _, _, hrl', hcomp hc hwb.2.2.2.2.2.1 hwl.2.2.2.1⟩
+  case rlToRb =>
+    intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p', v_c', τ_f', τs', rfl, rfl, rfl, rfl, rfl⟩ := inv_resLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hrb, hs₁, hs₂⟩ :=
+      h.rlToRb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, res_b, α_b, β_b, _, _, _, _, hrb', hsub hs₁ hwl.2.2.2.2.2.2.2.2.2.1,
+      hsub hs₂ hwb.2.2.2.2.2.2.2.2.1⟩
+  case rbToRl =>
+    intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p', τs', τ_f_0', τ_f', rfl, rfl, rfl, rfl, rfl⟩ := inv_resBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hrl, hs₁, hs₂⟩ := h.rbToRl hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, res, vis, α_l, β_l, _, _, _, _, hrl', hsub hs₁ hwl.2.2.2.2.2.2.2.2.2.1,
+      hsub hs₂ hwb.2.2.2.2.2.2.2.2.1⟩
+  case crlToCrb =>
+    intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', v_c', rfl, rfl, rfl, rfl⟩ := Value.layoutMap_eq_cyclicResLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, ⟨τ_c, hty, hc⟩, hs⟩ := h.crlToCrb hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    have hwc := hty.wf_fwd hD (Value.WellFormed.toBC_wf hD hwl.2.2.2.1)
+    exact ⟨π_b, β_b, _, _, _, _, hrb',
+      ⟨BCL φ τ_c, HasType.layoutMap hD φ hty hwl.2.2.2.1 hwc.toL
+        (BC.Value.WellFormed.closed _ hwc), hcomp hc hwc hwb.2.2.2.2.2.2.1⟩,
+      hsub hs hwb.2.2.2.2.2.1⟩
+  case crbToCrl =>
+    intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f_0', τ_f', τ_p', τs', rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.layoutMap_eq_cyclicResBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hrl, ⟨τ_c, hty, hc⟩, hs⟩ := h.crbToCrl hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    have hwc := hty.wf_fwd hD (Value.WellFormed.toBC_wf hD hwl.2.2.2.1)
+    exact ⟨π_l, vis, β_l, _, _, _, hrl',
+      ⟨BCL φ τ_c, HasType.layoutMap hD φ hty hwl.2.2.2.1 hwc.toL
+        (BC.Value.WellFormed.closed _ hwc), hcomp hc hwc hwb.2.2.2.2.2.2.1⟩,
+      hsub hs hwb.2.2.2.2.2.1⟩
+  case loanUnique =>
+    intro π π' ℓ v v' hr hr' hl hl'
+    obtain ⟨v₀, hr₀, rfl⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', rfl⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [loanId_layoutMap] at hl hl'
+    exact h.loanUnique hr₀ hr₀' hl hl'
+  case borrowUnique =>
+    intro π π' ℓ v v' hr hr' hl hl'
+    obtain ⟨v₀, hr₀, rfl⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', rfl⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [mutBorrowId_layoutMap] at hl hl'
+    exact h.borrowUnique hr₀ hr₀' hl hl'
+  case sbToSl =>
+    intro π_b ℓ α₀ τ₀ α τ hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.layoutMap_eq_shrBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, β, v_l, hrl, hle, hsat⟩ := h.sbToSl hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, β, _, hrl', hle,
+      SharedSubtypeVT.UpToSat.layoutMap hD φ hsat hwl.2 hwb.2.2.1⟩
+  case symbolicAgreement =>
+    intro π π' s vis vis' v_lit v'_lit hr hr'
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', he'⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [inv_lit he] at hr₀
+    rw [inv_lit he'] at hr₀'
+    exact h.symbolicAgreement hr₀ hr₀'
+  case symbolicConditionalAgreement =>
+    intro π π' s v_lit vis b v τ_i_0 τ hr hr'
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', he'⟩ := EnvRead.layoutMap_inv φ hr'
+    rw [inv_lit he] at hr₀
+    obtain ⟨w', τ_i_0', τ'', rfl⟩ := inv_ifThenElse he'
+    exact h.symbolicConditionalAgreement hr₀ hr₀'
+  case conditionalAgreement =>
+    intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨v₀', hr₀', he'⟩ := EnvRead.layoutMap_inv φ hr'
+    obtain ⟨w, τ_i_0₀, τ₀, rfl⟩ := inv_ifThenElse he
+    obtain ⟨w', τ'_i_0₀, τ'₀, rfl⟩ := inv_ifThenElse he'
+    exact h.conditionalAgreement hr₀ hr₀'
+  case cmbContent =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_p_0', τ_p', τ_c_0', τ_c', v_c', rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.layoutMap_eq_cyclicMutBorrow he
+    obtain ⟨_, hwb⟩ := h.read_wf hr₀
+    obtain ⟨π_l, vis, α, τ_f, τs, hrl, hty⟩ := h.cmbContent hr₀
+    obtain ⟨_, hwl⟩ := h.read_wf hrl
+    have hrl' := hmap hrl
+    simp only [Value.layoutMap] at hrl'
+    exact ⟨π_l, vis, α, _, _, hrl', HasType.layoutMap hD φ hty hwb.2.2.2.1 hwl.2.2.2.1.toL
+      (BC.Value.WellFormed.closed _ hwl.2.2.2.1)⟩
+  case crlContent =>
+    intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
+    obtain ⟨τ_f', τs', v_c', rfl, rfl, rfl, rfl⟩ := Value.layoutMap_eq_cyclicResLoan he
+    obtain ⟨_, hwl⟩ := h.read_wf hr₀
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, hty⟩ := h.crlContent hr₀
+    obtain ⟨_, hwb⟩ := h.read_wf hrb
+    have hrb' := hmap hrb
+    simp only [Value.layoutMap] at hrb'
+    exact ⟨π_b, β_b, _, _, _, _, hrb', HasType.layoutMap hD φ hty hwl.2.2.2.1
+      hwb.2.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hwb.2.2.2.2.2.2.1)⟩
 
 theorem Env.WellFormedAndLive.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (φ : Lifetime → Lifetime) (hφ : ∃ S : Finset Lifetime, ∀ x ∉ S, φ x = x)
