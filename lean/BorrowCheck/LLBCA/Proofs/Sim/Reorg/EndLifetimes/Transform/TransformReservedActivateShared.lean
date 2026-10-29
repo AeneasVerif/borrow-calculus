@@ -200,6 +200,8 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
       SharedSubtypeVT D Δ Γ' m inner (.mutBorrow b f' t))
     (h : SharedSubtypeVT D Δ Γ m v τ) :
     m.IsShared → v = .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f → BC.Ctx.Le Γ₀ Γ →
+      Value.SatBelowMode Γ ∅ m
+        (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) →
       SharedSubtypeVT D Δ Γ m
         (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) τ := by
   have hc := Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) (f₀ := f₀) hD hn
@@ -207,51 +209,64 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
       (latestFuture_mem p ts) hpin)
   induction h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv | ghost hv =>
-      intro hmI he hΓ
+      intro hmI he hΓ _
       cases hv
       cases he
   | resBorrow hv hα hβ hm hcf hs =>
-      intro hmI he hΓ
+      intro hmI he hΓ hsat
       cases hv
       cases he
-      refine SharedSubtypeVT.trans hmI hD hn
-        (by
-          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
-             below the mode (`Value.SatBelowMode`: `shared_hidden_constraints(Γ,
-             shared-exists(λ), ·)` for every `λ ≤ ρ`, `m = shared-exists(ρ)`) in the view
-             context, which the activation does not carry. -/
-          sorry) ?_ hs
+      refine SharedSubtypeVT.trans hmI hD hn hsat ?_ hs
       cases res_b with
       | false => exact .resBorrowRight rfl (hviews hmI hΓ hβ hm hcf)
       | true => exact .activatedResBorrow rfl rfl (hviews hmI hΓ hβ hm hcf)
-  | resBorrowExists hv hρ hα hβ hm hcf hs =>
-      intro hmI he hΓ
-      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Exists only relates the pinned future
-      -- `τ_f,0` to the view's `τ'_f` by compatibility; the activated borrow must be seen
-      -- through SharedSubtype-MutableBorrow-Exists (binding the returned current view in
-      -- `cross(Γ, m, β')`), which needs the returned views in the crossed mode.
-      sorry
+  | @resBorrowExists Γ m _ ρ _ _ _ _ τ'_f τ_view _ _ _ _ _ _ α' _ β' hv hρ hα hβ hm hcf
+      hs =>
+      intro hmI he hΓ hsat
+      cases hv
+      cases he
+      subst hρ
+      -- The inner view at the pinned future `f₀` (reflexive pin), lifted to the reserved
+      -- borrow type, then widened to the view's future `τ'_f` by
+      -- ExtSubtype-Shared-ReservedBorrow-Exists (compatible futures).
+      have hinner := hviews hmI hΓ hβ hm (BC.ExtSubtype.refl_ext f₀)
+      have hview : SharedSubtypeVT D Δ Γ (.sharedExists ρ)
+          (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner)
+          (.resBorrow α' τ_view β' f₀) := by
+        cases res_b with
+        | false => exact .resBorrowRight rfl hinner
+        | true => exact .activatedResBorrow rfl rfl hinner
+      have hwiden : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ)
+          (.resBorrow α' τ_view β' f₀) (.resBorrow α' τ_view β' τ'_f) :=
+        .sharedResBorrowExists rfl rfl rfl hα (.refl rfl)
+          ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _,
+            BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _,
+            BC.ExtLftCtx.notForbidden_ext _ _⟩
+          (.refl rfl) hcf
+      exact SharedSubtypeVT.trans hmI hD hn hsat
+        (SharedSubtypeVT.trans hmI hD hn hsat hview hwiden) hs
   | mutLoanRight ht hs ih =>
-      intro hmI he hΓ
+      intro hmI he hΓ _
       exact .mutLoanRight ht (ih BC.ExtSubtypeMode.isShared_sharedStrict he
-        (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _))
+        (fun _ h => by cases h))
   | mutLoanRightExists ht hρ hinner hsub ih =>
-      intro hmI he hΓ
-      exact .mutLoanRightExists ht hρ (ih hmI he hΓ) hsub
+      intro hmI he hΓ hsat
+      exact .mutLoanRightExists ht hρ (ih hmI he hΓ hsat) hsub
   | resBorrowRightExists ht hρ hinner hsub ih =>
-      intro hmI he hΓ
-      exact .resBorrowRightExists ht hρ (ih hmI he hΓ) hsub
+      intro hmI he hΓ hsat
+      exact .resBorrowRightExists ht hρ (ih hmI he hΓ hsat) hsub
   | shrLoanRight ht hs ih =>
-      intro hmI he hΓ
-      exact .shrLoanRight ht (ih hmI he hΓ)
+      intro hmI he hΓ hsat
+      exact .shrLoanRight ht (ih hmI he hΓ hsat)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-      intro hmI he hΓ
-      exact .resLoanDeadRight ht hd hpc hcf (ih hmI he hΓ)
+      intro hmI he hΓ hsat
+      exact .resLoanDeadRight ht hd hpc hcf (ih hmI he hΓ hsat)
   | resBorrowRight ht hs ih =>
-      intro hmI he hΓ
-      exact .resBorrowRight ht (ih hmI he hΓ)
+      intro hmI he hΓ hsat
+      exact .resBorrowRight ht (ih hmI he hΓ hsat)
   | bot ht hcomp =>
-      intro hmI he hΓ
+      intro hmI he hΓ _
       cases he
       exact .bot ht (hc.trans hcomp)
   | lit hv | var hv | tuple hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
@@ -263,7 +278,7 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | cyclicResBorrowExists hv | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv
   | cyclicResLoanExists hv | shrLoan hv | box hv | botBot hv | botEnter hv | adt hv
   | adtView hv | cons hv | shrLoanLeft hv | fnPtr hv =>
-      intro hmI he hΓ
+      intro hmI he hΓ _
       cases hv
       cases he
 
@@ -288,7 +303,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     shape := (Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) (f₀ := f₀) hD hn
       (hviews BC.ExtSubtypeMode.isShared_sharedStrict (.refl Γ) (.refl rfl)
         (latestFuture_mem p ts) hpin)).toShape
-    sharedView := fun hm hΓ _ hs => hs.activate_borrow_view hD hn hpin @hviews hm rfl hΓ
+    sharedView := fun hm hΓ hsat hs => hs.activate_borrow_view hD hn hpin @hviews hm rfl hΓ hsat
     shcRev := Value.ShcRev.of_empty
       (fun _ _ => Value.sharedHiddenConstraints_resBorrow _ _ _ _ _ _ _ _ _ _) }
 
