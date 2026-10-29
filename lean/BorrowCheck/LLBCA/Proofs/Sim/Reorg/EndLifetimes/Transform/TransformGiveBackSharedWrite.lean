@@ -126,8 +126,8 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
       exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | lower hmρ hle hinner ih =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `SatBelowMode Γ' ∅ (shared-exists(ρ))` of the source (below the longer `ρ`), while `hsat` only gives it below `ρ'`.
-      sorry
+      exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+        (Value.SatBelowMode.of_empty (fun _ => Value.sharedHiddenConstraints_var _)) hsrc)
   | var he hτ hc =>
       subst he
       cases hsrc
