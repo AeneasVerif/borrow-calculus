@@ -1470,8 +1470,9 @@ theorem subtypeExists_renameHidden {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hβΩ : β ∉ (Ω.toBCWithSymbols σ).allLifetimes) :
     ∃ (Γ₁ : LftCtx) (Ω₁ : Env) (ρ : Lifetime → Lifetime), Function.Injective ρ ∧ ρ η = β ∧
       (∀ x ∈ Γ.lifetimes ∪ Ω.lifetimeSet, x ≠ η → x ≠ β → ρ x = x) ∧
-      Γ₁.hidden = Γ.hidden.image ρ ∧ Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧
-      Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧ Ω₁.toBCWithSymbols σ = Ω.toBCWithSymbols σ := by
+      Γ₁.hidden = Γ.hidden.image ρ ∧ Γ₁.live = Γ.live.image ρ ∧ Γ₁.toBC = Γ.toBC ∧
+      Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+      Ω₁.toBCWithSymbols σ = Ω.toBCWithSymbols σ := by
   obtain ⟨β', hβ'⟩ := BC.Lifetime.exists_fresh
     (insert η (insert β (Γ.lifetimes ∪ Ω.lifetimeSet ∪ (Ω.toBCWithSymbols σ).allLifetimes)))
   simp only [Finset.mem_insert, Finset.mem_union, not_or] at hβ'
@@ -1508,7 +1509,7 @@ theorem subtypeExists_renameHidden {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         (by rintro rfl; exact hβ'live (htoBClive hx)))
       (fun x hx => hfixρ x (by rintro rfl; exact hηbc hx) (by rintro rfl; exact hβΩ hx)
         (by rintro rfl; exact hβ'bc hx))
-    exact ⟨_, _, _, hinj, hρη, hfixΓΩ, rfl, h₁, h₂, h₃, h₄⟩
+    exact ⟨_, _, _, hinj, hρη, hfixΓΩ, rfl, rfl, h₁, h₂, h₃, h₄⟩
   case pos =>
     obtain ⟨h₁, h₂, h₃, h₄⟩ := reorg_substLifetimes_fixing (σ := σ) hinj₀ hinv
       (fun x hx => hfix₀ x (by rintro rfl; exact hβlive hx)
@@ -1558,11 +1559,97 @@ theorem subtypeExists_renameHidden {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hl := BC.Value.lifetimes_allLive (hvalid _ hp) _ hy'
       rw [h₁] at hl
       exact hfix₁ y hl
-    refine ⟨_, _, _, hinj, hρη, hfixΓΩ, ?_, hΓ₂,
+    refine ⟨_, _, _, hinj, hρη, hfixΓΩ, ?_, ?_, hΓ₂,
       Reorg.trans h₂ (Reorg.single (DirectReorg.renameHidden (Or.inl hη₁) hβ₁ rfl hsubst rfl)),
       Env.SimInvariant.renameHidden (Or.inl hη₁) hβ₁ hsubst h₃, hΩ₂⟩
-    change ((Γ.hidden.image (lftSwap β β')).image (lftSwap η β)) = _
-    rw [Finset.image_image]
+    · change ((Γ.hidden.image (lftSwap β β')).image (lftSwap η β)) = _
+      rw [Finset.image_image]
+    · change ((Γ.live.image (lftSwap β β')).image (lftSwap η β)) = _
+      rw [Finset.image_image]
+
+/-- **Renaming several hidden lifetimes to BC-fresh ones** (`subtypeExists_renameHidden` for
+    each pair `(η, β)` of `ps` in turn): the hidden lifetimes `η` (pairwise distinct) are renamed
+    to the BC-fresh lifetimes `β` (pairwise distinct). The renaming `ρ` fixes the other live
+    lifetimes of `Γ`; `toBC(Γ)` and the BC image are unchanged. -/
+theorem subtypeExists_renameHiddenList {Δ : TyVarCtx} {σ : SymbolId → SymbolId} :
+    ∀ (ps : List (Lifetime × Lifetime)) {Γ : LftCtx} {Ω : Env},
+      Env.SimInvariant D Δ Γ [] Ω →
+      (∀ p ∈ ps, p.1 ∈ Γ.hidden) → (ps.map Prod.fst).Nodup → (ps.map Prod.snd).Nodup →
+      (∀ p ∈ ps, p.2 ∉ Γ.toBC.lifetimes) →
+      (∀ p ∈ ps, p.2 ∉ (Ω.toBCWithSymbols σ).allLifetimes) →
+      ∃ (Γ₁ : LftCtx) (Ω₁ : Env) (ρ : Lifetime → Lifetime), Function.Injective ρ ∧
+        (∀ p ∈ ps, ρ p.1 = p.2) ∧
+        (∀ x ∈ Γ.live, x ∉ ps.map Prod.fst → x ∉ ps.map Prod.snd → ρ x = x) ∧
+        Γ₁.hidden = Γ.hidden.image ρ ∧ Γ₁.live = Γ.live.image ρ ∧ Γ₁.toBC = Γ.toBC ∧
+        Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+        Ω₁.toBCWithSymbols σ = Ω.toBCWithSymbols σ := by
+  intro ps
+  induction ps with
+  | nil =>
+      intro Γ Ω hinv _ _ _ _ _
+      exact ⟨Γ, Ω, id, Function.injective_id, fun _ h => absurd h List.not_mem_nil,
+        fun _ _ _ _ => rfl, Finset.image_id.symm, Finset.image_id.symm, rfl, Reorg.refl, hinv,
+        rfl⟩
+  | cons p ps ih =>
+      intro Γ Ω hinv hη hηnd hβnd hβΓ hβΩ
+      obtain ⟨η, β⟩ := p
+      simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at hηnd hβnd
+      /- The other pairs first: `ρ₂` renames them. -/
+      obtain ⟨Γ₂, Ω₂, ρ₂, hinj₂, hρ₂, hfix₂, hhid₂, hlive₂, hbc₂, hr₂, hinv₂, hΩ₂⟩ :=
+        ih hinv (fun q hq => hη q (List.mem_cons_of_mem _ hq)) hηnd.2 hβnd.2
+          (fun q hq => hβΓ q (List.mem_cons_of_mem _ hq))
+          (fun q hq => hβΩ q (List.mem_cons_of_mem _ hq))
+      have hηh : ρ₂ η ∈ Γ₂.hidden := by
+        rw [hhid₂]
+        exact Finset.mem_image_of_mem ρ₂ (hη _ List.mem_cons_self)
+      have hβΓ₂ : β ∉ Γ₂.toBC.lifetimes := by
+        rw [hbc₂]
+        exact hβΓ _ List.mem_cons_self
+      have hβΩ₂ : β ∉ (Ω₂.toBCWithSymbols σ).allLifetimes := by
+        rw [hΩ₂]
+        exact hβΩ _ List.mem_cons_self
+      /- Then the first pair: `ρ₁` renames `ρ₂ η` to `β` (the identity when they coincide). -/
+      obtain ⟨Γ₁, Ω₁, ρ₁, hinj₁, hρ₁η, hfix₁, hhid₁, hlive₁, hbc₁, hr₁, hinv₁, hΩ₁⟩ :
+          ∃ (Γ₁ : LftCtx) (Ω₁ : Env) (ρ₁ : Lifetime → Lifetime), Function.Injective ρ₁ ∧
+            ρ₁ (ρ₂ η) = β ∧ (∀ x ∈ Γ₂.live, x ≠ ρ₂ η → x ≠ β → ρ₁ x = x) ∧
+            Γ₁.hidden = Γ₂.hidden.image ρ₁ ∧ Γ₁.live = Γ₂.live.image ρ₁ ∧
+            Γ₁.toBC = Γ₂.toBC ∧ Reorg D Δ Γ₂ Ω₂ Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+            Ω₁.toBCWithSymbols σ = Ω₂.toBCWithSymbols σ := by
+        by_cases hne : ρ₂ η = β
+        case pos =>
+          exact ⟨Γ₂, Ω₂, id, Function.injective_id, hne, fun _ _ _ _ => rfl,
+            Finset.image_id.symm, Finset.image_id.symm, rfl, Reorg.refl, hinv₂, rfl⟩
+        case neg =>
+          obtain ⟨Γ₁, Ω₁, ρ₁, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩ :=
+            subtypeExists_renameHidden (σ := σ) hinv₂ hηh hne hβΓ₂ hβΩ₂
+          exact ⟨Γ₁, Ω₁, ρ₁, h₁, h₂,
+            fun x hx h h' => h₃ x (Finset.mem_union_left _
+              (BC.LftCtx.live_sub_lifetimes Γ₂.toLftCtx x hx)) h h', h₄, h₅, h₆, h₇, h₈, h₉⟩
+      refine ⟨Γ₁, Ω₁, ρ₁ ∘ ρ₂, hinj₁.comp hinj₂, ?_, ?_, ?_, ?_, hbc₁.trans hbc₂,
+        Reorg.trans hr₂ hr₁, hinv₁, hΩ₁.trans hΩ₂⟩
+      · intro q hq
+        rcases List.mem_cons.mp hq with rfl | hq
+        · exact hρ₁η
+        · simp only [Function.comp]
+          rw [hρ₂ q hq]
+          refine hfix₁ q.2 ?_ ?_ ?_
+          · rw [hlive₂, ← hρ₂ q hq]
+            exact Finset.mem_image_of_mem ρ₂ (Γ.hiddenLive (hη q (List.mem_cons_of_mem _ hq)))
+          · intro he
+            rw [← hρ₂ q hq] at he
+            exact hηnd.1 q hq (hinj₂ he)
+          · intro he
+            exact hβnd.1 q hq he
+      · intro x hx hxη hxβ
+        simp only [List.map_cons, List.mem_cons, not_or] at hxη hxβ
+        have h₂ : ρ₂ x = x := hfix₂ x hx hxη.2 hxβ.2
+        simp only [Function.comp]
+        rw [h₂]
+        refine hfix₁ x (by rw [hlive₂, ← h₂]; exact Finset.mem_image_of_mem ρ₂ hx) ?_ hxβ.1
+        intro he
+        exact hxη.1 (hinj₂ (h₂.trans he))
+      · rw [hhid₁, hhid₂, Finset.image_image]
+      · rw [hlive₁, hlive₂, Finset.image_image]
 
 /-- `reorganization_endLifetimes_sim` for a BC environment read through an injective
     symbol namespace `σ`. -/
