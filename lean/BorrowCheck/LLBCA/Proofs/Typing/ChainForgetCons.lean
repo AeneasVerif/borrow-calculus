@@ -243,9 +243,12 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
         -- `m ≤ γ`: not derivable (binding `γ` adds no ordering); no `chain_forget` of the field
         -- type `&β mut (&m int | &γ int)` in `ext(Γ)` exists either. Missing: the binder-form
         -- side condition of session 34/35 (`γ⃗ ⊆ η⃗` or `Γ ⊢ μ^? ≤ γ⃗` for the binders of the
-        -- forget part), to be supplied by the callers of `HasTypeY.forgetA` /
-        -- `ChainTransportW.consAdt`, or an owner decision (Forgettable-Adt at `cons = true`
-        -- assuming `μ^? ≤ γ⃗` for binders paid by the budget).
+        -- forget part), or an owner decision (Forgettable-Adt at `cons = true` assuming
+        -- `μ^? ≤ γ⃗` for binders paid by the budget). A forget part binding nothing at the
+        -- callers (`X = ∅`, stored payloads) does not suffice (Session 38): the stops of a
+        -- chain (ExtSubtype-Bot, -MutableLoan-Right) forget at `μ^? = ∅` in the step's context,
+        -- binding lifetimes of that step, and below a mutable borrow of the stopped type its
+        -- content is forgotten at the live borrow lifetime with those binders.
         sorry
     | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | mutLoan hv
     | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | adt hv | struct hv
@@ -519,18 +522,25 @@ theorem ConsSpine.step (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.Lf
       -- preceding fold (ExtSubtype-Cons-Adt binding `γ⃗`), the chain continues from the field
       -- types `τf(γ⃗')` of this unfold (ExtSubtype-Adt-Struct binding `γ⃗' ≠ γ⃗`), and nothing
       -- relates `τf(γ⃗)` to `τf(γ⃗')` (the binders are hidden lifetimes with their own
-      -- constraints). This decomposition is FALSE there. Counterexample (exadt/w4, Session 37):
-      -- `struct S<∃'e, U> { f: S2<'e, U> }`, `struct S2<'x, V> { g: &'x mut V }`,
-      -- `struct C<'b, ∃'e2> { h: &'b mut &'e2 int }`; `b, c` live non-hidden, `η, γ', x` live
-      -- hidden, `c ≤ γ'`, `x ≤ γ'`; the type `cons S 0 [T] [S2<η, T>]` with
+      -- constraints). This decomposition is FALSE there. Counterexample (exadt/w4, Session 38;
+      -- the Session 37 one put `'e` as an ADT lifetime argument, which SharedVariance-Adt
+      -- forbids): `struct S<∃'e, U> { f: &'e mut U }`, `struct C<'b, ∃'e2> { h: &'b mut &'e2
+      -- int }` (both `exists_shared_covariant`); `b, c` live non-hidden, `η, γ', x` live hidden,
+      -- `c ≤ γ'`, `x ≤ γ'`; the type `cons S 0 [T] [&η mut (T | T)]` with
       -- `T = cons C 0 [] [&b mut (&c int | &x int)]` has a `chain_forget` at `{η, γ', x}`
       -- (fold binding `η`, unfold binding `γ'`, then the content `T` of `&γ' mut (T | T)` by
       -- ExtForgettable-Cons-Exists binding `x` at `μ^? = γ'`: `c ≤ γ' ≤ x`), while the field
-      -- `S2<η, T>` has none (its content `T` is reached at `μ^? = η`, and `c ≤ x` is not
-      -- derivable). Reachability open: it needs a `cons`-typed type argument whose
-      -- forgettability depends on `μ^?`. Missing: an invariant making the stored type
-      -- arguments declared-like and a re-instantiation lemma for `τf` along a chain, or an
-      -- owner decision.
+      -- `&η mut (T | T)` has none (`T` is reached at `μ^? ≤ η`, and `c ≤ x` is not derivable).
+      -- The folded type argument `T` is not the stored one (Cons-Adt relates them by `Compat`
+      -- only): it is pinned by the field type. Reachability (Session 38): `'e` changes the
+      -- forgettability of `τf` only as a mutable-borrow lifetime on the unsealed forget path,
+      -- where the fold needs the field typed at `&b mut …` with `η ≤ b ≤ b₀`, `b₀` the lifetime
+      -- of the backing value: excluded for a mutable borrow (`TransportSide`,
+      -- `LftCtx.not_le_of_hidden`), a dead or cyclic mutable borrow (dead lifetime, live
+      -- binder); NOT excluded for reserved borrows (`β`, stored promise / future types), on
+      -- which no invariant forbids live hidden lifetimes. Missing: a lemma relating the fold
+      -- binders to the backing lifetimes and a re-instantiation lemma for `τf` along a chain,
+      -- plus an owner decision for the reserved-borrow positions.
       sorry
   case bot =>
     intro Γ Α m v₀ v₁ τ τ_b he₀ _ hxf _ _ _ _ _ _ hw ρs hR
