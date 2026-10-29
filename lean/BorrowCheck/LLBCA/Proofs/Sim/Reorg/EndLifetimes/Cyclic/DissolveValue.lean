@@ -2540,9 +2540,20 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
         -- `DissolveSide` at `u`, i.e. the well-formedness index at the occurrence keeps `Α_l`
         -- and retargets into the forgettability index of the occurrence. The positional typing
         -- filters its index below the *current* lifetime of a mutable borrow
-        -- (HasType-MutableBorrow) while well-formedness filters below the *initial* one, so
-        -- the retargeting from the well-formedness index of `u` into the HasType-Bot index is
-        -- not available from `u`'s position alone.
+        -- (HasType-MutableBorrow / -ReservedLoan: `filter(Γ, α^?, Α)`) while well-formedness,
+        -- Forgettable-MutableBorrow and Subtype-MutableBorrow filter below the *initial* one
+        -- `α₀`, so the retargeting from the well-formedness index of `u` into the HasType-Bot
+        -- index is not available from `u`'s position alone. Route (i) (the side condition only
+        -- for lifetimes below the current lifetime) fails: the leaf
+        -- (`transportForgettableBackward_budget_w`, FALSE without retargeting, D-α) needs every
+        -- live witness of `Α_l`, and `Α_l` may hold a live `γ ≤ α₀` with `γ ≰ α` (below an
+        -- enclosing visible shared loan). Route (ii) (re-typing `u'` by HasType-Tail over
+        -- HasType-Exact with a last ExtSubtype-Bot step) fails on budgets: HasType-Bot binds
+        -- `Y₁ ⊎ X ⊆ U` and funds hidden lifetimes through forgettability, HasType-Exact + -Tail
+        -- need `(hidden(u') − own(u')) ⊎ Y₁ ⊎ X ⊆ Y ⊎ growth` (false at a root folded ADT
+        -- typed by Bot with `Y = U = Y₁ ⊎ X = hidden(u)`, `own = []`). Candidate (owner
+        -- decision, rule change): HasType-MutableBorrow / -ReservedLoan type the content at
+        -- `filter(Γ, α₀, Α)` (D-FILT), which ties the positional and well-formedness indices.
         sorry
     refine ⟨?_, ?_⟩
     · intro Α mode hmode hwf hunique hdist hval
