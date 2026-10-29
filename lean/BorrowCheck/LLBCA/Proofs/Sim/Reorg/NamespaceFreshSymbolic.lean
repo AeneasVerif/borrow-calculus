@@ -276,7 +276,9 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hinv.borrowDepAcyclic
   · exact HiddenWf.replace_head Read.lit_not_adt
       (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero])
-      (by simp only [Value.toBC, BC.Value.lifetimes, Finset.empty_inter]) hinv.hiddenWf
+      (by simp only [Value.toBC, BC.Value.lifetimes, Finset.empty_inter])
+      (Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      hinv.hiddenWf
   · exact HiddenConstraintsValid.replace_head
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
       (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
@@ -756,7 +758,9 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           HiddenWf.wrapAt (e := .deref) (X := ∅) (.base hl hread) hew
             (fun _ _ hr hadt => Read.adt_of_oneChild (by simp) (by simp [Value.childAt]) hr hadt)
             (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
-            (by simp [Value.toBC, BC.Value.lifetimes]) (by simp) hwf₀
+            (by simp [Value.toBC, BC.Value.lifetimes]) (by simp)
+            (fun _ => Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by
+              cases Read.lit_eq hr) hwf₀
         simpa only [Env.consAnonList_nil] using hwf₁
       · have hcv₀ : HiddenConstraintsValid Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
@@ -1110,9 +1114,16 @@ private theorem namespaceRegression_invariant :
     refine ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
       ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
         fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
-      fun x w _ => by simp [LftCtx.ofBC]⟩
-    simp [Env.consAnonList, Env.hiddenAdt, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
-      Value.hiddenAdt, Value.hiddenOf, Value.retained, LftCtx.ofBC]
+      fun x w _ => by simp [LftCtx.ofBC], ?_⟩
+    · simp [Env.consAnonList, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
+        Value.hiddenAdt, Value.hiddenOf, Value.retained, LftCtx.ofBC]
+    · intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+      rw [Env.consAnonList_nil] at hr
+      rcases namespaceRegression_read hr with he | he | he | he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]

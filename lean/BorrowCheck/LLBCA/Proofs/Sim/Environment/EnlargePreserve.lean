@@ -1893,8 +1893,8 @@ private theorem EnvRead.adt_of_cyclicSetsEq {Ω Ω' : Env} (heq : Env.CyclicSets
 /-- `hidden_wf` only depends on the environment up to its stored cyclic sets. -/
 theorem HiddenWf.of_cyclicSetsEq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : HiddenWf D Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') : HiddenWf D Γ Ω' := by
-  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅⟩ := h
-  refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_⟩
+  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆⟩ := h
+  refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
   case refine_1 =>
     intro π T n cons αs? τs vs ηs hr
     obtain ⟨us, hu⟩ := EnvRead.adt_of_cyclicSetsEq heq hr
@@ -1920,6 +1920,12 @@ theorem HiddenWf.of_cyclicSetsEq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨rfl, he⟩ := hp
     rw [← Value.toBC_eq_of_eraseCyclicSets he]
     exact h₅ x w₀ hw₀
+  case refine_6 =>
+    intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+    obtain ⟨v, hv, he⟩ := hr.cyclicSetsEq heq.symm
+    simp only [Value.eraseCyclicSets] at he
+    rw [Value.eq_resBorrow_of_eraseCyclicSets he.symm] at hv
+    exact h₆ π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hv
 
 /-- `shared_hidden_constraints` ignores the sets `Α_c` of the cyclic values. -/
 theorem Value.sharedHiddenConstraints_eraseCyclicSets {Γ : LftCtx} :

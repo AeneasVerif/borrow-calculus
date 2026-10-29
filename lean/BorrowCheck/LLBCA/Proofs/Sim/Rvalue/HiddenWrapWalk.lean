@@ -470,6 +470,17 @@ theorem Env.hwrap_adt_origin {ρ : Path} {T : String} {n : Nat} {cons : Bool}
       | base h1 _ => exact (hS h1).elim
       | _ => simp only [reduceCtorEq] at *
 
+/-- A reserved borrow of the result of the hidden wrap is a reserved borrow of the source. -/
+theorem Env.hwrap_resBorrow_origin {ρ : Path} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+    {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τ_s : List BC.Value}
+    (hr : EnvRead (Ω.update i out) ρ (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f)) :
+    ∃ σ, EnvRead Ω σ (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) := by
+  obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
+  cases hc with
+  | same hn hna => exact ⟨σ, hr₀⟩
+  | atCut _ _ _ h => cases h
+  | above hπ hρ hS hP hw _ => exact (hw.not_resBorrow_target hS).elim
+
 omit hl hcur hwrite in
 /-- A strict ancestor of the cut is above the cut. -/
 private theorem not_notAboveCut {Q S : PathElems} (hS : S ≠ []) :
@@ -483,9 +494,13 @@ private theorem not_notAboveCut {Q S : PathElems} (hS : S ≠ []) :
 theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
     (hvw : vw = false ∨ ∀ a, βw = some a → a ∉ Γ.hidden) (h : HiddenWf D Γ Ω) :
     HiddenWf D Γ (Ω.update i out) := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+  case refine_6 =>
+    intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+    obtain ⟨σ, hr₀⟩ := Env.hwrap_resBorrow_origin hl hcur hwrite hr
+    exact hrbs σ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr₀
   case refine_1 =>
     obtain ⟨σ, vs₀, hr₀, -⟩ := Env.hwrap_adt_origin hl hcur hwrite hr
     exact hdecl σ T n cons αs? τs vs₀ ηs hr₀

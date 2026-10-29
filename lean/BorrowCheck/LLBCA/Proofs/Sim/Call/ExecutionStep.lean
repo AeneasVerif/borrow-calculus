@@ -732,7 +732,7 @@ theorem call_frozen_induction_step
                   | named y =>
                       simp only [Option.some.injEq] at hb
                       subst hb
-                      have h3 := hi_b.hiddenWf.2.2 y v
+                      have h3 := hi_b.hiddenWf.2.2.1 y v
                         (mem_consAnonList_of_mem (Env.mem_bindings_of_mem_curFrame hm))
                       rw [← hqe] at hx
                       exact (Finset.eq_empty_iff_forall_notMem.mp h3) x

@@ -206,6 +206,22 @@ theorem Value.layoutMap_eq_adt {φ : Lifetime → Lifetime} {v : Value} {T : Str
       | some w => simp [Value.layoutMap] at h
   | _ => simp [Value.layoutMap] at h
 
+theorem Value.layoutMap_eq_resBorrow {φ : Lifetime → Lifetime} {v : Value} {res : Bool}
+    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
+    {τ_s : List BC.Value}
+    (h : v.layoutMap φ = .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) :
+    ∃ τ'_p τ'_s τ'_f_0 τ'_f, v = .resBorrow res ℓ α₀ α τ'_p τ'_s β₀ β τ'_f_0 τ'_f := by
+  cases v with
+  | resBorrow res' ℓ' α₀' α' τ'_p τ'_s β₀' β' τ'_f_0 τ'_f =>
+      simp only [Value.layoutMap, Value.resBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, -, -, rfl, rfl, -, -⟩ := h
+      exact ⟨τ'_p, τ'_s, τ'_f_0, τ'_f, rfl⟩
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap] at h
+      | some w => simp [Value.layoutMap] at h
+  | _ => simp [Value.layoutMap] at h
+
 theorem Value.layoutMap_eq_mutBorrow {φ : Lifetime → Lifetime} {v : Value} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (h : v.layoutMap φ = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) :
@@ -770,9 +786,14 @@ theorem Env.SimInvariant.layoutMap_of_core {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
   refine ⟨hcore, hcc.layoutMap φ, hacyc.layoutMap φ, ?_, ?_, ?_, ?_⟩
   · -- `hidden_wf`: the ADT values of `L_φ(Ω)` are the images of those of `Ω`, with the same
     -- declaration, constructor and hidden list.
-    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5⟩ := hhwf
+    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6⟩ := hhwf
     refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
+    case refine_6 =>
+      intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+      obtain ⟨w, hr₀, hw⟩ := EnvRead.layoutMap_inv φ hr
+      obtain ⟨τ'_p, τ'_s, τ'_f_0, τ'_f, rfl⟩ := Value.layoutMap_eq_resBorrow hw
+      exact hw6 _ _ _ _ _ _ _ _ _ _ _ hr₀
     case refine_1 =>
       obtain ⟨w, hr₀, hw⟩ := EnvRead.layoutMap_inv φ hr
       obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.layoutMap_eq_adt hw

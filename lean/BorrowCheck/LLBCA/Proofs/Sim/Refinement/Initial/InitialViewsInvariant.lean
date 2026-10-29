@@ -348,7 +348,7 @@ theorem CyclicSetsCovered.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ 
 theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
     {Ω Ω' : Env} (henv : Env.InitialViews D Δ Γv Ω Ω') (h : HiddenWf D Γ Ω) :
     HiddenWf D Γ Ω' := by
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := h
   have back : ∀ {π : Path} {T n cons αs? τs vs ηs},
       EnvRead Ω' π (.adt T n cons αs? τs vs ηs) →
         ∃ vs₀, EnvRead Ω π (.adt T n cons αs? τs vs₀ ηs) := by
@@ -357,7 +357,7 @@ theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
     obtain ⟨cs, rfl, -⟩ := hrel.invert_back
     exact ⟨cs, hv⟩
   refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
+    fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
   · obtain ⟨vs₀, hr₀⟩ := back hr
     exact hdecl π T n cons αs? τs vs₀ ηs hr₀
   · obtain ⟨vs₀, hr₀⟩ := back hr
@@ -387,6 +387,11 @@ theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
             subst hb
             rw [hrel.toBC_eq]
             exact hnamed x v (List.mem_of_getElem? hget)
+  · intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+    obtain ⟨v, hv, hrel⟩ := henv.read_back hr
+    have he : v = _ := hrel.invert_back
+    subst he
+    exact hrbs π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hv
 
 /-- An initial-view refinement keeps `hidden_constraints_valid`: the justifying shared loan,
     the ADT value below it and the mutable borrows / reserved loans on the way are read at
