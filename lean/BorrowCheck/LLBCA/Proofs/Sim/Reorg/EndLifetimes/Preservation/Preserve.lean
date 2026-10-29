@@ -2223,14 +2223,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       · intro hhidden
         obtain ⟨hd, hty, hf⟩ := hwf.2.2.2.2.2.2.2.1 hhidden
         have hsideC : ForgetSide Γ Alpha out.hiddenOf.toFinset
-            (BC.LftSet.filterLe (Γ.killSet Alpha) (some a₀) Α) ∅ current := by
-          /- TODO(exadt-w3): retargeting of the reserved loan's content index
-             `filter(Γ, α₀, Α)` into `∅` (`AlphaRetargetHidden`, witnesses outside
-             `hidden(out)`). The `res = false` clause of `Value.WellFormed` checks the content at
-             `filter(Γ, α₀, Α)` but stores its forgettability at `∅`; by D-α the move is not
-             available. D-RLF (store it at `filter(Γ, α₀, Α)`) is blocked by the rule premises
-             at `∅` (reports/exadt-par-w1.md, session 2). -/
-          sorry
+            (BC.LftSet.filterLe (Γ.killSet Alpha) (some a₀) Α)
+            (BC.LftSet.filterLe (Γ.killSet Alpha) (some a₀) Α) current := .tied
         exact ⟨hd, HasType.ofSubtypeBack_alpha hsub
           (hw.hiddenGrows hread hgr).le hty,
           hpres.forgettable hsideC (.root _ _) le_rfl (Value.hiddenSub_child hsH (e := .loan) rfl) hf⟩
@@ -2294,13 +2288,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hpres := ih (hidden := true) (Α := Α_c) hwf.2.2.2.1 (by intro he; cases he)
         hread (fun {mode} hm => hnw (fun _ => hm rfl)) hnf hne hnfr hns hno hsv.2.2.2.1 hnv hgr (fun x hx hc => hfr x hx (by simpa only [Value.hiddenAdt] using hc)) hnb
           (Value.hiddenSub_child hsH (e := .loan) rfl)
-      have hsideC : ForgetSide Γ Alpha out.hiddenOf.toFinset Α_c ∅ current := by
-        /- TODO(exadt-w3): retargeting of the cyclic reserved loan's content index `Α_c` into
-           `∅` (`AlphaRetargetHidden`, witnesses outside `hidden(out)`). The cyclic-reserved-loan
-           clause of `Value.WellFormed` checks the content at `Α_c` but stores its
-           forgettability at `∅`; by D-α the move `Α_c → ∅` is not available. Same mismatch as
-           D-RLF (reports/exadt-par-w1.md, session 2). -/
-        sorry
+      have hsideC : ForgetSide Γ Alpha out.hiddenOf.toFinset Α_c Α_c current := .tied
       refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed,
         hpres.forgettable hsideC (.root _ _) le_rfl (Value.hiddenSub_child hsH (e := .loan) rfl) hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
         (by simpa only [Value.Endable] using hend), ?_, ?_, ?_⟩
@@ -2673,15 +2661,9 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               exact hpres.subtype.mono (BC.Ctx.Le.kill_self (Γ.killSet Alpha) (some α₀)))
             (hinner.hiddenGrows hreadInner hgr).le
             hsourceWf.2.2.1
-      have hsideV : ForgetSide Γ Alpha out.hiddenOf.toFinset Α ∅ inner := by
-        /- TODO(exadt-w3): retargeting of the virtual loan's content index `Α` into `∅`
-           (`AlphaRetargetHidden`, witnesses outside `hidden(out)`). The VML clause of
-           `Value.WellFormed` checks the content at `Α` but stores its forgettability at `∅`;
-           by D-α the move is not available. D-RLF (store it at `Α`) is blocked by the rule
-           premises at `∅` (reports/exadt-par-w1.md, session 2). -/
-        sorry
+      have hsideV : ForgetSide Γ Alpha out.hiddenOf.toFinset Α Α inner := .tied
       have houtForget :
-          Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true out :=
+          Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) Α true out :=
         hpres.forgettable hsideV (.root _ _) le_rfl (Value.hiddenSub_child hsH (e := .loan) rfl)
           hsourceWf.2.2.2.2.1
       refine

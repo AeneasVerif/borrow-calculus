@@ -99,7 +99,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.LftLe Γ (some α₀) (some α) ∧
       HasType D Δ (Γ.kill (some α₀)) Α v τ_f ∧
       subtypeSequence D Δ (.ext Γ) Α τ_f τs ∧
-      Forgettable₀ D Δ (.ext Γ) ∅ true v ∧
+      Forgettable₀ D Δ (.ext Γ) Α true v ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .fakeMutLoan _ v => v.WellFormed D Δ Γ Α allowDead
@@ -160,7 +160,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ (.ext Γ) Α τ_f τs ∧
       (res = false →
         BC.LftDead Γ α ∧ HasType D Δ Γ ∅ v_c τ_p ∧
-          Forgettable₀ D Δ (.ext Γ) ∅ true v_c) ∧
+          Forgettable₀ D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some α₀) Α) true v_c) ∧
       (vis = false → BC.LftDead Γ β) ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
@@ -177,7 +177,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ (.ext Γ) Α τ_f τs ∧
       -- the retained content is checked under the set `Α_c` stored in the cyclic pair
       v_c.WellFormed D Δ Γ Α_c true ∧
-      Forgettable₀ D Δ (.ext Γ) ∅ true v_c ∧
+      Forgettable₀ D Δ (.ext Γ) Α_c true v_c ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead

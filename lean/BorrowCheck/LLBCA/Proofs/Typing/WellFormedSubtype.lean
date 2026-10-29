@@ -110,6 +110,14 @@ private theorem kept_insert {Γ : BC.LftCtx} {α : Option Lifetime} {Α Αw : BC
   · exact Or.inr (Finset.mem_insert_self _ _)
   · exact (hret β hβ).imp_right Finset.mem_insert_of_mem
 
+/-- A stored content forgettability (in a binding-free context) moves along a kept index. -/
+private theorem fg_kept {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Αw : BC.LftSet} {w : Value}
+    (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) (h : Forgettable₀ D Δ (.ext Γ) Α true w) :
+    Forgettable₀ D Δ (.ext Γ) Αw true w :=
+  h.change_alpha_core (S := w.hiddenOf.toFinset) (AlphaRetargetHidden.of_kept hret)
+    (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+    (fun _ ha => Multiset.mem_toFinset.mpr ha) (fun _ ha => Multiset.mem_toFinset.mpr ha)
+
 /-- Keeping the lifetimes (up to dead ones) is a retargeting. -/
 private theorem kept_weak {Γ : BC.LftCtx} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) :
@@ -354,7 +362,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
           exact (BC.Ctx.Le.kill_self _ _).lftDead hd
         · exact Or.inr hm),
       (hseq.mono_ext hD hΓΓ' hwf.2.2.2.2.2.1).retarget_alpha (kept_weak hret),
-      hforget.mono hΓΓ' hΓ'Γ,
+      fg_kept hret (hforget.mono hΓΓ' hΓ'Γ),
       hwf.2.2.2.2.2.1,
       subtypeSequence.wellFormed hD hseq hwf.2.2.2.2.2.1⟩
   case fakeMutLoan =>
@@ -515,7 +523,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
           exact (BC.Ctx.Le.kill_self _ _).lftDead hd
         · exact Or.inr hm),
       (hseq.mono_ext hD hΓΓ' hwfF).retarget_alpha (kept_weak hret),
-      hforget.mono hΓΓ' hΓ'Γ,
+      fg_kept hret (hforget.mono hΓΓ' hΓ'Γ),
       hwfF,
       subtypeSequence.wellFormed hD hseq hwfF⟩
   case fakeMutLoanRight =>
@@ -660,7 +668,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       ih rfl _ (BC.LftSet.filterLe_ctxLe_kept_to hΓΓ' hret) hwf.2.2.2.1, hstatic.2.1,
       hstatic.2.2.1, (hs.mono_ext hD hΓΓ' hstatic.2.2.2.2.1).retarget_alpha (kept_weak hret),
       fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ' hΓ'Γ,
-        (hf hv).mono hΓΓ' hΓ'Γ⟩,
+        fg_kept (BC.LftSet.filterLe_ctxLe_kept_to hΓΓ' hret) ((hf hv).mono hΓΓ' hΓ'Γ)⟩,
       fun hv => hΓΓ'.lftDead (hvis hv),
       hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case resBorrow =>
@@ -689,7 +697,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v; subst v'
     have hcwf : c'.WellFormed D Δ Γ' Α_c true :=
       ih rfl Α_c (fun _ hβ => Or.inr hβ) hwf.2.2.2.1
-    have hcf : Forgettable₀ D Δ (.ext Γ') ∅ true c' := hforget.mono hΓΓ' hΓ'Γ
+    have hcf : Forgettable₀ D Δ (.ext Γ') Α_c true c' := hforget.mono hΓΓ' hΓ'Γ
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hb),
       fun hv => hΓΓ'.lftDead (hd hv),
       (hs.mono_ext hD hΓΓ' hwf.2.2.2.2.2.1).retarget_alpha (kept_weak hret), hcwf,

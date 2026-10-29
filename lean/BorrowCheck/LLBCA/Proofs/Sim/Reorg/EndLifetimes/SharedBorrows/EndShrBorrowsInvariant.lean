@@ -538,7 +538,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             hpf, hs, ?_, hrest⟩
           intro hv
           obtain ⟨hd, ht, hf⟩ := hh hv
-          have hf' : Forgettable₀ D Δ (.ext Γ) ∅ true (current.endHardShrBorrows Ξ) :=
+          have hf' : Forgettable₀ D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some α₀) Α) true
+              (current.endHardShrBorrows Ξ) :=
             (hf.endHardShrBorrows ⟨Γ, rfl, BC.Ctx.Le.refl _⟩
               (hstepOf (by simp at hsize ⊢; omega) hc hval.2.2.2.2.1)).of_hiddenOf_eq
               (Value.endHardShrBorrows_hiddenOf _ _)
@@ -558,7 +559,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 hval.2.2.2.1 rfl
-        have hforget : Forgettable₀ D Δ (.ext Γ) ∅ true (current.endHardShrBorrows Ξ) :=
+        have hforget : Forgettable₀ D Δ (.ext Γ) Α_c true (current.endHardShrBorrows Ξ) :=
           (hwf.2.2.2.2.1.endHardShrBorrows ⟨Γ, rfl, BC.Ctx.Le.refl _⟩
             (hstepOf (by simp at hsize ⊢; omega) hwf.2.2.2.1 hval.2.2.2.1)).of_hiddenOf_eq
             (Value.endHardShrBorrows_hiddenOf _ _)
@@ -720,7 +721,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               exact BC.Ctx.Le.kill_self Γ.toLftCtx _))
             hwf.2.2.1
         have hforget :
-            Forgettable₀ D Δ (.ext Γ) ∅ true
+            Forgettable₀ D Δ (.ext Γ) Α true
               (inner.endHardShrBorrows Ξ) :=
           (hwf.2.2.2.2.1.endHardShrBorrows ⟨Γ, rfl, BC.Ctx.Le.refl _⟩
             (hstepOf (by simp at hsize ⊢; omega) hwf.1 hval.2.2.1)).of_hiddenOf_eq

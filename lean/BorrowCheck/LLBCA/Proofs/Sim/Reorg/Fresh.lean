@@ -1920,9 +1920,10 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨BC.LftDead.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlγ) hd,
               HasType.addLive hD hfresh BC.LftSet.empty_ne hc hlc
                 hlp (by simpa only [Value.retained] using hret) ht,
-              Forgettable.addLive hD hfresh (by simp) BC.LftSet.empty_ne hlc hc hfc
-                (by simpa only [Value.retained] using hret)
-                (count_hidden_zero_of hfresh hlc (by simpa only [Value.retained] using hret))⟩
+              (Forgettable.addLive hD hfresh (by simp) (BC.LftSet.filterLe_ne_fresh hfresh) hlc hc
+                hfc (by simpa only [Value.retained] using hret)
+                (count_hidden_zero_of hfresh hlc (by simpa only [Value.retained] using hret))
+                ).change_alpha_wc (filterLe_addLive_kept hfresh)⟩
         | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
             obtain ⟨ha, hβ, hab, hres, hseq, hcompat, hpin, hp, hf, hs⟩ := h
             obtain ⟨hla₀, hla, hlb₀, hlβ, hlp, hlf₀, hlf, hls⟩ := hal
@@ -1945,7 +1946,8 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               subtypeSequence.addLive hD hfresh hΑ hf hs hlf hls hseq,
               ih c Α_c _ (by simp at hsize; omega)
                 (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hlA γ hγ)) hlc hc (by simpa only [Value.retained] using hret),
-              Forgettable.addLive hD hfresh (by simp) BC.LftSet.empty_ne hlc hc hforget
+              Forgettable.addLive hD hfresh (by simp)
+                (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hlA γ hγ)) hlc hc hforget
                 (by simpa only [Value.retained] using hret)
                 (count_hidden_zero_of hfresh hlc (by simpa only [Value.retained] using hret)),
               hf, hs⟩
@@ -2132,7 +2134,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               hsub',
               subtypeSequence.addLive hD hfresh hΑ h.2.2.2.2.2.1 h.2.2.2.2.2.2 hal.2.2.2.1
                 hal.2.2.2.2 h.2.2.2.1,
-              Forgettable.addLive hD hfresh (by simp) BC.LftSet.empty_ne hal.2.2.1 h.1
+              Forgettable.addLive hD hfresh (by simp) hΑ hal.2.2.1 h.1
                 h.2.2.2.2.1 (by simpa only [Value.retained] using hret)
                 (count_hidden_zero_of hfresh hal.2.2.1 (by simpa only [Value.retained] using hret)),
               h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩

@@ -1330,7 +1330,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       subtypeSequence D Δ Γ Α τ_f τ'_seq →
       /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`. -/
       HasType D Δ (Γ.kill (some α₀)).ctx Α v'_inner τ_f →
-      Forgettable D Δ Γ none ∅ v'_inner.hiddenOf true v'_inner →
+      Forgettable D Δ Γ none Α v'_inner.hiddenOf true v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -1432,7 +1432,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       Subtype D Δ Γ (BC.LftSet.filterLe Γ.ctx (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ.ctx α') →
-      (res' = false → Forgettable D Δ Γ none ∅ v'_c.hiddenOf true v'_c) →
+      (res' = false → Forgettable D Δ Γ none (BC.LftSet.filterLe Γ.ctx (some α₀) Α)
+        v'_c.hiddenOf true v'_c) →
       (res' = false → HasType D Δ Γ.ctx ∅ v'_c τ'_p) →
       (vis' = false → LftDead Γ.ctx β') →
       Subtype D Δ Γ Α Λ v v'
@@ -1446,7 +1447,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (vis' = false → LftDead Γ.ctx (some β')) →
       Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
-      Forgettable D Δ Γ none ∅ v'_c.hiddenOf true v'_c →
+      Forgettable D Δ Γ none Α_c v'_c.hiddenOf true v'_c →
       Subtype D Δ Γ Α Λ v v'
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l v'_l : Value}
@@ -1547,7 +1548,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       v' = .virtualMutLoan α α v'_inner τ_f τ_seq →
       BC.LftLive Γ.ctx α →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
-      Forgettable D Δ Γ none ∅ v'_inner.hiddenOf true v'_inner →
+      Forgettable D Δ Γ none Α v'_inner.hiddenOf true v'_inner →
       HasType D Δ (Γ.kill (some α)).ctx Α v'_inner τ_f →
       subtypeSequence D Δ Γ Α τ_f τ_seq →
       Subtype D Δ Γ Α Λ v v'

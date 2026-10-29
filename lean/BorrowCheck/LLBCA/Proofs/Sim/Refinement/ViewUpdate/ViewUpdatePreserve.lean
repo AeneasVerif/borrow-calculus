@@ -425,7 +425,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · intro hh
             exact (hwf.2.2.2.2.2.2.2.1 hh).1
           · intro hh
-            -- TODO(exadt-w3): forgettability (at `∅`, inside a borrow) of the view-updated
+            -- TODO(exadt-w3): forgettability (at `filter(Γ, α₀, Α)`, inside a borrow) of the view-updated
             -- retained current from that of the old one `(hwf.2.2.2.2.2.2.2.1 hh).2.2`: needs an
             -- LLBCα-native transport of forgettability along the view update (the BC round trip
             -- is unsound: the deleted `Forgettable.toBC` was FALSE).
