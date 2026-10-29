@@ -26,7 +26,8 @@ def SourceOutcomeWithSymbols (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
-      PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbols ρ)
+      PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbols ρ) ∧
+      BC.Env.AllValidLifetimes Ξ Ω
 
 /-- The exact identity-namespace carrier used by raw substitution proofs. -/
 def SourceOutcome (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)

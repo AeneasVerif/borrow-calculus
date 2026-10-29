@@ -53,8 +53,11 @@ theorem renamedCheckingBodyMap
   · intro p bs
     cases bs with
     | mk dom get => rfl
-  · intro Ξ Ω Ω_a s Out hatomic hsymS he hsig hw hwa hr
+  · intro Ξ Ω Ω_a s Out hatomic hsymS he hsig hw hv hwa hr
     have hsource := he
+    have hvOut := BC.EvalStmt.allValid_of_simple hD he
+      (fun p bs fb h => by subst h; cases hatomic) (fun p bs h => by subst h; cases hatomic)
+      (fun b h => by subst h; cases hatomic) hv
     have single (r : BC.Result) (E E_a : BC.Env)
         (hOut : Out = {.state r Ξ E})
         (heval : BC.EvalStmt D f_d.tyVarCtx Ξ Ω_a (statementWithSymbols ρ s) {.state r Ξ E_a})
@@ -67,6 +70,7 @@ theorem renamedCheckingBodyMap
       intro o ho
       obtain rfl := Set.mem_singleton_iff.mp ho
       exact .state (hOut ▸ Set.mem_singleton _) hrel hsig hwE hwE_a
+        (hvOut r Ξ E (hOut ▸ Set.mem_singleton _))
     cases he with
     | assign hs =>
         subst s
@@ -122,9 +126,10 @@ theorem renamedCheckingBodyMap
     | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
         subst s
         cases hatomic
-  · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hwa hr
+  · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hv hwa hr
     obtain ⟨hrenamed, hfrozen, hw'⟩ := reorg_renameSymbols hρ hD hw he
     obtain ⟨E, he_a, hr_a, hw_a⟩ := hrenamed.layoutEquivalent hD (hΦwf Ω hw) hwa hr
+      (env_allValid_substSymbols ρ hv)
     refine ⟨E, he_a, hr_a, hw_a, ?_, hw'⟩
     intro α ha
     rw [hfrozen]
@@ -416,8 +421,11 @@ theorem instantiatedCheckingBodyMap
     | some b => rfl
   · intro p bs
     simp only [S, statementWithSymbols, instantiateStatementWithSymbols, hCtor]
-  · intro Ξ Ω Ω_a s Out hatomic hsymS he hsig hw hwa hr
+  · intro Ξ Ω Ω_a s Out hatomic hsymS he hsig hw hv hwa hr
     have hsource := he
+    have hvOut := BC.EvalStmt.allValid_of_simple hD he
+      (fun p bs fb h => by subst h; cases hatomic) (fun p bs h => by subst h; cases hatomic)
+      (fun b h => by subst h; cases hatomic) hv
     have single (r : BC.Result) (E E_a : BC.Env)
         (hOut : Out = {.state r Ξ E})
         (heval : BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) {.state r (κ Ξ) E_a})
@@ -430,6 +438,7 @@ theorem instantiatedCheckingBodyMap
       intro o ho
       obtain rfl := Set.mem_singleton_iff.mp ho
       exact .state (hOut ▸ Set.mem_singleton _) hrel hsig hwE hwE_a
+        (hvOut r Ξ E (hOut ▸ Set.mem_singleton _))
     cases he with
     | assign hs =>
         subst s
@@ -488,9 +497,10 @@ theorem instantiatedCheckingBodyMap
     | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
         subst s
         cases hatomic
-  · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hwa hr
+  · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hv hwa hr
     have hcanonical := hreorg Ξ Ξ' Ω Ω' hsig hw he
     obtain ⟨E, he_a, hr_a, hw_a⟩ := hcanonical.layoutEquivalent hD (hΦwf Ω hw) hwa hr
+      (hvalid Ξ Ω hv)
     obtain ⟨hrenamed, hfrozen, hw'⟩ :=
       reorg_renameSymbols (ρ := id) (fun _ _ h => h) hD hw he
     refine ⟨E, he_a, hr_a, hw_a, ?_, hw'⟩

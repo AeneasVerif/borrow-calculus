@@ -313,7 +313,7 @@ theorem SourceResult.recheck
         | state r_s Ξ_s Ω_s =>
             obtain ⟨hr, hΞ, hΩ⟩ := hr
             subst r_s
-            obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
+            obtain ⟨hsig, hws, hp, hvs⟩ := hw r Ξ_s Ω_s rfl
             obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
               hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbols
             have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
@@ -351,7 +351,7 @@ theorem SourceResult.recheck
             · simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp] using hΩ'
             · intro r' Ξ' Ω' he
               cases he
-              exact ⟨hsig, hws, hp'⟩
+              exact ⟨hsig, hws, hp', hvs⟩
   refine ⟨ρ', hρ', ?_, hresult, hf⟩
   cases out with
     | outOfFuel => trivial
@@ -390,7 +390,7 @@ theorem SourceResult.of_checkingFamily
             obtain ⟨hr, hΞ, hΩ⟩ := hsource
             subst rq
             subst Ξq
-            obtain ⟨hsig, hw⟩ := hpgood r Ξ Ω rfl
+            obtain ⟨hsig, hw, hvΩ⟩ := hpgood r Ξ Ω rfl
             have hwq := hqw r Ξ Ωq rfl
             have hrel := source_env_layout_instantiate (σ := σ) saved hν₀ hD (fun x _ => hσc x)
               (env_layout_substSymbols hΩ ρ)
@@ -403,7 +403,7 @@ theorem SourceResult.of_checkingFamily
                 refine ⟨.state r Ξ Ω, hp, ⟨hra, hΞa, hΩa.trans hrel⟩, ?_⟩
                 intro r' Ξ' Ω' he
                 cases he
-                refine ⟨hsig, hw, ?_⟩
+                refine ⟨hsig, hw, ?_, hvΩ⟩
                 simp only [PreparedSourceNamespace, Finset.union_empty,
                   BC.Env.symbols_substSymbols]
                 apply Finset.disjoint_left.mpr

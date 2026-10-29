@@ -17,6 +17,7 @@ public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.EvalAllValid
 public import BorrowCheck.BC.Proofs.DeclWellFormed
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.BC.Proofs.SubstDead
