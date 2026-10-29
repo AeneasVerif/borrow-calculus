@@ -959,7 +959,7 @@ theorem freshLifetime_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
       intro x w hm y hy
       have hmem := mem_consAnonList_of_mem (held := []) hm
       have hvalid := hinv.core.wellFormedAndLive.binding_toBC_allValid_toBC hmem
-        (hinv.hiddenWf.2.2 x w hmem)
+        (hinv.hiddenWf.2.2.1 x w hmem)
       have hyl : BC.LftLive Γ.toBC y := BC.Value.lifetimes_allLive hvalid y hy
       refine lftSwap_of_ne ?_ ?_
       · rintro rfl

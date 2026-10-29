@@ -322,7 +322,7 @@ theorem access_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     hsat.loansHiddenSat (by simpa [Env.consAnonList] using hinv.hiddenWf.2.1.2.2)
   obtain ⟨v, π', ρ', hp, ⟨m, hm, hv, -⟩, hr, -⟩ :=
     access_shared hinv.core.wellFormedAndLive hsatL
-      (by simpa [Env.consAnonList] using hinv.hiddenWf.2.2) hinv.borrowDepAcyclic ha
+      (by simpa [Env.consAnonList] using hinv.hiddenWf.2.2.1) hinv.borrowDepAcyclic ha
   exact shared_symbolic_singleton_place hinv hp hm hv hr
 
 private inductive ConditionalPath (cut source target : PathElems) : Prop where
@@ -903,7 +903,17 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes]
               rw [Finset.union_comm]
           | true => simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.Subset.refl])
-        (fun _ _ _ a ha => LftCtx.not_hidden_of_toBC_live (hliveBC.live_of_mem τ ha)) hwf₀
+        (fun _ _ _ a ha => LftCtx.not_hidden_of_toBC_live (hliveBC.live_of_mem τ ha))
+        (Value.HiddenRBs.of_oneChild (e := .ifThenElse) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)
+          (fun e' c hc => by
+            cases e' with
+            | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
+            | deref => simp [Value.childAt] at hc
+            | loan => simp [Value.childAt] at hc
+            | bot => simp [Value.childAt] at hc
+            | var => simp [Value.childAt] at hc
+            | cycle => simp [Value.childAt] at hc
+            | field i => simp [Value.childAt] at hc)) hwf₀
     simpa only [Env.consAnonList_nil] using hwf₁
   · have hcv₀ : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
