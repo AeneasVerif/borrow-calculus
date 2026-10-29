@@ -2897,6 +2897,26 @@ private theorem Value.sharedHiddenConstraints_congr_fresh {Γ Γ' : LftCtx} {α 
   intro m v hfree hmρ
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m hfree hmρ
 
+/-- Adding a fresh live lifetime absent from `Ω` keeps `hidden_wf`: the reserved borrows
+    of `Ω` do not mention it, so their orderings and deadness transport. -/
+private theorem HiddenWf.addLive {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env}
+    {α : Lifetime} (hfresh : Γ.fresh α) (hΩ : α ∉ Ω.lifetimesNL)
+    (h : HiddenWf D Γ Ω) : HiddenWf D (Γ.addLive α) Ω := by
+  obtain ⟨h₁, h₂, hnamed, hrbs⟩ := h
+  refine ⟨h₁, h₂, hnamed, ?_⟩
+  intro π res ℓ α₀ α' τ_p τ_s β₀ β τ_f_0 τ_f hr
+  have hsub := hr.lifetimesNL_subset
+  have hα₀ : α₀ ≠ α := fun he => hΩ (hsub (by subst he; simp [Value.lifetimesNL]))
+  have hβ : β ≠ some α := fun he => hΩ (hsub (by
+    subst he; simp [Value.lifetimesNL, optionalLifetimeSet]))
+  refine HiddenRBOk.mono (Γ' := Γ.addLive α)
+    (BC.LftLe.addLive_of_ne hfresh (by simpa using hα₀)) (BC.LftLe.addLive_of_ne hfresh hβ)
+    (fun _ hm => hm) ?_ (BC.LftDead.addLive_of_ne hfresh hβ)
+    (hrbs π res ℓ α₀ α' τ_p τ_s β₀ β τ_f_0 τ_f hr)
+  · intro γ hγ
+    simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
+    exact ⟨Finset.mem_insert_of_mem hγ.1, hγ.2⟩
+
 theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α) (hΩ : α ∉ Ω.lifetimesNL)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -2910,7 +2930,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
        alone and only grows `Γ`). -/
     Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) (fun _ hα => hα)
       h.core.outerFrozen⟩,
-    h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, ?_, ?cyclic, ?_⟩
+    h.closedCycles, h.borrowDepAcyclic, HiddenWf.addLive hfresh hΩ h.hiddenWf, ?_, ?cyclic, ?_⟩
   case cyclic =>
     exact CyclicSetsCovered.addLive hfresh
       (fun hr => h.core.wellFormedAndLive.allLive_read hr) h.cyclicSetsCovered

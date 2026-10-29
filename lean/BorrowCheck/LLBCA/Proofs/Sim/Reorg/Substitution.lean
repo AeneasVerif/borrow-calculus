@@ -4758,6 +4758,29 @@ private theorem Value.substLifetimes_eq_adt_hidden {σ : Lifetime → Lifetime}
   | ifThenElse | fnPtr | ghost =>
       simp only [Value.substLifetimes, reduceCtorEq] at h
 
+private theorem Value.substLifetimes_eq_resBorrow {σ : Lifetime → Lifetime} {v : Value}
+    {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+    {τ_p τ_f_0 τ_f : BC.Value} {τ_s : List BC.Value}
+    (h : v.substLifetimes σ = .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) :
+    ∃ α₀' α' τ'_p τ'_s β₀' β' τ'_f_0 τ'_f,
+      v = .resBorrow res ℓ α₀' α' τ'_p τ'_s β₀' β' τ'_f_0 τ'_f ∧
+        σ α₀' = α₀ ∧ σ α' = α ∧ β'.map σ = β := by
+  cases v with
+  | resBorrow res' ℓ' α₀' α' τ'_p τ'_s β₀' β' τ'_f_0 τ'_f =>
+      simp only [Value.substLifetimes, Value.resBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, -, -, -, rfl, -, -⟩ := h
+      exact ⟨α₀', α', τ'_p, τ'_s, β₀', β', τ'_f_0, τ'_f, rfl, rfl, rfl, rfl⟩
+  | deadMutBorrow | deadShrBorrow => simp only [Value.substLifetimes, reduceCtorEq] at h
+  | bot opt p =>
+      cases opt with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at h
+      | some => simp only [Value.substLifetimes, reduceCtorEq] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resLoan | adt
+  | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box
+  | ifThenElse | fnPtr | ghost =>
+      simp only [Value.substLifetimes, reduceCtorEq] at h
+
 private theorem Value.substLifetimes_eq_adt {σ : Lifetime → Lifetime}
     {v : Value} {T : String} {n : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {ws : List Value}
@@ -5449,10 +5472,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     h.borrowDepAcyclic, ?_, hhcv,
     h.cyclicSetsCovered.mono hΓΓ' hhidden hDeadBack hlive,
     h.shcClosed.congr (fun _ _ => ⟨hΓΓ'.lftLe, hΓ'Γ.lftLe⟩) hhidden⟩
-  have hw := h.hiddenWf
-  unfold HiddenWf at hw ⊢
-  rw [hhidden]
-  exact hw
+  exact h.hiddenWf.mono hΓΓ' hhidden hlive
 
 /-- `Γ'` extends `Γ` with hidden constraints (`Rv-SharedBorrow`'s
     `shared_hidden_constraints`, Reorg-AddHiddenConstraint): the same live, frozen and hidden
@@ -5777,10 +5797,7 @@ theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : Lis
     exact hα
   refine ⟨h.core.addHiddenConstraints hext h.hiddenWf, h.closedCycles, h.borrowDepAcyclic, ?_,
     hhcv, h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF, hshc⟩
-  have hw := h.hiddenWf
-  unfold HiddenWf at hw ⊢
-  rw [hhidden]
-  exact hw
+  exact h.hiddenWf.mono hle hhidden hliveF
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint)
@@ -6384,7 +6401,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
   · -- `hidden_wf`: the reads of `σ(Ω)` are the renamed reads of `Ω` and the hidden lists are
     -- renamed with them; `σ` is injective, so lengths, `Nodup`, disjointness and the
     -- disjointness of the named images from the hidden lifetimes are kept.
-    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5⟩ := hinv.hiddenWf
+    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6⟩ := hinv.hiddenWf
     have hinvAdt : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
         {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
         {ηs : List Lifetime}, EnvRead (Ω.substLifetimes σ) π (.adt T n cons αs? τs vs ηs) →
@@ -6395,7 +6412,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       obtain ⟨αs₀?, τs₀, vs₀, ηs₀, rfl, hη⟩ := Value.substLifetimes_eq_adt_hidden he
       exact ⟨αs₀?, τs₀, vs₀, ηs₀, hr₀, hη⟩
     refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_⟩
     case refine_1 =>
       obtain ⟨_, _, _, ηs₀, hr₀, rfl⟩ := hinvAdt hr
       obtain ⟨T_d, hd, hlen⟩ := hw1 _ _ _ _ _ _ _ _ hr₀
@@ -6430,6 +6447,46 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       obtain ⟨rfl, rfl⟩ := he
       rw [Value.toBC_substLifetimes, BC.Value.lifetimes_substLifetimes, hH,
         ← Finset.image_inter _ _ hinj, hw5 x w₀ (by exact hmem₀), Finset.image_empty]
+    case refine_6 =>
+      have hle' : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b →
+          BC.LftLe Γ' (a.map σ) (b.map σ) := by
+        intro a b h
+        have h' := BC.LftLe.substLifetimesTight σ h
+        rw [← hT] at h'
+        exact h'
+      have hhid : ∀ {x : Lifetime}, σ x ∈ Γ'.hidden → x ∈ Γ.hidden := by
+        intro x hx
+        rw [hH] at hx
+        obtain ⟨y, hy, hyx⟩ := Finset.mem_image.mp hx
+        exact hinj hyx ▸ hy
+      intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+      obtain ⟨v₀, hr₀, he⟩ := EnvRead.substLifetimes_inv σ hr
+      obtain ⟨α₀', α', τ'_p, τ'_s, β₀', β', τ'_f_0, τ'_f, rfl, rfl, rfl, rfl⟩ :=
+        Value.substLifetimes_eq_resBorrow he
+      obtain ⟨⟨hαle, hαhid⟩, hβhid, hβ⟩ := hw6 _ _ _ _ _ _ _ _ _ _ _ hr₀
+      refine ⟨⟨hle' hαle, fun hm => by rw [hαhid (hhid hm)]⟩, fun b hb hm => ?_, ?_⟩
+      · cases β' with
+        | none => cases hb
+        | some b' =>
+            simp only [Option.map_some, Option.some.injEq] at hb
+            subst hb
+            rw [hβhid b' rfl (hhid hm)]
+      · rcases hβ with hd | hl | ⟨γ, hγ, hne, h₁, h₂⟩
+        · exact Or.inl (BC.LftDead.leDead .empty (hle' (b := none) (.deadLe hd)))
+        · exact Or.inr (Or.inl (hle' hl))
+        · refine Or.inr (Or.inr ⟨σ γ, ?_, ?_, hle' h₁, hle' h₂⟩)
+          · simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
+            refine ⟨?_, fun hm => hγ.2 (hhid hm)⟩
+            show σ γ ∈ Γ'.toLftCtx.live
+            rw [hT]
+            exact (BC.LftCtx.mem_substSet _ _ _).mpr
+              ⟨⟨γ, hγ.1, rfl⟩, fun δ hδ => hcompat.live δ γ hδ hγ.1⟩
+          · intro heq
+            cases β' with
+            | none => cases heq
+            | some b' =>
+                simp only [Option.map_some, Option.some.injEq] at heq
+                exact hne (by rw [hinj heq])
   · -- `hidden_constraints_valid`: a hidden constraint of `Γ'` is the image of a hidden
     -- constraint of `Γ` (`σ` injective), justified by the renamed shared loan, ADT value and
     -- borrow / loan lifetimes.

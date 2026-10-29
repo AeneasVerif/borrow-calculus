@@ -239,14 +239,15 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
-  obtain ⟨v₀, π'₀, ρ₀, hp₀, ⟨m, hm, hrel₀, -⟩, hr₀, hal₀⟩ := access_shared hw (hsat.loansHiddenSat hhwf.2.1.2.2) hhwf.2.2 ha haccHeld
+  obtain ⟨v₀, π'₀, ρ₀, hp₀, ⟨m, hm, hrel₀, -⟩, hr₀, hal₀⟩ := access_shared hw (hsat.loansHiddenSat hhwf.2.1.2.2) hhwf.2.2.1 ha haccHeld
   obtain ⟨v, π', ρ, hp, hrel, hr, hal, hng⟩ := shared_place_peelGhost hp₀ hrel₀ hr₀ hal₀
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
     shared_copy_framed hf hcs hty hw hc ha hvars hr hm hrel halτ hcopy
   have hhwfOut : HiddenWf D Γ (Env.consAnon out (Env.consAnonList held Ω)) :=
     HiddenWf.consAnon hcopied.noAdt
-      (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2)) hhwf
+      (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2))
+      (Value.HiddenRBs.of_not_read hcopied.noResBorrow) hhwf
   -- The premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy: the copy holds no shared loan, so the
   -- saturation of `Γ` carries over to the extended environment, where it implies the closure.
   have hshcCopy : ShcClosed Γ (Env.consAnon out (Env.consAnonList held Ω)) :=

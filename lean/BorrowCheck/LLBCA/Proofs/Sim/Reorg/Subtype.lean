@@ -1028,7 +1028,7 @@ theorem Env.SimInvariant.named_hidden {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {
   have hwf : HiddenWf D Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   refine ⟨fun y hy hh => ?_, ?_, hwf.hiddenDistinct_of_mem hmem, hwf.hiddenOf_hidden_of_mem hmem⟩
-  · have h := hwf.2.2 x v hmem
+  · have h := hwf.2.2.1 x v hmem
     have : y ∈ v.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hy, hh⟩
     rw [h] at this
     exact Finset.notMem_empty _ this

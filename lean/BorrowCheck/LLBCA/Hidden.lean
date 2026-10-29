@@ -169,7 +169,14 @@ def Env.Rehide (Y : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       for its support: the retained lists of DMB, ARL and GH values hold hidden lifetimes
       too, possibly repeated);
     - for every named binding `x ↦ w` of `Ω`, in every frame,
-      `lifetimes_nl(toBC(w)) ∩ Γ.hidden = ∅`.
+      `lifetimes_nl(toBC(w)) ∩ Γ.hidden = ∅`;
+    - the lifetimes of the reserved borrows are hidden only together with their initial
+      reservation lifetime: for every reserved borrow
+      `RB res ℓ α₀ α τ_p τ⃗_s β₀ β? τ_(f,0) τ_f` of `Ω` (in every frame, in named and
+      anonymous bindings):
+      - `Γ ⊢ α₀ ≤ α`, and `α ∈ Γ.hidden ⇒ α = α₀`;
+      - `β? ∈ Γ.hidden ⇒ β? = α₀`, and `Γ ⊢ dead(β?)` or `Γ ⊢ α₀ ≤ β?` or
+        `∃ γ ∈ toBC(Γ).live. γ ≠ β? ∧ Γ ⊢ α₀ ≤ γ ∧ Γ ⊢ β? ≤ γ`.
 
     The ADT values of `Ω` are the values read at some path of `Ω`; two lists are
     distinct when they are read at distinct paths. -/
@@ -184,7 +191,14 @@ def HiddenWf (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
       EnvRead Ω π' (.adt T' n' cons' αs'? τs' vs' ηs') →
       π ≠ π' → Disjoint ηs.toFinset ηs'.toFinset) ∧
     Ω.hiddenOf.toFinset ⊆ Γ.hidden) ∧
-  (∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
+  (∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅) ∧
+  (∀ π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
+    EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
+    (BC.LftLe Γ (some α₀) (some α) ∧ (α ∈ Γ.hidden → α = α₀)) ∧
+    ((∀ b, β = some b → b ∈ Γ.hidden → b = α₀) ∧
+      (BC.LftDead Γ β ∨ BC.LftLe Γ (some α₀) β ∨
+        ∃ γ ∈ Γ.toBC.live, some γ ≠ β ∧ BC.LftLe Γ (some α₀) (some γ) ∧
+          BC.LftLe Γ β (some γ))))
 
 /-- The path conditions of `hidden_constraints_valid(Γ, Ω)` for a constraint of shorter
     lifetime `λ` and a segment `P` read below `v`: `λ` is below the initial lifetime of every

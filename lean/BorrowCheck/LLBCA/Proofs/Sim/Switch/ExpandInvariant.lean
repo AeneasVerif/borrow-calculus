@@ -2146,7 +2146,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact h hd.of_expand
   · have hhw : HiddenWf D Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := hhw
+    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs⟩ := hhw
     rw [Env.consAnonList_nil]
     have back : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
         {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
@@ -2157,7 +2157,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨π₀, y, hy, hx, hne, htr⟩ := EnvRead.of_expand hr
       obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.expand_eq_adt hx.symm hne
       exact ⟨π₀, τs₀, vs₀, hy, htr⟩
-    refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_⟩
+    refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
     · intro π T n cons αs? τs vs ηs hr
       obtain ⟨π₀, τs₀, vs₀, hr₀, -⟩ := back hr
       exact hdecl _ _ _ _ _ _ _ _ hr₀
@@ -2182,6 +2182,10 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       rw [Value.toBC_expand s c q (hg.mem hq)]
       exact Finset.subset_empty.mp ((Finset.inter_subset_inter
         (BC.Value.lifetimes_expandFn_subset s c _) subset_rfl).trans (hnamed x q hq).subset)
+    · intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+      obtain ⟨π₀, y, hy, hx, hne, -⟩ := EnvRead.of_expand hr
+      obtain ⟨τ'_p, τ'_s, τ'_f_0, τ'_f, rfl, -⟩ := Value.expand_eq_resBorrow hx.symm hne
+      exact hrbs _ _ _ _ _ _ _ _ _ _ _ hy
   · have hhc : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
     rw [Env.consAnonList_nil]
