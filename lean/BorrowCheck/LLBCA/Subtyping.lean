@@ -800,14 +800,15 @@ def chainForget (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Optio
     an extended lifetime context. The structural judgement is implied by BC extended
     forgettability of a chain from the image (the converse does not hold): `inside` records whether the current position is inside a mutable
     borrow, `μ^?` is the lifetime of the innermost mutable borrow being forgotten
-    (forgetting an ADT value, its hidden lifetimes may be assumed to outlive `μ^?`,
-    Forgettable-Adt), and `Α` is the same set of enclosing target-side shared-loan
+    (forgetting an ADT value, its hidden lifetimes, and the lifetimes `γ⃗` that a constructor
+    application binds from the binding budget, may be assumed to outlive `μ^?`,
+    Forgettable-Adt, as in ExtForgettable-Cons-Exists), and `Α` is the same set of enclosing target-side shared-loan
     lifetimes that subtyping carries. As in the positional typing `HasTypeY`, the multiset
     `Y` is the budget funding the hidden lifetimes of `v` and `U ⊆ Y` the binding budget its
     chains (and the chains of `chainForget` at the leaves) may bind, both split between the
     parts of a value (Forgettable-Tuple, Forgettable-Adt); unlike `HasTypeY`, a part does not
     see its siblings' binding budgets as consumed (consumed lifetimes come only from the
-    context, e.g. HasType-Bot). The fields of folded ADT values are funded as roots (budget
+    context). The fields of folded ADT values are funded as roots (budget
     `hidden(·)`) and checked with nothing consumed. The budgets are finite multisets
     (`Multiset Lifetime`), so that the support of a budget is a finite set. It has no environment
     parameter and performs no loan lookup. `Forgettable` abbreviates the judgement at `U = Y`.
@@ -857,7 +858,8 @@ inductive ForgettableU :
       ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow
       that still holds its value `v_c`, which is checked with LLBCα forgettability (as
-      Forgettable-ReservedLoan does for its content). -/
+      Forgettable-ReservedLoan does for its content), funded by the content's hidden
+      lifetimes on top of the node's budgets, as its typing does (`own(v)`). -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {Y₁ : Multiset Lifetime},
@@ -865,7 +867,7 @@ inductive ForgettableU :
       Y₁ ≤ U →
       Y₁.toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ Γ Y₁ ∅ .regular τ_c τ_p →
-      ForgettableU D Δ Γ α Α_c Y U true v_c →
+      ForgettableU D Δ Γ α Α_c (v_c.hiddenOf + Y) (v_c.hiddenOf + U) true v_c →
       ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
@@ -1004,12 +1006,14 @@ inductive ForgettableU :
       (Γ.kill β).NoForbidden v_c.toBC →
       ForgettableU D Δ Γ β (BC.LftSet.filterLe Γ.ctx (some β₀) Α) Y U true v_c →
       ForgettableU D Δ Γ μ Α Y U inside v
-  /-- Forgettable-Adt -/
+  /-- Forgettable-Adt: at `cons = true` the constructor application may bind lifetimes `γ⃗`
+      from the binding budget, which may be assumed to outlive `μ^?`, as in
+      ExtForgettable-Cons-Exists. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {vs : List Value} {ηs : List Lifetime} {Γ' : BC.ExtLftCtx}
+      {vs : List Value} {ηs : List Lifetime} {γs : List Lifetime} {Γ' : BC.ExtLftCtx}
       {Ys Us : List (Multiset Lifetime)},
       v = .adt T n cons αs? τs vs ηs →
       D.HasTypeDecl T T_d →
@@ -1030,10 +1034,13 @@ inductive ForgettableU :
       (cons = false →
         ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
           chainForget D Δ Γ μ Α U inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
-      Γ' = Γ.extendC (BC.LftOptConstraint.leEach μ ηs) →
+      (cons = false → γs = []) →
+      (γs ≠ [] → γs.length = (T_d.ctorExists n).length ∧ γs.Nodup) →
+      γs.toFinset ∩ Γ.consumed = ∅ →
+      Γ' = Γ.extendC (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs) →
       (hlenY : Ys.length = vs.length) →
       (hlenU : Us.length = vs.length) →
-      (cons = true → lftBudgetSum Ys ≤ Y ∧ lftBudgetSum Us ≤ U ∧
+      (cons = true → lftBudgetSum Ys ≤ Y ∧ (γs : Multiset Lifetime) + lftBudgetSum Us ≤ U ∧
         ∀ k (hk : k < vs.length) (hk' : k < Ys.length), vs[k].hiddenOf ≤ Ys[k]) →
       (cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
         Ys[k] = vs[k].hiddenOf) →
@@ -1062,7 +1069,7 @@ abbrev Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Op
     budget, the lifetimes the derivation may bind. A part of the value binds only lifetimes
     hidden in its own subtree or left unused by its ancestors, never those of a sibling:
     HasType-Tail binds lifetimes of the binding budget by a chain, HasType-Bot by a chain
-    followed by forgettability, and tuples and constructor applications split and fund the
+    followed by forgettability (checked with nothing consumed), and tuples and constructor applications split and fund the
     budgets as in Forgettable-Tuple and Forgettable-Adt, and, unlike them, each component
     sees the binding budgets allotted to its siblings as consumed (a
     multiset used as a set stands for its support, `Multiset.toFinset`). The Lean budgets are
@@ -1193,7 +1200,7 @@ inductive HasTypeY :
       Chain D Δ Γ Y₁ Α .regular v.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ Γ none Α Y U false v →
+      ForgettableU D Δ (BC.ExtLftCtx.ext Γ.ctx) none Α Y U false v →
       CompatType D v τ_b →
       Γ.NoForbidden v.toBC →
       HasTypeY D Δ Γ Α Y U v target
