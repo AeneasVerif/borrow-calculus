@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapExt
 
 @[expose] public section
 
@@ -19,72 +19,6 @@ local notation "BCL" => BCValue.layoutMap
 
 variable {D : BC.DeclCtx}
 
-/-! ### Well-formedness of BC types along `L_φ` -/
-
-/-- `L_φ` only renames free lifetimes, which the erasure forgets. -/
-theorem BCValue.eraseFree_layoutMap (φ : Lifetime → Lifetime) :
-    ∀ τ : BC.Value, (BCL φ τ).eraseFree = τ.eraseFree := by
-  have hsub : ∀ τ : BC.Value, (τ.substLifetimes φ).eraseFree = τ.eraseFree := fun τ => by
-    rw [BC.Value.substLifetimes_eq_mapOpt]
-    exact BC.Value.eraseFree_mapOptLifetimes _ τ
-  intro τ
-  induction τ using BC.Value.induct with
-  | lit | var | symbolic => simp only [BCValue.layoutMap]
-  | tuple τs ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ihp ihc ⊢
-      rw [ihp, ihc]
-  | shrBorrow α τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | mutLoan α τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | shrLoan α τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | box τ ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih ⊢
-      rw [ih]
-  | bot τ _ =>
-      have h := hsub τ
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at h ⊢
-      rw [h]
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ihp ihc ihf ⊢
-      rw [ihp, ihc, ihf]
-  | resBorrow α p β f ihp ihf =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ihp ihf ⊢
-      rw [ihp, ihf]
-  | adt T αs τs ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | cons T n τs υs _ ihυ =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes, List.map_map]
-      congr 1
-      · exact List.map_congr_left fun τ _ => hsub τ
-      · exact List.map_congr_left ihυ
-  | fnPtr n C τs τ ihs ih =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes,
-        List.map_map] at ih ⊢
-      rw [ih]
-      congr 1
-      exact List.map_congr_left ihs
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BCValue.layoutMap, BC.Value.eraseFree, BC.Value.mapOptLifetimes] at ih₀ ih₁ ⊢
-      rw [ih₀, ih₁]
-
-theorem BCValue.closed_layoutMap (φ : Lifetime → Lifetime) {τ : BC.Value} (hc : τ.Closed) :
-    (BCL φ τ).Closed :=
-  BC.Value.closed_of_eraseFree_eq (BCValue.eraseFree_layoutMap φ τ) hc
-
-theorem BCValue.wellFormed_layoutMap (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    (φ : Lifetime → Lifetime) {τ : BC.Value} (h : τ.WellFormed D Δ) :
-    (BCL φ τ).WellFormed D Δ :=
-  (h.toLayout.of_eraseFree hD (BCValue.eraseFree_layoutMap φ τ)).toWF
-
 /-- **A layout step**: `τ` and `L_φ(τ)` are related both ways by extended subtyping in a
     context binding nothing, for a well-formed `τ` whose lifetimes are not forbidden. -/
 theorem BCValue.extSubtype_layoutMap (hD : D.WellFormed) {Δ : BC.TyVarCtx}
@@ -96,6 +30,104 @@ theorem BCValue.extSubtype_layoutMap (hD : D.WellFormed) {Δ : BC.TyVarCtx}
   exact BC.ExtSubtype.of_layout hD (BCValue.layoutEquivalent_layoutMap hD τ φ hw.toL hc) hc
     (BC.Value.WellFormed.closed _ hw') hw.toL hw'.toL Α m hX hnf
     (by unfold BC.ExtLftCtx.NoForbidden; rw [BCValue.lifetimes_layoutMap]; exact hnf)
+
+/-! ### Chains, pins and subtyping sequences along `L_φ` -/
+
+/-- A context extended by bindable lifetimes which are not consumed binds no consumed
+    lifetime. -/
+theorem BC.ExtLftCtx.disj_withExists_union {Γ : BC.ExtLftCtx}
+    (hX : Γ.exists ∩ Γ.consumed = ∅) {X : Finset Lifetime} (hXc : X ∩ Γ.consumed = ∅) :
+    (Γ.withExists (Γ.exists ∪ X)).exists ∩ (Γ.withExists (Γ.exists ∪ X)).consumed = ∅ := by
+  simp only [BC.ExtLftCtx.withExists, Finset.union_inter_distrib_right, hX, hXc,
+    Finset.empty_union]
+
+/-- The types along an extended subtyping chain from a closed structurally well-formed type
+    are closed and structurally well formed. -/
+theorem Chain.wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {n : Nat}
+    {τs : Fin (n + 1) → BC.Value} {P : Fin n → BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode}
+    (hsteps : ∀ i, BC.ExtSubtype D Δ.toBC (P i) Α m (τs i.castSucc) (τs i.succ))
+    (hw : (τs 0).WellFormedL D Δ.toBC) (hc : (τs 0).Closed) :
+    ∀ i, (τs i).WellFormedL D Δ.toBC ∧ (τs i).Closed := by
+  have key : ∀ k (hk : k < n + 1), (τs ⟨k, hk⟩).WellFormedL D Δ.toBC ∧ (τs ⟨k, hk⟩).Closed := by
+    intro k
+    induction k with
+    | zero => exact fun _ => ⟨hw, hc⟩
+    | succ k ih =>
+        intro hk
+        obtain ⟨hwk, hck⟩ := ih (by omega)
+        have hstep := hsteps ⟨k, by omega⟩
+        exact ⟨(hstep.wellFormedL_iff hD hck).mp hwk, (hstep.closed_iff hD).mp hck⟩
+  exact fun i => key i.1 i.2
+
+/-- **A chain along `L_φ`**, from a closed structurally well-formed type, in a context whose
+    bindable lifetimes are not consumed, the chain binding no consumed lifetime. -/
+theorem Chain.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (φ : Lifetime → Lifetime) (h : Chain D Δ Γ Y Α m τ τ')
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) (hX : Γ.exists ∩ Γ.consumed = ∅)
+    (hY : ∀ γ, Y.count γ ≠ 0 → γ ∉ Γ.consumed) :
+    Chain D Δ Γ Y Α m (BCL φ τ) (BCL φ τ') := by
+  obtain ⟨n, τs, Xs, h0, hlast, hcount, hsteps⟩ := h
+  subst h0 hlast
+  have hwc := Chain.wellFormedL_closed hD hsteps hw hc
+  refine ⟨n, fun i => BCL φ (τs i), Xs, rfl, rfl, hcount, fun i => ?_⟩
+  have hXc : Xs i ∩ Γ.consumed = ∅ := by
+    refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
+    obtain ⟨hγX, hγC⟩ := Finset.mem_inter.mp hγ
+    have hpos : 0 < (Finset.univ.filter (fun j => γ ∈ Xs j)).card :=
+      Finset.card_pos.mpr ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hγX⟩⟩
+    exact hY γ (by have := hcount γ; omega) hγC
+  exact BC.ExtSubtype.layoutMapRec hD φ (hsteps i) (hwc _).1 (hwc _).2
+    (BC.ExtLftCtx.disj_withExists_union hX hXc)
+
+/-- The end of a chain from a closed structurally well-formed type is closed and structurally
+    well formed. -/
+theorem Chain.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (h : Chain D Δ Γ Y Α m τ τ') (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
+    τ'.WellFormedL D Δ.toBC ∧ τ'.Closed := by
+  obtain ⟨n, τs, Xs, h0, hlast, -, hsteps⟩ := h
+  subst h0 hlast
+  exact Chain.wellFormedL_closed hD hsteps hw hc _
+
+/-- The end of a pin from a closed structurally well-formed type is closed and structurally
+    well formed. -/
+theorem Pin.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (h : Pin D Δ Γ Α m τ τ')
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) : τ'.WellFormedL D Δ.toBC ∧ τ'.Closed := by
+  induction h with
+  | refl => exact ⟨hw, hc⟩
+  | tail _ hst ih =>
+      obtain ⟨X, hst⟩ := hst
+      exact ⟨(hst.wellFormedL_iff hD ih.2).mp ih.1, (hst.closed_iff hD).mp ih.2⟩
+
+/-- **A pin along `L_φ`**, from a closed structurally well-formed type, in a context consuming
+    nothing. -/
+theorem Pin.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (φ : Lifetime → Lifetime)
+    (h : Pin D Δ Γ Α m τ τ') (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
+    (hC : Γ.consumed = ∅) :
+    Pin D Δ Γ Α m (BCL φ τ) (BCL φ τ') := by
+  induction h with
+  | refl => exact Relation.ReflTransGen.refl
+  | tail hab hbc ih =>
+      obtain ⟨X, hstep⟩ := hbc
+      have hwb := Pin.end_wellFormedL_closed hD hab hw hc
+      exact Relation.ReflTransGen.tail ih ⟨X, BC.ExtSubtype.layoutMapRec hD φ hstep hwb.1 hwb.2
+        (by simp only [BC.ExtLftCtx.withExists, hC, Finset.inter_empty])⟩
+
+/-- **A subtyping sequence along `L_φ`**, from a closed structurally well-formed type. -/
+theorem subtypeSequence.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} (φ : Lifetime → Lifetime) :
+    ∀ {τ : BC.Value} {τs : List BC.Value}, subtypeSequence D Δ Γ Α τ τs →
+      τ.WellFormedL D Δ.toBC → τ.Closed →
+      subtypeSequence D Δ Γ Α (BCL φ τ) (τs.map (BCL φ))
+  | _, [], _, _, _ => trivial
+  | _, _ :: _, ⟨hstep, hrest⟩, hw, hc =>
+      ⟨BC.ExtSubtype.layoutMapRec hD φ hstep hw hc (BC.ExtLftCtx.disj_seal Γ),
+        subtypeSequence.layoutMap hD φ hrest ((hstep.wellFormedL_iff hD hc).mp hw)
+          ((hstep.closed_iff hD).mp hc)⟩
 
 /-- The well-formedness conjuncts of the simulation invariant along `L_φ`. -/
 theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
