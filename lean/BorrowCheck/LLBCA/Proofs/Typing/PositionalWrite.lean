@@ -857,16 +857,16 @@ trivial split of a context binding nothing, MutableBorrow / ReservedLoan / Mutab
 reflexive promises and futures, SharedLoan, Box, IfThenElse), and reflexivity at the nodes whose
 image does not depend on the child (folded ADTs, cyclic, virtual and activated nodes, ⊥). -/
 
-private theorem noForbidden_of_lifetimes_subset {Γ : BC.ExtLftCtx} {τ τ' : BC.Value}
+theorem noForbidden_of_lifetimes_subset {Γ : BC.ExtLftCtx} {τ τ' : BC.Value}
     (hsub : ∀ γ ∈ τ'.lifetimes, γ ∈ τ.lifetimes) (h : Γ.NoForbidden τ) : Γ.NoForbidden τ' :=
   BC.ExtLftCtx.noForbidden_iff.mpr fun γ hγ => BC.ExtLftCtx.noForbidden_iff.mp h γ (hsub γ hγ)
 
-private theorem notForbidden_of_noForbidden {Γ : BC.ExtLftCtx} {α : Option Lifetime}
+theorem notForbidden_of_noForbidden {Γ : BC.ExtLftCtx} {α : Option Lifetime}
     {τ : BC.Value} (hmem : ∀ a, α = some a → a ∈ τ.lifetimes) (h : Γ.NoForbidden τ) :
     Γ.NotForbidden α :=
   fun a ha => BC.ExtLftCtx.noForbidden_iff.mp h a (hmem a ha)
 
-private theorem noForbidden_of_mem_list {Γ : BC.ExtLftCtx} {τs : List BC.Value} {τ : BC.Value}
+theorem noForbidden_of_mem_list {Γ : BC.ExtLftCtx} {τs : List BC.Value} {τ : BC.Value}
     (hτ : τ ∈ τs)
     (h : ∀ γ ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅, γ ∉ Γ.forbidden) :
     Γ.NoForbidden τ :=
@@ -874,7 +874,7 @@ private theorem noForbidden_of_mem_list {Γ : BC.ExtLftCtx} {τs : List BC.Value
     h γ (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ, hτ, hγ⟩))
 
 /-- A step between equal images. -/
-private theorem extStep_of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+theorem extStep_of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {a b : BC.Value} (h : a = b) (hnf : Γ.NoForbidden b) :
     BC.ExtSubtype D Δ.toBC Γ Α .regular a b ∧ Γ.NoForbidden a :=
   ⟨.refl h rfl hnf, h ▸ hnf⟩

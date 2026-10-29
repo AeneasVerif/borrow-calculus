@@ -1170,6 +1170,288 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
           simpa only [Value.dissolveAt, Value.toBC, if_true] using
             BC.SubtypeM.ifThenElse (s := s) rfl rfl (hi Α) (.refl rfl)
 
+/-- The contexts the extended image step of the dissolve is rebuilt in: binding nothing, above
+    the well-formedness context `Γ` (any consumed set). -/
+def DissolveCtx (Γ : BC.LftCtx) (Γ' : BC.ExtLftCtx) : Prop :=
+  Γ'.exists = ∅ ∧ BC.Ctx.Le Γ Γ'.ctx
+
+namespace DissolveCtx
+
+variable {Γ : BC.LftCtx} {Γ' : BC.ExtLftCtx}
+
+theorem sealCtx (h : DissolveCtx Γ Γ') : DissolveCtx Γ Γ'.seal := ⟨rfl, h.2⟩
+
+theorem restrictCtx (h : DissolveCtx Γ Γ') (α : Option Lifetime) :
+    DissolveCtx Γ (Γ'.restrict α) :=
+  ⟨by simp [BC.ExtLftCtx.restrict, h.1], h.2⟩
+
+theorem killCtx (h : DissolveCtx Γ Γ') (β : Option Lifetime) : DissolveCtx Γ (Γ'.kill β) :=
+  ⟨by simp [BC.ExtLftCtx.kill, h.1], h.2.trans (BC.Ctx.Le.kill_self _ β)⟩
+
+theorem withConsumedCtx (h : DissolveCtx Γ Γ') (C : Finset Lifetime) :
+    DissolveCtx Γ (Γ'.withConsumed C) := ⟨h.1, h.2⟩
+
+theorem extendCCtx (h : DissolveCtx Γ Γ') (c : List BC.LftOptConstraint) :
+    DissolveCtx Γ (Γ'.extendC c) :=
+  ⟨by simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, h.1],
+    h.2.trans (BC.ExtLftCtx.ctxLe_extendC Γ' c)⟩
+
+end DissolveCtx
+
+/-- **The extended image step of the dissolve**, in every context binding nothing above the
+    well-formedness context (`DissolveCtx`, any consumed set): the extended counterpart of
+    `Value.dissolveAt_toBC_subtype_any`, rebuilt by the congruence rules of extended subtyping
+    (as `Write.extSubtype_back_in`), the image of the dissolved value avoiding the forbidden
+    lifetimes when the original one does. -/
+theorem Value.extSubtype_dissolveAt {Γ : LftCtx}
+    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_f : Value}
+    (hto : v_f.toBC = latestFuture τ_f τs) :
+    ∀ (n : Nat) {v : Value} {Α_w : BC.LftSet} {mode : Bool},
+      sizeOf v = n → v.WellFormed D Δ Γ Α_w mode →
+      Value.DissolveUnique ℓ₀ τ_f τs v →
+      ∀ {Γ' : BC.ExtLftCtx} {Α : BC.LftSet}, DissolveCtx Γ Γ' → Γ'.NoForbidden v.toBC →
+      BC.ExtSubtype D Δ.toBC Γ' Α .regular (Value.dissolveAt ℓ₀ v_f v).toBC v.toBC ∧
+        Γ'.NoForbidden (Value.dissolveAt ℓ₀ v_f v).toBC := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+  intro v Α_w mode hsize hwf hunique Γ' Α hΓ hnf
+  cases v with
+  | lit q l => exact extStep_of_eq rfl hnf
+  | resLoan res ℓ a₀ α p c vis b₀ β f ss =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+          | true => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+      | true =>
+          simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+          have hα : Γ'.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+            subst ha
+            simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+          have hβ : Γ'.NotForbidden β := notForbidden_of_noForbidden (fun a ha => by
+            subst ha
+            simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+          have hp : Γ'.NoForbidden p := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inl (Or.inl (Or.inl (Or.inr hγ)))) hnf
+          have hc : Γ'.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inl (Or.inl (Or.inr hγ))) hnf
+          have hf : Γ'.NoForbidden (latestFuture f ss) := noForbidden_of_lifetimes_subset
+            (fun γ hγ => by
+              simp only [BC.Value.lifetimes, Finset.mem_union]
+              exact Or.inr hγ) hnf
+          obtain ⟨hs, hnfo⟩ := ih (sizeOf c) (by simp at hsize; omega) rfl hwf.2.2.2.1
+            (fun hr => hunique (.resLoan rfl rfl hr)) (Α := BC.LftSet.filterLe Γ'.ctx α Α) hΓ hc
+          exact ⟨.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) ⟨hα, hα, hβ, hβ⟩
+            (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hp)) hs
+            (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hf)),
+            noForbidden_resLoan hα hβ hp hnfo hf⟩
+  | resBorrow => exact extStep_of_eq rfl hnf
+  | cyclicResBorrow => exact extStep_of_eq rfl hnf
+  | activatedResLoan => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | activatedResBorrow => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | var => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | virtualMutLoan => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | fnPtr => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | ghost c ηs =>
+      simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+      exact ih (sizeOf c) (by simp at hsize; omega) rfl hwf
+        (fun hr => hunique (.ghost rfl rfl hr)) hΓ hnf
+  | cyclicResLoan vis =>
+      cases vis with
+      | false => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+      | true => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | deadMutBorrow => exact extStep_of_eq rfl hnf
+  | deadShrBorrow => exact extStep_of_eq rfl hnf
+  | bot inner τ =>
+      cases inner with
+      | none => exact extStep_of_eq rfl hnf
+      | some inner => exact extStep_of_eq (by simp only [Value.dissolveAt, Value.toBC]) hnf
+  | mutLoan => exact extStep_of_eq rfl hnf
+  | shrBorrow => exact extStep_of_eq rfl hnf
+  | tuple vs =>
+      simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC] at hnf ⊢
+      have hnfs : ∀ τ ∈ vs.map Value.toBC, Γ'.NoForbidden τ := fun τ hτ =>
+        noForbidden_of_mem_list hτ (by
+          simpa only [BC.Value.lifetimes] using BC.ExtLftCtx.noForbidden_iff.mp hnf)
+      have hres : ∀ i (hi : i < vs.length),
+          BC.ExtSubtype D Δ.toBC Γ' Α .regular (Value.dissolveAt ℓ₀ v_f vs[i]).toBC vs[i].toBC ∧
+            Γ'.NoForbidden (Value.dissolveAt ℓ₀ v_f vs[i]).toBC := fun i hi =>
+        ih (sizeOf vs[i]) (by have := Value.getElem_size_lt vs i hi; omega) rfl
+          (Values.WellFormed.get hwf i hi)
+          (fun hr => hunique (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr)) hΓ
+          (hnfs _ (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩))
+      refine ⟨.tuple rfl rfl (by simp) (BC.ExtLftCtx.split_replicate hΓ.1 _)
+        List.length_replicate (fun j hj => ?_), noForbidden_tuple fun τ hτ => ?_⟩
+      · rw [List.getElem_replicate]
+        have hj' : j < vs.length := by simpa using hj
+        simpa only [List.getElem_map] using (hres j hj').1
+      · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hw
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+        exact (hres i hi).2
+  | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
+      simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+      have hα : Γ'.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+        subst ha
+        simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+      have hp : Γ'.NoForbidden τ_p := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inl (Or.inr hγ)) hnf
+      have hc : Γ'.NoForbidden inner.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inr hγ) hnf
+      obtain ⟨hs, hnfo⟩ := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2.2.2.1
+        (fun hr => hunique (.derefMutBorrow rfl rfl hr)) (Α := BC.LftSet.filterLe Γ'.ctx α Α)
+        hΓ hc
+      exact ⟨.mutBorrow rfl rfl (BC.LftLe.refl rfl) ⟨hα, hα⟩
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hp)) hs, noForbidden_mutBorrow hα hp hnfo⟩
+  | cyclicMutLoan vis ℓ Α_c α τ'_f τ's =>
+      by_cases hℓ : ℓ = ℓ₀
+      · obtain ⟨rfl, rfl⟩ := hunique (Q := []) (.base rfl (by rw [hℓ]))
+        cases vis with
+        | true =>
+            refine extStep_of_eq ?_ hnf
+            simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
+            rw [hto]
+        | false =>
+            refine extStep_of_eq ?_ hnf
+            simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC, Bool.false_eq_true]
+            rw [hto]
+      · refine extStep_of_eq ?_ hnf
+        simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner =>
+      by_cases hℓ : ℓ = ℓ₀
+      · simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC] at hnf ⊢
+        have hβ : Γ'.NotForbidden β := notForbidden_of_noForbidden (fun a ha => by
+          subst ha
+          simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+        have hp : Γ'.NoForbidden τ_p := noForbidden_of_lifetimes_subset (fun γ hγ => by
+          simp only [BC.Value.lifetimes, Finset.mem_union]
+          exact Or.inl (Or.inr hγ)) hnf
+        have hc : Γ'.NoForbidden τ_c := noForbidden_of_lifetimes_subset (fun γ hγ => by
+          simp only [BC.Value.lifetimes, Finset.mem_union]
+          exact Or.inr hγ) hnf
+        have hn : Γ'.NotForbidden none := fun _ h => by cases h
+        exact ⟨.mutBorrow rfl rfl (.deadLe (hΓ.2.lftDead hwf.2.1)) ⟨hn, hβ⟩
+          (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hp)) (.refl rfl rfl hc),
+          noForbidden_mutBorrow hn hp hc⟩
+      · refine extStep_of_eq ?_ hnf
+        simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
+  | fakeMutLoan α inner =>
+      simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+      have hα : Γ'.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+        subst ha
+        simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+      have hc : Γ'.NoForbidden inner.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inr hγ) hnf
+      obtain ⟨hs, hnfo⟩ := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf
+        (fun hr => hunique (.fakeMutLoan rfl rfl hr)) (Γ' := Γ'.seal) (Α := Α) hΓ.sealCtx
+        (BC.ExtLftCtx.noForbidden_seal hc)
+      have hnfo' : Γ'.NoForbidden (Value.dissolveAt ℓ₀ v_f inner).toBC :=
+        BC.ExtLftCtx.noForbidden_mono (BC.ExtLftCtx.forbidden_seal Γ').ge hnfo
+      refine ⟨.mutLoan rfl rfl (BC.LftLe.refl rfl) ⟨hα, hα⟩ hs, ?_⟩
+      rw [BC.ExtLftCtx.noForbidden_iff] at hnfo' ⊢
+      intro γ hγ
+      simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+      rcases hγ with hγ | hγ
+      · exact hα.not_mem hγ
+      · exact hnfo' γ hγ
+  | shrLoan vis ℓ α inner =>
+      cases vis with
+      | false =>
+          simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+          exact ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2
+            (fun hr => hunique (.shrLoan rfl rfl hr)) hΓ hnf
+      | true =>
+          simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+          have hα : Γ'.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+            subst ha
+            simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+          have hc : Γ'.NoForbidden inner.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inr hγ) hnf
+          obtain ⟨hs, hnfo⟩ := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2
+            (fun hr => hunique (.shrLoan rfl rfl hr)) (Γ' := Γ'.restrict α) (Α := insert α Α)
+            (hΓ.restrictCtx α)
+            (BC.ExtLftCtx.noForbidden_mono (BC.ExtLftCtx.forbidden_restrict Γ' α).le hc)
+          have hnfo' : Γ'.NoForbidden (Value.dissolveAt ℓ₀ v_f inner).toBC :=
+            BC.ExtLftCtx.noForbidden_mono (BC.ExtLftCtx.forbidden_restrict Γ' α).ge hnfo
+          refine ⟨.shrLoan rfl rfl (BC.LftLe.refl rfl) ⟨hα, hα⟩ hs, ?_⟩
+          rw [BC.ExtLftCtx.noForbidden_iff] at hnfo' ⊢
+          intro γ hγ
+          simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+          rcases hγ with hγ | hγ
+          · exact hα.not_mem hγ
+          · exact hnfo' γ hγ
+  | box inner =>
+      simp only [Value.dissolveAt, Value.toBC] at hnf ⊢
+      have hc : Γ'.NoForbidden inner.toBC := by
+        simpa only [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes] using hnf
+      obtain ⟨hs, hnfo⟩ := ih (sizeOf inner) (by simp only [Value.box.sizeOf_spec] at hsize; omega)
+        rfl hwf (fun hr => hunique (.derefBox rfl rfl hr)) (Α := Α) hΓ hc
+      exact ⟨.box rfl rfl hs, by
+        simpa only [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes] using hnfo⟩
+  | adt T n? cons αs τ's vs ηs =>
+      cases cons with
+      | false =>
+          cases αs with
+          | none => exact extStep_of_eq (by simp [Value.dissolveAt, Value.toBC]) hnf
+          | some lfts => exact extStep_of_eq (by simp [Value.dissolveAt, Value.toBC]) hnf
+      | true =>
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC] at hnf ⊢
+          have hnfs : ∀ τ ∈ vs.map Value.toBC, Γ'.NoForbidden τ := fun τ hτ =>
+            noForbidden_of_mem_list hτ (by
+              have h := BC.ExtLftCtx.noForbidden_iff.mp hnf
+              simpa only [BC.Value.lifetimes] using h)
+          have hres : ∀ i (hi : i < vs.length),
+              BC.ExtSubtype D Δ.toBC Γ' Α .regular (Value.dissolveAt ℓ₀ v_f vs[i]).toBC
+                vs[i].toBC ∧ Γ'.NoForbidden (Value.dissolveAt ℓ₀ v_f vs[i]).toBC := fun i hi =>
+            ih (sizeOf vs[i]) (by
+                have := Values.getElem_sizeOf_lt vs i hi
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) rfl
+              (Values.WellFormed.get hwf.2.1 i hi)
+              (fun hr => hunique (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr)) hΓ
+              (hnfs _ (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩))
+          refine ⟨.cons rfl rfl rfl (fun j _ => BC.Compat.refl rfl) (by simp)
+            (BC.ExtLftCtx.split_replicate hΓ.1 _) List.length_replicate (fun j hj => ?_),
+            noForbidden_cons fun τ hτ => ?_⟩
+          · rw [List.getElem_replicate]
+            have hj' : j < vs.length := by simpa using hj
+            simpa only [List.getElem_map] using (hres j hj').1
+          · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+            obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hw
+            obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+            exact (hres i hi).2
+  | ifThenElse s b inner τ_i_0 τ =>
+      cases b with
+      | true =>
+          simp only [Value.dissolveAt, Value.toBC, if_true] at hnf ⊢
+          have hc : Γ'.NoForbidden inner.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inl hγ) hnf
+          have hτ : Γ'.NoForbidden τ := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inr hγ) hnf
+          obtain ⟨hs, hnfo⟩ := ih (sizeOf inner) (by simp at hsize; omega) rfl hwf.1
+            (fun hr => hunique (.ifThenElse rfl rfl hr)) (Α := Α) hΓ hc
+          exact ⟨.ifThenElse rfl rfl hs (.refl rfl rfl hτ), noForbidden_ifThenElse hnfo hτ⟩
+      | false =>
+          simp only [Value.dissolveAt, Value.toBC, Bool.false_eq_true, if_false] at hnf ⊢
+          have hc : Γ'.NoForbidden inner.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inr hγ) hnf
+          have hτ : Γ'.NoForbidden τ := noForbidden_of_lifetimes_subset (fun γ hγ => by
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact Or.inl hγ) hnf
+          obtain ⟨hs, hnfo⟩ := ih (sizeOf inner) (by simp at hsize; omega) rfl hwf.1
+            (fun hr => hunique (.ifThenElse rfl rfl hr)) (Α := Α) hΓ hc
+          exact ⟨.ifThenElse rfl rfl (.refl rfl rfl hτ) hs, noForbidden_ifThenElse hτ hnfo⟩
+
 /-- Inversion of `BC.ExtForgettable-MutableLoan` in `ext(Γ)`: the two facts the
     dissolved cyclic mutable loan hands to the restored value. -/
 private theorem BC.ExtForgettable.mutLoan_inv_ext {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
