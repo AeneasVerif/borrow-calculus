@@ -5,7 +5,8 @@
   `SharedSubtypeVTB.UpToSat U` is `SharedSubtypeVT.UpToSat` for the bounded judgement
   `SharedSubtypeVTB U`: the view holds in every extension of the context by orderings of a
   lifetime which is not hidden below a hidden one, in which the hidden constraints justified
-  inside the value below every lifetime bounded by `U` hold (`Value.SatBelowBound`). The bounds
+  inside the value below the mode and below every lifetime bounded by `U` hold
+  (`Value.SatBelow`, `Value.SatBelowBound`). The bounds
   of the view of a value read below a shared loan are the lifetime of that loan and the initial
   lifetimes of the mutable borrows and reserved loans crossed in between
   (`Env.LoansHiddenSat.satBelowBound`): the saturation of the hidden constraints then provides
@@ -81,35 +82,31 @@ theorem Env.LoansHiddenSat.satBelowBound {Γ : LftCtx} {Ω : Env} (h : Env.Loans
 /-! ### Bounded views up to saturation -/
 
 /-- Lean-only: the bounded shared view `v ⊑ τ` in the mode `m` holds *up to the saturation of
-    the hidden constraints below the bounds* `U`: in every context `Γ'` extending `Γ` only by
-    orderings of a lifetime which is not hidden below a hidden one, in which the hidden
-    constraints justified inside `v` below every lifetime bounded by `U` which is not hidden hold
-    (`Value.SatBelowBound`). Proof-only. -/
+    the hidden constraints*: in every context `Γ'` extending `Γ` only by orderings of a lifetime
+    which is not hidden below a hidden one, in which the hidden constraints justified inside `v`
+    below the mode (`Value.SatBelow`) and below every lifetime bounded by `U`
+    (`Value.SatBelowBound`), for the lifetimes which are not hidden, hold. Proof-only. -/
 def SharedSubtypeVTB.UpToSat (U : List (Option Lifetime)) (D : BC.DeclCtx) (Δ : TyVarCtx)
     (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value) (τ : BC.Value) : Prop :=
   BC.Value.WellFormed D Δ.toBC τ → ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' → Γ.NewHiddenFacts Γ' →
-    Value.SatBelowBound Γ' Γ.hidden U v → SharedSubtypeVTB U D Δ Γ' m v τ
+    Value.SatBelow Γ' Γ.hidden m v → Value.SatBelowBound Γ' Γ.hidden U v →
+    SharedSubtypeVTB U D Δ Γ' m v τ
 
-/-- At a context saturated below the bounds, a bounded view up to saturation holds. -/
+/-- At a saturated context, a bounded view up to saturation holds. -/
 theorem SharedSubtypeVTB.UpToSat.here {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) (hw : BC.Value.WellFormed D Δ.toBC τ)
-    (hsat : Value.SatBelowBound Γ Γ.hidden U v) : SharedSubtypeVTB U D Δ Γ m v τ :=
-  h hw Γ (BC.Ctx.Le.refl _) (LftCtx.NewHiddenFacts.refl Γ) hsat
+    (hsat : Value.SatBelow Γ Γ.hidden m v) (hsatU : Value.SatBelowBound Γ Γ.hidden U v) :
+    SharedSubtypeVTB U D Δ Γ m v τ :=
+  h hw Γ (BC.Ctx.Le.refl _) (LftCtx.NewHiddenFacts.refl Γ) hsat hsatU
 
-/-- A bounded view whose mode lifetime is bounded by `U` holds up to saturation
-    (`SharedSubtypeVTB.mono`). -/
+/-- A bounded view holds up to saturation (`SharedSubtypeVTB.mono`). -/
 theorem SharedSubtypeVTB.UpToSat.of_view {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
-    (hsh : m.IsShared) (hmU : ∀ ρ, m = .sharedExists ρ → ∀ u ∈ U, LftLe Γ ρ u)
-    (h : SharedSubtypeVTB U D Δ Γ m v τ) : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ := by
-  intro hw Γ' hle hnew hsat
-  have hsatU := hsat.toSatBelowModes
-  have hsatm : Value.SatBelowMode Γ' Γ.hidden m v := by
-    rcases hsh with rfl | ⟨ρ, rfl⟩
-    case inl => exact Value.SatBelowMode.sharedStrict
-    case inr => exact hsatU.atAny (fun u hu => hle.lftLe (hmU ρ rfl u hu))
-  exact h.mono hD hsh hle hnew hw hsatm hsatU
+    (hsh : m.IsShared) (h : SharedSubtypeVTB U D Δ Γ m v τ) :
+    SharedSubtypeVTB.UpToSat U D Δ Γ m v τ :=
+  fun hw _ hle hnew hsat hsatU =>
+    h.mono hD hsh hle hnew hw hsat.toSatBelowMode hsatU.toSatBelowModes
 
 /-- Fewer bounds. -/
 theorem SharedSubtypeVTB.UpToSat.weaken {U₁ U₂ : List (Option Lifetime)} {Δ : TyVarCtx}
@@ -117,18 +114,16 @@ theorem SharedSubtypeVTB.UpToSat.weaken {U₁ U₂ : List (Option Lifetime)} {Δ
     (hsat : ∀ {Γ' : LftCtx}, Value.SatBelowBound Γ' Γ.hidden U₂ v →
       Value.SatBelowBound Γ' Γ.hidden U₁ v)
     (h : SharedSubtypeVTB.UpToSat U₁ D Δ Γ m v τ) : SharedSubtypeVTB.UpToSat U₂ D Δ Γ m v τ :=
-  fun hw Γ' hle hnew hs => (h hw Γ' hle hnew (hsat hs)).weaken U₂ hU
+  fun hw Γ' hle hnew hs hsU => (h hw Γ' hle hnew hs (hsat hsU)).weaken U₂ hU
 
 /-- A bounded view up to saturation is a view up to saturation when the saturation below the mode
-    gives the saturation below the bounds (e.g. when a bound is below the mode lifetime). -/
+    gives the saturation below the bounds. -/
 theorem SharedSubtypeVTB.UpToSat.toVT {U : List (Option Lifetime)} {Δ : TyVarCtx}
-    {Γ : LftCtx} {α₀ : Lifetime} {v : Value} {τ : BC.Value}
-    (hU : ∀ {Γ' : LftCtx}, BC.Ctx.Le Γ Γ' →
-      Value.SatBelow Γ' Γ.hidden (.sharedExists (some α₀)) v →
+    {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
+    (hU : ∀ {Γ' : LftCtx}, BC.Ctx.Le Γ Γ' → Value.SatBelow Γ' Γ.hidden m v →
       Value.SatBelowBound Γ' Γ.hidden U v)
-    (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ) :
-    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ :=
-  fun hw Γ' hle hnew hs => (h hw Γ' hle hnew (hU hle hs)).toVT
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) : SharedSubtypeVT.UpToSat D Δ Γ m v τ :=
+  fun hw Γ' hle hnew hs => (h hw Γ' hle hnew hs (hU hle hs)).toVT
 
 end BorrowCheck.LLBCA
 
