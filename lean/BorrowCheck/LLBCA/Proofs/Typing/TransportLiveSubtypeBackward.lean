@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenValidity
 public import BorrowCheck.BC.Proofs.TransFree
-public import BorrowCheck.BC.Proofs.ExtTransFree
+public import BorrowCheck.BC.Proofs.ExtTransFreeCut
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Typing
@@ -1822,13 +1822,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   /- Relax the content to a *valid* erasure `e₀` of itself (GL), then
                      transport `current` there; this consumes the pending reservation,
                      so the outer measure decreases however large `e₀` is. -/
-                  have hcc : current.toBC.Closed := (hwf.2.2.2.1.weak hD).toBC_closed
                   obtain ⟨e₀, hce₀, he₀e, hvalid₀, hlft₀⟩ :=
                     _root_.BorrowCheck.BC.ExtSubtype.guidedErase hD (hwf.2.2.2.1.weak hD).toBCWF
                       hcs
                   have hwe₀ : BC.Value.WellFormed D Δ.toBC e₀ :=
                     hce₀.wf_fwd hD (hwf.2.2.2.1.weak hD).toBCWF
-                  have hce₀c : e₀.Closed := (hce₀.closed_iff hD).mp hcc
                   have he₀p : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular e₀ p :=
                     BC.ExtSubtype.trans_ext he₀e hcurrent.1
                   have hfe₀ : BC.ExtForgettable D Δ.toBC (.ext Γ) none ∅ true e₀ :=
@@ -1848,7 +1846,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (ihk _ hkc (current.liveTransportWork + bcValueWork e₀ + 1)).1
                       (Λ := insert ℓ Λ) hΛc rfl hwf.2.2.2.1 hvalid.2.2.2.2.1
                       (hvalid₀ Γ' (toBC_allLiveH (hwf.2.2.2.1.weak hD) hvalid.2.2.2.2.1 rfl))
-                      (BC.ExtSubtype.toExtTransFreeRec hD (hwf.2.2.2.1.weak hD).toBCWF hcc hce₀c
+                      (BC.ExtSubtype.toExtTransFreeRec hD (hwf.2.2.2.1.weak hD).toBCWF
                         (BC.ExtSubtype.retarget_alpha_ext hce₀ (BC.AlphaRetarget.filterLe_le hwf.1)))
                       (Nat.lt_succ_self _) (Nat.le_refl _) hnhc (Disjoint.mono hlft₀ subset_rfl hnhc) (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
                   have hdc : current'.HiddenDistinct := by
@@ -5970,8 +5968,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have hstep : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular τ τ' := by
                       simpa only [BC.ExtLftCtx.seal_ext] using hseq.1
                     have hwτ : BC.Value.WellFormed D Δ.toBC τ := hto ▸ (hwf.weak hD).toBCWF
-                    exact BC.ExtSubtype.toExtTransFreeRec hD hwτ hwτ.closed
-                      ((hstep.closed_iff hD).mp hwτ.closed) hstep) (by
+                    exact BC.ExtSubtype.toExtTransFreeRec hD hwτ hstep) (by
                     simp only [bcListWork, List.length_cons] at hsize
                     omega) hk hnhτ (hnhτs τ' List.mem_cons_self) hdist hhidΓ
               have hsub₁Base : Subtype D Δ (.ext Γ) Α Λ₀ v v₁ :=
