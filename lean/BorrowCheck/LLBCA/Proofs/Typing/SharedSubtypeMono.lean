@@ -326,7 +326,7 @@ theorem Value.SatBelowMode.subtype {Γ' : LftCtx} {H : Finset Lifetime}
 
 /-- The recorded constraints of a mutable borrow in `shared-exists(λ)`, for `λ` below its
     initial lifetime, are those of its content. -/
-private theorem shc_mutBorrow_eq {Γ' : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+theorem shc_mutBorrow_eq {Γ' : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value} («λ» : Lifetime)
     (hα : BC.LftLe Γ' (some «λ») (some α₀)) :
     Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»))
@@ -336,7 +336,7 @@ private theorem shc_mutBorrow_eq {Γ' : LftCtx} {ℓ : LoanId} {α₀ : Lifetime
 
 /-- The recorded constraints of a reserved loan in `shared-exists(λ)`, for `λ` below its
     initial lifetime, are those of its content. -/
-private theorem shc_resLoan_eq {Γ' : LftCtx} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+theorem shc_resLoan_eq {Γ' : LftCtx} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
     («λ» : Lifetime) (hα : BC.LftLe Γ' (some «λ») (some α₀)) :
     Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»))
@@ -348,7 +348,7 @@ private theorem shc_resLoan_eq {Γ' : LftCtx} {res vis : Bool} {ℓ : LoanId} {�
     new hidden facts**: either the mode reached in `Γ`, or `shared-exists(λ)` in `Γ'` where
     `Γ` reaches `shared-strict`, for a lifetime `λ` not hidden, below the mode lifetime and
     the witness `γ`. -/
-private theorem cross_newHidden {Γ Γ' : LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ')
+theorem cross_newHidden {Γ Γ' : LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hnew : Γ.NewHiddenFacts Γ') (ρ γ : Option Lifetime) :
     BC.ExtSubtypeMode.cross Γ' (.sharedExists ρ) γ =
         BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) γ ∨
