@@ -1165,13 +1165,13 @@ local macro "dshift_unwrap" : tactic => `(tactic|
 
 /-- The pointwise shifted budget split of a tuple all of whose components `vs` are rewritten
     into `ws`: `Ys'_i = Ys_i ⊎ (hidden(ws_i) − hidden(vs_i))`. -/
-def LftMultiset.shiftSplit : List LftMultiset → List Value → List Value → List LftMultiset
+def LftMultiset.shiftSplit :
+    List (Multiset Lifetime) → List Value → List Value → List (Multiset Lifetime)
   | Y :: Ys, v :: vs, w :: ws =>
-      ⟨fun γ => Y.count γ + (w.hiddenOf.count γ - v.hiddenOf.count γ)⟩ ::
-        LftMultiset.shiftSplit Ys vs ws
+      (Y + (w.hiddenOf - v.hiddenOf)) :: LftMultiset.shiftSplit Ys vs ws
   | _, _, _ => []
 
-theorem LftMultiset.shiftSplit_length {Ys : List LftMultiset} {vs ws : List Value}
+theorem LftMultiset.shiftSplit_length {Ys : List (Multiset Lifetime)} {vs ws : List Value}
     (h₁ : Ys.length = vs.length) (h₂ : ws.length = vs.length) :
     (LftMultiset.shiftSplit Ys vs ws).length = vs.length := by
   induction vs generalizing Ys ws with
@@ -1189,11 +1189,10 @@ theorem LftMultiset.shiftSplit_length {Ys : List LftMultiset} {vs ws : List Valu
               simp only [List.length_cons, Nat.add_right_cancel_iff] at h₁ h₂
               simp only [LftMultiset.shiftSplit, List.length_cons, ih h₁ h₂]
 
-theorem LftMultiset.shiftSplit_count {Ys : List LftMultiset} {vs ws : List Value} {i : Nat}
-    (hY : i < Ys.length) (hv : i < vs.length) (hw : i < ws.length)
-    (hs : i < (LftMultiset.shiftSplit Ys vs ws).length) (γ : Lifetime) :
-    (LftMultiset.shiftSplit Ys vs ws)[i].count γ =
-      Ys[i].count γ + (ws[i].hiddenOf.count γ - vs[i].hiddenOf.count γ) := by
+theorem LftMultiset.shiftSplit_getElem {Ys : List (Multiset Lifetime)} {vs ws : List Value}
+    {i : Nat} (hY : i < Ys.length) (hv : i < vs.length) (hw : i < ws.length)
+    (hs : i < (LftMultiset.shiftSplit Ys vs ws).length) :
+    (LftMultiset.shiftSplit Ys vs ws)[i] = Ys[i] + (ws[i].hiddenOf - vs[i].hiddenOf) := by
   induction vs generalizing Ys ws i with
   | nil => simp at hv
   | cons v vs ih =>
@@ -1210,13 +1209,11 @@ theorem LftMultiset.shiftSplit_count {Ys : List LftMultiset} {vs ws : List Value
                   exact ih (by simpa using hY) (by simpa using hv) (by simpa using hw)
                     (by simpa [LftMultiset.shiftSplit] using hs)
 
-theorem LftMultiset.shiftSplit_sum {Ys : List LftMultiset} {vs ws : List Value}
+theorem LftMultiset.shiftSplit_sum {Ys : List (Multiset Lifetime)} {vs ws : List Value}
     (h₁ : Ys.length = vs.length) (h₂ : ws.length = vs.length)
-    (hg : ∀ i (hv : i < vs.length) (hw : i < ws.length), vs[i].hiddenOf ≤ ws[i].hiddenOf)
-    (γ : Lifetime) :
-    (LftMultiset.sum (LftMultiset.shiftSplit Ys vs ws)).count γ +
-        ((vs.map Value.hiddenOf).sum).count γ =
-      (LftMultiset.sum Ys).count γ + ((ws.map Value.hiddenOf).sum).count γ := by
+    (hg : ∀ i (hv : i < vs.length) (hw : i < ws.length), vs[i].hiddenOf ≤ ws[i].hiddenOf) :
+    lftBudgetSum (LftMultiset.shiftSplit Ys vs ws) + (vs.map Value.hiddenOf).sum =
+      lftBudgetSum Ys + (ws.map Value.hiddenOf).sum := by
   induction vs generalizing Ys ws with
   | nil =>
       cases Ys with
@@ -1233,14 +1230,34 @@ theorem LftMultiset.shiftSplit_sum {Ys : List LftMultiset} {vs ws : List Value}
           | nil => simp at h₂
           | cons w ws =>
               simp only [List.length_cons, Nat.add_right_cancel_iff] at h₁ h₂
-              have h₀ : v.hiddenOf.count γ ≤ w.hiddenOf.count γ :=
-                Multiset.count_le_of_le γ (hg 0 (by simp) (by simp))
-              have ihγ := ih h₁ h₂ (fun i hv hw => by
+              have h₀ : v.hiddenOf ≤ w.hiddenOf := hg 0 (by simp) (by simp)
+              have ih' := ih h₁ h₂ (fun i hv hw => by
                 have h := hg (i + 1) (by simpa using hv) (by simpa using hw)
                 simpa only [List.getElem_cons_succ] using h)
-              simp only [LftMultiset.shiftSplit, LftMultiset.count_sum, List.map_cons,
-                List.sum_cons, Multiset.count_add] at ihγ ⊢
+              simp only [lftBudgetSum, LftMultiset.shiftSplit, List.map_cons,
+                List.sum_cons] at ih' h₀ ⊢
+              refine Multiset.ext.mpr fun γ => ?_
+              have hc := congrArg (Multiset.count γ) ih'
+              have hc₀ := Multiset.count_le_of_le γ h₀
+              simp only [Multiset.count_add, Multiset.count_sub] at hc ⊢
               omega
+
+/-- Shrinking the excluded set of a retargeting keeps it. -/
+theorem AlphaRetargetHidden.mono_set {Γ : LftCtx} {S S' : Finset Lifetime}
+    {Α Α' : BC.LftSet} (h : AlphaRetargetHidden Γ S Α Α') (hS : S' ⊆ S) :
+    AlphaRetargetHidden Γ S' Α Α' := by
+  intro β hβ
+  rcases h β hβ with hdead | hmem | ⟨γ, hγ, hout, hle⟩
+  case inl => exact Or.inl hdead
+  case inr.inl => exact Or.inr (Or.inl hmem)
+  case inr.inr => exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has => hout a ha (hS has), hle⟩)
+
+theorem Value.DissolveSide.mono_set {Γ : LftCtx} {ℓ₀ : LoanId} {S S' : Finset Lifetime}
+    {Α_w Α : BC.LftSet} {v : Value} (h : Value.DissolveSide Γ ℓ₀ S Α_w Α v) (hS : S' ⊆ S) :
+    Value.DissolveSide Γ ℓ₀ S' Α_w Α v := by
+  rcases h with h | h
+  case inl => exact Or.inl (h.mono_set hS)
+  case inr => exact Or.inr h
 
 /-- **The structural forgettability transport, one step.** Forgettability is a
     judgement on the value alone, and `Value.WellFormed`'s `.var` clause states
@@ -1386,13 +1403,72 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       exact .fnPtr rfl
   | @tuple _ _ _ _ _ _ _ vs Ys Us hv hlenY hsum hfund hlenU hsumU hUs hcomponents =>
       subst hv
-      -- TODO(exadt-w3): Forgettable-Tuple across `dissolveAt`: each component is checked with
-      -- its siblings' budgets consumed. Shifting the budgets pointwise
-      -- (`LftMultiset.shiftSplit`) grows the siblings' budgets, hence each component's consumed
-      -- set, and forgettability is not monotone in the consumed set; the induction hypothesis
-      -- `ihf` must be stated over contexts `⟨Γ, ∅, C⟩` and the split chosen so that the
-      -- consumed sets of the components only shrink.
-      sorry
+      simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
+      have hdistT : (Value.tuple (vs.map (Value.dissolveAt ℓ₀ v_f))).HiddenDistinct := by
+        simpa only [Value.dissolveAt, Values.dissolveAt_eq_map] using hdist
+      have hlenW : (vs.map (Value.dissolveAt ℓ₀ v_f)).length = vs.length := by simp
+      have hg : ∀ i (hv : i < vs.length) (hw : i < (vs.map (Value.dissolveAt ℓ₀ v_f)).length),
+          vs[i].hiddenOf ≤ (vs.map (Value.dissolveAt ℓ₀ v_f))[i].hiddenOf := fun i hv hw => by
+        simp only [List.getElem_map]
+        exact (Value.HiddenGrows.dissolveAt ℓ₀ v_f vs[i]).le
+      have hlen' := LftMultiset.shiftSplit_length hlenY hlenW
+      have hsum' : lftBudgetSum (LftMultiset.shiftSplit Ys vs (vs.map (Value.dissolveAt ℓ₀ v_f)))
+          ≤ Y' := by
+        refine (add_le_add_iff_right (vs.map Value.hiddenOf).sum).mp ?_
+        rw [LftMultiset.shiftSplit_sum hlenY hlenW hg]
+        have hshT : Y + (Value.tuple (vs.map (Value.dissolveAt ℓ₀ v_f))).hiddenOf ≤
+            Y' + (Value.tuple vs).hiddenOf := by
+          rw [Multiset.le_iff_count]
+          intro γ
+          simp only [Multiset.count_add]
+          have h := hsh γ
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map] at h
+          exact h
+        rw [hdistT.hiddenOf_tuple] at hshT
+        exact (add_le_add hsum le_rfl).trans
+          (hshT.trans (add_le_add le_rfl (Value.hiddenOf_tuple_le vs)))
+      refine Forgettable.tupleY rfl (by rw [hlen', hlenW]) hsum' (fun i hi hi' => ?_)
+        (fun i hi hi' => ?_)
+      · have hv : i < vs.length := by simpa using hi
+        rw [LftMultiset.shiftSplit_getElem (by omega) hv hi hi']
+        have hf := hfund i hv (by omega)
+        have hw := hg i hv hi
+        rw [Multiset.le_iff_count] at hf hw ⊢
+        intro γ
+        have h₁ := hf γ
+        have h₂ := hw γ
+        simp only [Multiset.count_add, Multiset.count_sub]
+        omega
+      · have hv : i < vs.length := by simpa using hi
+        have hYi : i < Ys.length := by omega
+        rw [LftMultiset.shiftSplit_getElem hYi hv hi hi']
+        have hfi : Forgettable D Δ (.ext Γ) μ Α Ys[i] inside vs[i] :=
+          (hcomponents i hv hYi (by omega)).mono_budget le_rfl (hUs i (by omega) hYi)
+        have hshi : LftMultiset.ShiftLe Ys[i]
+            (Ys[i] + ((vs.map (Value.dissolveAt ℓ₀ v_f))[i].hiddenOf - vs[i].hiddenOf))
+            vs[i].hiddenOf (Value.dissolveAt ℓ₀ v_f vs[i]).hiddenOf := by
+          intro γ
+          simp only [List.getElem_map, Multiset.count_add, Multiset.count_sub]
+          omega
+        have hsubS : (Ys[i] + ((vs.map (Value.dissolveAt ℓ₀ v_f))[i].hiddenOf -
+            vs[i].hiddenOf)).toFinset ⊆ Y'.toFinset := by
+          have hle := (lftBudgetSum_ge (Ys := LftMultiset.shiftSplit Ys vs
+            (vs.map (Value.dissolveAt ℓ₀ v_f))) hi').trans hsum'
+          rw [LftMultiset.shiftSplit_getElem hYi hv hi hi'] at hle
+          exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le hle)
+        have hr := ihf (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hv
+            omega)
+          (Values.WellFormed.get hwf i hv) (hunique.fieldTuple hv)
+          ((hside.step (fun _ _ hr =>
+            ⟨_, .fieldTuple rfl (List.getElem?_eq_getElem hv) rfl hr⟩)).mono_set hsubS)
+          rfl hshi
+          (by
+            have hr := hdistT.read
+              (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+            simpa only [List.getElem_map] using hr)
+          hfi (Values.AllValidLifetimes.get hval i hv)
+        simpa only [List.getElem_map] using hr
   | @mutBorrow _ _ _ _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub _ hinner =>
       subst hv
       have hunique_inner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
