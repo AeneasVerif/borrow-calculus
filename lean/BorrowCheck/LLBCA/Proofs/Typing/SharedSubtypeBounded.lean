@@ -493,6 +493,23 @@ theorem PinB.snoc {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     PinB U D Δ Γ Α m a c :=
   Relation.ReflTransGen.trans h (PinB.of_ext h')
 
+/-- A bounded pinned relation in `shared-exists(ρ)` with `ρ` bounded by `U` is one in every
+    shorter mode `shared-exists(ρ')`: its steps become longer steps. -/
+theorem PinB.lower {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {ρ ρ' : Option Lifetime} {a b : BC.Value}
+    (hle : LftLe Γ.ctx ρ' ρ) (hU : ∀ u ∈ U, LftLe Γ.ctx ρ u)
+    (h : PinB U D Δ Γ Α (.sharedExists ρ) a b) : PinB U D Δ Γ Α (.sharedExists ρ') a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm, hX⟩ := hs
+    refine ih.tail ⟨X, m', ?_, hX⟩
+    rcases hm with hm | ⟨ρ₀, μ, h1, h2, h3, h4⟩
+    case inl => exact Or.inr ⟨ρ', ρ, rfl, hm, hle, hU⟩
+    case inr =>
+      cases h1
+      exact Or.inr ⟨ρ', μ, rfl, h2, BC.LftLe.trans hle h3, h4⟩
+
 /-- A bounded pinned relation in `shared-strict` is one in every shared mode. -/
 theorem PinB.strict_to_shared {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
