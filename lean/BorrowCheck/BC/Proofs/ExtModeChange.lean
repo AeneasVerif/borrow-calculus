@@ -359,7 +359,7 @@ theorem ExtSubtype.relax_mode {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     exact .sharedResBorrowExists he₀ he₁ rfl (.trans heq.2 hle) hge
       ⟨hnf.1, hP.notForbidden _, hnf.2.2⟩ hcp hcf
   case sharedAdtStructView =>
-    intro Γ Α _ _ _ ρ T T_d αs τs τf he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf hP _
+    intro Γ Α _ _ _ ρ T T_d αs τs τf he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf hP _
       hrel hw
     subst he₀ he₁ hmρ hf
     obtain ⟨ρ', rfl, heq⟩ := hrel.of_sharedExists
@@ -367,7 +367,7 @@ theorem ExtSubtype.relax_mode {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     have hstep₁ : ExtSubtype D Δ Γ.seal Α (.sharedExists ρ')
         (.adt T (αs.map LftVar.ofOpt) τs)
         (.cons T 0 τs (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ'))) :=
-      .sharedAdtStructView rfl rfl rfl hd hctor hsv hlenα hlenτ
+      .sharedAdtStructView rfl rfl rfl hd hctor hlenα hlenτ
         (fun i _ => hP.sealed.notForbidden _) (fun j _ => by
           simp [ExtLftCtx.NoForbidden, ExtLftCtx.forbidden, hP.sealed.2])
         (hP.sealed.notForbidden _) rfl
@@ -643,7 +643,7 @@ theorem ExtSubtype.fnptr_toPlain {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} 
     rw [hm] at hmρ
     cases hmρ
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ _ hm
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ hm
     rw [hm] at hmρ
     cases hmρ
   case sharedConsAdtView =>
@@ -1105,13 +1105,13 @@ theorem ExtSubtype.mono_all {D : DeclCtx} {Δ : TyVarCtx} :
       ⟨hle.notForbidden hnf.1, hok ρ' rfl, hle.notForbidden hnf.2.2.1,
         hle.notForbidden hnf.2.2.2.1, hle.notForbidden hnf.2.2.2.2⟩ hcp hcf
   case sharedAdtStructView =>
-    intro _ _ _ _ _ ρ T T_d αs τs _ he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf hD hw _
+    intro _ _ _ _ _ ρ T T_d αs τs _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf hD hw _
       Γ' Α' m' hle _ hrel _
     subst hmρ
     obtain ⟨ρ', rfl, heq⟩ := hrel.of_sharedExists
     by_cases hρ : ρ' = ρ
     · subst hρ
-      exact .sharedAdtStructView he₀ he₁ rfl hd hctor hsv hlenα hlenτ
+      exact .sharedAdtStructView he₀ he₁ rfl hd hctor hlenα hlenτ
         (fun i hi => hle.notForbidden (hnfα i hi)) (fun j hj => hle.noForbidden (hnfτ j hj))
         (hle.notForbidden hnfρ) hf
     · -- the instantiation at `ρ'^?`, then field-wise to the one at `ρ^?` (in `ext(Γ'.ctx)`)
@@ -1121,7 +1121,7 @@ theorem ExtSubtype.mono_all {D : DeclCtx} {Δ : TyVarCtx} :
       have hstep₁ : ExtSubtype D Δ Γ'.seal Α' (.sharedExists ρ')
           (.adt T (αs.map LftVar.ofOpt) τs)
           (.cons T 0 τs (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ'))) :=
-        .sharedAdtStructView rfl rfl rfl hd hctor hsv hlenα hlenτ
+        .sharedAdtStructView rfl rfl rfl hd hctor hlenα hlenτ
           (fun i _ => hP.sealed.notForbidden _) (fun j _ => by
             simp [ExtLftCtx.NoForbidden, ExtLftCtx.forbidden, hP.sealed.2])
           (hP.sealed.notForbidden _) rfl

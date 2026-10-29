@@ -1364,8 +1364,8 @@ theorem ExtSubtype.addLive_all {D : DeclCtx} {Δ : TyVarCtx} :
       ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2.1, hE.notForbidden hnf.2.2.1,
         hE.notForbidden hnf.2.2.2.1, hE.notForbidden hnf.2.2.2.2⟩ hcp hcf
   case sharedAdtStructView =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hctor hsv hlenα hlenτ hnfα hnfτ hnfρ hf φ Γ' hE _ _ _ _
-    exact .sharedAdtStructView he₀ he₁ hmρ hd hctor hsv hlenα hlenτ
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf φ Γ' hE _ _ _ _
+    exact .sharedAdtStructView he₀ he₁ hmρ hd hctor hlenα hlenτ
       (fun i hi => hE.notForbidden (hnfα i hi)) (fun j hj => hE.noForbidden (hnfτ j hj))
       (hE.notForbidden hnfρ) hf
   case sharedConsAdtView =>
