@@ -1261,8 +1261,10 @@ $
 $
 
 The *pinned* relation $#pn($Gamma$, $Alpha$, $m$, $tau_a$, $tau_b$)$ is the reflexive-transitive closure of
-the steps $#xs($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $Alpha$, $m$, $tau$, $tau'$)$, for any set
-$X$ (unrestricted binding: pinned views are type-level links through which no value is typed).
+the steps $#xs($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $Alpha$, $m'$, $tau$, $tau'$)$, for any set
+$X$ (unrestricted binding: pinned views are type-level links through which no value is typed) and any mode $m'$
+that is $m$ or, when $m = #msharedexists($rho^?$)$, is $#msharedexists($mu^?$)$ with $Gamma tack.r rho^? <= mu^?$
+(a pinned step may have been taken through a longer view, as in SharedSubtype-Lower).
 
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
 A typing binds hidden lifetimes positionally: a part of the value binds only lifetimes hidden in
@@ -1593,7 +1595,8 @@ pinned initial type views; no rule looks up a matching loan.
 The BC premises use extended subtyping in $#lxext($Gamma$)$, and the modes evolve as in
 extended subtyping: the `-Exists` and `-View` rules and SharedSubtype-Lower are the additional rules of
 $#msharedexists($rho^?$)$; SharedSubtype-Lower states that a view through a shared borrow also holds
-through a shorter one.
+through a shorter one, and SharedSubtype-ReservedLoan-Exists likewise checks the content of a reserved
+loan through a view of some longer lifetime $mu^?$ while its loan premises use $rho^?$.
 
 #[
   #show figure: set block(breakable: true)
@@ -1811,7 +1814,7 @@ through a shorter one.
       name: [SharedSubtype-CyclicReservedBorrow-Exists],
       $m = #msharedexists($rho^?$) quad Gamma tack.r beta_0 >= beta'^? quad tau_"&" in tau_p :: tau_s$,
       $#jcompat($cal(D)$, $tau_(f,0)$, $tau'_f$)
-        quad #xs($#lxext($Gamma$)$, $emptyset$, $m$,
+        quad #pn($Gamma$, $emptyset$, $m$,
           $#tmutb($beta_0$, $tau_(f,0)$, $tau_"&"$)$, $#tmutb($beta'^?$, $tau'_f$, $tau'_c$)$)$,
       $#st($Gamma$, $m$,
         $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$,
@@ -1857,9 +1860,10 @@ through a shorter one.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [SharedSubtype-ReservedLoan-Exists],
-      $m = #msharedexists($rho^?$) quad Gamma tack.r alpha_0 >= alpha'^? quad Gamma tack.r rho^? <= beta'^?$,
+      $m = #msharedexists($rho^?$) quad Gamma tack.r rho^? <= mu^?
+        quad Gamma tack.r alpha_0 >= alpha'^? quad Gamma tack.r rho^? <= beta'^?$,
       $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
-      $#st($Gamma$, $#pcross($Gamma$, $m$, $alpha'^?$)$, $v_c$, $tau'_c$)$,
+      $#st($Gamma$, $#pcross($Gamma$, $#msharedexists($mu^?$)$, $alpha'^?$)$, $v_c$, $tau'_c$)$,
       $tau_"&" in tau_f :: tau_s$,
       $#xs($#lxext($Gamma$)$, $emptyset$, $m$,
         $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau_"&"$)$, $tau$)$,
@@ -3347,7 +3351,8 @@ Rv-SharedBorrow rules extend $Gamma$. They record hidden constraints making the 
 for each hidden lifetime $eta$ of a folded ADT value seen in mode $#msharedexists($rho$)$ in the
 resulting context, from the new shared borrow or from a shared borrow of the environment, they
 record $rho <= eta$ (needed by SharedSubtype-Adt; a view obtained by SharedSubtype-Lower from
-$#msharedexists($rho$)$ relies on the constraints recorded for $rho$). The mode propagates as in BC extended subtyping, crossing mutable
+$#msharedexists($rho$)$, or a reserved-loan content that SharedSubtype-ReservedLoan-Exists checks at a
+content lifetime $mu = rho$, which may exceed its view lifetime, relies on the constraints recorded for $rho$). The mode propagates as in BC extended subtyping, crossing mutable
 borrows and reserved loans with their initial lifetime $alpha_0$:
 $
   & #pshc($Gamma$, $#msharedstrict$, $v$) ::= emptyset \
