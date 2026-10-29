@@ -518,7 +518,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     (hlF : v_f.AllValidLifetimes Γ)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω')
     (hhid : Value.HiddenGrows current v_f)
-    (hvfM : v_f.hiddenAdtM = current.hiddenAdtM) :
+    (hvfM : v_f.hiddenAdtM = current.hiddenAdtM) (hretF : v_f.retained = current.retained) :
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω' := by
   classical
   have hD := hinv.wellFormed.declsWf
@@ -532,6 +532,14 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     cases vis with
     | false => exact hwf
     | true => exact hwf
+  have hvfHidden : ∀ a ∈ v_f.hiddenOf, a ∈ (Γ.killSet Alpha).hidden :=
+    Value.hiddenOf_mem_of_hiddenAdtM_eq hvfM
+      (fun a ha => by
+        rw [hretF] at ha
+        rw [Value.hiddenOf]
+        exact Multiset.mem_add.mpr (Or.inr ha))
+      (Read.hiddenOf_mem (fun _ ha => hinv.read_hiddenOf_live hAlphaHidden hloan
+        (Multiset.mem_toFinset.mpr ha)) (.cyclicResLoan rfl rfl (.base rfl rfl)))
   have hforget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π_l) Α'
         (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
@@ -564,11 +572,11 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         exact (hinv.hiddenInv.hiddenDistinct.read hloan).read
           (.cyclicResLoan rfl rfl (.base rfl rfl))
       rcases hside with hins | hfrozen | hretarget
-      · exact transportForgettableBackward_budget_w hD hwf hins hY hdist hto
+      · exact transportForgettableBackward_budget_w hD hwf hins hY hdist hvfHidden hto
           hinner
       · exact (hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · exact transportForgettableBackward_budget hD (hwf.change_alpha_core (.of_kept hretarget))
-          hY hdist hto hinner
+          hY hdist hvfHidden hto hinner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) β'_l := by
       rcases hallow with hi | hd
       · exact .inl hi

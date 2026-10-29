@@ -17,7 +17,8 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
     (hw : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WellFormed D Δ Γ Α true)
     {Γv : LftCtx} (hval : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).AllValidLifetimes Γv)
     (he : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).Endable D Δ Γ)
-    (hd : BC.LftDead Γ α) (hdist : c.HiddenDistinct) :
+    (hd : BC.LftDead Γ α) (hdist : c.HiddenDistinct)
+    (hhid : ∀ a ∈ c.hiddenOf, a ∈ Γ.hidden) :
     HasType D Δ Γ ∅ c p ∧
       Forgettable₀ D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some α₀) Α) true c := by
   cases res with
@@ -33,7 +34,7 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
           (BC.LftSet.filterLe Γ (some α₀) Α) (BC.LftSet.filterLe Γ (some α₀) Α) :=
         .of_kept fun _ hβ => Or.inr hβ
       exact ⟨HasType.of_subtype (by simpa only [BC.LftCtx.kill_eq_of_dead hd] using ht),
-        Forgettable.of_toBC_inside hD hw.2.2.2.1 hret hdist rfl hf.toExt.change_alpha_inside⟩
+        Forgettable.of_toBC_inside hD hw.2.2.2.1 hret hdist hhid rfl hf.toExt.change_alpha_inside⟩
 
 /-- The give-back gate of an endable reserved loan whose initial lifetime is dead,
     at any lifetime `α'` of the mutable borrow (plain BC subtyping, read off the

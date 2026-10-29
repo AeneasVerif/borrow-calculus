@@ -100,7 +100,11 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
   have hforget_v : Forgettable₀ D Δ (.ext Γ) ∅ false v :=
     Forgettable.of_toBC hD hwf_v
       (((show HiddenWf D Γ Ω by simpa [Env.consAnonList] using hinv₀.hiddenWf).hiddenDistinct
-        (place_envRead hpl)).read (.derefBox rfl rfl (.base rfl rfl))) hto_v hdrop.toExt
+        (place_envRead hpl)).read (.derefBox rfl rfl (.base rfl rfl)))
+      (Read.hiddenOf_mem
+        ((show HiddenWf D Γ Ω by simpa [Env.consAnonList] using hinv₀.hiddenWf).hiddenOf_hidden
+          (place_envRead hpl)) (.derefBox rfl rfl (.base rfl rfl)))
+      hto_v hdrop.toExt
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup hreal

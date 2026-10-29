@@ -195,6 +195,7 @@ theorem return_frame_cleanup_held {Γ : LftCtx} {f_d : BC.FunDecl} {held : List 
   have hd := current_droppable_of_binding_bottoms hinv.core.wellFormedAndLive.declsWf hw
     hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
     (fun p hp => hinv.hiddenWf.hiddenDistinct_of_mem (mem_consAnonList_of_mem hp))
+    (fun p hp => hinv.hiddenWf.hiddenOf_hidden_of_mem (mem_consAnonList_of_mem hp))
   have hinv' := popFrame_invariant_held hinv hd
   refine ⟨hd, hinv', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩
   apply scope_pop_of_entry

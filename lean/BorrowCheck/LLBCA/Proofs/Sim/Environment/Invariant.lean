@@ -1172,6 +1172,37 @@ theorem EnvRead.hiddenOf_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead 
       exact Multiset.mem_toFinset.mpr (Env.mem_hiddenOf.mpr ⟨_, _, hlook,
         Multiset.mem_of_le hread.hiddenOf_le (Multiset.mem_toFinset.mp hx)⟩)
 
+/-- Under `hidden_wf`, the hidden lifetimes of a value read in `Ω` are hidden in `Γ`. -/
+theorem HiddenWf.hiddenOf_hidden {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {π : Path} {w : Value}
+    (h : HiddenWf D Γ Ω) (hr : EnvRead Ω π w) : ∀ a ∈ w.hiddenOf, a ∈ Γ.hidden :=
+  fun _ ha => h.2.1.2.2 (hr.hiddenOf_subset (Multiset.mem_toFinset.mpr ha))
+
+/-- Under `hidden_wf`, the hidden lifetimes of a binding of `Ω` are hidden in `Γ`. -/
+theorem HiddenWf.hiddenOf_hidden_of_mem {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env}
+    {p : Binder × Value} (h : HiddenWf D Γ Ω) (hp : p ∈ Ω.bindings) :
+    ∀ a ∈ p.2.hiddenOf, a ∈ Γ.hidden :=
+  fun _ ha => h.2.1.2.2 (Multiset.mem_toFinset.mpr (Env.mem_hiddenOf_bindings.mpr ⟨p, hp, ha⟩))
+
+/-- Containment of hidden lifetimes descends along reads. -/
+theorem Read.hiddenOf_mem {H : Finset Lifetime} {v w : Value} {P : PathElems}
+    (h : ∀ a ∈ v.hiddenOf, a ∈ H) (hr : Read v P w) : ∀ a ∈ w.hiddenOf, a ∈ H :=
+  fun a ha => h a (Multiset.mem_of_le hr.hiddenOf_le ha)
+
+/-- A value with the ADT hidden lists of `v` and retained lifetimes among the hidden lifetimes
+    of `v` has its hidden lifetimes in every set containing those of `v`. -/
+theorem Value.hiddenOf_mem_of_hiddenAdtM_eq {H : Finset Lifetime} {v w : Value}
+    (hM : w.hiddenAdtM = v.hiddenAdtM) (hret : ∀ a ∈ w.retained, a ∈ v.hiddenOf)
+    (h : ∀ a ∈ v.hiddenOf, a ∈ H) : ∀ a ∈ w.hiddenOf, a ∈ H := by
+  intro a ha
+  rw [Value.hiddenOf, Multiset.mem_add] at ha
+  rcases ha with ha | ha
+  case inl =>
+    apply h a
+    rw [Value.hiddenOf, Multiset.mem_add, Finset.mem_val, ← Value.mem_hiddenAdtM, ← hM,
+      Value.mem_hiddenAdtM]
+    exact Or.inl (Finset.mem_val.mp ha)
+  case inr => exact h a (hret a ha)
+
 /-- The non-layout lifetimes of a value read inside `v` occur in `v`. -/
 theorem Read.lifetimesNL_subset {v w : Value} {P : PathElems} (h : Read v P w) :
     w.lifetimesNL ⊆ v.lifetimesNL := by

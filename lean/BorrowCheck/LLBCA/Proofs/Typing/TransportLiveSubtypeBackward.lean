@@ -1779,7 +1779,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .of_kept fun _ hβ => Or.inr hβ
                   have hfc : Forgettable₀ D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some α₀) Α) true
                       current' :=
-                    transportForgettableBackward_budget_w hD hw' hretA (le_refl _) hdc he'
+                    transportForgettableBackward_budget_w hD hw' hretA (le_refl _) hdc
+                      (by
+                        -- TODO(exadt-w3): `hidden(current') ⊆ hidden(Γ)` (transport premise): `key`
+                        -- carries no such hypothesis; threading it means a new `key` premise
+                        -- re-established at every recursive call.
+                        sorry)
+                      he'
                       (hfe₀.change_alpha (Α' := BC.LftSet.filterLe Γ (some α₀) Α)
                         (fun _ _ => Or.inl rfl)).toExt
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
@@ -2117,7 +2123,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               have hforgetV : Forgettable₀ D Δ (.ext Γ) Α false v :=
                 transportForgettableBackward_budget hD hwf (le_refl _)
-                  hdist
+                  hdist (by
+                    -- TODO(exadt-w3): `hidden(v) ⊆ hidden(Γ)` (transport premise): `key`
+                    -- carries no such hypothesis; threading it means a new `key` premise
+                    -- re-established at every recursive call.
+                    sorry)
                   hto hforget.toExt
               have hwfb := BC.Value.WellFormed.bot_iff.mp hwfτ'C
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
@@ -2163,7 +2173,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hretV : AlphaRetargetHidden Γ v.hiddenOf.toFinset Α Α :=
                     .of_kept fun _ hβ => Or.inr hβ
                   have hforgetV₀ : Forgettable₀ D Δ (.ext Γ) Α true v :=
-                    transportForgettableBackward_budget_w hD hwf hretV (le_refl _) hdistV hto
+                    transportForgettableBackward_budget_w hD hwf hretV (le_refl _) hdistV
+                      (by
+                        -- TODO(exadt-w3): `hidden(v) ⊆ hidden(Γ)` (transport premise): `key`
+                        -- carries no such hypothesis; threading it means a new `key` premise
+                        -- re-established at every recursive call.
+                        sorry)
+                      hto
                       (hforget.change_alpha (Α' := Α) (fun _ _ => Or.inl rfl)).toExt
                   have ht : HasType D Δ (Γ.kill (some α)) Α v τ_inner :=
                     HasType.of_subtype

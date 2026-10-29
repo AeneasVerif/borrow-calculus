@@ -308,6 +308,13 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     show v_r.hiddenAdtM.Nodup
     rw [hsequence.hiddenAdtM_eq]
     exact (hinv.hiddenInv.hiddenDistinct.read hread).read (.virtualMutLoan rfl rfl (.base rfl rfl))
+  have hvrHid : ∀ a ∈ v_r.hiddenOf, a ∈ (Γ.killSet Alpha).hidden :=
+    Value.hiddenOf_mem_of_hiddenAdtM_eq hsequence.hiddenAdtM_eq
+      (fun a ha => by
+        rw [hretEq_r] at ha
+        exact Multiset.mem_of_le (Multiset.le_add_left _ _) ha)
+      (Read.hiddenOf_mem (fun _ ha => hinv.read_hiddenOf_live hhid hread
+        (Multiset.mem_toFinset.mpr ha)) (.virtualMutLoan rfl rfl (.base rfl rfl)))
   have hforget_r : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
         (Value.virtualMutLoan α₀ α v τ_f τs) →
@@ -319,12 +326,12 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     intro μ Α' Y Y' inside hside hsh hcov hbc
     have hY : v_r.hiddenOf ≤ Y' := hsh.cover hcov
     rcases hside with hins | hfrozen | hretarget
-    · exact transportForgettableBackward_budget_w hD hwf_r hins hY hvrDist hto_r
+    · exact transportForgettableBackward_budget_w hD hwf_r hins hY hvrDist hvrHid hto_r
         hbc
     · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
       exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
     · exact transportForgettableBackward_budget hD (hwf_r.change_alpha_core (.of_kept hretarget))
-        hY hvrDist hto_r hbc
+        hY hvrDist hvrHid hto_r hbc
   have hfresh_r : ∀ x ∈ v_r.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ v.hiddenAdt := by
     intro x hx _
     rw [← Value.mem_hiddenAdtM, ← hsequence.hiddenAdtM_eq, Value.mem_hiddenAdtM]
