@@ -1809,22 +1809,26 @@ private theorem BCValueAllFrozenDeep.allFrozen :
       BC.Value.AllFrozen.of_openLft hΓ τ 0 (fresh_of_subset hfresh hcompτ)
         ((ihop 0 (βs.map some)).2 hτ)⟩
 
-/-- **Copyability travels backwards along subtyping between frozen types.**
+/-- **Copyability travels backwards along a typing towards a frozen copyable type.**
 
-    Both hypotheses are the *same* predicate (`BCValueAllFrozenDeep` and
-    `BC.Value.AllFrozen` agree clause for clause), and each is used at exactly
-    one end of `BC.Subtype.copyable`. -/
-private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {source target : BC.Value}
-    (hsourceFrozen : BCValueAllFrozenDeep Γ source)
-    (htargetFrozen : target.AllFrozen Γ)
-    (hsub : BC.Subtype D Δ.toBC Γ Α source target)
-    (hcopy : BC.Copyable BC.TyVarCtx.empty target) :
-    BC.Copyable BC.TyVarCtx.empty source :=
-  BC.Subtype.copyable frozen_not_dead
-    (fun _ hd => BC.LftCtx.kill_eq_of_dead hd)
-    (BCValueAllFrozenDeep.allFrozen _ hsourceFrozen) htargetFrozen hsub hcopy
+    The source is frozen up to the hidden lifetimes (`Γ.hiddenAsFrozen`, which has the live
+    lifetimes and the constraints of `Γ`, so the typing holds there too); relaxed copyability
+    goes down the typing (`HasType.copyableD`), and both ends are frozen. -/
+private theorem HasType.copyable_of_frozen {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {v : Value} {τ : BC.Value}
+    (hsourceFrozen : BCValueAllFrozenDeep Γ.hiddenAsFrozen v.toBC)
+    (htargetFrozen : τ.AllFrozen Γ.hiddenAsFrozen)
+    (htype : HasType D Δ Γ Α v τ)
+    (hcopy : BC.Copyable BC.TyVarCtx.empty τ) :
+    BC.Copyable BC.TyVarCtx.empty v.toBC := by
+  have htypeH : HasType D Δ Γ.hiddenAsFrozen Α v τ :=
+    HasType.mono (Γ := Γ.toLftCtx) (Γ' := Γ.hiddenAsFrozen)
+      (BC.Ctx.Le.of_subset (fun _ h => h) (fun _ h => BC.LftDead.mem h))
+      (BC.Ctx.Le.of_subset (fun _ h => h) (fun _ h => BC.LftDead.mem h)) htype
+  exact BC.Value.copyable_of_CopyableD frozen_not_dead
+    (BCValueAllFrozenDeep.allFrozen _ hsourceFrozen)
+    (htypeH.copyableD (fun _ hd => BC.LftCtx.kill_eq_of_dead hd)
+      (BC.Value.CopyableD_of_copyable frozen_not_dead htargetFrozen hcopy))
 
 
 /-- The shape of a `BC.Copy` output: shared loans are erased; symbolic leaves
@@ -3348,7 +3352,6 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             hwf.wellFormed_of_envRead hread
           obtain ⟨Α_w, τ_c, hlookup, hwfInner, htype,
               hfrozen, hwfτc⟩ := hwrapWf
-          have hsub := htype
           obtain ⟨τ_c', hlookup', hcopyable⟩ :=
             hwf.tyVarsWf.copy hconstraint
           have hτc : τ_c' = τ_c :=
@@ -3356,20 +3359,12 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           subst τ_c'
           have hsourceFrozen :=
             ToBC.frozenDeep (v := inner) rfl hfrozen
-          -- the payload is frozen up to hidden lifetimes, which are live
-          have hsubH : BC.Subtype D Δ.toBC Γ.hiddenAsFrozen Α_w inner.toBC τ_c :=
-            BC.Subtype.mono (Γ := Γ.toLftCtx) (Γ' := Γ.hiddenAsFrozen)
-              (BC.Ctx.Le.of_subset (fun _ h => h) (fun _ h => BC.LftDead.mem h))
-              (show BC.Subtype D Δ.toBC Γ.toLftCtx Α_w inner.toBC τ_c by
-                -- TODO(exadt-w3): the payload typing `hsub` is `has_type` (extended, may
-                -- bind hidden lifetimes of the payload); the copyability transport
-                -- (`BC.Copyable.of_subtype`) needs its extended counterpart.
-                sorry)
           have hτcH : τ_c.AllFrozen Γ.hiddenAsFrozen :=
             BC.Value.AllFrozen.mono (fun _ h => Finset.mem_union_left _ h)
               (hwf.tyVarsWf.frozen hlookup)
+          -- the payload is frozen up to hidden lifetimes, which are live
           have hcopyableSource :=
-            BC.Copyable.of_subtype hsourceFrozen hτcH hsubH hcopyable
+            HasType.copyable_of_frozen hsourceFrozen hτcH htype hcopyable
           obtain ⟨τ_v', hcopyBC, hback⟩ :=
             BC.Copyable.copyResult (Γ := Γ) hcopyableSource
           have hreadInner := hread.append
@@ -3406,8 +3401,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             exact BC.Subtype.alpha_free_of_copy hD
                 (BC.Subtype.trans (Α := Α_w) hback.of_empty_alpha
                   (by
-                    -- TODO(exadt-w3): as above, the payload typing `hsub` is extended;
-                    -- the copy result's typing needs the extended counterparts of
+                    -- TODO(exadt-w3): the payload typing `htype` is `has_type` (extended,
+                    -- may bind hidden lifetimes of the payload); the copy result's typing
+                    -- needs the extended counterparts of
                     -- `BC.Subtype.trans`/`alpha_free_of_copy` (cut with binding).
                     sorry))
                 (htoTarget ▸ (htargetInnerWf.weak hD).toBCWF)

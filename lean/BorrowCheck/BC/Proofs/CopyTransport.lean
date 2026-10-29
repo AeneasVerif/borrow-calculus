@@ -128,7 +128,7 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
       exact ⟨LftVar.closedIn_bind_free [] _, ih hfrozen.2⟩
   | fnPtr he => subst he; trivial
 
-private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
+theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
     (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
     ∀ {τ : Value}, τ.AllFrozen Γ → τ.CopyableD Γ Δ → Copyable Δ τ := by
   intro τ
