@@ -139,6 +139,11 @@ private theorem compat_lm (φ : Lifetime → Lifetime) (hD : D.WellFormed) {v : 
     (hw : v.WellFormedL D Δ) (hc : v.Closed) : Compat D v (BCL φ v) :=
   Compat.ofShapeRec hw (wfL_lm φ hD hw hc) hc (closed_lm φ hc) (shape_lm φ hD hw hc).symm
 
+/-- The image of a closed structurally well-formed type is structurally well formed. -/
+theorem wfL_lm' (φ : Lifetime → Lifetime) (hD : D.WellFormed) {v : Value}
+    (hw : v.WellFormedL D Δ) (hc : v.Closed) : (BCL φ v).WellFormedL D Δ :=
+  wfL_lm φ hD hw hc
+
 /-- A closed structurally well-formed type is compatible with its image. -/
 theorem Compat.self_layoutMap (φ : Lifetime → Lifetime) (hD : D.WellFormed) {v : Value}
     (hw : v.WellFormedL D Δ) (hc : v.Closed) : Compat D v (BCL φ v) :=
