@@ -124,9 +124,10 @@ theorem store_held_result
                   hclosedOut, hacyc, ?_, ?_, ?_, ?_⟩
                 · exact HiddenWf.swap (Q := []) (EnvRead.base hlook hread.toRead) (.base rfl rfl)
                     hwrite hvh
-                    -- TODO(exadt-w3): future-view conjunct of `hidden_wf` after writing the
-                    -- call's return value at the destination (as for Assign: the new reserved
-                    -- borrows may land in the content of a stored borrow above the place).
+                    -- TODO(exadt-w3): FALSE under the all-views future-view conjunct
+                    -- (f8e0fdd7), decision needed: as for Assign, the returned reserved borrows
+                    -- may land in the content of a mutable borrow whose promised views are
+                    -- unrelated to them (`Proofs/Tests/RvMutBorrowFutureViewCex.lean`).
                     sorry hinv.hiddenWf
                 · exact HiddenConstraintsValid.swap (Q := []) hlook hread (.base rfl rfl)
                     (fun S _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)

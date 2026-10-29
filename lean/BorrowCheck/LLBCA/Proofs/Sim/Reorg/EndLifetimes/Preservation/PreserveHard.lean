@@ -757,7 +757,11 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
           hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
             ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub)⟩
       exact ⟨hsub, hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM,
-        hrest.1, hrest.2, hinv.hiddenInv.hiddenRBs.write hnewRB hwrite⟩)⟩,
+        hrest.1, hrest.2, hinv.hiddenInv.hiddenRBs.write hnewRB hwrite,
+        -- TODO(exadt-w3): the future-view conjunct after a hard ending step writing `new` over
+        -- `old` at `π`: needs the caller's restoration tracking (the reserved borrows of `new`
+        -- against the views of the holders above `π`, and the holders inside `new`).
+        sorry⟩)⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

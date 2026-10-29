@@ -789,7 +789,10 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
                 | false => exact hres
                 | true => exact Value.HiddenRBs.fakeMutLoan hres
               exact (hinv.hiddenInv.hiddenRBs.write Value.HiddenRBs.deadMutBorrow hwrite_b).write
-                hnewL hwrite_l)⟩)⟩,
+                hnewL hwrite_l),
+            -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a dissolve: needs the restoration tracking
+            -- (restored reserved borrows against the views).
+            sorry⟩)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

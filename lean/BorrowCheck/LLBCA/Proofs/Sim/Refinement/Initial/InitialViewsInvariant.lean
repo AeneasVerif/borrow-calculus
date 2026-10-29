@@ -393,7 +393,7 @@ theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
         exact ⟨σ, _, hx₀, .cyclicResLoan rfl rfl hc.rbsWithin⟩
     | activatedResBorrow α p β f d =>
         obtain ⟨c, rfl, hc⟩ := hrel.invert_back
-        exact ⟨σ, _, hx₀, .activatedResBorrow rfl rfl hc.rbsWithin⟩
+        exact ⟨σ, _, hx₀, .activatedResBorrow rfl rfl (Or.inl rfl) hc.rbsWithin⟩
     | lit | var | tuple | deadMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | activatedResLoan | ghost | box | adt | bot | fnPtr | ifThenElse => exact hx.elim
   · obtain ⟨vs₀, hr₀⟩ := back hr

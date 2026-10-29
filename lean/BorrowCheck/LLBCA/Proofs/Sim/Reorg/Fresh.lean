@@ -3423,83 +3423,71 @@ theorem ReadTy.lifetimes_subset {τ τ' : BC.Value} {P : PathElems} (h : ReadTy 
     simp only [BC.Value.lifetimes]
     exact ih.trans Finset.subset_union_right
 
-/-- The lifetimes of the latest view are lifetimes of the stored views. -/
-theorem latestFuture_lifetimes_subset (τ_f : BC.Value) (τs : List BC.Value) :
-    (latestFuture τ_f τs).lifetimes ⊆
-      τ_f.lifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
-  induction τs generalizing τ_f with
-  | nil => simp only [latestFuture]; exact Finset.subset_union_left
-  | cons τ τs ih =>
-    simp only [latestFuture, List.foldl_cons, Finset.empty_union]
-    refine (ih τ).trans (Finset.union_subset ?_ ?_)
-    · exact (lifetimes_subset_foldl_union List.mem_cons_self ∅).trans
-        (by simp only [List.foldl_cons, Finset.empty_union]; exact Finset.subset_union_right)
-    · exact (foldl_union_lifetimes_mono (Finset.empty_subset _)).trans Finset.subset_union_right
+/-- The lifetimes of a stored view are lifetimes of the stored views. -/
+theorem mem_views_lifetimes_subset {τ_v τ_f : BC.Value} {τs : List BC.Value}
+    (hm : τ_v ∈ τ_f :: τs) :
+    τ_v.lifetimes ⊆ τ_f.lifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
+  rcases List.mem_cons.mp hm with rfl | hm
+  · exact Finset.subset_union_left
+  · exact (lifetimes_subset_foldl_union hm ∅).trans Finset.subset_union_right
 
-/-- The stored contents and the latest views of `StoredContentView` only mention
+/-- The stored contents and the views of `StoredContentView` only mention
     lifetimes of `lifetimes_nl(Ω)`. -/
-theorem StoredContentView.lifetimes_subset {Ω : Env} {v_c : Value} {τ_l : BC.Value}
-    (h : StoredContentView Ω v_c τ_l) :
-    v_c.lifetimesNL ⊆ Ω.lifetimesNL ∧ τ_l.lifetimes ⊆ Ω.lifetimesNL := by
+theorem StoredContentView.lifetimes_subset {Ω : Env} {v_c : Value} {τ_v : BC.Value}
+    (h : StoredContentView Ω v_c τ_v) :
+    v_c.lifetimesNL ⊆ Ω.lifetimesNL ∧ τ_v.lifetimes ⊆ Ω.lifetimesNL := by
   cases h with
   | virtualMutLoan hr hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs
     refine ⟨fun x hx => hs (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | mutLoan hr hr' hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     have hs' := hr'.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs hs'
     refine ⟨fun x hx => hs' (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | cyclicMutLoan hr hr' hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     have hs' := hr'.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs hs'
     refine ⟨fun x hx => hs' (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | resLoan hr hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs
     refine ⟨fun x hx => hs (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | resLoanResBorrow hr hr' hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     have hs' := hr'.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs hs'
     refine ⟨fun x hx => hs (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs' ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs' ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | cyclicResLoan hr hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs
     refine ⟨fun x hx => hs (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | cyclicResLoanCyclicResBorrow hr hr' hτ =>
-    subst hτ
     have hs := hr.lifetimesNL_subset
     have hs' := hr'.lifetimesNL_subset
     simp only [Value.lifetimesNL] at hs hs'
     refine ⟨fun x hx => hs (by simp only [Finset.mem_union]; tauto),
-      (latestFuture_lifetimes_subset _ _).trans fun x hx => hs' ?_⟩
+      (mem_views_lifetimes_subset hτ).trans fun x hx => hs' ?_⟩
     simp only [Finset.mem_union] at hx ⊢
     tauto
   | activatedResBorrow hr hτ =>
@@ -3528,32 +3516,38 @@ private theorem HiddenWf.addLive {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨h₁, h₂, hnamed, hrbs, hfv⟩ := h
   refine ⟨h₁, h₂, hnamed, ?_, ?_⟩
   rotate_right
-  · intro v_c τ_l hv Pi_v Pi_t he res ℓ α₀ α'' τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
-    obtain ⟨hvc, hτl⟩ := hv.lifetimes_subset
+  · intro v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α'' τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
+    obtain ⟨hvc, hτv⟩ := hv.lifetimes_subset
     have hα₀ : α₀ ≠ α := fun he' => hΩ (hvc (hr.lifetimesNL_subset (by
       subst he'
       simp [Value.lifetimesNL])))
-    have hτr : α ∉ τ_r.lifetimes := fun hx => hΩ (hτl (ht.lifetimes_subset hx))
-    obtain ⟨hrb, hmb⟩ := hfv v_c τ_l hv Pi_v Pi_t he res ℓ α₀ α'' τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
+    have hτr : α ∉ τ_r.lifetimes := fun hx => hΩ (hτv (ht.lifetimes_subset hx))
+    have hlive : Γ.toBC.live ⊆ (Γ.addLive α).toBC.live := by
+      intro γ hγ
+      simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
+      exact ⟨Finset.mem_insert_of_mem hγ.1, hγ.2⟩
+    obtain ⟨hrb, hmb⟩ := hfv v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α'' τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
     refine ⟨fun a' τ'_p β' τ'_f he₁ => ?_, fun β' τ'_p τ'_c he₁ => ?_⟩
-    · obtain ⟨h₁, h₂, h₃⟩ := hrb a' τ'_p β' τ'_f he₁
-      have hβ' : β' ≠ some α := by
+    · have hβ' : β' ≠ some α := by
         intro he₂
         subst he₁ he₂
         exact hτr (by simp [BC.Value.lifetimes])
-      refine ⟨h₁, h₂, fun hm => ?_⟩
-      rcases h₃ hm with hd | hl
-      · exact Or.inl (BC.LftDead.addLive_of_ne hfresh hβ' hd)
-      · exact Or.inr (BC.LftLe.addLive_of_ne hfresh (by simpa using hα₀) hl)
+      exact HiddenRBOk.mono (Γ' := Γ.addLive α)
+        (BC.LftLe.addLive_of_ne hfresh (by simpa using hα₀))
+        (BC.LftLe.addLive_of_ne hfresh hβ') (fun _ hm => hm) hlive
+        (BC.LftDead.addLive_of_ne hfresh hβ') (hrb a' τ'_p β' τ'_f he₁)
     · obtain ⟨h₂, h₃⟩ := hmb β' τ'_p τ'_c he₁
       have hβ' : β' ≠ some α := by
         intro he₂
         subst he₁ he₂
         exact hτr (by simp [BC.Value.lifetimes])
-      refine ⟨h₂, fun hm => ?_⟩
-      rcases h₃ hm with hd | hl
+      refine ⟨h₂, ?_⟩
+      rcases h₃ with hd | hl | ⟨γ, hγ, hne, hl₁, hl₂⟩
       · exact Or.inl (BC.LftDead.addLive_of_ne hfresh hβ' hd)
-      · exact Or.inr (BC.LftLe.addLive_of_ne hfresh (by simpa using hα₀) hl)
+      · exact Or.inr (Or.inl (BC.LftLe.addLive_of_ne hfresh (by simpa using hα₀) hl))
+      · exact Or.inr (Or.inr ⟨γ, hlive hγ, hne,
+          BC.LftLe.addLive_of_ne hfresh (by simpa using hα₀) hl₁,
+          BC.LftLe.addLive_of_ne hfresh hβ' hl₂⟩)
   intro π res ℓ α₀ α' τ_p τ_s β₀ β τ_f_0 τ_f hr
   have hsub := hr.lifetimesNL_subset
   have hα₀ : α₀ ≠ α := fun he => hΩ (hsub (by subst he; simp [Value.lifetimesNL]))

@@ -39,29 +39,37 @@ theorem HiddenWf.rbs {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} (h : HiddenWf D �
     Env.HiddenRBs Γ Ω :=
   h.2.2.2.1
 
+/-- The second item of `HiddenRBOk` (the condition on `β?`). -/
+def HiddenRBOkβ (Γ : LftCtx) (α₀ : Lifetime) (β : Option Lifetime) : Prop :=
+  (∀ b, β = some b → b ∈ Γ.hidden → b = α₀) ∧
+    (BC.LftDead Γ β ∨ BC.LftLe Γ (some α₀) β ∨
+      ∃ γ ∈ Γ.toBC.live, some γ ≠ β ∧ BC.LftLe Γ (some α₀) (some γ) ∧
+        BC.LftLe Γ β (some γ))
+
+theorem HiddenRBOk.β {Γ : LftCtx} {α₀ α : Lifetime} {β : Option Lifetime}
+    (h : HiddenRBOk Γ α₀ α β) : HiddenRBOkβ Γ α₀ β :=
+  h.2
+
 /-- The condition the future-view conjunct of `hidden_wf` imposes on the image `τ_r`, in a
-    latest stored view, of a reserved borrow of initial reservation lifetime `α₀`. -/
+    stored view, of a reserved borrow of initial reservation lifetime `α₀`: a reserved-borrow
+    image satisfies `HiddenRBOk` with `α₀`, a mutable-borrow image its second item. -/
 def HiddenViewOk (Γ : LftCtx) (α₀ : Lifetime) (τ_r : BC.Value) : Prop :=
   (∀ (α' : Lifetime) τ'_p (β' : Option Lifetime) τ'_f,
-    τ_r = .resBorrow (some α') τ'_p β' τ'_f →
-    (α' ∈ Γ.hidden → α' = α₀) ∧
-    (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-    (α₀ ∈ Γ.hidden → BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β')) ∧
-  (∀ (β' : Option Lifetime) τ'_p τ'_c, τ_r = .mutBorrow β' τ'_p τ'_c →
-    (∀ b, β' = some b → b ∈ Γ.hidden → b = α₀) ∧
-    (α₀ ∈ Γ.hidden → BC.LftDead Γ β' ∨ BC.LftLe Γ (some α₀) β'))
+    τ_r = .resBorrow (some α') τ'_p β' τ'_f → HiddenRBOk Γ α₀ α' β') ∧
+  (∀ (β' : Option Lifetime) τ'_p τ'_c, τ_r = .mutBorrow β' τ'_p τ'_c → HiddenRBOkβ Γ α₀ β')
 
-/-- The future-view conjunct of `hidden_wf` for a content `v_c` with latest view `τ_l`. -/
-def Value.HiddenFutureView (Γ : LftCtx) (v_c : Value) (τ_l : BC.Value) : Prop :=
+/-- The future-view conjunct of `hidden_wf` for a content `v_c` and one of its stored views
+    `τ_v`. -/
+def Value.HiddenFutureView (Γ : LftCtx) (v_c : Value) (τ_v : BC.Value) : Prop :=
   ∀ Pi_v Pi_t, Pi_v.withoutLoanIf = Pi_t.withoutLoanIf →
     ∀ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r,
       Read v_c Pi_v (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
-      ReadTy τ_l Pi_t τ_r → HiddenViewOk Γ α₀ τ_r
+      ReadTy τ_v Pi_t τ_r → HiddenViewOk Γ α₀ τ_r
 
-/-- The future-view conjunct of `hidden_wf`: the latest views of the stored contents of `Ω`
-    respect the reserved-borrow conjunct. -/
+/-- The future-view conjunct of `hidden_wf`: every view stored for a content of `Ω` respects
+    the reserved-borrow conjunct. -/
 def Env.HiddenFutureViews (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ v_c τ_l, StoredContentView Ω v_c τ_l → v_c.HiddenFutureView Γ τ_l
+  ∀ v_c τ_v, StoredContentView Ω v_c τ_v → v_c.HiddenFutureView Γ τ_v
 
 theorem HiddenWf.futureViews {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} (h : HiddenWf D Γ Ω) :
     Env.HiddenFutureViews Γ Ω :=
@@ -81,7 +89,7 @@ def Value.ViewHolder : Value → Prop
   | .activatedResBorrow .. => True
   | _ => False
 
-/-- The stored contents and latest views of `Ω'` are those of `Ω` when every view holder read
+/-- The stored contents and views of `Ω'` are those of `Ω` when every view holder read
     in `Ω'` is read in `Ω`. -/
 theorem StoredContentView.of_reads {Ω Ω' : Env} {v_c : Value} {τ_l : BC.Value}
     (hall : ∀ {π w}, EnvRead Ω' π w → w.ViewHolder → ∃ π', EnvRead Ω π' w)
@@ -123,52 +131,6 @@ theorem Env.HiddenFutureViews.of_reads {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews Γ Ω' :=
   fun v_c τ_l hv => h v_c τ_l (hv.of_reads hall)
 
-/-- `HiddenViewOk` transfers to a lifetime context with fewer hidden lifetimes in which the
-    orderings from `α₀` and the deadness of lifetimes are kept. -/
-theorem HiddenViewOk.mono {Γ Γ' : LftCtx} {α₀ : Lifetime} {τ_r : BC.Value}
-    (hle : ∀ {y}, BC.LftLe Γ (some α₀) y → BC.LftLe Γ' (some α₀) y)
-    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
-    (hhid : Γ'.hidden ⊆ Γ.hidden) (h : HiddenViewOk Γ α₀ τ_r) : HiddenViewOk Γ' α₀ τ_r := by
-  obtain ⟨hrb, hmb⟩ := h
-  refine ⟨fun α' τ'_p β' τ'_f he => ?_, fun β' τ'_p τ'_c he => ?_⟩
-  · obtain ⟨h₁, h₂, h₃⟩ := hrb α' τ'_p β' τ'_f he
-    refine ⟨fun hm => h₁ (hhid hm), fun b hb hm => h₂ b hb (hhid hm), fun hm => ?_⟩
-    rcases h₃ (hhid hm) with hd | hl
-    · exact Or.inl (hdead hd)
-    · exact Or.inr (hle hl)
-  · obtain ⟨h₂, h₃⟩ := hmb β' τ'_p τ'_c he
-    refine ⟨fun b hb hm => h₂ b hb (hhid hm), fun hm => ?_⟩
-    rcases h₃ (hhid hm) with hd | hl
-    · exact Or.inl (hdead hd)
-    · exact Or.inr (hle hl)
-
-theorem Value.HiddenFutureView.mono {Γ Γ' : LftCtx} {v_c : Value} {τ_l : BC.Value}
-    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
-    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
-    (hhid : Γ'.hidden ⊆ Γ.hidden) (h : v_c.HiddenFutureView Γ τ_l) :
-    v_c.HiddenFutureView Γ' τ_l :=
-  fun Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht =>
-    (h Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht).mono hle hdead hhid
-
-theorem Env.HiddenFutureViews.mono {Γ Γ' : LftCtx} {Ω : Env}
-    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
-    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
-    (hhid : Γ'.hidden ⊆ Γ.hidden) (h : Env.HiddenFutureViews Γ Ω) :
-    Env.HiddenFutureViews Γ' Ω :=
-  fun v_c τ_l hv => (h v_c τ_l hv).mono hle hdead hhid
-
-/-- The reserved-borrow conjunct transfers to an environment whose reserved borrows are all
-    read in `Ω`. -/
-theorem Env.HiddenRBs.of_reads {Γ : LftCtx} {Ω Ω' : Env}
-    (hall : ∀ {π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f},
-      EnvRead Ω' π (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
-        ∃ π' res' ℓ' τ'_p τ'_s β'₀ τ'_f_0 τ'_f,
-          EnvRead Ω π' (.resBorrow res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f))
-    (h : Env.HiddenRBs Γ Ω) : Env.HiddenRBs Γ Ω' := by
-  intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
-  obtain ⟨π', res', ℓ', τ'_p, τ'_s, β'₀, τ'_f_0, τ'_f, hr'⟩ := hall hr
-  exact h π' res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f hr'
-
 /-- `HiddenRBOk` transfers to a lifetime context with more constraints, fewer hidden
     lifetimes, more lifetimes BC sees, and in which `β?` stays dead if it was (only the
     orderings from `α₀` and from `β?` need to transport). -/
@@ -185,6 +147,50 @@ theorem HiddenRBOk.mono {Γ Γ' : LftCtx} {α₀ α : Lifetime} {β : Option Lif
   · exact Or.inl (hdead hd)
   · exact Or.inr (Or.inl (hle hl))
   · exact Or.inr (Or.inr ⟨γ, hlive hγ, hne, hle h₁, hleβ h₂⟩)
+
+/-- `HiddenViewOk` transfers to a lifetime context with more constraints, fewer hidden
+    lifetimes, more lifetimes BC sees, and in which dead lifetimes stay dead. -/
+theorem HiddenViewOk.mono {Γ Γ' : LftCtx} {α₀ : Lifetime} {τ_r : BC.Value}
+    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
+    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
+    (hhid : Γ'.hidden ⊆ Γ.hidden) (hlive : Γ.toBC.live ⊆ Γ'.toBC.live)
+    (h : HiddenViewOk Γ α₀ τ_r) : HiddenViewOk Γ' α₀ τ_r := by
+  obtain ⟨hrb, hmb⟩ := h
+  refine ⟨fun α' τ'_p β' τ'_f he => ?_, fun β' τ'_p τ'_c he => ?_⟩
+  · exact (hrb α' τ'_p β' τ'_f he).mono hle hle hhid hlive hdead
+  · obtain ⟨h₂, h₃⟩ := hmb β' τ'_p τ'_c he
+    refine ⟨fun b hb hm => h₂ b hb (hhid hm), ?_⟩
+    rcases h₃ with hd | hl | ⟨γ, hγ, hne, h₁, h₄⟩
+    · exact Or.inl (hdead hd)
+    · exact Or.inr (Or.inl (hle hl))
+    · exact Or.inr (Or.inr ⟨γ, hlive hγ, hne, hle h₁, hle h₄⟩)
+
+theorem Value.HiddenFutureView.mono {Γ Γ' : LftCtx} {v_c : Value} {τ_v : BC.Value}
+    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
+    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
+    (hhid : Γ'.hidden ⊆ Γ.hidden) (hlive : Γ.toBC.live ⊆ Γ'.toBC.live)
+    (h : v_c.HiddenFutureView Γ τ_v) : v_c.HiddenFutureView Γ' τ_v :=
+  fun Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht =>
+    (h Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht).mono hle hdead hhid hlive
+
+theorem Env.HiddenFutureViews.mono {Γ Γ' : LftCtx} {Ω : Env}
+    (hle : ∀ {x y}, BC.LftLe Γ x y → BC.LftLe Γ' x y)
+    (hdead : ∀ {y}, BC.LftDead Γ y → BC.LftDead Γ' y)
+    (hhid : Γ'.hidden ⊆ Γ.hidden) (hlive : Γ.toBC.live ⊆ Γ'.toBC.live)
+    (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews Γ' Ω :=
+  fun v_c τ_v hv => (h v_c τ_v hv).mono hle hdead hhid hlive
+
+/-- The reserved-borrow conjunct transfers to an environment whose reserved borrows are all
+    read in `Ω`. -/
+theorem Env.HiddenRBs.of_reads {Γ : LftCtx} {Ω Ω' : Env}
+    (hall : ∀ {π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f},
+      EnvRead Ω' π (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) →
+        ∃ π' res' ℓ' τ'_p τ'_s β'₀ τ'_f_0 τ'_f,
+          EnvRead Ω π' (.resBorrow res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f))
+    (h : Env.HiddenRBs Γ Ω) : Env.HiddenRBs Γ Ω' := by
+  intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
+  obtain ⟨π', res', ℓ', τ'_p, τ'_s, β'₀, τ'_f_0, τ'_f, hr'⟩ := hall hr
+  exact h π' res' ℓ' α₀ α τ'_p τ'_s β'₀ β τ'_f_0 τ'_f hr'
 
 /-- The reserved borrows of a value read in `Ω` are reserved borrows of `Ω`. -/
 theorem Env.HiddenRBs.read {Γ : LftCtx} {Ω : Env} {π : Path} {old : Value}
@@ -350,159 +356,322 @@ theorem Write.rbsWithin {c c' w old : Value} {S : PathElems}
     rw [hP, PathElems.withoutLoanIf_append, PathElems.withoutLoanIf_append, hP₀]
   · exact (hwo.not_resBorrow_target hS).elim
 
-/-- `x` is the view holder `x₀` whose content (if any) may have lost reserved borrows. -/
+/-- `x` is the view holder `x₀` whose content (if any) may have lost reserved borrows, and
+    whose fields not read by `StoredContentView` (the wildcards of the future-view conjunct) may
+    have changed; an activated reserved borrow may also lose its borrow lifetime `β?`. -/
 inductive Value.ShellOf (x₀ x : Value) : Prop where
   | same : x = x₀ → Value.ShellOf x₀ x
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
-      {c v : Value} :
-      x₀ = .mutBorrow ℓ α₀ α τ_p_0 τ_p c → x = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
+  | mutLoan {vis vis' : Bool} {ℓ : LoanId} {α₀ α α₀' α' : Lifetime} {τ_f : BC.Value}
+      {τ_s : List BC.Value} :
+      x₀ = .mutLoan vis ℓ α₀ α τ_f τ_s → x = .mutLoan vis' ℓ α₀' α' τ_f τ_s →
+      Value.ShellOf x₀ x
+  | cyclicMutLoan {vis vis' : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α α' : Option Lifetime}
+      {τ_f : BC.Value} {τ_s : List BC.Value} :
+      x₀ = .cyclicMutLoan vis ℓ Α_c α τ_f τ_s → x = .cyclicMutLoan vis' ℓ Α'_c α' τ_f τ_s →
+      Value.ShellOf x₀ x
+  | resBorrow {res res' : Bool} {ℓ : LoanId} {α₀ α β₀ α₀' α' β₀' : Lifetime}
+      {β β' : Option Lifetime} {τ_p τ_f_0 τ_f τ'_f_0 τ'_f : BC.Value} {τ_s : List BC.Value} :
+      x₀ = .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f →
+      x = .resBorrow res' ℓ α₀' α' τ_p τ_s β₀' β' τ'_f_0 τ'_f → Value.ShellOf x₀ x
+  | cyclicResBorrow {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β₀' : Lifetime}
+      {β β' : Option Lifetime} {τ_f_0 τ_f τ'_f_0 τ'_f τ_p : BC.Value} {τ_s : List BC.Value} :
+      x₀ = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τ_s →
+      x = .cyclicResBorrow ℓ Α'_c β₀' β' τ'_f_0 τ'_f τ_p τ_s → Value.ShellOf x₀ x
+  | mutBorrow {ℓ : LoanId} {α₀ α₀' : Lifetime} {α α' : Option Lifetime}
+      {τ_p_0 τ_p τ'_p_0 τ'_p : BC.Value} {c v : Value} :
+      x₀ = .mutBorrow ℓ α₀ α τ_p_0 τ_p c → x = .mutBorrow ℓ α₀' α' τ'_p_0 τ'_p v →
       v.RBsWithin c → Value.ShellOf x₀ x
-  | cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c v : Value} :
+  | cyclicMutBorrow {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α α' : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {c v : Value} :
       x₀ = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c →
-      x = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v →
+      x = .cyclicMutBorrow ℓ Α'_c α' τ'_p_0 τ'_p τ'_c_0 τ'_c v →
       v.RBsWithin c → Value.ShellOf x₀ x
-  | virtualMutLoan {α₀ α : Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value} {c v : Value} :
-      x₀ = .virtualMutLoan α₀ α c τ_f τ_s → x = .virtualMutLoan α₀ α v τ_f τ_s →
+  | virtualMutLoan {α₀ α α₀' α' : Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value} {c v : Value} :
+      x₀ = .virtualMutLoan α₀ α c τ_f τ_s → x = .virtualMutLoan α₀' α' v τ_f τ_s →
       v.RBsWithin c → Value.ShellOf x₀ x
-  | resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ_f : BC.Value} {τ_s : List BC.Value} {c v : Value} :
+  | resLoan {res vis res' vis' : Bool} {ℓ : LoanId} {α₀ β₀ α₀' β₀' : Lifetime}
+      {α β α' β' : Option Lifetime} {τ_p τ'_p τ_f : BC.Value} {τ_s : List BC.Value} {c v : Value} :
       x₀ = .resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τ_s →
-      x = .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τ_s →
+      x = .resLoan res' ℓ α₀' α' τ'_p v vis' β₀' β' τ_f τ_s →
       v.RBsWithin c → Value.ShellOf x₀ x
-  | cyclicResLoan {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+  | cyclicResLoan {vis vis' : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β β₀' β' : Lifetime}
       {τ_f : BC.Value} {τ_s : List BC.Value} {c v : Value} :
       x₀ = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s c →
-      x = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v →
+      x = .cyclicResLoan vis' ℓ Α'_c β₀' β' τ_f τ_s v →
       v.RBsWithin c → Value.ShellOf x₀ x
-  | activatedResBorrow {α β : Option Lifetime} {τ_p τ_f : BC.Value} {c v : Value} :
-      x₀ = .activatedResBorrow α τ_p β τ_f c → x = .activatedResBorrow α τ_p β τ_f v →
-      v.RBsWithin c → Value.ShellOf x₀ x
+  | activatedResBorrow {α α' β β' : Option Lifetime} {τ_p τ_f : BC.Value} {c v : Value} :
+      x₀ = .activatedResBorrow α τ_p β τ_f c → x = .activatedResBorrow α' τ_p β' τ_f v →
+      (β' = β ∨ β' = none) → v.RBsWithin c → Value.ShellOf x₀ x
 
-/-- A shell of a view holder without content is the holder itself. -/
-theorem Value.ShellOf.eq_of_leaf {x₀ x : Value} (hs : x₀.ShellOf x)
-    (hnc : x.childAt .deref = none ∧ x.childAt .cycle = none ∧ x.childAt .loan = none) :
-    x₀ = x := by
-  obtain ⟨hd, hc, hl⟩ := hnc
+theorem Value.ShellOf.mutLoan_inv {x₀ : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value}
+    (hs : x₀.ShellOf (.mutLoan vis ℓ α₀ α τ_f τ_s)) :
+    ∃ vis₀ α₀₀ α₁, x₀ = .mutLoan vis₀ ℓ α₀₀ α₁ τ_f τ_s := by
   cases hs with
-  | same he => exact he.symm
-  | mutBorrow _ h₁ _ => subst h₁; simp [Value.childAt] at hd
-  | cyclicMutBorrow _ h₁ _ => subst h₁; simp [Value.childAt] at hc
-  | virtualMutLoan _ h₁ _ => subst h₁; simp [Value.childAt] at hl
-  | resLoan _ h₁ _ => subst h₁; simp [Value.childAt] at hl
-  | cyclicResLoan _ h₁ _ => subst h₁; simp [Value.childAt] at hl
-  | activatedResBorrow _ h₁ _ => subst h₁; simp [Value.childAt] at hl
+  | same he => exact ⟨_, _, _, he.symm⟩
+  | mutLoan h₀ h₁ => cases h₁; exact ⟨_, _, _, h₀⟩
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
 
-/-- The stored contents of `Ω'` come from those of `Ω` (same latest view, fewer reserved
+theorem Value.ShellOf.cyclicMutLoan_inv {x₀ : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+    {τ_s : List BC.Value}
+    (hs : x₀.ShellOf (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s)) :
+    ∃ vis₀ Α₀ α₁, x₀ = .cyclicMutLoan vis₀ ℓ Α₀ α₁ τ_f τ_s := by
+  cases hs with
+  | same he => exact ⟨_, _, _, he.symm⟩
+  | cyclicMutLoan h₀ h₁ => cases h₁; exact ⟨_, _, _, h₀⟩
+  | mutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.resBorrow_inv {x₀ : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+    {τ_p τ_f_0 τ_f : BC.Value} {τ_s : List BC.Value}
+    (hs : x₀.ShellOf (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f)) :
+    ∃ res₀ α₀₀ α₁ β₀₀ β₁ τ₀ τ₁, x₀ = .resBorrow res₀ ℓ α₀₀ α₁ τ_p τ_s β₀₀ β₁ τ₀ τ₁ := by
+  cases hs with
+  | same he => exact ⟨_, _, _, _, _, _, _, he.symm⟩
+  | resBorrow h₀ h₁ => cases h₁; exact ⟨_, _, _, _, _, _, _, h₀⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.cyclicResBorrow_inv {x₀ : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+    {τ_f_0 τ_f τ_p : BC.Value} {τ_s : List BC.Value}
+    (hs : x₀.ShellOf (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τ_s)) :
+    ∃ Α₀ β₀₀ β₁ τ₀ τ₁, x₀ = .cyclicResBorrow ℓ Α₀ β₀₀ β₁ τ₀ τ₁ τ_p τ_s := by
+  cases hs with
+  | same he => exact ⟨_, _, _, _, _, he.symm⟩
+  | cyclicResBorrow h₀ h₁ => cases h₁; exact ⟨_, _, _, _, _, h₀⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.mutBorrow_inv {x₀ : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    (hs : x₀.ShellOf (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)) :
+    ∃ α₀₀ α₁ τ₀ τ₁ c, x₀ = .mutBorrow ℓ α₀₀ α₁ τ₀ τ₁ c ∧ v.RBsWithin c := by
+  cases hs with
+  | same he => exact ⟨_, _, _, _, _, he.symm, .refl⟩
+  | mutBorrow h₀ h₁ hw => cases h₁; exact ⟨_, _, _, _, _, h₀, hw⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.cyclicMutBorrow_inv {x₀ : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (hs : x₀.ShellOf (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v)) :
+    ∃ Α₀ α₁ τ₀ τ₁ τ₂ τ₃ c, x₀ = .cyclicMutBorrow ℓ Α₀ α₁ τ₀ τ₁ τ₂ τ₃ c ∧ v.RBsWithin c := by
+  cases hs with
+  | same he => exact ⟨_, _, _, _, _, _, _, he.symm, .refl⟩
+  | cyclicMutBorrow h₀ h₁ hw => cases h₁; exact ⟨_, _, _, _, _, _, _, h₀, hw⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.virtualMutLoan_inv {x₀ : Value} {α₀ α : Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value} {v : Value}
+    (hs : x₀.ShellOf (.virtualMutLoan α₀ α v τ_f τ_s)) :
+    ∃ α₀₀ α₁ c, x₀ = .virtualMutLoan α₀₀ α₁ c τ_f τ_s ∧ v.RBsWithin c := by
+  cases hs with
+  | same he => exact ⟨_, _, _, he.symm, .refl⟩
+  | virtualMutLoan h₀ h₁ hw => cases h₁; exact ⟨_, _, _, h₀, hw⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.resLoan_inv {x₀ : Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
+    {τ_p τ_f : BC.Value} {τ_s : List BC.Value} {v : Value}
+    (hs : x₀.ShellOf (.resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τ_s)) :
+    ∃ res₀ α₀₀ α₁ τ₀ vis₀ β₀₀ β₁ c, x₀ = .resLoan res₀ ℓ α₀₀ α₁ τ₀ c vis₀ β₀₀ β₁ τ_f τ_s ∧
+      v.RBsWithin c := by
+  cases hs with
+  | same he => exact ⟨_, _, _, _, _, _, _, _, he.symm, .refl⟩
+  | resLoan h₀ h₁ hw => cases h₁; exact ⟨_, _, _, _, _, _, _, _, h₀, hw⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.cyclicResLoan_inv {x₀ : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
+    {τ_s : List BC.Value} {v : Value}
+    (hs : x₀.ShellOf (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v)) :
+    ∃ vis₀ Α₀ β₀₀ β₁ c, x₀ = .cyclicResLoan vis₀ ℓ Α₀ β₀₀ β₁ τ_f τ_s c ∧ v.RBsWithin c := by
+  cases hs with
+  | same he => exact ⟨_, _, _, _, _, he.symm, .refl⟩
+  | cyclicResLoan h₀ h₁ hw => cases h₁; exact ⟨_, _, _, _, _, h₀, hw⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | activatedResBorrow _ h₁ _ _ => cases h₁
+
+theorem Value.ShellOf.activatedResBorrow_inv {x₀ : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v : Value}
+    (hs : x₀.ShellOf (.activatedResBorrow α τ_p β τ_f v)) :
+    ∃ α₁ β₁ c, x₀ = .activatedResBorrow α₁ τ_p β₁ τ_f c ∧ (β = β₁ ∨ β = none) ∧ v.RBsWithin c := by
+  cases hs with
+  | same he => exact ⟨_, _, _, he.symm, Or.inl rfl, .refl⟩
+  | activatedResBorrow h₀ h₁ hβ hw => cases h₁; exact ⟨_, _, _, h₀, hβ, hw⟩
+  | mutLoan _ h₁ => cases h₁
+  | cyclicMutLoan _ h₁ => cases h₁
+  | resBorrow _ h₁ => cases h₁
+  | cyclicResBorrow _ h₁ => cases h₁
+  | mutBorrow _ h₁ _ => cases h₁
+  | cyclicMutBorrow _ h₁ _ => cases h₁
+  | virtualMutLoan _ h₁ _ => cases h₁
+  | resLoan _ h₁ _ => cases h₁
+  | cyclicResLoan _ h₁ _ => cases h₁
+
+/-- Every `HiddenFutureView` against `τ` is one against `τ'`. -/
+def BCViewWeaker (τ τ' : BC.Value) : Prop :=
+  ∀ Γ (v : Value), v.HiddenFutureView Γ τ → v.HiddenFutureView Γ τ'
+
+theorem BCViewWeaker.refl (τ : BC.Value) : BCViewWeaker τ τ := fun _ _ h => h
+
+/-- A mutable-borrow view losing its borrow lifetime is weaker: the image at its root names no
+    lifetime, and the other images are unchanged. -/
+theorem BCViewWeaker.mutBorrow_none (β : Option Lifetime) (τ_p τ_c : BC.Value) :
+    BCViewWeaker (.mutBorrow β τ_p τ_c) (.mutBorrow none τ_p τ_c) := by
+  intro Γ v h Pi_v Pi_t he res ℓ α₀ α τ'_p τ_s β₀ β' τ_f_0 τ_f τ_r hr ht
+  cases ht with
+  | base hv hp =>
+      subst hv hp
+      constructor
+      · intro α' τ''_p β'' τ'_f he₁
+        cases he₁
+      · intro β'' τ''_p τ'_c he₁
+        cases β'' with
+        | none => exact ⟨fun b hb => (by cases hb), Or.inl BC.LftDead.empty⟩
+        | some b => simp at he₁
+  | derefMutBorrow hv hp hrest =>
+      simp only [BC.Value.mutBorrow.injEq] at hv
+      obtain ⟨-, rfl, rfl⟩ := hv
+      exact h Pi_v Pi_t he res ℓ α₀ α τ'_p τ_s β₀ β' τ_f_0 τ_f τ_r hr
+        (.derefMutBorrow (α := β) rfl hp hrest)
+  | cycleMutBorrow hv hp hrest =>
+      simp only [BC.Value.mutBorrow.injEq] at hv
+      obtain ⟨-, rfl, rfl⟩ := hv
+      exact h Pi_v Pi_t he res ℓ α₀ α τ'_p τ_s β₀ β' τ_f_0 τ_f τ_r hr
+        (.cycleMutBorrow (α := β) rfl hp hrest)
+  | mutLoan hv => cases hv
+  | derefShrBorrow hv => cases hv
+  | shrLoan hv => cases hv
+  | resLoan hv => cases hv
+  | derefBox hv => cases hv
+  | fieldTuple hv => cases hv
+  | fieldCons hv => cases hv
+  | ifThenElseThen hv => cases hv
+  | ifThenElseElse hv => cases hv
+
+theorem BCViewWeaker.activatedResBorrow {β β' : Option Lifetime} (τ_p τ_f : BC.Value)
+    (h : β' = β ∨ β' = none) : BCViewWeaker (.mutBorrow β τ_f τ_p) (.mutBorrow β' τ_f τ_p) := by
+  rcases h with rfl | rfl
+  · exact .refl _
+  · exact .mutBorrow_none β τ_f τ_p
+
+/-- The stored contents of `Ω'` come from those of `Ω` (same or weaker views, fewer reserved
     borrows) when every view holder of `Ω'` is the shell of one of `Ω`. -/
 theorem StoredContentView.of_shells {Ω Ω' : Env} {v_c : Value} {τ_l : BC.Value}
     (hall : ∀ {π x}, EnvRead Ω' π x → x.ViewHolder → ∃ π' x₀, EnvRead Ω π' x₀ ∧ x₀.ShellOf x)
     (h : StoredContentView Ω' v_c τ_l) :
-    ∃ c, StoredContentView Ω c τ_l ∧ v_c.RBsWithin c := by
+    ∃ c τ, StoredContentView Ω c τ ∧ v_c.RBsWithin c ∧ BCViewWeaker τ τ_l := by
   cases h with
   | virtualMutLoan hr hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      cases hs with
-      | same he => subst he; exact ⟨_, .virtualMutLoan hr₀ hτ, .refl⟩
-      | virtualMutLoan h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .virtualMutLoan hr₀ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | resLoan _ h₁ _ => cases h₁
-      | cyclicResLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, c, rfl, hw⟩ := hs.virtualMutLoan_inv
+      exact ⟨c, _, .virtualMutLoan hr₀ hτ, hw, .refl _⟩
   | mutLoan hr hr' hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      obtain ⟨_, x₁, hr₁, hs'⟩ := hall hr' trivial
-      obtain rfl := hs.eq_of_leaf ⟨rfl, rfl, rfl⟩
-      cases hs' with
-      | same he => subst he; exact ⟨_, .mutLoan hr₀ hr₁ hτ, .refl⟩
-      | mutBorrow h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .mutLoan hr₀ hr₁ hτ, hw⟩
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | resLoan _ h₁ _ => cases h₁
-      | cyclicResLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, hr₁, hs'⟩ := hall hr' trivial
+      obtain ⟨_, _, _, rfl⟩ := hs.mutLoan_inv
+      obtain ⟨_, _, _, _, c, rfl, hw⟩ := hs'.mutBorrow_inv
+      exact ⟨c, _, .mutLoan hr₀ hr₁ hτ, hw, .refl _⟩
   | cyclicMutLoan hr hr' hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      obtain ⟨_, x₁, hr₁, hs'⟩ := hall hr' trivial
-      obtain rfl := hs.eq_of_leaf ⟨rfl, rfl, rfl⟩
-      cases hs' with
-      | same he => subst he; exact ⟨_, .cyclicMutLoan hr₀ hr₁ hτ, .refl⟩
-      | cyclicMutBorrow h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .cyclicMutLoan hr₀ hr₁ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | resLoan _ h₁ _ => cases h₁
-      | cyclicResLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, hr₁, hs'⟩ := hall hr' trivial
+      obtain ⟨_, _, _, rfl⟩ := hs.cyclicMutLoan_inv
+      obtain ⟨_, _, _, _, _, _, c, rfl, hw⟩ := hs'.cyclicMutBorrow_inv
+      exact ⟨c, _, .cyclicMutLoan hr₀ hr₁ hτ, hw, .refl _⟩
   | resLoan hr hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      cases hs with
-      | same he => subst he; exact ⟨_, .resLoan hr₀ hτ, .refl⟩
-      | resLoan h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .resLoan hr₀ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | cyclicResLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, _, _, _, _, _, c, rfl, hw⟩ := hs.resLoan_inv
+      exact ⟨c, _, .resLoan hr₀ hτ, hw, .refl _⟩
   | resLoanResBorrow hr hr' hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      obtain ⟨_, x₁, hr₁, hs'⟩ := hall hr' trivial
-      obtain rfl := hs'.eq_of_leaf ⟨rfl, rfl, rfl⟩
-      cases hs with
-      | same he => subst he; exact ⟨_, .resLoanResBorrow hr₀ hr₁ hτ, .refl⟩
-      | resLoan h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .resLoanResBorrow hr₀ hr₁ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | cyclicResLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, hr₁, hs'⟩ := hall hr' trivial
+      obtain ⟨_, _, _, _, _, _, _, c, rfl, hw⟩ := hs.resLoan_inv
+      obtain ⟨_, _, _, _, _, _, _, rfl⟩ := hs'.resBorrow_inv
+      exact ⟨c, _, .resLoanResBorrow hr₀ hr₁ hτ, hw, .refl _⟩
   | cyclicResLoan hr hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      cases hs with
-      | same he => subst he; exact ⟨_, .cyclicResLoan hr₀ hτ, .refl⟩
-      | cyclicResLoan h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .cyclicResLoan hr₀ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | resLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, _, _, c, rfl, hw⟩ := hs.cyclicResLoan_inv
+      exact ⟨c, _, .cyclicResLoan hr₀ hτ, hw, .refl _⟩
   | cyclicResLoanCyclicResBorrow hr hr' hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      obtain ⟨_, x₁, hr₁, hs'⟩ := hall hr' trivial
-      obtain rfl := hs'.eq_of_leaf ⟨rfl, rfl, rfl⟩
-      cases hs with
-      | same he => subst he; exact ⟨_, .cyclicResLoanCyclicResBorrow hr₀ hr₁ hτ, .refl⟩
-      | cyclicResLoan h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .cyclicResLoanCyclicResBorrow hr₀ hr₁ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | resLoan _ h₁ _ => cases h₁
-      | activatedResBorrow _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, hr₁, hs'⟩ := hall hr' trivial
+      obtain ⟨_, _, _, _, c, rfl, hw⟩ := hs.cyclicResLoan_inv
+      obtain ⟨_, _, _, _, _, rfl⟩ := hs'.cyclicResBorrow_inv
+      exact ⟨c, _, .cyclicResLoanCyclicResBorrow hr₀ hr₁ hτ, hw, .refl _⟩
   | activatedResBorrow hr hτ =>
-      obtain ⟨_, x₀, hr₀, hs⟩ := hall hr trivial
-      cases hs with
-      | same he => subst he; exact ⟨_, .activatedResBorrow hr₀ hτ, .refl⟩
-      | activatedResBorrow h₀ h₁ hw =>
-          cases h₁; subst h₀; exact ⟨_, .activatedResBorrow hr₀ hτ, hw⟩
-      | mutBorrow _ h₁ _ => cases h₁
-      | cyclicMutBorrow _ h₁ _ => cases h₁
-      | virtualMutLoan _ h₁ _ => cases h₁
-      | resLoan _ h₁ _ => cases h₁
-      | cyclicResLoan _ h₁ _ => cases h₁
+      obtain ⟨_, _, hr₀, hs⟩ := hall hr trivial
+      obtain ⟨_, _, c, rfl, hβ, hw⟩ := hs.activatedResBorrow_inv
+      subst hτ
+      exact ⟨c, _, .activatedResBorrow hr₀ rfl, hw, .activatedResBorrow _ _ hβ⟩
 
 theorem Env.HiddenFutureViews.of_shells {Γ : LftCtx} {Ω Ω' : Env}
     (hall : ∀ {π x}, EnvRead Ω' π x → x.ViewHolder → ∃ π' x₀, EnvRead Ω π' x₀ ∧ x₀.ShellOf x)
     (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews Γ Ω' := by
   intro v_c τ_l hv
-  obtain ⟨c, hc, hw⟩ := hv.of_shells hall
-  exact (h c τ_l hc).of_rbsWithin hw
+  obtain ⟨c, τ, hc, hw, hτ⟩ := hv.of_shells hall
+  exact hτ Γ v_c ((h c τ hc).of_rbsWithin hw)
 
 /-- A write strictly below a view holder, of a value whose reserved borrows are within the
     overwritten one, gives a shell of it. -/
@@ -539,7 +708,7 @@ theorem Write.shellOf {x₀ x w old : Value} {S : PathElems}
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hold
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
-      exact .activatedResBorrow rfl hout (hW.rbsWithin hrc hwold)
+      exact .activatedResBorrow rfl hout (Or.inl rfl) (hW.rbsWithin hrc hwold)
   | resLoan hv hp hout hW =>
       subst hv hp
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hold

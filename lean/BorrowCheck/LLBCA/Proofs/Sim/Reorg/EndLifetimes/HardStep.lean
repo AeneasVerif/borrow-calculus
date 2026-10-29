@@ -1418,7 +1418,10 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
                   (.derefMutBorrow rfl rfl (.base rfl rfl))
               exact hinv.hiddenInv.hiddenRBs.write
                 (Value.HiddenRBs.cyclicMutBorrow
-                  (hv.write Value.HiddenRBs.cyclicMutLoan hwriteInner)) hwrite_b)⟩)⟩,
+                  (hv.write Value.HiddenRBs.cyclicMutLoan hwriteInner)) hwrite_b),
+            -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after ReorgEnd-MutableBorrow-Cyclic
+            -- (the content moves into the new cyclic pair, whose views are the borrow's).
+            sorry⟩)⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)
