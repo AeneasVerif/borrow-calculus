@@ -294,6 +294,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       D.WellFormed →
       Disjoint τ.lifetimes v.hiddenAdt → Disjoint τ'.lifetimes v.hiddenAdt →
       v.HiddenDistinct →
+      (∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) →
       ∃ target : Value,
         Subtype D Δ (.ext Γ) Α Λ v target ∧
         target.toBC = τ' ∧
@@ -303,7 +304,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
         target.MutBorrowLinked D Δ Γ Ω ∧
         target.SharedBorrowLinked D Δ Γ Ω ∧
         Value.CyclicContentsKept D Δ Γ v target := by
-  intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD hτh hτ'h hdist
+  intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD hτh hτ'h hdist hhidΓ
   have hseq : subtypeSequence D Δ (.ext Γ) Α τ [τ'] :=
     ⟨by rw [BC.ExtLftCtx.seal_ext]; exact hsub.toExt, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
@@ -318,7 +319,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     · exact hτ'h
   obtain ⟨w, hsteps, he, hw, hl, hcount, hcyc, -⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
-      hhidden.1 hhidden.2
+      hhidden.1 hhidden.2 hhidΓ
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u

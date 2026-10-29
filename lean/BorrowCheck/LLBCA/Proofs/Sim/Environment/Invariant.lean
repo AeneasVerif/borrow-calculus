@@ -1183,6 +1183,13 @@ theorem HiddenWf.hiddenOf_hidden_of_mem {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env
     ∀ a ∈ p.2.hiddenOf, a ∈ Γ.hidden :=
   fun _ ha => h.2.1.2.2 (Multiset.mem_toFinset.mpr (Env.mem_hiddenOf_bindings.mpr ⟨p, hp, ha⟩))
 
+/-- Under the reorganization invariant, the hidden lifetimes of a value read in `Ω` are
+    hidden in `Γ`. -/
+theorem Env.ReorgHiddenInv.hiddenOf_hidden {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    {π : Path} {w : Value} (h : Env.ReorgHiddenInv Γ Alpha Ω) (hr : EnvRead Ω π w) :
+    ∀ a ∈ w.hiddenOf, a ∈ Γ.hidden :=
+  fun _ ha => h.hiddenSub (hr.hiddenOf_subset (Multiset.mem_toFinset.mpr ha))
+
 /-- Containment of hidden lifetimes descends along reads. -/
 theorem Read.hiddenOf_mem {H : Finset Lifetime} {v w : Value} {P : PathElems}
     (h : ∀ a ∈ v.hiddenOf, a ∈ H) (hr : Read v P w) : ∀ a ∈ w.hiddenOf, a ∈ H :=

@@ -283,7 +283,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     CheckedVmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
       hvalid_r, hclean_r, hlinks_r, hretEq_r⟩ :=
-    hinv.restore_virtualMutLoan_at_dead_noHard hread hα₀ hhard
+    hinv.restore_virtualMutLoan_at_dead_noHard hhid hread hα₀ hhard
   /- `ReorgEnd-VirtualMutableLoan` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
      index the restore lemma reports — is exactly what such a walk accumulates.
@@ -1647,7 +1647,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
     (∃ π_l, CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-    hinv.restore_mutBorrow_at_noHard hborrow hα₀ hfuture hnh
+    hinv.restore_mutBorrow_at_noHard hhid hborrow hα₀ hfuture hnh
   by_cases hdisj : Path.Disjoint π_l π_b
   · exact .inl ⟨π_l, hinv.end_mutBorrow_disjoint_restored_checked hhid
       hborrow hloan hα₀ hdisj hnosb hrestored⟩
@@ -1676,7 +1676,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
   by_cases hnh : v.NoHardPendingIn (Γ.killSet Alpha)
   · exact hinv.end_mutBorrow_dead_noHard_checked hhid hborrow hα₀ hfuture hnosb hnh
   · obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-      hinv.restore_mutBorrow_at hborrow hα₀ hfuture
+      hinv.restore_mutBorrow_at hhid hborrow hα₀ hfuture
     have h := hinv.end_mutBorrow_dead_checked_from_restored hhid hborrow hα₀ hloan
       hdichotomy (fun _ => hfuture hloan) hnosb hrestored
     by_cases hdisj : Path.Disjoint π_l π_b

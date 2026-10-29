@@ -34,7 +34,7 @@ theorem EnvRead.resBorrow_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
 
 theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
@@ -97,6 +97,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA rfl hlLoan.2.2.2.2.1 hvalid hseq
       (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hrCurrent)
+      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hrCurrent a ha))
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   let loanNew := if res then
     Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
