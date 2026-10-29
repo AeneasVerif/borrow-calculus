@@ -164,6 +164,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
     (hinv.core.outerFrozen.update_of_lt hi)
     (by simpa only [Env.consAnonList_nil] using hinv.shcClosed)
+    (by simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid)
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=

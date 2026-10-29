@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SubtypeStepsPreservation
+public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeHiddenSeg
 
 @[expose] public section
 
@@ -2848,6 +2849,65 @@ private theorem RetargetedBindings.shcClosed (hD : D.WellFormed) {Δ : TyVarCtx}
   have heq := hsteps.sharedHiddenConstraints_eq Γ (.sharedExists (some α₀))
   exact hshc π_b₀ ℓ α₀ τ₀ α₁ τ₁ π_l₀ vis₀ β w_l hborrow hα hloan c (heq ▸ hc)
 
+private theorem ContentSteps.hiddenSegTargets {Δ : TyVarCtx} {a b : Value}
+    (h : ContentSteps D Δ a b) : Value.HiddenSegTargets a b := by
+  induction h with
+  | refl => exact Value.HiddenSegTargets.refl
+  | tail _ hs ih =>
+      obtain ⟨Γx, Α, Λ, hs⟩ := hs
+      exact ih.trans hs.hiddenSegTargets
+
+private theorem SubtypeSteps.contentSteps {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : SubtypeSteps D Δ Γ a b) : ContentSteps D Δ a b := by
+  induction h with
+  | refl => exact .refl
+  | step hs => exact .single ⟨_, _, _, hs⟩
+  | trans _ _ ih₀₁ ih₁₂ => exact ih₀₁.trans ih₁₂
+
+/-- `hidden_constraints_valid` survives a retargeting. The justifying shared loan `SL(ℓ, ρ, _)`
+    of a hidden constraint `λ ≤ η` is kept with a larger lifetime: `λ` is live (constraints
+    relate live lifetimes), so `ρ ≥ λ` is not dead and Subtype-SharedLoan-Dead-Left cannot drop
+    it. The logical read below it transports segment by segment (`Subtype.hiddenSegTargets`),
+    its jumps through the retargeted cyclic pairs. -/
+private theorem RetargetedBindings.hiddenConstraintsValid {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env}
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
+      Ω.bindings Ω'.bindings)
+    (hhcv : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
+  have hpointwise :
+      List.Forall₂ (BindingRetargets D Δ Γ Ω)
+        Ω.bindings Ω'.bindings :=
+    hbindings.forall₂
+  intro c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hloan, hlamρ, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
+    hhcv c hc
+  have hlive : c.shorter ∈ Γ.live :=
+    (Γ.liveValid c (Finset.mem_filter.mp hc).1).1
+  obtain ⟨π_l', vis', β, v_l', hloan', -, -, hρβ, hsteps⟩ :=
+    hbindings.envRead_sharedLoan_target hloan ⟨c.shorter, hlive, hlamρ⟩
+  have hseg : ∀ {u u' w : Value} {P : PathElems}, ContentSteps D Δ u u' → Read u P w →
+      HiddenPathConds Γ c.shorter u P → Value.HiddenKey w w →
+      ∃ P' w', Read u' P' w' ∧ HiddenPathConds Γ c.shorter u' P' ∧ Value.HiddenKey w w' := by
+    intro u u' w P hR hr hP hk
+    obtain ⟨P', w', hr', hk', hc'⟩ := hR.hiddenSegTargets.read hr hk
+    exact ⟨P', w', hr', hc' Γ c.shorter hP, hk'⟩
+  obtain ⟨w', hlog', hkey⟩ := hlog.transportE id (ContentSteps D Δ) Value.HiddenKey
+    (fun w => Value.HiddenKey w w) (fun _ h => h) hseg (fun h => h)
+    (fun hb => by
+      obtain ⟨π', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hcr, -⟩ :=
+        BindingRetargets.envRead_cyclicMutBorrow_target hpointwise hb
+      exact ⟨π', _, β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hcr⟩)
+    (fun h => h)
+    (fun hl => by
+      obtain ⟨π', vis₁, β₁, ts₁, c₁, hl', hcs, -, -⟩ :=
+        (BindingRetargets.reservedRecordsRel hpointwise).cyclicResLoan_target hl
+      exact ⟨π', vis₁, _, β₁, _, ts₁, c₁, hl', hcs⟩)
+    ⟨_, _, _, _, _, rfl⟩ ⟨_, _, _, _, _, _, rfl⟩ ⟨_, _, _, _, _, _, rfl⟩
+    hsteps.contentSteps
+  obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := hkey
+  exact ⟨π_l', vis', ℓ, β, v_l', _, hloan', .trans hlamρ hρβ,
+    ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hlog'⟩
+
 /-- **The simulation invariant is re-established across an arbitrary
     retargeting, from a permissive source.**
 
@@ -2870,7 +2930,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings)
-    (hshc : ShcClosed Γ Ω) :
+    (hshc : ShcClosed Γ Ω) (hhcv : HiddenConstraintsValid Γ Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2890,9 +2950,8 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     -- hidden lists `η⃗` of the ADT values, Subtype-Adt); needs `hidden_wf` of `Ω` as a
     -- hypothesis of this helper.
     exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid of the retargeted environment (the
-    -- justifying shared loans are kept by retargeting); needs it for `Ω`.
-    exact sorry
+  · rw [hconsΩ']
+    exact hbindings.hiddenConstraintsValid hhcv
   · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` of the retargeted environment; needs
     -- `cyclic_sets_covered(Γ, Ω)` as a hypothesis of this helper, then as in
     -- `RetargetedBindings.simInvariant`.
@@ -2927,9 +2986,10 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
   · -- TODO(exadt-w3): hiddenWf preservation by Reorg-Subtype (retargeting keeps the
     -- hidden lists `η⃗` of the ADT values, Subtype-Adt, and the named bindings).
     exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Reorg-Subtype (the
-    -- justifying shared loans are kept by retargeting).
-    exact sorry
+  · have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+    have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
+    rw [hconsΩ']
+    exact hbindings.hiddenConstraintsValid (hconsΩ ▸ hinv.hiddenConstraintsValid)
   · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` preserved by Reorg-Subtype: the cyclic
     -- pairs of `Ω'` are those of `Ω` with the same `Α_c` (cyclic values are only retargeted
     -- in their types); an anchor walk of `Ω` maps to one of `Ω'` whose set retargets the old
