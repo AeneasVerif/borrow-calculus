@@ -390,6 +390,35 @@ $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, if:
   steps the simulation takes, not by every #llbca step: Reorg-Subtype moving $alpha$ or $beta^?$ to a hidden lifetime
   other than $alpha_0$ (in an anonymous binding or at a typed hidden position), or Rv-ReservedBorrow with a hidden
   $beta != alpha$, would break it.
+- the latest views of the stored contents respect the previous conjunct, since the ReorgEnd rules and the
+  `-Left` subtyping rules restore these contents along their views: for every content $v_c$ with latest view $tau_l$ such that
+  - $#jread($Omega$, $\_$, $#avvml($\_$, $\_$, $v_c$, $tau_f$, $tau_s$)$)$ and
+    $tau_l = #platest($tau_f$, $tau_s$)$;
+  - $#jread($Omega$, $\_$, $#avml($\_$, $ell$, $\_$, $\_$, $tau_f$, $tau_s$)$)$,
+    $#jread($Omega$, $\_$, $#avmb($ell$, $\_$, $\_$, $\_$, $\_$, $v_c$)$)$ and
+    $tau_l = #platest($tau_f$, $tau_s$)$;
+  - $#jread($Omega$, $\_$, $#avcml($\_$, $ell$, $\_$, $\_$, $tau_f$, $tau_s$)$)$,
+    $#jread($Omega$, $\_$, $#avcmb($ell$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $v_c$)$)$ and
+    $tau_l = #platest($tau_f$, $tau_s$)$;
+  - $#jread($Omega$, $\_$, $#avrl($\_$, $ell$, $\_$, $\_$, $\_$, $v_c$, $\_$, $\_$, $\_$, $tau_f$, $tau_s$)$)$ and either
+    $tau_l = #platest($tau_f$, $tau_s$)$, or $#jread($Omega$, $\_$, $#avrb($\_$, $ell$, $\_$, $\_$, $tau_p$, $tau'_s$, $\_$, $\_$, $\_$, $\_$)$)$
+    and $tau_l = #platest($tau_p$, $tau'_s$)$;
+  - $#jread($Omega$, $\_$, $#avcrl($\_$, $ell$, $\_$, $\_$, $\_$, $tau_f$, $tau_s$, $v_c$)$)$ and either
+    $tau_l = #platest($tau_f$, $tau_s$)$, or $#jread($Omega$, $\_$, $#avcrb($ell$, $\_$, $\_$, $\_$, $\_$, $\_$, $tau_p$, $tau'_s$)$)$
+    and $tau_l = #platest($tau_p$, $tau'_s$)$;
+  - $#jread($Omega$, $\_$, $#avarb($\_$, $tau_p$, $beta^?$, $tau_f$, $v_c$)$)$ and
+    $tau_l = #tmutb($beta^?$, $tau_f$, $tau_p$)$;
+  and for all paths $Pi_v$ and $Pi_t$ that are equal once their $#ploan$ and $#pif$ steps are removed, with
+  $#jreadty($v_c$, $Pi_v$, $#avrb($\_$, $\_$, $alpha_0$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$)$)$ and
+  $#jreadty($tau_l$, $Pi_t$, $tau_r$)$ (BC's type read, where $#pcycle$ also enters the current type of a mutable
+  borrow type and $#pif$ either branch of a conditional type):
+  - if $tau_r = #tresb($alpha'$, $\_$, $beta'^?$, $\_$)$, then $alpha' in #lhidden($Gamma$) arrow.r.double alpha' = alpha_0$,
+    $beta'^? in #lhidden($Gamma$) arrow.r.double beta'^? = alpha_0$, and
+    $alpha_0 in #lhidden($Gamma$) arrow.r.double (Gamma tack.r #ldead($beta'^?$) or Gamma tack.r alpha_0 <= beta'^?)$;
+  - if $tau_r = #tmutb($beta'^?$, $\_$, $\_$)$, then $beta'^? in #lhidden($Gamma$) arrow.r.double beta'^? = alpha_0$, and
+    $alpha_0 in #lhidden($Gamma$) arrow.r.double (Gamma tack.r #ldead($beta'^?$) or Gamma tack.r alpha_0 <= beta'^?)$.
+  Like the previous conjunct, this one is preserved only by the steps the simulation takes (the views are BC types;
+  Reorg-Subtype-Exists hides $alpha_0$ only if no non-reflexive visible constraint mentions it).
 
 The hidden constraints are *valid* in $Gamma$ and $Omega$, written
 $#phcvalid($Gamma$, $Omega$)$, if for every $(lambda <= eta) in #lhconstraints($Gamma$)$, there
@@ -1603,7 +1632,8 @@ $m in {#msharedstrict, #msharedexists($rho^?$)}$ is a shared mode of BC extended
 does not simply delegate the work to BC's shared subtyping.
 Live mutable/shared borrows use their stored initial lifetime/type views.
 Dead and cyclic mutable/shared borrows use their retained lifetime and their
-pinned initial type views; no rule looks up a matching loan.
+pinned initial type views, and cyclic mutable loans relate their stored views through the pinned relation;
+no rule looks up a matching loan.
 The BC premises use extended subtyping in $#lxext($Gamma$)$, and the modes evolve as in
 extended subtyping: the `-Exists` and `-View` rules and SharedSubtype-Lower are the additional rules of
 $#msharedexists($rho^?$)$; SharedSubtype-Lower states that a view through a shared borrow also holds
@@ -1745,7 +1775,7 @@ loan through a view of some longer lifetime $mu^?$ while its loan premises use $
     $ #nrule(
       name: [SharedSubtype-CyclicMutableLoan],
       $tau_"&" in tau_f :: tau_s$,
-      $#xs($#lxext($Gamma$)$, $emptyset$, $m$, $#tmutl($beta^?$, $tau_"&"$)$, $tau'$)$,
+      $#pn($Gamma$, $emptyset$, $m$, $#tmutl($beta^?$, $tau_"&"$)$, $tau'$)$,
       $#st($Gamma$, $m$,
         $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$,
         $tau'$)$,
