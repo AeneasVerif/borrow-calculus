@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapExt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapShared
 
 @[expose] public section
 
@@ -91,17 +91,6 @@ theorem Chain.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : B
   obtain ⟨n, τs, Xs, h0, hlast, -, hsteps⟩ := h
   subst h0 hlast
   exact Chain.wellFormedL_closed hD hsteps hw hc _
-
-/-- The end of a pin from a closed structurally well-formed type is closed and structurally
-    well formed. -/
-theorem Pin.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (h : Pin D Δ Γ Α m τ τ')
-    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) : τ'.WellFormedL D Δ.toBC ∧ τ'.Closed := by
-  induction h with
-  | refl => exact ⟨hw, hc⟩
-  | tail _ hst ih =>
-      obtain ⟨X, hst⟩ := hst
-      exact ⟨(hst.wellFormedL_iff hD ih.2).mp ih.1, (hst.closed_iff hD).mp ih.2⟩
 
 /-- **A pin along `L_φ`**, from a closed structurally well-formed type, in a context consuming
     nothing. -/
@@ -1867,17 +1856,41 @@ private theorem Env.WellFormed.read_wf {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       exact (h.bindingsWf (b, _) hmem).read hread h.declsWf
 
+/-- The values whose children `shared_hidden_constraints` does not visit are kept by `L_φ`. -/
+private theorem Value.shcOpaque_of_layoutMap (φ : Lifetime → Lifetime) (v : Value)
+    (h : (v.layoutMap φ).ShcOpaque) : v.ShcOpaque := by
+  cases v with
+  | bot inner τ =>
+      cases inner with
+      | none => simp [Value.layoutMap, Value.ShcOpaque] at h
+      | some w => simp [Value.layoutMap, Value.ShcOpaque] at h
+  | _ => simp [Value.layoutMap, Value.ShcOpaque] at h ⊢
+
 /-- The shared views of the shared borrows along `L_φ`. -/
 theorem SharedSubtypeVT.UpToSat.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
     {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) {Α₀ : BC.LftSet} {ad : Bool}
     (hwf : v.WellFormed D Δ Γ Α₀ ad) (hτ : τ.WellFormed D Δ.toBC) :
     SharedSubtypeVT.UpToSat D Δ Γ m (v.layoutMap φ) (BCL φ τ) := by
-  -- TODO(exadt-w2): shared subtyping (`SharedSubtypeVT`) along `L_φ` (a congruence induction
-  -- whose BC premises go through `ExtSubtype.layoutMapRec` / `Pin.layoutMap`), and
-  -- `Value.SatBelow` of `L_φ(v)` (`L_φ` keeps the hidden constraints,
-  -- `Value.sharedHiddenConstraints_layoutMap`).
-  sorry
+  intro _ Γ' hle hnew hsat
+  have hsat₀ : Value.SatBelow Γ' Γ.hidden m v := by
+    refine Value.SatBelow.of_reads (u := v.layoutMap φ) (fun {P _ _ _ _ _ _ _} hr => ?_)
+      (fun {P _ _ _ _ _ _} hr => ?_) (fun {P _ _ _ _ _ _ _ _ _ _ _} hr => ?_)
+      (fun {P _} hr hop => ?_) hsat
+    · have hr' := Read.layoutMap φ P hr
+      simp only [Value.layoutMap] at hr'
+      exact ⟨_, _, _, _, _, _, hr'⟩
+    · obtain ⟨w₀, hr₀, he⟩ := Read.layoutMap_inv φ P hr
+      obtain ⟨_, _, _, rfl, -⟩ := Value.layoutMap_eq_mutBorrow he
+      exact ⟨_, _, _, _, _, hr₀⟩
+    · obtain ⟨w₀, hr₀, he⟩ := Read.layoutMap_inv φ P hr
+      obtain ⟨_, _, _, _, rfl, -⟩ := Value.layoutMap_eq_resLoan he
+      exact ⟨_, _, _, _, _, _, _, _, _, _, hr₀⟩
+    · obtain ⟨w₀, hr₀, rfl⟩ := Read.layoutMap_inv φ P hr
+      exact ⟨w₀, hr₀, Value.shcOpaque_of_layoutMap φ w₀ hop⟩
+  exact SharedSubtypeVT.layoutMapRel hD φ (h hτ Γ' hle hnew hsat₀) hwf hτ.toL hτ.closed _
+    (BCValue.layoutMap_le hD φ hτ.toL hτ.closed) (BC.wfL_lm' φ hD hτ.toL hτ.closed)
+    (BCValue.closed_layoutMap φ hτ.closed)
 
 /-- The well-formedness conjuncts of the simulation invariant along `L_φ`. -/
 theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
