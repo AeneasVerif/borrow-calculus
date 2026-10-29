@@ -131,13 +131,18 @@ theorem ReservedShell.sharedView_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           exact .resLoan rfl ha hb hp
             (hin hm.strict_isShared hΓ Value.SatBelowMode.modeStrict hi) hmem hsub
       | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
-  | resLoanExists he hmρ ha hb hp hi hmem hsub =>
+  | resLoanExists he hmρ hμ ha hb hp hi hmem hsub =>
       subst he
       cases s with
       | loan =>
           cases hsrc
-          exact .resLoanExists rfl hmρ ha hb hp
-            (hin (hm.cross_isShared _ _) hΓ (hsat.crossResLoan hmρ ha) hi) hmem hsub
+          refine .resLoanExists rfl hmρ hμ ha hb hp ?_ hmem hsub
+          -- TODO(exadt-w1): SharedSubtype-ReservedLoan-Exists checks the content at
+          -- `cross(Γ', shared-exists(μ), α')` with `ρ ≤ μ`: the content hypothesis `hin` needs the hidden constraints
+          -- of the content below `cross(μ, α')` (`SatBelowMode Γ' ∅ (cross(μ, α')) X`), while
+          -- `hsat.crossResLoan` only provides them below `cross(ρ, α')`. The bounded judgement
+          -- `SharedSubtypeVTB` with `SatBelowModes` at the bound covers it.
+          sorry
       | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
   | cyclicResLoan he hb hmem hsub =>
       subst he
