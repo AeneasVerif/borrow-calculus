@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.BC.Proofs.PathMode
 
 @[expose] public section
 
@@ -185,7 +186,8 @@ theorem refinePlace_frameTransport
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
-      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c)
+    (hmode : ∀ m, BC.PathMode Γ Ω.toBC π m → T_d.MatchInstMode D c γs m) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
@@ -223,14 +225,15 @@ theorem refinePlace_framed
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
-      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c)
+    (hmode : ∀ m, BC.PathMode Γ Ω.toBC π m → T_d.MatchInstMode D c γs m) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
         w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
-    refinePlace_frameTransport hD hinv hvars hacc hT hpl hwr
+    refinePlace_frameTransport hD hinv hvars hacc hT hpl hwr hmode
   exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
 
 end BorrowCheck.LLBCA.Call
