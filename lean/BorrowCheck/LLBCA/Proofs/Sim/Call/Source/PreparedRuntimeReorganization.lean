@@ -316,13 +316,14 @@ theorem callee_runtime_direct
   | subtypeExists =>
       -- TODO(exadt-w3): BC Reorg-Subtype-Exists in the callee body. The source step transported
       -- into `liftContext Γ Ξ σ` is available (`callee_reorg_subtypeExists`, via
-      -- `ExtSubtype.inst_all` and `ExtSubtype.substTy_all`). Missing: (a) the extended
-      -- environment subtyping from the runtime image `E.toBCWithSymbols ν`, which is only
-      -- layout-equivalent to `runtimeSourceEnv η θ σ Ω` (`hb`; the extended counterpart of
-      -- `Env.LayoutEquivalent.subtype_leftV`, the left-endpoint transport also missing in
-      -- `DirectReorg.layoutEquivalent`); (b) its simulation in `Γc` by LLBCα
-      -- Reorg-Subtype-Exists (the `subtypeExists` case of `reorganization_step_sim`, itself
-      -- open) with the frame and payload provenance of `runtime_subtype_framed`.
+      -- `ExtSubtype.inst_all` and `ExtSubtype.substTy_all`). The runtime image
+      -- `E.toBCWithSymbols ν` is only layout-equivalent to `runtimeSourceEnv η θ σ Ω` (`hb`);
+      -- as in `DirectReorg.layoutEquivalent`, a Reorg-Subtype step (`runtime_subtype_framed`)
+      -- can first reach `runtimeSourceEnv η θ σ Ω`, given the validity of the source
+      -- environment in `Ξ` (not yet a hypothesis here; available along the checking body
+      -- as in `CheckingBodyMap`). Missing: the simulation of the transported step in `Γc` by
+      -- LLBCα Reorg-Subtype-Exists (the `subtypeExists` case of `reorganization_step_sim`,
+      -- itself open) with the frame and payload provenance of `runtime_subtype_framed`.
       sorry
   | equiv hle hge hΩ =>
       subst Ω'
