@@ -806,11 +806,11 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
     (hdataOuter : EndWriteData D Δ Γ Alpha
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
       (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) true)
-    (hα' : α'_l = some α_l ∨ α'_l = none) :
+    (hα' : α'_l = some α_l ∨ α'_l = none) (hτc : τ_c = v'_c.toBC) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ true ∧
       Ω₁.NoHardShrBorrow (Γ.killSet Alpha) :=
   Env.cyclicPairCreated hwf hnosb hbindings hborrow hloan
-    hfixed hcore hfuture hwriteInner hwrite hdataInner hdataOuter hα' rfl
+    hfixed hcore hfuture hwriteInner hwrite hdataInner hdataOuter hα' hτc rfl
 
 private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -1124,15 +1124,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
           (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
-      intro μ Α Y inside _
-      -- TODO(exadt-w3): forgettability of the created cyclic borrow
-      -- `CMB(ℓ, ∅, ∅, τ_p_0, τ_p, sharedCore(v), toBC(v'_c), v'_c)` from that of
-      -- `MB(ℓ, α₀, α, τ_p_0, τ_p, v)` in `ext(Γ.killSet Alpha)`: Forgettable-CyclicMutableBorrow
-      -- needs `toBC(v'_c)` BC-extended-forgettable in `⟨Γ.killSet Alpha, X, ∅⟩` for some
-      -- `X ⊆ hidden(v'_c)` and a chain `toBC(v'_c) ≤ τ_p` budgeted by `hidden(v'_c)`, while
-      -- Forgettable-MutableBorrow gives the chain from `toBC(v)` and only the LLBCα
-      -- forgettability of `v` (chains; the deleted `Forgettable.toBC` was FALSE).
-      exact sorry
+      intro μ Α Y inside h
+      exact ForgettableU.cmbCreate hreadInner hwriteInner hα'opt rfl hαPending h
     have hlocal :=
       hwrite_b.endWrite_preserves hD
         hinv.wellFormed.bindingsWf hinv.endable
@@ -1257,7 +1250,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           hcmbForget, hcmbEnd, (fun hfrozen => by
             simp only [Value.Frozen] at hfrozen
             exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim), hcmbSub⟩
-        hα'opt
+        hα'opt rfl
     exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
       ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
