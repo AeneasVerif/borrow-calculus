@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.NoHardShrBorrow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.CmlCreate
 
 @[expose] public section
 
@@ -888,6 +889,114 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
     subst he
     exact ⟨π, w, hout, hsub, .same rfl, by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hh⟩
 
+/-- The typing transport of the retained value of a cyclic mutable borrow other than the
+    created one: unchanged, or the loan `ML → CML` written below it
+    (`HasType.cmlCreate_write_back`), or the ended borrow `MB → CMB` written below it. -/
+private theorem Env.cyclicPair_cyclicMutBorrowTarget_hasType
+    (hD : D.WellFormed)
+    (hbindingsWf :
+      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
+    (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
+    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
+    (hdataOuter : EndWriteData D Δ Γ Alpha
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
+      (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) allowDead)
+    (hα' : α'_l = some α_l ∨ α'_l = none) (hΑ_c : Α_c = ∅)
+    {π : Path} {ℓ' : LoanId} {β : Option Lifetime}
+    {σ_p_0 σ_p σ_c_0 σ_c : BC.Value} {w_c : Value} {Α' : BC.LftSet}
+    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ' Α' β σ_p_0 σ_p σ_c_0 σ_c w_c))
+    (hne_b : π ≠ π_b) :
+    ∃ π' w, EnvRead Ω₁ π' (.cyclicMutBorrow ℓ' Α' β σ_p_0 σ_p σ_c_0 σ_c w) ∧
+      Env.CycledPath π_b π π' ∧
+      ∀ {τ : BC.Value}, HasType D Δ (Γ.killSet Alpha) ∅ w_c τ →
+        HasType D Δ (Γ.killSet Alpha) ∅ w τ := by
+  subst hΑ_c
+  have hwc : w_c.WeakWellFormed D Δ :=
+    (hread.weak_value fun p hp => (hbindingsWf p hp).weak hD).2.2.1
+  by_cases hprefix : Path.IsPrefix π_b π
+  · obtain ⟨Q, hπ, hreadQ⟩ :=
+      hborrow.mutBorrow_prefix_inner hread hprefix hne_b
+    have hQ : Q ≠ P_l := by
+      rintro rfl
+      exact absurd (Read.det hreadQ hreadInner) (by simp)
+    rcases Env.cyclicPair_inside_target hreadInner hwriteInner hwrite
+        hreadQ hQ with
+      h | ⟨out, S, hout, hS, hreadS, hwriteS⟩
+    · exact ⟨_, w_c, h, .cycled hπ rfl, fun ht => ht⟩
+    · obtain ⟨R, w, hSeq, houtEq, hinnerWrite⟩ :=
+        hwriteS.cyclicMutBorrow_target hS
+      subst hSeq
+      subst out
+      have hinnerRead : Read w_c R (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
+        (Read.cyclicMutBorrow_child hreadS).2
+      exact ⟨_, w, hout, .cycled hπ rfl,
+        fun ht => HasType.cmlCreate_write_back hD hα' hwc ht hinnerRead hinnerWrite⟩
+  · by_cases hbelow : Path.IsPrefix π π_b
+    · obtain ⟨w, hout, -⟩ :=
+        hwrite.cyclicMutBorrowTarget_subtype hD hbindingsWf hborrow
+          hdataOuter.newSubtype hread hprefix
+      refine ⟨π, w, hout, .same rfl, fun ht => ?_⟩
+      -- TODO(exadt-w3): the retained value `w_c` of the cyclic mutable borrow at `π` contains
+      -- the ended mutable borrow `MB(ℓ, α₀, α, τ_p_0, τ_p, v)` at `π_b`, which becomes
+      -- `CMB(ℓ, ∅, ∅, τ_p_0, τ_p, τ_c_0, τ_c, v'_c)`. The MB node may be typed by
+      -- HasType-MutableBorrow at `&β mut (τ'_p | τ'_c)`, its content `v` typed positionally
+      -- at `τ'_c` (possibly binding hidden lifetimes of `v`). The CMB has no structural typing
+      -- rule: its typing is HasType-Exact at its image `&∅ mut (τ_p | τ_c)` (funding
+      -- `hidden(v'_c) = hidden(v)`) followed by HasType-Tail, whose chain binds only from a
+      -- part of the budget disjoint from that funding (`Y₁ ⊎ Y₂ ⊆ Y`). Missing: a chain
+      -- `τ_c ≤ τ'_c` (current type of the created pair against the type of the ended
+      -- borrow's content in the enclosing typing) binding nothing beyond the surplus; nothing
+      -- relates `τ_c` (`HasType v'_c τ_c`) to `τ'_c`. Alternatives: a positional typing rule
+      -- for cyclic mutable borrows descending into the retained value (a rule change), or
+      -- `own(CMB) = hidden(v_c)`.
+      sorry
+    · exact ⟨π, w_c, (hwrite.read_disjoint ⟨hprefix, hbelow⟩).mpr hread, .same rfl,
+        fun ht => ht⟩
+
+/-- The typing transport of the retained value of a cyclic reserved loan: unchanged, or the
+    loan `ML → CML` written below it (`HasType.cmlCreate_write_back`), or the ended borrow
+    `MB → CMB` written below it. -/
+private theorem Env.cyclicPair_cyclicResLoanTarget_hasType
+    (hD : D.WellFormed)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
+    (hri : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hwi : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
+    (hα' : α'_l = some α_l ∨ α'_l = none) (hΑ_c : Α_c = ∅)
+    {π : Path} {vis' : Bool} {ℓ' : LoanId} {β₀ β : Lifetime}
+    {f : BC.Value} {ts : List BC.Value} {current : Value} {Α' : BC.LftSet}
+    (hr : EnvRead Ω π (.cyclicResLoan vis' ℓ' Α' β₀ β f ts current)) :
+    ∃ π' c', EnvRead Ω₁ π' (.cyclicResLoan vis' ℓ' Α' β₀ β f ts c') ∧
+      ∀ {τ : BC.Value}, HasType D Δ (Γ.killSet Alpha) ∅ current τ →
+        HasType D Δ (Γ.killSet Alpha) ∅ c' τ := by
+  subst hΑ_c
+  have hcw : current.WeakWellFormed D Δ :=
+    (hr.weak_value fun p hp => (hwf.bindingsWf p hp).weak hD).1
+  obtain ⟨π', out, hout, hp, he | ⟨S, hn, hrS, hwS⟩ | ⟨S, hn, hrS, hwS⟩⟩ :=
+    Env.cyclicPair_target_cases hb hri hwi hw hr (by simp) (by simp)
+  · subst out
+    exact ⟨π', current, hout, fun ht => ht⟩
+  · obtain ⟨Q, c', hP, he, hwrite⟩ :=
+      hwS.reservedShell_target (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hn
+    subst S
+    have hread := hrS.after_child (ReservedShell.childAt_loan
+      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) current)
+    rw [he] at hout
+    exact ⟨π', c', hout, fun ht => HasType.cmlCreate_write_back hD hα' hcw ht hread hwrite⟩
+  · obtain ⟨Q, c', hP, he, hwrite⟩ :=
+      hwS.reservedShell_target (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hn
+    rw [he] at hout
+    refine ⟨π', c', hout, fun ht => ?_⟩
+    -- TODO(exadt-w3): the retained value `current` of the cyclic reserved loan contains the
+    -- ended mutable borrow `MB(ℓ, α₀, α, τ_p_0, τ_p, v)`, which becomes
+    -- `CMB(ℓ, ∅, ∅, τ_p_0, τ_p, τ_c_0, τ_c, v'_c)`: the same budget obstruction as in
+    -- `Env.cyclicPair_cyclicMutBorrowTarget_hasType` (no positional typing rule for a cyclic
+    -- mutable borrow).
+    sorry
+
 /-! ### The cross-value fields of `Env.WellFormed` for `Ω₁` -/
 
 /-- The ended mutable borrow is gone from `Ω₁`, so no mutable borrow of `Ω₁`
@@ -1542,15 +1651,6 @@ private theorem Env.cyclicPair_sharedTransform
 
 /-! ### The cyclic cross-links -/
 
-private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
-    {Γ' : LftCtx} {Α : BC.LftSet}
-    {w w' : Value} {τ : BC.Value}
-    (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC w'.toBC)
-    (hhid : w'.hiddenOf ≤ w.hiddenOf)
-    (htype : HasType D Δ Γ' Α w' τ) :
-    HasType D Δ Γ' Α w τ :=
-  HasType.ofSubtypeBack_at hsub hhid htype
-
 /-- `Env.WellFormed.cmlToCmb` for `Ω₁`. The freshly created cyclic mutable loan
     is matched by the freshly created cyclic mutable borrow at `π_b`, whose
     current type is compatible with the loan's base future type (`hcompat`); every
@@ -1638,12 +1738,10 @@ private theorem Env.cyclicPair_cmbContent
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
     (hfuture : HasType D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
-    (hdataInner : EndWriteData D Δ Γ Alpha
-      (.mutLoan vis ℓ α₀ α_l τ_f τs)
-      (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) allowDead)
     (hdataOuter : EndWriteData D Δ Γ Alpha
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
-      (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) allowDead) :
+      (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) allowDead)
+    (hα' : α'_l = some α_l ∨ α'_l = none) (hΑ_c : Α_c = ∅) :
     ∀ {π : Path} {ℓ' : LoanId} {Α' : BC.LftSet} {δ : Option Lifetime}
       {θ_p_0 θ_p θ_c_0 θ_c : BC.Value} {w : Value},
       EnvRead Ω₁ π (.cyclicMutBorrow ℓ' Α' δ θ_p_0 θ_p θ_c_0 θ_c w) →
@@ -1671,9 +1769,9 @@ private theorem Env.cyclicPair_cmbContent
       intro heq
       subst π₀
       exact absurd (EnvRead.det hborrow hsource) (by simp)
-    obtain ⟨π', w', hcmb', hsub, _, hhid⟩ :=
-      Env.cyclicPair_cyclicMutBorrowTarget hD hwf.bindingsWf hborrow
-        hreadInner hwriteInner hwrite hdataInner hdataOuter hsource hne_b
+    obtain ⟨π', w', hcmb', _, htr⟩ :=
+      Env.cyclicPair_cyclicMutBorrowTarget_hasType hD hwf.bindingsWf hborrow
+        hreadInner hwriteInner hwrite hdataOuter hα' hΑ_c hsource hne_b
     have hpath : π' = π :=
       Env.cyclicPair_borrowUnique hwf.borrowUnique hborrow hwriteInner hwrite
         hread hcmb' rfl rfl
@@ -1681,8 +1779,7 @@ private theorem Env.cyclicPair_cmbContent
     have hvalue := EnvRead.det hread hcmb'
     injection hvalue with _ _ _ _ _ _ _ hv
     subst hv
-    exact ⟨π_l', vis₀, γ₀, σ_f, σs, hcml',
-      Value.hasType_of_subtype_toBC_cyc hsub hhid htype⟩
+    exact ⟨π_l', vis₀, γ₀, σ_f, σs, hcml', htr htype⟩
 
 /-! ### `ReorgEnd-MutableBorrow-Cyclic` preserves `Env.WellFormed` -/
 
@@ -1730,7 +1827,7 @@ theorem Env.cyclicPairCreated
     (hdataOuter : EndWriteData D Δ Γ Alpha
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
       (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) allowDead)
-    (_hΑ_c : Α_c = ∅) :
+    (hα' : α'_l = some α_l ∨ α'_l = none) (hΑ_c : Α_c = ∅) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ allowDead ∧
       Ω₁.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
@@ -1841,7 +1938,7 @@ theorem Env.cyclicPairCreated
       Env.cyclicPair_cmbToCml hwf hborrow hreadInner hwriteInner hwrite hcompat
     cmbContent :=
       Env.cyclicPair_cmbContent hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hfuture
-        hdataInner hdataOuter
+        hdataOuter hα' hΑ_c
     crlContent := by
       intro π vis_r k A b₀ b f ts current hr
       obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin
@@ -1851,14 +1948,14 @@ theorem Env.cyclicPairCreated
         hborrow hreadInner hwriteInner hwrite hb (by simp) (by simp) (fun e => by
           cases e with
           | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
-      obtain ⟨π_rl', c', hl', hsub, hhid⟩ := Env.cyclicPair_cyclicResLoanTarget
-        hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hr₀
+      obtain ⟨π_rl', c', hl', htr⟩ := Env.cyclicPair_cyclicResLoanTarget_hasType
+        hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hα' hΑ_c hr₀
       have hπ := Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan
         hwriteInner hwrite hr hl' rfl rfl
       subst π_rl'
       have he := hr.det hl'
       cases he
-      exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb', HasType.ofSubtypeBack_at hsub hhid htype⟩
+      exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb', htr htype⟩
     loanUnique :=
       Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan hwriteInner hwrite
     borrowUnique :=

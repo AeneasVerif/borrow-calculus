@@ -805,11 +805,12 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
       (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) true)
     (hdataOuter : EndWriteData D Δ Γ Alpha
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
-      (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) true) :
+      (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) true)
+    (hα' : α'_l = some α_l ∨ α'_l = none) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ true ∧
       Ω₁.NoHardShrBorrow (Γ.killSet Alpha) :=
   Env.cyclicPairCreated hwf hnosb hbindings hborrow hloan
-    hfixed hcore hfuture hwriteInner hwrite hdataInner hdataOuter rfl
+    hfixed hcore hfuture hwriteInner hwrite hdataInner hdataOuter hα' rfl
 
 private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -1256,6 +1257,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           hcmbForget, hcmbEnd, (fun hfrozen => by
             simp only [Value.Frozen] at hfrozen
             exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim), hcmbSub⟩
+        hα'opt
     exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
       ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
