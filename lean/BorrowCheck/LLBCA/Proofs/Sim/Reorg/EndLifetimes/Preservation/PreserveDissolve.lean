@@ -767,7 +767,12 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         -- invariant gives it), and the moved anchors (`Α_c` ↦ the loan's index) need covers live
         -- in `toBC(Γ)` (WF gives liveness only).
         exact sorry
-      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2⟩)⟩,
+      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2,
+            (by
+              -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after dissolving a cyclic pair (ReorgEnd-CyclicMutableBorrow / -CyclicReservedBorrow): the reserved borrows of
+              -- the written values are reserved borrows of the pre-step environment (or moved
+              -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
+              exact sorry)⟩)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

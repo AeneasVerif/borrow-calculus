@@ -271,7 +271,8 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         -- `hidden_wf` gives it only for the BC views
         -- of named bindings; the stored views recorded before a lifetime became hidden are the
         -- open "check item" of `reports/exadt-retarget-hidden.md`.
-        exact sorry⟩⟩
+        exact sorry,
+      by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.rbs⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

@@ -2918,7 +2918,12 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                       (Multiset.subset_of_le (Multiset.le_add_left _ _))
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
-                  exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }
+                  exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2,
+                  (by
+                    -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after activating a disjoint reserved pair: the reserved borrows of
+                    -- the written values are reserved borrows of the pre-step environment (or moved
+                    -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
+                    exact sorry)⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
@@ -3086,7 +3091,12 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (hnew.1.trans hcurSub),
                   houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct
                     (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
-                  hrest.1, hrest.2⟩) }
+                  hrest.1, hrest.2,
+                  (by
+                    -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after creating a cyclic reservation (ReorgEnd-ReservedBorrow-Cyclic): the reserved borrows of
+                    -- the written values are reserved borrows of the pre-step environment (or moved
+                    -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
+                    exact sorry)⟩) }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
@@ -3251,7 +3261,12 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     hBC
                 exact ⟨hsub, hdistinct, hinv.hiddenInv.cyclicCover.of_headReadsBackFree hreadsBack,
                   hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
-                    ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub)⟩) }
+                    ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub),
+                  (by
+                    -- TODO(exadt-w3): `Env.HiddenRBs Γ` (L-RB) after returning a nested cyclic reservation: the reserved borrows of
+                    -- the written values are reserved borrows of the pre-step environment (or moved
+                    -- along a subtyped sequence, `subtypedValSequence.hiddenRBs`).
+                    exact sorry)⟩) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1
