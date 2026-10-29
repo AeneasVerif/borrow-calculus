@@ -84,6 +84,21 @@ theorem Env.HiddenRBs.of_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr =>
     h ⟨π.pos + 1, π.projs⟩ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f (consAnon_envRead_succ.mpr hr)
 
+/-- `hidden_wf` transfers to a weaker lifetime context with the same hidden lifetimes and
+    more live lifetimes. -/
+theorem HiddenWf.mono {D : BC.DeclCtx} {Γ Γ' : LftCtx} {Ω : Env}
+    (hle : BC.Ctx.Le Γ Γ') (hhidden : Γ'.hidden = Γ.hidden)
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (h : HiddenWf D Γ Ω) : HiddenWf D Γ' Ω := by
+  obtain ⟨h₁, ⟨h₂, h₃, h₄⟩, h₅, h₆⟩ := h
+  refine ⟨h₁, ⟨h₂, h₃, hhidden ▸ h₄⟩, fun x w hm => hhidden ▸ h₅ x w hm,
+    fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => ?_⟩
+  refine HiddenRBOk.mono (Γ := Γ) (fun hl => hle.lftLe hl) (fun hl => hle.lftLe hl)
+    hhidden.subset ?_ (fun hd => hle.lftDead hd) (h₆ π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr)
+  intro γ hγ
+  simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
+  exact ⟨hlive γ hγ.1, hhidden ▸ hγ.2⟩
+
 /-- A value without reserved borrow satisfies the reserved-borrow conjunct. -/
 theorem Value.HiddenRBs.of_not_read {Γ : LftCtx} {v : Value}
     (h : ∀ P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,

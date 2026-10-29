@@ -4907,6 +4907,7 @@ theorem operand_sim_held_realization_of_namespace
             (fun _ _ _ _ _ _ _ h => by cases h)
             (fun x hx => Value.mem_hiddenOf_fields (by
               simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hx))
+            (fun _ _ _ _ _ _ _ _ _ _ h => by cases h)
             hhwfStack
         · rw [consAnonList_append] at hhcvStack
           simpa using HiddenConstraintsValid.regroup (W := Value.tuple vals) (fun _ _ h => h)
@@ -5149,6 +5150,7 @@ theorem operand_sim_held_realization_of_namespace
             (fun x hx => Value.mem_hiddenOf_fields (by
               simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained, List.toFinset_nil,
                 Finset.union_empty] using hx))
+            (fun _ _ _ _ _ _ _ _ _ _ h => by cases h)
             hhwfStack
         · rw [consAnonList_append] at hhcvStack
           simpa using HiddenConstraintsValid.regroup
