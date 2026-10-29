@@ -1492,7 +1492,8 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω) :
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hshc : ShcClosed Γ Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -1508,7 +1509,7 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Env.outFrames_bindings_dropDeadHidden] at hp
         obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
         subst hpq
-        exact Value.AllValidLifetimes.erase_dropDeadHidden (hfrozen q hq)),
+        exact Value.AllValidLifetimes.erase_dropDeadHidden (hfrozen q hq)) hshc,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

@@ -788,6 +788,7 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         exact hinv.core.outerFrozen.update_of_lt hlt
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
+    (by simpa only [Env.consAnonList_nil] using hinv.shcClosed)
 
 end BorrowCheck.LLBCA
 

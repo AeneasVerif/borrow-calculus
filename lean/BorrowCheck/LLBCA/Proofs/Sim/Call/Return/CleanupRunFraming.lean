@@ -81,7 +81,8 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hacyc : Ω.BorrowDepAcyclic)
     (hf : Env.OuterFramesFrozen Γ Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hshc : ShcClosed Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
       Env.SimInvariant D Δ Γ [] Ω.dropDeadHidden ∧
       Ω.dropDeadHidden.toBC = Ω.toBC ∧
@@ -95,7 +96,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact Value.AllValidLifetimes.erase_dropDeadHidden (hf q hq)
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter,
+    hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter hshc,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Actual Reorg-EndLifetimes realization with original opaque provenance.
@@ -124,9 +125,14 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact hgroup.frozen_live (hf ha)
       · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
+  have hshc' : ShcClosed (Γ.killSet Alpha) Ω' := by
+    -- TODO(exadt-w3): `shc_closed` of the output of the lifetime-ending phase (not carried
+    -- by `Env.ReorgInvariant.finish`), for its closing `Reorg-Subtype`
+    -- (`RetargetedBindings.simInvariant_of_permissive`).
+    sorry
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hshc'
   have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hhid (hi.endableDying hhid) rfl hsteps hnone hclosed
       hmetadata)
