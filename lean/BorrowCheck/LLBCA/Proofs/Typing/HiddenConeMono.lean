@@ -12,6 +12,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
+public import BorrowCheck.BC.Proofs.ExtMonoMu
+public import BorrowCheck.BC.Proofs.FnPtrOpen
 
 @[expose] public section
 
@@ -187,6 +189,11 @@ theorem LftSet.Retarget.filterLe' {Γ Γ' : BC.LftCtx} (hle : BC.Ctx.Le Γ Γ')
 
 /-! ### Extended subtyping steps, chains and leaf forgettability -/
 
+/-- The change of the innermost forgotten borrow from `μ₀` into `μ^?` along a weakening into
+    `Γ'`: kept, or changed into a longer `μ^?` (in `Γ'`) above no lifetime of `E`. Proof-only. -/
+def MuChange (E : Finset Lifetime) (Γ' : BC.ExtLftCtx) (μ₀ μ : Option Lifetime) : Prop :=
+  μ = μ₀ ∨ (BC.LftLe Γ'.ctx μ₀ μ ∧ ∀ x ∈ E, ¬ BC.LftLe Γ'.ctx (some x) μ)
+
 variable {D : BC.DeclCtx}
 
 namespace ExtConeLe
@@ -248,7 +255,91 @@ theorem chainForget (hD : D.WellFormed) (h : ExtConeLe E Γ Γ') {μ : Option Li
       (fun x hx => hnc x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx)))) hA
       (hch.wf_fwd hD hw) hf
 
+theorem chainForget_mu (hD : D.WellFormed) (h : ExtConeLe E Γ Γ') {μ₀ μ : Option Lifetime}
+    (hμ : MuChange E Γ' μ₀ μ) {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} (hY : ∀ x ∈ Y, x ∈ E) (hA : BC.LftSet.Retarget Γ'.ctx Α Α')
+    (hw : τ.WellFormed D Δ.toBC) (hc : LLBCA.chainForget D Δ Γ μ₀ Α Y inside τ) :
+    LLBCA.chainForget D Δ Γ' μ Α' Y inside τ := by
+  obtain ⟨Y₁, X, τ', hle, hcons, hch, hf⟩ := hc
+  have hsub : ∀ x ∈ Y₁ + X.val, x ∈ Y := fun x hx => Multiset.mem_of_le hle hx
+  have hnc := Multiset.not_mem_of_inter_empty hcons
+  have hXE : X ⊆ E := fun x hx =>
+    hY x (hsub x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx))))
+  have hXc : ∀ x ∈ X, x ∉ Γ.consumed := fun x hx =>
+    hnc x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx)))
+  refine ⟨Y₁, X, τ', hle, by rw [h.2.2.1]; exact hcons, ?_, ?_⟩
+  · exact h.chain hD (fun x hx => hY x (hsub x (Multiset.mem_add.mpr (Or.inl hx))))
+      (fun x hx => hnc x (Multiset.mem_add.mpr (Or.inl hx))) hA hw hch
+  · refine hf.mono_mu hD (hch.wf_fwd hD hw) _ Α' μ (h.step hXE hXc).1 (h.step hXE hXc).2 hA ?_
+    rcases hμ with rfl | ⟨hle, hnb⟩
+    case inl => exact Or.inl rfl
+    case inr =>
+      refine Or.inr ⟨hle, fun x hx => hnb x (hXE ?_)⟩
+      have hx' : x ∈ Γ'.exists ∪ X := hx
+      rw [h.2.1, Finset.empty_union] at hx'
+      exact hx'
+
 end ExtConeLe
+
+namespace MuChange
+
+variable {E : Finset Lifetime}
+
+/-- A lifetime not below `μ^?` is live. -/
+private theorem live_of_not_le {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {x : Lifetime}
+    (h : ¬ BC.LftLe Γ₀ (some x) μ) : x ∈ Γ₀.live := by
+  by_contra hn
+  exact h (.deadLe (.mem hn))
+
+/-- **The field contexts of Forgettable-Adt along a change of `μ₀` into `μ^?`**: the context
+    extended by `μ^? ≤ η⃗` weakens the one extended by `μ₀ ≤ η⃗`, with the cone on `E ⊇ η⃗`, and the
+    change persists. -/
+theorem extendC {Γ Γ' : BC.ExtLftCtx} {μ₀ μ : Option Lifetime} (h : ExtConeLe E Γ Γ')
+    (hμ : MuChange E Γ' μ₀ μ) {ηs : List Lifetime} (hηs : ∀ η ∈ ηs, η ∈ E) :
+    ExtConeLe E (Γ.extendC (BC.LftOptConstraint.leEach μ₀ ηs))
+        (Γ'.extendC (BC.LftOptConstraint.leEach μ ηs)) ∧
+      MuChange E (Γ'.extendC (BC.LftOptConstraint.leEach μ ηs)) μ₀ μ := by
+  rcases hμ with rfl | ⟨hle, hnb⟩
+  case inl => exact ⟨h.extendC hηs, Or.inl rfl⟩
+  case inr =>
+    have hctx : ∀ (Γ₁ : BC.ExtLftCtx) (ν : Option Lifetime),
+        (Γ₁.extendC (BC.LftOptConstraint.leEach ν ηs)).ctx =
+          Γ₁.ctx.extend [] (BC.LftOptConstraint.leEach ν ηs) := by
+      intro Γ₁ ν
+      simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend]
+    have h₀ := h.extendC (μ := μ₀) hηs
+    have hsat : (Γ'.ctx.extend [] (BC.LftOptConstraint.leEach μ ηs)).SatisfiesList
+        (BC.LftOptConstraint.leEach μ₀ ηs) := by
+      intro c hcC
+      simp only [BC.LftOptConstraint.leEach, List.mem_map] at hcC
+      obtain ⟨γ, hγ, rfl⟩ := hcC
+      have hμγ : BC.LftLe (Γ'.ctx.extend [] (BC.LftOptConstraint.leEach μ ηs)) μ (some γ) :=
+        BC.LftCtx.extend_satisfies_of_mem Γ'.ctx [] (c := ⟨μ, some γ⟩)
+          (by simp only [BC.LftOptConstraint.leEach, List.mem_map]; exact ⟨γ, hγ, rfl⟩)
+      exact ((BC.Ctx.Le.self_extend_nil _ _).lftLe hle).trans hμγ
+    have hle₂ : BC.Ctx.Le (Γ'.ctx.extend [] (BC.LftOptConstraint.leEach μ₀ ηs))
+        (Γ'.ctx.extend [] (BC.LftOptConstraint.leEach μ ηs)) :=
+      BC.LftCtx.extend_ctxLe_of_satisfies Γ'.ctx [] hsat
+    have hnb' : ∀ x ∈ E, ∀ δ,
+        BC.LftLe (Γ'.ctx.extend [] (BC.LftOptConstraint.leEach μ ηs)) (some x) δ →
+        BC.LftLe Γ'.ctx (some x) δ := fun x hx δ hδ =>
+      BC.LftLe.extend_leEach_inv (hnb x hx) (live_of_not_le (hnb x hx)) hδ
+    refine ⟨⟨?_, ?_, h₀.2.2.1, ?_, ?_⟩, Or.inr ⟨?_, fun x hx hxμ => ?_⟩⟩
+    · exact h₀.1
+    · show Γ'.exists ∩ _ = ∅
+      rw [h.2.1, Finset.empty_inter]
+    · rw [hctx, hctx]
+      exact (BC.Ctx.Le.extend h.2.2.2.1 (fun _ hβ => absurd hβ List.not_mem_nil) _).trans hle₂
+    · intro x hx δ hδ
+      rw [hctx] at hδ
+      exact h₀.2.2.2.2 x hx δ
+        ((hctx Γ' μ₀).symm ▸ (BC.Ctx.Le.self_extend_nil _ _).lftLe (hnb' x hx δ hδ))
+    · rw [hctx]
+      exact (BC.Ctx.Le.self_extend_nil _ _).lftLe hle
+    · rw [hctx] at hxμ
+      exact hnb x hx (hnb' x hx μ hxμ)
+
+end MuChange
 
 /-! ### LLBCα forgettability -/
 
@@ -283,62 +374,65 @@ private theorem mem_of_le_mem {E : Finset Lifetime} {U Y : Multiset Lifetime} (h
 
 /-- **One-way transport of LLBCα forgettability** along a weakening of a context binding
     nothing which gives the lifetimes of `E` no new upper bound, when the budget and the hidden
-    lifetimes of the value lie in `E` and the value is well formed (its stored BC types are). -/
-theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifetime}
+    lifetimes of the value lie in `E` and the value is well formed (its stored BC types are),
+    with the change of the innermost forgotten borrow `μ₀` into a longer `μ^?` above no lifetime
+    of `E` (`MuChange`; e.g. from `∅`): the fields of a folded ADT move from `Γ ∪ {μ₀ ≤ η⃗}` to
+    `Γ' ∪ {μ^? ≤ η⃗}` (`MuChange.extendC`), the contents of borrows keep their own `μ^?`. -/
+theorem ForgettableU.mono_cone_mu {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifetime}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
     {inside : Bool} {v : Value} (hf : ForgettableU D Δ Γ μ Α Y U inside v) :
-    ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, ExtConeLe E Γ Γ' →
-      BC.LftSet.Retarget Γ'.ctx Α Α' → U ≤ Y → (∀ x ∈ Y, x ∈ E) →
+    ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} {μ' : Option Lifetime}, ExtConeLe E Γ Γ' →
+      MuChange E Γ' μ μ' → BC.LftSet.Retarget Γ'.ctx Α Α' → U ≤ Y → (∀ x ∈ Y, x ∈ E) →
       (∀ x ∈ v.hiddenOf, x ∈ E) →
-      (∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) → ForgettableU D Δ Γ' μ Α' Y U inside v := by
+      (∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) → ForgettableU D Δ Γ' μ' Α' Y U inside v := by
   induction hf with
-  | var hv ht => exact fun _ _ _ _ _ _ => .var hv ht
-  | lit hv => exact fun _ _ _ _ _ _ => .lit hv
-  | deadMutBorrow hv hnf => exact fun hR _ _ _ _ _ => .deadMutBorrow hv (hR.notForbidden hnf)
+  | var hv ht => exact fun _ _ _ _ _ _ _ => .var hv ht
+  | lit hv => exact fun _ _ _ _ _ _ _ => .lit hv
+  | deadMutBorrow hv hnf => exact fun hR _ _ _ _ _ _ => .deadMutBorrow hv (hR.notForbidden hnf)
   | mutLoan hv hbc =>
-      intro Γ' Α' hR hA hUY hY _ hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY _ hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
-      exact .mutLoan rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA
+      exact .mutLoan rfl (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA
         (BC.Value.WellFormed.mutLoan' (BC.Value.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2))
         hbc)
   | cyclicMutLoan hv hbc =>
-      intro Γ' Α' hR hA hUY hY _ hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY _ hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
-      exact .cyclicMutLoan rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA
+      exact .cyclicMutLoan rfl (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA
         (BC.Value.WellFormed.mutLoan' (BC.Value.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2))
         hbc)
   | cyclicMutBorrow hv hY₁ hcs hch _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       have hY₁E : ∀ x ∈ _, x ∈ E := fun x hx => hY x (Multiset.mem_of_le (hY₁.trans hUY) hx)
       refine .cyclicMutBorrow rfl hY₁ (by rw [hR.2.2.1]; exact hcs)
         (hR.chain hD hY₁E (Multiset.not_mem_of_inter_empty hcs) (LftSet.Retarget.refl' ∅)
           hw.2.2.2.2.2.1 hch) ?_
-      exact ih hR (LftSet.Retarget.refl' _) hUY hY (Value.hiddenOf_child_sub (e := .cycle) rfl hvE)
+      exact ih hR (Or.inl rfl) (LftSet.Retarget.refl' _) hUY hY (Value.hiddenOf_child_sub (e := .cycle) rfl hvE)
         ⟨_, _, _, hw.2.2.2.1⟩
   | virtualMutLoan hv hbc _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
-      exact .virtualMutLoan rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA
+      exact .virtualMutLoan rfl (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA
           (BC.Value.WellFormed.mutLoan'
             (BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2)) hbc)
-        (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.1⟩)
+        (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.1⟩)
   | fakeMutLoan hv hallow _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       exact .fakeMutLoan rfl (hallow.imp_right hR.2.2.2.1.lftDead)
-        (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw⟩)
+        (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw⟩)
   | shrLoan hv hvis _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       refine .shrLoan rfl (fun hvt => ?_)
-        (ih hR ?_ hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.2⟩)
+        (ih hR hμ ?_ hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.2⟩)
       · rcases hvis hvt with hin | hdead | ⟨γ, hγ, hβγ⟩
         · exact Or.inl hin
         · exact Or.inr (Or.inl (hR.2.2.2.1.lftDead hdead))
@@ -348,34 +442,34 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       · split
         · exact LftSet.Retarget.insert' hA _
         · exact hA
-  | shrBorrow hv => exact fun _ _ _ _ _ _ => .shrBorrow hv
-  | deadShrBorrow hv => exact fun _ _ _ _ _ _ => .deadShrBorrow hv
+  | shrBorrow hv => exact fun _ _ _ _ _ _ _ => .shrBorrow hv
+  | deadShrBorrow hv => exact fun _ _ _ _ _ _ _ => .deadShrBorrow hv
   | resBorrow hv hbcT hbcF =>
-      intro Γ' Α' hR hA hUY hY _ hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY _ hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       obtain ⟨-, -, -, -, -, hcomp, -, hwp, hwf', hws⟩ := hw
       have hwl := BC.Value.WellFormed.latestFuture hwp hws
-      refine .resBorrow rfl (fun h => hR.chainForget hD (mem_of_le_mem hUY hY) hA ?_ (hbcT h))
-        (fun h => hR.chainForget hD (mem_of_le_mem hUY hY) hA ?_ (hbcF h))
+      refine .resBorrow rfl (fun h => hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA ?_ (hbcT h))
+        (fun h => hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA ?_ (hbcF h))
       · exact BC.Value.WellFormed.resBorrow_iff.mpr ⟨hcomp, hwl, hwf', by simp, by simp⟩
       · exact BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hcomp.symm, hwf', hwl, by simp⟩
   | activatedResBorrow hv hbc _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
-      exact .activatedResBorrow rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA hw.1 hbc)
-        (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.2.1⟩)
+      exact .activatedResBorrow rfl (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA hw.1 hbc)
+        (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.2.1⟩)
   | cyclicResBorrow hv hbc =>
-      intro Γ' Α' hR hA hUY hY _ hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY _ hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       obtain ⟨-, -, hcomp, -, -, hwf', hwp, hws⟩ := hw
-      exact .cyclicResBorrow rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA
+      exact .cyclicResBorrow rfl (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA
         (BC.Value.WellFormed.mutBorrow_iff.mpr
           ⟨hcomp, hwf', BC.Value.WellFormed.latestFuture hwp hws, by simp⟩) hbc)
   | resLoan hv hY₁ hcs hch hnf _ hbc ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       obtain ⟨-, -, -, hwc, -, -, -, -, -, -, hwfut, hws⟩ := hw
@@ -384,50 +478,50 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       refine .resLoan rfl hY₁ (by rw [hR.2.2.1]; exact hcs)
         ((hR.kill _).chain hD hY₁E (Multiset.not_mem_of_inter_empty hcs)
           (LftSet.Retarget.refl' ∅) hwcBC hch) ((hR.kill _).noForbidden hnf) ?_
-        (hR.chainForget hD (mem_of_le_mem hUY hY) hA
+        (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA
           (BC.Value.WellFormed.mutLoan' (BC.Value.WellFormed.latestFuture hwfut hws)) hbc)
-      exact ih hR (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
+      exact ih hR (Or.inl rfl) (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
         (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hwc⟩
   | activatedResLoan hv hnf hbc _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       have hwt := (BC.Value.WellFormed.resLoan_iff.mp hw.2.1).2.2.2.2.1
       exact .activatedResLoan rfl (hR.notForbidden hnf)
-        (hR.chainForget hD (mem_of_le_mem hUY hY) hA (BC.Value.WellFormed.mutLoan' hwt) hbc)
-        (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.2.2.1⟩)
+        (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA (BC.Value.WellFormed.mutLoan' hwt) hbc)
+        (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw.2.2.1⟩)
   | ghost hv _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
-      exact .ghost rfl (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw⟩)
+      exact .ghost rfl (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .loan) rfl hvE) ⟨_, _, _, hw⟩)
   | cyclicResLoan hv hbc =>
-      intro Γ' Α' hR hA hUY hY _ hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY _ hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       obtain ⟨-, -, -, -, -, hwfut, hws⟩ := hw
-      exact .cyclicResLoan rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA
+      exact .cyclicResLoan rfl (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA
         (BC.Value.WellFormed.mutLoan' (BC.Value.WellFormed.latestFuture hwfut hws)) hbc)
   | box hv _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
-      exact .box rfl (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .deref) rfl hvE) ⟨_, _, _, hw⟩)
-  | bot hv => exact fun _ _ _ _ _ _ => .bot hv
-  | fnPtr hv => exact fun _ _ _ _ _ _ => .fnPtr hv
+      exact .box rfl (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .deref) rfl hvE) ⟨_, _, _, hw⟩)
+  | bot hv => exact fun _ _ _ _ _ _ _ => .bot hv
+  | fnPtr hv => exact fun _ _ _ _ _ _ _ => .fnPtr hv
   | tuple hv hlenY hsum hfund hlenU hsumU hUs _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       refine .tuple rfl hlenY hsum hfund hlenU hsumU hUs (fun i hi hi' hi'' => ?_)
       have hYi : ∀ x ∈ _, x ∈ E := fun x hx =>
         hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hi') hsum) hx)
-      refine ih i hi hi' hi'' hR hA (hUs i hi'' hi') hYi
+      refine ih i hi hi' hi'' hR hμ hA (hUs i hi'' hi') hYi
         (Value.hiddenOf_child_sub (u := .tuple _) (e := .field i)
           (List.getElem?_eq_getElem hi) hvE)
         ⟨_, _, _, Values.WellFormed.get hw i hi⟩
   | mutBorrow hv hY₁ hcs hch hnf _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       have hwc := hw.2.2.2.1
@@ -436,11 +530,11 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       refine .mutBorrow rfl hY₁ (by rw [hR.2.2.1]; exact hcs)
         ((hR.kill _).chain hD hY₁E (Multiset.not_mem_of_inter_empty hcs)
           (LftSet.Retarget.refl' ∅) hwcBC hch) ((hR.kill _).noForbidden hnf) ?_
-      exact ih hR (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
+      exact ih hR (Or.inl rfl) (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
         (Value.hiddenOf_child_sub (e := .deref) rfl hvE) ⟨_, _, _, hwc⟩
   | @adt _ _ _ _ _ _ _ _ _ _ cons _ _ _ _ _ Ys Us hv hd hshape hlenτ hm hlenvs hclause hΓ₁ hlenY
       hlenU hconsY hnconsY hUs _ ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv hΓ₁
       obtain ⟨_, _, _, hw⟩ := hwf
       have hηs : ∀ η ∈ _, η ∈ E := fun η hη => hvE η (by
@@ -450,7 +544,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       refine .adt rfl hd hshape hlenτ hm hlenvs (fun hc => ?_) rfl hlenY hlenU hconsY hnconsY hUs
         (fun k hk hk' hk'' => ?_)
       · obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        refine ⟨αs, hsome, hlenα, hR.chainForget hD (mem_of_le_mem hUY hY) hA ?_ hforget⟩
+        refine ⟨αs, hsome, hlenα, hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA ?_ hforget⟩
         have hwBC := (Value.WellFormed.toBC hw hD).toWF (Value.WellFormed.toBC_closed hw hD)
         subst hsome hc
         simp only [Value.toBC] at hwBC
@@ -467,16 +561,29 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
           case true =>
             exact fun x hx =>
               hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hk') (hconsY hcons).1) hx)
-        exact ih k hk hk' hk'' ((hR.extendC hηs).withConsumedAdt cons)
+        obtain ⟨hR', hμ'⟩ := hμ.extendC hR hηs
+        exact ih k hk hk' hk'' (hR'.withConsumedAdt cons) hμ'
           (LftSet.Retarget.mono' (BC.ExtLftCtx.ctxLe_extendC Γ' _) hA) (hUs k hk'' hk') hYk hvk
           ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
   | ifThenElse hv _ hbc ih =>
-      intro Γ' Α' hR hA hUY hY hvE hwf
+      intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
       exact .ifThenElse rfl
-        (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .ifThenElse) rfl hvE) ⟨_, _, _, hw.1⟩)
-        (hR.chainForget hD (mem_of_le_mem hUY hY) hA hw.2.1 hbc)
+        (ih hR hμ hA hUY hY (Value.hiddenOf_child_sub (e := .ifThenElse) rfl hvE) ⟨_, _, _, hw.1⟩)
+        (hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA hw.2.1 hbc)
+
+/-- **One-way transport of LLBCα forgettability** along a weakening of a context binding
+    nothing which gives the lifetimes of `E` no new upper bound, when the budget and the hidden
+    lifetimes of the value lie in `E` and the value is well formed (its stored BC types are). -/
+theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifetime}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
+    {inside : Bool} {v : Value} (hf : ForgettableU D Δ Γ μ Α Y U inside v)
+    {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} (hR : ExtConeLe E Γ Γ')
+    (hA : BC.LftSet.Retarget Γ'.ctx Α Α') (hUY : U ≤ Y) (hY : ∀ x ∈ Y, x ∈ E)
+    (hvE : ∀ x ∈ v.hiddenOf, x ∈ E) (hwf : ∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) :
+    ForgettableU D Δ Γ' μ Α' Y U inside v :=
+  hf.mono_cone_mu hD hR (Or.inl rfl) hA hUY hY hvE hwf
 
 /-- `ForgettableU.mono_cone` at `U = Y`. -/
 theorem Forgettable.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifetime}
