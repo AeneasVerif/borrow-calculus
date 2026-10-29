@@ -1069,6 +1069,50 @@ theorem TyForgetOk.of_caller {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
   have he := (hg₂.2.2 x hx).le_eq (hg₂.1 hx) hle' rfl
   exact hμ x he (Finset.mem_union_left _ hx)
 
+/-! ### Environments -/
+
+/-- The target of an instantiation whose bindable lifetimes are images is good. -/
+theorem ExtLftCtx.InstOk.good_of_image {f : Lifetime → Lifetime} {Γ Γ' : ExtLftCtx}
+    (h : ExtLftCtx.InstOk f Γ Γ') (himg : Γ'.exists ⊆ Γ.exists.image f) : Γ'.Good := by
+  refine ⟨h.live, h.disj, fun y hy => ?_⟩
+  obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp (himg hy)
+  exact h.onlyBelow x hx
+
+/-- **Extended environment subtyping along an instantiation followed by a type
+    substitution.** -/
+theorem ExtEnvSubtype.instSubst {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
+    {Γ₁ Γ₁' : ExtLftCtx} {f : Lifetime → Lifetime} (hI : ExtLftCtx.InstOk f Γ₁ Γ₁')
+    {Ω Ω' : Env} (hs : ExtEnvSubtype D Δ_d Γ₁ Ω Ω')
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_d)
+    (θ : String → Value) (hθc : ∀ a, (θ a).ClosedIn []) (hθF : ∀ a, Γ₁'.NoForbidden (θ a))
+    (hT : TyForgetOk D Δ Δ_d θ Γ₁') :
+    ExtEnvSubtype D Δ Γ₁'
+      ⟨Ω.bindings.map (fun p => (p.1, (p.2.substLifetimes f).subst ⟨id, θ⟩))⟩
+      ⟨Ω'.bindings.map (fun p => (p.1, (p.2.substLifetimes f).subst ⟨id, θ⟩))⟩ := by
+  obtain ⟨Γs, hsplit, hl₁, hl₂, hall⟩ := hs
+  obtain ⟨hsplit', hI'⟩ := hI.split hsplit
+  refine ⟨Γs.map (ExtLftCtx.splitImage f Γ₁'), hsplit', by simp [hl₁], by simp [hl₂],
+    fun i hi => ?_⟩
+  have hi₀ : i < Γs.length := by simpa using hi
+  obtain ⟨x, τ, τ', h₁, h₂, hsub⟩ := hall i hi₀
+  refine ⟨x, (τ.substLifetimes f).subst ⟨id, θ⟩, (τ'.substLifetimes f).subst ⟨id, θ⟩,
+    by simp [h₁], by simp [h₂], ?_⟩
+  have hwτ : τ.WellFormed D Δ_d := hw _ (List.mem_of_getElem? h₁)
+  have hwτ' := hsub.wf_fwd hD hwτ
+  have hIi := hI' i hi₀
+  have h1 := (ExtSubtype.inst_all hD).1 hsub (fun _ => ⟨hwτ, hwτ'⟩) (fun _ h => by cases h) f _ ∅
+    hIi (.empty_image _ _)
+  have hgood : (ExtLftCtx.splitImage f Γ₁' Γs[i]).Good :=
+    hIi.good_of_image (fun y hy => hy)
+  have hFi : (ExtLftCtx.splitImage f Γ₁' Γs[i]).forbidden ⊆ Γ₁'.forbidden := by
+    have := hsplit'.forbidden_subset i (by simpa using hi₀)
+    simpa only [List.getElem_map] using this
+  have hB : Γ₁'.Below (ExtLftCtx.splitImage f Γ₁' Γs[i]) := ⟨Ctx.Le.refl _, hFi, hgood⟩
+  have h2 := (ExtSubtype.substTy_all (Δ := Δ) hD).1 h1 (hwτ.substLifetimes f)
+    (hwτ'.substLifetimes f) hgood θ hθc (fun a => ExtLftCtx.noForbidden_mono hFi (hθF a))
+    (fun _ => hT.mono hB)
+  simpa only [List.getElem_map, ExtSubtypeMode.substLifetimes] using h2
+
 end BorrowCheck.BC
 
 end
