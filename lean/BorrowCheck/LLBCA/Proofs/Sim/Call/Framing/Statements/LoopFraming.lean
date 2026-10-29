@@ -18,7 +18,7 @@ theorem loop_entry_realization
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.Le Γ_f) (hhc : Γ_f.hconstraints ⊆ Γ.hconstraints)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
-    (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
+    (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) (hnh : BCEnvHiddenFree Γ Ω_f) :
     ∃ Ω₁, EnvSubtype D Δ (.ext Γ) Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f [] Ω₁ ∧
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
@@ -30,7 +30,7 @@ theorem loop_entry_realization
       (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall p hp)
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨bs, hretarget, hstep, hi, hb⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hinv hsub hallSource hD
+    Env.exists_retargeted_subtype_withCurFrame hinv hsub hallSource hnh hD
   have hout : (Ω.withCurFrame bs).outFrames = Ω.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame Ω bs)
   have hc : BC.Ctx.Le Γ Γ_f := by

@@ -62,6 +62,7 @@ theorem source_loop_entry
   obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hhc hs₀
     (fun p hp => BC.Value.AllValidLifetimes.mono (fun _ h => LftCtx.live_of_toBC_live h)
       (hvalid₀ p hp))
+    (BCEnvHiddenFree.of_toBC (env_allValid_substSymbols η.symm hvalidΓ))
   refine ⟨E', η, hs, hi', η.injective, hagree, ?_, hv', ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · rw [hout]

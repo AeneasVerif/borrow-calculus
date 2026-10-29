@@ -135,7 +135,8 @@ theorem runtime_subtype_framed
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hl q hq)
   obtain ⟨bs, hr, hs', hi', hb⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀ hD
+    Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀
+      (BCEnvHiddenFree.of_toBC (env_allValid_substSymbols η.symm hlBC)) hD
   have hout : (E.withCurFrame bs).outFrames = E.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame E bs)
   refine ⟨Γ, E.withCurFrame bs, η, rfl,

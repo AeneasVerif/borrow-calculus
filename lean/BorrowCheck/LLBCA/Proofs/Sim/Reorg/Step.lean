@@ -68,12 +68,13 @@ theorem reorganization_subtype_sim {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ.toBC Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω',
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  exact Env.exists_retargeted_sim hinv hsub hall hD
+  exact Env.exists_retargeted_sim hinv hsub (envAllValidLifetimes_of_toBC hall)
+    (BCEnvHiddenFree.of_toBC hall) hD
 
 private theorem bindings_toBC_closed {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
@@ -162,7 +163,7 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
     (hinjective : Function.Injective σ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ (Ω.toBCWithSymbols σ) Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hD : D.WellFormed) :
+    (hall : BC.Env.AllValidLifetimes Γ.toBC Ω_r') (hD : D.WellFormed) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
@@ -173,10 +174,10 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
   have hsub₀ := envSubtype_substSymbols η.symm hD hw
     (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) hsub
   rw [toBCWithSymbols_perm_pullback] at hsub₀
-  have hall₀ : BC.Env.AllValidLifetimes Γ (Ω_r'.substSymbols η.symm) := by
+  have hall₀ : BC.Env.AllValidLifetimes Γ.toBC (Ω_r'.substSymbols η.symm) := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hall q hq)
+    exact (allValidLifetimes_substSymbols η.symm Γ.toBC q.2).mpr (hall q hq)
   obtain ⟨Ω', hr, hi, he⟩ := reorganization_subtype_sim hinv hsub₀ hall₀ hD
   exact ⟨Ω', hr, hi, η, η.injective,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
@@ -1561,7 +1562,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
   | subtype hΓ hsub hall =>
       subst hΓ
       obtain ⟨Ω', hr, hi, hσ'⟩ := reorganization_subtype_simWithSymbols hinjective hinv
-        (EnvSubtype.of_toBC hinv hall hsub) (envAllValidLifetimes_of_toBC hall) hD
+        (EnvSubtype.of_toBC hinv hall hsub) hall hD
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | subtypeExists hΑ hΑfrozen hΑc hΒ hC hΓ₁ hext hall hΓ =>
       -- TODO(exadt-w3): simulate BC Reorg-Subtype-Exists by the LLBCα rule of the same name:

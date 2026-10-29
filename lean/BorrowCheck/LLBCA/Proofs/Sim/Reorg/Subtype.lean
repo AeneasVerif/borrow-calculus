@@ -1008,6 +1008,38 @@ private theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
             hsourceGet htargetGet hinner hinner'
           exact congrArg₂ Path.mk hresult.1 hresult.2
 
+/-- Lean-only: the bindings of a BC environment mention no hidden lifetime of `Γ` (outside
+    layout annotations), as every type valid in `toBC(Γ)`. Proof-only. -/
+def BCEnvHiddenFree (Γ : LftCtx) (Ω : BC.Env) : Prop :=
+  ∀ p ∈ Ω.bindings, ∀ x ∈ p.2.lifetimes, x ∉ Γ.hidden
+
+theorem BCEnvHiddenFree.of_toBC {Γ : LftCtx} {Ω : BC.Env}
+    (h : BC.Env.AllValidLifetimes Γ.toBC Ω) : BCEnvHiddenFree Γ Ω :=
+  fun p hp => LftCtx.not_hidden_of_toBC_allValid (h p hp)
+
+/-- The hidden facts of a named binding of an environment satisfying the simulation
+    invariant (`hidden_wf`): its BC image mentions no hidden lifetime, its hidden lifetimes
+    are hidden in `Γ`, and its hidden lists are pairwise distinct. -/
+theorem Env.SimInvariant.named_hidden {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {x : String}
+    {v : Value} {π : Path} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hmem : (BC.Binder.named x, v) ∈ Ω.bindings) (hread : EnvRead Ω π v) :
+    (∀ y ∈ v.toBC.lifetimes, y ∉ Γ.hidden) ∧ v.hiddenAdt ⊆ Γ.hidden ∧ v.HiddenDistinct := by
+  have hwf : HiddenWf D Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  refine ⟨fun y hy hh => ?_, ?_, hwf.hiddenDistinct_of_mem hmem⟩
+  · have h := hwf.2.2 x v hmem
+    have : y ∈ v.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hy, hh⟩
+    rw [h] at this
+    exact Finset.notMem_empty _ this
+  · exact (hread.hiddenAdt_subset.trans (Env.hiddenAdt_subset_hiddenOf Ω)).trans hwf.2.1.2.2
+
+/-- Types mentioning no hidden lifetime avoid the hidden lifetimes of a value whose hidden
+    lifetimes are hidden. -/
+theorem disjoint_hiddenAdt_of_not_hidden {Γ : LftCtx} {τ : BC.Value} {v : Value}
+    (hτ : ∀ x ∈ τ.lifetimes, x ∉ Γ.hidden) (hv : v.hiddenAdt ⊆ Γ.hidden) :
+    Disjoint τ.lifetimes v.hiddenAdt :=
+  Finset.disjoint_left.mpr fun x hx hxv => hτ x hx (hv hxv)
+
 private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (pre suffix post : List (Binder × Value))
     (targets : List (String × BC.Value))
@@ -1020,7 +1052,8 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       (fun p p' =>
         p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
       (bindingsToBC suffix) targets)
-    (hall : ∀ p ∈ targets, BC.Value.AllValidLifetimes Γ p.2) :
+    (hall : ∀ p ∈ targets, BC.Value.AllValidLifetimes Γ p.2)
+    (hnh : ∀ p ∈ targets, ∀ x ∈ p.2.lifetimes, x ∉ Γ.hidden) :
     ∃ out,
       RetargetedBindings D Δ Γ Ω Λ suffix out ∧
       bindingsToBC out = targets := by
@@ -1063,7 +1096,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           obtain ⟨out, hout, hto⟩ :=
             ih (pre ++ [(b, v)]) targets (Λ ∪ v.loanSet)
               (Finset.Subset.trans hΩΛ Finset.subset_union_left)
-              hbindings_tail hbc_tail hall
+              hbindings_tail hbc_tail hall hnh
           exact ⟨(b, v) :: out,
             .cons
               ⟨hb.symm, fun _ hforget => hforget, .refl rfl, hal_v, hwt_v,
@@ -1083,13 +1116,18 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               subst x'
               have hal_target : BC.Value.AllValidLifetimes Γ τ' :=
                 hall (x, τ') (by simp)
+              have hmem : (BC.Binder.named x, v) ∈ Ω.bindings := by
+                rw [← hb]
+                exact List.mem_of_getElem? hget
+              obtain ⟨hτh, hvh, hdist⟩ := hinv.named_hidden hmem hread
               obtain ⟨out, hsub_out, hto_out, hal_out,
                   hwt_out, hmut_out, hborrow_out, hshared_out, hkeep_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
                   hsub hwf
                   rfl hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
-                  hal_target hD
+                  hal_target hD (disjoint_hiddenAdt_of_not_hidden hτh hvh)
+                  (disjoint_hiddenAdt_of_not_hidden (hnh (x, τ') (by simp)) hvh) hdist
               have hsub_base : Subtype D Δ (.ext Γ) ∅ Ω.loanSet v out :=
                 hsub_out.narrowLoans hΩΛ
               have hbindings_tail :
@@ -1099,12 +1137,14 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                   BC.Value.AllValidLifetimes Γ p.2 := by
                 intro p hp
                 exact hall p (by simp [hp])
+              have hnh_tail : ∀ p ∈ targets, ∀ y ∈ p.2.lifetimes, y ∉ Γ.hidden :=
+                fun p hp => hnh p (by simp [hp])
               obtain ⟨out_tail, hout_tail, hto_tail⟩ :=
                 ih (pre ++ [(b, v)]) targets
                   (Λ ∪ out.loanSet)
                   (Finset.Subset.trans hΩΛ
                     Finset.subset_union_left)
-                  hbindings_tail htail hall_tail
+                  hbindings_tail htail hall_tail hnh_tail
               exact ⟨(b, out) :: out_tail,
                 .cons
                   ⟨hb.symm, (by simp), hsub_base, hal_out, hwt_out,
@@ -1177,7 +1217,7 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hnh : BCEnvHiddenFree Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ out : List (Binder × Value),
       RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1195,7 +1235,7 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
         retargetBindingsAux [] Ω.curFrame.bindings
           Ω.afterCurFrame.bindings targets Ω.loanSet hD
           Finset.Subset.rfl
-          (by simpa using Ω.bindings_eq_curFrame_append) hinv hsub hall
+          (by simpa using Ω.bindings_eq_curFrame_append) hinv hsub hall hnh
       refine ⟨out, ?_, ?_, ?_,
         hinv.core.outerFrozen.withCurFrame out⟩
       · rw [Env.bindings_withCurFrame, Ω.bindings_eq_curFrame_append]
@@ -1211,7 +1251,7 @@ private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hnh : BCEnvHiddenFree Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1220,7 +1260,7 @@ private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : LftCtx}
       Ω'.toBC = Ω_r' ∧
       Env.OuterFramesFrozen Γ Ω' := by
   obtain ⟨out, hr, hf, ht, ho⟩ :=
-    Env.exists_retargeted_withCurFrame hinv hsub hall hD
+    Env.exists_retargeted_withCurFrame hinv hsub hall hnh hD
   exact ⟨Ω.withCurFrame out, hr, hf, ht, ho⟩
 
 /-- The retargeting relates `Ω` and `Ω'` element by element. `EnvSubtypeAux`
@@ -2854,7 +2894,7 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hnh : BCEnvHiddenFree Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
@@ -2863,7 +2903,7 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}
       Env.AnonDroppable D Δ Γ Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', hretarget, hframes, hto, _⟩ :=
-    Env.exists_retargeted hinv hsub hall hD
+    Env.exists_retargeted hinv hsub hall hnh hD
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
@@ -2883,7 +2923,7 @@ theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hnh : BCEnvHiddenFree Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
@@ -2891,7 +2931,7 @@ theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : LftCtx}
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', hbindings, hframes, hto, hfrozen⟩ :=
-    Env.exists_retargeted hinv hsub hall hD
+    Env.exists_retargeted hinv hsub hall hnh hD
   exact ⟨Ω', hbindings, hbindings.envSubtype hframes,
     hbindings.simInvariant hD hinv hfrozen, hto⟩
 
@@ -2901,7 +2941,7 @@ theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hnh : BCEnvHiddenFree Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ out : List (Binder × Value),
       RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -2910,21 +2950,21 @@ theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
       Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
       (Ω.withCurFrame out).toBC = Ω_r' := by
   obtain ⟨out, hr, hf, ht, ho⟩ :=
-    Env.exists_retargeted_withCurFrame hinv hsub hall hD
+    Env.exists_retargeted_withCurFrame hinv hsub hall hnh hD
   exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho, ht⟩
 
 theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hnh : BCEnvHiddenFree Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', _, hsubtype, hinv', hto⟩ :=
-    Env.exists_retargeted_subtype hinv hsub hall hD
+    Env.exists_retargeted_subtype hinv hsub hall hnh hD
   exact ⟨Ω',
     Reorg.single (DirectReorg.subtype
       rfl hsubtype hinv'.core.wellFormedAndLive.allLive),

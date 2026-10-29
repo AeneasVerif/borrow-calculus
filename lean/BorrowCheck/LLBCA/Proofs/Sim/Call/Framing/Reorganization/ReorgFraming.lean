@@ -35,6 +35,7 @@ theorem reorganization_subtype_frameTransport
     rwa [Env.toBCWithSymbols_id] at h
   obtain ⟨bs, hr, hs, hi, hb⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hsub' (envAllValidLifetimes_of_toBC hvalid)
+      (BCEnvHiddenFree.of_toBC hvalid)
       hinv.core.wellFormedAndLive.declsWf
   have hout : (Ω.withCurFrame bs).outFrames = Ω.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame Ω bs)

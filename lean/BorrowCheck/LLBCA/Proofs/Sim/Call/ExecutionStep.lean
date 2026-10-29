@@ -530,7 +530,10 @@ theorem call_frozen_induction_step
                 (fun τ hτ => (hwargsRaw τ hτ).closed) (List.mem_append_left _ hτ))
           obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, hb_e, hf_e, hv_e⟩ :=
             declared_entry_framed hentry (callee_entry_held_var_frozen hentryVars)
-              hinputDeclared hsignatureLive
+              hinputDeclared hsignatureLive (fun τ hτ =>
+                LftCtx.not_hidden_of_toBC_allValid (Γ := Γ)
+                  (signature_subst_allValid hwf hσlft hσty hαs hlargsRawBC
+                    (fun τ hτ => (hwargsRaw τ hτ).closed) (List.mem_append_left _ hτ)))
           have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.toBC.live := fun α hα =>
@@ -744,7 +747,8 @@ theorem call_frozen_induction_step
                 hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
                 hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
                 widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_desiredΓ
-                  hvalid_desiredΓ hmove_desired
+                  hvalid_desiredΓ (LftCtx.not_hidden_of_toBC_allValid hvalid_desired)
+                  hmove_desired
               have htype_m : v_out.unghost.toBC = τ_out.substSymbols χ :=
                 (Value.toBC_unghost v_out).trans htype_out
               have hreturned : v_out.unghost.toBCWithSymbols ν = τ_out := by
