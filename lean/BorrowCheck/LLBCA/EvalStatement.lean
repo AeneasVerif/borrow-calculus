@@ -626,7 +626,7 @@ attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue
 attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit
 
-attribute [docRule "Reveal"] InstExists.reveal
+attribute [docRule "Reveal", docKeepEqualities] InstExists.reveal
 attribute [docRule "View"] InstExists.view
 
 attribute [typst "oabort"] Outcome.abort
