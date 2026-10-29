@@ -5230,7 +5230,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicReservedBorrow-Exists],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jcompat($D$, $tau_(f,0)$, $tau'_(f)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $#tmutb($beta_(0)$, $tau_(f,0)$, $tau_("view")$)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(c)$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jcompat($D$, $tau_(f,0)$, $tau'_(f)$)$, $#ppin($D$, $Delta$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $#tmutb($beta_(0)$, $tau_(f,0)$, $tau_("view")$)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(c)$)$)$),
       $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
@@ -5264,7 +5264,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ReservedLoan-Exists],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha_(0)$, $alpha'^?$) quad #jlftle($#lxctximplicit($Gamma$)$, $rho^?$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$)$, $#jsharedtypem($D$, $Delta$, $Gamma$, $#pcross($#lxctximplicit($Gamma$)$, $#msharedexists($rho^?$)$, $alpha'^?$)$, $v_(c)$, $tau'_(c)$) quad tau_("view") in (tau_(f) :: tau s)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau_("view")$)$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $rho^?$, $mu^?$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha_(0)$, $alpha'^?$) quad #jlftle($#lxctximplicit($Gamma$)$, $rho^?$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$)$, $#jsharedtypem($D$, $Delta$, $Gamma$, $#pcross($#lxctximplicit($Gamma$)$, $#msharedexists($mu^?$)$, $alpha'^?$)$, $v_(c)$, $tau'_(c)$) quad tau_("view") in (tau_(f) :: tau s)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau_("view")$)$, $tau$)$),
       $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$, $tau$)$,
     ) $)
   #v(1.4em)
