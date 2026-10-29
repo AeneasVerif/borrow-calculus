@@ -159,8 +159,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
   | exact htgt hfund _ =>
     intro _ _ hA μ Α Αw S Z inside allowDead hwf hret _ hS hH hb _ hside hdist hUY hSH hc
     subst htgt
-    exact hA _ le_rfl μ Α Αw S _ Z inside allowDead hwf hret hS hH hb
-      hside hfund hdist hc
+    exact hA _ le_rfl μ Α Αw S _ Z inside allowDead hwf hret hS hH
+      (fun a ha => hSH a (hH a ha)) hb hside hfund hdist hc
   | @tail Γe Αt Y U Y₁ U₁ Y₂ v τ τ' hty hch hY _ hU₁ _ _ ih =>
     intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
@@ -507,6 +507,16 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     exact .ifThenElse rfl (hf.mono_budget hle)
       ((hc.ite_inv_mu hD false hlive hΑZ hw hnb).mono_budget (Multiset.le_add_left _ _))
 
+/-- Retargeting with witnesses outside `S` is retargeting with witnesses outside a smaller set. -/
+private theorem AlphaRetargetHidden.shrink {Γ : BC.LftCtx} {S S' : Finset Lifetime}
+    {Α Α' : BC.LftSet} (h : AlphaRetargetHidden Γ S Α Α') (hS : S' ⊆ S) :
+    AlphaRetargetHidden Γ S' Α Α' := by
+  intro β hβ
+  rcases h β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
+  case inl => exact Or.inl hd
+  case inr.inl => exact Or.inr (Or.inl hm)
+  case inr.inr => exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has => hout a ha (hS has), hle⟩)
+
 /-- **N3, the global transport** (`ChainTransportW` for every value), by strong induction on the
     size of the value, mutual with `HasTypeY.forgetA` (the payloads stored with a typing). -/
 theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
@@ -538,7 +548,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
       exact .mutBorrow hD (ihs _ (by simp only [Value.mutBorrow.sizeOf_spec]; omega))
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
-      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hb hside hF hdist h
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
       exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       cases vis with
@@ -577,13 +587,47 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       exact .of_chainTransport (.resBorrow res ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs)
     | activatedResBorrow α τ_p β τ_f v_b =>
-      -- TODO(exadt-w3): N3 at the ARB payload: `v_b` from its stored typing
-      -- `has_type(v_b, &β mut τ_f τ_p)` at `Αw` (`HasTypeY.forgetA`) and the `chain_forget` of
-      -- `&β mut τ_f τ_p` (the image's `chain_forget` prefixed by
-      -- ExtSubtype-ReservedBorrow-Right); `forgetA` needs `hidden(v_b) ⊆ Γ.hidden` (the
-      -- typing's chains bind lifetimes of `hidden(v_b)`) and `TransportSide Γ v_b`, not
-      -- recorded by `ChainTransportW`.
-      sorry
+      -- the payload from its stored typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw`
+      -- (`HasTypeY.forgetA`, with the hidden lifetimes of the payload as the cover) and the
+      -- `chain_forget` of `&β mut τ_f τ_p`: the image's, prefixed by
+      -- ExtSubtype-ReservedBorrow-Right
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hlt : sizeOf v_b < sizeOf (Value.activatedResBorrow α τ_p β τ_f v_b) := by
+        simp only [Value.activatedResBorrow.sizeOf_spec]
+        omega
+      have hle : v_b.hiddenOf ≤ (Value.activatedResBorrow α τ_p β τ_f v_b).hiddenOf := by
+        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+      have hbF : v_b.hiddenOf ≤ F := by
+        have hF' := hF
+        simp only [Value.own, Multiset.coe_nil, tsub_zero] at hF'
+        exact le_trans hle hF'
+      have hr : Read (.activatedResBorrow α τ_p β τ_f v_b) [.loan] v_b :=
+        .activatedResBorrow rfl rfl (.base rfl rfl)
+      simp only [Value.toBC] at h
+      have nf := BC.ExtLftCtx.notForbidden_ext (Γ : BC.LftCtx)
+      have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular
+          (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f) :=
+        Chain.of_ext (.resBorrowRight rfl rfl ⟨nf _, nf _⟩)
+      have hc := chainForget.prepend hpre h
+      rw [zero_add] at hc
+      let S' : Finset Lifetime := (v_b.hiddenOf + Z).toFinset
+      have hS'S : S' ⊆ S := by
+        intro a ha
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+        case inl => exact hH a (Multiset.mem_of_le hle ha)
+        case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
+      have hret' := hret.shrink hS'S
+      have hfb := HasTypeY.forgetA hD hwf.2.2 rfl rfl
+        (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.1
+        hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
+        (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
+        (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
+        (fun a ha => by
+          rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+          case inl => exact hHH a (Multiset.mem_of_le hle ha)
+          case inr => exact hb.1 a ha) hc
+      exact .activatedResBorrow rfl (h.mono_budget (Multiset.le_add_left Z F))
+        (hfb.mono_budget (add_le_add hbF le_rfl))
     | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       exact .of_chainTransport (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)
     | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
@@ -598,11 +642,54 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
         -- future part from the image's `chain_forget`; the content is funded by `F`.
         sorry
     | activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
-      -- TODO(exadt-w3): N3 at the ARL payload: `v_l` from its stored typing
-      -- `has_type(v_l, mutLoan β τ_f)` at `Αw` (`HasTypeY.forgetA`) and the `chain_forget` of
-      -- `mutLoan β τ_f` (from the image's); `forgetA` needs `hidden(v_l) ⊆ Γ.hidden` and
-      -- `TransportSide Γ v_l`, not recorded by `ChainTransportW`.
-      sorry
+      -- the payload from its stored typing `has_type(v_l, mutLoan β τ_f)` at `Αw`
+      -- (`HasTypeY.forgetA`) and the `chain_forget` of `mutLoan β τ_f`: the image's, prefixed by
+      -- ExtSubtype-ReservedLoan-Dead-Right (`α` is dead)
+      intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
+      have hlt : sizeOf v_l < sizeOf (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs) := by
+        simp only [Value.activatedResLoan.sizeOf_spec]
+        omega
+      have hle : v_l.hiddenOf ≤ (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).hiddenOf := by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
+        exact Multiset.le_add_right _ _
+      have hlF : v_l.hiddenOf ≤ F := by
+        have heq : (Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).hiddenOf -
+            ((Value.activatedResLoan α τ_p τ_c β τ_f v_l ηs).own : Multiset Lifetime) =
+            v_l.hiddenOf := by
+          simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, ← add_assoc]
+          exact add_tsub_cancel_right _ _
+        rw [heq] at hF
+        exact hF
+      have hr : Read (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) [.loan] v_l :=
+        .activatedResLoan rfl rfl (.base rfl rfl)
+      simp only [Value.toBC] at h
+      obtain ⟨hcpc, hcpf, -, -, -, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hwf.2.1
+      have nf := BC.ExtLftCtx.notForbidden_ext (Γ : BC.LftCtx)
+      have nτ := BC.ExtLftCtx.noForbidden_ext (Γ : BC.LftCtx)
+      have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular
+          (.mutLoan β τ_f) (.resLoan α τ_p τ_c β τ_f) :=
+        Chain.of_ext (.resLoanDeadRight rfl rfl (by simp) hwf.1 (nf _) (nτ _) (nτ _) hcpc
+          (hcpc.symm.trans hcpf))
+      have hc := chainForget.prepend hpre h
+      rw [zero_add] at hc
+      let S' : Finset Lifetime := (v_l.hiddenOf + Z).toFinset
+      have hS'S : S' ⊆ S := by
+        intro a ha
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+        case inl => exact hH a (Multiset.mem_of_le hle ha)
+        case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
+      have hret' := hret.shrink hS'S
+      have hfl := HasTypeY.forgetA hD hwf.2.2.2 rfl rfl
+        (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.2.1
+        hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
+        (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
+        (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
+        (fun a ha => by
+          rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+          case inl => exact hHH a (Multiset.mem_of_le hle ha)
+          case inr => exact hb.1 a ha) hc
+      exact .activatedResLoan rfl (nf _) (hc.mono_budget (Multiset.le_add_left Z F))
+        (hfl.mono_budget (add_le_add hlF le_rfl))
     | ghost v₀ ηs =>
       exact .ghost ηs (ihs _ (by simp only [Value.ghost.sizeOf_spec]; omega))
     | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
