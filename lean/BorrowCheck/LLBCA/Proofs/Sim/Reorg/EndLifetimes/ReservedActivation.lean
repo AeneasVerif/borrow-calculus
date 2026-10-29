@@ -854,20 +854,21 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
         | true => simp only [↓reduceIte, Value.toBC]; rfl)
     (fun {_ _ Y Y' _} hsh hf => by
-      have hY : Y ≤ Y' := hsh.mono (by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
-        exact Multiset.zero_le _)
-      have hcov := hsh.cover (by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
-        exact Multiset.zero_le _)
-      have hret : returned.hiddenOf ≤ Y' := by
+      have hsum : returned.hiddenOf + Y ≤ Y' := by
+        refine Multiset.le_iff_count.mpr fun γ => ?_
+        have h1 := hsh γ
         cases res_b with
         | false =>
-            simpa only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
-              Value.retained] using hcov
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
+              Value.retained, Finset.empty_val, add_zero, Multiset.count_add,
+              Multiset.count_zero] at h1 ⊢
+            omega
         | true =>
-            simpa only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained] using hcov
-      exact (hf.mono_budget hY).resBorrow_activate hinv.wellFormed.declsWf hr hto hretHid.1 hret)
+            simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained,
+              Finset.empty_val, add_zero, Multiset.count_add, Multiset.count_zero] at h1 ⊢
+            omega
+      exact (hf.resBorrow_activate hinv.wellFormed.declsWf hr hto hretHid.1 le_rfl).mono_budget
+        hsum)
     (fun hf => hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hf.1))
     (fun h => hdead.not_live h.1) hl₁
     (Value.resBorrow_activated_lifetimes (hinv.allValid.read hborrow) hl)
