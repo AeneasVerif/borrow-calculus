@@ -3187,6 +3187,309 @@ private theorem Forgettable.endLifetimesStructural₀ {Δ : TyVarCtx}
   have hhid : v'.hiddenOf = v.hiddenOf := hend.hiddenOf_eq
   exact h.of_hiddenOf_eq hhid
 
+/-! ### Positional typing across a lifetime-ending step, in the context of the ending
+
+As for forgettability (`ForgettableU.endK`), the BC types of a positional typing are padded by
+steps relating an ending of a type to the type itself. In a context `⟨Ξ, ∅, C⟩` consuming the
+lifetimes `C` (HasType-Tuple and HasType-Cons give each component its siblings' binding
+budgets as consumed), such a step needs the padded type to avoid `C`, which every rule of the
+positional typing records for its target (`HasTypeY.noForbidden_target`); an ending only
+removes lifetimes (`bcEnd_lifetimes_subset`). -/
+
+/-- The lifetimes of a type (outside the layout annotations) are among those of a
+    layout-equivalent type. -/
+private theorem layoutEquiv_lifetimes_subset {v w : BC.Value}
+    (h : BC.Value.LayoutEquivalent D v w) : v.lifetimes ⊆ w.lifetimes := by
+  have hlist : ∀ {vs ws : List BC.Value} (hlen : vs.length = ws.length),
+      (∀ i (hi : i < vs.length), vs[i].lifetimes ⊆ (ws[i]'(hlen ▸ hi)).lifetimes) →
+      vs.foldl (fun acc (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ ⊆
+        ws.foldl (fun acc (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ := by
+    intro vs ws hlen hs x hx
+    rcases BC.Values.mem_foldl_lifetimes_iff.mp hx with h0 | ⟨τ, hτ, hxτ⟩
+    · exact absurd h0 (Finset.notMem_empty x)
+    · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+      exact BC.Values.mem_lifetimes_of_mem (List.getElem_mem (hlen ▸ hi)) (hs i hi hxτ)
+  have hopen : ∀ {n : Nat} {a b : BC.Value},
+      (∀ βs : List Lifetime, βs.length = n →
+        (a.openBody (βs.map some)).lifetimes ⊆ (b.openBody (βs.map some)).lifetimes) →
+      a.lifetimes ⊆ b.lifetimes := by
+    intro n a b hab x hx
+    have hy : x ∉ List.replicate n (⟨x.name ++ "'"⟩ : Lifetime) := by
+      intro hm
+      have := congrArg (fun z : Lifetime => z.name.length) (List.eq_of_mem_replicate hm)
+      simp at this
+    have h1 := (BC.Value.mem_lifetimes_openLft (List.replicate n ⟨x.name ++ "'"⟩) a 0 x).1 hx
+    have h2 := hab (List.replicate n ⟨x.name ++ "'"⟩) (by simp) h1
+    rcases (BC.Value.mem_lifetimes_openLft (List.replicate n ⟨x.name ++ "'"⟩) b 0 x).2 h2
+      with h3 | h3
+    · exact h3
+    · exact absurd h3 hy
+  induction h with
+  | refl he =>
+    subst he
+    exact Finset.Subset.refl _
+  | tuple hv hw hlen _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact hlist hlen ih
+  | mutBorrow hv hw _ _ ihp ihc =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihp) ihc
+  | shrBorrow hv hw _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.Subset.refl _) ih
+  | mutLoan hv hw _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.Subset.refl _) ih
+  | shrLoan hv hw _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.Subset.refl _) ih
+  | resBorrow hv hw _ _ ihp ihf =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.union_subset_union
+      (Finset.union_subset_union (Finset.Subset.refl _) ihp) (Finset.Subset.refl _)) ihf
+  | resLoan hv hw _ _ _ ihp ihc ihf =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+      (Finset.union_subset_union (Finset.Subset.refl _) ihp) ihc) (Finset.Subset.refl _)) ihf
+  | box hv hw _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact ih
+  | adt hv hw _ hlen _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.Subset.refl _) (hlist hlen ih)
+  | cons hv hw _ _ hlen _ ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact hlist hlen ih
+  | bot hv hw _ =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.Subset.refl _
+  | fnPtr hv hw hlen _ _ ihs ih =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _)
+      (hlist hlen fun i hi => hopen fun βs hβ => ihs βs hβ i hi)) (hopen ih)
+  | ifThenElse hv hw _ _ ih₀ ih₁ =>
+    subst hv hw
+    simp only [BC.Value.lifetimes]
+    exact Finset.union_subset_union ih₀ ih₁
+
+/-- An ending ends an optional lifetime to itself or to `∅`. -/
+private theorem endLft_eq_some {Ξ : BC.LftCtx} {α : Option Lifetime} {a : Lifetime}
+    (h : Ξ.endLft α = some a) : α = some a := by
+  by_cases hd : BC.LftDead Ξ α
+  case pos =>
+    rw [BC.LftCtx.endLft, if_pos hd] at h
+    cases h
+  case neg =>
+    rw [BC.LftCtx.endLft, if_neg hd] at h
+    exact h
+
+/-- Ending keeps a lifetime that is not forbidden not forbidden. -/
+private theorem notForbidden_endLft {Γ : BC.ExtLftCtx} {Ξ : BC.LftCtx} {α : Option Lifetime}
+    (h : Γ.NotForbidden α) : Γ.NotForbidden (Ξ.endLft α) :=
+  fun a ha => h a (endLft_eq_some ha)
+
+/-- The lifetimes of the canonical ending of a type are among those of the type. -/
+private theorem mapOpt_endLft_lifetimes_subset (Ξ : BC.LftCtx) (τ : BC.Value) :
+    (τ.mapOptLifetimes Ξ.endLft).lifetimes ⊆ τ.lifetimes := by
+  intro x hx
+  rcases BC.Value.mem_lifetimes_mapOpt Ξ.endLft τ hx with h0 | ⟨y, hy, hxy⟩
+  case inl =>
+    rw [BC.LftCtx.endLft_none] at h0
+    cases h0
+  case inr =>
+    cases endLft_eq_some hxy
+    exact hy
+
+/-- **An ending only removes lifetimes**: the lifetimes of an ending of a well-formed type are
+    among those of the type (it is layout-equivalent to the canonical ending, which maps every
+    lifetime to itself or to `∅`). -/
+private theorem bcEnd_lifetimes_subset {Δ : BC.TyVarCtx} (hD : D.WellFormed)
+    {Ξ : BC.LftCtx} {τ τ' : BC.Value} (h : τ.EndLifetimes D Ξ τ') (hw : τ.WellFormed D Δ) :
+    τ'.lifetimes ⊆ τ.lifetimes :=
+  fun _ hx => mapOpt_endLft_lifetimes_subset Ξ τ
+    (layoutEquiv_lifetimes_subset (h.layoutEquivalent_mapOpt hD (Δ := Δ) hw.toL hw.closed) hx)
+
+/-- `extSubtype_endLifetimes_self` in any extended context, for a type avoiding the forbidden
+    lifetimes (the steps are derived in the sealed context, which binds nothing). -/
+private theorem extSubtype_endLifetimes_selfC {Δ : BC.TyVarCtx} (hD : D.WellFormed)
+    {Γ : BC.ExtLftCtx} {Ξ : BC.LftCtx}
+    (hΞ : ∀ x, BC.LftDead Ξ x → BC.LftDead Γ.ctx x) (Α : BC.LftSet)
+    (m : BC.ExtSubtypeMode) {τ τ' : BC.Value} (hw : τ.WellFormed D Δ)
+    (hnf : Γ.NoForbidden τ) (h : τ.EndLifetimes D Ξ τ') :
+    BC.ExtSubtype D Δ Γ Α m τ' τ ∧ BC.ExtSubtype D Δ Γ Α m τ τ' := by
+  have hw' : τ'.WellFormed D Δ := h.wf_fwd hD hw
+  have hwc : (τ.mapOptLifetimes Ξ.endLft).WellFormed D Δ :=
+    BC.Value.wellFormed_mapOptLifetimes hD _ hw
+  have hnfs : Γ.seal.NoForbidden τ := by
+    rw [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden_seal]
+    exact hnf
+  have hlay := BC.ExtSubtype.of_layout (Γ := Γ.seal) hD
+    (h.layoutEquivalent_mapOpt hD (Δ := Δ) hw.toL hw.closed) hw'.closed hwc.closed hw'.toL
+    hwc.toL Α m rfl (hnfs.of_subset fun _ hx => bcEnd_lifetimes_subset hD h hw hx)
+    (hnfs.of_subset fun _ hx => mapOpt_endLft_lifetimes_subset Ξ τ hx)
+  have hnfx : ∀ x : Option Lifetime, (x = none ∨ ∃ a ∈ τ.lifetimes, x = some a) →
+      Γ.seal.NotForbidden x := by
+    rintro x (rfl | ⟨a, ha, rfl⟩)
+    · intro b hb
+      cases hb
+    · exact hnfs.notForbidden fun b hb => by
+        cases hb
+        exact ha
+  have heq : ∀ x, BC.LftEq Γ.ctx (Ξ.endLft x) x := by
+    intro x
+    by_cases hd : BC.LftDead Ξ x
+    case pos =>
+      rw [BC.LftCtx.endLft, if_pos hd]
+      exact ⟨.deadLe .empty, .deadLe (hΞ x hd)⟩
+    case neg =>
+      rw [BC.LftCtx.endLft, if_neg hd]
+      exact ⟨.refl rfl, .refl rfl⟩
+  have hdown := BC.ExtSubtype.of_mapOpt_equiv hD τ hw Γ.seal Α m Ξ.endLft (fun α => α) rfl
+    (fun x hx => ⟨heq x, notForbidden_endLft (hnfx x hx), hnfx x hx⟩)
+  have hup := BC.ExtSubtype.of_mapOpt_equiv hD τ hw Γ.seal Α m (fun α => α) Ξ.endLft rfl
+    (fun x hx => ⟨⟨(heq x).2, (heq x).1⟩, hnfx x hx, notForbidden_endLft (hnfx x hx)⟩)
+  rw [BC.Value.mapOptLifetimes_id] at hdown hup
+  exact ⟨.transRule hlay.1 hdown, .transRule hup hlay.2⟩
+
+/-- Ending lifetimes keeps `own(v)`. -/
+private theorem Value.EndLifetimes.own_eq {Ξ : LftCtx} {v v' : Value}
+    (hend : v.EndLifetimes D Ξ v') : v'.own = v.own := by
+  cases hend with
+  | cyclicMutBorrow h1 h2 _ _ _ _ hc =>
+    subst h1 h2
+    simp only [Value.own, hc.hiddenOf_eq]
+  | lit h1 h2 | var h1 h2 _ | mutLoan h1 h2 _ _ _ | cyclicMutLoan h1 h2 _ _ _
+  | fakeMutLoan h1 h2 _ | shrLoan h1 h2 _ | shrBorrow h1 h2 _ _ | deadShrBorrow h1 h2 _ _
+  | resBorrow h1 h2 _ _ _ _ _ | activatedResBorrow h1 h2 _ _ _
+  | cyclicResBorrow h1 h2 _ _ _ _ _ | resLoan h1 h2 _ _ _ _ _
+  | activatedResLoan h1 h2 _ _ _ _ | ghost h1 h2 _ | cyclicResLoan h1 h2 _ _ _ _
+  | box h1 h2 _ | botNone h1 h2 _ | botSome h1 h2 _ _ | tuple h1 h2 _ _
+  | mutBorrow h1 h2 _ _ _ | deadMutBorrow h1 h2 _ _ _ _ | virtualMutLoan h1 h2 _ _ _ _
+  | adt h1 h2 _ _ _ _ _ _ | cons h1 h2 _ _ _ _ | fnPtr h1 h2 _ _ _ _
+  | ifThenElse h1 h2 _ _ _ =>
+    subst h1 h2
+    rfl
+
+/-- Consuming more lifetimes forbids more lifetimes. -/
+private theorem forbidden_subset_withConsumed (Γ : BC.ExtLftCtx) (S : Finset Lifetime) :
+    Γ.forbidden ⊆ (Γ.withConsumed (Γ.consumed ∪ S)).forbidden := by
+  intro x hx
+  simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, Finset.mem_union] at hx ⊢
+  rcases hx with hx | hx
+  · exact Or.inl hx
+  · exact Or.inr (Or.inl hx)
+
+/-- A lifetime of a list of types avoiding the forbidden lifetimes is not forbidden. -/
+private theorem notMem_forbidden_foldl {Γ : BC.ExtLftCtx} {τs : List BC.Value} {x : Lifetime}
+    (h : ∀ i (hi : i < τs.length), x ∈ τs[i].lifetimes → x ∉ Γ.forbidden)
+    (hx : x ∈ τs.foldl (fun acc (τ : BC.Value) => acc ∪ τ.lifetimes) ∅) : x ∉ Γ.forbidden := by
+  rcases BC.Values.mem_foldl_lifetimes_iff.mp hx with h0 | ⟨τ, hτ, hxτ⟩
+  · exact absurd h0 (Finset.notMem_empty x)
+  · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+    exact h i hi hxτ
+
+/-- The free lifetime of an optional lifetime seen as an optional lifetime variable. -/
+private theorem mem_freeLifetimes_coe {β : Option Lifetime} {x : Lifetime}
+    (h : x ∈ BC.LftVar.freeLifetimes (β : Option BC.LftVar)) : β = some x := by
+  rcases β with _ | b
+  · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at h
+  · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at h
+    rw [h]
+
+/-- **The type of a positional typing avoids the forbidden lifetimes**: every rule records it
+    for its target or gets it from its parts. -/
+private theorem HasTypeY.noForbidden_target {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value} (h : HasTypeY D Δ Γ Α Y U v τ) :
+    Γ.NoForbidden τ := by
+  induction h with
+  | exact ht _ hnf =>
+    subst ht
+    exact hnf
+  | tail _ _ _ _ _ _ hnf _ => exact hnf
+  | tuple _ ht hlen hlenY _ _ hlenU _ _ _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes] at hx
+    exact notMem_forbidden_foldl (fun i hi hxi hf => (ih i (by omega) hi (by omega)
+      (by omega)).not_mem hxi (forbidden_subset_withConsumed _ _ hf)) hx
+  | cons _ ht hlen hlenY _ _ hlenU _ _ _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes] at hx
+    exact notMem_forbidden_foldl (fun i hi hxi hf => (ih i (by omega) hi (by omega)
+      (by omega)).not_mem hxi (forbidden_subset_withConsumed _ _ hf)) hx
+  | mutBorrow _ ht _ hnfαβ _ _ hnfp' _ _ _ _ _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes, Finset.mem_union] at hx
+    rcases hx with (hx | hx) | hx
+    · exact hnfαβ.2 x (mem_freeLifetimes_coe hx)
+    · exact hnfp'.not_mem hx
+    · exact ih.not_mem hx
+  | resLoan _ ht _ _ hnf4 _ _ _ hnfp' _ hnff' _ _ _ _ _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes, Finset.mem_union] at hx
+    rcases hx with (((hx | hx) | hx) | hx) | hx
+    · exact hnf4.2.1 x (mem_freeLifetimes_coe hx)
+    · exact hnfp'.not_mem hx
+    · exact ih.not_mem hx
+    · exact hnf4.2.2.2 x (mem_freeLifetimes_coe hx)
+    · exact hnff'.not_mem hx
+  | shrLoanHidden _ _ ih => exact ih
+  | ghost _ _ ih => exact ih
+  | box _ ht _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes] at hx
+    exact ih.not_mem hx
+  | bot ht =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes] at hx
+    exact absurd hx (Finset.notMem_empty x)
+  | ifThenElseTrue _ ht _ _ _ _ hnfτ _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · exact ih.not_mem hx
+    · exact hnfτ.not_mem hx
+  | ifThenElseFalse _ ht _ _ _ _ hnfτ _ ih =>
+    subst ht
+    refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
+    simp only [BC.Value.lifetimes, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · exact hnfτ.not_mem hx
+    · exact ih.not_mem hx
+
+/-- Retyping at another ending of the same type: two endings of a type are related through the
+    type itself by steps binding nothing (HasType-Tail). -/
+private theorem HasTypeY.reEnd {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value}
+    {τ τ₁ τ₂ : BC.Value} (h : HasTypeY D Δ Γ Α Y U v τ₁)
+    (hΞ : ∀ x, BC.LftDead Ξ x → BC.LftDead Γ.ctx x) (hUY : U ≤ Y)
+    (hw : τ.WellFormed D Δ.toBC) (hnf : Γ.NoForbidden τ)
+    (h₁ : τ.EndLifetimes D Ξ τ₁) (h₂ : τ.EndLifetimes D Ξ τ₂) :
+    HasTypeY D Δ Γ Α Y U v τ₂ :=
+  .tail (Y₂ := 0) h
+    (Chain.cons (extSubtype_endLifetimes_selfC hD hΞ Α .regular hw hnf h₁).1
+      (Chain.of_ext (extSubtype_endLifetimes_selfC hD hΞ Α .regular hw hnf h₂).2))
+    (by simp) (by simp) hUY (by simp)
+    (hnf.of_subset fun _ hx => bcEnd_lifetimes_subset hD h₂ hw hx)
+
 private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
