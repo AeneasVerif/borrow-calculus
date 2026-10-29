@@ -317,7 +317,8 @@ theorem callee_runtime_direct
       -- TODO(exadt-w3): BC Reorg-Subtype-Exists in the callee body: transport the source
       -- step into `liftContext Γ Ξ σ` (as `callee_directReorg`, case `subtypeExists`) and
       -- simulate it in `Γc` by LLBCα Reorg-Subtype-Exists (as `reorganization_step_sim`),
-      -- with the frame and payload provenance of `runtime_subtype_framed`.
+      -- with the frame and payload provenance of `runtime_subtype_framed`. Blocked on the
+      -- extended subtyping under the callee instantiation (see `callee_directReorg`).
       sorry
   | equiv hle hge hΩ =>
       subst Ω'
