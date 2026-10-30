@@ -542,30 +542,44 @@ theorem ConsSpine.step (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.Lf
         simp only [hi'', dif_pos]
         exact Or.inr (Or.inl hs)
     case neg =>
-      -- TODO(exadt-w4): fold-then-unfold. The fields follow the field types `τf(γ⃗)` of the
-      -- preceding fold (ExtSubtype-Cons-Adt binding `γ⃗`), the chain continues from the field
-      -- types `τf(γ⃗')` of this unfold (ExtSubtype-Adt-Struct binding `γ⃗' ≠ γ⃗`), and nothing
-      -- relates `τf(γ⃗)` to `τf(γ⃗')` (the binders are hidden lifetimes with their own
-      -- constraints). This decomposition is FALSE there. Counterexample (exadt/w4, Session 38;
-      -- the Session 37 one put `'e` as an ADT lifetime argument, which SharedVariance-Adt
-      -- forbids): `struct S<∃'e, U> { f: &'e mut U }`, `struct C<'b, ∃'e2> { h: &'b mut &'e2
-      -- int }` (both `exists_shared_covariant`); `b, c` live non-hidden, `η, γ', x` live hidden,
-      -- `c ≤ γ'`, `x ≤ γ'`; the type `cons S 0 [T] [&η mut (T | T)]` with
-      -- `T = cons C 0 [] [&b mut (&c int | &x int)]` has a `chain_forget` at `{η, γ', x}`
-      -- (fold binding `η`, unfold binding `γ'`, then the content `T` of `&γ' mut (T | T)` by
-      -- ExtForgettable-Cons-Exists binding `x` at `μ^? = γ'`: `c ≤ γ' ≤ x`), while the field
-      -- `&η mut (T | T)` has none (`T` is reached at `μ^? ≤ η`, and `c ≤ x` is not derivable).
-      -- The folded type argument `T` is not the stored one (Cons-Adt relates them by `Compat`
-      -- only): it is pinned by the field type. Reachability (Session 38): `'e` changes the
-      -- forgettability of `τf` only as a mutable-borrow lifetime on the unsealed forget path,
-      -- where the fold needs the field typed at `&b mut …` with `η ≤ b ≤ b₀`, `b₀` the lifetime
-      -- of the backing value: excluded for a mutable borrow (`TransportSide`,
-      -- `LftCtx.not_le_of_hidden`), a dead or cyclic mutable borrow (dead lifetime, live
-      -- binder); NOT excluded for reserved borrows (`β`, stored promise / future types), on
-      -- which no invariant forbids live hidden lifetimes. Missing: a lemma relating the fold
-      -- binders to the backing lifetimes and a re-instantiation lemma for `τf` along a chain,
-      -- plus an owner decision for the reserved-borrow positions.
-      sorry
+      -- an unfold binding nothing (`γ⃗' = []`) is at existential arity `0`, where `γ⃗ = []`
+      -- too: only an unfold binding a lifetime of the step's context (`Γ.exists ≠ ∅`, a chain
+      -- with a non-empty budget) is left, so a binding-free chain (D-PROV P1) never gets here
+      by_cases hγe : γs' = []
+      case pos =>
+        subst hγe
+        have hlen0 : γs.length = 0 := by
+          simp only [List.length_nil] at hγ'
+          omega
+        exact absurd (by rw [List.eq_nil_of_length_eq_zero hlen0]; rfl) hγγ
+      case neg =>
+        -- TODO(exadt-w4): fold-then-unfold at a binding unfold (`γ⃗' ≠ []`, reached only by a
+        -- chain whose budget is not empty: P2 binders of an enclosing activated-reserved-loan
+        -- Tail or cyclic-mutable-borrow chain, or a P3 reserved-borrow chain). The fields follow
+        -- the field types `τf(γ⃗)` of the
+        -- preceding fold (ExtSubtype-Cons-Adt binding `γ⃗`), the chain continues from the field
+        -- types `τf(γ⃗')` of this unfold (ExtSubtype-Adt-Struct binding `γ⃗' ≠ γ⃗`), and nothing
+        -- relates `τf(γ⃗)` to `τf(γ⃗')` (the binders are hidden lifetimes with their own
+        -- constraints). This decomposition is FALSE there. Counterexample (exadt/w4, Session 38;
+        -- the Session 37 one put `'e` as an ADT lifetime argument, which SharedVariance-Adt
+        -- forbids): `struct S<∃'e, U> { f: &'e mut U }`, `struct C<'b, ∃'e2> { h: &'b mut &'e2
+        -- int }` (both `exists_shared_covariant`); `b, c` live non-hidden, `η, γ', x` live hidden,
+        -- `c ≤ γ'`, `x ≤ γ'`; the type `cons S 0 [T] [&η mut (T | T)]` with
+        -- `T = cons C 0 [] [&b mut (&c int | &x int)]` has a `chain_forget` at `{η, γ', x}`
+        -- (fold binding `η`, unfold binding `γ'`, then the content `T` of `&γ' mut (T | T)` by
+        -- ExtForgettable-Cons-Exists binding `x` at `μ^? = γ'`: `c ≤ γ' ≤ x`), while the field
+        -- `&η mut (T | T)` has none (`T` is reached at `μ^? ≤ η`, and `c ≤ x` is not derivable).
+        -- The folded type argument `T` is not the stored one (Cons-Adt relates them by `Compat`
+        -- only): it is pinned by the field type. Reachability (Session 38): `'e` changes the
+        -- forgettability of `τf` only as a mutable-borrow lifetime on the unsealed forget path,
+        -- where the fold needs the field typed at `&b mut …` with `η ≤ b ≤ b₀`, `b₀` the lifetime
+        -- of the backing value: excluded for a mutable borrow (`TransportSide`,
+        -- `LftCtx.not_le_of_hidden`), a dead or cyclic mutable borrow (dead lifetime, live
+        -- binder); NOT excluded for reserved borrows (`β`, stored promise / future types), on
+        -- which no invariant forbids live hidden lifetimes. Missing: a lemma relating the fold
+        -- binders to the backing lifetimes and a re-instantiation lemma for `τf` along a chain,
+        -- plus an owner decision for the reserved-borrow positions.
+        sorry
   case bot =>
     intro Γ Α m v₀ v₁ τ τ_b he₀ _ hxf _ _ _ _ _ _ hw ρs hR
     subst he₀
