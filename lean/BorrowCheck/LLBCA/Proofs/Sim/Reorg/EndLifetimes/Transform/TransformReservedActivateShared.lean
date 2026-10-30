@@ -572,10 +572,11 @@ theorem Env.activateReserved_wellFormed
     have hv₁ := SharedSubtypeVTB.trans_hasType hnone hsm hD hwCurrent
       Value.SatBelowMode.sharedStrict
       (hwCurrent.shared_toBCB hnone hsm hD Value.SatBelowMode.sharedStrict) hcurrent
-    have hv := (SharedSubtypeVTB.trans_none hnone hsm hD hwCurrent
+    have hv := SharedSubtypeVTB.trans_none hnone hsm hD hwCurrent
       Value.SatBelowMode.sharedStrict hv₁
-      (BC.ExtSubtype.regular_to_shared hsm (hwB.2.2.2.2.1.mem_subtype hm))).toVT
-    exact hseq.subtypeSteps.sharedSubtype hD hsm ⟨_, hwCurrent⟩ hv
+      (BC.ExtSubtype.regular_to_shared hsm (hwB.2.2.2.2.1.mem_subtype hm))
+    exact (hseq.subtypeSteps.sharedSubtypeB_none hnone hD hsm ⟨_, hwCurrent.to_allowDead⟩
+      Value.SatBelowMode.sharedStrict hv).toVT
   have hborrowViews : ∀ {U' : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode}
       {b t f'}, m.IsShared →
       BC.Ctx.Le Γ Γ' → BC.LftGe Γ' (some β₀) b →

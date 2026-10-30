@@ -548,8 +548,9 @@ private theorem resolve_returned_view {m : BC.ExtSubtypeMode} (hm : m.IsShared)
   have hnone := List.mem_singleton_self (none : Option Lifetime)
   have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hwf.declsWf hwCurrent hshc
     (hwCurrent.shared_toBCB hnone hm hwf.declsWf hshc) hcurrent
-  have hv := (SharedSubtypeVTB.trans_none hnone hm hwf.declsWf hwCurrent hshc hv₁ hs₂).toVT
-  exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf hm ⟨_, hwCurrent⟩ hv
+  have hv := SharedSubtypeVTB.trans_none hnone hm hwf.declsWf hwCurrent hshc hv₁ hs₂
+  exact (hsequence.subtypeSteps.sharedSubtypeB_none hnone hwf.declsWf hm
+    ⟨_, hwCurrent.to_allowDead hwf.declsWf⟩ hshc hv).toVT
 
 /-- `strict(m)` is never a `shared-exists` mode. -/
 private theorem strict_not_exists (m : BC.ExtSubtypeMode) :
