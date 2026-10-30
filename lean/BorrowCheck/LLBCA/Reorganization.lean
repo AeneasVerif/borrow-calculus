@@ -573,12 +573,19 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Ω Ω' : En
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable or
     forgettable supertype, forgettable at `inside = true` as in the premise of
-    `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+    `Subtype-MutableLoan-Right`, by an extended-subtyping chain binding only hidden
+    lifetimes (`doc/Proofs/llbca.typ`, § Reorganizations):
+    `∃ Y₁, X, τ'. Y₁ ∪ X ⊆ hidden(Γ) (as sets) ∧ chain(Γ, Y₁, Α, regular, τ, τ') ∧
+    (endable(τ') ∨ ⟨Γ, X, ∅⟩, ∅, Α ⊢^∃_true τ' ≤ ⊥)`. As in `Chain`, the Lean writes the
+    chain's context `ext(Γ)` explicitly. -/
 @[typst "pendablesource" [true, true, true, true, true] false]
 def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ : BC.Value) : Prop :=
-  ∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
-    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α true τ')
+  ∃ (Y₁ : Multiset Lifetime) (X : Finset Lifetime) (τ' : BC.Value),
+    Y₁.toFinset ∪ X ⊆ Γ.hidden ∧
+    Chain D Δ (.ext Γ) Y₁ Α .regular τ τ' ∧
+    (BC.Value.Endable D Δ.toBC Γ τ' ∨
+      BC.ExtForgettable D Δ.toBC ⟨Γ, X, ∅⟩ none Α true τ')
 
 mutual
 /-- `endable_dying(𝒟, Δ, Γ, Α, v)`: every borrow of `v` whose concrete
@@ -610,11 +617,12 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
       (LftDead Γ (some α₀) →
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)) ∧
-      (LftDead Γ (some β₀) → BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f)
+      (LftDead Γ (some β₀) →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (latestFuture τ_p τs) τ_f)
   | .activatedResBorrow _ _ _ _ v_b => v_b.EndableDying D Δ Γ Α
   | .cyclicResBorrow _ _ β₀ _ _ τ_f τ_p τs =>
       LftDead Γ (some β₀) →
-        BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (latestFuture τ_p τs) τ_f ∧
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)
   | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
