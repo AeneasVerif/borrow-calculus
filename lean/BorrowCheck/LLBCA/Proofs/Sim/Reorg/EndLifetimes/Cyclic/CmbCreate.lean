@@ -243,7 +243,7 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       (K := Γn.consumed ∪ (Yn + Un + (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenOf).toFinset) hD
       (new := .cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 w.toBC w)
       (fun hL hnf => Value.cmbCreate_step hstepC hL.1 (BC.Ctx.Le.lftDead hL.2.1 hd) hnf)
-      (fun hL hf => by
+      (fun hL _ hf => by
         rw [add_zero]
         exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hd) (BC.Ctx.Le.lftDead hL.2.1 hd₀) hf)
         hwf (.base rfl rfl)
@@ -310,7 +310,7 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
         (fun ht => HasType.cmlCreate_write_back hD hα' (hwf.read hr).2.1 ht hrML hwML) hL.1
         (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) ht)
     (fun hL hnf => Value.cmbCreate_step hstepC hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) hnf)
-    (fun hL hf => by
+    (fun hL _ hf => by
       rw [add_zero]
       exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) hf)
     hwf h hr hw ?_

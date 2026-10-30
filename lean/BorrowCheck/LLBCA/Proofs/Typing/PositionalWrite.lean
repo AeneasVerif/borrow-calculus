@@ -2935,7 +2935,7 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
       Γ.NoForbidden old.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → Γ.NoForbidden old.toBC →
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → U.toFinset ⊆ K → Γ.NoForbidden old.toBC →
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
     {v out : Value} {P : PathElems} (hw : Write v P new out) (hr : Read v P old)
     (hgrow : ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read v Q c →
@@ -2952,7 +2952,7 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
     subst hP hout
     have hold : old = _ := hr.det (.base rfl rfl)
     subst hold
-    exact hleafForget ⟨hΓ, hle, hΓK⟩ hnf h
+    exact hleafForget ⟨hΓ, hle, hΓK⟩ hUK hnf h
   | var hv hP hout hinner ih =>
     subst hv hP hout
     cases h with
@@ -3211,7 +3211,7 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
       Γ.NoForbidden old.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ →
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → U.toFinset ⊆ K →
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
     {v out : Value} {P : PathElems} (hw : Write v P new out) (hr : Read v P old)
     (hgrow : ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read v Q c →
@@ -3226,7 +3226,7 @@ theorem ForgettableU.write_back_grow_nf {D : BC.DeclCtx} {Δ : TyVarCtx} {old ne
     subst hP hout
     have hold : old = _ := hr.det (.base rfl rfl)
     subst hold
-    exact hleafForget ⟨hΓ, hle, hΓK⟩ h
+    exact hleafForget ⟨hΓ, hle, hΓK⟩ hUK h
   | var hv hP hout hinner ih =>
     subst hv hP hout
     cases h with
@@ -3447,7 +3447,7 @@ theorem Forgettable.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : 
       Γ.NoForbidden old.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → Γ.NoForbidden old.toBC →
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → U.toFinset ⊆ K → Γ.NoForbidden old.toBC →
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
     {v out : Value} {P : PathElems} (hw : Write v P new out) (hr : Read v P old)
     (hgrow : ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read v Q c →
@@ -3472,7 +3472,7 @@ theorem HasTypeY.bot_write_back_grow {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
       Γ.NoForbidden old.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → Γ.NoForbidden old.toBC →
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → U.toFinset ⊆ K → Γ.NoForbidden old.toBC →
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
     {u u' : Value} {Q : PathElems} (hwf : u.WeakWellFormed D Δ) (hr : Read u Q old)
     (hw : Write u Q new u')
@@ -3530,6 +3530,7 @@ theorem HasType.write_back_grow_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
       BC.ExtSubtype D Δ.toBC Γ' Α' .regular new.toBC old.toBC ∧ Γ'.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α' : BC.LftSet}
       {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ v.hiddenOf.toFinset Γ' →
+      U.toFinset ⊆ v.hiddenOf.toFinset →
       Γ'.NoForbidden old.toBC →
       ForgettableU D Δ Γ' μ Α' Y U inside old → ForgettableU D Δ Γ' μ Α' (Y + S) U inside new)
     (hwf : v.WeakWellFormed D Δ) (h : HasType D Δ Γ Α v τ) {P : PathElems} {out : Value}
@@ -3572,7 +3573,7 @@ theorem HasTypeY.bot_write_back_grow_nf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
       Γ.NoForbidden old.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ →
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ K Γ → U.toFinset ⊆ K →
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
     {u u' : Value} {Q : PathElems} (hwf : u.WeakWellFormed D Δ) (hr : Read u Q old)
     (hw : Write u Q new u')
@@ -3624,6 +3625,7 @@ theorem HasType.write_back_grow_of_step_nf {D : BC.DeclCtx} (hD : D.WellFormed) 
       BC.ExtSubtype D Δ.toBC Γ' Α' .regular new.toBC old.toBC ∧ Γ'.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α' : BC.LftSet}
       {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ v.hiddenOf.toFinset Γ' →
+      U.toFinset ⊆ v.hiddenOf.toFinset →
       ForgettableU D Δ Γ' μ Α' Y U inside old → ForgettableU D Δ Γ' μ Α' (Y + S) U inside new)
     (hwf : v.WeakWellFormed D Δ) (h : HasType D Δ Γ Α v τ) {P : PathElems} {out : Value}
     (hr : Read v P old) (hw : Write v P new out)
@@ -3722,7 +3724,7 @@ theorem HasTypeY.leaf_of_step_grow {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
     subst hv htgt
     refine HasTypeY.bot_write_back_grow_nf (Γ₀ := Γn.ctx)
       (K := Γn.consumed ∪ (Yn + Un + old.hiddenOf).toFinset) hD
-      (fun h hnf => hleafStep h.1 hnf) (fun h hf => hleafForget h.1 hf) hwf (.base rfl rfl)
+      (fun h hnf => hleafStep h.1 hnf) (fun h _ hf => hleafForget h.1 hf) hwf (.base rfl rfl)
       (.base rfl rfl) ?_
       (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
         (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
