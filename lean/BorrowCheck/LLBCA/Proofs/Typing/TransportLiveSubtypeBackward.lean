@@ -324,7 +324,7 @@ private theorem loanSet_get_subset_tuple (vs : List Value)
 
 /-- LLBCα subtyping is antitone in the set of loan identifiers reserved by
     the surrounding value. -/
-private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {Λ Λ' : Finset LoanId}
     {v v' : Value}
     (hΛ : Λ ⊆ Λ')

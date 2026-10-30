@@ -324,6 +324,50 @@ private theorem transportSubtypeSequenceBackwardFrozenKept {Δ : TyVarCtx}
         hseq (fun σ hσ => hfree σ (List.mem_cons_of_mem _ hσ))
     exact ⟨v', hs, he, hw, hv, hc, fun h => absurd h hP, hr, hcyc⟩
 
+/-- `transportSubtypeSequenceBackwardFrozenKept` whose head step is the typing
+    `has_type(v, τ_f)` of the source (`transportTypedSequenceBackwardH`). Proof-only. -/
+private theorem transportTypedSequenceBackwardFrozenKept {Δ : TyVarCtx}
+    {Γk Γ : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value} {P : Prop}
+    (hD : D.WellFormed)
+    (hΛ₀ : Λ₀ ⊆ Λ)
+    (hΛ : v.loanSet ⊆ Λ)
+    (hwf : v.WellFormed D Δ Γk Α allowDead)
+    (hvalid : v.AllValidLifetimes Γ)
+    (hallτs : ∀ σ ∈ τ_f :: τs, BC.Value.AllValidLifetimes Γ σ)
+    (hfrozen : P → Value.FrozenLifetimes Γ v ∧
+      ∀ σ ∈ τ_f :: τs, BC.Value.AllValidLifetimes Γ.frozenOrHidden σ)
+    (ht : HasType D Δ Γk Α v τ_f)
+    (hseq : subtypeSequence D Δ (.ext Γk) Α τ_f τs)
+    (hfree : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v.hiddenAdt) (hdist : v.HiddenDistinct)
+    (hhidΓ : ∀ a ∈ v.hiddenOf, a ∈ Γk.hidden) :
+    ∃ v', subtypedValSequence D Δ (.ext Γk) Α Λ₀ v (τ_f :: τs) v' ∧
+      (v'.toBC = (latestFuture τ_f τs)) ∧
+      v'.WellFormed D Δ Γk Α true ∧
+      v'.AllValidLifetimes Γ ∧
+      (∀ (Alpha : Finset Lifetime),
+        (∀ α ∈ Alpha, BC.LftDead Γk (some α)) →
+        v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+      (P → Value.FrozenLifetimes Γ v') ∧ v'.retained = v.retained ∧
+      v'.cyclicSet ⊆ v.cyclicSet := by
+  by_cases hP : P
+  case pos =>
+    obtain ⟨hfv, hfτs⟩ := hfrozen hP
+    have hl : ∀ α, BC.LftLive Γ.frozenOrHidden α → BC.LftLive Γ α := by
+      intro α h
+      rcases Finset.mem_union.mp h with h | h
+      case inl => exact Γ.frozenLive h
+      case inr => exact Γ.hiddenLive h
+    have hH := Value.AllValidLifetimesH.of_frozen hvalid hfv
+    obtain ⟨v', hs, he, hw, hv, hc, hcyc, hr⟩ := transportTypedSequenceBackwardH
+      (Γ' := LftCtx.ofBC Γ.frozenOrHidden) (Γh := LftCtx.ofBC Γ) hD hΛ₀ hΛ hwf hH hl hfτs ht
+      hseq hfree hdist hhidΓ
+    exact ⟨v', hs, he, hw, hv.toValid hl, hc, fun _ => hv.frozenLifetimes, hr, hcyc⟩
+  case neg =>
+    obtain ⟨v', hs, he, hw, hv, hc, hcyc, hr⟩ := transportTypedSequenceBackward hD hΛ₀ hΛ hwf
+      hvalid hallτs ht hseq hfree hdist hhidΓ
+    exact ⟨v', hs, he, hw, hv, hc, fun h => absurd h hP, hr, hcyc⟩
+
 /-- A cyclic reservation returns the owner's retained current through the
     borrow's promise sequence, at the borrow's replay index
     `filterLe (some β₀)` of its position's index. This does not assert that
@@ -355,23 +399,13 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   have hwCurrent := hwLoan.2.2.2.1.change_alpha_core
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
     (hinv.cyclicResLoan_retargetHidden hloan hborrow)
-  have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-      current.toBC (p :: ts_b) :=
-    ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
-      sorry), hwBorrow.2.2.2.2.1⟩
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  obtain ⟨out, hs, ht, hw, hl, hn, hf, hr, hcyc⟩ := transportSubtypeSequenceBackwardFrozenKept
+  obtain ⟨out, hs, ht, hw, hl, hn, hf, hr, hcyc⟩ := transportTypedSequenceBackwardFrozenKept
     (P := ¬ π_b.pos < Ω.curFrame.bindings.length)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
-    Finset.Subset.rfl hroot.loanSet_subset hwCurrent rfl hlLoan.2.2.2.1
+    Finset.Subset.rfl hroot.loanSet_subset hwCurrent hlLoan.2.2.2.1
     (by
       intro t ht
       rcases List.mem_cons.mp ht with rfl | ht
@@ -387,8 +421,10 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       rcases List.mem_cons.mp ht with rfl | ht
       · exact hfb.2.2.2.2.2.1
       · exact hfb.2.2.2.2.2.2 t ht)
-    hseq
-      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hroot)
+    (hcurrent.mono_alpha (Finset.empty_subset _)) hwBorrow.2.2.2.2.1
+      (fun σ hσ => hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow σ
+        (List.mem_cons_of_mem _ hσ))
+      (hinv.hiddenInv.hiddenDistinct.read hroot)
       (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr, hcyc⟩
@@ -493,23 +529,13 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
   have hwCurrent := hwLoan.2.2.2.1.change_alpha_core
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
     (hinv.cyclicResLoan_retargetHidden hloan hborrow)
-  have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-      current.toBC (p :: ts_b) :=
-    ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
-      sorry), hwBorrow.2.2.2.2.1⟩
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  obtain ⟨out, hs, ht, hw, hl, hc, hf, hr, hcyc⟩ := transportSubtypeSequenceBackwardFrozenKept
+  obtain ⟨out, hs, ht, hw, hl, hc, hf, hr, hcyc⟩ := transportTypedSequenceBackwardFrozenKept
     (P := ¬ π_b.pos < Ω.curFrame.bindings.length)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
-    Finset.Subset.rfl hroot.loanSet_subset hwCurrent rfl hlLoan.2.2.2.1
+    Finset.Subset.rfl hroot.loanSet_subset hwCurrent hlLoan.2.2.2.1
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ
@@ -525,8 +551,10 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact hfBorrow.2.2.2.2.2.1
       · exact hfBorrow.2.2.2.2.2.2 τ hτ)
-    hseq
-      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hroot)
+    (hcurrent.mono_alpha (Finset.empty_subset _)) hwBorrow.2.2.2.2.1
+      (fun σ hσ => hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow σ
+        (List.mem_cons_of_mem _ hσ))
+      (hinv.hiddenInv.hiddenDistinct.read hroot)
       (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr, hcyc⟩

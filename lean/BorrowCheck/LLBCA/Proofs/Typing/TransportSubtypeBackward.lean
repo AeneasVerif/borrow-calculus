@@ -75,6 +75,84 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     hto hvalid hallτs hseq hfree hdist hhidΓ
   exact ⟨v', hs, he, hw, hv, hc, hr⟩
 
+/-- **Typed sequence transport** (split validity): `transportSubtypeSequenceBackward` whose head
+    step is the (extended, possibly hidden-binding) typing `has_type(v, τ_f)` of the source instead
+    of a binding-free step from its image: the head is retargeted by `Key′`
+    (`transportTypedBackward`, with a reflexive trans-free step), the tail `τ_f ≤ τ⃗` by the
+    sequence transport (`transportSubtypeBackwardCoreH`). Proof-only. -/
+theorem transportTypedSequenceBackwardH {Δ : TyVarCtx}
+    {Γ Γ' Γh : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed)
+    (hΛ₀ : Λ₀ ⊆ Λ)
+    (hΛ : v.loanSet ⊆ Λ)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hvalid : v.AllValidLifetimesH Γ' Γh)
+    (hl : ∀ α, BC.LftLive Γ' α → BC.LftLive Γh α)
+    (hallτs : ∀ σ ∈ τ_f :: τs, BC.Value.AllValidLifetimes Γ' σ)
+    (ht : HasType D Δ Γ Α v τ_f)
+    (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τs)
+    (hfree : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v.hiddenAdt) (hdist : v.HiddenDistinct)
+    (hhidΓ : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) :
+    ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v (τ_f :: τs) v' ∧
+      (v'.toBC = (latestFuture τ_f τs)) ∧
+      v'.WellFormed D Δ Γ Α true ∧
+      v'.AllValidLifetimesH Γ' Γh ∧
+      (∀ (Alpha : Finset Lifetime),
+        (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+        v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+      v'.cyclicSet ⊆ v.cyclicSet ∧ v'.retained = v.retained := by
+  obtain ⟨v₁, hsub₁, hto₁, hwf₁, -, hvalid₁, hclean₁, -, hhid₁, hcyc₁, hret₁⟩ :=
+    transportTypedBackward hD hl ht rfl rfl hΛ hwf.to_allowDead hvalid
+      (hallτs τ_f List.mem_cons_self) (.refl rfl) (hfree τ_f List.mem_cons_self) hdist hhidΓ
+  have hdist₁ : v₁.HiddenDistinct := by
+    show v₁.hiddenAdtM.Nodup
+    rw [hsub₁.hiddenAdtM_eq]
+    exact hdist
+  have hhid₁Γ : ∀ a ∈ v₁.hiddenOf, a ∈ Γ.hidden :=
+    fun a ha => hhidΓ a (Multiset.mem_of_le (Value.hiddenOf_le hhid₁ hret₁.le) ha)
+  have hfree₁ : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v₁.hiddenAdt :=
+    fun σ hσ => Disjoint.mono subset_rfl hhid₁ (hfree σ hσ)
+  obtain ⟨v_f, hrest, hto_f, hwf_f, hvalid_f, hclean_f, -, hcyc_f, hret_f⟩ :=
+    (transportSubtypeBackwardCoreH (Λ := Λ ∪ v₁.loanSet) hD Finset.subset_union_right hwf₁
+      hvalid₁ hl hto₁ (hallτs τ_f List.mem_cons_self)
+      (BC.Subtype.refl' τ_f) (hfree₁ τ_f List.mem_cons_self) (hfree₁ τ_f List.mem_cons_self)
+      hdist₁ hhid₁Γ).2 (Λ₀ := Λ₀ ∪ v.loanSet)
+      (Finset.union_subset (hΛ₀.trans Finset.subset_union_left)
+        (hΛ.trans Finset.subset_union_left))
+      (fun σ hσ => hallτs σ (List.mem_cons_of_mem _ hσ)) hseq
+      (fun σ hσ => hfree₁ σ (List.mem_cons_of_mem _ hσ))
+  exact ⟨v_f, ⟨v₁, hsub₁.antiLoanSet hΛ₀, hto₁, ⟨Γh, hvalid₁.toValid hl⟩, hrest⟩, hto_f, hwf_f,
+    hvalid_f, fun Alpha hdead => Nat.le_trans (hclean_f Alpha hdead) (hclean₁ Alpha hdead),
+    hcyc_f.trans hcyc₁, hret_f.trans hret₁⟩
+
+/-- **Typed sequence transport** (`transportTypedSequenceBackwardH` with one validity
+    context). Proof-only. -/
+theorem transportTypedSequenceBackward {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed)
+    (hΛ₀ : Λ₀ ⊆ Λ)
+    (hΛ : v.loanSet ⊆ Λ)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hvalid : v.AllValidLifetimes Γ')
+    (hallτs : ∀ σ ∈ τ_f :: τs, BC.Value.AllValidLifetimes Γ' σ)
+    (ht : HasType D Δ Γ Α v τ_f)
+    (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τs)
+    (hfree : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v.hiddenAdt) (hdist : v.HiddenDistinct)
+    (hhidΓ : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) :
+    ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v (τ_f :: τs) v' ∧
+      (v'.toBC = (latestFuture τ_f τs)) ∧
+      v'.WellFormed D Δ Γ Α true ∧
+      v'.AllValidLifetimes Γ' ∧
+      (∀ (Alpha : Finset Lifetime),
+        (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+        v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+      v'.cyclicSet ⊆ v.cyclicSet ∧ v'.retained = v.retained := by
+  obtain ⟨v', hs, he, hw, hv, hc, hr⟩ := transportTypedSequenceBackwardH (Γh := Γ') hD hΛ₀ hΛ hwf
+    (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hallτs ht hseq hfree hdist hhidΓ
+  exact ⟨v', hs, he, hw, hv.valid, hc, hr⟩
+
 /-- `transportSubtypeSequenceBackward`, additionally keeping frozen lifetimes
     under a condition `P` that makes the source frozen up to hidden shared
     loans and the target views frozen or hidden (`Γ.frozenOrHidden`). Under `P` the transport runs with split
