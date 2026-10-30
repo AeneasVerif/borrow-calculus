@@ -765,14 +765,9 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               | some as =>
                   obtain ⟨-, hηs, -⟩ := (hfield _ rfl).2.2 hc
                   refine ⟨Td, as, rfl, hd, hα as rfl, htag, hηs, ?_, ?_⟩
-                  · -- TODO(exadt-w3): the folding branch of Subtype-Adt now requires
-                    -- `{η⃗} ∩ ({α⃗'} ∪ ⋃_j lifetimes_nl(τ'_j)) = ∅` (6c6e320f) for every folded
-                    -- target, here the strict view of an already folded source; the
-                    -- well-formedness of a folded ADT value does not state this disjointness
-                    -- (e.g. `S<'a> { ∃'e. f : &'a u32 }` folded as `S<η>` with hidden list `[η]`
-                    -- is well formed). Missing: the disjointness as part of the well-formedness of
-                    -- folded ADT values (invariant change, owner decision).
-                    sorry
+                  · intro h
+                    rw [hc] at h
+                    cases h
                   intro fields he i hi' hif
                   simpa only [strictView_list_map, List.getElem_map, BC.ExtLftCtx.ext_ctx] using
                     (((hfield fields he).2.2 hc).2.2 i
