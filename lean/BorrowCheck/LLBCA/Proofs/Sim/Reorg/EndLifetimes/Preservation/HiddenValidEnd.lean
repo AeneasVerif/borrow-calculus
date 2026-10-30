@@ -1069,8 +1069,11 @@ theorem DirectReorgEnd.hiddenConstraintsValid {D : BC.DeclCtx} {Δ : TyVarCtx} {
       -- content being moved below it (segment transport across `subtyped_val_sequence`).
       sorry
   | cyclicResBorrowMutReturn =>
-      -- TODO(exadt-w3): ReorgEnd-CyclicReservedBorrow-MutableReturn. A jump to the content needs
-      -- `λ ≤ β₀` with `β₀` dead: none; the content moves to the loan's place.
+      -- TODO(exadt-w3): ReorgEnd-CyclicReservedBorrow-MutableReturn. No segment enters the cyclic
+      -- reserved loan (path conditions) and the jump through the cyclic reserved borrow `ℓ`
+      -- needs `λ ≤ β₀` with `β₀` dead; but a shared loan or a nested jump target inside the
+      -- content moves with it to the loan's place (segment transport across both
+      -- `subtyped_val_sequence`s, as for the other moving rules).
       sorry
 
 /-- **`hidden_constraints_valid` along a checked ReorgEnd trace.** -/
