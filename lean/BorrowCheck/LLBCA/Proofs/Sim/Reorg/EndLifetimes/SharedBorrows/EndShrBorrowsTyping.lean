@@ -422,7 +422,7 @@ theorem HasTypeY.shrBorrow_kill {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       (K := Γn.consumed ∪ (Yn + Un + (Value.shrBorrow ℓ α₀ τ₀ α τ_b).hiddenOf).toFinset) hD
       (new := .deadShrBorrow none τ₀ τ_b)
       (fun h hnf => shrBorrow_kill_step (BC.Ctx.Le.lftDead h.2.1 hd) hnf)
-      (fun _ _ => by rw [add_zero]; exact .deadShrBorrow rfl) hwf (.base rfl rfl)
+      (fun _ _ _ => by rw [add_zero]; exact .deadShrBorrow rfl) hwf (.base rfl rfl)
       (.base rfl rfl) ?_
       (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
         (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
@@ -488,7 +488,7 @@ theorem HasType.endHardShrBorrows {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
           rw [add_zero]
           exact HasTypeY.shrBorrow_kill hD holdW hΓ'.1 (BC.Ctx.Le.lftDead hΓ'.2.1 hdα) h)
         (fun hΓ' hnf => shrBorrow_kill_step (BC.Ctx.Le.lftDead hΓ'.2.1 hdα) hnf)
-        (fun _ _ => by rw [add_zero]; exact .deadShrBorrow rfl)
+        (fun _ _ _ => by rw [add_zero]; exact .deadShrBorrow rfl)
         hwf ht hr hw
         (fun {Q c R c'} hrc hQR hwc => by
           rw [add_zero]
