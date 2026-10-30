@@ -1156,6 +1156,8 @@
 #let jhastypey(dctx, delta, gamma, alpha, y, u, v, tau) = $#dctx, #delta, #gamma, #alpha, #y, #u tack.r #v subtype #tau$
 /// own(v): the hidden or retained list held by the root of an LLBCα value
 #let pown(x) = $#box[#raw("own")$(#x)$]$
+/// bindable(v): the list that HasType-Tail may bind at a DMB or ARL v (undefined elsewhere)
+#let pbindable(x) = $#box[#raw("bindable")$(#x)$]$
 /// strip_retained(Ω, X): Ω with the lifetimes of X removed from every retained list
 #let pstripret(o, x) = $#box[#raw("strip_retained")$(#o, #x)$]$
 /// ghost_unused(𝒟, Δ, Ω, π, Ω'): unwrapping the ghost holder at π keeps every enclosing typing

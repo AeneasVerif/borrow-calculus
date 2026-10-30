@@ -1312,14 +1312,21 @@ its own subtree or left unused by its ancestors, never those of a sibling. The j
 $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau$)$ types $v$ with the budget $Y$ (a finite multiset),
 which funds the hidden lifetimes of $v$, and the binding budget $U subset.eq Y$, the lifetimes the
 derivation may bind, where
-$Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$). HasType-Tail binds lifetimes
-of the binding budget by a chain, and HasType-Bot by a chain followed by forgettability (checked with nothing consumed). Tuples and constructor
+$Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$).
+A typing binds a lifetime only where #llbca subtyping can bind it on the value itself:
+HasType-Fold folds a constructor application with its own hidden list, in order (Subtype-Adt);
+HasType-Tail binds lifetimes of the binding budget by a chain only at a dead mutable borrow or an activated
+reserved loan, from the list it holds (Subtype-DeadMutableBorrow, Subtype-ActivatedReservedLoan);
+HasType-CyclicMutableBorrow relates the current type of a cyclic mutable borrow to the type of
+its content (Subtype-CyclicMutableBorrow); and HasType-Bot binds by a chain followed by forgettability, both within
+the hidden lifetimes of the value (Subtype-Bot; forgettability is checked with nothing consumed). Tuples and constructor
 applications split and fund the budgets as in Forgettable-Tuple and Forgettable-Adt, and, unlike them but as in
 the split of extended subtyping, each component sees the binding budgets allotted to its siblings as
 consumed (a sibling only needs to avoid what the others bind, not what merely funds them); a
 multiset used as a set stands for its support, so a lifetime lying in the binding budgets of
-two siblings is consumed for both. The other values (in particular the folded ADT
-values and the cyclic mutable borrows) are typed by HasType-Exact, which uses the hidden
+two siblings is consumed for both. The fields of a constructor application see its list as consumed unless
+HasType-Fold binds it. The other values (in particular the folded ADT
+values) are typed by HasType-Exact, which uses the hidden
 lifetimes $#pown($v$)$ held by the root of $v$ ($without$ is the multiset difference):
 $
   #pown($#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$)$) &::= #ov($eta$) \
@@ -1331,6 +1338,14 @@ $
 $
 A cyclic mutable borrow holds the hidden lifetimes of its content $v_c$, as the dead mutable borrow
 replacing it in ReorgEnd-CyclicMutableBorrow does: its image exposes $tau_c$, which may mention them.
+HasType-Tail binds only at a value $v$ for which $#pbindable($v$)$ is defined (a dead mutable borrow or an
+activated reserved loan, whose image does not depend on the values it contains), and only lifetimes of
+$#pbindable($v$)$, the list that $v$ holds; $#pbindable($v$)$ is undefined at the other values, where
+HasType-Tail binds nothing:
+$
+  #pbindable($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#ov($eta$)$)$) &::= #ov($eta$) \
+  #pbindable($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$, $#ov($eta$)$)$) &::= #ov($eta$)
+$
 The typing of a value uses its hidden lifetimes as both budgets:
 $
   #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$) ::=
@@ -1358,6 +1373,8 @@ $
       $Y_1 union.plus Y_2 subset.eq Y
         quad U_1 union.plus Y_2 subset.eq U
         quad U_1 subset.eq Y_1$,
+      $Y_2 != emptyset arrow.r.double
+        #pbindable($v$) "is defined and" U_1 union.plus Y_2 subset.eq #pbindable($v$)$,
       $Y_2 inter #cs($Gamma$) = emptyset
         quad #pnoforbidden($Gamma$, $tau'$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau'$)$,
@@ -1382,11 +1399,39 @@ $
         quad forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k
         quad union.plus.big_k U_k subset.eq U
         quad forall k. thin U_k subset.eq Y_k$,
-      $forall k. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != k) U_j$)$,
+      $forall k. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union {#ov($eta$)} union union.plus.big_(j != k) U_j$)$,
         $Alpha$, $Y_k$, $U_k$, $upsilon_k$, $tau'_k$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $U$,
         $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$)$,
         $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($tau'_k$)$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-Fold],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad n < #dfield($T_d$, "constructors").#kw("length")
+        quad #ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        quad forall j. thin #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $#ov($eta_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length")
+        quad #pnodup($#ov($eta_l$)$)
+        quad {#ov($eta_l$)} inter #cs($Gamma$) = emptyset$,
+      $forall i. thin alpha'^?_i in.not #lforbidden($Gamma$)
+        quad forall j. thin #pnoforbidden($Gamma$, $tau'_j$)$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau'_j,
+        #dconsexistsat($T_d$, $n$, $l$) |-> eta_l}$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $#ov($eta_l$) union.plus union.plus.big_k Y_k subset.eq Y
+        quad forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k
+        quad #ov($eta_l$) union.plus union.plus.big_k U_k subset.eq U
+        quad forall k. thin U_k subset.eq Y_k$,
+      ${#ov($eta_l$)} inter union.big_k U_k = emptyset$,
+      $forall k. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != k) U_j$)$,
+        $Alpha$, $Y_k$, $U_k$, $upsilon_k$, $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$,
+        $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$)$,
+        $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -1401,6 +1446,22 @@ $
       $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $U_c$, $v_c$, $tau'_c$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $U$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
+        $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [HasType-CyclicMutableBorrow],
+      $Gamma tack.r alpha^? >= beta^? quad alpha^?, beta^? in.not #lforbidden($Gamma$)$,
+      $#xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
+        quad #pnoforbidden($Gamma$, $tau_p$) quad #pnoforbidden($Gamma$, $tau'_p$)$,
+      $Y_2 subset.eq #phiddenof($v_c$)
+        quad Y_2 subset.eq U
+        quad Y_2 inter #cs($Gamma$) = emptyset$,
+      $#ch($Gamma$, $Y_2$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)
+        quad #pnoforbidden($Gamma$, $tau'_c$)$,
+      $#phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau'_c$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$,
+        $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
@@ -1442,11 +1503,12 @@ $
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-Bot],
-      $Y_1 union.plus X subset.eq U quad (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
+      $Y_1 union.plus X subset.eq U quad Y_1 union.plus X subset.eq #phiddenof($v$)
+        quad (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
         quad #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $#tobc($v$)$, $tau'$)$,
       $#xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $emptyset$, $Alpha$, $#kw("false")$, $tau'$)
         quad #jcompat($cal(D)$, $tau'$, $tau_b$)$,
-      $#fv($#lxext($#lxctx($Gamma$)$)$, $emptyset$, $Alpha$, $Y$, $U$, $#kw("false")$, $v$)
+      $#jforgetv($cal(D)$, $Delta$, $#lxext($#lxctx($Gamma$)$)$, $Alpha$, $#kw("false")$, $v$)
         quad cal(D) tack.r v ~ tau_b quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $#tbot($tau_b$)$)$,
     ) $),
@@ -2225,7 +2287,7 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-CyclicMutableBorrow],
       $Gamma tack.r alpha^? >= beta^?
         quad #xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
-        quad #xs($Gamma$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)$,
+        quad #ch($Gamma$, $#phiddenof($v_c$)$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$,
           $Lambda union {ell}$, $v_c$, $v'_c$)
         quad #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_c$)$,
