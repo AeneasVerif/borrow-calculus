@@ -255,8 +255,8 @@ theorem runtime_freshLifetime_framed
   subst hΓb
   -- Reorg-RenameHidden first when `α` is hidden or occurs outside the layout annotations
   -- (`freshLifetime_frame_prepare`), then Reorg-FreshLifetime.
-  obtain ⟨Γ₁, E₁, hΓ₁, hr₁, hi₁, hE₁, hαh, hfresh₁, hαE, hv₁, hft₁⟩ :=
-    freshLifetime_frame_prepare hi hf hv hfresh
+  obtain ⟨Γ₁, E₁, hΓ₁, hr₁, hi₁, hE₁, hαh, hfresh₁, hαE, hv₁, hft₁, -, -⟩ :=
+    freshLifetime_frame_prepare hi hf hv hfresh ∅
   refine ⟨Γ₁.addLive α, E₁, ν, ?_,
     Reorg.trans hr₁ (.single (.freshLifetime hfresh₁ hαE rfl rfl)), hi₁.addLive hfresh₁ hαE, hν,
     fun _ _ => rfl, hE₁ ν, hv₁,
@@ -293,6 +293,30 @@ theorem runtime_equiv_framed
     payloads_frozen_hidden_mono hle'.2.subset hv,
     HFrameTransport.of_plain (FrameTransport.refl _) hle'.2.subset⟩
 
+/-- Renaming a lifetime `η` away when it is hidden, with the payload provenance and the caller
+    frames (`freshLifetime_frame_prepare`), keeping the lifetimes of `A` which are not hidden not
+    hidden. -/
+theorem unhide_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
+    (η : Lifetime) (A : Finset Lifetime) :
+    ∃ Γ₁ Ω₁, Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+      (∀ ν, Ω₁.toBCWithSymbols ν = Ω.toBCWithSymbols ν) ∧ η ∉ Γ₁.hidden ∧
+      (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ₁.hidden)) ∧
+      HFrameTransport Γ.hidden Γ₁.hidden Ω.outFrames Ω₁.outFrames ∧
+      Γ₁.frozen = Γ.frozen ∧ (∀ x ∈ A, x ∉ Γ.hidden → x ∉ Γ₁.hidden) := by
+  by_cases hη : η ∈ Γ.hidden
+  case pos =>
+    obtain ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, -, -, h₈, h₉, h₁₀, h₁₁⟩ :=
+      freshLifetime_frame_prepare hinv hf hvars (LftCtx.toBC_fresh_of_hidden hη) A
+    exact ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, h₈, h₉, h₁₀, h₁₁⟩
+  case neg =>
+    exact ⟨Γ, Ω, rfl, Reorg.refl, hinv, fun _ => rfl, hη, hvars, HFrameTransport.refl _ _, rfl,
+      fun _ _ h => h⟩
+
 theorem runtime_lifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
     {saved E : Env} {ν : SymbolId → SymbolId} {ρ : Lifetime → Lifetime}
@@ -303,13 +327,14 @@ theorem runtime_lifetime_framed
     (hfixed : ∀ α ∈ Γ.frozen, ρ α = α)
     {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γ.hidden saved E.outFrames)
     (hretained : saved.substLifetimes ρ = saved)
-    (hstep : BC.DirectReorg D Δ.toBC Γb (E.toBCWithSymbols ν) (Γb.substLifetimes ρ)
-      ((E.toBCWithSymbols ν).substLifetimes ρ)) :
+    (hρ : Function.Injective ρ ∨ ∃ α β, ρ α = β ∧ BC.LftEq Γb (some α) (some β) ∧
+      α ∉ Γb.frozen ∧ ∀ α' ≠ α, ρ α' = α') :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.substLifetimes ρ)
       ((E.toBCWithSymbols ν).substLifetimes ρ) ν S := by
   subst hΓb
-  by_cases hinj : Function.Injective ρ
-  · -- Reorg-SubstLifetimes, as in `reorganization_step_sim`: the hidden lifetimes are renamed
+  rcases hρ with hinj | ⟨α, β, hmap, heq, hfrozen, hfix⟩
+  case inl =>
+    -- Reorg-SubstLifetimes, as in `reorganization_step_sim`: the hidden lifetimes are renamed
     -- with the others (`LftCtx.substInj`).
     have hsub := LftCtx.isSubst_substInj ρ hinj Γ
     refine ⟨Γ.substInj ρ hinj, E.substLifetimes ρ, ν, LftCtx.toBC_substInj ρ hinj Γ,
@@ -320,13 +345,39 @@ theorem runtime_lifetime_framed
       rw [Env.toBC_substLifetimes, env_symbols_lifetimes_commute]
     · exact rename_env_var_frozen_hidden (fun α hα => hfixed α (hf hα))
         (fun α hα => Finset.mem_image_of_mem ρ hα) hv
-  · -- TODO(exadt-w3): Reorg-CollapseLifetimes with hidden lifetimes (`ρ` not injective, so
-    -- `hstep` is a collapse): build the LLBCα context `Γ'` with `LftCtx.IsSubst ρ Γ Γ'` and
-    -- `toBC(Γ') = ρ(toBC(Γ))` (the open collapse case of `reorganization_step_sim`), then
-    -- `Env.SimInvariant.substLifetimes` (`LftSubstCompat.of_collapse`), the BC image by
-    -- `Env.toBC_substLifetimes`, payloads by `rename_env_var_frozen_hidden`, caller frames by
-    -- `rename_caller_hframeTransport`.
-    sorry
+  case inr =>
+    -- Reorg-CollapseLifetimes, as in `collapse_sim`: the hidden ones among `α` and `β` are
+    -- renamed away first (Reorg-RenameHidden), then neither is hidden.
+    obtain ⟨Γ₁, E₁, hΓ₁, hr₁, hi₁, hE₁, hα₁, hv₁, hft₁, hF₁, -⟩ :=
+      unhide_frame_prepare hi hf hv α ∅
+    obtain ⟨Γ₂, E₂, hΓ₂, hr₂, hi₂, hE₂, hβ₂, hv₂, hft₂, hF₂, hα₂⟩ :=
+      unhide_frame_prepare hi₁ (hF₁ ▸ hf) hv₁ β {α}
+    have hα₂' : α ∉ Γ₂.hidden := hα₂ α (Finset.mem_singleton_self α) hα₁
+    have hctx : Γ₂.toBC = Γ.toBC := hΓ₂.trans hΓ₁
+    have hF : Γ₂.frozen = Γ.frozen := hF₂.trans hF₁
+    rw [← hctx] at heq hfrozen
+    obtain ⟨Γ', hΓ', hH', hF', hr, hi'⟩ :=
+      collapse_sim_visible hi₂ hα₂' hβ₂ hmap heq hfrozen hfix
+    have hfixed₂ : ∀ x ∈ Γ₂.frozen, ρ x = x := fun x hx => hfixed x (hF ▸ hx)
+    have hH : ∀ x ∈ Γ₂.hidden, ρ x = x := fun x hx => hfix x (fun he => hα₂' (he ▸ hx))
+    have himage : Γ₂.hidden.image ρ = Γ'.hidden := by
+      rw [hH']
+      ext x
+      constructor
+      · intro hx
+        obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+        rw [hH y hy]
+        exact hy
+      · intro hx
+        exact Finset.mem_image.mpr ⟨x, hx, hH x hx⟩
+    have hframes := rename_caller_hframeTransport hi₂ hfixed₂
+      (hsaved.trans (hft₁.trans hft₂)) hretained
+    rw [himage] at hframes
+    refine ⟨Γ', E₂.substLifetimes ρ, ν, by rw [hΓ', hctx], Reorg.trans hr₁ (Reorg.trans hr₂ hr),
+      hi', hν, fun _ _ => rfl, ?_, ?_, (hft₁.trans hft₂).trans hframes⟩
+    · rw [Env.toBCWithSymbols_substLifetimes, hE₂, hE₁]
+    · exact rename_env_var_frozen_hidden (fun x hx => hfixed₂ x (hF ▸ hf hx))
+        (fun x hx => himage ▸ Finset.mem_image_of_mem ρ hx) hv₂
 
 theorem runtime_end_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
