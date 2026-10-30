@@ -48,15 +48,15 @@ private theorem Write.hwrap_shcOpaque {w x : Value} {S : PathElems}
   · obtain ⟨c, rfl, -⟩ := hw.hwrap_cyclicResLoan_target hr hS
     trivial
 
-/-- The hidden constraints justified inside a value below the mode are those justified inside
+/-- The hidden constraints justified inside a value below a lifetime are those justified inside
     the value with a hidden shared loan wrapped below it: the wrap inserts a single `loan` edge,
     through a shared loan, which `shared_hidden_constraints` visits and which sets no path
     condition. -/
-theorem Value.SatBelow.of_hwrap {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}
-    {v v' : Value} {S : PathElems} (hcur : Read v S cur)
-    (hwrite : Write v S (.shrLoan false ℓ' βw cur) v') (h : Value.SatBelow Γ' H m v') :
-    Value.SatBelow Γ' H m v := by
-  intro α₀ ρ hm hρ hle lam η P hlam hadt hP hE
+theorem Value.PlainSatBelow.of_hwrap {Γ' : LftCtx} {ρ : Lifetime} {v v' : Value}
+    {S : PathElems} (hcur : Read v S cur)
+    (hwrite : Write v S (.shrLoan false ℓ' βw cur) v') (h : Value.PlainSatBelow Γ' ρ v') :
+    Value.PlainSatBelow Γ' ρ v := by
+  intro lam η P hlam hadt hP hE
   obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
   obtain ⟨R, w', hR, hreadR, hw'⟩ := Write.hwrap_forward hcur hwrite hr
   have hadt' : ∃ vs', w' = .adt T n cons αs? τs vs' ηs := by
@@ -65,7 +65,7 @@ theorem Value.SatBelow.of_hwrap {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.Ext
     case inr => exact hW'.hwrap_adt_source hS'
   obtain ⟨vs', rfl⟩ := hadt'
   obtain ⟨hmb, hrl⟩ := hP
-  refine h α₀ ρ hm hρ hle lam η R hlam ⟨T, n, cons, αs?, τs, vs', ηs, hreadR, hη⟩
+  refine h lam η R hlam ⟨T, n, cons, αs?, τs, vs', ηs, hreadR, hη⟩
     ⟨?_, ?_⟩ ?_
   case refine_1 =>
     intro P₁ P₂ ℓ'' α₀' α τ_p_0 τ_p v_c hPe hb
@@ -106,6 +106,20 @@ theorem Value.SatBelow.of_hwrap {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.Ext
         case inr => exact hW'.hwrap_shcOpaque hrS' hS' hop
       obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hPe
       exact hE Q₁ e P₂' w₀ hP' hx₀ hop₀
+
+/-- `Value.PlainSatBelow.of_hwrap` below the mode. -/
+theorem Value.SatBelow.of_hwrap {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}
+    {v v' : Value} {S : PathElems} (hcur : Read v S cur)
+    (hwrite : Write v S (.shrLoan false ℓ' βw cur) v') (h : Value.SatBelow Γ' H m v') :
+    Value.SatBelow Γ' H m v :=
+  fun α₀ ρ hm hρ hle => (h α₀ ρ hm hρ hle).of_hwrap hcur hwrite
+
+/-- `Value.PlainSatBelow.of_hwrap` below the bounds. -/
+theorem Value.SatBelowBound.of_hwrap {Γ' : LftCtx} {H : Finset Lifetime}
+    {U : List (Option Lifetime)} {v v' : Value} {S : PathElems} (hcur : Read v S cur)
+    (hwrite : Write v S (.shrLoan false ℓ' βw cur) v') (h : Value.SatBelowBound Γ' H U v') :
+    Value.SatBelowBound Γ' H U v :=
+  fun ρ hρ hρU => (h ρ hρ hρU).of_hwrap hcur hwrite
 
 end BorrowCheck.LLBCA
 

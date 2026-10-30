@@ -823,6 +823,15 @@ theorem HiddenLogicalRead.of_jumpsIn {Γ : BC.LftCtx} {Ω Ω' : Env} {«λ» : L
       obtain ⟨π', hl'⟩ := hin.2 hl
       exact .crb hr hP hl' hβ ih
 
+/-- What lies logically below a value of `Ω` is a value of `Ω`. -/
+theorem HiddenLogicalRead.envRead {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w : Value}
+    {π : Path} (hv : EnvRead Ω π v) (h : HiddenLogicalRead Γ Ω «λ» v w) :
+    ∃ π', EnvRead Ω π' w := by
+  induction h generalizing π with
+  | read hr _ => exact ⟨_, hv.append hr⟩
+  | cml _ _ hb _ ih => exact ih (hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)))
+  | crb _ _ hl _ _ ih => exact ih (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
+
 /-- Prepending one step of a read to the first segment of a logical read. -/
 theorem HiddenLogicalRead.step {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w x : Value}
     {e : PathElem} (hc : v.childAt e = some w)
