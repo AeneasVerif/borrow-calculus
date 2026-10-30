@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.NoHardShrBorrow
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenReadTransport
 
 @[expose] public section
 
@@ -43,13 +44,26 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hvt, -⟩ :=
     h.sharedLoanTarget hloan husable
   have hup' := hvt.upToSat hαU hU.toBoundAt.boundsVisible hup
+  have hβ : ¬ BC.LftDead (Γ.killSet Alpha) β := by
+    intro hd
+    obtain ⟨b, rfl, hb⟩ := BC.LftLe.live_of_live hα₀Live hα₀β
+    cases hd with
+    | mem hn => exact hn hb
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe (Γ.killSet Alpha) u₀ x ∧
       Value.BoundAtLoan Ω' (x :: U) (.shrLoan vis_l' ℓ γ v_l') := by
-    -- TODO(exadt-w1): the bounds of a shared loan's content along a root end transform:
-    -- `Value.BoundAt Ω U v_l` relocated to `Ω'` (the bounding shared loan, of a lifetime above
-    -- `α₀` hence usable, is kept with a larger lifetime `x`, `sharedLoanTarget`, and the logical
-    -- read from its content to `v_l` is transported along the transform to one to `v_l'`).
-    sorry
+    refine Value.BoundAtLoan.relocateSegLive hα₀Live hαU ?_ ?_ ?_ (h.slUnique hwf) hβ hloan' hU
+    · intro π_o vis_o ℓ_o ρ_o w hro hρo
+      obtain ⟨π_o', vis_o', x, w', hro', -, -, hρx, hview, -⟩ :=
+        h.sharedLoanTarget hro ⟨α₀, hα₀Live, hαU ρ_o hρo⟩
+      exact ⟨π_o', vis_o', x, w', hro', hρx, hview.2.2⟩
+    · intro π ℓ' Α β' τ_p_0 τ_p τ_c_0 τ_c v_c hb
+      obtain ⟨π', β'', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hrel, -, -⟩ :=
+        h.cyclicMutBorrowTarget hb
+      exact ⟨π', Α, β'', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hrel.segLive⟩
+    · intro π vis ℓ' Α β₀ β' τ_f τs c hl
+      obtain ⟨π', vis', β'', τs', c', hl', hrel, -, -⟩ :=
+        h.reservedRecordsRel.cyclicResLoan_target hl
+      exact ⟨π', vis', Α, β'', τ_f, τs', c', hl', hrel.segLive⟩
   exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
     lftLe_bounds_cons hαU hu₀ hx, hU', hup'.addBound hu₀ hx⟩
 

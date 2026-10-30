@@ -23,6 +23,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Typing.BoundAtBasic
+public import BorrowCheck.LLBCA.Proofs.Typing.SegLive
 
 @[expose] public section
 
@@ -218,7 +219,8 @@ theorem HiddenLogicalRead.decouple {Ω : Env} {U : List (Option Lifetime)} {L l 
     and a larger lifetime, with an `R`-related content (`himage`); and a transport of the logical
     reads from an `R`-related content to a shared loan of identifier `ℓ`, for the reads whose
     path conditions on the lifetimes of `Ω` hold for `ρ` in `Γ` and for `α₀` in `Γk` (`htr`);
-    the shared loan `ℓ` of `Ω'` being unique (`hslUnique`). -/
+    the shared loan `ℓ` of `Ω'` being unique (`hslUnique`) and its lifetime `β` in `Ω` not dead
+    in `Γk`. -/
 theorem Value.BoundAtLoan.relocateLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ : Lifetime}
     (hα₀ : BC.LftLive Γk α₀) {U : List (Option Lifetime)}
     (hαU : ∀ u ∈ U, BC.LftLe Γk (some α₀) u)
@@ -232,11 +234,13 @@ theorem Value.BoundAtLoan.relocateLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ :
       {α₁ : Option Lifetime} {c₁ : Value},
       (∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
         BC.LftLe Γ (some ρ) (some y) ∧ BC.LftLe Γk (some α₀) (some y)) →
-      EnvRead Ω π w → R w w' → HiddenLogicalRead Γs Ω ρs w (.shrLoan vis₁ ℓ α₁ c₁) →
+      EnvRead Ω π w → R w w' → ¬ BC.LftDead Γk α₁ →
+      HiddenLogicalRead Γs Ω ρs w (.shrLoan vis₁ ℓ α₁ c₁) →
       ∃ vis₂ α₂ c₂, HiddenLogicalRead Γ Ω' ρ w' (.shrLoan vis₂ ℓ α₂ c₂))
     (hslUnique : ∀ {π π' : Path} {vis vis' : Bool} {α α' : Option Lifetime} {v v' : Value},
       EnvRead Ω' π (.shrLoan vis ℓ α v) → EnvRead Ω' π' (.shrLoan vis' ℓ α' v') → π' = π)
     {vis vis' : Bool} {β γ : Option Lifetime} {v_l v_l' : Value} {π_l' : Path}
+    (hβ : ¬ BC.LftDead Γk β)
     (hloan' : EnvRead Ω' π_l' (.shrLoan vis' ℓ γ v_l'))
     (hU : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l)) :
     ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γk u₀ x ∧
@@ -260,9 +264,109 @@ theorem Value.BoundAtLoan.relocateLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ :
   · cases heq
     exact hfin (.read (Read.base rfl rfl) ShcPath.nil)
   · obtain ⟨vis₂, α₂, c₂, hy⟩ :=
-      htr hconds (hro.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hRw hlog'
+      htr hconds (hro.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hRw hβ hlog'
     exact hfin (HiddenLogicalRead.step (e := .loan) rfl
       (fun _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hy)
+
+/-! ### Transport of the logical reads with live path conditions -/
+
+/-- **Transport of a logical read whose path conditions hold for a live lifetime** along an
+    environment change `Ω ↦ Ω'` relating the contents of the cyclic mutable borrows and of the
+    cyclic reserved loans of `Ω` to those of their images by `Value.SegLive Γk` (`hcmb`, `hcrl`):
+    a logical read from `w` (read in `Ω`) for `ρs` in `Γs`, whose conditions on the lifetimes of
+    `Ω` hold for `ρ` in `Γ` and for `α₀` live in `Γk` (`hconds`, as produced by
+    `HiddenLogicalRead.decouple`), ending at a key, has an image from any `Value.SegLive Γk`-image
+    of `w`, for `ρ` in `Γ`, ending at the corresponding key. -/
+theorem HiddenLogicalRead.transportLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ : Lifetime}
+    (hα₀ : BC.LftLive Γk α₀)
+    (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+        Value.SegLive Γk v_c v'_c)
+    (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) →
+      ∃ π' vis' Α' β' τ'_f τs' c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ Value.SegLive Γk c c')
+    {Γ Γs : BC.LftCtx} {ρ ρs : Lifetime}
+    (hconds : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
+      BC.LftLe Γ (some ρ) (some y) ∧ BC.LftLe Γk (some α₀) (some y))
+    {ℓk : LoanId} {w x : Value} (h : HiddenLogicalRead Γs Ω ρs w x)
+    (hkey : Value.SegKey Γk ℓk x x) (hkl : Value.KeyLive Γk x) :
+    ∀ {π : Path} {w' : Value}, EnvRead Ω π w → Value.SegLive Γk w w' →
+      ∃ x', HiddenLogicalRead Γ Ω' ρ w' x' ∧ Value.SegKey Γk ℓk x x' := by
+  have hc₁ : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) → BC.LftLe Γ (some ρ) (some y) :=
+    fun y hy hle => (hconds y hy hle).1
+  have hc₂ : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
+      BC.LftLe Γk (some α₀) (some y) :=
+    fun y hy hle => (hconds y hy hle).2
+  induction h with
+  | read hr hP =>
+      intro π w' hw hR
+      obtain ⟨P', x', hr', hk', hc'⟩ := hR.read hα₀ (hP.restrict hw hc₂) hr hkey hkl
+      exact ⟨x', .read hr' (hc' Γ ρ (hP.restrict hw hc₁)), hk'⟩
+  | @cml v₀ v v_i P_i vis ℓ_i Α Α' α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs π_b hr hP hb _ ih =>
+      intro π w' hw hR
+      obtain ⟨P', w₁, hr', hk', hc'⟩ := hR.read (ℓk := ℓk) hα₀ (hP.restrict hw hc₂) hr
+        ⟨vis, Α, α, τ_f, τs, rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq)
+      obtain ⟨vis₁, Α₁, α₁, τ_f₁, τs₁, rfl⟩ := hk'
+      obtain ⟨π', Α'', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_i, hb', hseg⟩ := hcmb hb
+      obtain ⟨x', hx', hkx⟩ := ih hkey hkl
+        (hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))) hseg
+      exact ⟨x', .cml hr' (hc' Γ ρ (hP.restrict hw hc₁)) hb' hx', hkx⟩
+  | @crb v₀ v v_i P_i vis ℓ_i Α Α' β_i β' β τ_f_0 τ_f τ_p τ'_f τs τs' π_l hr hP hl hβ _ ih =>
+      intro π w' hw hR
+      have hβmem := hl.cyclicResLoan_mem_lifetimesNL
+      obtain ⟨b, hb, hblive⟩ := BC.LftLe.live_of_live hα₀ (hc₂ _ hβmem hβ)
+      cases hb
+      obtain ⟨P', w₁, hr', hk', hc'⟩ := hR.read (ℓk := ℓk) hα₀ (hP.restrict hw hc₂) hr
+        ⟨Α, β, τ_f_0, τ_f, τ_p, τs, rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq; exact hblive)
+      obtain ⟨Α₁, β₁, τ_f_0₁, τ_f₁, τ_p₁, τs₁, rfl⟩ := hk'
+      obtain ⟨π', vis', Α'', β'', τ''_f, τs'', v'_i, hl', hseg⟩ := hcrl hl
+      obtain ⟨x', hx', hkx⟩ := ih hkey hkl
+        (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl))) hseg
+      exact ⟨x', .crb hr' (hc' Γ ρ (hP.restrict hw hc₁)) hl' (hc₁ _ hβmem hβ) hx', hkx⟩
+
+/-- **Relocation of the positional bounds along a change keeping the live segments**
+    (`Value.BoundAtLoan.relocateLive` with `R := Value.SegLive Γk`, the logical reads being
+    transported by `HiddenLogicalRead.transportLive`). -/
+theorem Value.BoundAtLoan.relocateSegLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ : Lifetime}
+    (hα₀ : BC.LftLive Γk α₀) {U : List (Option Lifetime)}
+    (hαU : ∀ u ∈ U, BC.LftLe Γk (some α₀) u)
+    (himage : ∀ {π_o : Path} {vis_o : Bool} {ℓ_o : LoanId} {ρ_o : Option Lifetime} {w : Value},
+      EnvRead Ω π_o (.shrLoan vis_o ℓ_o ρ_o w) → ρ_o ∈ U →
+      ∃ π_o' vis_o' x w', EnvRead Ω' π_o' (.shrLoan vis_o' ℓ_o x w') ∧
+        BC.LftLe Γk ρ_o x ∧ Value.SegLive Γk w w')
+    (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+        Value.SegLive Γk v_c v'_c)
+    (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) →
+      ∃ π' vis' Α' β' τ'_f τs' c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ Value.SegLive Γk c c')
+    {ℓ : LoanId}
+    (hslUnique : ∀ {π π' : Path} {vis vis' : Bool} {α α' : Option Lifetime} {v v' : Value},
+      EnvRead Ω' π (.shrLoan vis ℓ α v) → EnvRead Ω' π' (.shrLoan vis' ℓ α' v') → π' = π)
+    {vis vis' : Bool} {β γ : Option Lifetime} {v_l v_l' : Value} {π_l' : Path}
+    (hβ : ¬ BC.LftDead Γk β)
+    (hloan' : EnvRead Ω' π_l' (.shrLoan vis' ℓ γ v_l'))
+    (hU : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l)) :
+    ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γk u₀ x ∧
+      Value.BoundAtLoan Ω' (x :: U) (.shrLoan vis' ℓ γ v_l') := by
+  refine Value.BoundAtLoan.relocateLive hα₀ hαU (Value.SegLive Γk) himage ?_ hslUnique hβ
+    hloan' hU
+  intro Γ Γs ρ ρs π w w' vis₁ α₁ c₁ hconds hw hR hnd hlog
+  obtain ⟨x', hx', hk⟩ := hlog.transportLive hα₀ hcmb hcrl hconds
+    (ℓk := ℓ) ⟨rfl, hnd, vis₁, α₁, c₁, rfl, .refl rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq)
+    hw hR
+  obtain ⟨-, -, vis₂, α₂, c₂, rfl, -⟩ := hk
+  exact ⟨vis₂, α₂, c₂, hx'⟩
 
 end BorrowCheck.LLBCA
 

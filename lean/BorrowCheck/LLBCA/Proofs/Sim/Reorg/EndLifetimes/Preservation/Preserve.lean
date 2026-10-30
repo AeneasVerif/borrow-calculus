@@ -5391,7 +5391,7 @@ private theorem Env.RootEndTransform.targetRootSharedLoanUnique {Δ : TyVarCtx}
   h.transform.sharedLoanUnique
     (h.sourceRootSharedLoanUnique hwf)
 
-private theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
+theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'

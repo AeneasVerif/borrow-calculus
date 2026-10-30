@@ -1975,6 +1975,7 @@ theorem Env.cyclicPairCreated
     borrowUnique :=
       Env.cyclicPair_borrowUnique hwf.borrowUnique hborrow hwriteInner hwrite
     sbToSl := htransform.sbToSl hwf hlive
+      (Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan hwriteInner hwrite)
   }, hnosb₁⟩
 
 theorem EnvWrite.cyclicBorrow_target_geometry

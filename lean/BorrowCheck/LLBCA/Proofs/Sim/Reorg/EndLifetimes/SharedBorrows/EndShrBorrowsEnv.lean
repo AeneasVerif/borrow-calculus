@@ -1754,7 +1754,17 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         (Value.endHardShrBorrows_mutBorrowId hid)
         (Value.endHardShrBorrows_mutBorrowId hid')
     sbToSl := hshared.sbToSl
-      hinv.wellFormed hshrLive
+      hinv.wellFormed hshrLive (by
+        intro π π' ℓ v v' hread hread' hid hid'
+        obtain ⟨source, hsource, hvalue⟩ :=
+          hread.endHardShrBorrows_inv
+        obtain ⟨source', hsource', hvalue'⟩ :=
+          hread'.endHardShrBorrows_inv
+        subst hvalue
+        subst hvalue'
+        exact hinv.wellFormed.loanUnique hsource hsource'
+          (Value.endHardShrBorrows_loanId hid)
+          (Value.endHardShrBorrows_loanId hid'))
   }
   /- Ending the hard shared borrows maps the bindings pointwise, so it neither
      moves the frame boundary nor moves a cyclic loan or borrow to another

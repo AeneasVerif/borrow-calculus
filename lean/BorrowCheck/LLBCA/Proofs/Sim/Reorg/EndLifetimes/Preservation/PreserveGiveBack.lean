@@ -749,7 +749,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       hinv.wellFormed hborrow hdisj
       hwrite_b hwrite_l hlinks
     sbToSl := hsharedTransform.sbToSl
-      hinv.wellFormed hshrLive
+      hinv.wellFormed hshrLive (Env.giveBack_loanUnique
+        hinv.wellFormed Finset.Subset.rfl hborrow hdisj
+        hwrite_b hwrite_l hlinks htargetSharedUnique)
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.giveBack_noHardShrBorrow (Γ' := Γ.killSet Alpha)
