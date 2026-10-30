@@ -1378,14 +1378,15 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       Value.SatBelowMode.sharedStrict hread hto))
     pre ρ hal (hto ▸ halB) hread
 
-theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+/-- `access_shared` with the bounded view. -/
+theorem access_sharedB {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hsatL : Env.LoansHiddenSat Γ Ω)
     (hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
     (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
-      Place Γ Ω p .immut v π' ∧ SharedSubtypeVTSat D Δ Γ Ω v τ ∧
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVTSatB D Δ Γ Ω v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllValidLifetimes Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>
@@ -1408,7 +1409,19 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         placeEval_shared hwf hsatL hacyc hacc v_bind rfl
           ⟨i_l, []⟩ ⟨i_l, []⟩ hto hal halB hread
       obtain ⟨ρ', hread'⟩ := hpe.envRead_output hread
-      exact ⟨v, π', ρ', Place.base hf_l hl_l hpe, hrel.toVTSat, hread', hal_v⟩
+      exact ⟨v, π', ρ', Place.base hf_l hl_l hpe, hrel, hread', hal_v⟩
+
+theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ : BC.Value} {π : BC.Path}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hsatL : Env.LoansHiddenSat Γ Ω)
+    (hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
+    ∃ v π' ρ',
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVTSat D Δ Γ Ω v τ ∧
+      EnvRead Ω ρ' v ∧ Value.AllValidLifetimes Γ v := by
+  obtain ⟨v, π', ρ', hpe, hrel, hread, hal⟩ := access_sharedB hwf hsatL hfree hacyc hacc
+  exact ⟨v, π', ρ', hpe, hrel.toVTSat, hread, hal⟩
 
 end BorrowCheck.LLBCA
 
