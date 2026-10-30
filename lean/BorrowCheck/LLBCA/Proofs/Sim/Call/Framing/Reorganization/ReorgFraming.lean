@@ -68,8 +68,8 @@ theorem reorganization_freshLifetime_frameTransport
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfresh : Γ.toBC.fresh α) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addLive α) Ω.toBC := by
-  obtain ⟨Γ₁, Ω₁, hΓ₁, hr₁, hi₁, hΩ₁, hαh, hfresh₁, hαΩ, hv₁, hft₁⟩ :=
-    freshLifetime_frame_prepare hinv hf hvars hfresh
+  obtain ⟨Γ₁, Ω₁, hΓ₁, hr₁, hi₁, hΩ₁, hαh, hfresh₁, hαΩ, hv₁, hft₁, -, -⟩ :=
+    freshLifetime_frame_prepare hinv hf hvars hfresh ∅
   refine ⟨Γ₁.addLive α, Ω₁, ?_,
     Reorg.trans hr₁ (Reorg.single (.freshLifetime hfresh₁ hαΩ rfl rfl)), hi₁.addLive hfresh₁ hαΩ,
     ⟨id, Function.injective_id, ?_⟩, hv₁,

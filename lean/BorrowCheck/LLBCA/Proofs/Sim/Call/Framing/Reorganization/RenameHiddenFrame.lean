@@ -912,20 +912,22 @@ theorem freshLifetime_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ.hidden))
-    (hfresh : Γ.toBC.fresh α) :
+    (hfresh : Γ.toBC.fresh α) (A : Finset Lifetime) :
     ∃ Γ₁ Ω₁, Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
       (∀ ν, Ω₁.toBCWithSymbols ν = Ω.toBCWithSymbols ν) ∧
       α ∉ Γ₁.hidden ∧ Γ₁.toLftCtx.fresh α ∧ α ∉ Ω₁.lifetimesNL ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
         w.Frozen (payloadBase Γ₀ Γ₁.hidden)) ∧
-      HFrameTransport Γ.hidden Γ₁.hidden Ω.outFrames Ω₁.outFrames := by
+      HFrameTransport Γ.hidden Γ₁.hidden Ω.outFrames Ω₁.outFrames ∧
+      Γ₁.frozen = Γ.frozen ∧ (∀ x ∈ A, x ∉ Γ.hidden → x ∉ Γ₁.hidden) := by
   by_cases hdirect : α ∉ Γ.hidden ∧ α ∉ Ω.lifetimesNL
   · exact ⟨Γ, Ω, rfl, Reorg.refl, hinv, fun _ => rfl, hdirect.1,
-      LftCtx.fresh_of_toBC hfresh hdirect.1, hdirect.2, hvars, HFrameTransport.refl _ _⟩
+      LftCtx.fresh_of_toBC hfresh hdirect.1, hdirect.2, hvars, HFrameTransport.refl _ _, rfl,
+      fun _ _ h => h⟩
   · obtain ⟨α', hα'⟩ := BC.Lifetime.exists_fresh
-      (insert α (Γ.lifetimes ∪ Ω.lifetimeSet ∪ Ω.lifetimesNL))
+      (insert α (Γ.lifetimes ∪ Ω.lifetimeSet ∪ Ω.lifetimesNL ∪ A))
     simp only [Finset.mem_insert, Finset.mem_union, not_or] at hα'
-    obtain ⟨hne, ⟨hα'Γ, hα'Ω⟩, hα'nl⟩ := hα'
+    obtain ⟨hne, ⟨⟨hα'Γ, hα'Ω⟩, hα'nl⟩, hα'A⟩ := hα'
     have hα'live : α' ∉ Γ.live := fun h =>
       hα'Γ (BC.LftCtx.live_sub_lifetimes Γ.toLftCtx α' h)
     have hinj := lftSwap_injective α α'
@@ -977,7 +979,7 @@ theorem freshLifetime_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
       fun ν => Env.toBCWithSymbols_substLifetimesNL_eq ν
         (fun x v hm => hnamed x v (Env.mem_bindings_of_mem_curFrame hm)), ?_, ?_, ?_,
       rename_env_var_frozen_hiddenNL (fun x hx => hfixF x (hf hx))
-        (fun x hx => Finset.mem_image_of_mem _ hx) hvars, ?_⟩
+        (fun x hx => Finset.mem_image_of_mem _ hx) hvars, ?_, ?_, ?_⟩
     · intro h
       obtain ⟨y, hy, he⟩ := Finset.mem_image.mp h
       exact hα'live (Γ.hiddenLive (hpre he ▸ hy))
@@ -997,5 +999,17 @@ theorem freshLifetime_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
       intro x w hm
       exact Value.toBC_substLifetimesNL_eq
         (hnamed x w (Env.mem_bindings_of_mem_outFrames hm))
+    · ext x
+      change x ∈ Γ.frozen.image (lftSwap α α') ↔ x ∈ Γ.frozen
+      constructor
+      · intro hx
+        obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+        rw [hfixF y hy]
+        exact hy
+      · intro hx
+        exact Finset.mem_image.mpr ⟨x, hx, hfixF x hx⟩
+    · intro x hx hxh h
+      obtain ⟨y, hy, he⟩ := Finset.mem_image.mp h
+      exact lftSwap_image_hidden_avoid hα'live hy he (fun h' => hα'A (h' ▸ hx)) hxh
 
 end BorrowCheck.LLBCA.Call
