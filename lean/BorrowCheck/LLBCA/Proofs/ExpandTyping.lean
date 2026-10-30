@@ -1522,114 +1522,803 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
               hshr.expandRec hD s c hiw.toL (by lcv_close) rfl, hτ hiw⟩
   exact key _ (Nat.lt_succ_self _) hw hv hg
 
-private theorem wf_of_mem_cons {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f τ : BC.Value}
-    {τs : List BC.Value} (hf : τ_f.WellFormedL D Δ) (hs : ∀ τ' ∈ τs, τ'.WellFormedL D Δ)
-    (hm : τ ∈ τ_f :: τs) : τ.WellFormedL D Δ := by
-  rcases List.mem_cons.mp hm with rfl | hm
-  · exact hf
-  · exact hs τ hm
-
 private theorem mem_cons_expand {τ_f τ : BC.Value} {τs : List BC.Value}
     (s : SymbolId) (c : Bool) (hm : τ ∈ τ_f :: τs) :
     τ.expandFn s c ∈ τ_f.expandFn s c :: τs.map (BC.Value.expandFn s c) := by
   simpa only [List.map_cons] using List.mem_map_of_mem (f := BC.Value.expandFn s c) hm
 
-section ClosedTargets
+/-! ### Endpoints up to layout
+
+The simplified target of a view is not the target at the simplified type arguments of an
+ADT (`Value.expandFn` does not enter layout annotations), so the induction accepts any
+endpoint of the simplified target in the sense of `BC.ExpandRel`. -/
+
+section LayoutTargets
 
 variable {D : BC.DeclCtx} {Δb : BC.TyVarCtx}
 
-/-- Simplification of a shared subtyping from a closed source. -/
-private theorem shr_left (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
-    {m : BC.ExtSubtypeMode} {a b : BC.Value} (h : BC.ExtSubtype D Δb (.ext Γ) ∅ m a b)
-    (ha : a.WellFormedL D Δb) (hca : a.Closed) :
-    BC.ExtSubtype D Δb (.ext Γ) ∅ m (a.expandFn s c) (b.expandFn s c) :=
-  h.expandRec hD s c ha hca (ext_exists_inter_consumed _)
+/-- `BC.ExpandRel` in `ext(Γ)` holds in `ext(Γ')`. -/
+private theorem rel_ext {Γ Γ' : LftCtx} {a a' : BC.Value}
+    (h : BC.ExpandRel D Δb (.ext Γ) a a') : BC.ExpandRel D Δb (.ext Γ') a a' :=
+  h.mono (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
 
-/-- Simplification of a shared subtyping towards a closed target. -/
-private theorem shr_right (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
-    {m : BC.ExtSubtypeMode} {a b : BC.Value} (h : BC.ExtSubtype D Δb (.ext Γ) ∅ m a b)
-    (ha : a.WellFormedL D Δb) (hcb : b.Closed) :
-    BC.ExtSubtype D Δb (.ext Γ) ∅ m (a.expandFn s c) (b.expandFn s c) :=
-  h.expandRec hD s c ha ((BC.ExtSubtype.closed_iff hD h).mpr hcb)
-    (ext_exists_inter_consumed _)
+/-- An extended subtyping in `ext(Γ)` towards a well-formed closed target, carried to
+    endpoints of the simplified endpoints. -/
+private theorem xr (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {a b a' b' : BC.Value} (h : BC.ExtSubtype D Δb (.ext Γ) Α m a b)
+    (hwb : b.WellFormedL D Δb) (hcb : b.Closed)
+    (h₁ : BC.ExpandRel D Δb (.ext Γ) (a.expandFn s c) a')
+    (h₂ : BC.ExpandRel D Δb (.ext Γ) (b.expandFn s c) b') :
+    BC.ExtSubtype D Δb (.ext Γ) Α m a' b' := by
+  have hca := (h.closed_iff hD).mpr hcb
+  exact BC.ExtSubtype.expandRel hD s c h ((h.wellFormedL_iff hD hca).mpr hwb) hca
+    (ext_exists_inter_consumed _) h₁ h₂
 
-/-- Simplification of a compatibility from a closed source. -/
-private theorem compat_se (hD : D.WellFormed) (s : SymbolId) (c : Bool) {a b : BC.Value}
-    (h : BC.Compat D a b) (ha : a.WellFormedL D Δb) (hca : a.Closed) :
+/-- `xr` from a well-formed closed source. -/
+private theorem xrS (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b a' b' : BC.Value}
+    (h : BC.ExtSubtype D Δb (.ext Γ) Α m a b) (hwa : a.WellFormedL D Δb) (hca : a.Closed)
+    (h₁ : BC.ExpandRel D Δb (.ext Γ) (a.expandFn s c) a')
+    (h₂ : BC.ExpandRel D Δb (.ext Γ) (b.expandFn s c) b') :
+    BC.ExtSubtype D Δb (.ext Γ) Α m a' b' :=
+  BC.ExtSubtype.expandRel hD s c h hwa hca (ext_exists_inter_consumed _) h₁ h₂
+
+/-- A compatibility towards a well-formed closed type, carried to endpoints of the
+    simplified types. -/
+private theorem compat_rel (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γx : BC.ExtLftCtx}
+    {a b a' b' : BC.Value} (h : BC.Compat D a b) (hwb : b.WellFormedL D Δb) (hcb : b.Closed)
+    (h₁ : BC.ExpandRel D Δb Γx (a.expandFn s c) a')
+    (h₂ : BC.ExpandRel D Δb Γx (b.expandFn s c) b') : BC.Compat D a' b' := by
+  have hca := (h.closed_iff hD).mpr hcb
+  have hwa := (BC.Compat.wellFormedL_iff hD h hca).mpr hwb
+  exact (BC.ExpandRel.compat_self s c h₁ hwa hca hD).symm.trans
+    (h.trans (BC.ExpandRel.compat_self s c h₂ hwb hcb hD))
+
+/-- A compatibility towards a well-formed closed type, simplified. -/
+private theorem compat_E (hD : D.WellFormed) (s : SymbolId) (c : Bool) {a b : BC.Value}
+    (h : BC.Compat D a b) (hwb : b.WellFormedL D Δb) (hcb : b.Closed) :
     BC.Compat D (a.expandFn s c) (b.expandFn s c) := by
-  have hb := (BC.Compat.wellFormedL_iff hD h hca).mp ha
-  exact (BC.Value.compat_expandRec s c a ha hca.toLCv).trans
-    (h.trans (BC.Value.compat_expandRec s c b hb ((h.closed_iff hD).mp hca).toLCv).symm)
+  have hca := (h.closed_iff hD).mpr hcb
+  have hwa := (BC.Compat.wellFormedL_iff hD h hca).mpr hwb
+  exact (BC.Value.compat_expandRec s c a hwa hca.toLCv).trans
+    (h.trans (BC.Value.compat_expandRec s c b hwb hcb.toLCv).symm)
 
-/-- The view of a mutable loan. -/
-private theorem mutLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
-    {β : Option BC.LftVar} {x τ : BC.Value}
-    (h : BC.SharedSubtype D Δb Γ (.mutLoan β x) τ) (hx : x.WellFormedL D Δb)
-    (hcx : x.Closed) (hβ : BC.LftVar.ClosedIn [] β := by lc_opt) :
-    BC.SharedSubtype D Δb Γ (.mutLoan β (x.expandFn s c)) (τ.expandFn s c) := by
-  have hres := h.expandRec hD s c (BC.Value.WellFormedL.mutLoan_iff.mpr hx) ⟨hβ, hcx⟩
-  simpa only [BC.Value.expandFn] using hres
+/-- Endpoints of the parts of a mutable borrow type give an endpoint of it. -/
+private theorem rel_mutBorrow {Γ : LftCtx} {β : Option BC.LftVar} {p q p' q' : BC.Value}
+    (hpq : BC.Compat D p q) (hwp : p.WellFormedL D Δb) (hwq : q.WellFormedL D Δb)
+    (hcp : p.Closed) (hcq : q.Closed)
+    (hp : BC.ExpandRel D Δb (.ext Γ) p p') (hq : BC.ExpandRel D Δb (.ext Γ) q q')
+    (hβ : BC.LftVar.ClosedIn [] β := by lc_opt) :
+    BC.ExpandRel D Δb (.ext Γ) (.mutBorrow β p q) (.mutBorrow β p' q') := by
+  refine Or.inr ⟨.mutBorrow rfl rfl hp.layout hq.layout, BC.ExtLftCtx.noForbidden_ext _ _,
+    BC.ExtLftCtx.noForbidden_ext _ _, ⟨hβ, hp.closed hcp, hq.closed hcq⟩, ?_⟩
+  rw [BC.Value.WellFormedL.mutBorrow_iff]
+  exact ⟨(hp.compat hwp hcp).symm.trans (hpq.trans (hq.compat hwq hcq)), hp.wf hwp, hq.wf hwq⟩
 
-/-- The view of a reserved borrow. -/
-private theorem resBorrow_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
-    {α β : Option BC.LftVar} {x f τ : BC.Value}
-    (h : BC.SharedSubtype D Δb Γ (.resBorrow α x β f) τ) (hτ : τ.WellFormedL D Δb)
-    (hc : (BC.Value.resBorrow α x β f).Closed) :
-    BC.SharedSubtype D Δb Γ (.resBorrow α (x.expandFn s c) β (f.expandFn s c))
-      (τ.expandFn s c) := by
-  have hres := h.expandRec hD s c ((h.wellFormedL_iff hD hc).mpr hτ) hc
-  simpa only [BC.Value.expandFn] using hres
+/-- Endpoints of the content of a mutable loan type give an endpoint of it. -/
+private theorem rel_mutLoan {Γ : LftCtx} {β : Option BC.LftVar} {p p' : BC.Value}
+    (hw : p.WellFormedL D Δb) (hcp : p.Closed) (hp : BC.ExpandRel D Δb (.ext Γ) p p')
+    (hβ : BC.LftVar.ClosedIn [] β := by lc_opt) :
+    BC.ExpandRel D Δb (.ext Γ) (.mutLoan β p) (.mutLoan β p') := by
+  refine Or.inr ⟨.mutLoan rfl rfl hp.layout, BC.ExtLftCtx.noForbidden_ext _ _,
+    BC.ExtLftCtx.noForbidden_ext _ _, ⟨hβ, hp.closed hcp⟩, ?_⟩
+  rw [BC.Value.WellFormedL.mutLoan_iff]
+  exact hp.wf hw
 
-/-- The view of a reserved loan. -/
-private theorem resLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
-    {α β : Option BC.LftVar} {p q x τ : BC.Value}
-    (h : BC.SharedSubtype D Δb Γ (.resLoan α p q β x) τ) (hτ : τ.WellFormedL D Δb)
-    (hc : (BC.Value.resLoan α p q β x).Closed) :
-    BC.SharedSubtype D Δb Γ
-      (.resLoan α (p.expandFn s c) (q.expandFn s c) β (x.expandFn s c)) (τ.expandFn s c) := by
-  have hres := h.expandRec hD s c ((h.wellFormedL_iff hD hc).mpr hτ) hc
-  simpa only [BC.Value.expandFn] using hres
+end LayoutTargets
 
-end ClosedTargets
+/-- Backward closedness and well-formedness along an alias chain. -/
+private theorem aliasRel_wf_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {M : BC.ExtSubtypeMode → Prop} {a b : BC.Value}
+    (h : Pin.AliasRel D Δ Γ Α M a b) (hw : b.WellFormedL D Δ.toBC) (hc : b.Closed) :
+    a.WellFormedL D Δ.toBC ∧ a.Closed := by
+  obtain ⟨fs, κs, -, hch⟩ := h
+  induction hch using Relation.ReflTransGen.head_induction_on with
+  | refl => exact ⟨hw, hc⟩
+  | head hstep _ ih =>
+      obtain ⟨X, m', -, hab⟩ := hstep
+      have hca := (hab.closed_iff hD).mpr ih.2
+      exact ⟨(hab.wellFormedL_iff hD hca).mpr ih.1, hca⟩
 
-private theorem closed_of_mem_cons {τ_f τ : BC.Value} {τs : List BC.Value}
-    (hf : τ_f.Closed) (hs : ∀ τ' ∈ τs, τ'.Closed) (hm : τ ∈ τ_f :: τs) : τ.Closed := by
-  rcases List.mem_cons.mp hm with rfl | hm
-  · exact hf
-  · exact hs τ hm
+/-- An alias chain over `ext(Γ₀)` is preserved by conditional simplification of its types. -/
+private theorem aliasRel_expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ₀ : LftCtx} {M : BC.ExtSubtypeMode → Prop} {a b : BC.Value} (s : SymbolId) (c : Bool)
+    (h : Pin.AliasRel D Δ (.ext Γ₀) ∅ M a b) (hw : a.WellFormedL D Δ.toBC) (hc : a.Closed) :
+    Pin.AliasRel D Δ (.ext Γ₀) ∅ M (a.expandFn s c) (b.expandFn s c) := by
+  obtain ⟨fs, κs, hA, hch⟩ := h
+  refine ⟨fs, κs, ⟨hA.1, hA.2.1, fun f hf hm => hA.2.2.1 f hf ?_, hA.2.2.2⟩, ?_⟩
+  · simp only [Finset.mem_union] at hm ⊢
+    rcases hm with (hm | hm) | hm
+    · exact Or.inl (Or.inl hm)
+    · exact Or.inl (Or.inr (BC.Value.allLifetimes_expand s c _ f hm))
+    · exact Or.inr (BC.Value.allLifetimes_expand s c _ f hm)
+  · have key : (b.WellFormedL D Δ.toBC ∧ b.Closed) ∧
+        Relation.ReflTransGen
+          (Pin.StepM D Δ (.ext Γ₀) (Pin.aliasCtx (.ext Γ₀) fs κs) ∅ M)
+          (a.expandFn s c) (b.expandFn s c) := by
+      clear hA
+      induction hch with
+      | refl => exact ⟨⟨hw, hc⟩, .refl⟩
+      | tail _ hs ih =>
+          obtain ⟨X, m₁, hm, hab⟩ := hs
+          obtain ⟨⟨hwx, hcx⟩, hr⟩ := ih
+          refine ⟨⟨(hab.wellFormedL_iff hD hcx).mp hwx, (hab.closed_iff hD).mp hcx⟩,
+            hr.tail ⟨X, m₁, hm, hab.expandRec hD s c hwx hcx ?_⟩⟩
+          refine inter_eq_empty_of_forall (fun γ _ hγ => ?_)
+          change γ ∈ (BC.ExtLftCtx.ext Γ₀).consumed at hγ
+          simp [BC.ExtLftCtx.ext] at hγ
+    exact key.2
 
-/-- Simplification of LLBCα-to-BC shared subtyping: every BC simplification
-    step relates closed types (the source value is well formed). -/
-private theorem SharedSubtypeVTB.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    (hD : D.WellFormed)
-    (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
-    (s : SymbolId) (c : Bool) {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
-    {v : Value} {τ : BC.Value}
+/-- A pinned relation over `ext(Γ)` to a well-formed closed target, simplified, reaches every
+    endpoint of the simplified target. -/
+private theorem pin_rel {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (s : SymbolId)
+    (c : Bool) {Γ : LftCtx} {m : BC.ExtSubtypeMode} {a b b' : BC.Value}
+    (h : Pin D Δ (.ext Γ) ∅ m a b) (hwb : b.WellFormedL D Δ.toBC) (hcb : b.Closed)
+    (hb' : BC.ExpandRel D Δ.toBC (.ext Γ) (b.expandFn s c) b') :
+    Pin D Δ (.ext Γ) ∅ m (a.expandFn s c) b' := by
+  have hA : Pin.AliasRel D Δ (.ext Γ) ∅ (Pin.StepMode (.ext Γ) m) a b := Pin.iff.1 h
+  have hwa := aliasRel_wf_back hD hA hwb hcb
+  have hwe := BC.Value.WellFormedL.expandFn' s c hD hwb hcb
+  have hce := BC.Value.ClosedIn.expandFn s c hcb
+  have hstep : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (b.expandFn s c) b' :=
+    (BC.ExtSubtype.of_layout hD hb'.layout hce (hb'.closed hce) hwe (hb'.wf hwe) ∅ m rfl
+      (BC.ExtLftCtx.noForbidden_ext _ _) (BC.ExtLftCtx.noForbidden_ext _ _)).1
+  exact Pin.iff.2 (Pin.AliasRel.snoc hD (Pin.StepMode.stable Γ m) Pin.StepMode.self
+    (BC.Value.WellFormed.iff_closed_L.mpr ⟨hce, hwe⟩)
+    (aliasRel_expandRec hD s c hA hwa.1 hwa.2) hstep)
+
+/-- `pin_rel` for the bounded pinned relation. -/
+private theorem pinB_rel {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (s : SymbolId)
+    (c : Bool) {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {a b b' : BC.Value}
+    (h : PinB U D Δ (.ext Γ) ∅ m a b) (hwb : b.WellFormedL D Δ.toBC) (hcb : b.Closed)
+    (hb' : BC.ExpandRel D Δ.toBC (.ext Γ) (b.expandFn s c) b') :
+    PinB U D Δ (.ext Γ) ∅ m (a.expandFn s c) b' := by
+  have hwa := aliasRel_wf_back hD h hwb hcb
+  have hwe := BC.Value.WellFormedL.expandFn' s c hD hwb hcb
+  have hce := BC.Value.ClosedIn.expandFn s c hcb
+  have hstep : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (b.expandFn s c) b' :=
+    (BC.ExtSubtype.of_layout hD hb'.layout hce (hb'.closed hce) hwe (hb'.wf hwe) ∅ m rfl
+      (BC.ExtLftCtx.noForbidden_ext _ _) (BC.ExtLftCtx.noForbidden_ext _ _)).1
+  exact Pin.AliasRel.snoc hD (PinB.StepMode.stable U Γ m) (Or.inl rfl)
+    (BC.Value.WellFormed.iff_closed_L.mpr ⟨hce, hwe⟩)
+    (aliasRel_expandRec hD s c h hwa.1 hwa.2) hstep
+
+/-- Simplification of LLBCα-to-BC bounded shared subtyping, towards every endpoint of the
+    simplified target (`BC.ExpandRel`): the BC premises are carried by
+    `BC.ExtSubtype.expandRel`, the pinned ones by `pin_rel` / `pinB_rel`. -/
+private theorem SharedSubtypeVTB.expand_rel {D : BC.DeclCtx} {Δ : TyVarCtx}
+    (hD : D.WellFormed) (s : SymbolId) (c : Bool) {U : List (Option Lifetime)} {Γ : LftCtx}
+    {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVTB D Δ U Γ m v τ) :
-    ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool} {Γv : LftCtx},
-      v.WellFormed D Δ Γwf Αwf allowDead → τ.WellFormedL D Δ.toBC → τ.Closed →
+    ∀ {Γv : LftCtx}, v.WeakWellFormed D Δ → τ.WellFormedL D Δ.toBC → τ.Closed →
       v.AllValidLifetimes Γv → v.GuardsAgree s c →
-      SharedSubtypeVTB D Δ U Γ m (v.expandFn s c) (τ.expandFn s c) := by
-  /- TODO(exadt-w1): migration to the mode-indexed bounded `SharedSubtypeVTB` not finished
-     (wave-3 stop point, see `reports/exadt-proof-progress.md`). The proof before the
-     existential-ADT feature (git `HEAD` of this file) inducts on `h`; its BC premises
-     now are extended subtypings in `ext(Γ)` at the modes `m`, `strict(m)`,
-     `share(m, β^?)`, transported by `shr_left`/`shr_right` (`ExtSubtype.expandRec`),
-     and the `-Exists`/`-View` rules need the same treatment (TODO(exadt-w3)). -/
-  sorry
+      ∀ τ'', BC.ExpandRel D Δ.toBC (.ext Γ) (τ.expandFn s c) τ'' →
+        SharedSubtypeVTB D Δ U Γ m (v.expandFn s c) τ'' := by
+  induction h with
+  | lit hv ht hs =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      simp only [BC.Value.expandFn] at hrel
+      rw [hrel.inv_lit]
+      simp only [Value.expandFn]
+      exact .lit rfl rfl hs
+  | var hv ht hc =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      simp only [BC.Value.expandFn] at hrel
+      rw [hrel.inv_var]
+      simp only [Value.expandFn]
+      exact .var rfl rfl hc
+  | mutBorrow hv ht hge hp hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hav hg
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', c'', rfl, hp'', hc''⟩ := hrel.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .mutBorrow rfl rfl hge (xrS hD s c hp hτ.2.1 (by lcv_close) hp'' (BC.ExpandRel.self _))
+        (ih hwc hτ.2.2 (by lcv_close) hvc hgc c'' hc'')
+  | mutBorrowExists hv ht hm hge hge' hcomp hin hss ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hav hg
+      have hcs := (hss.closed_iff hD).mpr hτc
+      have hws := (hss.wellFormedL_iff hD hcs).mpr hτ
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hws
+      have hst := xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel
+      simp only [BC.Value.expandFn] at hrel hst
+      obtain ⟨p'', c'', rfl, -, -⟩ := hrel.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .mutBorrowExists rfl rfl hm hge hge'
+        (compat_E hD s c hcomp hws.2.1 (by lcv_close))
+        (ih hwc hws.2.2 (by lcv_close) hvc hgc _ (BC.ExpandRel.self _)) hst
+  | cyclicMutBorrow hv ht hge hp hpin =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', c'', rfl, hp'', hc''⟩ := hrel.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .cyclicMutBorrow rfl rfl hge
+        (xrS hD s c hp hτ.2.1 (by lcv_close) hp'' (BC.ExpandRel.self _))
+        (pin_rel hD s c hpin hτ.2.2 (by lcv_close) hc'')
+  | cyclicMutBorrowExists hv ht hm hge hcomp hpin =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hτ' := hτ
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ'
+      have hrel' := hrel
+      simp only [BC.Value.expandFn] at hrel'
+      obtain ⟨p'', c'', rfl, hp'', -⟩ := hrel'.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .cyclicMutBorrowExists rfl rfl hm hge
+        (compat_rel hD s c hcomp hτ'.2.1 (by lcv_close) (BC.ExpandRel.self _) hp'')
+        (by simpa only [BC.Value.expandFn] using pinB_rel hD s c hpin hτ hτc hrel)
+  | deadMutBorrow hv ht hge hp hpin =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', c'', rfl, hp'', hc''⟩ := hrel.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .deadMutBorrow rfl rfl hge
+        (xrS hD s c hp hτ.2.1 (by lcv_close) hp'' (BC.ExpandRel.self _))
+        (pin_rel hD s c hpin hτ.2.2 (by lcv_close) hc'')
+  | deadMutBorrowExists hv ht hm hge hcomp hpin =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hτ' := hτ
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ'
+      have hrel' := hrel
+      simp only [BC.Value.expandFn] at hrel'
+      obtain ⟨p'', c'', rfl, hp'', -⟩ := hrel'.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .deadMutBorrowExists rfl rfl hm hge
+        (compat_rel hD s c hcomp hτ'.2.1 (by lcv_close) (BC.ExpandRel.self _) hp'')
+        (by simpa only [BC.Value.expandFn] using pinB_rel hD s c hpin hτ hτc hrel)
+  | shrBorrow hv ht hge hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hst := xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, -⟩ := hrel.inv_shrBorrow
+      simp only [Value.expandFn]
+      exact .shrBorrow rfl rfl hge (by simpa only [BC.Value.expandFn] using hst)
+  | deadShrBorrow hv ht hge hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hst := xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, -⟩ := hrel.inv_shrBorrow
+      simp only [Value.expandFn]
+      exact .deadShrBorrow rfl rfl hge (by simpa only [BC.Value.expandFn] using hst)
+  | mutLoan hv hle hmem hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .mutLoan rfl hle (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | mutLoanExists hv hm hle hmem hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .mutLoanExists rfl hm hle (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | virtualMutLoan hv hle hmem hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .virtualMutLoan rfl hle (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | virtualMutLoanExists hv hm hle hmem hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .virtualMutLoanExists rfl hm hle (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | cyclicMutLoan hv hmem hpin =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .cyclicMutLoan rfl (mem_cons_expand s c hmem) (by simpa only [BC.Value.expandFn] using pin_rel hD s c hpin hτ hτc hrel)
+  | fakeMutLoan hv ht hle hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      rw [BC.Value.WellFormedL.mutLoan_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_mutLoan
+      simp only [Value.expandFn]
+      exact .fakeMutLoan rfl rfl hle (ih hwc hτ (by lcv_close) hvc hgc x hx)
+  | fakeMutLoanExists hv ht hm hle hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      rw [BC.Value.WellFormedL.mutLoan_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_mutLoan
+      simp only [Value.expandFn]
+      exact .fakeMutLoanExists rfl rfl hm hle (ih hwc hτ (by lcv_close) hvc hgc x hx)
+  | virtualMutLoanSkip hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .virtualMutLoanSkip rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | fakeMutLoanSkip hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .fakeMutLoanSkip rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | shrLoan hv ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      rw [BC.Value.WellFormedL.shrLoan_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_shrLoan
+      simp only [Value.expandFn]
+      exact .shrLoan rfl rfl (ih hwc hτ (by lcv_close) hvc hgc x hx)
+  | resBorrow hv hle hge hmem hf hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      have hcs := (hss.closed_iff hD).mpr hτc
+      have hws := (hss.wellFormedL_iff hD hcs).mpr hτ
+      rw [BC.Value.WellFormedL.resBorrow_iff] at hws
+      simp only [Value.expandFn]
+      exact .resBorrow rfl hle hge (mem_cons_expand s c hmem)
+        (xrS hD s c hf hws.2.2 (by lcv_close) (BC.ExpandRel.self _) (BC.ExpandRel.self _))
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | resBorrowExists hv hm hle hge hmem hcomp hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      have hcs := (hss.closed_iff hD).mpr hτc
+      have hws := (hss.wellFormedL_iff hD hcs).mpr hτ
+      rw [BC.Value.WellFormedL.resBorrow_iff] at hws
+      simp only [Value.expandFn]
+      exact .resBorrowExists rfl hm hle hge (mem_cons_expand s c hmem)
+        (compat_E hD s c hcomp hws.2.2 (by lcv_close))
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | cyclicResBorrow hv ht hge hmem hf hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', c'', rfl, hp'', hc''⟩ := hrel.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .cyclicResBorrow rfl rfl hge (mem_cons_expand s c hmem)
+        (xrS hD s c hf hτ.2.1 (by lcv_close) hp'' (BC.ExpandRel.self _))
+        (xr hD s c hss hτ.2.2 (by lcv_close) (BC.ExpandRel.self _) hc'')
+  | cyclicResBorrowExists hv ht hm hge hmem hcomp hpin =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hτ' := hτ
+      rw [BC.Value.WellFormedL.mutBorrow_iff] at hτ'
+      have hrel' := hrel
+      simp only [BC.Value.expandFn] at hrel'
+      obtain ⟨p'', c'', rfl, hp'', -⟩ := hrel'.inv_mutBorrow
+      simp only [Value.expandFn]
+      exact .cyclicResBorrowExists rfl rfl hm hge (mem_cons_expand s c hmem)
+        (compat_rel hD s c hcomp hτ'.2.1 (by lcv_close) (BC.ExpandRel.self _) hp'')
+        (by simpa only [BC.Value.expandFn] using pinB_rel hD s c hpin hτ hτc hrel)
+  | @activatedResBorrow U Γ m v v_b τ τ_p τ'_p τ_f τ'_f α α' β β' hv ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      rw [BC.Value.WellFormedL.resBorrow_iff] at hτ
+      have hcp : τ'_p.Closed := by lcv_close
+      have hcf : τ'_f.Closed := by lcv_close
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', f'', rfl, hp'', hf''⟩ := hrel.inv_resBorrow
+      simp only [Value.expandFn]
+      refine .activatedResBorrow rfl rfl (ih hwc
+        (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hτ.1.symm, hτ.2.2, hτ.2.1⟩) (by lcv_close) hvc
+        hgc _ ?_)
+      simp only [BC.Value.expandFn]
+      exact rel_mutBorrow (compat_E hD s c hτ.1.symm hτ.2.1 hcp)
+        (BC.Value.WellFormedL.expandFn' s c hD hτ.2.2 hcf)
+        (BC.Value.WellFormedL.expandFn' s c hD hτ.2.1 hcp)
+        (BC.Value.ClosedIn.expandFn s c hcf) (BC.Value.ClosedIn.expandFn s c hcp) hf'' hp''
+  | activatedResBorrowSkip hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .activatedResBorrowSkip rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | @resBorrowRight U Γ m v τ τ_p τ_f α β ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst ht
+      rw [BC.Value.WellFormedL.resBorrow_iff] at hτ
+      have hcp : τ_p.Closed := by lcv_close
+      have hcf : τ_f.Closed := by lcv_close
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', f'', rfl, hp'', hf''⟩ := hrel.inv_resBorrow
+      refine .resBorrowRight rfl (ih hw
+        (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hτ.1.symm, hτ.2.2, hτ.2.1⟩) (by lcv_close) hav
+        hg _ ?_)
+      simp only [BC.Value.expandFn]
+      exact rel_mutBorrow (compat_E hD s c hτ.1.symm hτ.2.1 hcp)
+        (BC.Value.WellFormedL.expandFn' s c hD hτ.2.2 hcf)
+        (BC.Value.WellFormedL.expandFn' s c hD hτ.2.1 hcp)
+        (BC.Value.ClosedIn.expandFn s c hcf) (BC.Value.ClosedIn.expandFn s c hcp) hf'' hp''
+  | resLoan hv hge hle hcomp hin hmem hss ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      have hcs := (hss.closed_iff hD).mpr hτc
+      have hws := (hss.wellFormedL_iff hD hcs).mpr hτ
+      rw [BC.Value.WellFormedL.resLoan_iff] at hws
+      simp only [Value.expandFn]
+      exact .resLoan rfl hge hle
+        (compat_E hD s c hcomp hws.2.2.1 (by lcv_close))
+        (ih hwc hws.2.2.2.1 (by lcv_close) hvc hgc _ (BC.ExpandRel.self _))
+        (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | resLoanExists hv hm hρμ hμU hge hle hcomp hin hmem hss ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      have hcs := (hss.closed_iff hD).mpr hτc
+      have hws := (hss.wellFormedL_iff hD hcs).mpr hτ
+      rw [BC.Value.WellFormedL.resLoan_iff] at hws
+      simp only [Value.expandFn]
+      exact .resLoanExists rfl hm hρμ hμU hge hle
+        (compat_E hD s c hcomp hws.2.2.1 (by lcv_close))
+        (ih hwc hws.2.2.2.1 (by lcv_close) hvc hgc _ (BC.ExpandRel.self _))
+        (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | cyclicResLoan hv hle hmem hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .cyclicResLoan rfl hle (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | cyclicResLoanExists hv hm hle hmem hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      simp only [Value.expandFn]
+      exact .cyclicResLoanExists rfl hm hle (mem_cons_expand s c hmem)
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | @activatedResLoan U Γ m v v_l τ τ_p τ'_p τ_c τ'_c τ_f τ'_f α α' β β' ηs hv ht hdead hcomp
+      hsc hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      rw [BC.Value.WellFormedL.resLoan_iff] at hτ
+      have hcp : τ'_p.Closed := by lcv_close
+      have hcc : τ'_c.Closed := by lcv_close
+      have hcf : τ'_f.Closed := by lcv_close
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', c'', f'', rfl, hp'', hc'', hf''⟩ := hrel.inv_resLoan
+      simp only [Value.expandFn]
+      refine .activatedResLoan rfl rfl hdead
+        (compat_rel hD s c hcomp hτ.2.2.1 hcp (BC.ExpandRel.self _) hp'')
+        (xr hD s c hsc hτ.2.2.2.1 hcc (BC.ExpandRel.self _) hc'')
+        (ih hwc (BC.Value.WellFormedL.mutLoan_iff.mpr hτ.2.2.2.2) (by lcv_close) hvc hgc _ ?_)
+      simp only [BC.Value.expandFn]
+      exact rel_mutLoan (BC.Value.WellFormedL.expandFn' s c hD hτ.2.2.2.2 hcf)
+        (BC.Value.ClosedIn.expandFn s c hcf) hf''
+  | activatedResLoanSkip hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .activatedResLoanSkip rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | ghost hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .ghost rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | @resLoanDeadRight U Γ m v τ τ_p τ_c τ_f α β ht hdead hpc hcf hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst ht
+      rw [BC.Value.WellFormedL.resLoan_iff] at hτ
+      have hcp : τ_p.Closed := by lcv_close
+      have hcc : τ_c.Closed := by lcv_close
+      have hcf' : τ_f.Closed := by lcv_close
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨p'', c'', f'', rfl, hp'', hc'', hf''⟩ := hrel.inv_resLoan
+      refine .resLoanDeadRight rfl hdead
+        (compat_rel hD s c hpc hτ.2.2.2.1 hcc hp'' hc'')
+        (compat_rel hD s c hcf hτ.2.2.2.2 hcf' hc'' hf'')
+        (ih hw (BC.Value.WellFormedL.mutLoan_iff.mpr hτ.2.2.2.2) (by lcv_close) hav hg _ ?_)
+      simp only [BC.Value.expandFn]
+      exact rel_mutLoan (BC.Value.WellFormedL.expandFn' s c hD hτ.2.2.2.2 hcf')
+        (BC.Value.ClosedIn.expandFn s c hcf') hf''
+  | box hv ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hav hg
+      rw [BC.Value.WellFormedL.box_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_box
+      simp only [Value.expandFn]
+      exact .box rfl rfl (ih hwc hτ (by lcv_close) hvc hgc x hx)
+  | @tuple U Γ m v τ vs τs hv ht hlen hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      rw [BC.Value.WellFormedL.tuple_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨τs'', rfl, hlen'', hτs''⟩ := hrel.inv_tuple
+      simp only [List.length_map] at hlen''
+      simp only [Value.expandFn]
+      refine .tuple rfl rfl (by simp [hlen, hlen'']) (fun i hi => ?_)
+      simp only [List.length_map] at hi
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .field i) (w := vs[i])
+        (by simp [Value.childAt, hi]) hw hav hg
+      have hr := hτs'' i (by omega)
+      simp only [List.getElem_map] at hr ⊢
+      exact ih i hi hwc (hτ _ (List.getElem_mem _)) (by lcv_close) hvc hgc _ hr
+  | fnPtr hv ht hss =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hst := xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨xs, y, rfl⟩ := hrel.inv_fnPtr
+      simp only [Value.expandFn]
+      exact .fnPtr rfl rfl (by simpa only [BC.Value.expandFn] using hst)
+  | botBot hv ht hc =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_bot
+      rename_i v_inner τ₀ τ_b
+      cases v_inner with
+      | none =>
+          simp only [Value.expandFn]
+          exact .botBot rfl rfl (hc.trans hx)
+      | some w =>
+          simp only [Value.expandFn]
+          exact .botBot rfl rfl (hc.trans hx)
+  | botEnter hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .bot) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .botEnter rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | bot ht hct =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst ht
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_bot
+      have hct' := hct.expand_left s c hw hg
+      unfold CompatType at hct'
+      exact .bot rfl (by unfold CompatType; exact hct'.trans hx)
+  | shrLoanLeft hv hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hav hg
+      simp only [Value.expandFn]
+      exact .shrLoanLeft rfl (ih hwc hτ hτc hvc hgc τ'' hrel)
+  | mutLoanRight ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst ht
+      rw [BC.Value.WellFormedL.mutLoan_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_mutLoan
+      exact .mutLoanRight rfl (ih hw hτ (by lcv_close) hav hg x (rel_ext hx))
+  | shrLoanRight ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst ht
+      rw [BC.Value.WellFormedL.shrLoan_iff] at hτ
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨x, rfl, hx⟩ := hrel.inv_shrLoan
+      exact .shrLoanRight rfl (ih hw hτ (by lcv_close) hav hg x hx)
+  | existsSubsume hm hin hss ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      have hcs := (hss.closed_iff hD).mpr hτc
+      have hws := (hss.wellFormedL_iff hD hcs).mpr hτ
+      exact .existsSubsume hm (ih hw hws hcs hav hg _ (BC.ExpandRel.self _))
+        (by simpa only [BC.Value.expandFn] using xr hD s c hss hτ hτc (BC.ExpandRel.self _) hrel)
+  | lower hm hle hU hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      exact .lower hm hle hU (ih hw hτ hτc hav hg τ'' hrel)
+  | @adt U Γ m v τ T T_d n cons αs? τs αs' τs' τf vs ηs hv ht hd hlenα hlenτ hc hn hlenη hηρ hf
+      hlen hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht; subst hf
+      obtain ⟨⟨T_d', hd', -, -⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hτ
+      obtain rfl := hd.unique hd'
+      have hcargs : ∀ x ∈ τs', x.Closed := fun x hx => (BC.Values.LC_iff.mp hτc.2) x hx
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨τs'', rfl, hlen'', hτs''⟩ := hrel.inv_adt
+      simp only [List.length_map] at hlen''
+      have hτs₁ : ∀ j (hj : j < τs''.length) (hj' : j < τs'.length),
+          BC.ExpandRel D Δ.toBC (.ext Γ) (τs'[j].expandFn s c) τs''[j] := fun j hj _ => by
+        simpa only [List.getElem_map] using hτs'' j hj
+      simp only [Value.expandFn]
+      refine .adt rfl rfl hd hlenα (τs' := τs'') ?_ (fun j hj => ?_) hn hlenη hηρ rfl ?_
+        (fun k hk hk' => ?_)
+      · cases cons with
+        | true => simp only [↓reduceIte]; omega
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, List.length_map]; omega
+      · have hj₀ : j < τs.length := by
+          cases cons with
+          | true => simpa only [↓reduceIte] using hj
+          | false => simpa only [Bool.false_eq_true, ↓reduceIte, List.length_map] using hj
+        have hj₁ : j < τs'.length := by omega
+        have hwj := hargs _ (List.getElem_mem hj₁)
+        have hclj := hcargs _ (List.getElem_mem hj₁)
+        cases cons with
+        | true =>
+            simp only [↓reduceIte]
+            exact (hc j hj₀).trans
+              (BC.ExpandRel.compat_self s c (hτs₁ j (by omega) hj₁) hwj hclj hD)
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, List.getElem_map]
+            exact compat_rel hD s c (hc j hj₀) hwj hclj (BC.ExpandRel.self _)
+              (hτs₁ j (by omega) hj₁)
+      · simpa only [List.length_map, BC.TypeDecl.fieldTypes] using hlen
+      · simp only [List.length_map] at hk
+        have hkf : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length := by
+          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'
+        obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .field k) (w := vs[k])
+          (by simp [Value.childAt, hk]) hw hav hg
+        have hrk := BC.ExpandRel.fieldTypes (Γ := .ext Γ) (gs := s) (gb := c) hD hd hn hτ hcargs
+          (τs₁ := τs'') (by simpa using hlen'') hτs₁
+          (fun _ _ => BC.ExtLftCtx.noForbidden_ext _ _) (Γk := .ext Γ) subset_rfl
+          (fun _ _ => by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+          (fun _ _ => by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) k hkf hk'
+        simp only [List.getElem_map]
+        exact ih k hk hkf hwc (BC.TypeDecl.fieldTypes_wellFormedL hD hd hτ k hkf)
+          (BC.TypeDecl.fieldTypes_getElem_closed hD hd (BC.Values.LC_iff.mpr hcargs) k hkf)
+          hvc hgc _ hrk
+  | @adtView U Γ m v τ ρ T T_d n cons αs? τs αs' τs' τf vs ηs hv ht hm hd hlenα hlenτ hc hn hf
+      hlen hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht; subst hf
+      obtain ⟨⟨T_d', hd', -, -⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hτ
+      obtain rfl := hd.unique hd'
+      have hcargs : ∀ x ∈ τs', x.Closed := fun x hx => (BC.Values.LC_iff.mp hτc.2) x hx
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨τs'', rfl, hlen'', hτs''⟩ := hrel.inv_adt
+      simp only [List.length_map] at hlen''
+      have hτs₁ : ∀ j (hj : j < τs''.length) (hj' : j < τs'.length),
+          BC.ExpandRel D Δ.toBC (.ext Γ) (τs'[j].expandFn s c) τs''[j] := fun j hj _ => by
+        simpa only [List.getElem_map] using hτs'' j hj
+      simp only [Value.expandFn]
+      refine .adtView rfl rfl hm hd hlenα (τs' := τs'') ?_ (fun j hj => ?_) hn rfl ?_
+        (fun k hk hk' => ?_)
+      · cases cons with
+        | true => simp only [↓reduceIte]; omega
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, List.length_map]; omega
+      · have hj₀ : j < τs.length := by
+          cases cons with
+          | true => simpa only [↓reduceIte] using hj
+          | false => simpa only [Bool.false_eq_true, ↓reduceIte, List.length_map] using hj
+        have hj₁ : j < τs'.length := by omega
+        have hwj := hargs _ (List.getElem_mem hj₁)
+        have hclj := hcargs _ (List.getElem_mem hj₁)
+        cases cons with
+        | true =>
+            simp only [↓reduceIte]
+            exact (hc j hj₀).trans
+              (BC.ExpandRel.compat_self s c (hτs₁ j (by omega) hj₁) hwj hclj hD)
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, List.getElem_map]
+            exact compat_rel hD s c (hc j hj₀) hwj hclj (BC.ExpandRel.self _)
+              (hτs₁ j (by omega) hj₁)
+      · simpa only [List.length_map, BC.TypeDecl.fieldTypes] using hlen
+      · simp only [List.length_map] at hk
+        have hkf : k < (T_d.fieldTypes n αs' τs' (T_d.existsArgs n ρ)).length := by
+          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'
+        obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .field k) (w := vs[k])
+          (by simp [Value.childAt, hk]) hw hav hg
+        have hrk := BC.ExpandRel.fieldTypes (Γ := .ext Γ) (gs := s) (gb := c) hD hd hn hτ hcargs
+          (τs₁ := τs'') (by simpa using hlen'') hτs₁
+          (fun _ _ => BC.ExtLftCtx.noForbidden_ext _ _) (Γk := .ext Γ) subset_rfl
+          (fun _ _ => by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+          (fun _ _ => by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) k hkf hk'
+        simp only [List.getElem_map]
+        exact ih k hk hkf hwc (BC.TypeDecl.fieldTypes_wellFormedL hD hd hτ k hkf)
+          (BC.TypeDecl.fieldTypes_getElem_closed hD hd (BC.Values.LC_iff.mpr hcargs) k hkf)
+          hvc hgc _ hrk
+  | @cons U Γ m v τ T n cons αs? τs τs' vs ηs μs hv ht hlenτ hc hlen hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      have hτw := BC.Value.WellFormedL.cons_iff.mp hτ
+      simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hτc
+      simp only [BC.Value.expandFn] at hrel
+      obtain ⟨ts'', μs'', rfl, ⟨hlent, hts⟩, hlenμ, hμs⟩ := hrel.inv_cons
+      simp only [List.length_map] at hlenμ
+      simp only [Value.expandFn]
+      refine .cons rfl rfl ?_ (fun j hj => ?_) ?_ (fun k hk => ?_)
+      · cases cons with
+        | true => simp only [↓reduceIte]; omega
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, List.length_map]; omega
+      · have hj₀ : j < τs.length := by
+          cases cons with
+          | true => simpa only [↓reduceIte] using hj
+          | false => simpa only [Bool.false_eq_true, ↓reduceIte, List.length_map] using hj
+        have hj₁ : j < τs'.length := by omega
+        have hcj := (hc j hj₀).trans (hts j (by omega))
+        cases cons with
+        | true =>
+            simp only [↓reduceIte]
+            exact hcj
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, List.getElem_map]
+            have hwj := hτw.1 _ (List.getElem_mem hj₁)
+            have hclj := hτc.1 _ (List.getElem_mem hj₁)
+            have hca := ((hc j hj₀).closed_iff hD).mpr hclj
+            have hwa := (BC.Compat.wellFormedL_iff hD (hc j hj₀) hca).mpr hwj
+            exact (BC.Value.compat_expandRec s c _ hwa hca.toLCv).trans hcj
+      · simp only [List.length_map]; omega
+      · simp only [List.length_map] at hk
+        have hk₁ : k < μs.length := by omega
+        obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .field k) (w := vs[k])
+          (by simp [Value.childAt, hk]) hw hav hg
+        have hr := hμs k (by omega)
+        simp only [List.getElem_map] at hr ⊢
+        exact ih k hk hwc (hτw.2.2 _ (List.getElem_mem hk₁)) (hτc.2 _ (List.getElem_mem hk₁))
+          hvc hgc _ hr
+  | symbolicElim hv ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      simp only [BC.Value.expandFn] at hrel
+      rw [hrel.inv_lit]
+      simp only [Value.expandFn]
+      exact .symbolicElim rfl rfl hin
+  | symbolicSubtype hv ht hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      simp only [BC.Value.expandFn] at hrel
+      rw [hrel.inv_symbolic]
+      simp only [Value.expandFn]
+      exact .symbolicSubtype rfl rfl hin
+  | ifThenElseTrue hv ht hin hpin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      rename_i w τ_i_0 τ₀ τ'₀ τ'₁ s'
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .ifThenElse) rfl hw hav hg
+      rw [BC.Value.WellFormedL.ifThenElse_iff] at hτ
+      by_cases hs : s = s'
+      · subst s'
+        have hb : true = c := hg (.base rfl rfl)
+        subst hb
+        simp only [BC.Value.expandFn, ↓reduceIte] at hrel
+        simp only [Value.expandFn, ↓reduceIte]
+        exact ih hwc hτ.2.1 (by lcv_close) hvc hgc τ'' hrel
+      · simp only [BC.Value.expandFn, hs, ↓reduceIte] at hrel
+        obtain ⟨x₀, x₁, rfl, hx₀, hx₁⟩ := hrel.inv_ifThenElse
+        simp only [Value.expandFn, hs, ↓reduceIte]
+        exact .ifThenElseTrue rfl rfl (ih hwc hτ.2.1 (by lcv_close) hvc hgc x₀ hx₀)
+          (pinB_rel hD s c hpin hτ.2.2 (by lcv_close) hx₁)
+  | ifThenElseFalse hv ht hpin hin ih =>
+      intro Γv hw hτ hτc hav hg τ'' hrel
+      subst hv; subst ht
+      rename_i w τ_i_0 τ₀ τ'₀ τ'₁ s'
+      obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .ifThenElse) rfl hw hav hg
+      rw [BC.Value.WellFormedL.ifThenElse_iff] at hτ
+      by_cases hs : s = s'
+      · subst s'
+        have hb : false = c := hg (.base rfl rfl)
+        subst hb
+        simp only [BC.Value.expandFn, ↓reduceIte, Bool.false_eq_true] at hrel
+        simp only [Value.expandFn, ↓reduceIte]
+        exact ih hwc hτ.2.2 (by lcv_close) hvc hgc τ'' hrel
+      · simp only [BC.Value.expandFn, hs, ↓reduceIte] at hrel
+        obtain ⟨x₀, x₁, rfl, hx₀, hx₁⟩ := hrel.inv_ifThenElse
+        simp only [Value.expandFn, hs, ↓reduceIte]
+        exact .ifThenElseFalse rfl rfl (pinB_rel hD s c hpin hτ.2.1 (by lcv_close) hx₀)
+          (ih hwc hτ.2.2 (by lcv_close) hvc hgc x₁ hx₁)
 
 /-- **Simplification preserves bounded LLBCα-to-BC shared subtyping** from well-formed
     values with valid lifetimes whose conditionals on the guard select the
     simplified branch. -/
 theorem SharedSubtypeVTB.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
     (s : SymbolId) (c : Bool) {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVTB D Δ U Γ m v τ) {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {Γv : LftCtx} (hw : v.WellFormed D Δ Γwf Αwf allowDead) (hτ : τ.WellFormedL D Δ.toBC)
     (hav : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
     SharedSubtypeVTB D Δ U Γ m (v.expandFn s c) (τ.expandFn s c) :=
-  SharedSubtypeVTB.expand_closed hD hsym s c h hw hτ (h.toVT.closed hD hw) hav hg
+  SharedSubtypeVTB.expand_rel hD s c h (hw.weak hD) hτ (h.toVT.closed hD hw) hav hg _
+    (BC.ExpandRel.self _)
 
 end BorrowCheck.LLBCA
 
