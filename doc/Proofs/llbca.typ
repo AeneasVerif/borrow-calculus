@@ -1420,6 +1420,7 @@ $
         quad Y_2 inter #cs($Gamma$) = emptyset
         quad Y_2 inter ({alpha^?, beta^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$)) = emptyset$,
       $#ch($Gamma$, $Y_2$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)
+        quad #pnoforbidden($Gamma$, $tau_c$)
         quad #pnoforbidden($Gamma$, $tau'_c$)$,
       $#phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau'_c$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $U$,
@@ -2591,7 +2592,7 @@ value is composed with BC shared subtyping, which needs closed types).
        quad #ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
        and n < #dfield($T_d$, "constructors").#kw("length") and \
        quad #ov($eta_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length") and \
-       quad {#ov($eta_l$)} inter ({#ov($alpha'^?_i$)} union union.big_j #plftsnl($tau'_j$)) = emptyset and \
+       quad (#kw("cons") arrow.r.double {#ov($eta_l$)} inter ({#ov($alpha'^?_i$)} union union.big_j #plftsnl($tau'_j$)) = emptyset) and \
        quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
          #dat($T_d$, "typeVars", $j$) |-> tau'_j,
          #dconsexistsat($T_d$, $n$, $l$) |-> eta_l} thin #kw("in") \
