@@ -12,9 +12,11 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ToChainAvoid
 loan `ML → CML` written below it. The image steps down (`Value.cmbCreate_step`: the lifetime
 goes from the dead `α` to `∅`, the content from `tobc(v)` to `tobc(w)`). A positional typing of
 the borrow carries over (`HasTypeY.cmbCreate_leaf`): a borrow typed by
-HasType-MutableBorrow is retyped by HasType-Exact (`own(CMB) = hidden(w)`, so nothing is
-funded) followed by HasType-Tail along the chain of its content typing
-(`HasTypeY.toChain_avoid`, binding only unconsumed lifetimes). -/
+HasType-MutableBorrow is retyped by HasType-CyclicMutableBorrow, its chain being the step
+`tobc(w) ≤ tobc(v)` followed by the chain of its content typing, funded by the binders of
+that typing (`HasTypeY.toChain_hidden`: unconsumed lifetimes of `hidden(v) = hidden(w)`), and
+its content typing `has_type(w, τ'_c)` that of `v` re-funded at `hidden(v)`
+(`HasTypeY.toHasType`) and carried through the loan write `ML → CML`. -/
 
 namespace BorrowCheck.LLBCA
 
@@ -71,6 +73,13 @@ private theorem filterLe_dead {Γ : BC.LftCtx} {α₀ : Lifetime} {Α : BC.LftSe
   refine Finset.image_eq_empty.mpr (Finset.filter_eq_empty_iff.mpr fun γ hγ hle => ?_)
   exact (hd₀.leDead hle.1).not_live hγ
 
+/-- `filter(Γ, α^?, Α)` is empty when `α^?` is dead. -/
+private theorem filterLe_dead_opt {Γ : BC.LftCtx} {α : Option Lifetime} {Α : BC.LftSet}
+    (hd : BC.LftDead Γ α) : BC.LftSet.filterLe Γ α Α = ∅ := by
+  cases α with
+  | none => rfl
+  | some a => exact filterLe_dead hd
+
 /-- **The forgettability of the created cyclic borrow** from that of the ended borrow, in a
     context binding nothing in which the borrow's lifetimes `α` and `α₀` are dead.
     Forgettable-MutableBorrow gives a chain `tobc(v) ≤ τ_p` in `kill(Γ, α) = Γ` and the
@@ -120,11 +129,13 @@ private theorem cyclicMutBorrow_hiddenOf {ℓ : LoanId} {Α_c : BC.LftSet} {α :
 
 /-- **The leaf of the cyclic-borrow creation**: a positional typing of the ended borrow (in a
     context binding nothing in which its lifetime is dead) is one of the created cyclic
-    borrow. HasType-MutableBorrow: HasType-Exact (nothing funded, `own(CMB) = hidden(w)`)
-    followed by HasType-Tail along the image step and the chain of the borrow's own typing
-    (`HasTypeY.toChain_avoid`, funded by the content's binding budget outside the consumed
-    lifetimes). HasType-Exact / -Tail: the image step. HasType-Bot: the image step prepended
-    and the forgettability transport `hforget`. -/
+    borrow. HasType-MutableBorrow: HasType-CyclicMutableBorrow (`Γ ⊢ ∅ ≥ β` as `β ≤ α` dead),
+    with the content step `tobc(w) ≤ tobc(v)` followed by the chain of the content typing,
+    funded by its binders (`HasTypeY.toChain_hidden`, in `hidden(v) = hidden(w)` and outside
+    the consumed lifetimes, `filter(Γ, α, Α) = ∅`), and the content typing re-funded at
+    `hidden(v)` (`HasTypeY.toHasType`, `v` having pairwise-distinct hidden lists) and carried
+    to `w` by `hcontent`. HasType-Exact / -Tail: the image step. HasType-Bot: the image step
+    prepended and the forgettability transport `hforget`. -/
 theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 : BC.Value}
     {Α_c : BC.LftSet} {v w : Value}
@@ -138,6 +149,9 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       ForgettableU D Δ Γ μ Α Y U inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
       ForgettableU D Δ Γ μ Α Y U inside
         (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 w.toBC w))
+    (hdist : v.HiddenDistinct)
+    (hcontent : ∀ {Γ₀ : BC.LftCtx} {τ' : BC.Value}, HasType D Δ Γ₀ ∅ v τ' →
+      HasType D Δ Γ₀ ∅ w τ')
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value}
     (hΓ : Γ.exists = ∅) (hd : BC.LftDead Γ.ctx α) (hd₀ : BC.LftDead Γ.ctx (some α₀))
     (h : HasTypeY D Δ Γ Α Y U (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ) :
@@ -165,15 +179,40 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     cases hb with
     | deadMutBorrow h => cases h
     | activatedResLoan h => cases h
-  | mutBorrow =>
-    -- TODO(exadt-w3): MB → CMB under own-list typing (Q2). HasType-Tail can no longer bind at
-    -- the cyclic mutable borrow (`bindable(CMB)` is undefined); rebuild by
-    -- HasType-CyclicMutableBorrow with `Y₂` the binders of the content's chain, which lie in
-    -- `hidden(v_c)` (missing: L1, a `toChain_hidden` variant of `HasTypeY.toChain_avoid`), and
-    -- the content typing `has_type(Γ, ∅, w, τ'_c)` from the MB content typing (missing: L2,
-    -- re-funding a typing at the value's own budget, and the write-back ML → CML of the
-    -- content at the type `τ'_c` with `filterLe α Α = ∅` for the dead `α`).
-    sorry
+  | @mutBorrow Γn Αn _ _ _ U_c _ _ _ _ _ β _ _ τ'_p τ'_c _ hsrc htgt hge hnf hp hnfp hnfp'
+      _ hUc _ hdisj hcont _ =>
+    subst htgt
+    rw [← hv] at hsrc
+    injection hsrc with h₁ h₂ h₃ h₄ h₅ h₆
+    subst h₁ h₂ h₃ h₄ h₅ h₆
+    have hfl : BC.LftSet.filterLe Γn.ctx α Αn = ∅ := filterLe_dead_opt hd
+    obtain ⟨W, hWU, hWH, hc, hvo, hτ⟩ := hcont.toChain_hidden hΓ
+    rw [hfl] at hc
+    have hcv : HasType D Δ Γn.ctx ∅ v τ'_c := by
+      have h := hcont.toHasType hΓ hdist
+      rwa [hfl] at h
+    obtain ⟨hst, hnfw⟩ := hstepC (Α := ∅) hΓ hvo
+    have hWUc : W ≤ U_c := hWU.trans (Multiset.filter_le _ _)
+    have hdisj' : W.toFinset ∩ (optLftSet [none, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ := by
+      refine Finset.subset_empty.mp (fun γ hγ => ?_)
+      rw [← hdisj]
+      obtain ⟨h₁, h₂⟩ := Finset.mem_inter.mp hγ
+      refine Finset.mem_inter.mpr ⟨Multiset.mem_toFinset.mpr
+        (Multiset.mem_of_le hWUc (Multiset.mem_toFinset.mp h₁)), ?_⟩
+      simp only [optLftSet, Finset.mem_union, List.mem_toFinset, List.mem_filterMap,
+        List.mem_cons, List.not_mem_nil, or_false, id_eq] at h₂ ⊢
+      rcases h₂ with ((⟨a, ha | ha, hs⟩ | h) | h)
+      · subst ha
+        cases hs
+      · exact Or.inl (Or.inl ⟨a, Or.inr ha, hs⟩)
+      · exact Or.inl (Or.inr h)
+      · exact Or.inr h
+    refine .cyclicMutBorrow rfl rfl (.trans hge (.deadLe hd)) ⟨(fun _ h => by cases h), hnf.2⟩
+      hp hnfp hnfp' (Y₂ := W) (hhid ▸ hWH) (hWUc.trans hUc) ?_ hdisj' (Chain.cons hst hc) hnfw
+      hτ (hcontent hcv)
+    exact Finset.subset_empty.mp (fun γ hγ => absurd (Finset.mem_inter.mp hγ).2
+      (Multiset.mem_filter.mp (Multiset.mem_of_le hWU
+        (Multiset.mem_toFinset.mp (Finset.mem_inter.mp hγ).1))).2)
   | resLoan hsrc =>
     subst hv
     cases hsrc
@@ -242,7 +281,7 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     (hα' : α'_l = some α_l ∨ α'_l = none)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {u out : Value} {τ : BC.Value} {R : PathElems}
     (hdead : BC.LftDead Γ α) (hdead₀ : BC.LftDead Γ (some α₀)) (hwf : u.WeakWellFormed D Δ)
-    (h : HasType D Δ Γ Α u τ)
+    (hdist : v.HiddenDistinct) (h : HasType D Δ Γ Α u τ)
     (hr : Read u R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hw : Write u R (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) out) :
     HasType D Δ Γ Α out τ := by
@@ -267,7 +306,8 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
   refine HasType.write_back_grow_of_step_nf (S := 0) hD
     (fun hL _ _ ht => by
       rw [add_zero]
-      exact HasTypeY.cmbCreate_leaf hD (hwf.read hr) hhid hstepC hforget hL.1
+      exact HasTypeY.cmbCreate_leaf hD (hwf.read hr) hhid hstepC hforget hdist
+        (fun ht => HasType.cmlCreate_write_back hD hα' (hwf.read hr).2.1 ht hrML hwML) hL.1
         (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) ht)
     (fun hL hnf => Value.cmbCreate_step hstepC hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) hnf)
     (fun hL hf => by
