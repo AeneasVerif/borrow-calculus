@@ -218,7 +218,6 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hmoveable := toBC_moveable hw hw.tyVarsWf.move hclosed
     (place_outsideCycleContent hclosed hpl) hr
     (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hto hmv
-    ((show HiddenWf D Γ Ω by simpa only [Env.consAnonList_nil] using hinv.hiddenWf).hiddenDistinct hr)
     ((show HiddenWf D Γ Ω by simpa only [Env.consAnonList_nil] using hinv.hiddenWf).hiddenOf_hidden hr)
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl

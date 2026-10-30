@@ -81,6 +81,7 @@ public import BorrowCheck.BC.Proofs.ExtExpand
 public import BorrowCheck.BC.Proofs.ExtExpandRel
 public import BorrowCheck.BC.Proofs.ExtLayout
 public import BorrowCheck.BC.Proofs.ExtCopy
+public import BorrowCheck.BC.Proofs.ExtMoveableD
 public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.BC.Proofs.ExtScalarView
 public import BorrowCheck.BC.Proofs.ExistsFields
