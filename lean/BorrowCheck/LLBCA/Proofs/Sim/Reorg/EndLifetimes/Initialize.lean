@@ -134,45 +134,6 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, U, fun u hu => hΓΓ'.lftLe (hαU u hu), hU,
       SharedSubtypeVTB.UpToSat.ext hsub hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hHiddenEq⟩
-/-- The reserved-borrow conjunct of `hidden_wf` holds in an ending context: orderings and
-    deadness survive a kill (`BC.LftLe.killSet_mono`), the hidden lifetimes shrink, and a
-    killed visible upper bound of `β?` kills `β?`. -/
-theorem HiddenRBOk.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {α₀ α : Lifetime}
-    {β : Option Lifetime} (h : HiddenRBOk Γ α₀ α β) : HiddenRBOk (Γ.killSet Alpha) α₀ α β := by
-  obtain ⟨⟨hαle, hαhid⟩, hβhid, hβ⟩ := h
-  have hhid : ∀ {x}, x ∈ (Γ.killSet Alpha).hidden → x ∈ Γ.hidden :=
-    fun hx => (Finset.mem_inter.mp hx).1
-  refine ⟨⟨BC.LftLe.killSet_mono Alpha hαle, fun hm => hαhid (hhid hm)⟩,
-    fun b hb hm => hβhid b hb (hhid hm), ?_⟩
-  rcases hβ with hd | hl | ⟨γ, hγ, hne, h₁, h₂⟩
-  · exact Or.inl (BC.LftDead.killSet_mono Alpha hd)
-  · exact Or.inr (Or.inl (BC.LftLe.killSet_mono Alpha hl))
-  · by_cases hγk : BC.LftDead (Γ.killSet Alpha).toLftCtx (some γ)
-    · exact Or.inl (hγk.leDead (BC.LftLe.killSet_mono Alpha h₂))
-    · refine Or.inr (Or.inr ⟨γ, ?_, hne, BC.LftLe.killSet_mono Alpha h₁,
-        BC.LftLe.killSet_mono Alpha h₂⟩)
-      have hlive : γ ∈ (Γ.killSet Alpha).live := by
-        by_contra hn
-        exact hγk (.mem hn)
-      exact Finset.mem_sdiff.mpr ⟨hlive, fun hm => (Finset.mem_sdiff.mp hγ).2 (hhid hm)⟩
-
-theorem Env.HiddenRBs.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (h : Env.HiddenRBs Γ Ω) : Env.HiddenRBs (Γ.killSet Alpha) Ω :=
-  fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr =>
-    (h π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr).killSet
-
-/-- The second item of the reserved-borrow conjunct holds in an ending context. -/
-theorem HiddenRBOkβ.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {α₀ : Lifetime}
-    {β : Option Lifetime} (h : HiddenRBOkβ Γ α₀ β) : HiddenRBOkβ (Γ.killSet Alpha) α₀ β :=
-  (HiddenRBOk.killSet (α := α₀) ⟨⟨.refl rfl, fun _ => rfl⟩, h⟩).β
-
-/-- The future-view conjunct of `hidden_wf` holds in an ending context. -/
-theorem Env.HiddenFutureViews.killSet {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews (Γ.killSet Alpha) Ω := by
-  intro v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
-  obtain ⟨hrb, hmb⟩ := h v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
-  exact ⟨fun α' τ'_p β' τ'_f he₁ => (hrb α' τ'_p β' τ'_f he₁).killSet,
-    fun β' τ'_p τ'_c he₁ => (hmb β' τ'_p τ'_c he₁).killSet⟩
 
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
@@ -311,10 +272,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         -- `hidden_wf` gives it only for the BC views
         -- of named bindings; the stored views recorded before a lifetime became hidden are the
         -- open "check item" of `reports/exadt-retarget-hidden.md`.
-        exact sorry,
-      Env.HiddenRBs.killSet (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.rbs),
-      Env.HiddenFutureViews.killSet
-        (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.futureViews)⟩⟩
+        exact sorry⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

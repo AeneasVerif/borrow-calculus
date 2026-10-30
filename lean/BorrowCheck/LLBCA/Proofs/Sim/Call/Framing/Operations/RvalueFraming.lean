@@ -36,8 +36,6 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       HiddenWf.consAnon (v := .lit none lv')
         (fun _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
         (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
-        (Value.HiddenRBs.of_not_read fun _ _ _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
-        (fun _ _ hr => by rw [Read.lit_eq hr]; exact id)
         (HiddenWf.of_consAnon (v := .lit q lv) (by simpa [Env.consAnonList] using hhwf))
   · simpa [Env.consAnonList] using
       HiddenConstraintsValid.consAnon (.lit none lv')

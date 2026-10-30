@@ -410,13 +410,7 @@ theorem assign_sim_realization_of_namespace
                       (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_, ?_, ?_⟩
                   · exact HiddenWf.swap (Q := []) (EnvRead.base hlook_dest hread_dest.toRead)
                       (.base rfl rfl) (EnvWrite.base hlook_new hwrite_new rfl)
-                      (hinv.evalRv_toBC_hiddenFree_of_toBC hrv hto_rv hΓ₁)
-                      -- TODO(exadt-w3): FALSE under the all-views future-view conjunct
-                      -- (f8e0fdd7), decision needed: the assigned value's reserved borrows may
-                      -- land in the content of a mutable borrow whose stored (promised) views are
-                      -- unrelated to them (BC relates them only at the loan's end), so
-                      -- `Γ ⊢ α₀ ≤ α'` fails (as `Proofs/Tests/RvMutBorrowFutureViewCex.lean`).
-                      sorry hinv₁.hiddenWf
+                      (hinv.evalRv_toBC_hiddenFree_of_toBC hrv hto_rv hΓ₁) hinv₁.hiddenWf
                   · exact HiddenConstraintsValid.swap (Q := [])
                       hlook_dest hread_dest (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩)
                       (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)
