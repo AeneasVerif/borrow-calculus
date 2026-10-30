@@ -342,8 +342,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
               Value.SatBelowMode.sharedStrict hwc
               hwb.2.2.2.2.1 hm hty
-          have hview' := SharedSubtypeVT.trans BC.ExtSubtypeMode.isShared_sharedStrict
-            hwf.declsWf hwc Value.SatBelowMode.sharedStrict hview (hmd.1.strict_eq ▸ hc)
+          have hview' := SharedSubtypeVT.trans_strict
+            hwf.declsWf hwc hview (hmd.1.strict_eq ▸ hc)
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hsb hsatL hacyc hVempty hCardEmpty hi hcap c (.of_strict hview') _ rfl _ rfl
             (π_l ++ [PathElem.loan]) _ (hwf.allLive_read hrc) halσ.unfoldStep.2.2 hrc Env.ZeroReach.empty

@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
-public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedToBCB
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.Tactics.Termination
@@ -505,6 +505,26 @@ theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.Lf
         exact BC.ExtSubtype.trans_ext h₁ (ih hseq.2 hτ)
 
 /-- A value typed at a loan's base future type shared-subtypes every stored
+    future view of that loan, as a bounded view for bounds containing `∅`. -/
+theorem HasType.sharedViewB {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSet}
+    {U : List (Option Lifetime)} (hnone : none ∈ U)
+    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
+    {allowDead : Bool} {v : Value}
+    {τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
+    (hD : D.WellFormed)
+    (hshc : Value.SatBelowMode Γ ∅ m v)
+    (hwf : v.WellFormed D Δ Γ Αwf allowDead)
+    (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τ_seq)
+    (hmem : τ_view ∈ τ_f :: τ_seq)
+    (h : HasType D Δ Γ Α' v τ_f) :
+    SharedSubtypeVTB D Δ U Γ m v τ_view := by
+  have hbase : SharedSubtypeVTB D Δ U Γ m v v.toBC := hwf.shared_toBCB hnone hm hD hshc
+  have hf : SharedSubtypeVTB D Δ U Γ m v τ_f :=
+    SharedSubtypeVTB.trans_hasType hnone hm hD hwf hshc hbase h
+  exact SharedSubtypeVTB.trans_none hnone hm hD hwf hshc hf
+    (BC.ExtSubtype.regular_to_shared hm (hseq.mem_subtype hmem))
+
+/-- A value typed at a loan's base future type shared-subtypes every stored
     future view of that loan. -/
 theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSet}
     {m : BC.ExtSubtypeMode} (hm : m.IsShared)
@@ -516,12 +536,8 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
-    SharedSubtypeVT D Δ Γ m v τ_view := by
-  have hbase : SharedSubtypeVT D Δ Γ m v v.toBC := hwf.shared_toBC hm hD hshc
-  have hf : SharedSubtypeVT D Δ Γ m v τ_f :=
-    SharedSubtypeVT.trans_hasType hm hD hwf hshc hbase h
-  exact SharedSubtypeVT.trans hm hD hwf hshc hf
-    (BC.ExtSubtype.regular_to_shared hm (hseq.mem_subtype hmem))
+    SharedSubtypeVT D Δ Γ m v τ_view :=
+  (HasType.sharedViewB (List.mem_singleton_self none) hm hD hshc hwf hseq hmem h).toVT
 
 /-- Head inversion of `BC.SharedSubtype` at a *mutable loan source*.
 

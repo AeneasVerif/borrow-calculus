@@ -411,12 +411,13 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ .sharedStrict target σ := by
   intro σ hσ
   have hm := BC.ExtSubtypeMode.isShared_sharedStrict
-  have hv₁ := SharedSubtypeVT.trans_hasType hm hD hw
+  have hnone := List.mem_singleton_self (none : Option Lifetime)
+  have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hD hw
     Value.SatBelowMode.sharedStrict
-    (hw.shared_toBC hm hD Value.SatBelowMode.sharedStrict) ht
-  have hv := SharedSubtypeVT.trans hm hD hw
+    (hw.shared_toBCB hnone hm hD Value.SatBelowMode.sharedStrict) ht
+  have hv := (SharedSubtypeVTB.trans_none hnone hm hD hw
     Value.SatBelowMode.sharedStrict hv₁
-    (BC.ExtSubtype.regular_to_shared hm (hdecl.mem_subtype hσ))
+    (BC.ExtSubtype.regular_to_shared hm (hdecl.mem_subtype hσ))).toVT
   exact h.subtypeSteps.sharedSubtype hD hm ⟨Α, hw⟩ hv
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -155,33 +155,6 @@ theorem SharedSubtypeVTB.chain_from_stored_view_retarget_hid {U : List (Option L
   have hfinal := hafter views.length (by omega) (Nat.le_refl _)
   simpa only [List.get_eq_getElem, hlast] using hfinal
 
-/-- **A bounded view through SharedSubtype-MutableLoan-Right composed with a BC step**: a
-    well-formed value `w` seen in `shared-strict` at `τ_view` in the killed context is seen at
-    `&mut_loan β τ_view`, hence, composing with a BC step in the mode `m`, at every `τ` above it. -/
-theorem SharedSubtypeVTB.trans_mutLoanRight {U : List (Option Lifetime)} {Δ : TyVarCtx}
-    {Γ' Γwf : LftCtx} {Αw : BC.LftSet} {ad : Bool} {m : BC.ExtSubtypeMode} {w : Value}
-    {β : Option Lifetime} {τ_view τ : BC.Value} (hD : D.WellFormed) (hm : m.IsShared)
-    (hwf : w.WellFormed D Δ Γwf Αw ad) (hsat : Value.SatBelowMode Γ' ∅ m w)
-    (hv : SharedSubtypeVT D Δ (Γ'.kill β) .sharedStrict w τ_view)
-    (hbc : BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ m (.mutLoan β τ_view) τ) :
-    SharedSubtypeVTB D Δ U Γ' m w τ := by
-  rcases hm with hms | ⟨ρ, hmρ⟩
-  case inl =>
-    subst hms
-    exact (SharedSubtypeVT.trans BC.ExtSubtypeMode.isShared_sharedStrict hD hwf hsat
-      (.mutLoanRight rfl hv) hbc).toVTB_strict rfl U
-  case inr =>
-    /- The composition is taken with the extra bound `∅`: the SharedSubtype-Lower nodes it may
-       create are then in dead modes, where the loan rules lower without the liveness of the
-       lifetimes of `w` (`SharedSubtypeVTB.trans_or`); the extra bound is then dropped. -/
-    subst hmρ
-    have hv0 : SharedSubtypeVTB D Δ (none :: U) Γ' (.sharedExists ρ) w (.mutLoan β τ_view) :=
-      .mutLoanRight rfl (hv.toVTB_strict rfl _)
-    have hc := SharedSubtypeVTB.trans_or (BC.ExtSubtypeMode.isShared_sharedExists _) hD hwf hsat
-      (Value.SatBelowModes.of_none List.mem_cons_self)
-      (fun _ _ => Or.inr List.mem_cons_self) hv0 hbc
-    exact hc.mapBounds U (fun _ hρ u hu => hρ u (List.mem_cons_of_mem _ hu))
-
 /-- **The anchor of the stored-view rules**: a well-formed value `w` whose conversion is a
     stored view `τ_view` is seen at `&mut_loan β τ_view` (SharedSubtype-MutableLoan-Right over
     its exact strict view), hence, composing with a BC step, at every `τ` above it. -/

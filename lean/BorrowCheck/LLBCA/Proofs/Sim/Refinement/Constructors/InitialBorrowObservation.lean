@@ -224,8 +224,8 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
                  (`shared_hidden_constraints(Γ, m, child)`), not carried by the observation. -/
               sorry
           have hold : SharedSubtypeVT D Δ Γ' m' child (.mutBorrow (some β) f p) :=
-            SharedSubtypeVT.trans_hasType hm.1 hD hw.2.1 hshc (hw.2.1.shared_toBC hm.1 hD hshc)
-              hw.2.2
+            (SharedSubtypeVTB.trans_hasType (List.mem_singleton_self none) hm.1 hD hw.2.1 hshc
+              (hw.2.1.shared_toBCB (List.mem_singleton_self none) hm.1 hD hshc) hw.2.2).toVT
           have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ' :=
             (BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)

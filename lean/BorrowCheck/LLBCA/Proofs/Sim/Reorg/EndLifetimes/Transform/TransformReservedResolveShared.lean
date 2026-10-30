@@ -545,9 +545,10 @@ private theorem resolve_returned_view {m : BC.ExtSubtypeMode} (hm : m.IsShared)
          `m = shared-exists(ρ)` needs `Γ ⊢ η ≥ ρ` for its folded ADT values
          (`shared_hidden_constraints(Γ, m, current)`), which the resolution does not carry. -/
       sorry
-  have hv₁ := SharedSubtypeVT.trans_hasType hm hwf.declsWf hwCurrent hshc
-    (hwCurrent.shared_toBC hm hwf.declsWf hshc) hcurrent
-  have hv := SharedSubtypeVT.trans hm hwf.declsWf hwCurrent hshc hv₁ hs₂
+  have hnone := List.mem_singleton_self (none : Option Lifetime)
+  have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hwf.declsWf hwCurrent hshc
+    (hwCurrent.shared_toBCB hnone hm hwf.declsWf hshc) hcurrent
+  have hv := (SharedSubtypeVTB.trans_none hnone hm hwf.declsWf hwCurrent hshc hv₁ hs₂).toVT
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf hm ⟨_, hwCurrent⟩ hv
 
 /-- `strict(m)` is never a `shared-exists` mode. -/
@@ -788,11 +789,10 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
-          (SharedSubtypeVT.trans hm.strict_isShared hwf.declsWf hwReturned
-            Value.SatBelowMode.modeStrict
-            (by
-              rw [hm.strict_eq] at hbase ⊢
-              exact hbase.mono_of_wf hwf.declsWf hwReturned hΓ) hs)
+          (by
+            rw [hm.strict_eq] at hbase hs ⊢
+            exact SharedSubtypeVT.trans_strict hwf.declsWf hwReturned
+              (hbase.mono_of_wf hwf.declsWf hwReturned hΓ) hs)
       · exact .cyclicResBorrow rfl ht hge hmem hc hs
   | cyclicResBorrowExists hv ht hmρ hge hmem hc hs =>
       intro hm hΓ hΓeq π hr

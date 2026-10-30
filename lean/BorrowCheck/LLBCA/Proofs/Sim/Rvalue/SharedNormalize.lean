@@ -359,13 +359,13 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hprovC : Value.ShcProv Γc Ω m₀ v_c := hprov.cml_content hborrow
         have hviewC :=
-          HasType.sharedView hmd.1 hwf.declsWf
+          HasType.sharedViewB (List.mem_singleton_self none) hmd.1 hwf.declsWf
             hprovC.satBelowMode
             hwfC hcmlWf.2.2.1 hmem
             (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC
-          hprovC.satBelowMode
-          hviewC hsub
+        have hrelC := (SharedSubtypeVTB.trans_none (List.mem_singleton_self none) hmd.1
+          hwf.declsWf hwfC hprovC.satBelowMode
+          hviewC hsub).toVT
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset
