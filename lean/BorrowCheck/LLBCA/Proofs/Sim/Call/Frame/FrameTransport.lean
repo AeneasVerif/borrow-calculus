@@ -107,14 +107,14 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧ Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by
-  obtain ⟨Ω', he, hi, hb, hv, Ω₁, hhidden, hframe⟩ :=
+  obtain ⟨Γ', Ω', hext, he, hi, hb, hv, Ω₁, hhidden, hframe⟩ :=
     reorganization_endLifetimes_caller_framed_of hf hinv hgroup hhid hendable hend hvars
-  refine ⟨Ω', he, hi, hb, hv, (FrameTransport.of_hiddenEq hhidden).trans ?_⟩
+  refine ⟨Γ', Ω', hext, he, hi, hb, hv, (FrameTransport.of_hiddenEq hhidden).trans ?_⟩
   rw [hframe]
   exact FrameTransport.dropDeadHidden Ω₁
 
@@ -128,8 +128,8 @@ theorem reorganization_endLifetimes_frameTransport
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧ Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       FrameTransport Ω.outFrames Ω'.outFrames :=

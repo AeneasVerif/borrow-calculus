@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndableDying
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ClosedCyclesSimple
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropHidden
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropResaturate
 
 @[expose] public section
 
@@ -32,7 +33,14 @@ phase does not preserve closedness, because `ReorgEnd-MutableBorrow-Kill` moves
 a cyclic mutable loan out of its partner borrow whenever the loan sits inside
 the value being given back. The environment's closedness at entry establishes
 local closedness of each Var payload, which is maintained during cleanup;
-whole-environment closedness is re-established later. -/
+whole-environment closedness is re-established later.
+
+The step is followed by the drop of the hidden shared loans at `∅` (one
+`Reorg-Subtype`) and by `Reorg-AddHiddenConstraint` steps: the phase may move a
+value holding folded ADT values below a live shared loan
+(`ReorgEnd-MutableBorrow-Kill`), and the constraints `shc_closed` then requires are
+recorded by these steps. The output context is therefore a hidden extension of
+`kill(Γ, Α)`, with the same BC view. -/
 theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -40,9 +48,9 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧
+      Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
     hinv.toReorgInvariantOf hgroup hhid hendable hend
@@ -111,26 +119,31 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
      can repair. One further `Reorg-Subtype` step **drops** every such loan
      (`Subtype-SharedLoan-Dead-Left` at `Lft-Empty-Dead`); it leaves `Ω.toBC`
      unchanged because `toBC`'s hidden-SL case erases a hidden loan outright,
-     so the BC image pinned by `Env.ReorgInvariant` survives. -/
+     so the BC image pinned by `Env.ReorgInvariant` survives. Reorg-AddHiddenConstraint
+     steps then re-saturate the hidden constraints (`Env.dropDeadHidden_resaturate_sim`). -/
   obtain ⟨Ω', hendLift, hinv', hdrop', hclosed', hto⟩ :=
     hreorgInvFin.finish hhid hnoneFin hclosedFin
-  obtain ⟨hshc', hhcv'⟩ : ShcClosed (Γ.killSet Alpha) Ω' ∧
-      HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `shc_closed` and `hidden_constraints_valid` of the output of the
-    -- lifetime-ending phase (not carried by `Env.ReorgInvariant.finish`), for its closing
-    -- `Reorg-Subtype` (`RetargetedBindings.simInvariant_of_permissive`).
+  have hH' : Ω'.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+    (hendLift.hiddenOf_subset.trans hreorgInvFin.hiddenInv.hiddenSub).trans
+      (LftCtx.hidden_subset_killSet hhid)
+  have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
+    -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
+    -- lifetime-ending phase, from `hinv.hiddenConstraintsValid` (killing drops every constraint
+    -- whose shorter lifetime dies, and a surviving shorter lifetime keeps its derivations),
+    -- carried through every ReorgEnd step and the metadata ending; `Env.ReorgInvariant` does
+    -- not carry it. `shc_closed` needs nothing more (`Env.dropDeadHidden_resaturate_sim`).
     sorry
-  obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
-    Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
+  obtain ⟨Γ', hext, hdropSteps, hsim''⟩ :=
+    Env.dropDeadHidden_resaturate_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic)
       (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hhid hnoneFin hendLift)
-      hshc' hhcv'
-  exact ⟨Ω'',
+      hH' hhcv'
+  exact ⟨Γ', Ω'.dropDeadHidden, hext,
     (Reorg.single (.endLifetimes hgroup hhid
       (hreorgInv.endableDying hhid) rfl hendingSteps hnoneFin hclosedFin
       hendLift)).trans
-      hdropStep,
-    hsim'', by rw [hto'', hto]⟩
+      hdropSteps,
+    hsim'', by rw [Env.toBC_dropDeadHidden, hto]⟩
 
 /-- The regular entry: BC's own `Reorg-EndLifetimes` premise makes every named
     binding endable. -/
@@ -141,9 +154,9 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧
+      Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧
       Ω'.toBC = Ω'_r :=
   reorganization_endLifetimes_sim_of hinv hgroup hhid
     (hinv.toReorgInvariant hgroup hhid hall hend).endable hend

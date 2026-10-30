@@ -1687,8 +1687,8 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) (Ω.toBCWithSymbols σ))
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) (Ω.toBCWithSymbols σ) Ω_r')
     (hD : D.WellFormed) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧ Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧
       ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
   have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
@@ -1699,8 +1699,8 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) η.symm
   have hend₀ := hend.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hall₀ hend₀
-  obtain ⟨Ω', hr, hi, he⟩ := reorganization_endLifetimes_sim hinv hgroup hhid hall₀ hend₀
-  exact ⟨Ω', hr, hi, η, η.injective,
+  obtain ⟨Γ', Ω', hext, hr, hi, he⟩ := reorganization_endLifetimes_sim hinv hgroup hhid hall₀ hend₀
+  exact ⟨Γ', Ω', hext, hr, hi, η, η.injective,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
 
 /-- `toBC` commutes with freezing: the hidden lifetimes are not frozen by `freeze(Γ)`. -/
@@ -1911,9 +1911,9 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
           Ω_r' := by
         -- TODO(exadt-w3): `Env.EndLifetimes` transported as `hall'`.
         sorry
-      obtain ⟨Ω', hr, hi, σ', hσ', he⟩ :=
+      obtain ⟨Γ', Ω', hext, hr, hi, σ', hσ', he⟩ :=
         reorganization_endLifetimes_simWithSymbols hinjective hinv hgroup' hhid hall' hend' hD
-      exact ⟨Γ.killSet (Alpha \ Γ.hidden), Ω', hkill, hr, hi, σ', hσ', he⟩
+      exact ⟨Γ', Ω', hext.toBC_eq.trans hkill, hr, hi, σ', hσ', he⟩
 
 /-- Closure threads the selected namespace from each actual reorganization
 step into the next; it does not require an identity output image. -/
