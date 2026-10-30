@@ -160,7 +160,9 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γv : LftCtx} (hval : current.AllValidLifetimes Γv)
     (hsrcHidden : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     ∃ cut, Write current P (.deadMutBorrow none f₀ f p (latestFuture p ts) []) cut ∧
-      Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true := by
+      Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
+      ∀ {Α : BC.LftSet} {τ : BC.Value}, HasType D Δ (Γ.killSet Alpha) Α current τ →
+        HasType D Δ (Γ.killSet Alpha) Α cut τ := by
   have hb := hw.read_at hr
   have hβ : BC.LftDead (Γ.killSet Alpha) β := .leDead hd hb.1
   have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts) []).WellFormed
@@ -219,7 +221,10 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
     hnewBC hsrcHidden hleaf
-    (Read.growAlong_of_congr hr (by simp only [Value.hiddenAdt]) (by simp [Value.retained]))⟩
+    (Read.growAlong_of_congr hr (by simp only [Value.hiddenAdt]) (by simp [Value.retained])),
+    fun h => HasType.endWrite_back hD hleaf ho hnewBC (BC.Ctx.Le.refl _) (hw.weak hD) hsrcHidden h
+      hr hwrite
+      (Read.growAlong_of_congr hr (by simp only [Value.hiddenAdt]) (by simp [Value.retained]))⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence
     uses the empty observer, then the owner's future sequence uses its ambient
@@ -269,22 +274,15 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         · exact absurd (BC.LftSet.dead_of_mem_filterLe hdead hx) hnd
   have hcurHid : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
     Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl
-  obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
+  obtain ⟨cut, hwrite, hcut, hcutType⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
     hlLoan.2.2.2.1 hcurHid
   have hlCut : cut.AllValidLifetimes Γ :=
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.2.2.1 hlBorrow.2.2.2.2.2.2⟩
-  have hseqP : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) ∅ cut.toBC (p :: ts_b) :=
-    ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
-      sorry),
-      hwBorrow.2.2.2.2.1.retarget_alpha
-        (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
+  have hseqP : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) ∅ p ts_b :=
+    hwBorrow.2.2.2.2.1.retarget_alpha
+      (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))
   have hlP : ∀ t ∈ p :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
@@ -304,21 +302,16 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rw [Write.hiddenOf_congr hwrite hborrow (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained, Multiset.coe_nil])]
     exact fun a ha => hcurHid (Multiset.mem_toFinset.mpr ha)
-  have hltCut : cut.toBC.lifetimes ⊆ current.toBC.lifetimes :=
-    Write.toBC_lifetimes_subset hwrite hborrow (by
-      simp only [Value.toBC, BC.Value.lifetimes]
-      exact Finset.union_subset_union
-        (Finset.union_subset_union (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-          subset_rfl) subset_rfl)
-  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, hhp, hrp⟩ := transportSubtypeSequenceBackwardHidden hD
+  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, -, hrp⟩ := transportTypedSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
-    Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
+    Finset.subset_union_left Finset.subset_union_right hcut.wellFormed hlCut hlP
+      (hcutType hcurrent) hseqP
       (by
         intro σ hσ
         rw [hhidCut]
-        rcases List.mem_cons.mp hσ with rfl | hσ
-        · exact Disjoint.mono_left hltCut (hfreeCur _ List.mem_cons_self)
-        · exact hfreeCur σ (List.mem_cons_of_mem _ hσ)) hdistCut hcutHid
+        exact hfreeCur σ (List.mem_cons_of_mem _ hσ)) hdistCut hcutHid
+  have hhp : v_p.hiddenAdt ⊆ cut.hiddenAdt := fun x hx =>
+    (Value.mem_hiddenAdtM _).mp (hsp.hiddenAdtM_eq ▸ (Value.mem_hiddenAdtM _).mpr hx)
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
   have htypeF : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha))
       (Ω.alphaAt (Γ.killSet Alpha) π_l) .regular v_p.toBC f_l := by
