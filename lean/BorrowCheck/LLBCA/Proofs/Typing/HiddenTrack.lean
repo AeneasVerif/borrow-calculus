@@ -425,7 +425,7 @@ theorem children {src tgt : Value}
       obtain ⟨Q', w', hr', ha⟩ := hct.read hrc hw
       exact ⟨e :: Q', w', Read.cons_iff.mpr ⟨c', hc', hr'⟩, ha⟩
 
-/-- A wrapper of `src` which is not an anchor, removed (the Dead-Left subtyping rules). -/
+/-- A wrapper of `src` which is not an anchor, removed (the Left subtyping rules). -/
 theorem dropLeft {src child tgt : Value} (hk : ¬ src.IsHcvAnchor Γ)
     (hsrc : ∀ e c, src.childAt e = some c → c = child)
     (h : Value.AnchorTargets Γ T child tgt) : Value.AnchorTargets Γ T src tgt := by

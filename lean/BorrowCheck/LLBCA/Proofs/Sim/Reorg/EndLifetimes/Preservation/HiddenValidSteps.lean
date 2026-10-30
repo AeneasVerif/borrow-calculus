@@ -1072,7 +1072,7 @@ theorem HiddenConstraintsValid.cyclicResBorrowMutReturn {D : BC.DeclCtx} {Δ : T
 
 /-- **`hidden_constraints_valid` along one ReorgEnd step.** -/
 theorem DirectReorgEnd.hiddenConstraintsValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (hwf : Env.WellFormed D Δ Γ Ω true) (_hcr : Ω.CyclicResPairsUnderVar)
+    {Ω Ω' : Env} (hwf : Env.WellFormed D Δ Γ Ω true)
     (hstep : DirectReorgEnd D Δ Γ Ω Ω') (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
   cases hstep with
@@ -1184,7 +1184,7 @@ theorem ReorgEnd.Checked.hiddenConstraintsValid {D : BC.DeclCtx} {Δ : TyVarCtx}
     HiddenConstraintsValid Γ Ω' := by
   induction hsteps with
   | refl => exact h
-  | tail _ hlast ih => exact hlast.2.2.hiddenConstraintsValid hlast.1 hlast.2.1 ih
+  | tail _ hlast ih => exact hlast.2.2.hiddenConstraintsValid hlast.1 ih
 
 end BorrowCheck.LLBCA
 
