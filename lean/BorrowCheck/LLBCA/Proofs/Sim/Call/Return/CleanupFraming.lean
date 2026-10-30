@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RuntimeCleanupFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFraming
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.HiddenValidEnd
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.HiddenValidSteps
 
 @[expose] public section
 
