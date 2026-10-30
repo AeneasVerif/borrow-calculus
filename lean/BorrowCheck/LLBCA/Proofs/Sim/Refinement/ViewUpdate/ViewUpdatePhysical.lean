@@ -116,7 +116,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       target.MutLoanLinked D Δ Γ ∧
       target.MutBorrowLinked D Δ Γ Ω ∧
       target.SharedBorrowLinked D Δ Γ Ω ∧
-      Value.CyclicContentsKept D Δ Γ (.adt T c false αs τs vs ηs) target := by
+      Value.CyclicContentsKept D Δ Γ (.adt T c false αs τs vs ηs) target ∧
+      target.retained = (Value.adt T c false αs τs vs ηs).retained := by
   have hal := hΩ.allLive_of_envRead hr
   obtain ⟨⟨T_d', hT', hshape, hαs, hτs, hclt, -, hfields⟩, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
@@ -136,7 +137,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.WellFormed D Δ Γ Α outs[i] ∧
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
       outs[i].SharedBorrowLinked D Δ Γ Ω ∧
-      Value.CyclicContentsKept D Δ Γ vs[i] outs[i]
+      Value.CyclicContentsKept D Δ Γ vs[i] outs[i] ∧
+      outs[i].retained = vs[i].retained
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -202,7 +204,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               i hiTarget hxT
           exact ⟨hdisj, hhw.hiddenDistinct hr_i, hhw.hiddenOf_hidden hr_i⟩
         have hwf_i := Values.WellFormed.get hwfs i hiSource
-        obtain ⟨w, hsu, heu, hw, -, hvalH, -, -, -, hcyc, -⟩ :=
+        obtain ⟨w, hsu, heu, hw, -, hvalH, -, -, -, hcyc, hretw⟩ :=
           transportTypedBackward hD (Γ' := Γ) (Γh := Γ) (fun _ h => h)
             ((htyped trivial).2.2 i hiSource hiTarget) rfl rfl hvalid_i (hwf_i.mono_allowDead hD)
             (Value.AllValidLifetimesH.of_valid (Values.AllValidLifetimes.get hal.2.2.1 i hiSource))
@@ -220,6 +222,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hwfTarget : Value.WellFormed D Δ Γ Α target := hstrict
         have hkeepTarget : Value.CyclicContentsKept D Δ Γ vs[i] target :=
           (Value.CyclicContentsKept.of_cyclicSet hcyc).strictView
+        have hretTarget : target.retained = vs[i].retained :=
+          (Value.strictView_retained w).trans hretw
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
         intro j hj hjSource hjTarget hjOut
         by_cases hji : j < i
@@ -241,9 +245,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               Value.WellFormed D Δ Γ Α target ∧
               target.MutBorrowLinked D Δ Γ Ω ∧
               target.SharedBorrowLinked D Δ Γ Ω ∧
-              Value.CyclicContentsKept D Δ Γ vs[i] target from
+              Value.CyclicContentsKept D Δ Γ vs[i] target ∧
+              target.retained = vs[i].retained from
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget,
-                hkeepTarget⟩)
+                hkeepTarget, hretTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
   have hto_out : (Value.adt T c true none τs outs ηs).toBC =
@@ -285,7 +290,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp), hto_out,
     ⟨Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1), hal.2.2.2⟩,
-    hwf_out, hwf_out.mutLoanLinked, ?_, ?_, ?_⟩
+    hwf_out, hwf_out.mutLoanLinked, ?_, ?_, ?_, ?_⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>
@@ -305,7 +310,17 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2.1 hread
     | _ => simp only [reduceCtorEq] at *
   · exact Value.CyclicContentsKept.adtFields (by omega)
-      (fun i hi hi' => (hgood i hi' hi' (by omega) hi).2.2.2.2.2.2)
+      (fun i hi hi' => (hgood i hi' hi' (by omega) hi).2.2.2.2.2.2.1)
+  · have hmap : outs.map Value.retained = vs.map Value.retained :=
+      List.ext_getElem (by simp only [List.length_map]; omega) (fun i h₁ h₂ => by
+        simp only [List.length_map] at h₁ h₂
+        simp only [List.getElem_map]
+        exact (hgood i h₂ h₂ (by omega) h₁).2.2.2.2.2.2.2)
+    have key : ∀ l : List Value, l.foldl (fun acc v => acc + v.retained) 0 =
+        (l.map Value.retained).foldl (fun acc m => acc + m) 0 :=
+      fun l => (List.foldl_map ..).symm
+    simp only [Value.retained]
+    rw [key outs, key vs, hmap]
 
 end BorrowCheck.LLBCA
 

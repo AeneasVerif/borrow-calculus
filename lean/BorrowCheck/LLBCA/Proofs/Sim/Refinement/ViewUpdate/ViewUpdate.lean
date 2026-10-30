@@ -1834,7 +1834,8 @@ def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     w.MutLoanLinked D Δ Γ ∧ w.MutBorrowLinked D Δ Γ Ω ∧
     w.SharedBorrowLinked D Δ Γ Ω ∧
     EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c ∧
-    Value.CyclicContentsKept D Δ Γ v w ∧ Value.RetargetLeaf D Δ Γ v w
+    Value.CyclicContentsKept D Δ Γ v w ∧ Value.RetargetLeaf D Δ Γ v w ∧
+    w.retained = v.retained
 
 private theorem coeLfts_inj {as bs : List (Option Lifetime)}
     (h : (do let a ← as; pure (BC.LftVar.ofOpt a) : List (Option BC.LftVar)) =
@@ -1897,7 +1898,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               cases hshape.mpr rfl
           | some as => exact ⟨as, rfl⟩
         obtain ⟨as, rfl⟩ := hsome
-        obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb, hkeep⟩ :=
+        obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb, hkeep, hretw'⟩ :=
           Value.retargetFoldedAdt hD hΩ
             (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hT hr
             (by
@@ -1925,7 +1926,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           -- of `w'`.
           sorry
         exact Or.inl ⟨π_w, w', Ω_l, hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.getD_some],
-          hsub, hto', hal', hwf', hml, hmb, hsb, hwrite, hbc, hkeep, hleafw⟩
+          hsub, hto', hal', hwf', hml, hmb, hsb, hwrite, hbc, hkeep, hleafw, hretw'⟩
     case mutLoanHidden =>
         intros
         rename_i hv hτ
@@ -2000,7 +2001,7 @@ theorem PhysicalViewUpdatePlaceResult.refines
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hkeep, hleafw⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hkeep, hleafw, hretw⟩ := h
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwfΩ.declsWf
@@ -2032,8 +2033,16 @@ theorem PhysicalViewUpdatePlaceResult.refines
       hc hex rfl rfl (fun i hi => .refl rfl)
   have hinv' :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hkeep hleafw
+  have hlftw : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
+    rw [htow, hto, coeLft_eq_map]
+    exact BC.Value.cons_fieldTypes_lifetimes_subset
+  replace hretw : ∀ a ∈ w.retained, a ∈ Γ.hidden := by
+    intro a ha
+    rw [hretw] at ha
+    exact (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf : HiddenWf D Γ Ω).hiddenOf_hidden
+      hr a (Multiset.mem_add.mpr (Or.inr ha))
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb hkeep
-    hleafw (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
+    hleafw (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hlftw hretw
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
 /-- The legacy physical update retains its invariant-preservation contract. -/

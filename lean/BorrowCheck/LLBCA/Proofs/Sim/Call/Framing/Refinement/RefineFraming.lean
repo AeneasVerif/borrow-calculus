@@ -23,7 +23,7 @@ theorem physical_view_frameTransport
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hkeep, hleafw⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hkeep, hleafw, hretw⟩ := h
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   by_cases hex : T_d.ctorExists c = []
   case neg =>
@@ -58,8 +58,16 @@ theorem physical_view_frameTransport
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hkeep hleafw
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hlftw : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
+    rw [htow, hto, coeLft_eq_map]
+    exact BC.Value.cons_fieldTypes_lifetimes_subset
+  replace hretw : ∀ a ∈ w.retained, a ∈ Γ.hidden := by
+    intro a ha
+    rw [hretw] at ha
+    exact (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf : HiddenWf D Γ Ω).hiddenOf_hidden
+      hr a (Multiset.mem_add.mpr (Or.inr ha))
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb hkeep
-    hleafw (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
+    hleafw (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hlftw hretw
   have hnoVar : PathElem.var ∉ π.projs := by
     cases hr with
     | base hl hread => exact writeRead_no_var (hphysical _ hl)
