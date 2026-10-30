@@ -2791,7 +2791,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
+      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset quad Y_1 inter #plftsnl($tau_p$) = emptyset
         quad #ch($#lkill($Gamma$, $alpha^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
       $#pnoforbidden($#lkill($Gamma$, $alpha^?$)$, $#tobc($v_c$)$)$,
       $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $Y$, $U$, $#kw("true")$, $v_c$)$,
@@ -2858,7 +2858,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
+      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset quad Y_1 inter #plftsnl($tau_p$) = emptyset
         quad #ch($#lkill($Gamma$, $beta^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
       $#pnoforbidden($#lkill($Gamma$, $beta^?$)$, $#tobc($v_c$)$)$,
       $#fv($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $Y$, $U$, $#kw("true")$, $v_c$)$,

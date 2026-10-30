@@ -167,7 +167,9 @@ $
 The *extended forgettable judgement* $#xf($Gamma$, $alpha^?$, $Alpha$, $#kw("inside")$, $tau$)$
 additionally carries the lifetime $alpha^?$ of the innermost mutable borrow being forgotten
 (set by ExtForgettable-MutableBorrow); when forgetting a constructor, we may assume that its
-existential lifetimes outlive $alpha^?$ (ExtForgettable-Cons-Exists).
+existential lifetimes outlive $alpha^?$ (ExtForgettable-Cons-Exists). The promise of a forgotten
+mutable borrow mentions no forbidden lifetime, so its subtyping premise cannot re-instantiate an existential
+at a lifetime the lender was promised.
 
 #info[
 *$alpha^?$ only in forgettability.* The assumption $alpha^? <= gamma$ is valid only because
@@ -702,7 +704,7 @@ declarations are shared-covariant, @sec-adt-exists-shared-cov).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [ExtForgettable-MutableBorrow],
-      $beta^? in.not #forb
+      $beta^? in.not #forb quad #pnoforbidden($Gamma$, $tau_p$)
         quad #xs($#lkill($Gamma$, $beta^?$)$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
       $#xf($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$, $tau_c$)$,
       $#xf($Gamma$, $alpha^?$, $Alpha$, $#kw("inside")$,
