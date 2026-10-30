@@ -1,14 +1,15 @@
 /-
   BorrowCheck.LLBCA.Proofs.CheckedRefinement — Checked environment refinement
 
-  Proof-side witnesses for the lightweight rules in
-  `doc/Proofs/llbca.typ`, § Environment refinement.
+  Proof-side (Lean-only) checked environment refinement: the reference no longer states
+  checked refinement, so these judgements are proof devices of the simulation.
 -/
 module
 
 public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
+public import BorrowCheck.LLBCA.Proofs.Retarget
 
 @[expose] public section
 
@@ -50,6 +51,9 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
       Subtype D Δ (.ext Γ) ∅ Ω.loanSet v v' →
+      /- Lean-only: the retained values of the cyclic families are kept (P-SHV); it does
+         not follow from the root subtype. -/
+      Value.CyclicContentsKept D Δ Γ v v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'
