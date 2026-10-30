@@ -77,7 +77,7 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
     (horder : ∀ c ∈ Γ.constraints, BC.LftLe Ξ (some c.shorter) (some c.longer))
-    (hfrozen : Γ.live ⊆ Ξ.frozen) (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
+    (hfrozen : Γ.live ⊆ Ξ.frozen) (hgroup : BC.NoOutliveFrozen Ξ Alpha) :
     ∀ {τ : BC.Value}, τ.WellFormed D Δ → τ.AllValidLifetimes Γ →
       τ.Endable D Δ Γ → τ.Endable D Δ (Ξ.killSet Alpha) := by
   have hmk : FrozenForget.LftMorphism (FrozenForget.killOptFree Γ) Γ (Ξ.killSet Alpha) :=
@@ -202,7 +202,7 @@ theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     τ.Endable D Δ Γ.freeze := by
   simpa only [killSet_empty] using
     type_argument_endable (Γ := Γ) (Ξ := Γ.freeze) hD (fun _ hc => .assum hc)
-      (fun _ hα => Finset.mem_union_left _ hα) (endable_empty Γ.freeze) hw hl he
+      (fun _ hα => Finset.mem_union_left _ hα) (noOutliveFrozen_empty Γ.freeze) hw hl he
 
 
 theorem type_argument_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

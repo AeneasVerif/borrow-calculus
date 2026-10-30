@@ -17,7 +17,7 @@ namespace BC
 /-- The premises and conclusion data of one BC `Reorg-EndLifetimes` step. -/
 def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
-  EndableLifetimeCtx Γ Alpha ∧
+  NoOutliveFrozen Γ Alpha ∧
   Endable D Δ (Γ.killSet Alpha) Ω ∧
   Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
@@ -29,7 +29,7 @@ namespace LLBCA
 /-- The premises and conclusion data of one LLBCα `Reorg-EndLifetimes` step. -/
 def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
-  BC.EndableLifetimeCtx Γ Alpha ∧
+  BC.NoOutliveFrozen Γ Alpha ∧
   Endable D Δ (Γ.killSet Alpha) Ω ∧
   Γ' = Γ.endLifetimes Alpha ∧
   ∃ Ωe,
@@ -42,11 +42,11 @@ theorem BC.LftCtx.dead_killSet {Γ : BC.LftCtx}
     BC.LftDead (Γ.killSet Alpha) α := by
   exact BorrowCheck.BC.LftDead.killSet_mem Γ hα
 
-theorem BC.EndableLifetimeCtx.predecessor_not_seed
+theorem BC.NoOutliveFrozen.predecessor_not_seed
     {Γ : BC.LftCtx} {c : BC.LftConstraint}
     (hfrozen : Γ.frozen = ∅) (hc : c ∈ Γ.constraints)
     (hne : c.shorter ≠ c.longer) :
-    BC.EndableLifetimeCtx Γ {c.longer} ∧ BC.LftLive Γ c.shorter ∧
+    BC.NoOutliveFrozen Γ {c.longer} ∧ BC.LftLive Γ c.shorter ∧
       BC.LftDead (Γ.killSet {c.longer}) (some c.shorter) ∧
       c.shorter ∉ ({c.longer} : Finset Lifetime) := by
   refine ⟨?_, (Γ.liveValid c hc).1, ?_, ?_⟩
@@ -66,7 +66,7 @@ theorem LftCtxWellFormed.endLifetimesCtx
 
 A binding that is not in the current frame is constrained by the *outer frames
 are frozen* invariant (`doc/Proofs/llbca.typ`, § Environments): every lifetime it
-mentions is `∅` or in `Γ.frozen`. `EndableLifetimeCtx Γ Α` keeps every frozen
+mentions is `∅` or in `Γ.frozen`. `NoOutliveFrozen Γ Α` keeps every frozen
 lifetime live after killing, so a value mentioning a *concrete* dead target
 lifetime can only sit in
 the current frame — which is exactly where the reference's own `endable(D, Δ, Γ,
@@ -106,12 +106,12 @@ theorem Env.frozenLifetimes_of_envRead_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
 
 /-- **A read of a mutable borrow whose initial lifetime is a concrete member of
     `Α` lands in the current frame.** The borrow mentions `α₀ ∈ Α`, and
-    `EndableLifetimeCtx` keeps frozen names alive, so the *outer frames are frozen*
+    `NoOutliveFrozen` keeps frozen names alive, so the *outer frames are frozen*
     invariant rules the outer frames out. -/
 theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hα₀ : α₀ ∈ Alpha) :
@@ -126,7 +126,7 @@ theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
 theorem Env.lt_curFrame_of_envRead_mutLoan {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
     (hα₀ : α₀ ∈ Alpha) :

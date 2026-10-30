@@ -820,7 +820,7 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
 structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
-  group : BC.EndableLifetimeCtx Γ Alpha
+  group : BC.NoOutliveFrozen Γ Alpha
   /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`, relaxed root by root to
       "no hard head" (`Env.EndableOrNoHard`). -/
   endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω

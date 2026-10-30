@@ -29,7 +29,7 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha) (α : Lifetime) :
+    (hgroup : BC.NoOutliveFrozen Ξ Alpha) (α : Lifetime) :
     BC.LftLive ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) α ↔
       BC.LftLive (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) α := by
   classical
@@ -79,14 +79,14 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     obtain ⟨γ, hγ, rfl⟩ := Finset.mem_image.mp hb
     exact hseed γ hγ (live_of_upClosed hsub hclosed hle ha)
 
-theorem liftContext_endable {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_noOutliveFrozen {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
-    BC.EndableLifetimeCtx (liftContext Γ Ξ σ.applyLft) (Alpha.image σ.applyLft) := by
+    (hgroup : BC.NoOutliveFrozen Ξ Alpha) :
+    BC.NoOutliveFrozen (liftContext Γ Ξ σ.applyLft) (Alpha.image σ.applyLft) := by
   intro ⟨α, ha, hd⟩
   apply hd.not_live
   apply (liftContext_kill_live_iff hσ hfresh hsig hgroup α).mpr
@@ -124,7 +124,7 @@ theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
+    (hgroup : BC.NoOutliveFrozen Ξ Alpha) :
     (liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
       liftContext Γ (Ξ.killSet Alpha) σ.applyLft := by
   have hlive := liftContext_kill_live_iff hσ hfresh hsig hgroup
@@ -133,7 +133,7 @@ theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
   apply BC.LftCtx.ext
   · ext α
     exact hlive α
-  · rw [(liftContext_endable hσ hfresh hsig hgroup).killSet_frozen]
+  · rw [(liftContext_noOutliveFrozen hσ hfresh hsig hgroup).killSet_frozen]
     change Γ.live ∪ Ξ.frozen.image σ.applyLft =
       Γ.live ∪ (Ξ.killSet Alpha).frozen.image σ.applyLft
     rw [hgroup.killSet_frozen]

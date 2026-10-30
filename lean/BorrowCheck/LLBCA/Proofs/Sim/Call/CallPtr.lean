@@ -675,7 +675,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
         image_bindings_wellFormedF hi.core.wellFormedAndLive id)
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
-      (BC.LftCtx.endableLifetimeCtx_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
+      (BC.LftCtx.noOutliveFrozen_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hre hie
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by

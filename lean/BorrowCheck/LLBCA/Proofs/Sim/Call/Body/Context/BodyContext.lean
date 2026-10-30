@@ -197,7 +197,7 @@ theorem liftContext_addLive (Γ Ξ : BC.LftCtx) (σ : Lifetime → Lifetime) (α
 
 theorem type_argument_endable_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hD : D.WellFormed) (hgroup : BC.EndableLifetimeCtx (liftContext Γ Ξ σ) Alpha)
+    (hD : D.WellFormed) (hgroup : BC.NoOutliveFrozen (liftContext Γ Ξ σ) Alpha)
     (hw : τ.WellFormed D Δ) (hl : τ.AllValidLifetimes Γ) (he : τ.Endable D Δ Γ) :
     τ.Endable D Δ ((liftContext Γ Ξ σ).killSet Alpha) :=
   type_argument_endable hD (fun _ hc => liftContext_caller_constraint hc)

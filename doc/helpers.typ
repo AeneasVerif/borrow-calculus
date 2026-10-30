@@ -622,8 +622,8 @@
 /// lifetime constraint declared by T, at the instantiated lifetime arguments.
 #let padtlftforgettable(dctx, gamma, adt, l) = $#box[#raw("adt_lft_forgettable")$(#dctx, #gamma, #adt, #l)$]$
 
-/// endable_lifetime_ctx(Γ, A): killing the seeds A leaves every frozen lifetime live
-#let pendablelifetimectx(gamma, a) = $#box[#raw("endable_lifetime_ctx")$(#gamma, #a)$]$
+/// no_outlive_frozen(Γ, A): killing the seeds A leaves every frozen lifetime live
+#let pnooutlivefrozen(gamma, a) = $#box[#raw("no_outlive_frozen")$(#gamma, #a)$]$
 
 /// well_formed(𝒟, Δ, τ): mutable-borrow promises and currents are recursively
 /// compatible, ADTs and constructors have their declared layout, and every type

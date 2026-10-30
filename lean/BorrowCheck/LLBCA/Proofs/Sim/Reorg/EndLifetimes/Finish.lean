@@ -4789,7 +4789,7 @@ theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
 theorem Env.OuterFramesFrozen.endLifetimes {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
     Env.OuterFramesFrozen (Γ.endLifetimes Alpha) Ω' := by

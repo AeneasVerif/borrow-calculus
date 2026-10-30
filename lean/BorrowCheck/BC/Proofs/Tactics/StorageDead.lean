@@ -650,7 +650,7 @@ theorem wpBlock_storageDead {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {�
   refine wpBlock_directReorg
     (Ω' := ((Ω.update i (.mutLoan none (.bot τ))).update j (.bot mb)).update k τ_o)
     (DirectReorg.endLifetimes (Alpha := (α :: βs).toFinset) ?_ ?_ ?_ rfl) ?_
-  · rw [EndableLifetimeCtx, hkill, LftCtx.storageDeadCtx_frozen]
+  · rw [NoOutliveFrozen, hkill, LftCtx.storageDeadCtx_frozen]
     rintro ⟨a, ha, hd⟩
     exact not_lftDead_of_mem (Γ.frozenLive ha) hd
   · rw [hkill]

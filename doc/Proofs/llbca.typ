@@ -3733,7 +3733,7 @@ while preserving binders, frames and loan identifiers.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      $#pendablelifetimectx($Gamma$, $Alpha$)$,
+      $#pnooutlivefrozen($Gamma$, $Alpha$)$,
       $#pendabledyingenv($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$)$,
       $#jreorgend($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega_e$)$,
       $#pnolft($#lkill($Gamma$, $Alpha$)$, $Omega_e$)

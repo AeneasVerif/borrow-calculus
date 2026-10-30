@@ -570,7 +570,7 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     outer frames are frozen up to hidden-loan lifetimes and frozen lifetimes
     are never ended. -/
 theorem ending_outer_erasedValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
     ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.killSet Alpha) := by
   intro b hb

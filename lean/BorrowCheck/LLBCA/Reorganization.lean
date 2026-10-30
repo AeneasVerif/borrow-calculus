@@ -855,7 +855,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Α : Finset Lifetime} {Ω_e : Env},
-      BC.EndableLifetimeCtx Γ Α →
+      BC.NoOutliveFrozen Γ Α →
       Env.EndableDying D Δ (Γ.killSet Α) Ω →
       Γ' = Γ.killSet Α →
       ReorgEnd D Δ (Γ.killSet Α) Ω Ω_e →

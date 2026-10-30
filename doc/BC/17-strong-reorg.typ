@@ -415,7 +415,7 @@ The theorem below essentially tells us that we can derive a type-system from BC 
 *Theorem (Regular ending below strong ending):*
 If
 $
-#pendablelifetimectx($Gamma$, $Alpha$) quad
+#pnooutlivefrozen($Gamma$, $Alpha$) quad
 #pwellformed($cal(D)$, $Delta$, $Omega$) quad
 #pstrongendableenv($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$) \
 #jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad

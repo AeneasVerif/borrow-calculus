@@ -851,8 +851,8 @@ def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Killing the seeds does not kill any frozen lifetime. The seeds need not
     themselves be live or downward closed. -/
-@[typst "pendablelifetimectx" [true, true] false]
-def EndableLifetimeCtx (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
+@[typst "pnooutlivefrozen" [true, true] false]
+def NoOutliveFrozen (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
   ¬ ∃ α, α ∈ Γ.frozen ∧ LftDead (Γ.killSet Alpha) (some α)
 
 
@@ -917,7 +917,7 @@ def LftCtx.removeConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
 inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
-      EndableLifetimeCtx Γ Alpha →
+      NoOutliveFrozen Γ Alpha →
       Endable D Δ (Γ.killSet Alpha) Ω →
       Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' →
       Γ' = Γ.killSet Alpha →

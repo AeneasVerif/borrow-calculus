@@ -438,7 +438,7 @@ theorem callee_runtime_direct
       subst Ξ'
       rename_i Alpha
       have hwθ := env_wellFormed_substSymbols θ hwΩ
-      have hgroup := liftContext_endable hσlft hfresh hsig hg
+      have hgroup := liftContext_noOutliveFrozen hσlft hfresh hsig hg
       have hendθ := hend.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL)
         (fun p hp => (hwΩ p hp).1) θ
       have hendraw : BC.Endable D Δ.toBC

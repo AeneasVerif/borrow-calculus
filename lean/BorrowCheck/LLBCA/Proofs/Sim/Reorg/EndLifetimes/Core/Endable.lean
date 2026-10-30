@@ -52,7 +52,7 @@ private theorem frozen_ofOpt {Γ : BC.LftCtx} {α : Option BC.LftVar}
     throughout: that is what `hwf` supplies. -/
 private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hwf : τ.WellFormedL D Δ.toBC)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
     τ.Endable D Δ.toBC (Γ.killSet Alpha) := by
@@ -146,7 +146,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha) :
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) :
     v.Endable D Δ (Γ.killSet Alpha) := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
@@ -356,7 +356,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     (hto : v.toBC = τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) :
     v.Endable D Δ (Γ.killSet Alpha) := by
   subst τ

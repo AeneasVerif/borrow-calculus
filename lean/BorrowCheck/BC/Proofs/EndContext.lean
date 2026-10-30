@@ -9,8 +9,8 @@ namespace BorrowCheck.BC
 
 open scoped Classical
 
-theorem EndableLifetimeCtx.killSet_frozen {Γ : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : EndableLifetimeCtx Γ Alpha) :
+theorem NoOutliveFrozen.killSet_frozen {Γ : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : NoOutliveFrozen Γ Alpha) :
     (Γ.killSet Alpha).frozen = Γ.frozen := by
   ext α
   change α ∈ Γ.frozen.filter _ ↔ α ∈ Γ.frozen
@@ -24,8 +24,8 @@ theorem EndableLifetimeCtx.killSet_frozen {Γ : LftCtx} {Alpha : Finset Lifetime
     refine ⟨α, hα, .mem ?_⟩
     exact fun hlive => (Finset.mem_filter.mp hlive).2 hpre
 
-theorem EndableLifetimeCtx.frozen_live {Γ : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : EndableLifetimeCtx Γ Alpha) {α : Lifetime} (hα : α ∈ Γ.frozen) :
+theorem NoOutliveFrozen.frozen_live {Γ : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : NoOutliveFrozen Γ Alpha) {α : Lifetime} (hα : α ∈ Γ.frozen) :
     LftLive (Γ.killSet Alpha) α := by
   by_contra hn
   exact hctx ⟨α, hα, .mem hn⟩

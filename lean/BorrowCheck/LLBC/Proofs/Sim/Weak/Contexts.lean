@@ -94,7 +94,7 @@ theorem Env.ClosedCycles.popFrame {Ω : Env} (h : Ω.ClosedCycles) :
 
 theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)
-    (hg : BC.EndableLifetimeCtx Γ Alpha) :
+    (hg : BC.NoOutliveFrozen Γ Alpha) :
     TyVarCtx.WellFormed D Δ (Γ.killSet Alpha) := by
   have hctx : BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
     constructor
@@ -116,7 +116,7 @@ theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.WeakWellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (h : Ω.WeakWellFormed D Δ Γ) (hg : BC.EndableLifetimeCtx Γ Alpha) :
+    (h : Ω.WeakWellFormed D Δ Γ) (hg : BC.NoOutliveFrozen Γ Alpha) :
     Ω.WeakWellFormed D Δ (Γ.killSet Alpha) :=
   ⟨h.declsWf, h.tyVarsWf.killSet hg, h.bindingsWf, h.loanUnique, h.borrowUnique,
     h.mlToMb, h.mbToMl, h.cmlToCmb, h.cmbToCml, h.rlRbCompat, h.crlCrbCompat⟩

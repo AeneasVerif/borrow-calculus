@@ -17,8 +17,8 @@ theorem killSet_empty (Γ : BC.LftCtx) : Γ.killSet ∅ = Γ := by
   · simp [BC.LftCtx.killSet]
   · simp [BC.LftCtx.killSet]
 
-theorem endable_empty (Γ : BC.LftCtx) : BC.EndableLifetimeCtx Γ ∅ := by
-  rw [BC.EndableLifetimeCtx, killSet_empty]
+theorem noOutliveFrozen_empty (Γ : BC.LftCtx) : BC.NoOutliveFrozen Γ ∅ := by
+  rw [BC.NoOutliveFrozen, killSet_empty]
   rintro ⟨α, hα, hdead⟩
   exact hdead.not_live (Γ.frozenLive hα)
 
@@ -135,7 +135,7 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro p hp
     exact Value.endableDying_of_noLifetimeFor p.2 (hnone p hp)
   apply Relation.ReflTransGen.single
-  refine .endLifetimes (Α := ∅) (Ω_e := Ω) (endable_empty Γ)
+  refine .endLifetimes (Α := ∅) (Ω_e := Ω) (noOutliveFrozen_empty Γ)
     hendableTarget (killSet_empty Γ).symm ?_ ?_ hclosed ?_
   · exact Relation.ReflTransGen.refl
   · simpa only [killSet_empty] using hnone

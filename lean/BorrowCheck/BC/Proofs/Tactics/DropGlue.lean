@@ -386,7 +386,7 @@ theorem wpBlock_dropGlue {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {Ω :
   refine wpBlock_directReorg
     (Ω' := ((Ω.update i (Value.endLoan α v'_x)).update j (.bot mb)).update k τ_o)
     (DirectReorg.endLifetimes (Alpha := (α :: βs).toFinset) ?_ ?_ ?_ rfl) ?_
-  · rw [EndableLifetimeCtx, hkill, LftCtx.storageDeadCtx_frozen]
+  · rw [NoOutliveFrozen, hkill, LftCtx.storageDeadCtx_frozen]
     rintro ⟨a, ha, hd⟩
     exact not_lftDead_of_mem (Γ.frozenLive ha) hd
   · rw [hkill]

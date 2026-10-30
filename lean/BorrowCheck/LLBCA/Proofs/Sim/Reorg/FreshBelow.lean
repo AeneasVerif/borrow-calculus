@@ -123,8 +123,8 @@ theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ
       exact ⟨Or.inl hx, fun h => h.elim (hbelow _ (Γ.liveValid x hx).1)
         (hbelow _ (Γ.liveValid x hx).2)⟩
 
-theorem LftCtx.endableLifetimeCtx_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
-    EndableLifetimeCtx (Γ.freshBelow γ) {γ} := by
+theorem LftCtx.noOutliveFrozen_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
+    NoOutliveFrozen (Γ.freshBelow γ) {γ} := by
   rintro ⟨α, hα, hdead⟩
   have hα' : α ∈ ((Γ.freshBelow γ).killSet {γ}).live := by
     rw [LftCtx.killSet_freshBelow hγ]
@@ -420,7 +420,7 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         simp only [Option.some.injEq] at he
         exact he ▸ hv
   obtain ⟨Ω', hreorg, hinv', hto⟩ :=
-    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.endableLifetimeCtx_freshBelow hγ)
+    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.noOutliveFrozen_freshBelow hγ)
       (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
         hwfBC)

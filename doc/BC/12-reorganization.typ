@@ -8,12 +8,12 @@ reorganizations to apply is part of the borrow-checking implementation.
 
 To define what it means to end a set of lifetimes, we need several auxiliary definitions.
 
-*Definition ($#box[#raw("endable_lifetime_ctx")]$):*
-$#pendablelifetimectx($Gamma$, $Alpha$)$ states that no lifetime in $Alpha$
+*Definition ($#box[#raw("no_outlive_frozen")]$):*
+$#pnooutlivefrozen($Gamma$, $Alpha$)$ states that no lifetime in $Alpha$
 outlives a frozen lifetime, meaning we are allowed to end this set of lifetimes
 (we are not allowed to end frozen lifetimes):
 $
-#pendablelifetimectx($Gamma$, $Alpha$) ::=
+#pnooutlivefrozen($Gamma$, $Alpha$) ::=
   exists.not alpha, thin
     (Gamma tack.r #lfrozen($alpha$)) and
     (#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha$)).
@@ -298,7 +298,7 @@ $
 #info[
 The ending judgement was carefully written so that it would preserve forgettability:
 $
-#pendablelifetimectx($Gamma$, $Alpha$) arrow.r.double \
+#pnooutlivefrozen($Gamma$, $Alpha$) arrow.r.double \
 #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau$) arrow.r.double \
 #jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $tau$, $tau'$) arrow.r.double \
 #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $tau'$).
@@ -331,7 +331,7 @@ to every type in the environment.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      $#pendablelifetimectx($Gamma$, $Alpha$)$,
+      $#pnooutlivefrozen($Gamma$, $Alpha$)$,
       $#pendable($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$)$,
       $#jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)$,

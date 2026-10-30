@@ -72,7 +72,7 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
+    (hgroup : BC.NoOutliveFrozen Ξ Alpha)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
@@ -114,7 +114,7 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
+    (hgroup : BC.NoOutliveFrozen Ξ Alpha)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
@@ -153,7 +153,7 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (callee_type_variable_forgettable hD hσty hw hl hf horder)
     (callee_type_variable_wellFormed hσty hw) htypes ?_ ha he
   exact callee_type_variable_endable hσty hfallback (fun τ hτ =>
-    type_argument_endable_lift hD (liftContext_endable hσlft hfresh hsig hgroup)
+    type_argument_endable_lift hD (liftContext_noOutliveFrozen hσlft hfresh hsig hgroup)
       (hw τ hτ) (hl τ hτ) (heargs τ hτ))
 
 /-- The actual source ending rule is instantiated as an actual target rule,
@@ -176,13 +176,13 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
     (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
     (ha : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
+    (hgroup : BC.NoOutliveFrozen Ξ Alpha)
     (he : BC.Endable D f_d.tyVarCtx (Ξ.killSet Alpha) Ω)
     (hfinish : BC.Env.EndLifetimes D (Ξ.killSet Alpha) Ω Ω') :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) (substEnv σ Ω') := by
   refine .endLifetimes (Alpha := Alpha.image σ.applyLft)
-    (liftContext_endable hσlft hfresh hsig hgroup) ?_ ?_
+    (liftContext_noOutliveFrozen hσlft hfresh hsig hgroup) ?_ ?_
     (liftContext_killSet hσlft hfresh hsig hgroup).symm
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp

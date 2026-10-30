@@ -210,7 +210,7 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     (hinjective : Function.Injective σ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) (Ω.toBCWithSymbols σ))
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) (Ω.toBCWithSymbols σ) Ω_r')
     (hD : D.WellFormed) :

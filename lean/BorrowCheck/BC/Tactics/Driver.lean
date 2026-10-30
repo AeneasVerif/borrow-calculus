@@ -1126,12 +1126,12 @@ def endLftsImpl (lfts : Array Term) : TacticM Unit := do
     for g in gs do
       if (← instantiateMVars (← g.getType)).isAppOf c then return g
     throwError "bc_end: missing goal {c}"
-  let hctx ← find ``EndableLifetimeCtx
+  let hctx ← find ``NoOutliveFrozen
   let hendable ← find ``Endable
   let hend ← find ``Env.EndLifetimes
   let hwp ← find ``WPBlock
   let _ ← runOn hctx (← `(tactic|
-    simp only [EndableLifetimeCtx, killSet_eq_killSetB, lftDead_iff]; bc_decide))
+    simp only [NoOutliveFrozen, killSet_eq_killSetB, lftDead_iff]; bc_decide))
   let [hend] ← runOn hend (← `(tactic| rw [killSet_eq_killSetB]))
     | throwError "bc_end: cannot rewrite the lifetime context"
   solveTop hend

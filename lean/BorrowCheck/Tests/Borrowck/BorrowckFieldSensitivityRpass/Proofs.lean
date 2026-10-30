@@ -21,7 +21,7 @@ theorem wpBlock_endLifetimes {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.T
     {Γ : BorrowCheck.BC.LftCtx} {Ω : BorrowCheck.BC.Env} {b : BorrowCheck.BC.Block}
     {Q : BorrowCheck.BC.Outcome → Prop} {Alpha : Finset BorrowCheck.BC.Lifetime}
     {bs : List (String × BorrowCheck.BC.Value)}
-    (hctx : BorrowCheck.BC.EndableLifetimeCtx Γ Alpha)
+    (hctx : BorrowCheck.BC.NoOutliveFrozen Γ Alpha)
     (hendable : BorrowCheck.BC.Endable D Δ (killSetB Γ Alpha) Ω)
     (hend : List.Forall₂ (fun p p' => Prod.fst p = Prod.fst p' ∧
       BorrowCheck.BC.Value.EndLifetimes D (killSetB Γ Alpha) (Prod.snd p) (Prod.snd p'))
