@@ -127,6 +127,7 @@ private theorem SharedSubtypeVTB.return_crl_view {U : List (Option Lifetime)} {D
     (hto : returned.toBC = latestFuture f ts)
     (hviews : ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ₀ .sharedStrict returned σ)
     (h : SharedSubtypeVTB D Δ U Γ m v τ) :
+    Value.SatBelowModeB Γ U m (if vis then .fakeMutLoan β'_l returned else returned) →
     m.IsShared → v = .cyclicResLoan vis ℓ Α_c β₀ β_l f ts current → BC.Ctx.Le Γ₀ Γ →
       SharedSubtypeVTB D Δ U Γ m (if vis then .fakeMutLoan β'_l returned else returned) τ := by
   have hwNew : (if vis then Value.fakeMutLoan β'_l returned else returned).WellFormed D Δ Γ₀ Α true := by
@@ -152,59 +153,51 @@ private theorem SharedSubtypeVTB.return_crl_view {U : List (Option Lifetime)} {D
     | true => exact .fakeMutLoanSkip rfl (hviews σ hσ)
   induction h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv | ghost hv =>
-      intro hm he hΓ
+      intro hsat hm he hΓ
       cases hv
       cases he
   | cyclicResLoan hv hle hmem hs =>
-      intro hm he hΓ
+      intro hsat hm he hΓ
       cases hv
       cases he
       exact SharedSubtypeVTB.trans_mutLoanRight hD hm hwNew
-        (by
-          /- TODO(exadt-w3): S-ADT. The returned value is seen in `m = shared-exists(ρ)`
-             through its cyclic reserved loan; `SharedSubtypeVT.trans` needs its recorded
-             constraints `shared_hidden_constraints(Γ, m, ·)` in the view context, which this
-             proof does not carry. -/
-          sorry)
+        hsat.1
         ((hbase _ hmem).mono_of_wf hD hwNew
           (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _))) hs
   | cyclicResLoanExists hv hρ hle hmem hs =>
-      intro hm he hΓ
+      intro hsat hm he hΓ
       cases hv
       cases he
       exact SharedSubtypeVTB.trans_mutLoanRight hD hm hwNew
-        (by
-          /- TODO(exadt-w3): S-ADT. The returned value is seen in `m = shared-exists(ρ)`
-             through its cyclic reserved loan; `SharedSubtypeVT.trans` needs its recorded
-             constraints `shared_hidden_constraints(Γ, m, ·)` in the view context, which this
-             proof does not carry. -/
-          sorry)
+        hsat.1
         ((hbase _ hmem).mono_of_wf hD hwNew
           (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _))) hs
   | mutLoanRight ht hs ih =>
-      intro hm he hΓ
-      exact .mutLoanRight ht (ih BC.ExtSubtypeMode.isShared_sharedStrict he
+      intro hsat hm he hΓ
+      exact .mutLoanRight ht (ih Value.SatBelowModeB.sharedStrict BC.ExtSubtypeMode.isShared_sharedStrict he
         (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
   | mutLoanRightExists ht hρ hinner hsub ih =>
-      intro hm he hΓ
-      exact .mutLoanRightExists ht hρ (ih hm he hΓ) hsub
+      intro hsat hm he hΓ
+      exact .mutLoanRightExists ht hρ (ih hsat hm he hΓ) hsub
   | resBorrowRightExists ht hρ hinner hsub ih =>
-      intro hm he hΓ
-      exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
+      intro hsat hm he hΓ
+      exact .resBorrowRightExists ht hρ (ih hsat hm he hΓ) hsub
   | lower hρ hle hU hinner ih =>
-      intro hm he hΓ
-      exact .lower hρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
+      intro hsat hm he hΓ
+      have hsU := hsat.2 _ hρ
+      exact .lower hρ hle hU (ih ⟨hsU _ hU (fun _ _ => Finset.notMem_empty _), fun _ _ => hsU⟩
+        (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
   | shrLoanRight ht hs ih =>
-      intro hm he hΓ
-      exact .shrLoanRight ht (ih hm he hΓ)
+      intro hsat hm he hΓ
+      exact .shrLoanRight ht (ih hsat hm he hΓ)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-      intro hm he hΓ
-      exact .resLoanDeadRight ht hd hpc hcf (ih hm he hΓ)
+      intro hsat hm he hΓ
+      exact .resLoanDeadRight ht hd hpc hcf (ih hsat hm he hΓ)
   | resBorrowRight ht hs ih =>
-      intro hm he hΓ
-      exact .resBorrowRight ht (ih hm he hΓ)
+      intro hsat hm he hΓ
+      exact .resBorrowRight ht (ih hsat hm he hΓ)
   | bot ht hc =>
-      intro hm he hΓ
+      intro hsat hm he hΓ
       cases he
       exact .bot ht (hcompat.trans hc)
   | lit hv | var hv | tuple hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
@@ -216,7 +209,7 @@ private theorem SharedSubtypeVTB.return_crl_view {U : List (Option Lifetime)} {D
   | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResLoanSkip hv | shrLoan hv | box hv | botBot hv
   | botEnter hv | adt hv | adtView hv | cons hv | shrLoanLeft hv | fnPtr hv =>
-      intro hm he hΓ
+      intro hsat hm he hΓ
       cases hv
       cases he
 
@@ -238,7 +231,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hwNew⟩
     shape := ?_
-    sharedView := fun hm hΓ _ hs => hs.return_crl_view hD hw hwReturned hto hviews hm rfl hΓ
+    sharedView := fun hm hΓ hsat hs => hs.return_crl_view hD hw hwReturned hto hviews hsat hm rfl hΓ
     shcRev := Value.ShcRev.of_empty
       (fun _ _ => Value.sharedHiddenConstraints_cyclicResLoan _ _ _ _ _ _ _)
     segLive := .of_cyclicResLoan }
@@ -411,13 +404,15 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ .sharedStrict target σ := by
   intro σ hσ
   have hm := BC.ExtSubtypeMode.isShared_sharedStrict
-  have hv₁ := SharedSubtypeVT.trans_hasType hm hD hw
+  have hnone := List.mem_singleton_self (none : Option Lifetime)
+  have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hD hw
     Value.SatBelowMode.sharedStrict
-    (hw.shared_toBC hm hD Value.SatBelowMode.sharedStrict) ht
-  have hv := SharedSubtypeVT.trans hm hD hw
+    (hw.shared_toBCB hnone hm hD Value.SatBelowMode.sharedStrict) ht
+  have hv := SharedSubtypeVTB.trans_none hnone hm hD hw
     Value.SatBelowMode.sharedStrict hv₁
     (BC.ExtSubtype.regular_to_shared hm (hdecl.mem_subtype hσ))
-  exact h.subtypeSteps.sharedSubtype hD hm ⟨Α, hw⟩ hv
+  exact (h.subtypeSteps.sharedSubtypeB_none hnone hD hm ⟨Α, hw⟩
+    Value.SatBelowMode.sharedStrict hv).toVT
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}

@@ -443,8 +443,9 @@ private theorem source_constructor_reflection_exact
                  `m = shared-exists(ρ)` needs `Γ ⊢ η ≥ ρ` for its folded ADT values
                  (`shared_hidden_constraints(Γ, m, child)`), not carried by the reflection. -/
               sorry
-          have hhold := SharedSubtypeVT.trans_hasType hm.1 hwf.declsWf hw.2.1 hshc
-            (hw.2.1.shared_toBC hm.1 hwf.declsWf hshc) hw.2.2
+          have hhold := (SharedSubtypeVTB.trans_hasType (List.mem_singleton_self none) hm.1
+            hwf.declsWf hw.2.1 hshc
+            (hw.2.1.shared_toBCB (List.mem_singleton_self none) hm.1 hwf.declsWf hshc) hw.2.2).toVT
           simp only [Value.sharedCore] at hmax
           have hchildRB := coreTrans (v := child) hm.1 hwf.declsWf hw.2.1 hmax
           have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes bases.ctx :=

@@ -16,6 +16,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMono
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedToBCB
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
@@ -1375,8 +1376,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         have hexact := hwfa.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
           Value.SatBelowMode.sharedStrict
         rw [htoa] at hexact
-        exact SharedSubtypeVT.trans hm hD hwfa (hHv.sub (fun _ => hwH _))
-          (.mutLoanRight rfl (hexact.mono_of_wf hD hwfa (hPkill Γ' β hP).2)) hview
+        exact (SharedSubtypeVTB.trans_mutLoanRight (U := []) hD hm hwfa (hHv.sub (fun _ => hwH _))
+          (hexact.mono_of_wf hD hwfa (hPkill Γ' β hP).2) hview).toVT
       cases hc with
       | virtualMutLoan hge hmem hview =>
           exact SharedSubtypeVT.chain_from_stored_view_retarget_hid hD

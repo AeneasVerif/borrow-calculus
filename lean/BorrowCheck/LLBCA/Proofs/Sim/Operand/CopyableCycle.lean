@@ -468,14 +468,130 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   -- but the counted invariant forces at least one
   exact absurd (hacyc (BorrowDep.loan hborrow rfl hinside rfl)) (by simp [hzero])
 
+/-- Relaxed copyability only depends on the deadness of the lifetimes of the type: it is kept
+    by a change of context which agrees on the deadness of every lifetime outside a set `S`
+    avoided by the type. -/
+private theorem copyableD_congr {Γ Γ' : BC.LftCtx} {Δ₀ : BC.TyVarCtx} {S : List Lifetime}
+    (hdead : ∀ x : Lifetime, x ∉ S → (BC.LftDead Γ (some x) ↔ BC.LftDead Γ' (some x))) :
+    ∀ {τ : BC.Value}, (∀ x ∈ S, x ∉ τ.allLifetimes) →
+      τ.CopyableD Γ Δ₀ → τ.CopyableD Γ' Δ₀ := by
+  have hopt : ∀ (a : Option Lifetime) (α : Option BC.LftVar), α = BC.LftVar.ofOpt a →
+      (∀ x ∈ S, x ∉ BC.LftVar.freeLifetimes α) → (BC.LftDead Γ a ↔ BC.LftDead Γ' a) := by
+    intro a α hα hS
+    subst hα
+    cases a with
+    | none => exact ⟨fun _ => .empty, fun _ => .empty⟩
+    | some x =>
+        refine hdead x (fun hx => hS x hx ?_)
+        simp [BC.LftVar.freeLifetimes, BC.LftVar.ofOpt, BC.LftVar.toFree?]
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit _ => intro _ h; exact h
+  | var _ => intro _ h; exact h
+  | symbolic _ _ => intro _ h; exact h
+  | fnPtr _ _ _ _ => intro _ h; exact h
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hS h
+      simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hS
+      exact ⟨ih₀ (fun x hx => (hS x hx).1) h.1, ih₁ (fun x hx => (hS x hx).2) h.2⟩
+  | tuple τs ih =>
+      intro hS h
+      simp only [BC.Value.allLifetimes] at hS
+      exact BC.Values.CopyableD_of_get (fun i hi =>
+        ih τs[i] (List.getElem_mem hi)
+          (fun x hx => BC.Values.not_mem_allLifetimes_getElem (hS x hx) i hi)
+          (BC.Values.CopyableD_get h i hi))
+  | shrBorrow α τ _ =>
+      intro hS h
+      simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hS
+      obtain ⟨a, ha, hnd⟩ := h
+      exact ⟨a, ha, fun hd => hnd ((hopt a α ha (fun x hx => (hS x hx).1)).2 hd)⟩
+  | shrLoan α τ ih =>
+      intro hS h
+      simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hS
+      exact ⟨h.1, ih (fun x hx => (hS x hx).2) h.2⟩
+  | mutLoan α τ ih =>
+      intro hS h
+      simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hS
+      obtain ⟨⟨a, ha, hd⟩, hτ⟩ := h
+      exact ⟨⟨a, ha, (hopt a α ha (fun x hx => (hS x hx).1)).1 hd⟩,
+        ih (fun x hx => (hS x hx).2) hτ⟩
+  | resLoan α τ_p τ_c β τ_f _ _ ihf =>
+      intro hS h
+      simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hS
+      obtain ⟨⟨b, hb, hd⟩, hτ⟩ := h
+      exact ⟨⟨b, hb, (hopt b β hb (fun x hx => (hS x hx).1.2)).1 hd⟩,
+        ihf (fun x hx => (hS x hx).2) hτ⟩
+  | resBorrow _ _ _ _ _ _ => intro _ h; exact h.elim
+  | mutBorrow _ _ _ _ _ => intro _ h; exact h.elim
+  | box _ _ => intro _ h; exact h.elim
+  | adt _ _ _ _ => intro _ h; exact h.elim
+  | cons _ _ _ _ _ _ => intro _ h; exact h.elim
+  | bot _ _ => intro _ h; exact h.elim
+
+/-- **Relaxed copyability goes down a pinned relation over `ext(Γ)`** in a mode whose lifetime
+    is not dead (`BC.ExtSubtype.copyableD_live` along each step, in the alias context, where the
+    deadness of the lifetimes of the endpoints is that of `Γ`). -/
+private theorem Pin.copyableD_live {Δ : TyVarCtx} {Δ₀ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {m : BC.ExtSubtypeMode} {a b : BC.Value} (h : Pin D Δ (.ext Γ) ∅ m a b)
+    (hm : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
+    (hb : b.CopyableD Γ Δ₀) : a.CopyableD Γ Δ₀ := by
+  obtain ⟨fs, κs, hA, hc⟩ := Pin.iff.1 h
+  have hlive := Pin.aliasLft_live (Γ₀ := Γ) (fs := fs) hA.2.2.2
+  have hdead : ∀ x : Lifetime, x ∉ fs →
+      (BC.LftDead Γ (some x) ↔ BC.LftDead (Pin.aliasLft Γ fs κs) (some x)) := by
+    intro x hx
+    constructor
+    · intro hd
+      cases hd with
+      | mem hn =>
+          refine .mem ?_
+          rw [hlive, Finset.mem_union, not_or]
+          exact ⟨hn, fun h => hx (List.mem_toFinset.mp h)⟩
+    · intro hd
+      cases hd with
+      | mem hn =>
+          refine .mem (fun h => hn ?_)
+          rw [hlive]
+          exact Finset.mem_union_left _ h
+  have hsym : ∀ x : Lifetime, x ∉ fs →
+      (BC.LftDead (Pin.aliasLft Γ fs κs) (some x) ↔ BC.LftDead Γ (some x)) :=
+    fun x hx => (hdead x hx).symm
+  have hfa : ∀ x ∈ fs, x ∉ a.allLifetimes := fun x hx h =>
+    hA.2.2.1 x hx (Finset.mem_union_left _ (Finset.mem_union_right _ h))
+  have hfb : ∀ x ∈ fs, x ∉ b.allLifetimes := fun x hx h =>
+    hA.2.2.1 x hx (Finset.mem_union_right _ h)
+  refine copyableD_congr hsym hfa ?_
+  have hb' := copyableD_congr hdead hfb hb
+  clear hb hfa hfb hA h
+  induction hc using Relation.ReflTransGen.head_induction_on with
+  | refl => exact hb'
+  | head hstep _ ih =>
+      obtain ⟨X, m', hm', hs⟩ := hstep
+      rw [Pin.ext_ctx] at hs
+      have hback : ∀ r : Option Lifetime, BC.LftDead (Pin.aliasLft Γ fs κs) r → BC.LftDead Γ r := by
+        intro r hd
+        cases hd with
+        | empty => exact .empty
+        | mem hn =>
+            refine .mem (fun h => hn ?_)
+            rw [hlive]
+            exact Finset.mem_union_left _ h
+      refine hs.copyableD_live (fun ρ hρ hd => ?_) (fun _ hd => BC.LftCtx.kill_eq_of_dead hd) ih
+      rcases hm' with hm' | ⟨ρ₀, μ, hm₀, hm', hle⟩
+      · subst hm'
+        exact hm ρ hρ (hback ρ hd)
+      · rw [hm'] at hρ
+        cases hρ
+        exact hm ρ₀ hm₀ (Pin.dead_of_le_dead hle (hback _ hd))
+
 /-- The shared view of a cyclic mutable loan is never `BC.Copyable`.
 
     This is the `Value.sharedCopy` obligation, arriving through
-    `SharedSubtype-CyclicMutableLoan`, whose premise is a `BC.ExtSubtype`
-    from `mut_loan β τ_view`. `BC.ExtSubtype.copyableD_live` transports
-    `CopyableD` across it (in `shared-exists(ρ^?)`, for a lifetime `ρ^?` which is
-    not dead), and the `mut_loan` clause of `BC.Value.CopyableD` hands back the
-    view itself. -/
+    `SharedSubtype-CyclicMutableLoan`, whose premise is a pinned relation
+    from `mut_loan β τ_view`. `Pin.copyableD_live` transports `CopyableD` across it
+    (in `shared-exists(ρ^?)`, for a lifetime `ρ^?` which is not dead), and the
+    `mut_loan` clause of `BC.Value.CopyableD` hands back the view itself. -/
 theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {β : Option Lifetime}
@@ -489,19 +605,13 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hshared : Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcopyable : BC.Copyable Δ.toBC τ) : False := by
-  -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the pinned
-  -- relation `pn` (reference 30384077). Missing: `copyableD_live` along a `Pin` (steps in
-  -- contexts binding lifetimes, in longer shared-exists modes); the argument below still uses a
-  -- single extended-subtyping step.
-  have hshared := (sorry : ∀ {a b : BC.Value}, Pin D Δ (.ext Γ) ∅ m a b →
-    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m a b) hshared
   have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
       BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpD : τ.CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable
   have hviewD : τ_view.CopyableD Γ Δ.toBC :=
-    (hshared.copyableD_live hmlive hkill hcpD).2
+    (Pin.copyableD_live hshared hmlive hcpD).2
   obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, -, -⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
   obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread

@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservationB
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
 @[expose] public section
@@ -363,6 +363,28 @@ theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
   | @step Α₁ Λ w w' hsub =>
       obtain ⟨Α₀, hwf⟩ := hwf
       exact hshared.subtype hD hm (hwf.mono_alpha Finset.subset_union_left) hsat
+        (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
+  | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
+      exact ih₁₂ (h₀₁.wellFormed_true hD hwf) (h₀₁.satBelowMode hsat) (ih₀₁ hwf hsat hshared)
+
+/-- Bounded shared-view preservation along a chain of subtyping steps, for bounds containing
+    `∅`, given the hidden constraints recorded for the source below the mode. -/
+theorem SubtypeSteps.sharedSubtypeB_none {Δ : TyVarCtx} {U : List (Option Lifetime)}
+    {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {m : BC.ExtSubtypeMode}
+    (hnone : none ∈ U) (hD : D.WellFormed) (hm : m.IsShared)
+    (h : SubtypeSteps D Δ Γ v v')
+    (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
+    (hsat : Value.SatBelowMode Γ ∅ m v)
+    (hshared : SharedSubtypeVTB D Δ U Γ m v τ) :
+    SharedSubtypeVTB D Δ U Γ m v' τ := by
+  induction h with
+  | refl => exact hshared
+  | @step Α₁ Λ w w' hsub =>
+      obtain ⟨Α₀, hwf⟩ := hwf
+      exact hshared.subtype_of_le (Γ := Γ.toLftCtx) hD hm
+        (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
+        (hwf.mono_alpha Finset.subset_union_left)
+        ⟨hsat, fun _ _ => Value.SatBelowModes.of_none hnone⟩
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (h₀₁.wellFormed_true hD hwf) (h₀₁.satBelowMode hsat) (ih₀₁ hwf hsat hshared)
