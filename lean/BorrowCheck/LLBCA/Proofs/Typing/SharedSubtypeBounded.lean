@@ -215,10 +215,8 @@ theorem SharedSubtypeVTB.toVT {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ 
       exact .mutLoanRight h0 ih1
   | shrLoanRight h0 h1 ih1 =>
       exact .shrLoanRight h0 ih1
-  | mutLoanRightExists h0 h1 h2 h3 ih2 =>
-      exact .mutLoanRightExists h0 h1 ih2 h3
-  | resBorrowRightExists h0 h1 h2 h3 ih2 =>
-      exact .resBorrowRightExists h0 h1 ih2 h3
+  | existsSubsume h1 h2 h3 ih2 =>
+      exact .existsSubsume h1 ih2 h3
   | lower h0 h1 _ h2 ih2 =>
       exact .lower h0 h1 ih2
   | adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 ih11 =>
@@ -374,10 +372,7 @@ theorem SharedSubtypeVT.toVTB_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   | shrLoanRight h0 h1 ih1 =>
       intro hm U
       exact .shrLoanRight h0 (ih1 (by subst hm; rfl) U)
-  | mutLoanRightExists h0 h1 h2 h3 ih2 =>
-      intro hm _
-      cases h1.symm.trans hm
-  | resBorrowRightExists h0 h1 h2 h3 ih2 =>
+  | existsSubsume h1 h2 h3 ih2 =>
       intro hm _
       cases h1.symm.trans hm
   | lower h0 h1 h2 ih2 =>
@@ -546,12 +541,9 @@ theorem SharedSubtypeVTB.weaken {U₁ : List (Option Lifetime)} {D : BC.DeclCtx}
   | shrLoanRight h0 h1 ih1 =>
       intro U₂ hU
       exact .shrLoanRight h0 (ih1 U₂ hU)
-  | mutLoanRightExists h0 h1 h2 h3 ih2 =>
+  | existsSubsume h1 h2 h3 ih2 =>
       intro U₂ hU
-      exact .mutLoanRightExists h0 h1 (ih2 U₂ hU) h3
-  | resBorrowRightExists h0 h1 h2 h3 ih2 =>
-      intro U₂ hU
-      exact .resBorrowRightExists h0 h1 (ih2 U₂ hU) h3
+      exact .existsSubsume h1 (ih2 U₂ hU) h3
   | lower h0 h1 h2 h3 ih3 =>
       intro U₂ hU
       exact .lower h0 h1 (fun u hu => h2 u (hU hu)) (ih3 U₂ hU)
@@ -756,12 +748,9 @@ theorem SharedSubtypeVTB.mapBounds {U₁ : List (Option Lifetime)} {D : BC.DeclC
   | shrLoanRight h0 h1 ih1 =>
       intro U₂ hU
       exact .shrLoanRight h0 (ih1 U₂ hU)
-  | mutLoanRightExists h0 h1 h2 h3 ih2 =>
+  | existsSubsume h1 h2 h3 ih2 =>
       intro U₂ hU
-      exact .mutLoanRightExists h0 h1 (ih2 U₂ hU) h3
-  | resBorrowRightExists h0 h1 h2 h3 ih2 =>
-      intro U₂ hU
-      exact .resBorrowRightExists h0 h1 (ih2 U₂ hU) h3
+      exact .existsSubsume h1 (ih2 U₂ hU) h3
   | lower h0 h1 h2 h3 ih3 =>
       intro U₂ hU
       exact .lower h0 h1 (hU _ h2) (ih3 U₂ hU)

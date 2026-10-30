@@ -681,12 +681,9 @@ theorem SharedSubtypeVT.ghost_inv
   | shrLoanRight ht hs ih =>
       intro v₀ ηs he
       exact .shrLoanRight ht (ih he)
-  | mutLoanRightExists ht hm hs hb ih =>
+  | existsSubsume hm hs hb ih =>
       intro v₀ ηs he
-      exact .mutLoanRightExists ht hm (ih he) hb
-  | resBorrowRightExists ht hm hs hb ih =>
-      intro v₀ ηs he
-      exact .resBorrowRightExists ht hm (ih he) hb
+      exact .existsSubsume hm (ih he) hb
   | lower hm hle hs ih =>
       intro v₀ ηs he
       exact .lower hm hle (ih he)
@@ -732,12 +729,9 @@ theorem SharedSubtypeVTB.ghost_inv
   | shrLoanRight ht hs ih =>
       intro v₀ ηs he
       exact .shrLoanRight ht (ih he)
-  | mutLoanRightExists ht hm hs hb ih =>
+  | existsSubsume hm hs hb ih =>
       intro v₀ ηs he
-      exact .mutLoanRightExists ht hm (ih he) hb
-  | resBorrowRightExists ht hm hs hb ih =>
-      intro v₀ ηs he
-      exact .resBorrowRightExists ht hm (ih he) hb
+      exact .existsSubsume hm (ih he) hb
   | lower hm hle hU hs ih =>
       intro v₀ ηs he
       exact .lower hm hle hU (ih he)

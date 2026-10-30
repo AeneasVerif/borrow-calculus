@@ -1324,10 +1324,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hsrc)
-  | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hsrc) hsub
-  | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hsrc) hsub
+  | existsSubsume hmρ hinner hsub ih =>
+      exact .existsSubsume hmρ (ih hm hsrc) hsub
   | lower hmρ hle hU hinner ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hsrc)
   | mutLoan he hle hmem hshared =>
@@ -1427,10 +1425,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
-  | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | existsSubsume hmρ hinner hsub ih =>
+      exact .existsSubsume hmρ (ih hm hΓΓ' hsrc) hsub
   | lower hmρ hle hU hinner ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
   | mutBorrow he hτ hle hpromise hinner ih =>

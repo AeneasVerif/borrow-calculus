@@ -29,6 +29,16 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
       subst hv₀ ht₀
       cases he
       exact hρ _ hmρ ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hρ hs).leDead hα)
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: the reserved borrow is seen at `τ₁` with
+         `τ₁ ≤ &γ mut (promise | current)` in `shared-exists(ρ^?)`. Needs the statement
+         generalised to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes): at SharedSubtype-ReservedBorrow(-Exists) the chain starts
+         at the reserved-borrow head of live lifetime, so it lowers
+         (`ExtSubtype.lower_loanHead`) and composes; the rules whose conclusion is a loan or
+         reserved-borrow type (MutableLoan-Right, ReservedBorrow-Right, ReservedLoan-Dead-Right,
+         Bot) then need the inversion of the chain (`ExtSubtype.mutBorrow_target_chain`). -/
+      sorry
   | lower hm' hle _ ih =>
       exact ih (BC.ExtSubtypeMode.isShared_sharedExists _)
         (fun _ h hd => by cases h; exact hρ _ hm' (hd.leDead hle)) hv hv₀ ht₀
@@ -48,8 +58,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he | ghost he =>
       subst hv₀
       cases he
-  | resBorrowRight he | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
-  | mutLoanRightExists he | resBorrowRightExists he =>
+  | resBorrowRight he | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he =>
       subst ht₀
       cases he
 

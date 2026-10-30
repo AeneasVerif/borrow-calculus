@@ -4200,10 +4200,7 @@ theorem SharedSubtypeVT.mono_strict {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       subst hms
       rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
       exact .shrLoanRight hτ (ih hΓΓ' hw.1 rfl)
-  | mutLoanRightExists hτ hm =>
-      subst hms
-      cases hm
-  | resBorrowRightExists hτ hm =>
+  | existsSubsume hm =>
       subst hms
       cases hm
   | lower hm =>
@@ -4349,10 +4346,8 @@ theorem SharedSubtypeVT.equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubty
   | mutLoanRight hτ _ ih =>
       exact .mutLoanRight hτ (ih (LftCtx.ctxLe_kill hΓΓ' _) (LftCtx.ctxLe_kill hΓ'Γ _))
   | shrLoanRight hτ _ ih => exact .shrLoanRight hτ (ih hΓΓ' hΓ'Γ)
-  | mutLoanRightExists hτ hm _ hs ih =>
-      exact .mutLoanRightExists hτ hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
-  | resBorrowRightExists hτ hm _ hs ih =>
-      exact .resBorrowRightExists hτ hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
+  | existsSubsume hm _ hs ih =>
+      exact .existsSubsume hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | lower hm hle _ ih => exact .lower hm (hΓΓ'.lftLe hle) (ih hΓΓ' hΓ'Γ)
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs

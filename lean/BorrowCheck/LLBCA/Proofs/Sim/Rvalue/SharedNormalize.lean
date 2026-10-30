@@ -398,10 +398,18 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | fakeMutLoan hv ht | fakeMutLoanExists hv ht | shrLoan hv ht | box hv ht | tuple hv ht
   | botBot hv ht | adt hv ht | adtView hv ht | cons hv ht | lit hv ht | var hv ht =>
       cases htarget.trans ht
-  | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht
+  | mutLoanRight ht | shrLoanRight ht
   | resBorrowRight ht
   | resLoanDeadRight ht | bot ht =>
       cases htarget.trans ht
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ &β τ` in
+         `shared-exists(ρ^?)`. Needs the statement generalised to a view followed by a BC chain
+         (modes decreasing outwards through the SharedSubtype-Lower nodes) and the head
+         inversion of that chain (`ExtSubtype.shrBorrow_target_chain`): the source is a shared
+         borrow below loans whose mutable and reserved loans are dead, related by
+         ExtSubtype-SharedBorrow steps. -/
+      sorry
   | lower hmρ hle hU hinner ih =>
       /- The inner view is in `shared-exists(ρ)` with `ρ` below the bounds: its mode is live
          (above the live outer one) and its provenance is the saturation below the bounds. -/

@@ -1260,9 +1260,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           -- `cross(Γ, m, β'^?)`) composed with the view of the cyclic reserved loan.
           sorry
       | _ => simp only [reduceCtorEq] at *
-  | mutLoanRightExists hσ hmρ hinner hb ih =>
-      rename_i sourceValue α τ₁ τ_inner
-      subst hσ
+  | existsSubsume hmρ hinner hb ih =>
       subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -1275,8 +1273,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hv hdead hP hPi haccInner =>
           subst hP
           subst hPi
-          injection hv
-          subst_free
+          subst hv
           obtain ⟨_, hvWf⟩ := hwf.wellFormed_of_envRead hread
           have hstep := hb.trans_ext (.mutLoanDeadLeft rfl rfl hmd.1.ne_fnptr hdead
             (BC.ExtSubtype.refl_ext _))
@@ -1288,19 +1285,14 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             P₀ rfl targetInner rfl pre ρ
             hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
       | _ =>
-          clear decr
-          simp only [reduceCtorEq] at *
-  | resBorrowRightExists hσ hmρ hinner hb ih =>
-      subst hσ
-      subst σ₀
-      cases hacc with
-      | base hP hτ hPi =>
-          subst hP
-          subst hτ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
-      | _ =>
-          clear decr
-          simp only [reduceCtorEq] at *
+          /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ σ` in
+             `shared-exists(ρ^?)`, BC access entering `σ` by a dereference, a projection or a
+             shared/reserved loan. Needs the head inversion of `τ₁ ≤ σ`
+             (`ExtSubtype.mutBorrow_target_chain`, `shrBorrow_target_chain`, and the box, tuple
+             and ADT heads) with this statement generalised to a view followed by a BC chain; at
+             a mutable borrow the content steps are in `cross(Γ, m, β^?)`, which is the
+             pre-existing open configuration `ρ ≤ γ`, `β ≤ γ`, `β ∦ ρ`. -/
+          sorry
   | lower hmρ hle hU hinner ih =>
       /- The inner view is in `shared-exists(ρ)` with `ρ` below the bounds: its mode is live
          (above the live outer one) and its provenance is the saturation below the bounds. -/

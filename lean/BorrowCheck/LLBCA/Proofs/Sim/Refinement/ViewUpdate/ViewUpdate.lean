@@ -532,8 +532,16 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
         (by rw [coeLft_eq_map]; exact hrelC) hprovC hvis hprovUC halC
         (Env.ZeroReach.jump hzr hborrow rfl hloanId)
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` an ADT or constructor type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the ADT head inversion of that chain (the `adt`/`cons`
+         steps of Cons-Adt, Adt-Struct and the `-View` rules, below loans), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
-  | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists =>
+  | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
   | lower hmρ hle hU _ ih =>
       /- The inner view is in `shared-exists(ρ)` with `ρ` below the bounds: its mode is live
@@ -716,8 +724,16 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         rw [← htarget] at hs
         have hh := hs.toShape
         simp only [BC.Value.shape, reduceCtorEq] at hh
+    | existsSubsume =>
+        /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+           `shared-exists(ρ^?)`, `τ` an ADT or constructor type. Needs the statement generalised
+           to a view followed by a BC chain (modes decreasing outwards through the
+           SharedSubtype-Lower nodes) and the ADT head inversion of that chain (the `adt`/`cons`
+           steps of Cons-Adt, Adt-Struct and the `-View` rules, below loans), with mode liveness
+           (`ExtModeLive`). -/
+        sorry
     | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
-    | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists | adtView =>
+    | resLoanDeadRight | resBorrowRight | adtView =>
         simp_all only [reduceCtorEq]
     | mutLoan hv hle hmem hs =>
         subst hv

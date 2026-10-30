@@ -681,19 +681,10 @@ theorem SharedSubtypeVTB.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Lif
       exact .shrLoanRight rfl
         (ih hwf (BC.Value.WellFormedL.shrLoan_iff.mp hwτ) (cl_one_shrLoan hcτ) x hx
           (BC.Value.WellFormedL.shrLoan_iff.mp hw₁) (cl_one_shrLoan hc₁))
-  | mutLoanRightExists hτ hm hvi hs ih =>
+  | existsSubsume hm hvi hs ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
-      subst hτ
-      obtain ⟨x, rfl, -⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hL
       obtain ⟨hwX, hcX⟩ := BC.ExtSubtype.left_wf hD hs hwτ hcτ
-      exact .mutLoanRightExists rfl hm (ih hwf hwX hcX _ (.refl rfl) hwX hcX)
-        (BC.ExtSubtype.ext_layout hD hs (.refl rfl) hL hwX hcX hwX hcX hw₁ hc₁)
-  | resBorrowRightExists hτ hm hvi hs ih =>
-      intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
-      subst hτ
-      obtain ⟨p, f, rfl, -, -⟩ := BC.Value.LayoutEquivalent.inv_resBorrow hL
-      obtain ⟨hwX, hcX⟩ := BC.ExtSubtype.left_wf hD hs hwτ hcτ
-      exact .resBorrowRightExists rfl hm (ih hwf hwX hcX _ (.refl rfl) hwX hcX)
+      exact .existsSubsume hm (ih hwf hwX hcX _ (.refl rfl) hwX hcX)
         (BC.ExtSubtype.ext_layout hD hs (.refl rfl) hL hwX hcX hwX hcX hw₁ hc₁)
   | lower hm hle hU hvi ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁

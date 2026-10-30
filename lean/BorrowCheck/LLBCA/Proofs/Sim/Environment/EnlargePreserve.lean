@@ -540,12 +540,9 @@ private theorem SharedSubtypeVTB.of_eraseCyclicSets_aux {U : List (Option Lifeti
       subst hv
       obtain ⟨Α', u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he
       exact .cyclicResLoanExists rfl hm hb hmem hs
-  | mutLoanRightExists hτ hm _ hs ih =>
+  | existsSubsume hm _ hs ih =>
       intro v' he
-      exact .mutLoanRightExists hτ hm (ih _ he) hs
-  | resBorrowRightExists hτ hm _ hs ih =>
-      intro v' he
-      exact .resBorrowRightExists hτ hm (ih _ he) hs
+      exact .existsSubsume hm (ih _ he) hs
   | lower hm hle hU _ ih =>
       intro v' he
       exact .lower hm hle hU (ih _ he)
@@ -991,12 +988,9 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       subst hv
       obtain ⟨Α', u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he
       exact .cyclicResLoanExists rfl hm hb hmem hs
-  | mutLoanRightExists hτ hm _ hs ih =>
+  | existsSubsume hm _ hs ih =>
       intro v' he
-      exact .mutLoanRightExists hτ hm (ih _ he) hs
-  | resBorrowRightExists hτ hm _ hs ih =>
-      intro v' he
-      exact .resBorrowRightExists hτ hm (ih _ he) hs
+      exact .existsSubsume hm (ih _ he) hs
   | lower hm hle _ ih =>
       intro v' he
       exact .lower hm hle (ih _ he)

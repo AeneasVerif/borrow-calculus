@@ -1139,8 +1139,15 @@ theorem SharedSubtypeVT.adt_constructor
   | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse | fnPtr
   | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
-  | virtualMutLoanExists | fakeMutLoanExists | mutLoanRightExists | resBorrowRightExists =>
+  | virtualMutLoanExists | fakeMutLoanExists =>
       simp_all only [reduceCtorEq]
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ T(α'⃗, τ'⃗)` in
+         `shared-exists(ρ^?)`. Needs the ADT head inversion of extended subtyping (the
+         `adt`/`cons` chain of Cons-Adt, Adt-Struct and the `-View` steps) with the statement
+         generalised to a view followed by such a chain, and mode liveness (`ExtModeLive`: in a
+         dead mode a view may drop a live mutable loan). -/
+      sorry
 
 private def constructorChoice (T : String) (Td : BC.TypeDecl) (c : Nat) : BC.Value → Prop
   | .adt U _ _ => U = T ∧ Td.constructors.length = 1 ∧ c = 0 ∧ Td.ctorExists 0 = []

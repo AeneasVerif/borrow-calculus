@@ -352,12 +352,9 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | shrLoanRight ht hi ih =>
       intro α β p c f v ηs Γwf Α ad he hw
       exact .shrLoanRight ht (ih he hw)
-  | mutLoanRightExists ht hm hi hs ih =>
+  | existsSubsume hm hi hs ih =>
       intro α β p c f v ηs Γwf Α ad he hw
-      exact .mutLoanRightExists ht hm (ih he hw) hs
-  | resBorrowRightExists ht hm hi hs ih =>
-      intro α β p c f v ηs Γwf Α ad he hw
-      exact .resBorrowRightExists ht hm (ih he hw) hs
+      exact .existsSubsume hm (ih he hw) hs
   | lower hm hle hi ih =>
       intro α β p c f v ηs Γwf Α ad he hw
       exact .lower hm hle (ih he hw)
@@ -410,12 +407,9 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | shrLoanRight ht hi ih =>
       intro α β p f v Γwf Α ad he hw
       exact .shrLoanRight ht (ih he hw)
-  | mutLoanRightExists ht hm hi hs ih =>
+  | existsSubsume hm hi hs ih =>
       intro α β p f v Γwf Α ad he hw
-      exact .mutLoanRightExists ht hm (ih he hw) hs
-  | resBorrowRightExists ht hm hi hs ih =>
-      intro α β p f v Γwf Α ad he hw
-      exact .resBorrowRightExists ht hm (ih he hw) hs
+      exact .existsSubsume hm (ih he hw) hs
   | lower hm hle hi ih =>
       intro α β p f v Γwf Α ad he hw
       exact .lower hm hle (ih he hw)
@@ -918,8 +912,7 @@ private theorem SharedSubtypeVT.wrapLift {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' 
   | mutLoanRight ht hi ih =>
       exact .mutLoanRight ht (ih hbot hcore (hP _ _ _ hΓ') BC.ExtSubtypeMode.isShared_sharedStrict)
   | shrLoanRight ht hi ih => exact .shrLoanRight ht (ih hbot hcore hΓ' hm)
-  | mutLoanRightExists ht hmρ hi hs ih => exact .mutLoanRightExists ht hmρ (ih hbot hcore hΓ' hm) hs
-  | resBorrowRightExists ht hmρ hi hs ih => exact .resBorrowRightExists ht hmρ (ih hbot hcore hΓ' hm) hs
+  | existsSubsume hmρ hi hs ih => exact .existsSubsume hmρ (ih hbot hcore hΓ' hm) hs
   | lower hmρ hle hi ih =>
       -- TODO(exadt-w3): SharedSubtype-Lower case: the IH needs `P Γ' (shared-exists(ρ))` for the longer `ρ`, while only `P Γ' (shared-exists(ρ'))` is known (`P` is not assumed monotone in the mode).
       sorry

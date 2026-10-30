@@ -236,10 +236,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
-  | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | existsSubsume hmρ hinner hsub ih =>
+      exact .existsSubsume hmρ (ih hm hΓΓ' hsrc) hsub
   | lower hmρ hle hU hinner ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
   | mutBorrow hv hτ hle hpromise hinner =>
@@ -457,10 +455,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
-  | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
-  | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
+  | existsSubsume hmρ hinner hsub ih =>
+      exact .existsSubsume hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | lower hmρ hle hU hinner ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
         (hsat.lower hmρ hU) hsrc)
@@ -588,10 +584,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
         (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
   | shrLoanRight hτ hinner ih =>
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
-  | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | existsSubsume hmρ hinner hsub ih =>
+      exact .existsSubsume hmρ (ih hm hΓΓ' hsrc) hsub
   | lower hmρ hle hU hinner ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hsrc)
   | shrBorrow hv hτ hle hshared =>
