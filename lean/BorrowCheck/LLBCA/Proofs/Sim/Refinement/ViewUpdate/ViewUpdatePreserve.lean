@@ -781,6 +781,46 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut hkeep
 
+/-- The hidden facts of `hidden_wf` for the bindings after writing `new` over `old`: the
+    written root keeps them when `new` mentions only lifetimes of `old` and its retained
+    lifetimes are hidden. -/
+theorem EnvWrite.bindingsHiddenKept_of_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {π : Path} {old new : Value} {Α : BC.LftSet} {Λ : Finset LoanId}
+    (hhw : HiddenWf D Γ Ω) (hwrite : EnvWrite Ω π new Ω')
+    (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
+    (hsub : Subtype D Δ (.ext Γ) Α Λ old new)
+    (hlftNew : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
+    (hretNew : ∀ a ∈ new.retained, a ∈ Γ.hidden) :
+    BindingsHiddenKept Γ Ω'.bindings := by
+  cases hwrite with
+  | @base root out hlook hw hΩ =>
+      subst Ω'
+      obtain ⟨⟨b, v⟩, hget, hv⟩ := Option.map_eq_some_iff.mp hlook
+      simp only at hv
+      subst v
+      have hreadOld : Read root π.projs old := (hread root hlook).toRead
+      have hmem : (b, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+      have hnew : ∀ a ∈ new.hiddenOf, a ∈ Γ.hidden :=
+        hsub.hiddenOf_hidden_of_retained_hidden
+          (fun a ha => hretNew a (Multiset.mem_toFinset.mp ha))
+          (hhw.hiddenOf_hidden (.base hlook hreadOld))
+      refine BindingsHiddenKept.update hhw hget ?_ ?_
+      · intro a ha
+        rcases Write.mem_hiddenOf hw hreadOld ha with h | h
+        · exact hhw.hiddenOf_hidden_of_mem hmem a h
+        · exact hnew a h
+      · intro x hbx
+        subst hbx
+        have hroot := hhw.2.2 x root hmem
+        refine Finset.eq_empty_of_forall_notMem fun y hy => ?_
+        obtain ⟨hyo, hyh⟩ := Finset.mem_inter.mp hy
+        have hyr := Write.toBC_lifetimes_subset_union (X := ∅) hw hreadOld
+          (fun z hz => Finset.mem_union_left _ (hlftNew hz)) hyo
+        rw [Finset.union_empty] at hyr
+        have : y ∈ root.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hyr, hyh⟩
+        rw [hroot] at this
+        exact Finset.notMem_empty y this
+
 /-- Full preservation for the particular physical replacement selected below a
     named current-frame root, including every global linkage and counted
     acyclicity obligation. -/
@@ -798,8 +838,12 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
     (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
     (hkeepNew : Value.CyclicContentsKept D Δ Γ old new)
-    (hleafNew : Value.RetargetLeaf D Δ Γ old new) :
+    (hleafNew : Value.RetargetLeaf D Δ Γ old new)
+    (hlftNew : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
+    (hretNew : ∀ a ∈ new.retained, a ∈ Γ.hidden) :
     Env.SimInvariant D Δ Γ [] Ω' := by
+  have hhw : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  have hkept := hwrite.bindingsHiddenKept_of_subtype hhw hread hsub hlftNew hretNew
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hc : Env.ClosedCycles Ω := by
@@ -815,10 +859,11 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | base hlook hw hΩ =>
         subst Ω'
         exact hinv.core.outerFrozen.update_of_lt hlt
-  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
+  exact hbindings.simInvariant_of_permissive_hidden hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
     (by simpa only [Env.consAnonList_nil] using hinv.shcClosed)
     (by simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid)
+    hhw.hiddenListsDistinct hkept
 
 end BorrowCheck.LLBCA
 

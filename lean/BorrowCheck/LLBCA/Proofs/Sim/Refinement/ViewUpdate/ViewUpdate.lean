@@ -2031,8 +2031,6 @@ theorem PhysicalViewUpdatePlaceResult.refines
     exact .consAdt rfl (by rw [coeLft_eq_map]) hT
       (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
       hc hex rfl rfl (fun i hi => .refl rfl)
-  have hinv' :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hkeep hleafw
   have hlftw : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
     rw [htow, hto, coeLft_eq_map]
     exact BC.Value.cons_fieldTypes_lifetimes_subset
@@ -2041,6 +2039,9 @@ theorem PhysicalViewUpdatePlaceResult.refines
     rw [hretw] at ha
     exact (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf : HiddenWf D Γ Ω).hiddenOf_hidden
       hr a (Multiset.mem_add.mpr (Or.inr ha))
+  have hinv' :=
+    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hkeep hleafw
+      hlftw hretw
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb hkeep
     hleafw (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hlftw hretw
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩

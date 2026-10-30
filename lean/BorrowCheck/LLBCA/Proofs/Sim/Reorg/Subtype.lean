@@ -3337,11 +3337,10 @@ theorem RetargetedBindings.simInvariantParts_of_permissive (hD : D.WellFormed)
       CyclicSetsCovered Γ (Env.consAnonList [] Ω') :=
   /- TODO(exadt-w3): the distinctness of the hidden lists of `Ω` and the hidden facts of the
      targets (`BindingsHiddenKept`: their hidden lifetimes are hidden, the BC images of the
-     named ones mention none). The callers of this form do not carry them: the ending phase
+     named ones mention none). The callers of this form, in the ending phase, do not carry them
      (`Env.dropDeadHidden_resaturate_sim`; `Env.ReorgHiddenInv` has the distinctness and
-     `hidden(Ω) ⊆ hidden(Γ)` of the ending output, not the named clause of `hidden_wf`), and
-     `EnvWrite.retarget_preserves` (nothing bounds the retained lists or the BC image of the
-     written value). Callers that have them use `simInvariantParts_of_permissive_hidden`. -/
+     `hidden(Ω) ⊆ hidden(Γ)` of the ending output, not the named clause of `hidden_wf`).
+     Callers that have them use `simInvariantParts_of_permissive_hidden`. -/
   hbindings.simInvariantParts_of_permissive_hidden hD hwf hdrop hclosed hacyc hfrozen hhcv
     sorry sorry
 
