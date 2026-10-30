@@ -1274,6 +1274,54 @@ private theorem transportTyped_botTarget (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
     by simp only [Value.cyclicSet, subset_refl],
     by simp only [Value.retained]⟩
 
+/-- Rebuilding the mutable-loan wrappers of a borrow spine around a transport of its core
+    (FakeMutableLoan-Right at each wrapper). Wrappers other than mutable loans, and reserved
+    cores, are not rebuilt. Proof-only. -/
+private theorem transportTyped_wrapMutLoans {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v : Value} {β : Option Lifetime} {p c : BC.Value}
+    (core : BC.Value.AllValidLifetimes Γ' (.mutBorrow β p c) →
+      TransportKeyConcl D Δ Γ' Γh Γ Α Λ v (.mutBorrow β p c)) :
+    ∀ {a : BC.Value}, MutSpine a β p c → BC.Value.AllValidLifetimes Γ' a →
+      TransportKeyConcl D Δ Γ' Γh Γ Α Λ v a := by
+  intro a h
+  induction h with
+  | mutBorrow he =>
+    intro hall
+    rename_i core
+    subst he
+    exact core hall
+  | @mutLoan a a' p c α β he _ ih =>
+    intro hall
+    rename_i core
+    subst he
+    have hall' := hall
+    rw [BC.Value.AllValidLifetimes_mutLoan] at hall'
+    obtain ⟨⟨γ, rfl, hγ⟩, hall₁⟩ := hall'
+    obtain ⟨v', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+      ih core hall₁
+    exact ⟨.fakeMutLoan γ v',
+      .fakeMutLoanRight rfl rfl hsubV,
+      (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']), hwf',
+      by
+        simp only [Value.liveTransportWork, bcValueWork,
+          BC.Value.mutLoan.sizeOf_spec] at hwork' ⊢
+        have := sizeOf_le_coe γ
+        omega, ⟨(by have h := hall; avl_simp at h; exact h.1), hvalid'⟩,
+      fun Alpha hdead => hclean' Alpha hdead,
+      by simpa only [Value.resTrueCount] using hrc',
+      by simpa only [Value.hiddenAdt] using hhid',
+      by simpa only [Value.cyclicSet] using hcyc',
+      by simp only [Value.retained, hret']⟩
+  | resBorrow he | resLoan he _ _ | shrLoan he _ _ | resLoanCore he =>
+    intro _
+    -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose chain
+    -- keeps the borrow spine but ends under a shared-loan or reserved-loan wrapper, or with a
+    -- reserved-borrow / reserved-loan core, created by the typing chain itself: the wrapper
+    -- would have to be rebuilt around the dead borrow by SharedLoan-Right (index `Α ∪ {α}`,
+    -- fresh loan) or ActivatedReservedLoan-Right (typing at the loan's future), and a
+    -- reserved core is not the image of a dead mutable borrow.
+    sorry
+
 /-- Transporting the components of a tuple or of a constructor application one by one, the
     `i`-th component transported with the loans of the other source components and of the
     earlier transported components excluded (the loan sets of Subtype-Tuple and Subtype-Adt).
@@ -1738,42 +1786,34 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
               sorry
           case inl =>
             rw [hn] at hR'
-            cases hR' with
-            | mutBorrow he =>
-              subst he
-              have hpE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular p' τ_p := by
-                rcases hp' with rfl | hp'
-                case inl => exact BC.ExtSubtype.refl_ext p'
-                case inr => exact hp'
-              have hcη : Chain D Δ (.ext Γ) (ηs : Multiset Lifetime) ∅ .regular τ_c c' :=
-                hcc.mono_budget (fun γ => by
-                  simpa using Multiset.le_iff_count.mp hbud γ)
-              have hsubR : Subtype D Δ (.ext Γ) Αx Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
-                  (.deadMutBorrow β' τ_p_0 p' τ_c_0 c' ηs) :=
-                .deadMutBorrow rfl rfl hβ' (toExtSealE hpE) hcη
-              exact ⟨_, hsubR, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
-                hwf.subtype hD hsubR,
-                by
-                  simp only [Value.liveTransportWork, bcValueWork,
-                    BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
-                  have := sizeOf_le_coe β'
-                  omega,
-                ⟨(by have h := hallτ'; avl_simp at h; exact h.1), hvalid.2.1,
-                  (by have h := hallτ'; avl_simp at h; exact h.2.1), hvalid.2.2.2.1,
-                  (by have h := hallτ'; avl_simp at h; exact h.2.2)⟩,
-                fun _ _ => Nat.zero_le _,
-                by simp only [Value.resTrueCount, Nat.zero_le],
-                by simp only [Value.hiddenAdt, subset_refl],
-                by simp only [Value.cyclicSet, subset_refl],
-                by simp only [Value.retained]⟩
-            | resBorrow he | mutLoan he _ | resLoan he _ | shrLoan he _ | resLoanCore he =>
-              -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose
-              -- chain keeps the borrow spine but ends wrapped in loans or as a reserved borrow /
-              -- reserved loan core, the wrapping coming from the typing chain itself (a last
-              -- step wrapping the target is handled above): the target is not a mutable borrow,
-              -- so not reached by Subtype-DeadMutableBorrow alone (the wrappers would have to be
-              -- rebuilt around the dead borrow by the Right rules of Subtype).
-              sorry
+            -- mutable-loan wrappers created by the typing chain are rebuilt around the dead
+            -- borrow (FakeMutableLoan-Right)
+            refine transportTyped_wrapMutLoans (fun hallτc => ?_) hR' hallτ'
+            have hpE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular p' τ_p := by
+              rcases hp' with rfl | hp'
+              case inl => exact BC.ExtSubtype.refl_ext p'
+              case inr => exact hp'
+            have hcη : Chain D Δ (.ext Γ) (ηs : Multiset Lifetime) ∅ .regular τ_c c' :=
+              hcc.mono_budget (fun γ => by
+                simpa using Multiset.le_iff_count.mp hbud γ)
+            have hsubR : Subtype D Δ (.ext Γ) Αx Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
+                (.deadMutBorrow β' τ_p_0 p' τ_c_0 c' ηs) :=
+              .deadMutBorrow rfl rfl hβ' (toExtSealE hpE) hcη
+            exact ⟨_, hsubR, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
+              hwf.subtype hD hsubR,
+              by
+                simp only [Value.liveTransportWork, bcValueWork,
+                  BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
+                have := sizeOf_le_coe β'
+                omega,
+              ⟨(by have h := hallτc; avl_simp at h; exact h.1), hvalid.2.1,
+                (by have h := hallτc; avl_simp at h; exact h.2.1), hvalid.2.2.2.1,
+                (by have h := hallτc; avl_simp at h; exact h.2.2)⟩,
+              fun _ _ => Nat.zero_le _,
+              by simp only [Value.resTrueCount, Nat.zero_le],
+              by simp only [Value.hiddenAdt, subset_refl],
+              by simp only [Value.cyclicSet, subset_refl],
+              by simp only [Value.retained]⟩
         | activatedResLoan hv =>
           rename_i α β τ_p τ_c τ_f v_l
           subst hv
