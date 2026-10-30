@@ -612,7 +612,11 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-FnPtr: as in BC, the binder of the pointer type is opened with fresh
       lifetimes `β⃗`, the lifetime arguments `κ⃗`, opened, must be live, and the
       forget clauses are checked assuming the constraints recorded in the
-      pointer type. The function pointer records the function, its type
+      pointer type. BC chooses `β⃗` fresh for `toBC(Γ)` only, so the instantiation is
+      checked in `Γ₀ = σ(Γ)`, where the bijective renaming `σ` (the side condition of
+      Reorg-RenameHidden, fixing the lifetimes of `κ⃗` and `τ⃗`) moves the clashing hidden
+      lifetimes; `σ` is confined to the premises, the output context and `Ω` are
+      unchanged. The function pointer records the function, its type
       instantiation and its visible type (also pinned as its initial visible
       type), but not the lifetime arguments. As in BC's `Rv-FnPtr`, the opened
       lifetime arguments and constraints are seen as optional free lifetimes
@@ -621,17 +625,22 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.LftCtx} {Ω rv v Ω'}
       {f : String}
       {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
+      {σ : Lifetime → Lifetime} {Γ₀ : LftCtx}
       {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
       {τs' : List BC.Value} {τ' : BC.Value},
       rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
       κs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs) →
+      Function.Bijective σ →
+      (∀ «λ», («λ» ∈ Γ.hidden ∨ Γ.fresh «λ») ∨ σ «λ» = «λ») →
+      (∀ «λ» ∈ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs, σ «λ» = «λ») →
+      LftCtx.IsSubst σ Γ Γ₀ →
+      BC.Fresh n βs (Γ₀.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs) →
       τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs →
       τ_fn = .fnPtr n C τs' τ' →
-      (∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ)) →
-      Γ' = Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C) →
+      (∀ κ ∈ κs, BC.LftLiveNonempty (Γ₀.addLives βs) (BC.LftVar.openFree (βs.map some) κ)) →
+      Γ' = Γ₀.extend βs (BC.LftVarConstraint.openFree (βs.map some) C) →
       (∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j) →
       (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →

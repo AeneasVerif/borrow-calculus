@@ -294,7 +294,7 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | binOpCmp hrv hop₁ hview₁ hop₂ hview₂ hv
   | binOpBoolCmp hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
 
 end BorrowCheck.LLBCA
 

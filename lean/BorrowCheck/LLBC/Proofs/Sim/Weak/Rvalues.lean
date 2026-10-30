@@ -61,7 +61,7 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       have hheld := hop.closed_preserves hc
       exact hheld.tail_consAnon.consAnon hheld.head_consAnon.box
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv; subst hΩ
       refine hc.consAnon (Value.ClosedCycles.of_children trivial ?_)
       intro e w hch
@@ -175,7 +175,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       have hheld := hop.weak_bindings_preserves hD hb
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld)
       simpa only [Value.WeakWellFormed] using WeakOperands.bindings_head hheld
-  | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
+  | @fnPtr Γ' _ _ _ _ f f_d n κs τs _ _ βs τ_fn C τs' τ' hrv hf hlα hlτ _ _ _ _ hfresh hsig hτ hκ _ _
       hwτ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D

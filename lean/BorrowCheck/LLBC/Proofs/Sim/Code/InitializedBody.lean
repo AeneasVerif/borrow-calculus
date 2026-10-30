@@ -59,6 +59,47 @@ private theorem callee_entry_hiddenAdt {f_d : BC.FunDecl} {σ : BC.Subst} {υs :
     rw [← he]
     exact Env.hiddenAdt_subset_iff.mp hs.2 bv' hbv'
 
+/-- The evaluated arguments, held as anonymous bindings, keep at most the ADT hidden lists of
+    the caller environment. -/
+private theorem arguments_hiddenAdtM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : Nat}
+    {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value}
+    (hm : m = ops.length)
+    (hops : ∀ k < m, ∀ op, ops[k]? = some op →
+      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) :
+    ∀ k ≤ m, (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).hiddenAdtM ≤
+      (Ωs 0).hiddenAdtM := by
+  intro k
+  induction k with
+  | zero =>
+      intro _
+      simp
+  | succ k ih =>
+      intro hk
+      have hop := hops k (by omega) ops[k] (List.getElem?_eq_getElem (by omega))
+      have hstep := hop.hiddenAdtM_le.trans (ih (by omega))
+      have hlist : ((List.range (k + 1)).map υs).reverse =
+          υs k :: ((List.range k).map υs).reverse := by
+        simp [List.range_succ]
+      rw [hlist]
+      exact hstep
+
+/-- The callee frame holds the arguments and bottoms: its ADT hidden lists are those of the
+    held arguments. -/
+private theorem callee_entry_hiddenAdtM {f_d : BC.FunDecl} {σ : BC.Subst} {υs : Nat → Value}
+    {Ω : Env} :
+    ((FunDecl.envCall f_d σ υs).pushCallFrame Ω).hiddenAdtM =
+      (Env.consAnonList ((List.range f_d.inputs.length).map υs).reverse Ω).hiddenAdtM := by
+  have htarget := callee_entry_values f_d σ υs Ω
+  have h : ∀ Ω' : Env, Ω'.hiddenAdtM = ((Ω'.bindings.map Prod.snd).map Value.hiddenAdtM).sum := by
+    intro Ω'
+    unfold Env.hiddenAdtM
+    rw [List.map_map]
+    rfl
+  rw [h, htarget, Env.hiddenAdtM_consAnonList, h Ω]
+  simp [List.map_append, List.sum_append, Value.hiddenAdtM, List.map_reverse, List.sum_reverse,
+    Function.comp_def]
+
 /-- Initialize the actual callee frame, transport its entry subtype, and use
     the source body's code-parametric IH for the canonical target body. -/
 theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
@@ -109,7 +150,10 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
     ⟨weak_callee_entry (by simpa only [← hi] using hheld) htypes,
       callee_entry_hiddenAdt (by
         rw [← hi]
-        exact arguments_hiddenAdt hm hops (hz ▸ hs.2) m le_rfl)⟩
+        exact arguments_hiddenAdt hm hops (hz ▸ hs.2.1) m le_rfl),
+      hs.2.2.of_le (by
+        rw [callee_entry_hiddenAdtM, ← hi, ← hz]
+        exact arguments_hiddenAdtM hm hops m le_rfl)⟩
   let ρ := LLBC.FunDecl.callSubst f_d αs_l τs_l
   let Ω_init_l := (LLBC.FunDecl.envCall f_d ρ ws).pushCallFrame Ω_m_l
   let b_l := BC.Block.subst ρ f_d.body
@@ -140,7 +184,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
     SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel hframeState.1.1.bindingsWf
   have hbodyState : ExecutionState D Δ Γ.freeze Ω_e :=
     ⟨⟨hsub.weak_preservation hframeState.1.1, hsub.closedCycles hframeState.1.2⟩,
-      hsub.hiddenAdt_subset.trans hframeState.2⟩
+      hsub.hiddenAdt_subset.trans hframeState.2.1, hframeState.2.2.of_le hsub.hiddenAdtM_le⟩
   have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (αs_l := αs_l) hwf hτ hst htypesCode
   obtain ⟨o_l, hbody_l, hrel, hstate⟩ := ih hbody b_l hbodyCode hbodyState Ω_body_l hEnv_body
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩

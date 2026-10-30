@@ -221,8 +221,9 @@ private theorem boxedHeadPath_prefix {π ρ : Path}
 theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon v Ω)) :
     ExecutionState D Δ Γ (Env.consAnon (.box v) Ω) := by
-  obtain ⟨h, hhid⟩ := h
-  refine ⟨?_, by simpa only [Env.hiddenAdt_consAnon, Value.hiddenAdt] using hhid⟩
+  obtain ⟨h, hhid, hd⟩ := h
+  refine ⟨?_, by simpa only [Env.hiddenAdt_consAnon, Value.hiddenAdt] using hhid,
+    hd.of_le (by simp only [Env.hiddenAdtM_consAnon, Value.hiddenAdtM, le_refl])⟩
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -270,8 +271,9 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon (.box v) Ω)) :
     ExecutionState D Δ Γ (Env.consAnon v Ω) := by
-  obtain ⟨h, hhid⟩ := h
-  refine ⟨?_, by simpa only [Env.hiddenAdt_consAnon, Value.hiddenAdt] using hhid⟩
+  obtain ⟨h, hhid, hd⟩ := h
+  refine ⟨?_, by simpa only [Env.hiddenAdt_consAnon, Value.hiddenAdt] using hhid,
+    hd.of_le (by simp only [Env.hiddenAdtM_consAnon, Value.hiddenAdtM, le_refl])⟩
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -311,7 +313,8 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ Ω.popFrame :=
-  ⟨⟨h.1.1.popFrame, Env.ClosedCycles.popFrame h.1.2⟩, (Env.hiddenAdt_popFrame_subset Ω).trans h.2⟩
+  ⟨⟨h.1.1.popFrame, Env.ClosedCycles.popFrame h.1.2⟩, (Env.hiddenAdt_popFrame_subset Ω).trans h.2.1,
+    h.2.2.of_le (Env.hiddenAdtM_popFrame_le Ω)⟩
 
 theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
@@ -319,7 +322,11 @@ theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=
   ⟨EnvWrite.weak_move h.1 hp hc hw, Env.hiddenAdt_consAnon_subset.mpr
-    ⟨hp.read_at_output.hiddenAdt_subset_of h.2, hw.hiddenAdt_subset h.2 (by simp [Value.hiddenAdt])⟩⟩
+    ⟨hp.read_at_output.hiddenAdt_subset_of h.2.1,
+      hw.hiddenAdt_subset h.2.1 (by simp [Value.hiddenAdt])⟩,
+    h.2.2.of_le (by
+      rw [Env.hiddenAdtM_consAnon]
+      exact EnvWrite.hiddenAdtM_add_le hw hp.read_at_output (by simp [Value.hiddenAdtM]))⟩
 
 theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {n : Nat} {p : BC.Place}

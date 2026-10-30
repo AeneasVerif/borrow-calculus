@@ -1,6 +1,6 @@
 /-
   Checked environment refinement preserves the simulation invariant.
-  See `doc/Proofs/llbca.typ`, § Environment refinement.
+  Checked environment refinement is a Lean-only proof device (`Proofs/CheckedRefinement.lean`).
 -/
 module
 
@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewsInvari
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 public import BorrowCheck.LLBCA.Proofs.Typing.ShcRev
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.HiddenRefine
 
 @[expose] public section
 
@@ -686,11 +687,24 @@ theorem DirectRefine.current_preserves
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
-  · -- TODO(exadt-w3): hiddenWf preservation by a checked root refinement: the refined
-    -- root keeps the ADT values (headers and hidden lists) and the named bindings' BC
-    -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
-    -- relation.
-    sorry
+  · have hhw : HiddenWf D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    obtain ⟨⟨b, v₀⟩, hget, hv₀⟩ := Option.map_eq_some_iff.mp hlook
+    simp only at hv₀
+    subst v₀
+    obtain ⟨hM, hof⟩ := hspine.write_hidden hwrite
+    rw [Env.consAnonList_nil]
+    refine hhw.update_root hget (fun P T n cons αs? τs vs ηs hr =>
+      hwfNew.adtShape hwf.declsWf hr) hM ?_ ?_
+    · rw [hof]
+      intro a ha
+      exact hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget) a (Multiset.mem_toFinset.mp ha)
+    · intro x hx
+      -- TODO(exadt-w3): the BC image of a refined named root mentions no hidden lifetime.
+      -- Approved: the `CheckBinding` conjunct `b = .named x → lifetimes(toBC(v')) ∩ Γ.hidden
+      -- = ∅`, not added yet: its producers (`CyclicBaseRefinement` ×2, `CyclicSnapshotChecks`,
+      -- `EnvWrite.physicalRefine`) must derive it from the BC-chosen types they write.
+      exact sorry
   · have hhcv : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
     simpa only [Env.consAnonList_nil] using hhcv.currentViews henv
@@ -747,11 +761,23 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
-  · -- TODO(exadt-w3): hiddenWf preservation by a checked root refinement: the refined
-    -- root keeps the ADT values (headers and hidden lists) and the named bindings' BC
-    -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
-    -- relation.
-    sorry
+  · have hhw : HiddenWf D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    have hwfNew : v'.WellFormed D Δ Γ ∅ false := by
+      obtain ⟨b, old, hget, hnew⟩ := hcheck
+      exact hnew.1
+    rw [Env.consAnonList_nil]
+    refine hhw.update_root hget (fun P T n cons αs? τs vs ηs hr =>
+      hwfNew.adtShape hwf.declsWf hr) hrel.hiddenAdtM_eq ?_ ?_
+    · rw [hrel.hiddenOf_eq]
+      intro a ha
+      exact hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget) a (Multiset.mem_toFinset.mp ha)
+    · intro x hx
+      -- TODO(exadt-w3): the BC image of a refined named root mentions no hidden lifetime.
+      -- Approved: the `CheckBinding` conjunct `b = .named x → lifetimes(toBC(v')) ∩ Γ.hidden
+      -- = ∅`, not added yet: its producers (`CyclicBaseRefinement` ×2, `CyclicSnapshotChecks`,
+      -- `EnvWrite.physicalRefine`) must derive it from the BC-chosen types they write.
+      exact sorry
   · have hhcv : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
     simpa only [Env.consAnonList_nil] using hhcv.cyclicRepr henv
@@ -785,17 +811,8 @@ theorem DirectRefine.preserves
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   cases h with
-  | physical hlook hs hc hw =>
-      refine DirectRefine.physical_preserves hinv hlook hs hc hw ?_
-      -- TODO(exadt-w3): `Value.CyclicContentsKept D Δ Γ v v'` for the checked physical step
-      -- (P-SHV). `DirectRefine.physical` does not record it, and it does not follow from the
-      -- root subtype (Subtype-CyclicMutableBorrow / -CyclicReservedLoan may subtype a retained
-      -- value below the loan's base future type; counterexample in `reports/exadt-par-w2.md`,
-      -- session 2). Its only producer, `EnvWrite.physicalRefine`, has it
-      -- (`Write.cyclicContentsKept_of_writeRead` from `hkeepNew`). DECISION: add the premise
-      -- `Value.CyclicContentsKept D Δ Γ v v'` to `DirectRefine.physical` (proof-side judgement,
-      -- `doc/Proofs/llbca.typ`, checked refinement).
-      exact sorry
+  | physical hlook hs hkeep hc hw =>
+      exact DirectRefine.physical_preserves hinv hlook hs hc hw hkeep
   | initial hlook hr hs hcurrent hw hc hroot =>
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
@@ -862,7 +879,9 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hlt : π.pos < Ω.curFrame.bindings.length := by
         rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
         exact hfind.1
-      refine .step (.physical hlook hs ?_ (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+      refine .step (.physical hlook hs
+        (Write.cyclicContentsKept_of_writeRead (hread root hlook) hw hkeepNew) ?_
+        (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
       refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_⟩
       · intro hAnon
         rw [hnamed] at hAnon

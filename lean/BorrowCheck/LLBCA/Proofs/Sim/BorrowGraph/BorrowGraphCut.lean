@@ -398,7 +398,7 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
-  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv
       subst hΩ
       refine @Env.BorrowBound.acyclic_of_origin _ _ ?_ @ha
