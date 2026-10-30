@@ -1499,6 +1499,122 @@ private theorem mutSpine_chain_aux {Γ₀ : BC.LftCtx} {Α : BC.LftSet} :
           change (if γ ∈ X₀ then 1 else 0) + Ytl.count γ ≤ Y.count γ
           omega
 
+/-- A step from a reserved loan of initial lifetime `α` and future `(β, f)` that stays a reserved
+    loan: the target's initial lifetime is below `α` and its future loan above the source's
+    (ExtSubtype-ReservedLoan keeps the future under `seal`, so this binds nothing). Proof-only. -/
+private def ResStay (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Α : BC.LftSet)
+    (b : BC.Value) (α β : Option Lifetime) (f : BC.Value) : Prop :=
+  ∃ (α' β' : Option Lifetime) (p' c' f' : BC.Value), b = .resLoan α' p' c' β' f' ∧
+    BC.LftLe Γ₀ α' α ∧
+    BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α .regular (.mutLoan β f) (.mutLoan β' f')
+
+/-- A derivation that leaves the reserved-loan shape: it goes through a type that is not a
+    reserved loan. Proof-only. -/
+private def ResLeft (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Α : BC.LftSet)
+    (b : BC.Value) : Prop :=
+  ∃ mid : BC.Value, (∀ (α β : Option Lifetime) (p c f : BC.Value), mid ≠ .resLoan α p c β f) ∧
+    Relation.ReflTransGen
+      (fun x y => ∃ X C : Finset Lifetime, BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, C⟩ Α .regular x y) mid b
+
+/-- **One step from a reserved loan**: it stays a reserved loan (`ResStay`) or leaves the shape
+    (`ResLeft`). Proof-only. -/
+private theorem resLoan_step {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode}
+    {a b : BC.Value} (h : BC.ExtSubtype D Δ.toBC Γ Α m a b) (hm : m = .regular)
+    {α β : Option Lifetime} {p c f : BC.Value} (ha : a = .resLoan α p c β f) :
+    ResStay D Δ Γ.ctx Α b α β f ∨ ResLeft D Δ Γ.ctx Α b := by
+  revert ha f c p β α hm
+  apply BC.ExtSubtype.recAll
+    (motive_1 := fun Γ Α m a b _ => m = .regular → ∀ (α β : Option Lifetime) (p c f : BC.Value),
+      a = .resLoan α p c β f → ResStay D Δ Γ.ctx Α b α β f ∨ ResLeft D Δ Γ.ctx Α b)
+    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ _ _ => True) (t := h)
+  case covariant | contravariant | invariant | fVar | fBox | fLit | fShrBorrow | fBot | fFnPtr
+    | fTuple | fMutLoan | fShrLoan | fMutBorrow | fResBorrow | fResLoan | fAdt | fCons
+    | fConsExists | fStruct | fSymbolic | fIfThenElse =>
+    intros
+    trivial
+  case literalValue | shrBorrow | box | tuple | adt | cons | consAdt | adtStruct
+    | symbolicElim | symbolicSubtype | ifThenElse | mutBorrow | mutLoan | resBorrow
+    | resBorrowActivate | resBorrowRight | resLoanDeadRight | shrLoan | shrLoanSubsumed
+    | mutLoanDeadLeft | shrLoanDeadLeft =>
+    intros
+    subst_vars
+    contradiction
+  case sharedShrLoanLeft | sharedBot | sharedMutLoanRight | sharedResLoan
+    | sharedResLoanActivate =>
+    intros
+    subst_vars
+    exact absurd ‹BC.ExtSubtypeMode.IsShared _› (by simp [BC.ExtSubtypeMode.IsShared])
+  case mutBorrowExists | sharedMutLoanExists | sharedResLoanExists | sharedResBorrowExists
+    | sharedAdtStructView | sharedConsAdtView =>
+    intros
+    subst_vars
+    contradiction
+  case fnPtr =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hrep
+    intros
+    subst_vars
+    exact absurd hrep
+      (MutSpineHead.replaceDead_ne_fnPtr (show MutSpineHead (BC.Value.resLoan _ _ _ _ _) from trivial))
+  case bot | mutLoanRight | mutLoanSame | shrLoanRight | resLoanActivate =>
+    intros
+    subst_vars
+    refine Or.inr ⟨_, ⟨?_, Relation.ReflTransGen.refl⟩⟩
+    intro _ _ _ _ _ h
+    cases h
+  case refl =>
+    intro Γ Α m v₀ v₁ τ he₀ he₁ _ _ α β p c f ha
+    subst he₀ he₁ ha
+    exact Or.inl ⟨α, β, p, c, f, rfl, BC.LftLe.refl rfl,
+      BC.ExtSubtype.refl_ext (.mutLoan β f)⟩
+  case transRule =>
+    intro Γ Α m v₀ v₁ v₂ s₀ s₁ ih₀ ih₁ hm α β p c f ha
+    rcases ih₀ hm α β p c f ha with ⟨α₁, β₁, p₁, c₁, f₁, rfl, hα₁, hf₁⟩ | ⟨mid, hmid, hr⟩
+    case inl =>
+      rcases ih₁ hm α₁ β₁ p₁ c₁ f₁ rfl with ⟨α₂, β₂, p₂, c₂, f₂, rfl, hα₂, hf₂⟩ | hleft
+      case inl =>
+        exact Or.inl ⟨α₂, β₂, p₂, c₂, f₂, rfl, hα₂.trans hα₁, BC.ExtSubtype.trans_ext hf₁ hf₂⟩
+      case inr => exact Or.inr hleft
+    case inr =>
+      subst hm
+      exact Or.inr ⟨mid, hmid, hr.tail ⟨_, _, s₁⟩⟩
+  case resLoan =>
+    intro Γ Α m v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he₀ he₁ hge hle _ _ _ hf _ _ _ hm
+      α₀ β₀ p₀ c₀ f₀ ha
+    subst he₀ he₁ hm
+    injection ha with hα hp hc hβ hf'
+    simp only [BC.LftVar.monadLift_inj] at hα hβ
+    subst hα hp hc hβ hf'
+    exact Or.inl ⟨α', β', τ'_p, τ'_c, τ'_f, rfl, hge,
+      .mutLoan rfl rfl hle ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+        (by rw [BC.ExtLftCtx.seal_ext]; exact hf.unseal)⟩
+
+/-- **A reserved loan along a chain** (`resLoan_step` at every step): the last type is a
+    reserved loan whose initial lifetime is below the first one and whose future loan is above
+    the first one's, or some step leaves the reserved-loan shape. Proof-only. -/
+private theorem resLoan_chain_aux {Γ₀ : BC.LftCtx} {Α : BC.LftSet} :
+    ∀ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime),
+      (∀ i, BC.ExtSubtype D Δ.toBC ⟨Γ₀, Xs i, ∅⟩ Α .regular (τs i.castSucc) (τs i.succ)) →
+      ∀ (α β : Option Lifetime) (p c f : BC.Value), τs 0 = .resLoan α p c β f →
+      ResStay D Δ Γ₀ Α (τs (Fin.last n)) α β f ∨
+        ∃ i : Fin n, ResLeft D Δ Γ₀ Α (τs i.succ) := by
+  intro n
+  induction n with
+  | zero =>
+    intro τs Xs _ α β p c f h0
+    exact Or.inl ⟨α, β, p, c, f, h0, BC.LftLe.refl rfl, BC.ExtSubtype.refl_ext (.mutLoan β f)⟩
+  | succ n ih =>
+    intro τs Xs hsteps α β p c f h0
+    rcases resLoan_step (hsteps 0) rfl h0 with ⟨α₁, β₁, p₁, c₁, f₁, h1, hα₁, hf₁⟩ | hleft
+    case inr => exact Or.inr ⟨0, hleft⟩
+    case inl =>
+      rcases ih (fun i => τs i.succ) (fun i => Xs i.succ) (fun i => hsteps i.succ) α₁ β₁ p₁ c₁
+          f₁ h1 with ⟨α₂, β₂, p₂, c₂, f₂, h2, hα₂, hf₂⟩ | ⟨i, hleft⟩
+      case inl =>
+        refine Or.inl ⟨α₂, β₂, p₂, c₂, f₂, by simpa only [Fin.succ_last] using h2,
+          hα₂.trans hα₁, BC.ExtSubtype.trans_ext hf₁ hf₂⟩
+      case inr => exact Or.inr ⟨i.succ, hleft⟩
+
 /-- **Typed transport** (`Key′`): `key` driven by a positional typing `v ≤ τ₁` of the source
     followed by one binding-free trans-free step `τ₁ ≤ τ'`, instead of a step from the image of
     `v`. It needs no disjointness of the image of `v` from its hidden lists: every annotation
@@ -1619,11 +1735,53 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
               -- rebuilt around the dead borrow by the Right rules of Subtype).
               sorry
         | activatedResLoan hv =>
-          -- TODO(exadt-w4): Key′ at a binding HasType-Tail at an activated reserved loan:
-          -- Subtype-ActivatedReservedLoan takes the chain from the image as is when the target is
-          -- a reserved loan `resLoan α' τ'_p τ'_c β' τ'_f` with `α'` dead, but needs the payload
-          -- typed at `mutLoan β' τ'_f`, i.e. the future component of the chain (D-PROV P2(b)).
-          sorry
+          rename_i α β τ_p τ_c τ_f v_l
+          subst hv
+          have hαd : BC.LftDead (Γ : BC.LftCtx) α := hwf.1
+          -- Subtype-ActivatedReservedLoan takes the chain from the image as is
+          have hfullη : Chain D Δ (.ext Γ) (ηs : Multiset Lifetime) Αx .regular
+              (.resLoan α τ_p τ_c β τ_f) τ' := by
+            have h := hfull.mono_budget (Y' := ((ηs : Multiset Lifetime) : LftMultiset))
+              (fun γ => by simpa using Multiset.le_iff_count.mp hbud γ)
+            simpa only [Value.toBC] using h
+          obtain ⟨n, τs, Xs, h0, hn, -, hsteps⟩ := id hfullη
+          have hsteps' : ∀ i, BC.ExtSubtype D Δ.toBC ⟨Γ, Xs i, ∅⟩ Αx .regular (τs i.castSucc)
+              (τs i.succ) := by
+            intro i
+            have h := hsteps i
+            rw [Chain.ext_ctx] at h
+            exact h
+          rcases resLoan_chain_aux n τs Xs hsteps' α β τ_p τ_c τ_f h0 with
+            ⟨α', β', p', c', f', hlast, hα', hf'⟩ | ⟨i, hleft⟩
+          case inr =>
+            -- TODO(exadt-w4): Key′ at a binding HasType-Tail at an activated reserved loan whose
+            -- chain (typing chain, then the step) leaves the reserved-loan shape (e.g.
+            -- ExtSubtype-ReservedLoan-Activate to a mutable loan, or a wrapping step inside the
+            -- typing chain): Subtype-ActivatedReservedLoan needs a reserved-loan target, and
+            -- the target reached otherwise needs ActivatedReservedLoan-Left or a rebuilt wrapper.
+            sorry
+          case inl =>
+            rw [hn] at hlast
+            subst hlast
+            have ht : HasType D Δ Γ Αx v_l (.mutLoan β' f') := hwf.2.2.2.trans_ext hf'
+            have hsubR : Subtype D Δ (.ext Γ) Αx Λ (.activatedResLoan α τ_p τ_c β τ_f v_l ηs)
+                (.activatedResLoan α' p' c' β' f' v_l ηs) :=
+              .activatedResLoan rfl rfl hfullη (hαd.leDead hα') (.refl rfl) ht
+            refine ⟨_, hsubR, by simp only [Value.toBC], hwf.subtype hD hsubR, ?_,
+              ⟨(by have h := hallτ'; avl_simp at h; exact h.1),
+                (by have h := hallτ'; avl_simp at h; exact h.2.1), hvalid.2.2.1,
+                (by have h := hallτ'; avl_simp at h; exact h.2.2.1),
+                (by have h := hallτ'; avl_simp at h; exact h.2.2.2.1),
+                (by have h := hallτ'; avl_simp at h; exact h.2.2.2.2)⟩,
+              fun _ _ => Nat.le_refl _, Nat.le_refl _,
+              by simp only [Value.hiddenAdt, subset_refl],
+              by simp only [Value.cyclicSet, subset_refl],
+              by simp only [Value.retained]⟩
+            simp only [Value.liveTransportWork, bcValueWork,
+              BC.Value.mutLoan.sizeOf_spec, BC.Value.resLoan.sizeOf_spec,
+              BC.LftVar.monadLift_eq_ofOpt]
+            have := sizeOf_le_coe α'
+            omega
       cases hstep
       case mutLoanSame hinner hsrc htgt =>
         subst hsrc htgt
