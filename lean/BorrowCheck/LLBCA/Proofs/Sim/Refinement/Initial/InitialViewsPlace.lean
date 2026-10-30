@@ -785,6 +785,21 @@ private theorem InitialViewsList.get_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   have hf := InitialViewsList.forall₂ h
   exact ⟨hf.length_eq.symm, fun i hi hi' => List.forall₂_iff_get.mp hf |>.2 i hi hi'⟩
 
+/-- Initial-view changes keep the list held by a dead mutable borrow or an activated reserved
+    loan. -/
+private theorem InitialViews.bindable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) {ηs : List Lifetime} (hb : v.Bindable ηs) :
+    w.Bindable ηs := by
+  cases hb with
+  | deadMutBorrow hv =>
+    subst hv
+    have hw : w = Value.deadMutBorrow _ _ _ _ _ ηs := h.invert
+    exact .deadMutBorrow hw
+  | activatedResLoan hv =>
+    subst hv
+    obtain ⟨d, rfl, _⟩ := h.invert
+    exact .activatedResLoan rfl
+
 /-- **Initial-view changes keep a positional typing**: they keep the structure, the BC image,
     the hidden lifetimes and the list `own(·)` of every node; HasType-Bot by
     `InitialViews.forgettable`. -/
@@ -798,9 +813,11 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
     refine .exact (htgt.trans h.toBC_eq.symm) ?_ (h.toBC_eq ▸ hnf)
     rw [h.hiddenOf_eq, h.own_eq]
     exact hY
-  | tail _ hch hY hU hU₁ hcons hnf ih =>
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
     intro w h
-    exact .tail (ih w h) hch hY hU hU₁ hcons hnf
+    refine .tail (ih w h) hch hY hU hU₁ (fun hne => ?_) hcons hnf
+    obtain ⟨ηs, hb, hle⟩ := hbind hne
+    exact ⟨ηs, h.bindable hb, hle⟩
   | tuple hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     intro w h
     subst hsrc
@@ -823,6 +840,27 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
         exact hfund k (by omega) hk')
       (by omega) hsumU hUs
       (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k (by omega) hk))
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund
+      hlenU hsumU hUs hdisjU _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨ws, rfl, hws⟩ := h.invert
+    obtain ⟨hlen', hget⟩ := InitialViewsList.get_rel hws
+    exact .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ (by omega)
+      (by omega) hsum
+      (fun k hk hk' => by
+        rw [(hget k (by omega) hk).hiddenOf_eq]
+        exact hfund k (by omega) hk')
+      (by omega) hsumU hUs hdisjU
+      (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k (by omega) hk))
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hd.hiddenOf_eq]; exact hY₂)
+      hY₂U hcs hch hnfc ?_
+    rw [hd.hiddenOf_eq]
+    exact ih d hd
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     intro w h
     subst hsrc
@@ -848,10 +886,13 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
     exact .box rfl htgt (ih d hd)
-  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+  | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     intro w h
-    exact .bot htgt hY hc (h.toBC_eq ▸ hch) hxf hcompat (h.forgettable hf)
+    refine .bot htgt hY (by rw [h.hiddenOf_eq]; exact hYh) hc (h.toBC_eq ▸ hch) hxf hcompat ?_
       (h.compatType_exact hct) (h.toBC_eq ▸ hnf)
+    show ForgettableU D Δ _ none _ w.hiddenOf w.hiddenOf false w
+    rw [h.hiddenOf_eq]
+    exact h.forgettable hf
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro w h
     subst hsrc

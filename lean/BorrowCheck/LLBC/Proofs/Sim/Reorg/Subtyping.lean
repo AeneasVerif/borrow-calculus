@@ -1149,7 +1149,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     obtain ⟨wc', hrc', hch, hm'⟩ := ih hi hrc hweak.2.2.1
     have hbc := hm.root.layout.bcWf
     simp only [Value.toBC] at hbc
-    obtain ⟨hcomp, hwf'⟩ := mutBorrow_ext_compat (β := β) hD hbc hp hc
+    obtain ⟨hcomp, hwf'⟩ := mutBorrow_chain_compat (β := β) hD hbc hp hc
     have hσ := Call.compat_layout (Δ := Δ) hD hbc.toL.arityOk hcomp
     have hrel : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vc')
         (.cyclicMutBorrow ℓ τ wc') := .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hrc' rfl

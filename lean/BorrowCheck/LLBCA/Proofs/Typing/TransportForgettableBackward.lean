@@ -460,7 +460,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) le_rfl
                 (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc'
               rw [add_zero] at hfb
-              exact hfb.mono_budget (Multiset.le_add_right _ _)
+              exact (hfb le_rfl).mono_budget (Multiset.le_add_right _ _)
           · case neg =>
               -- TODO(exadt-w4): the CMB content is forgotten from its own stored typing above
               -- when (i) `Γ₀ = Γ`, (ii) the index `Α_c` of the cyclic pair holds no hidden
@@ -572,7 +572,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     (hdist.read (.virtualMutLoan rfl rfl (.base rfl rfl))) le_rfl
                     (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc
                   rw [add_zero] at hfb
-                  exact hfb.mono_budget hinY
+                  exact (hfb le_rfl).mono_budget hinY
               · case neg =>
                   -- TODO(exadt-w4): `inner` forgettable at `inside = false` from its stored
                   -- typing (closed above) when (i) `Γ₀ = Γ`, (ii) `HiddenBudget Γ μ Α 0` (`μ^?`
@@ -676,7 +676,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.activatedResBorrow rfl rfl (.base rfl rfl))) le_rfl
                 (fun a ha => hbH a (Multiset.mem_toFinset.mp ha)) hc
               rw [add_zero] at hfb
-              exact hfb.mono_budget hbY
+              exact (hfb le_rfl).mono_budget hbY
           · case neg =>
               -- TODO(exadt-w4): N3 at the ARB payload, closed above when (i) `Γ₀ = Γ`, (ii)
               -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ v_b`. Missing otherwise, as
@@ -802,7 +802,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.activatedResLoan rfl rfl (.base rfl rfl))) le_rfl
                 (fun a ha => hlH a (Multiset.mem_toFinset.mp ha)) hc
               rw [add_zero] at hfl
-              exact hfl.mono_budget hlY
+              exact (hfl le_rfl).mono_budget hlY
           · case neg =>
               -- TODO(exadt-w4): N3 at the ARL payload, closed above when (i) `Γ₀ = Γ`, (ii)
               -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ v_l`. Missing otherwise, as
@@ -949,6 +949,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                           (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl
                             (.base rfl rfl))) le_rfl
                           (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
+                          (Multiset.le_add_right _ _)
                         rw [add_zero] at hfb
                         exact hfb
                     · case neg =>
@@ -1010,6 +1011,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                           (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl
                             (.base rfl rfl))) le_rfl
                           (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
+                          (Multiset.le_add_right _ _)
                         rw [add_zero] at hfb
                         have hR := ExtConeLe.ext_extend_leEach (E :=
                             (Value.adt T m false (some lfts) τs vs ηs).hiddenOf.toFinset)

@@ -2119,6 +2119,17 @@ theorem Value.own_le_dissolveAt (ℓ₀ : LoanId) (v_f v : Value) :
       simp only [Value.own, Multiset.coe_nil]
       exact Multiset.zero_le _
 
+/-- Dissolving keeps the list held by a dead mutable borrow or an activated reserved loan. -/
+private theorem Value.Bindable.dissolveAt (ℓ₀ : LoanId) (v_f : Value) {v : Value}
+    {ηs : List Lifetime} (h : v.Bindable ηs) : (Value.dissolveAt ℓ₀ v_f v).Bindable ηs := by
+  cases h with
+  | deadMutBorrow hv =>
+    subst hv
+    exact .deadMutBorrow (by simp only [Value.dissolveAt]; rfl)
+  | activatedResLoan hv =>
+    subst hv
+    exact .activatedResLoan (by simp only [Value.dissolveAt]; rfl)
+
 /-- **Positional typing across the dissolve** (`HasTypeY.write_back_grow` for the whole-value
     rewriting `Value.dissolveAt`): a positional typing of a well-formed value in a context
     binding nothing above the well-formedness context is one of the dissolved value, the
@@ -2162,13 +2173,15 @@ theorem HasTypeY.dissolveAt {Γ : LftCtx} (hD : D.WellFormed)
       simp only [Multiset.count_add, Multiset.count_sub] at h1 h3 ⊢
       omega
     exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
-      (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih =>
+      (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) (by simp) hnf
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
     intro hwf hu hΓx hdist hbotF
     refine .tail (ih hwf hu hΓx hdist hbotF) hch ?_ hU (hU₁.trans (Multiset.le_add_right _ _))
-      hcons hnf
-    rw [add_right_comm]
-    exact add_le_add hY le_rfl
+      (fun hne => ?_) hcons hnf
+    · rw [add_right_comm]
+      exact add_le_add hY le_rfl
+    · obtain ⟨ηs, hb, hle⟩ := hbind hne
+      exact ⟨ηs, hb.dissolveAt ℓ₀ v_f, hle⟩
   | @tuple Γn Αn Yn Un _ _ vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs hcomp ih =>
     intro hwf hu hΓx hdist hbotF
     subst hsrc
@@ -2298,6 +2311,20 @@ theorem HasTypeY.dissolveAt {Γ : LftCtx} (hD : D.WellFormed)
         (fun hr => hu (.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr))
         (hΓx.withConsumedCtx _) hdi
         (fun hr hw' hΓ' hd' hf => hbotF (.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr) hw' hΓ' hd' hf)
+  | fold =>
+    intro _ _ _ _ _
+    -- TODO(exadt-w3): HasType-Fold across the dissolve (not attempted; fallout of the new rule).
+    -- Expected as the HasType-Cons case, with the folded list `η⃗` in the funding and binding
+    -- budgets (`η⃗ ⊎ ⊎_k Y_k ⊆ Y`) and the fields' consumed sets without `η⃗`.
+    sorry
+  | cyclicMutBorrow =>
+    intro _ _ _ _ _
+    -- TODO(exadt-w3): HasType-CyclicMutableBorrow across the dissolve (not attempted). The
+    -- content typing `has_type(Γ, ∅, v_c, τ'_c)` is at the root budget `hidden(v_c)`, which
+    -- grows by the dissolve; the induction hypothesis applies in `ext(Γ.ctx)` only when the
+    -- content's well-formedness mode is `mode` (a cyclic mutable borrow's content is
+    -- well-formed with dead lifetimes allowed), so this needs the statement at both modes.
+    sorry
   | @mutBorrow _ _ _ _ _ _ _ _ ℓ α₀ α _ τ_p_0 τ_p _ _ v_c hsrc htgt hge hnf hp hnfp hnfp' hYc hUc
       hUcY hdisj hcont ih =>
     intro hwf hu hΓx hdist hbotF
@@ -2373,14 +2400,19 @@ theorem HasTypeY.dissolveAt {Γ : LftCtx} (hD : D.WellFormed)
       (ih ⟨_, hwfc⟩ (fun hr => hu (.derefBox rfl rfl hr)) hΓx
         (hdist.read (.derefBox rfl rfl (.base rfl rfl)))
         (fun hr hw' hΓ' hd' hf => hbotF (.derefBox rfl rfl hr) hw' hΓ' hd' hf))
-  | @bot Γn Αn Yn Un Y₁ u _ τ_b τ' X htgt hY hc hch hxf hcompat hf hct hnf =>
+  | @bot Γn Αn Yn Un Y₁ u _ τ_b τ' X htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     intro hwf hu hΓx hdist hbotF
     subst htgt
     obtain ⟨Α_w, hwfc⟩ := hwf
     obtain ⟨hst, hnf'⟩ := Value.extSubtype_dissolveAt hto _ rfl hwfc hu (Α := Αn) hΓx hnf
     have hw := hwfc.weak hD
-    exact .bot rfl hY hc (Chain.cons hst hch) hxf hcompat
-      (hbotF (.base rfl rfl) hwfc ⟨rfl, hΓx.2⟩ hdist hf)
+    have hle : u.hiddenOf ≤ (Value.dissolveAt ℓ₀ v_f u).hiddenOf :=
+      (Value.HiddenGrows.dissolveAt ℓ₀ v_f u).le
+    have hfU : ForgettableU D Δ (.ext Γn.ctx) none Αn u.hiddenOf u.hiddenOf false u := hf
+    have hf' := (hbotF (Γx' := .ext Γn.ctx) (.base rfl rfl) hwfc ⟨rfl, hΓx.2⟩ hdist hfU).mono_budget
+      le_rfl hle
+    rw [← Value.hiddenOf_dissolveAt_eq] at hf'
+    exact .bot rfl hY (hYh.trans hle) hc (Chain.cons hst hch) hxf hcompat hf'
       ((hst.toCompatRec_target hD hw.toBC hw.toBC_closed).trans hct) hnf'
   | @ifThenElseTrue _ _ _ _ _ _ _ v_c _ τ_i_0 τ₁ _ s hsrc htgt hYv hUv hUvY hdisj hnf hcont ih =>
     intro hwf hu hΓx hdist hbotF

@@ -219,7 +219,14 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         refine Multiset.le_iff_count.mpr fun x => ?_
         simp only [Multiset.count_sub, Multiset.count_add]
         omega)
-      trivial (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin hnewBC_b
+      (by
+        -- TODO(exadt-w3): CMB → DMB under own-list typing (Q2). A cyclic mutable borrow now has
+        -- a structural rule (HasType-CyclicMutableBorrow), so `Value.EndWriteLeaf.of_step` does
+        -- not apply; needed: a dedicated leaf as `Value.EndWriteLeaf.mutBorrow_deadMutBorrow`,
+        -- turning HasType-CyclicMutableBorrow into HasType-Tail over HasType-Exact of the dead
+        -- borrow along its chain, funded by `Y₂ ⊆ hidden(v_c) ≤ ηr₁`.
+        sorry)
+      (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin hnewBC_b
       (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf

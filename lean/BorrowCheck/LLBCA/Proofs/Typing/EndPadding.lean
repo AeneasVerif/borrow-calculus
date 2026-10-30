@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.LftMapTransport
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.BC.Proofs.OpenClose
 public import BorrowCheck.BC.Proofs.ExtSubtyping
+public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.Tactics.SubstFree
 
 /-!
@@ -366,19 +367,28 @@ theorem HasTypeY.noForbidden_target {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC
   | exact ht _ hnf =>
     subst ht
     exact hnf
-  | tail _ _ _ _ _ _ hnf _ => exact hnf
+  | tail _ _ _ _ _ _ _ hnf _ => exact hnf
   | tuple _ ht hlen hlenY _ _ hlenU _ _ _ ih =>
     subst ht
     refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
     simp only [BC.Value.lifetimes] at hx
     exact EndPad.notMem_forbidden_foldl (fun i hi hxi hf => (ih i (by omega) hi (by omega)
       (by omega)).not_mem hxi (EndPad.forbidden_subset_withConsumed _ _ hf)) hx
-  | cons _ ht hlen hlenY _ _ hlenU _ _ _ ih =>
+  | @cons Γ _ _ _ _ _ _ _ _ _ _ ηs _ _ Us _ ht hlen hlenY _ _ hlenU _ _ _ ih =>
     subst ht
     refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
     simp only [BC.Value.lifetimes] at hx
-    exact EndPad.notMem_forbidden_foldl (fun i hi hxi hf => (ih i (by omega) hi (by omega)
-      (by omega)).not_mem hxi (EndPad.forbidden_subset_withConsumed _ _ hf)) hx
+    refine EndPad.notMem_forbidden_foldl (fun i hi hxi hf => (ih i (by omega) hi (by omega)
+      (by omega)).not_mem hxi ?_) hx
+    have hf' := EndPad.forbidden_subset_withConsumed Γ
+      (ηs.toFinset ∪ (lftBudgetSumExcept Us i).toFinset) hf
+    simpa only [Finset.union_assoc] using hf'
+  | fold _ ht _ _ _ _ _ _ _ _ hnfα hnfτ =>
+    subst ht
+    exact BC.ExtLftCtx.noForbidden_adt hnfα hnfτ
+  | cyclicMutBorrow _ ht _ hnfαβ _ _ hnfp' _ _ _ _ hnfc _ =>
+    subst ht
+    exact noForbidden_mutBorrow hnfαβ.2 hnfp' hnfc
   | mutBorrow _ ht _ hnfαβ _ _ hnfp' _ _ _ _ _ ih =>
     subst ht
     refine BC.ExtLftCtx.noForbidden_of_forall fun x hx => ?_
@@ -436,7 +446,7 @@ theorem HasTypeY.reEnd {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx}
   .tail (Y₂ := 0) h
     (Chain.cons (EndPad.extSubtype_endLifetimes_selfC hD hΞ Α .regular hw hnf h₁).1
       (Chain.of_ext (EndPad.extSubtype_endLifetimes_selfC hD hΞ Α .regular hw hnf h₂).2))
-    (by simp) (by simp) hUY (by simp)
+    (by simp) (by simp) hUY (by simp) (by simp)
     (hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD h₂ hw hx)
 
 

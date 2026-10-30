@@ -381,12 +381,24 @@ theorem HasTypeY.shrBorrow_kill {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       rw [deadShrBorrow_hiddenOf, Multiset.zero_sub]
       exact Multiset.zero_le _
     exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
-      (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih => exact .tail (ih hΓ hd hv) hch hY hU hU₁ hcons hnf
+      (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) (by simp) hnf
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
+    subst hv
+    refine .tail (ih hΓ hd rfl) hch hY hU hU₁ (fun hne => ?_) hcons hnf
+    obtain ⟨ηs, hb, _⟩ := hbind hne
+    cases hb with
+    | deadMutBorrow h => cases h
+    | activatedResLoan h => cases h
   | tuple hsrc =>
     subst hsrc
     cases hv
   | cons hsrc =>
+    subst hsrc
+    cases hv
+  | fold hsrc =>
+    subst hsrc
+    cases hv
+  | cyclicMutBorrow hsrc =>
     subst hsrc
     cases hv
   | mutBorrow hsrc =>
@@ -404,9 +416,9 @@ theorem HasTypeY.shrBorrow_kill {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
   | box hsrc =>
     subst hsrc
     cases hv
-  | @bot Γn _ Yn Un _ _ _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnf =>
+  | @bot Γn _ Yn Un _ _ _ _ _ _ htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     subst hv htgt
-    have hb := HasTypeY.bot_write_back_grow_nf (S := 0) (Γ₀ := Γn.ctx)
+    have hb := HasTypeY.bot_write_back_grow_nf (S := 0) (Γ₀ := Γn.ctx) (Y := Yn) (U := Un)
       (K := Γn.consumed ∪ (Yn + Un + (Value.shrBorrow ℓ α₀ τ₀ α τ_b).hiddenOf).toFinset) hD
       (new := .deadShrBorrow none τ₀ τ_b)
       (fun h hnf => shrBorrow_kill_step (BC.Ctx.Le.lftDead h.2.1 hd) hnf)
@@ -414,14 +426,7 @@ theorem HasTypeY.shrBorrow_kill {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       (.base rfl rfl) ?_
       (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
         (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
-      hΓ (BC.Ctx.Le.refl _) Finset.subset_union_left
-      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
-        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
-          (Or.inl (Multiset.mem_toFinset.mp hγ)))))))
-      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
-        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
-          (Or.inr (Multiset.mem_toFinset.mp hγ)))))))
-      hY hc hch hxf hcompat hf hct hnf
+      hΓ (BC.Ctx.Le.refl _) Finset.subset_union_left hY hYh hc hch hxf hcompat hf hct hnf
     · rw [add_zero] at hb
       exact hb
     · intro Q c R c' hrc hQR hwc

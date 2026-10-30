@@ -337,8 +337,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       htype.mono hΓΓ' hΓ'Γ,
       hwfInner', hwfP', hwfC',
       BC.ExtSubtype.trans_ext (hpromise.mono_ext hD hΓΓ' hwfP') hsub,
-      Pin.tail_ext hshr ((hcurrent.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
-        ).mono_ext hD hΓΓ' hwfC),
+      Relation.ReflTransGen.trans hshr (Chain.toPin_mono hD hΓΓ' hwfC hcurrent),
       hwfC₀⟩
   case virtualMutLoan =>
     intro Α Λ v v' v_inner v'_inner α₀ α β τ_f

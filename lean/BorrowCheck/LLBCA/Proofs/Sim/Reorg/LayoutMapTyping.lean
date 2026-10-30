@@ -516,6 +516,17 @@ theorem Chain.start_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ :
   simp only [Nat.sub_self] at this
   exact this
 
+/-- `L_φ` keeps the list held by a dead mutable borrow or an activated reserved loan. -/
+private theorem Value.Bindable.layoutMap (φ : Lifetime → Lifetime) {v : Value}
+    {ηs : List Lifetime} (h : v.Bindable ηs) : (v.layoutMap φ).Bindable ηs := by
+  cases h with
+  | deadMutBorrow hv =>
+    subst hv
+    exact .deadMutBorrow (by simp only [Value.layoutMap]; rfl)
+  | activatedResLoan hv =>
+    subst hv
+    exact .activatedResLoan (by simp only [Value.layoutMap]; rfl)
+
 /-- **Positional typing along `L_φ`**: a well-formed value typed at a closed structurally
     well-formed type, in a context binding nothing, has its image typed at the image of the
     type. -/
@@ -535,7 +546,7 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
       · unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
         rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
         exact hnf
-  | @tail Γ Α Y U Y₁ U₁ Y₂ v τ τ' h hchain hY hU hUY hYc hnf ih =>
+  | @tail Γ Α Y U Y₁ U₁ Y₂ v τ τ' h hchain hY hU hUY hbind hYc hnf ih =>
       intro hD _ _ hwf hw hc hE
       obtain ⟨hwτ, hcτ⟩ := hchain.start_wellFormedL_closed hD hw hc
       have hYc' : ∀ γ, (Y₂ : LftMultiset).count γ ≠ 0 → γ ∉ Γ.consumed := fun γ hγ hγC =>
@@ -543,7 +554,9 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
           ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
       refine .tail (ih hD hwf hwτ hcτ hE)
         (hchain.layoutMap hD φ hwτ hcτ (by rw [hE]; exact Finset.empty_inter _) hYc')
-        hY hU hUY hYc ?_
+        hY hU hUY (fun hne => ?_) hYc ?_
+      · obtain ⟨ηs, hb, hle⟩ := hbind hne
+        exact ⟨ηs, hb.layoutMap φ, hle⟩
       unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
       rw [BCValue.lifetimes_layoutMap]
       exact hnf
@@ -581,6 +594,21 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
         simp only [List.getElem_map]
         exact ih k hk₀ hk₁ hk'' hk''' hD (hwf_υs.get k hk₀) (hw.2.2 _ (List.getElem_mem hk₁))
           (hc.2 _ (List.getElem_mem hk₁)) hE
+  | fold =>
+      intro _ _ _ _ _ _ _
+      -- TODO(exadt-w3): HasType-Fold along `L_φ`: the image of the folded target
+      -- `L_φ(T⟨α⃗'⟩⟨τ⃗'⟩)` must again be the folded type of the images of the fields; missing:
+      -- `L_φ` commuting with `T_d.fieldTypes` (the field types of the mapped arguments are the
+      -- images of the field types, up to layout equivalence and a binding-free retyping step).
+      sorry
+  | cyclicMutBorrow =>
+      intro _ _ _ _ _ _ _
+      -- TODO(exadt-w3): HasType-CyclicMutableBorrow along `L_φ` (not attempted; fallout of the
+      -- new rule). Expected as the HasType-MutableBorrow case: the content typing in `ext(Γ.ctx)`
+      -- by the induction hypothesis (the content is well formed), the chain `τ_c → τ'_c` by
+      -- `Chain.layoutMap` (as for HasType-Tail), the promised types by the sealed step, and the
+      -- well-formedness of the target from `HasTypeY.toChain`.
+      sorry
   | @mutBorrow Γ Α Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hs ht hge hnf
       hsub hnfp hnfp' hYc hUc hUY hdisj hf ih =>
       intro hD _ _ hwf hw hc hE
@@ -637,7 +665,7 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
       simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
       simp only [Value.layoutMap, BCValue.layoutMap]
       exact .box rfl rfl (ih hD hwf hw hc hE)
-  | @bot Γ Α Y U Y₁ v target τ_b τ' X ht hle hdisj hchain hforget hcomp hforgU hct hnf =>
+  | @bot Γ Α Y U Y₁ v target τ_b τ' X ht hle hYh hdisj hchain hforget hcomp hforgU hct hnf =>
       intro hD _ _ hwf hw hc hE
       subst ht
       simp only [BC.Value.WellFormedL.bot_iff] at hw
@@ -662,12 +690,14 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
       have hch := hchain.layoutMap hD φ hwv' hcv' hX hY
       rw [← Value.toBC_layoutMap] at hch
       simp only [BCValue.layoutMap]
-      refine .bot rfl hle hdisj hch
+      have hf' := ForgettableU.layoutMap φ hforgU hD hwf (by simp [BC.ExtLftCtx.ext])
+      rw [← Value.hiddenOf_layoutMap φ v] at hf'
+      refine .bot rfl hle (by rw [Value.hiddenOf_layoutMap]; exact hYh) hdisj hch
         (BC.ExtForgettable.layoutMapRec hD φ hforget hw' hc'
           (BC.ExtLftCtx.disj_withExists_union hX hXc))
         ((BC.Compat.self_layoutMap φ hD hw' hc').symm.trans
           (hcomp.trans (BC.Compat.self_substLifetimes φ hD hw hc)))
-        (ForgettableU.layoutMap φ hforgU hD hwf (by simp [BC.ExtLftCtx.ext])) ?_ ?_
+        hf' ?_ ?_
       · unfold CompatType at hct ⊢
         rw [Value.toBC_layoutMap]
         exact (BC.Compat.self_layoutMap φ hD hwv' hcv').symm.trans
@@ -718,7 +748,7 @@ theorem HasTypeY.retype_layout (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
     refine ⟨1, ![σ, σ'], fun _ => ∅, rfl, rfl, fun γ => by simp, fun i => ?_⟩
     match i with
     | ⟨0, _⟩ => exact hstep
-  refine .tail h hchain (by simp) (by simp) hUY (by simp) ?_
+  refine .tail h hchain (by simp) (by simp) hUY (by simp) (by simp) ?_
   simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]
 
 /-- **Typing along `L_φ`**, at the image of a closed well-formed type. -/

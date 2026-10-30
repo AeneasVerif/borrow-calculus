@@ -142,6 +142,12 @@
 // HasType-Cons), and the update `Γ[consumed := X]`, both written inline in the reference.
 #let pmsumexcept(ys, i) = $union.plus.big_(j != #i) (#ys)_j$
 #let lxwithconsumed(g, v) = helpers.lxwith(g, "consumed", v)
+// The union `⋃_k U_k` of the binding budgets of the fields (HasType-Fold), written inline in
+// the reference.
+#let pmunion(ys) = $union.big #ys$
+// `bindable(v) = η⃗`: the Lean states the partial function `bindable` as a relation
+// (`Value.Bindable v η⃗`), defined only at a dead mutable borrow or an activated reserved loan.
+#let pbindableeq(v, etas) = $#helpers.pbindable(v) = #etas$
 // `chain_forget(𝒟, Δ, Γ, μ^?, Α, Y, inside, τ)`: the reference writes it with a local macro `cf`.
 #let pchainforget(dctx, delta, g, al, a, y, i, t) = $#box[#raw("chain_forget")$(#dctx, #delta, #g, #al, #a, #y, #i, #t)$]$
 

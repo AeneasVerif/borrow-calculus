@@ -4990,16 +4990,40 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [Bindable-DeadMutableBorrow],
+      $$,
+      $#pbindableeq($#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $eta s$)$, $eta s$)$,
+    ) $,
+    $ #nrule(
+      name: [Bindable-ActivatedReservedLoan],
+      $$,
+      $#pbindableeq($#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$, $eta s$)$, $eta s$)$,
+    ) $,
+  )
+],
+  caption: [Lists that HasType-Tail may bind],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [HasType-Exact],
       $#phiddenof($v$) without #pown($v$) subset.eq Y quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $#tobc($v$)$)$,
     ) $,
-    $ #nrule(
-      name: [HasType-Tail],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(1)$, $U_(1)$, $v$, $tau$)$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $Α$, $#mregular$, $tau$, $tau'$)$, $(Y_(1) union.plus Y_(2)) subset.eq Y$, $(U_(1) union.plus Y_(2)) subset.eq U quad U_(1) subset.eq Y_(1)$, $Y_(2) inter Gamma."consumed" = emptyset quad #pnoforbidden($Gamma$, $tau'$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $tau'$)$,
-    ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [HasType-Tail],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(1)$, $U_(1)$, $v$, $tau$) quad #pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $Α$, $#mregular$, $tau$, $tau'$) quad (Y_(1) union.plus Y_(2)) subset.eq Y$, $(U_(1) union.plus Y_(2)) subset.eq U quad U_(1) subset.eq Y_(1)$, $Y_(2) != emptyset arrow.r.double exists eta s, #pbindableeq($v$, $eta s$) and (U_(1) union.plus Y_(2)) subset.eq eta s quad Y_(2) inter Gamma."consumed" = emptyset$, $#pnoforbidden($Gamma$, $tau'$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $tau'$)$,
+    ) $)
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [HasType-Tuple],
@@ -5015,14 +5039,29 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s'\) = #kw("len")\(upsilon s\) quad #kw("len")\("Ys"\) = #kw("len")\(upsilon s\) quad #pmsum($"Ys"$) subset.eq Y$, $forall k < #kw("len")\(upsilon s\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($upsilon s_(k)$) subset.eq "Ys"_(k) quad #kw("len")\("Us"\) = #kw("len")\(upsilon s\)$, $#pmsum($"Us"$) subset.eq U quad forall k < #kw("len")\("Us"\), k < #kw("len")\("Ys"\) arrow.r.double "Us"_(k) subset.eq "Ys"_(k)$, $& forall k < #kw("len")\(upsilon s\), k < #kw("len")\(tau s'\) \
   & quad arrow.r.double k < #kw("len")\("Ys"\) \
   & quad arrow.r.double k < #kw("len")\("Us"\) \
-  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Us"$, $k$)$)$)$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $upsilon s_(k)$, $tau s'_(k)$)$),
+  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($#fsetunion($Gamma."consumed"$, ${eta s}$)$, $#pmsumexcept($"Us"$, $k$)$)$)$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $upsilon s_(k)$, $tau s'_(k)$)$),
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avadt($T$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$, $#tcons($T$, $n$, $tau s$, $tau s'$)$)$,
+    ) $))
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [HasType-Fold],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\(eta s\) = #kw("len")\(#dconsexists($T_(d)$, $n$)\) quad #kw("nodup")\(eta s\)$, ${eta s} inter Gamma."consumed" = emptyset quad forall i < #kw("len")\(#ov($alpha'^?$)\), #pnotforbidden($Gamma$, $#ov($alpha'^?$)_(i)$) quad forall j < #kw("len")\(tau s'\), #pnoforbidden($Gamma$, $tau s'_(j)$)$, $#dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$, $eta s$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\)$, $#kw("len")\("Ys"\) = #kw("len")\(upsilon s\) quad (eta s union.plus #pmsum($"Ys"$)) subset.eq Y$, $forall k < #kw("len")\(upsilon s\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($upsilon s_(k)$) subset.eq "Ys"_(k) quad #kw("len")\("Us"\) = #kw("len")\(upsilon s\)$, $(eta s union.plus #pmsum($"Us"$)) subset.eq U quad forall k < #kw("len")\("Us"\), k < #kw("len")\("Ys"\) arrow.r.double "Us"_(k) subset.eq "Ys"_(k)$, ${eta s} inter #pmunion($"Us"$) = emptyset$, $& forall k < #kw("len")\(upsilon s\), k < #kw("len")\(tau f\) \
+  & quad arrow.r.double k < #kw("len")\("Ys"\) \
+  & quad arrow.r.double k < #kw("len")\("Us"\) \
+  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Us"$, $k$)$)$)$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $upsilon s_(k)$, $tau f_(k)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avadt($T$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [HasType-MutableBorrow],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad Y_(c) subset.eq Y quad U_(c) subset.eq U quad U_(c) subset.eq Y_(c)$, $U_(c) inter (#fsetunion($#fsetunion(${alpha^?, beta^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)) = emptyset quad #jhastypey($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $Y_(c)$, $U_(c)$, $v_(c)$, $tau'_(c)$)$),
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [HasType-CyclicMutableBorrow],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad Y_(2) subset.eq #phiddenof($v_(c)$) quad Y_(2) subset.eq U quad Y_(2) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$) quad #pnoforbidden($Gamma$, $tau'_(c)$) quad #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v_(c)$, $tau'_(c)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
@@ -5052,7 +5091,7 @@
     ) $,
     $ #nrule(
       name: [HasType-Bot],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq U$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$)$, $#jforgetvyu($D$, $Delta$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $Α$, $Y$, $U$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq U$, $(Y_(1) union.plus X) subset.eq #phiddenof($v$)$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$) quad #jforgetv($D$, $Delta$, $#lxext($#lxctximplicit($Gamma$)$)$, $Α$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $#tbot($tau_(b)$)$)$,
     ) $,
   )
@@ -5473,7 +5512,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-CyclicMutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$) quad #jxsubtype($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$)$, $#jsubv($D$, $Delta$, $Gamma$, $Α_(c)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v'_(c)$, $tau'_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$) quad #pxchain($D$, $Delta$, $Gamma$, $#phiddenof($v_(c)$)$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$)$, $#jsubv($D$, $Delta$, $Gamma$, $Α_(c)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v'_(c)$, $tau'_(c)$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $(#avcmb($ell$, $Α_(c)$, $beta^?$, $tau_(p,0)$, $tau'_(p)$, $tau_(c,0)$, $tau'_(c)$, $v'_(c)$))$)$,
     ) $)
   #v(1.4em)

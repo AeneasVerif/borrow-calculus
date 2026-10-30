@@ -394,6 +394,17 @@ theorem Value.strictView_exactBudget (v : Value) :
   | fnPtr => simp only [Value.strictView, Value.own, le_refl]
   | ifThenElse => simp only [Value.strictView, Value.own, le_refl]
 
+/-- Strictifying keeps the list held by a dead mutable borrow or an activated reserved loan. -/
+private theorem Value.Bindable.strictView {v : Value} {ηs : List Lifetime} (h : v.Bindable ηs) :
+    v.strictView.Bindable ηs := by
+  cases h with
+  | deadMutBorrow hv =>
+    subst hv
+    exact .deadMutBorrow (by simp only [Value.strictView]; rfl)
+  | activatedResLoan hv =>
+    subst hv
+    exact .activatedResLoan (by simp only [Value.strictView]; rfl)
+
 /-- **Strictifying a value keeps its positional typings**: a removed hidden empty shared
     wrapper is HasType-SharedLoan-Hidden, whose premise types its content; every other node
     keeps its structure, BC image, hidden lifetimes and list `own(·)`. -/
@@ -404,7 +415,10 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   | @exact Γ _ Y _ v _ htgt hY hnf =>
     refine .exact (by rw [htgt, Value.strictView_toBC]) ((Value.strictView_exactBudget v).trans hY)
       (by rw [Value.strictView_toBC]; exact hnf)
-  | tail _ hch hY hU hU₁ hcons hnfτ ih => exact .tail ih hch hY hU hU₁ hcons hnfτ
+  | tail _ hch hY hU hU₁ hbind hcons hnfτ ih =>
+    refine .tail ih hch hY hU hU₁ (fun hne => ?_) hcons hnfτ
+    obtain ⟨ηs, hb, hle⟩ := hbind hne
+    exact ⟨ηs, hb.strictView, hle⟩
   | @tuple Γ _ Y U _ _ vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     subst hsrc
     refine .tuple (vs := vs.map Value.strictView)
@@ -424,6 +438,24 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       (by simpa using hlenU) hsumU hUs (fun i hi hi' hi'' hi''' => ?_)
     · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
+  | @fold Γ _ Y U _ _ T T_d n αs αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU _ ih =>
+    subst hsrc
+    have hsv : (Value.adt T n true αs τs υs ηs).strictView =
+        .adt T n true αs τs (υs.map Value.strictView) ηs := by
+      simp only [Value.strictView, strictView_list_map]
+    refine .fold hsv htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ
+      (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
+      (by simpa using hlenU) hsumU hUs hdisjU (fun i hi hi' hi'' hi''' => ?_)
+    · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
+    · simpa using ih i (by simpa using hi) hi' hi'' hi'''
+  | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
+      hnfp' hY₂ hY₂U hcs hch hnfc hcont _ =>
+    subst hsrc
+    have hsv : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).strictView =
+        .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c := by
+      simp only [Value.strictView]
+    exact .cyclicMutBorrow hsv htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih
@@ -441,10 +473,14 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   | box hsrc htgt _ ih =>
     subst hsrc
     exact .box rfl htgt ih
-  | bot htgt hY hc hch hxf hcompat hf hct hnfv =>
-    refine .bot htgt hY hc (by rw [Value.strictView_toBC]; exact hch) hxf hcompat hf.strictView ?_
+  | @bot _ _ _ _ _ v _ _ _ _ htgt hY hYh hc hch hxf hcompat hf hct hnfv =>
+    refine .bot htgt hY (by rw [Value.strictView_hiddenOf]; exact hYh) hc
+      (by rw [Value.strictView_toBC]; exact hch) hxf hcompat ?_ ?_
       (by rw [Value.strictView_toBC]; exact hnfv)
-    simpa only [CompatType, Value.strictView_toBC] using hct
+    · show ForgettableU D Δ _ none _ v.strictView.hiddenOf v.strictView.hiddenOf false v.strictView
+      rw [Value.strictView_hiddenOf]
+      exact hf.strictView
+    · simpa only [CompatType, Value.strictView_toBC] using hct
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     subst hsrc
     exact .ifThenElseTrue rfl htgt hYv hUv hUvY hdisj hnf ih
