@@ -216,8 +216,13 @@ theorem reorganization_endLifetimes_caller_framed_of
       (LftCtx.hidden_subset_killSet hhid)
   have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
     -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
-    -- lifetime-ending phase (as in `reorganization_endLifetimes_sim_of`); `shc_closed` needs
-    -- nothing more (`Env.dropDeadHidden_resaturate_sim`).
+    -- lifetime-ending phase is FALSE for some sim_inv inputs as the invariant stands: a
+    -- justification path may enter a cyclic mutable borrow / cyclic reserved loan directly
+    -- (no path condition), and dissolving the pair moves the content below no shared loan
+    -- while `λ` stays live (counterexample: reports/exadt-par-w3.md, Session 45). Needs the
+    -- owner's decision on the proposed `hidden_constraints_valid` change (the `P_i` enter no
+    -- cyclic content directly); then a per-rule transport through the ReorgEnd steps and the
+    -- metadata ending. `shc_closed` needs nothing more (`Env.dropDeadHidden_resaturate_sim`).
     sorry
   obtain ⟨Γ', hext, hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
