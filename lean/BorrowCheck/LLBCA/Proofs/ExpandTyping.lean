@@ -1534,8 +1534,8 @@ private theorem SharedSubtypeVTB.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       v.WellFormed D Δ Γwf Αwf allowDead → τ.WellFormedL D Δ.toBC → τ.Closed →
       v.AllValidLifetimes Γv → v.GuardsAgree s c →
       SharedSubtypeVTB D Δ U Γ m (v.expandFn s c) (τ.expandFn s c) := by
-  /- TODO: migration to the mode-indexed bounded `SharedSubtypeVTB` not finished (wave-3 stop
-     point, see `reports/exadt-proof-progress.md`). The proof before the
+  /- TODO(exadt-w1): migration to the mode-indexed bounded `SharedSubtypeVTB` not finished
+     (wave-3 stop point, see `reports/exadt-proof-progress.md`). The proof before the
      existential-ADT feature (git `HEAD` of this file) inducts on `h`; its BC premises
      now are extended subtypings in `ext(Γ)` at the modes `m`, `strict(m)`,
      `share(m, β^?)`, transported by `shr_left`/`shr_right` (`ExtSubtype.expandRec`),
