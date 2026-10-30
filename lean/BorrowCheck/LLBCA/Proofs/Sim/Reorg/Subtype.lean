@@ -1091,6 +1091,21 @@ theorem Subtype.hiddenOf_hidden_of_retained {Δ : TyVarCtx} {Γ : LftCtx} {Γx :
   · rw [hret] at ha
     exact hv a (Multiset.mem_add.mpr (Or.inr ha))
 
+/-- A subtype of `v` whose retained lists are hidden has its hidden lifetimes hidden when `v`
+    has (`Subtype.hiddenAdtM_eq`). -/
+theorem Subtype.hiddenOf_hidden_of_retained_hidden {Δ : TyVarCtx} {Γ : LftCtx}
+    {Γx : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v out : Value}
+    (hsub : Subtype D Δ Γx Α Λ v out) (hret : out.retained.toFinset ⊆ Γ.hidden)
+    (hv : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) :
+    ∀ a ∈ out.hiddenOf, a ∈ Γ.hidden := by
+  intro a ha
+  unfold Value.hiddenOf at ha hv
+  rcases Multiset.mem_add.mp ha with ha | ha
+  · have hm : a ∈ v.hiddenAdt := (Value.mem_hiddenAdtM v).mp
+      (hsub.hiddenAdtM_eq ▸ (Value.mem_hiddenAdtM out).mpr (Finset.mem_val.mp ha))
+    exact hv a (Multiset.mem_add.mpr (Or.inl (Finset.mem_val.mpr hm)))
+  · exact hret (Multiset.mem_toFinset.mpr ha)
+
 /-- The hidden facts of the bindings across the update of one root, from `hidden_wf` of the
     source. -/
 theorem BindingsHiddenKept.update {Γ : LftCtx} {Ω : Env} (h : HiddenWf D Γ Ω) {i : Nat}
@@ -3303,10 +3318,8 @@ theorem RetargetedBindings.simInvariantParts_of_permissive (hD : D.WellFormed)
      named ones mention none). The callers of this form do not carry them: the ending phase
      (`Env.dropDeadHidden_resaturate_sim`; `Env.ReorgHiddenInv` has the distinctness and
      `hidden(Ω) ⊆ hidden(Γ)` of the ending output, not the named clause of `hidden_wf`), and
-     the checked replacements `DirectRefine.physical_preserves` (`CheckBinding` bounds neither
-     the retained lists of `v'`) and `EnvWrite.retarget_preserves` (nothing bounds the retained
-     lists or the BC image of the written value). Callers that have them use
-     `simInvariantParts_of_permissive_hidden`. -/
+     `EnvWrite.retarget_preserves` (nothing bounds the retained lists or the BC image of the
+     written value). Callers that have them use `simInvariantParts_of_permissive_hidden`. -/
   hbindings.simInvariantParts_of_permissive_hidden hD hwf hdrop hclosed hacyc hfrozen hhcv
     sorry sorry
 

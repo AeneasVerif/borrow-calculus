@@ -89,7 +89,7 @@ theorem DirectRefine.physical_preserves
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
   have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
-  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, -⟩ := hcheck
+  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, hnamed, hret⟩ := hcheck
   have hlookOld : Ω.lookup i = some old := by
     simp only [Env.lookup, hget, Option.map_some]
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
@@ -98,10 +98,15 @@ theorem DirectRefine.physical_preserves
     RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb hkeep
   have hΩ := hwrite.root_eq hlook
   subst Ω'
-  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
+  have hhw : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  exact hbindings.simInvariant_of_permissive_hidden hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
     (by simpa only [Env.consAnonList_nil] using hinv.shcClosed)
     (by simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid)
+    hhw.hiddenListsDistinct
+    (BindingsHiddenKept.update hhw hget
+      (hsub.hiddenOf_hidden_of_retained_hidden hret
+        (hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget))) hnamed)
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -723,7 +728,7 @@ theorem DirectRefine.current_preserves
       intro a ha
       exact hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget) a (Multiset.mem_toFinset.mp ha)
     · intro x hx
-      obtain ⟨b', old', hget', -, -, -, -, -, -, hnamed⟩ := hcheck
+      obtain ⟨b', old', hget', -, -, -, -, -, -, hnamed, -⟩ := hcheck
       rw [hget] at hget'
       cases hget'
       exact hnamed x hx
@@ -795,7 +800,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
       intro a ha
       exact hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget) a (Multiset.mem_toFinset.mp ha)
     · intro x hx
-      obtain ⟨b', old', hget', -, -, -, -, -, -, hnamed⟩ := hcheck
+      obtain ⟨b', old', hget', -, -, -, -, -, -, hnamed, -⟩ := hcheck
       rw [hget] at hget'
       cases hget'
       exact hnamed x hx
@@ -903,19 +908,20 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine .step (.physical hlook hs
         (Write.cyclicContentsKept_of_writeRead (hread root hlook) hw hkeepNew) ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, ?_⟩
+      /- TODO(exadt-w3): the hidden facts of the named root `out` (the root with `new` written
+         at `π.projs`): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` and `retained(out) ⊆ Γ.hidden`.
+         The root's are given by `hidden_wf` (`Write.mem_retained`, `Write.toBC_lifetimes_subset`),
+         so this needs `lifetimes(toBC(new)) ∩ Γ.hidden = ∅` and `retained(new) ⊆ Γ.hidden`,
+         which `EnvWrite.physicalRefine` does not take: its callers (`ViewUpdate`,
+         `RefineFraming`) choose `new` from BC types and must supply them. -/
+      have hhid : (∀ x, b = .named x → out.toBC.lifetimes ∩ Γ.hidden = ∅) ∧
+          out.retained.toFinset ⊆ Γ.hidden := sorry
+      refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, hhid⟩
       · intro hAnon
         rw [hnamed] at hAnon
         cases hAnon
       · intro houter
         exact (Nat.not_le_of_gt hlt houter).elim
-      · intro x hx
-        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for the named root `out` (the root
-        -- with `new` written at `π.projs`). The root's image is hidden-free (`hidden_wf`), so this
-        -- needs `lifetimes(toBC(new)) ∩ Γ.hidden = ∅`, which `EnvWrite.physicalRefine` does not
-        -- take: its callers (`ViewUpdate`, `RefineFraming`) choose `new` from BC types and must
-        -- supply it.
-        exact sorry
 
 end BorrowCheck.LLBCA
 

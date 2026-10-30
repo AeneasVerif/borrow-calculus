@@ -135,7 +135,7 @@ theorem EnvWrite.currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') (hhw : HiddenWf D Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
@@ -177,7 +177,7 @@ theorem EnvWrite.currentRefine
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hsbnew
       refine .step (.current hlook hs hnonempty hinitial hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
         rw [hn] at hAnon
@@ -190,6 +190,14 @@ theorem EnvWrite.currentRefine
         -- free (`hidden_wf`), so this needs `lifetimes(τ') ∩ Γ.hidden = ∅` (the new current view,
         -- chosen from BC types by the caller).
         exact sorry
+      · have hr : Read root π.projs (.shrBorrow ℓ α₀ τ₀ α τ) := by
+          cases hborrow with
+          | base hlook' hr =>
+              have heq := Option.some.inj (hlook'.symm.trans hlook)
+              simpa only [heq] using hr
+        intro a ha
+        rw [Multiset.mem_toFinset, hw.retained_congr hr (by simp only [Value.retained])] at ha
+        exact hhw.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
 
 /-- Complete the selected shared constructor write once its existing initial
     view has been prepared. The exact BC access/write supplies the current
@@ -225,7 +233,7 @@ theorem EnvWrite.current_constructor_refines
     hacc.write_constructor_refinement hD hT hc
       (by simpa only [List.length_map] using hlenα.symm) hex hwr hal.2.2.2 hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
-    hprepared hcurrent hlive
+    hprepared hcurrent hlive (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
   exact ⟨href, href.preserves hinv⟩
 
 end BorrowCheck.LLBCA

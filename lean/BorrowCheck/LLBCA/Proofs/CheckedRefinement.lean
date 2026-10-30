@@ -29,7 +29,10 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ) ∧
     /- Lean-only: a named root keeps a BC image free of hidden lifetimes (the named-binding
        clause of `hidden_wf`). -/
-    (∀ x, b = .named x → v'.toBC.lifetimes ∩ Γ.hidden = ∅)
+    (∀ x, b = .named x → v'.toBC.lifetimes ∩ Γ.hidden = ∅) ∧
+    /- Lean-only: the retained lists of the new root are hidden (with `Subtype.hiddenAdtM_eq`,
+       the `hidden(Ω) ⊆ hidden(Γ)` clause of `hidden_wf`). -/
+    v'.retained.toFinset ⊆ Γ.hidden
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/

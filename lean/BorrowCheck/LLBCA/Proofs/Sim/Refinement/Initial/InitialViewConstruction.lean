@@ -230,7 +230,7 @@ theorem EnvWrite.initialRefine
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hlink
       refine .step (.initial hlook hr hsub hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         exact hrel.forgettable_root (hinv.core.anonDroppable hmem hAnon)
       · intro houter
@@ -250,6 +250,11 @@ theorem EnvWrite.initialRefine
         -- the initial view is invisible to BC: the root keeps its image
         rw [hw.toBC_congr hr (by simp only [Value.toBC])]
         exact hwfH.named x root (hx ▸ hmem)
+      · have hwfH : HiddenWf D Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+        intro a ha
+        rw [Multiset.mem_toFinset, hw.retained_congr hr (by simp only [Value.retained])] at ha
+        exact hwfH.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
 
 end BorrowCheck.LLBCA
 
