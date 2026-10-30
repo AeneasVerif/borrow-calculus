@@ -66,8 +66,8 @@ end TransportSide
 
     At a cyclic mutable borrow root, `own(CMB) = hidden(v_c)` is exempt from `F`, and
     Forgettable-CyclicMutableBorrow funds its content with `hidden(v_c)` on top of the node's
-    budgets; the CMB case of `chainTransportW` still needs the index `Α_c` free of hidden
-    lifetimes (a TODO(exadt-w4) there).
+    budgets; the CMB case of `chainTransportW` still needs no hidden lifetime of the content and
+    of `Z` below a lifetime of the index `Α_c` (`forgetA_cmbContent`, a TODO(exadt-w4) there).
 
     At a constructor application (`cons = true`), ExtForgettable-Cons-Exists may bind the
     existential lifetimes of the constructor to hidden lifetimes `γ⃗` of the budget and assume
