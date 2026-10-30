@@ -68,7 +68,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     RawRefine D Δ Γ Ω Ω' := by
   cases h with
-  | physical hlook hsub hcheck hwrite =>
+  | physical hlook hsub hkeep hcheck hwrite =>
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .subtype (EnvSubtype.update_lookup hlook hsub)

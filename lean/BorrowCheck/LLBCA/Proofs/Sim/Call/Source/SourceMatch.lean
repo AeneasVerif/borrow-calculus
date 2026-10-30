@@ -192,20 +192,24 @@ theorem source_match_instExists
       href.toRaw hD hi, hi', hη, hagree, hlayout, hv'⟩
   cases hinst with
   | reveal hpm hfresh hγs hC hΓ' hlive =>
-      -- TODO(exadt-w3): (WP30) InstExists-Reveal: realize BC's fresh `γs` by LLBCα
-      -- InstExists-Reveal on the observed value (its hidden lifetimes `ηs`, renamed to `γs`
-      -- by Reorg-RenameHidden if needed; the constraints `C` towards the shared loans are
-      -- those of BC), so that `toBC(Γ_l) = Γc`; then the invariant at `Γ_l` (`hidden_wf`
-      -- loses `ηs`, `hidden_constraints_valid` keeps the remaining hidden constraints) and
-      -- the unfolding and refinement of `source_match_folded` at `Γ_l`, with the field types
-      -- instantiated at `γs` (`hwrite`).
-      -- Obstacles: (1) BC chooses `γs` freely (fresh for `toBC(Γ)` and the image only), while
-      -- LLBCα Eval-Match has no Reorg premise before InstExists and `statement_sim` returns a
-      -- single `EvalStmt`, so there is no place for the Reorg-RenameHidden `ηs ↦ γs` (nor for
-      -- renaming away an LLBCα-only hidden lifetime which BC picked in `γs`); (2) InstExists-
-      -- Reveal requires the constraints of `Γ` into `ηs` to stay derivable in `Γ_l`, so
-      -- `toBC(Γ_l)` contains them, while BC's `C` is an arbitrary subset: `toBC(Γ_l) = Γc`
-      -- fails when BC drops one of them. Both need an owner decision (rule or statement).
+      -- TODO(exadt-w3): (WP30) InstExists-Reveal, proof only (no rule or statement change
+      -- needed). Realize BC's `γs`, `C` by LLBCα InstExists-Reveal on the observed value
+      -- `adt T c cons αs' τs' vs ηs` at `π_v`:
+      -- - `σ`: the bijection mapping `ηs[l] ↦ γs[l]` and every other hidden lifetime named
+      --   `γs[l]` to a fresh one (a product of swaps); it moves only hidden or fresh lifetimes,
+      --   because `γs` is fresh for `toBC(Γ)` and the BC image (`hfresh`), so `toBC(σ_nl(E)) =
+      --   toBC(E)`. Check that no `γs[l]` occurs in `E` outside a hidden position (layout
+      --   annotations included: compare the FreshLifetime `lifetimes_nl` precedent).
+      -- - LLBCα `C := C` (BC's), and `C_H` the hidden constraints of `σ(Γ)` into
+      --   `σ(Γ.hidden) ∖ γs` with a visible shorter end. The premise that every constraint of
+      --   `σ(Γ)` into `γs` stays derivable in `Γ_l` follows from `hidden_constraints_valid`
+      --   (its shorter end is a shared loan crossed on the way to the value) and BC's
+      --   crossed-loan premise `hlive`; then `toBC(Γ_l) = toBC(Γ).extend γs C = Γc`.
+      -- - `ShcClosed Γ_l E₁` / `HiddenConstraintsValid Γ_l E₁`, then `Env.SimInvariant` at `Γ_l`
+      --   for `E₁ = strip_γs(write(σ_nl(E), π_v, adt … []))` (the renaming as for
+      --   Reorg-RenameHidden, `hidden_wf` loses `γs` by distinctness), and the unfolding and
+      --   refinement of `source_match_folded` at `Γ_l` with the field types at `γs` (`hwrite`).
+      -- Consumers: `Call.physical_view_frameTransport`, `CheckingBodyMap.statement`.
       sorry
   | view hpm hlen hρ hΓ' => exact hkeep hΓ'
   | none hn hγs hΓ' => exact hkeep hΓ'

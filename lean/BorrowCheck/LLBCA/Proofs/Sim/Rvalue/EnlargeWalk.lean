@@ -282,12 +282,20 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨a, rfl, hlive⟩ := witness_live hyd
       have hnv : PathElem.var ∉ π₀.projs := by
         -- TODO(exadt-w3): a `.deref β` place walk never reaches a cyclic reserved borrow inside
-        -- a type-variable payload. Places do not project through `.var`, so `π₀.projs` can only
-        -- contain `.var` after a jump (SharedBorrow deref to its loan, cyclic mutable loan to
-        -- its borrow, cyclic reserved borrow to its loan) from outside a payload into one.
-        -- Missing: an invariant excluding such cross-payload links (it is what lets
-        -- `Env.outerSharedLoans_alphaAt_of_noVar` realize the anchor index of the enlarged
-        -- pair by a walk, as `cyclic_sets_covered` requires).
+        -- a type-variable payload. Places do not project through `.var`, and the cyclic jumps
+        -- (cyclic mutable loan to its borrow, cyclic reserved borrow to its loan) land on an
+        -- ancestor of their source, so only the SharedBorrow jump to its shared loan can enter a
+        -- payload. Not derivable from the frozen-payload fact: Moveable-MutableBorrow (and BC
+        -- `moveable`) puts no condition on the borrowed content, so a mutable borrow whose
+        -- content holds a shared loan `ℓ` with a live shared borrow outside appears movable into
+        -- a generic argument (candidate counterexample, not checked end to end); a callee
+        -- reaching that shared borrow (through another argument) then walks into the payload,
+        -- whose frozen lifetimes do not contradict a live `β`. So `.var ∉ π₀.projs` (needed by
+        -- `enlargeWalk_resStep`) may fail, and an invariant excluding such links would be
+        -- violated by that call. Missing (decision):
+        -- the cover condition of EnlargeCyclicSets-Reserved
+        -- (`Env.outerSharedLoans_alphaAt_of_noVar`) extended to anchor walks entering a
+        -- payload, or a restriction of Op-Move/the call rules excluding the scenario.
         exact sorry
       obtain ⟨Ω₁, u₁, hd, hinv₁, hl₁, hu₁⟩ :=
         enlargeWalk_resStep hlive hinv hx hs.envRead hy hnv

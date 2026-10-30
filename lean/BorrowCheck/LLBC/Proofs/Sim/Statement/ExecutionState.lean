@@ -11,6 +11,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.MetadataEnding
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.HiddenAdt
+public import BorrowCheck.LLBC.Proofs.Sim.Weak.HiddenDistinctState
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -23,13 +24,16 @@ macro_rules
 
 /-- Execution boundaries use the reviewed initial weak-and-closed invariant, and record that
     the hidden lifetimes of the ADT values of the environment are hidden in the context,
-    `hidden_adt(Ω) ⊆ Γ.hidden` (Lean-only). -/
+    `hidden_adt(Ω) ⊆ Γ.hidden`, and that the hidden lists of the ADT values are pairwise
+    distinct (both Lean-only; the distinctness is that of `hidden_wf`). -/
 abbrev ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) : Prop := LLBC.SimInv D Δ Γ Ω ∧ Ω.hiddenAdt ⊆ Γ.hidden
+    (Ω : Env) : Prop :=
+  LLBC.SimInv D Δ Γ Ω ∧ Ω.hiddenAdt ⊆ Γ.hidden ∧ Ω.HiddenListsDistinct
 
 theorem ExecutionState.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) (hh : Ω.hiddenAdt ⊆ Γ.hidden) :
-    ExecutionState D Δ Γ Ω := ⟨h, hh⟩
+    {Γ : LftCtx} {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) (hh : Ω.hiddenAdt ⊆ Γ.hidden)
+    (hd : Ω.HiddenListsDistinct) :
+    ExecutionState D Δ Γ Ω := ⟨h, hh, hd⟩
 
 theorem ExecutionState.refinement {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
@@ -48,7 +52,7 @@ theorem ExecutionState.declsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' :=
-  ⟨h.simInv_preservation hs.1, h.hiddenAdt_subset.trans hs.2⟩
+  ⟨h.simInv_preservation hs.1, h.hiddenAdt_subset.trans hs.2.1, hs.2.2.of_le h.hiddenAdtM_le⟩
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
@@ -81,7 +85,8 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
-  have hhid := h.hiddenAdt_tail hs.2
+  have hhid := h.hiddenAdt_tail hs.2.1
+  have hdist := hs.2.2.of_le h.hiddenAdtM_tail
   cases h with
   | move hop hp hm hc hw hv' =>
       rename_i u p π τ'
@@ -103,7 +108,7 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hmv' : LLBC.SimInv D Δ Γ (Env.consAnon (Value.lit q lv) Ω') := by
         rw [hv']
         exact ⟨hmv.1.consAnon_unghost, hmv.2.consAnon_unghost⟩
-      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit hmv', hhid⟩
+      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit hmv', hhid, hdist⟩
   | copy hop hp hc hshc hΩ =>
       subst hop; subst hΩ
       obtain ⟨w, he, hv, hEnv'⟩ :=
@@ -131,7 +136,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | refl => exact fun hstate => hstate
     | tail hprefix hlast ih =>
         exact fun hsource => ReorganizationSimulation.direct_weak_preservation hlast (ih hsource)
-  exact ⟨preserve h hs.1, h.hiddenAdt_preservation hs.2⟩
+  exact ⟨preserve h hs.1, h.hiddenAdt_preservation hs.2.1, h.hiddenListsDistinct hs.2.2⟩
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
@@ -150,9 +155,9 @@ theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVar
     ExecutionState D Δ Γ' Ω' := by
   have hboundary : Ω'.WeakWellFormed D Δ Γ' ∧ Env.AllValidLifetimes Γ' Ω' :=
     ⟨(h.weak_preservation hs.1.1).mono hle.1, hlive⟩
-  refine ⟨⟨hboundary.1, h.closedCycles hs.1.2⟩, ?_⟩
+  refine ⟨⟨hboundary.1, h.closedCycles hs.1.2⟩, ?_, hs.2.2.of_le h.hiddenAdtM_le⟩
   rw [← hle.2]
-  exact h.hiddenAdt_subset.trans hs.2
+  exact h.hiddenAdt_subset.trans hs.2.1
 
 theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}

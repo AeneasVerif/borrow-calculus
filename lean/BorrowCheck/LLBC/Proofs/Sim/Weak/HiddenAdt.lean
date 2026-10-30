@@ -66,7 +66,7 @@ theorem Value.hiddenAdt_eq_of_hiddenAdtM {v w : Value} (h : v.hiddenAdtM = w.hid
   ext x
   rw [← Value.mem_hiddenAdtM, ← Value.mem_hiddenAdtM, h]
 
-private theorem write_exists_read {v new out : Value} {P : PathElems}
+theorem Write.exists_read {v new out : Value} {P : PathElems}
     (hwrite : Write v P new out) : ∃ old, Read v P old := by
   induction hwrite with
   | base hP hout => exact ⟨_, .base hP rfl⟩
@@ -125,7 +125,7 @@ theorem EnvWrite.hiddenAdt_subset {Ω Ω' : Env} {π : Path} {new : Value} {H : 
     (hw : EnvWrite Ω π new Ω') (hΩ : Ω.hiddenAdt ⊆ H) (hnew : new.hiddenAdt ⊆ H) :
     Ω'.hiddenAdt ⊆ H := by
   obtain ⟨hlook, hwrite, hΩ'⟩ := hw
-  obtain ⟨old, hread⟩ := write_exists_read hwrite
+  obtain ⟨old, hread⟩ := Write.exists_read hwrite
   have hadd := EnvWrite.hiddenAdtM_add (EnvWrite.base hlook hwrite hΩ') (EnvRead.base hlook hread)
   intro x hx
   have hx' : x ∈ Ω'.hiddenAdtM + old.hiddenAdtM :=
@@ -379,7 +379,7 @@ theorem subtypedValSequence.hiddenAdt_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 theorem Write.hiddenAdt_subset_union' {source target new : Value} {P : PathElems}
     (hwrite : Write source P new target) :
     target.hiddenAdt ⊆ source.hiddenAdt ∪ new.hiddenAdt := by
-  obtain ⟨old, hread⟩ := write_exists_read hwrite
+  obtain ⟨old, hread⟩ := Write.exists_read hwrite
   exact hwrite.hiddenAdt_subset_union hread
 
 theorem DirectEnlargeCyclicSets.hiddenAdt_subset {Γ : LftCtx} {Ω Ω' : Env}
@@ -618,7 +618,7 @@ theorem Value.hiddenAdt_unghost_subset : ∀ v : Value, v.unghost.hiddenAdt ⊆ 
       simp only [Value.unghost]
       exact subset_refl _
 
-private theorem hidden_sequence_preserves {S : Env → Prop}
+theorem hidden_sequence_preserves {S : Env → Prop}
     {ops : List BC.Operand} {vs : List Value}
     {Ωs : List Env} (henvs : Ωs.length = ops.length + 1)
     (hvalues : vs.length = ops.length)
@@ -737,7 +737,7 @@ theorem EvalRv.hiddenAdt_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
   | new hrv hop hv =>
       subst hv
       simpa only [Value.hiddenAdt, Env.hiddenAdt_consAnon_subset] using hop.hiddenAdt_subset hΩ
-  | fnPtr hrv hf hlα hlτ hfresh hsig hτ hκ hΓ' hlive hwτ hmove hforget hsym hv hΩ' =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ hfresh hsig hτ hκ hΓ' hlive hwτ hmove hforget hsym hv hΩ' =>
       subst hv hΩ'
       exact ⟨by simp [Value.hiddenAdt], hΩ⟩
 
