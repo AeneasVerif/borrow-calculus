@@ -25,6 +25,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenConeMono
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMono
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenReadTransport
 
 @[expose] public section
 
@@ -4995,6 +4996,99 @@ private theorem PlaceEval.substLifetimes_inv
       obtain ⟨w, hw⟩ := ih hk hw₀ hr'
       exact ⟨w, .fieldAdt rfl hget rfl hw⟩
 
+/-! #### The positional bounds along a lifetime substitution -/
+
+/-- The path conditions of a segment read below a value of `Ω`, renamed by `σ`, for a shorter
+    lifetime whose orderings to the renamed lifetimes of `Ω` include the renamings of those of
+    the original one. -/
+private theorem HiddenPathConds.substLifetimes (σ : Lifetime → Lifetime) {Γs Γ' : BC.LftCtx}
+    {ρs ρ' : Lifetime} {Ω : Env} {π : Path} {v : Value} {P : PathElems} (hv : EnvRead Ω π v)
+    (hmono : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
+      BC.LftLe Γ' (some ρ') (some (σ y)))
+    (h : HiddenPathConds Γs ρs v P) : HiddenPathConds Γ' ρ' (v.substLifetimes σ) P := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hr
+    obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr
+    obtain ⟨_, _, _, _, _, _, _, rfl, -⟩ := Value.substLifetimes_eq_cyclicMutBorrow hw
+    exact h.1 P₁ P₂ _ _ _ _ _ _ _ _ hP hr₀
+  · intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs v_c hP hr
+    obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr
+    obtain ⟨_, _, _, _, _, _, rfl, -⟩ := Value.substLifetimes_eq_cyclicResLoan hw
+    exact h.2.1 P₁ P₂ _ _ _ _ _ _ _ _ hP hr₀
+  · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr
+    obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr
+    obtain ⟨α₀', _, _, _, _, rfl, rfl, -⟩ := Value.substLifetimes_eq_mutBorrow hw
+    exact hmono _ (hv.append hr₀).mutBorrow_mem_lifetimesNL
+      (h.2.2.1 P₁ P₂ _ _ _ _ _ _ hP hr₀)
+  · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hr
+    obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr
+    obtain ⟨α₀', _, _, _, _, _, _, _, rfl, rfl, -⟩ := Value.substLifetimes_eq_resLoan hw
+    exact hmono _ (hv.append hr₀).resLoan_mem_lifetimesNL
+      (h.2.2.2 P₁ P₂ _ _ _ _ _ _ _ _ _ _ _ hP hr₀)
+
+/-- A logical read starting at a value of `Ω`, renamed by `σ`, is a logical read of the renamed
+    environment for a shorter lifetime whose orderings to the renamed lifetimes of `Ω` include
+    the renamings of those of the original one. -/
+private theorem HiddenLogicalRead.substLifetimes (σ : Lifetime → Lifetime) {Γs Γ' : BC.LftCtx}
+    {ρs ρ' : Lifetime} {Ω : Env}
+    (hmono : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
+      BC.LftLe Γ' (some ρ') (some (σ y)))
+    {v w : Value} {π : Path} (hv : EnvRead Ω π v) (h : HiddenLogicalRead Γs Ω ρs v w) :
+    HiddenLogicalRead Γ' (Ω.substLifetimes σ) ρ' (v.substLifetimes σ) (w.substLifetimes σ) := by
+  induction h generalizing π with
+  | read hr hP => exact .read (Read.substLifetimes σ hr) (hP.substLifetimes σ hv hmono)
+  | cml hr hP hb _ ih =>
+      have hr' := Read.substLifetimes σ hr
+      have hb' := EnvRead.substLifetimes σ hb
+      simp only [Value.substLifetimes] at hr' hb'
+      exact .cml hr' (hP.substLifetimes σ hv hmono) hb'
+        (ih (hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))))
+  | crb hr hP hl hβ _ ih =>
+      have hr' := Read.substLifetimes σ hr
+      have hl' := EnvRead.substLifetimes σ hl
+      simp only [Value.substLifetimes] at hr' hl'
+      exact .crb hr' (hP.substLifetimes σ hv hmono) hl'
+        (hmono _ hl.cyclicResLoan_mem_lifetimesNL hβ)
+        (ih (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl))))
+
+/-- **Pulling a bounded lifetime back along `σ`.** For a lifetime `ρ₁` of a context `Γ₁` below
+    the renamed bounds `U.map σ`, a lifetime `ρs` of a context `Γs` below the bounds `U`, whose
+    orderings to a finite set `T` containing the bounds are renamed ones of `ρ₁` (a fresh lifetime
+    of a star context when `ρ₁` is live, a dead one otherwise). -/
+private theorem BC.LftCtx.exists_substPullback (σ : Lifetime → Lifetime) (T : Finset Lifetime)
+    {U : List (Option Lifetime)} (hUT : ∀ x, some x ∈ U → x ∈ T) {Γ₁ : BC.LftCtx}
+    {ρ₁ : Lifetime} (hρ₁ : ∀ u ∈ U.map (Option.map σ), BC.LftLe Γ₁ (some ρ₁) u) :
+    ∃ (Γs : BC.LftCtx) (ρs : Lifetime), (∀ u ∈ U, BC.LftLe Γs (some ρs) u) ∧
+      ∀ y ∈ T, BC.LftLe Γs (some ρs) (some y) → BC.LftLe Γ₁ (some ρ₁) (some (σ y)) := by
+  classical
+  by_cases hlive : BC.LftLive Γ₁ ρ₁
+  · let S : Finset Lifetime := T.filter (fun x => BC.LftLe Γ₁ (some ρ₁) (some (σ x)))
+    obtain ⟨ρs, hρs⟩ := Infinite.exists_notMem_finset T
+    have hρS : ρs ∉ S := fun h => hρs (Finset.mem_filter.mp h).1
+    refine ⟨BC.LftCtx.star ρs S, ρs, ?_, ?_⟩
+    · intro u hu
+      have hle := hρ₁ _ (List.mem_map_of_mem hu)
+      obtain ⟨x', hx', -⟩ := BC.LftLe.live_of_live hlive hle
+      cases u with
+      | none => cases hx'
+      | some x =>
+          simp only [Option.map_some, Option.some.injEq] at hx'
+          subst hx'
+          exact BC.LftLe.assum (Finset.mem_image.mpr
+            ⟨x, Finset.mem_filter.mpr ⟨hUT x hu, hle⟩, rfl⟩)
+    · intro y hy hle
+      rcases (BC.LftCtx.star_le hρS hle).1 rfl with hyρ | ⟨x, hx, hyx⟩
+      · cases hyρ
+        exact (hρs hy).elim
+      · cases hyx
+        exact (Finset.mem_filter.mp hx).2
+  · obtain ⟨ρs, hρs⟩ := Infinite.exists_notMem_finset ({ρ₁} : Finset Lifetime)
+    have hdead : BC.LftDead (BC.LftCtx.star ρ₁ ∅) (some ρs) := by
+      refine .mem ?_
+      simpa [BC.LftCtx.star] using hρs
+    exact ⟨BC.LftCtx.star ρ₁ ∅, ρs, fun _ _ => .deadLe hdead,
+      fun _ _ _ => .deadLe (.mem hlive)⟩
+
 private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) (hinj : Function.Injective σ)
     (hcompat : LftSubstCompat σ Γ)
@@ -5259,12 +5353,21 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       obtain ⟨u₀, hu₀, rfl⟩ := List.mem_map.mp hu
       simpa only [Option.map_some, hα₀] using
         BC.LftLe.substLifetimesTight σ (hαU u₀ hu₀)
-    · -- TODO(exadt-w1): the bounds of a shared loan's content along a lifetime substitution:
-      -- `Value.BoundAt Ω U v_l` renamed by `σ` (the bounding shared loan is renamed in place,
-      -- `EnvRead.substLifetimes`; the logical read for a lifetime below the renamed bounds in a
-      -- context is the renaming of one for the original bounds, pulled back along the
-      -- injective `σ`, as for the views up to saturation in `SharedSubtypeVTB.substLifetimes`).
-      sorry
+    · -- the bounding shared loan is renamed in place, and the logical read for a lifetime
+      -- below the renamed bounds is the renaming of one for a pulled-back lifetime
+      obtain ⟨π_o, vis_o, ℓ_o, ρ_o, w, hro, hρo, hlog⟩ := hU
+      have hro' := EnvRead.substLifetimes σ hro
+      simp only [Value.substLifetimes] at hro'
+      refine ⟨π_o, vis_o, ℓ_o, ρ_o.map σ, w.substLifetimes σ, hro', List.mem_map_of_mem hρo, ?_⟩
+      intro Γ₁ ρ₁ hρ₁
+      obtain ⟨Γs, ρs, hUs, hmono⟩ := BC.LftCtx.exists_substPullback σ
+        (Ω.lifetimesNL ∪ (U.filterMap id).toFinset)
+        (fun x hx => Finset.mem_union_right _ (List.mem_toFinset.mpr
+          (List.mem_filterMap.mpr ⟨some x, hx, rfl⟩))) hρ₁
+      have h₁ := (hlog Γs ρs hUs).substLifetimes σ
+        (fun y hy hle => hmono y (Finset.mem_union_left _ hy) hle) hro
+      simp only [Value.substLifetimes] at h₁
+      exact h₁
     · simpa only [hτ₀, hα₀, ExtSubtypeMode.rename, Option.map_some] using
         SharedSubtypeVTB.substLifetimes σ (Γ' := Γ') rfl rfl hsub
   · intro p hp
