@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEndpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.HiddenValidEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
@@ -93,9 +94,10 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     ((hsimpleSteps.checked hreorgInvHard hhid hhardNoShr).var_payload_property hpayloadHard hpayloadHard
       Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc)).1
   /- **Phase 3a** — dissolve every broken cycle. -/
-  obtain ⟨Ω_c, hdissolve, hreorgInvCyc,
+  obtain ⟨Ω_c, hdissolveChecked, hreorgInvCyc,
       hnoShrCyc, hnoHardCyc, hclosedCyc⟩ :=
-    Env.dissolveRun hreorgInvEnd hhid hsimpleNoShr hnoHardEnd hpayloadEnd
+    Env.dissolveRun_checked hreorgInvEnd hhid hsimpleNoShr hnoHardEnd hpayloadEnd
+  have hdissolve := hdissolveChecked.toReorgEnd
   /- **Phase 3b** — one more simple-end run. -/
   obtain ⟨Ω_f, hsimpleSteps₂, -,
       -, hnoneFin⟩ :=
@@ -127,15 +129,16 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     (hendLift.hiddenOf_subset.trans hreorgInvFin.hiddenInv.hiddenSub).trans
       (LftCtx.hidden_subset_killSet hhid)
   have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
-    -- lifetime-ending phase is FALSE for some sim_inv inputs as the invariant stands: a
-    -- justification path may enter a cyclic mutable borrow / cyclic reserved loan directly
-    -- (no path condition), and dissolving the pair moves the content below no shared loan
-    -- while `λ` stays live (counterexample: reports/exadt-par-w3.md, Session 45). Needs the
-    -- owner's decision on the proposed `hidden_constraints_valid` change (the `P_i` enter no
-    -- cyclic content directly); then a per-rule transport through the ReorgEnd steps and the
-    -- metadata ending. `shc_closed` needs nothing more (`Env.dropDeadHidden_resaturate_sim`).
-    sorry
+    have hhcv : HiddenConstraintsValid Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+    have hbatch := (hhcv.killSet (Α := Alpha)).of_hcvPositions
+      (Env.hcvPositions_endHardShrBorrows (Ξ := Γ.killSet Alpha) Ω)
+    have hhard := hhardSteps.hiddenConstraintsValid hbatch
+    have hsimple :=
+      (hsimpleSteps.checked hreorgInvHard hhid hhardNoShr).hiddenConstraintsValid hhard
+    have hcyc := hdissolveChecked.hiddenConstraintsValid hsimple
+    have hfin := (hsimpleSteps₂.checked hreorgInvCyc hhid hnoShrCyc).hiddenConstraintsValid hcyc
+    exact hfin.of_hcvPositions hendLift.hcvPositions
   obtain ⟨Γ', hext, hdropSteps, hsim''⟩ :=
     Env.dropDeadHidden_resaturate_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic)

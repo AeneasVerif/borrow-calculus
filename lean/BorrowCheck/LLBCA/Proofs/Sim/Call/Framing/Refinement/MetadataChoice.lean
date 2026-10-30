@@ -193,7 +193,7 @@ theorem reorganization_endLifetimes_caller_framed_of
       ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden := by
   have hi := hinv.toReorgInvariantOf hgroup hhid hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
-  obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
+  obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe, hhcvRun⟩ :=
     cleanup_run_caller_framed hf hhid hi hclosed hvars
   obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hhid hnone hclosedf
   obtain ⟨Ω', hmetadata, hcur, hmetaFrame⟩ := select_metadata_outer hmetadata₀
@@ -215,15 +215,9 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hmetadata.hiddenOf_subset.trans hif.hiddenInv.hiddenSub).trans
       (LftCtx.hidden_subset_killSet hhid)
   have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
-    -- lifetime-ending phase is FALSE for some sim_inv inputs as the invariant stands: a
-    -- justification path may enter a cyclic mutable borrow / cyclic reserved loan directly
-    -- (no path condition), and dissolving the pair moves the content below no shared loan
-    -- while `λ` stays live (counterexample: reports/exadt-par-w3.md, Session 45). Needs the
-    -- owner's decision on the proposed `hidden_constraints_valid` change (the `P_i` enter no
-    -- cyclic content directly); then a per-rule transport through the ReorgEnd steps and the
-    -- metadata ending. `shc_closed` needs nothing more (`Env.dropDeadHidden_resaturate_sim`).
-    sorry
+    have hhcv : HiddenConstraintsValid Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+    exact (hhcvRun hhcv.killSet).of_hcvPositions hmetadata.hcvPositions
   obtain ⟨Γ', hext, hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hH' hhcv'

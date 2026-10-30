@@ -47,7 +47,9 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
+      (HiddenConstraintsValid (Γ.killSet Alpha) Ω →
+        HiddenConstraintsValid (Γ.killSet Alpha) Ω') := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hhid hinv hvars
   have hcBatch : ∀ {π name payload},
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
@@ -70,7 +72,14 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hsteps : ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
     hbatch.trans (hhard.toReorgEnd.trans
       (hsimple.toReorgEnd.trans (hcyclic.toReorgEnd.trans hsimple₂.toReorgEnd)))
-  exact ⟨Ω_f, hsteps, hif, hnf, hclosedf, hvf⟩
+  have hhcv : HiddenConstraintsValid (Γ.killSet Alpha) Ω →
+      HiddenConstraintsValid (Γ.killSet Alpha) Ω_f := fun h₀ =>
+    (hsimple₂.checked hic hhid hsc).hiddenConstraintsValid
+      (hcyclic.hiddenConstraintsValid
+        ((hsimple.checked hihard hhid hshard).hiddenConstraintsValid
+          (hhard.hiddenConstraintsValid
+            (h₀.of_hcvPositions (Env.hcvPositions_endHardShrBorrows (Ξ := Γ.killSet Alpha) Ω)))))
+  exact ⟨Ω_f, hsteps, hif, hnf, hclosedf, hvf, hhcv⟩
 
 /-- The real closing subtype drops dead hidden loans without losing original
 opaque provenance. Its literal functional target is retained in the proof. -/
@@ -110,7 +119,7 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   have hi := hinv.toReorgInvariant hgroup hhid hall hend
-  obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf⟩ :=
+  obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf, hhcvRun⟩ :=
     cleanup_run_framed hf hi hhid (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
   obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hhid hnone hclosed
   have hv' := envEnding_preserves_var_frozen
@@ -123,15 +132,9 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hmetadata.hiddenOf_subset.trans hif.hiddenInv.hiddenSub).trans
       (LftCtx.hidden_subset_killSet hhid)
   have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
-    -- lifetime-ending phase is FALSE for some sim_inv inputs as the invariant stands: a
-    -- justification path may enter a cyclic mutable borrow / cyclic reserved loan directly
-    -- (no path condition), and dissolving the pair moves the content below no shared loan
-    -- while `λ` stays live (counterexample: reports/exadt-par-w3.md, Session 45). Needs the
-    -- owner's decision on the proposed `hidden_constraints_valid` change (the `P_i` enter no
-    -- cyclic content directly); then a per-rule transport through the ReorgEnd steps and the
-    -- metadata ending. `shc_closed` needs nothing more (`Env.dropDeadHidden_resaturate_sim`).
-    sorry
+    have hhcv : HiddenConstraintsValid Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+    exact (hhcvRun hhcv.killSet).of_hcvPositions hmetadata.hcvPositions
   obtain ⟨Γ', hext, hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hH' hhcv'
