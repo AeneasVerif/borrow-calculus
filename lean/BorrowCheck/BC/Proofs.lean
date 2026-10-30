@@ -81,6 +81,8 @@ public import BorrowCheck.BC.Proofs.ExtFnPtrShared
 public import BorrowCheck.BC.Proofs.ExtShrSpine
 public import BorrowCheck.BC.Proofs.ExtMutSpine
 public import BorrowCheck.BC.Proofs.ExtAdtSpine
+public import BorrowCheck.BC.Proofs.ExtStructSpine
+public import BorrowCheck.BC.Proofs.ExtAdtChain
 public import BorrowCheck.BC.Proofs.ExtExpand
 public import BorrowCheck.BC.Proofs.ExtExpandRel
 public import BorrowCheck.BC.Proofs.ExtLayout

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedStructInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsSharedImage
 
@@ -431,10 +432,13 @@ theorem SharedSubtypeVT.tuple_fields
       exact ⟨hlen, hs⟩
   | existsSubsume =>
       /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
-         `shared-exists(ρ^?)`, `τ` a tuple or constructor type. Needs mode liveness
-         (`ExtModeLive`, absent from this statement: in a dead mode a view may drop a live
-         mutable loan, so the components are not typed in `Γ`), the statement generalised to a
-         view followed by a BC chain, and the tuple/ADT head inversion of that chain. -/
+         `shared-exists(ρ^?)`. Below a SharedSubtype-Lower node towards `shared-exists(ρ)`, the
+         components found below a dead mutable loan are seen in `shared-strict` and must be
+         lifted to `shared-exists(ρ)`, which needs the hidden constraints saturated at `ρ`,
+         longer than the mode: not available for an unbounded view. Proved for bounded views
+         (`SharedSubtypeVTB.tuple_fields`, with liveness and saturation in the mode and below the
+         bounds); missing: bounded inputs at the callers (`MatchPreparation.rebuild_tuple`
+         through `MatchPreparation.shared_observation`, `SharedSubtypeVT.constructor_pullback`). -/
       sorry
   | lit | var | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
@@ -534,10 +538,11 @@ theorem SharedSubtypeVT.cons_fields
       exact ⟨hlenτ, hh, hlen, hs⟩
   | existsSubsume =>
       /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
-         `shared-exists(ρ^?)`, `τ` a tuple or constructor type. Needs mode liveness
-         (`ExtModeLive`, absent from this statement: in a dead mode a view may drop a live
-         mutable loan, so the components are not typed in `Γ`), the statement generalised to a
-         view followed by a BC chain, and the tuple/ADT head inversion of that chain. -/
+         `shared-exists(ρ^?)`, `τ` a constructor type. Needs the bounded view (as
+         `SharedSubtypeVTB.tuple_fields`: the fields found below a dead mutable loan are lifted
+         from `shared-strict` by the saturation below the bounds) and the ADT core chain with
+         the field relations (ExtSubtype-Adt by `TypeDecl.fieldTypes_extSubtype`, Cons-Adt and
+         Adt-Struct at `γ⃗ = []`, the `-View` steps at `existsArgs ρ`). -/
       sorry
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
