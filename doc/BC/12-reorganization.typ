@@ -426,13 +426,20 @@ $#tite($s$, $tau$, $#tbot($tau$)$)$.
 *Some existing limitations:*
 The current design choices come with constraints. For instance, they allow full support of
 owned borrows (encoded as `&mut (bot|T)`) but not of uninitialized borrows (e.g., `&mut (T|bot)`).
-The reason is that when ending an outer borrow, we require all the inner borrows to be forgettable:
+The reason is that when forgetting an outer borrow (forgettable judgement),
+we require all the inner borrows to be forgettable:
 it works for, e.g., `&mut &mut (bot|T)$`, but not for `&mut &mut (T|bot)` as it would require `bot <= T`.
-For now we observe that there seems to be more interest in owned types than in uninitiliazed borrows,
+Note however that when ending a set of lifetimes (endability judgement), we only require that the dead borrows
+have a current type that is a subtype of the promised type.
+For now we observe that there seems to be more interest in owned types than in uninitiazed borrows,
 but this may change.
 
-*We used to have a weaker notion of endability.* We would recursively explore the context,
-only exploring the current types, and stopping whenever we find a mutable borrow whose
+*We used to have weaker notions of forgettability and endability.*
+A mutable borrow would be forgettable if either the current notion of forgettabiltity
+holds, or if its current type is a subtype of its promised type _now_
+(we wouldn't assume the lifetime is dead).
+For endability, we would recursively explore the context,
+entering the current types and ignoring the promised types, and stopping whenever we find a mutable borrow whose
 lifetime is dead: in that case we would only require the current type to be a subtype of the
 promised type (importantly, we would not recursive into the current type to gather additional conditions
 about the inner borrows). For instance, all the following types would be endable for 'a (using the
