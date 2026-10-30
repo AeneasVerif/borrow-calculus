@@ -2146,12 +2146,12 @@ private theorem pinnedView_substLifetimes {Δ : TyVarCtx}
       exact ih.tail ⟨X.image π, .sharedStrict, Or.inl rfl, by rw [Pin.ext_ctx]; exact hr⟩
   have hfs : ∀ f ∈ fs, f ∉ Γ.lifetimes ∪ τ.allLifetimes ∪ τ'.allLifetimes := by
     intro f hf
-    have := hA.2.1 f hf
+    have := hA.2.2.1 f hf
     rwa [BC.ExtLftCtx.lifetimes_ext] at this
   have hpin : Pin D Δ (.ext (BC.LftCtx.substLifetimesTight σ Γ)) ∅ .sharedStrict
       (τ.substLifetimes π) (τ'.substLifetimes π) := by
-    refine Pin.intro ⟨by simp only [List.length_map]; exact hA.1, fun f hf hm => ?_,
-      fun κ hκ => ?_⟩ hsteps
+    refine Pin.intro ⟨by simp only [List.length_map]; exact hA.1, hA.2.1.map π.injective,
+      fun f hf hm => ?_, fun κ hκ => ?_⟩ hsteps
     · obtain ⟨f₀, hf₀, rfl⟩ := List.mem_map.mp hf
       refine hfs f₀ hf₀ ?_
       rw [BC.ExtLftCtx.lifetimes_ext, hΓπ, BC.LftCtx.lifetimes_substLifetimes,
@@ -2162,7 +2162,7 @@ private theorem pinnedView_substLifetimes {Δ : TyVarCtx}
     · obtain ⟨κ₀, hκ₀, rfl⟩ := List.mem_map.mp hκ
       change π κ₀ ∈ (BC.LftCtx.substLifetimesTight σ Γ).live
       rw [hΓπ, BC.LftCtx.substLifetimes_live']
-      exact Finset.mem_image_of_mem _ (hA.2.2 κ₀ hκ₀)
+      exact Finset.mem_image_of_mem _ (hA.2.2.2 κ₀ hκ₀)
   rwa [BC.Value.substLifetimes_congr τ (fun x hx => hπ x (by simp [hx])),
     BC.Value.substLifetimes_congr τ' (fun x hx => hπ x (by simp [hx]))] at hpin
 

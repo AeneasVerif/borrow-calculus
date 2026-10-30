@@ -4003,26 +4003,21 @@ theorem Pin.mono_sharedStrict {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.L
   obtain ⟨fs, κs, hA, hc⟩ := Pin.iff.1 h
   have hfs : ∀ f ∈ fs, f ∉ Γ.lifetimes := by
     intro f hf hm
-    refine hA.2.1 f hf ?_
+    refine hA.2.2.1 f hf ?_
     rw [BC.ExtLftCtx.lifetimes_ext]
     exact Finset.mem_union_left _ (Finset.mem_union_left _ hm)
-  by_cases hnd : fs.Nodup
-  case neg =>
-    -- TODO(exadt-w3): `pin` (doc/Proofs/llbca.typ, § Basic, 91d1d0b1) does not require the
-    -- aliases `f_i` to be pairwise distinct; one alias `f` of two unrelated live `κ, κ'`
-    -- equates them inside the chain, and the pinned view can then depend on `κ = κ'`. If `κ`
-    -- dies in `Γ'` while `κ'` stays live, nothing aliases `κ` any more and the view is lost:
-    -- `pin(&κ u32, &κ' u32)` holds in `{κ, κ'}` through `f ≡ κ ≡ κ'`, not in `{κ'}`
-    -- (reports/exadt-par-w2.md, Session 41). Needs `pin` to require pairwise distinct `f_i`.
-    sorry
-  case pos =>
   set P := Pin.prune Γ' fs κs with hP
-  have hle' := Pin.aliasLft_le_prune hle hfs hA.2.2 hnd
+  have hle' := Pin.aliasLft_le_prune hle hfs hA.2.2.2 hA.2.1
   have hP_sub : ∀ p ∈ P, p ∈ fs.zip κs := fun p hp => (List.mem_filter.mp hp).1
+  have hPnd : (P.map Prod.fst).Nodup := by
+    refine hA.2.1.sublist ?_
+    have hfst : (fs.zip κs).map Prod.fst = fs := List.map_fst_zip (le_of_eq hA.1)
+    rw [← hfst]
+    exact List.filter_sublist.map _
   have hA' : Pin.Aliases (.ext Γ') (P.map Prod.fst) (P.map Prod.snd) a b := by
-    refine ⟨by simp only [List.length_map], fun f hf hm => ?_, fun κ hκ => ?_⟩
+    refine ⟨by simp only [List.length_map], hPnd, fun f hf hm => ?_, fun κ hκ => ?_⟩
     · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hf
-      refine hA.2.1 _ (List.of_mem_zip (hP_sub p hp)).1 ?_
+      refine hA.2.2.1 _ (List.of_mem_zip (hP_sub p hp)).1 ?_
       simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union] at hm ⊢
       rcases hm with (hm | hm) | hm
       · exact Or.inl (Or.inl (Finset.mem_union_left _ (Finset.mem_union_left _
