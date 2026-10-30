@@ -64,7 +64,8 @@ theorem Value.BoundAt.boundsVisible {Γ : LftCtx} {Ω : Env} {U : List (Option L
         -- `r_o`, so a hidden lifetime may lie below every bound of `U` (`Value.BoundsVisible`
         -- fails) and `Env.LoansHiddenSat` gives no recorded constraint at the SharedSubtype-Lower
         -- nodes of the view whose inner lifetime is hidden (needed when a shared borrow is
-        -- dereferenced). No invariant excludes a shared loan with a hidden lifetime.
+        -- dereferenced). No invariant excludes a shared loan with a hidden lifetime. Parked:
+        -- needs an owner decision (an invariant excluding such loans, or a restated lemma).
         sorry
 
 /-- Visible bounds stay visible along a context extension by orderings of a lifetime which is
