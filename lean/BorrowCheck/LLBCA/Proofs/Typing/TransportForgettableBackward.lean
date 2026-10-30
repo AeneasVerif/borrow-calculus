@@ -1199,8 +1199,15 @@ theorem transportForgettableBackward_budget_w {D : BC.DeclCtx} {Δ : TyVarCtx}
     -- of its visible shared loans not hidden, `μ^?` not hidden, no hidden lifetime of `v` below a
     -- lifetime of `Α`), which the payloads stored with an LLBCα typing need (N3, `forgetA`, in the
     -- field contexts of the folded ADTs above them). Not implied by the well-formedness: hidden
-    -- current lifetimes of mutable borrows are reachable (session 32, Cex 2). Callers that know
-    -- them use the `_vis` variant.
+    -- current lifetimes of mutable borrows are reachable (session 32, Cex 2), and no invariant
+    -- gives them (I6 refuted, `exadt-i6.md` §2: an end-write lands below `MB(c)`, `c` hidden, at
+    -- `μ^? = c`, with a hidden `x ≤ c` of the written value below the enclosing `SL(x)`). At
+    -- every caller the forgotten value is an arbitrary value (a reserved loan's content, a
+    -- restored or given-back value, the source of a BC step to `⊥` or to a live mutable loan),
+    -- never `⊥` itself, so the forgettability is not trivial there (session 51 audit). The
+    -- statement is not known to fail in that state; what fails is the proof method (moving the
+    -- stored payload typings into the descent context). Callers that know the side conditions
+    -- use the `_vis` variant.
     sorry
   exact transportForgettableBackward_budget_vis hD hwf hret hY hdist hhid hside hμ hB hto hforget
 
