@@ -260,8 +260,17 @@ theorem source_match_instExists
       --   toBC(E)` (`Env.toBCWithSymbols_substLifetimesNL_eq`: the moved lifetimes are hidden
       --   or fresh, hence not in the image outside layout annotations), the read of the
       --   renamed value with hidden list `γs`, and `SimInvariant` of `σ(Γ)`, `σ_nl(E)`
-      --   (`Env.SimInvariant.substLifetimes` then the layout map: `σ` is not an involution,
-      --   so `Env.substLifetimesNL_eq_layoutMap` must be generalized to a left inverse).
+      --   (`Env.SimInvariant.substLifetimes` then the layout map at `σ⁻¹`,
+      --   `Env.substLifetimesNL_eq_layoutMap_leftInv`).
+      -- - BLOCKER (needs an owner decision): the premise that every constraint `s ≤ η_l` of
+      --   `Γ` (renamed) stays derivable in `Γ'` fails when `s` is hidden (a hidden lifetime is
+      --   below hidden ones only, and `Γ'` adds constraints into `γs` with visible shorter
+      --   ends only), and for a visible `s` it needs `s ≤ ρ` with `ρ` a shared loan BC sees
+      --   crossed by `π` (`hlive`), while the `HiddenRoot` of `s ≤ η_l` may be a loan reached
+      --   only through cyclic jumps, an anonymous binding or a bottom. The simulation needs a
+      --   Lean-only invariant: at a folded ADT reached from a named binding by a regular-mode
+      --   path, every hidden constraint into its hidden list has a visible shorter end below
+      --   a visible shared loan crossed by that path (`reports/exadt-par-w2.md`, Session 51).
       -- - LLBCα `C := C` (BC's), and `C_H` the hidden constraints of `σ(Γ)` into
       --   `σ(Γ.hidden) ∖ γs` with a visible shorter end. The premise that every constraint of
       --   `σ(Γ)` into `γs` stays derivable in `Γ_l` follows from `hidden_constraints_valid`
