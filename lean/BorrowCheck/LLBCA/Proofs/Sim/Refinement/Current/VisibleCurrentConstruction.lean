@@ -237,7 +237,7 @@ theorem EnvWrite.visible_currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') (hhw : HiddenWf D Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
@@ -283,7 +283,7 @@ theorem EnvWrite.visible_currentRefine
         (hwf.toWellFormed.cyclicPairs_of_closed hclosed hlook)
       refine .step (.cyclic hlook hrel ?_ hpairs
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
         rw [hn] at hAnon
@@ -296,6 +296,9 @@ theorem EnvWrite.visible_currentRefine
         -- the root's image is hidden-free (`hidden_wf`), so this needs the new current view (chosen
         -- from BC types by the caller) to mention no hidden lifetime.
         exact sorry
+      · intro a ha
+        rw [Multiset.mem_toFinset, hrel.retained_eq] at ha
+        exact hhw.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
 
 theorem EnvWrite.visible_current_constructor_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
@@ -327,7 +330,7 @@ theorem EnvWrite.visible_current_constructor_refines
     hacc.write_constructor_refinement hD hT hc (by simpa using hlenα.symm) hex hwr hal.2.2.2
       hborrowWf.2.2.2
   have href := hwrite.visible_currentRefine hwf hinv.closedCycles hfind hborrow hspine
-    hprepared hcurrent hlive
+    hprepared hcurrent hlive (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
   exact ⟨href, href.preserves hinv⟩
 
 /-- Install the original selected current write after supported preparation.

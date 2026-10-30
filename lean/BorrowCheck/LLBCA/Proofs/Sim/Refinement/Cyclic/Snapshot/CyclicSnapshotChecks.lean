@@ -120,7 +120,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases false ∅) := by
     refine ⟨b, v, hget, hw, hsv,
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
-      hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_, ?_⟩
+      hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_, ?_, ?_⟩
     · intro hAnon
       exact hr.forgettable_lower hΩ.declsWf
         (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw
@@ -137,6 +137,10 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       -- cyclic values; the root's image is hidden-free (`hidden_wf`), so this needs the stored
       -- `bases` to mention no hidden lifetime.
       exact sorry
+    · intro a ha
+      have hhw : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+      rw [Multiset.mem_toFinset, hr.retained_eq] at ha
+      exact hhw.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
   have hpairs' := v.cyclicSnapshot_pairs false hΩ.declsWf hv hb hp hpairs
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases false ∅)

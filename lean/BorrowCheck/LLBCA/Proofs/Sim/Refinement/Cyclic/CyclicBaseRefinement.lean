@@ -209,7 +209,7 @@ theorem EnvWrite.refine_cyclicBase
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
-          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_, ?_⟩
+          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_, ?_, ?_⟩
         · intro hAnon
           exact Forgettable.of_hiddenOf_eq (w := root)
             (hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot
@@ -249,6 +249,12 @@ theorem EnvWrite.refine_cyclicBase
               Finset.mem_inter.mpr ⟨himg (Finset.mem_inter.mp hz).1, (Finset.mem_inter.mp hz).2⟩
             rw [hroot] at hz'
             exact Finset.notMem_empty z hz'
+        · have hwfH : HiddenWf D Γ Ω := by
+            simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+          intro a ha
+          rw [Multiset.mem_toFinset, hwrite.retained_congr hread (by simp only [Value.retained])]
+            at ha
+          exact hwfH.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
@@ -412,7 +418,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
-          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_, ?_⟩
+          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_, ?_, ?_⟩
         · intro hAnon
           exact hwrite.rebase_cyclicBase_forgettable_root hread hs
             (hinv.core.anonDroppable hmem hAnon) (hroot.weak hwf.declsWf) ⟨rfl, rfl⟩
@@ -428,6 +434,11 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           -- so this needs the new stored types (chosen from BC types by the caller) to mention
           -- no hidden lifetime.
           exact sorry
+        · have hwfH : HiddenWf D Γ Ω := by
+            simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+          intro a ha
+          rw [Multiset.mem_toFinset, hrepr.retained_eq] at ha
+          exact hwfH.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
