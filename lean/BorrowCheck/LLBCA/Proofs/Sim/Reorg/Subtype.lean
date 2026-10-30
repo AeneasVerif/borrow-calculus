@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Subty
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeHiddenSeg
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinctNodup
+public import BorrowCheck.LLBCA.Proofs.RetargetBotTargets
 
 @[expose] public section
 
@@ -1848,6 +1849,30 @@ private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
         EnvRead.base htargetLook htarget, rfl,
         hbranches, hle, hsteps⟩
 
+/-- A bottom holding a value read in a retargeted environment has an image, a bottom holding
+    a value reached by subtyping steps, in the same binding (`Subtype.botTargets`). -/
+private theorem RetargetedBindings.envRead_bot_target {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
+    (h : RetargetedBindings D Δ Γ Ω Λ Ω.bindings Ω'.bindings)
+    {π : Path} {v₀ : Value} {τ : BC.Value}
+    (hread : EnvRead Ω π (.bot (some v₀) τ)) :
+    ∃ (π' : Path) (v'₀ : Value) (τ' : BC.Value),
+      EnvRead Ω' π' (.bot (some v'₀) τ') ∧ SubtypeSteps D Δ Γ v₀ v'₀ := by
+  cases hread with
+  | @base source hlook hinner =>
+      obtain ⟨sourceBinding, hsourceGet, hsourceValue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      obtain ⟨targetBinding, Λ', htargetGet, hrel, hsub⟩ :=
+        h.getElem?_source hsourceGet
+      have htargetLook : Ω'.lookup π.pos = some targetBinding.2 := by
+        unfold Env.lookup
+        rw [htargetGet]
+        rfl
+      rw [hsourceValue] at hsub
+      obtain ⟨Q', v'₀, τ', htarget, hsteps⟩ := hsub.botTargets.read hinner
+      exact ⟨⟨π.pos, Q'⟩, v'₀, τ', EnvRead.base htargetLook htarget,
+        SubtypeSteps.of_reflTransGen hsteps⟩
+
 /-! ### Transporting the cyclic loan/borrow pair
 
 `Subtype-CyclicMutableLoan` preserves the loan identifier and the base future
@@ -3146,11 +3171,8 @@ private theorem RetargetedBindings.hiddenConstraintsValid {Δ : TyVarCtx}
         subst hb
         exact ⟨v_l', .anon hm', .step hsub⟩
     | bot hr =>
-        -- TODO(exadt-w3): a root `⊥(v₀, τ)` of `hidden_constraints_valid` (7e3b11d9) across a
-        -- retargeting: the bottom is kept as `⊥(v'₀, τ')` (Subtype-Bot-Bot-Value, Subtype-Bot
-        -- only wraps) with `v₀ ⊑ v'₀`; needs the analogue of `Subtype.sharedLoanTargets` for
-        -- bottoms holding a value.
-        sorry
+        obtain ⟨π', v_l', τ', hr', hsteps⟩ := hbindings.envRead_bot_target hr
+        exact ⟨v_l', .bot hr', hsteps⟩
   have hseg : ∀ {u u' w : Value} {P : PathElems}, ContentSteps D Δ u u' → Read u P w →
       HiddenPathConds Γ c.shorter u P → Value.HiddenKey w w →
       ∃ P' w', Read u' P' w' ∧ HiddenPathConds Γ c.shorter u' P' ∧ Value.HiddenKey w w' := by
