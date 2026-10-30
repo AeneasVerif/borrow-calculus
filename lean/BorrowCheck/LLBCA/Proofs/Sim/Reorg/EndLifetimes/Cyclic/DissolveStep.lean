@@ -366,7 +366,7 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     (hfuture : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha)) ∅ .regular f_b f_l)
     (hdisj : Path.Disjoint π_l π_b)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    (hreturn : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
+    (hreturn : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha)) ∅ .regular (latestFuture p ts_b) f_b) :
     ∃ Ω',
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -379,7 +379,7 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
         (fun hf => hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hf.1)))
       (fun hβ₀ => absurd hβ₀ hdead.not_live)
   have htyped : HasType D Δ (Γ.killSet Alpha) ∅ out f_l := by
-    refine HasType.trans_ext (HasType.of_subtype ?_) hfuture
+    refine HasType.trans_ext (HasType.of_ext ?_) hfuture
     rw [hto]
     exact hreturn
   have hfutureAny : ∀ {π : Path} {vis' : Bool} {α_l : Lifetime}
