@@ -21,11 +21,13 @@ instantiated field type, `BC.ExtForgettable.adt_fieldTypes`), or unfolded again
 wrapped constructor application or folded ADT to its fields, each under the shared-loan wrappers
 of `a`.
 
-Two cases are not covered (documented at the corresponding cases):
-* an unfold at an instantiation `γ⃗'` different from the one `γ⃗` of the preceding fold (the
-  fields are then related to `τf(γ⃗)` while the chain continues from `τf(γ⃗')`);
-* ExtForgettable-Cons-Exists binding a non-empty `γ⃗` at a live `μ^?`: the fields are forgotten
-  assuming `μ^? ≤ γ⃗` (session-2026-10-29 counterexample).
+When the final forgettability is ExtForgettable-Cons-Exists binding `γ⃗` at a live `μ^?`, the
+fields are forgotten assuming `μ^? ≤ γ⃗`; the decomposition returns the binders, which
+Forgettable-Adt (`cons = true`) binds in turn (`ConsSpine.xf`, `chainForget.cons_inv_mu`).
+
+One case is not covered (documented at the corresponding case): an unfold at an instantiation
+`γ⃗'` different from the one `γ⃗` of the preceding fold (the fields are then related to `τf(γ⃗)`
+while the chain continues from `τf(γ⃗')`).
 
 Proof-only. -/
 
@@ -180,13 +182,20 @@ end Forget
 
 /-- **Forgetting a wrapped constructor application or folded ADT forgets its fields**, at the
     same `μ^?` and `inside`, in contexts binding pairwise disjoint parts of the bindable
-    lifetimes. -/
+    lifetimes, over the lifetime context extended by `μ^? ≤ γ⃗` for the existential lifetimes
+    `γ⃗` that the constructor application binds by ExtForgettable-Cons-Exists at a live `μ^?`
+    (`γ⃗ = []` otherwise): bindable, pairwise distinct, disjoint from the parts, and of the
+    existential arity of the constructor. -/
 theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftCtx} :
     ∀ {a : BC.Value} {ρs : List BC.Value}, ConsSpine D T n a ρs → ∀ {Γ : BC.ExtLftCtx}
       {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool}, Γ.ctx = Γ₀ →
       a.WellFormed D Δ → BC.ExtForgettable D Δ Γ μ Α inside a →
-      ∃ Xs, XsOk Γ.exists Xs ∧ ∀ i (hi : i < ρs.length),
-        BC.ExtForgettable D Δ ⟨Γ₀, Xs i, ∅⟩ μ Α inside ρs[i] := by
+      ∃ (γs : List Lifetime) (Xs : Nat → Finset Lifetime), XsOk Γ.exists Xs ∧
+        (∀ γ ∈ γs, γ ∈ Γ.exists) ∧ γs.Nodup ∧ (∀ i, ∀ γ ∈ γs, γ ∉ Xs i) ∧
+        (γs ≠ [] → ¬ BC.LftDead Γ₀ μ ∧
+          ∃ T_d, D.HasTypeDecl T T_d ∧ γs.length = (T_d.ctorExists n).length) ∧
+        ∀ i (hi : i < ρs.length), BC.ExtForgettable D Δ
+          ⟨Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs), Xs i, ∅⟩ μ Α inside ρs[i] := by
   intro a ρs h
   induction h with
   | cons he =>
@@ -196,30 +205,34 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
     | @cons _ _ _ _ _ _ _ _ _ _ Γs hv _ _ _ _ hsplit hlenΓ hfields =>
       injection hv with _ _ _ hυ
       subst hυ
-      refine ⟨_, hsplit.xsOk, fun i hi => ?_⟩
+      refine ⟨[], _, hsplit.xsOk, by simp, List.nodup_nil, by simp, by simp, fun i hi => ?_⟩
       have hi' : i < Γs.length := by omega
       have hx := (BC.ExtSubtype.equiv_all.2 (hfields i hi) _ (extCtx_equiv_plain _))
       rw [hsplit.ctx_eq i hi'] at hx
+      rw [BC.LftCtx.extend_leEach_nil]
       simp only [hi', dif_pos]
       exact hx
-    | @consExists _ Γ' _ _ _ _ _ _ _ _ _ γs Γs hv _ _ _ _ _ _ _ hΓ' hsplit hlenΓ hfields =>
-      injection hv with _ _ _ hυ
-      subst hυ hΓ'
+    | @consExists _ Γ' _ _ _ _ _ _ _ _ _ γs Γs hv hd _ _ _ hlenγ hγsub hnodup hΓ' hsplit hlenΓ
+        hfields =>
+      injection hv with hT hn' _ hυ
+      subst hT hn' hυ hΓ'
+      have hsub : ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC
+          (BC.LftOptConstraint.leEach μ γs)).exists ⊆ Γ.exists \ γs.toFinset := by
+        intro x hx
+        simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withExists,
+          Finset.mem_inter] at hx
+        exact hx.1
       by_cases hγ : γs = [] ∨ BC.LftDead Γ.ctx μ
       case pos =>
         have hctx : Γ.ctx.extend [] (BC.LftOptConstraint.leEach μ γs) = Γ.ctx := by
           rcases hγ with hγ | hγ
           case inl =>
             subst hγ
-            exact BC.LftCtx.extend_nil_leEach_none Γ.ctx []
+            exact BC.LftCtx.extend_leEach_nil Γ.ctx μ
           case inr => exact BC.LftCtx.extend_nil_leEach_dead hγ γs
-        have hsub : ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC
-            (BC.LftOptConstraint.leEach μ γs)).exists ⊆ Γ.exists := by
-          intro x hx
-          simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withExists,
-            Finset.mem_inter, Finset.mem_sdiff] at hx
-          exact hx.1.1
-        refine ⟨_, hsplit.xsOk.mono hsub, fun i hi => ?_⟩
+        refine ⟨[], _, hsplit.xsOk.mono (hsub.trans Finset.sdiff_subset), by simp,
+          List.nodup_nil, by simp, by simp, fun i hi => ?_⟩
+        rw [BC.LftCtx.extend_leEach_nil]
         have hi' : i < Γs.length := by omega
         have hx := (BC.ExtSubtype.equiv_all.2 (hfields i hi) _ (extCtx_equiv_plain _))
         rw [hsplit.ctx_eq i hi'] at hx
@@ -228,37 +241,19 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
         simp only [hi', dif_pos]
         exact hx
       case neg =>
-        -- TODO(exadt-w4): ExtForgettable-Cons-Exists binding a non-empty `γ⃗` at a live `μ^?`
-        -- forgets the fields assuming `μ^? ≤ γ⃗`, which a field forgotten in `ext(Γ)` cannot
-        -- assume, and Forgettable-Adt (`cons = true`) only assumes `μ^? ≤ η⃗` for the hidden
-        -- list `η⃗` of the value. This decomposition is FALSE there. Counterexample
-        -- (2026-10-29, exadt/w4): `struct T<'a, ∃e> { f: &'e mut &'a int }` (`'a` invariant);
-        -- `m, β, β₀` live, `β ≤ β₀`, `γ` hidden, otherwise unrelated;
-        -- `v = T::0 { MB(ℓ, β₀, β, τ_p, τ_p, SB(γ, int)) }` with `τ_p = &m int` and hidden list
-        -- `[]`, typed at `cons T 0 [] [&β mut (&m int | &γ int)]` (HasType-MutBorrow over
-        -- HasType-Exact; nothing binds), `μ^? = m`, `Α = ∅`, `Y = 0`, `Z = [γ]`. BC: the empty
-        -- chain and ExtForgettable-Cons-Exists binding `γ` (`X = {γ}`): the kill chain
-        -- `&γ int ≤ &m int` holds in `Γ ∪ {m ≤ γ}`. LLBCα: Forgettable-MutableBorrow of the
-        -- field in `Γ ∪ {m ≤ []} = Γ` needs a chain `&γ int ≤* &m int` in `kill(Γ, β)`, i.e.
-        -- `m ≤ γ`: not derivable (binding `γ` adds no ordering); no `chain_forget` of the field
-        -- type `&β mut (&m int | &γ int)` in `ext(Γ)` exists either. Missing: the binder-form
-        -- side condition of session 34/35 (`γ⃗ ⊆ η⃗` or `Γ ⊢ μ^? ≤ γ⃗` for the binders of the
-        -- forget part), or an owner decision (Forgettable-Adt at `cons = true` assuming
-        -- `μ^? ≤ γ⃗` for binders paid by the budget). A forget part binding nothing at the
-        -- callers (`X = ∅`, stored payloads) does not suffice (Session 38): the stops of a
-        -- chain (ExtSubtype-Bot, -MutableLoan-Right) forget at `μ^? = ∅` in the step's context,
-        -- binding lifetimes of that step, and below a mutable borrow of the stopped type its
-        -- content is forgotten at the live borrow lifetime with those binders. Nor does the
-        -- enclosing borrow's kill chain pay them (Session 39, FALSE): with `T` as above and
-        -- `α, β, m` live non-hidden, `γ` live hidden, `m ≤ α` only, the type
-        -- `&α mut (⊥ C | C)`, `C = cons T 0 [] [&β mut (&m int | &γ int)]`, is forgettable
-        -- binding `γ` at any `μ^?`: the kill chain `C ≤ ⊥ C` in `kill(Γ, α)` is ExtSubtype-Bot,
-        -- its forgettability binds `γ` by Cons-Exists at `μ^? = ∅` and `&γ int ≤ &m int` holds
-        -- there because `m` is dead; the content binds `γ` at `μ^? = α`. The LLBCα value
-        -- `MB(α, ⊥ C, T::0{ MB(β, &m int, SB(γ, int)) }[])` is not forgettable (its content's
-        -- field needs `m ≤ γ` in `kill(Γ, β)`), and a typing of it at `⊥ C` through that step
-        -- (budget `[γ]`) makes `HasTypeY.forgetA` FALSE.
-        sorry
+        have hne : γs ≠ [] := fun h => hγ (Or.inl h)
+        have hlive : ¬ BC.LftDead Γ.ctx μ := fun h => hγ (Or.inr h)
+        refine ⟨γs, _, hsplit.xsOk.mono (hsub.trans Finset.sdiff_subset),
+          fun γ hγ' => hγsub (List.mem_toFinset.mpr hγ'), hnodup, fun i γ hγ' hx => ?_,
+          fun _ => ⟨hlive, _, hd, hlenγ⟩, fun i hi => ?_⟩
+        · have hx' := hsub ((hsplit.xsOk).1 i hx)
+          exact (Finset.mem_sdiff.mp hx').2 (List.mem_toFinset.mpr hγ')
+        · have hi' : i < Γs.length := by omega
+          have hx := (BC.ExtSubtype.equiv_all.2 (hfields i hi) _ (extCtx_equiv_plain _))
+          rw [hsplit.ctx_eq i hi'] at hx
+          simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withExists] at hx
+          simp only [hi', dif_pos]
+          exact hx
     | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | mutLoan hv
     | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | adt hv | struct hv
     | symbolic hv | ifThenElse hv => cases hv
@@ -273,7 +268,9 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
       obtain rfl := hd.unique hd₁
       have hx := BC.ExtForgettable.adt_toExt (μ := μ) (Α := Α) (inside := inside) hd hlenα
         hlenτ hent hvars
-      refine ⟨fun _ => ∅, XsOk.empty _, fun i hi => ?_⟩
+      refine ⟨[], fun _ => ∅, XsOk.empty _, by simp, List.nodup_nil, by simp, by simp,
+        fun i hi => ?_⟩
+      rw [BC.LftCtx.extend_leEach_nil]
       exact BC.ExtForgettable.adt_fieldTypes hD hd hw hx n μ (List.getElem_mem hi)
     | @struct _ _ _ _ _ _ _ _ _ _ Γs hv hd₂ _ _ hone hex _ _ hτf hsplit hlenΓ hfields =>
       injection hv with hT hα hτs
@@ -285,12 +282,13 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
       subst hn0
       have hγ0 : γs = [] := List.eq_nil_of_length_eq_zero (by rw [hγ, hex]; rfl)
       subst hγ0
-      refine ⟨_, hsplit.xsOk, fun i hi => ?_⟩
+      refine ⟨[], _, hsplit.xsOk, by simp, List.nodup_nil, by simp, by simp, fun i hi => ?_⟩
       have hi' : i < Γs.length := by
         simp only [BC.TypeDecl.fieldTypes, List.length_map] at hi
         omega
       have hx := (BC.ExtSubtype.equiv_all.2 (hfields i hi' hi) _ (extCtx_equiv_plain _))
       rw [hsplit.ctx_eq i hi'] at hx
+      rw [BC.LftCtx.extend_leEach_nil]
       simp only [hi', dif_pos]
       exact hx
     | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | mutLoan hv
@@ -299,27 +297,44 @@ theorem ConsSpine.xf (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.LftC
   | mutLoan he _ ih =>
     intro Γ μ Α inside hΓ hw hf
     subst he
-    obtain ⟨Xs, hXs, hx⟩ := ih (Γ := Γ.seal) hΓ (BC.Value.WellFormed.mutLoan_iff.mp hw).1
-      hf.mutLoan_inv'
-    exact ⟨Xs, hXs.mono (by simp), hx⟩
+    obtain ⟨γs, Xs, hXs, hγE, hnd, hγX, hγT, hx⟩ := ih (Γ := Γ.seal) hΓ
+      (BC.Value.WellFormed.mutLoan_iff.mp hw).1 hf.mutLoan_inv'
+    exact ⟨γs, Xs, hXs.mono (by simp), fun γ hγ' => absurd (hγE γ hγ') (by simp), hnd, hγX,
+      hγT, hx⟩
   | resLoan he _ ih =>
     intro Γ μ Α inside hΓ hw hf
     subst he
-    obtain ⟨Xs, hXs, hx⟩ := ih (Γ := Γ.seal) hΓ (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1
-      hf.resLoan_inv'.mutLoan_inv'
-    exact ⟨Xs, hXs.mono (by simp), hx⟩
+    obtain ⟨γs, Xs, hXs, hγE, hnd, hγX, hγT, hx⟩ := ih (Γ := Γ.seal) hΓ
+      (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hf.resLoan_inv'.mutLoan_inv'
+    exact ⟨γs, Xs, hXs.mono (by simp), fun γ hγ' => absurd (hγE γ hγ') (by simp), hnd, hγX,
+      hγT, hx⟩
   | @shrLoan a a' ρs ρs' α he hρ _ ih =>
     intro Γ μ Α inside hΓ hw hf
     subst he hρ hΓ
     obtain ⟨hnf, hin, hor⟩ := hf.shrLoan_inv_full
-    obtain ⟨Xs, hXs, hx⟩ := ih (Γ := Γ.restrict α) rfl
+    obtain ⟨γs, Xs, hXs, hγE, hnd, hγX, hγT, hx⟩ := ih (Γ := Γ.restrict α) rfl
       (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hin
-    refine ⟨Xs, hXs.mono (restrict_exists_subset Γ α), fun i hi => ?_⟩
+    have hle := BC.Ctx.Le.self_extend_nil Γ.ctx (BC.LftOptConstraint.leEach μ γs)
+    let Γp : BC.ExtLftCtx := ⟨Γ.ctx.extend [] (BC.LftOptConstraint.leEach μ γs), Γ.exists,
+      Γ.consumed⟩
+    refine ⟨γs, Xs, hXs.mono (restrict_exists_subset Γ α),
+      fun γ hγ' => restrict_exists_subset Γ α (hγE γ hγ'), hnd, hγX, hγT, fun i hi => ?_⟩
     have hi' : i < ρs'.length := by simpa using hi
+    have hXp : Xs i ⊆ (Γp.restrict α).exists := by
+      intro x hx'
+      have hxr := hXs.1 i hx'
+      simp only [BC.ExtLftCtx.restrict, Finset.mem_filter] at hxr ⊢
+      exact ⟨hxr.1, hle.lftLe hxr.2⟩
+    have hor' : inside = true ∨ BC.LftDead Γp.ctx α ∨
+        ∃ γ ∈ Α, Γp.NotForbidden γ ∧ BC.LftLe Γp.ctx α γ := by
+      rcases hor with h | h | ⟨γ, hγ', hnfγ, hαγ⟩
+      case inl => exact Or.inl h
+      case inr.inl => exact Or.inr (Or.inl (hle.lftDead h))
+      case inr.inr => exact Or.inr (Or.inr ⟨γ, hγ', hnfγ, hle.lftLe hαγ⟩)
     simp only [List.getElem_map]
-    exact xf_shrLoan_rewrap (fun a ha hmem => hnf a ha
-      (Finset.mem_union_left _ (restrict_exists_subset Γ α (hXs.1 i hmem)))) (hXs.1 i)
-      (hx i hi') hor
+    exact xf_shrLoan_rewrap (Γ := Γp) (fun a ha hmem => hnf a ha
+      (Finset.mem_union_left _ (restrict_exists_subset Γ α (hXs.1 i hmem)))) hXp
+      (hx i hi') hor'
 
 /-! ### One step -/
 
@@ -554,7 +569,8 @@ theorem ConsSpine.step (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.Lf
   case bot =>
     intro Γ Α m v₀ v₁ τ τ_b he₀ _ hxf _ _ _ _ _ _ hw ρs hR
     subst he₀
-    obtain ⟨Xs, hXs, hx⟩ := hR.xf hD rfl hw hxf
+    obtain ⟨_, Xs, hXs, -, -, -, -, hx⟩ := hR.xf hD rfl hw hxf
+    simp only [BC.LftCtx.extend_nil_leEach_none] at hx
     exact ⟨Xs, hXs, Or.inr fun i hi => Or.inl ⟨Xs i, subset_rfl, false, hx i hi, Or.inl rfl⟩⟩
   case mutLoanRight =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ hxf ih _ hm _ hnfΑ hw ρs hR
@@ -568,7 +584,8 @@ theorem ConsSpine.step (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.Lf
       exact ih'.mapId (by simp) (fun ρs' hR' => .mutLoan rfl hR') (fun _ _ _ _ hs => hs)
         (fun _ _ _ hst => hst.mapB (fun hB => .mutLoanInner rfl hB))
     case neg =>
-      obtain ⟨Xs, hXs, hx⟩ := hR.xf hD rfl hw hxf
+      obtain ⟨_, Xs, hXs, -, -, -, -, hx⟩ := hR.xf hD rfl hw hxf
+      simp only [BC.LftCtx.extend_nil_leEach_none] at hx
       exact ⟨Xs, hXs, Or.inr fun i hi =>
         Or.inl ⟨Xs i, subset_rfl, true, hx i hi, Or.inr (.mutLoanLive rfl hd)⟩⟩
   case mutLoan =>
@@ -839,13 +856,53 @@ private theorem cons_budget {n : Nat} {Ys : Nat → Multiset Lifetime} {Xs : Nat
   rw [Multiset.count_add, cons_count_finset_val] at h₂
   omega
 
+/-- A `chain_forget` whose chain is in `ext(Γ₀)` and whose final forgettability is in a
+    context over `Γ₁` (the lifetime context extended by the constraints a constructor
+    application assumes when it binds its existential lifetimes, ExtForgettable-Cons-Exists).
+    Proof-only. -/
+def chainForgetExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ₁ : BC.LftCtx) (μ : Option Lifetime)
+    (Α : BC.LftSet) (Y : Multiset Lifetime) (inside : Bool) (τ : BC.Value) : Prop :=
+  ∃ (Y₁ : Multiset Lifetime) (X : Finset Lifetime) (τ' : BC.Value), Y₁ + X.val ≤ Y ∧
+    Chain D Δ (.ext Γ₀) Y₁ Α .regular τ τ' ∧
+    BC.ExtForgettable D Δ.toBC ⟨Γ₁, X, ∅⟩ μ Α inside τ'
+
+/-- A `chain_forget` in `ext(Γ₀)` is a `chainForgetExt` with the same context. -/
+theorem chainForget.toExt' {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside τ) : chainForgetExt D Δ Γ₀ Γ₀ μ Α Y inside τ := by
+  obtain ⟨Y₁, X, τ', hle, _, hc, hxf⟩ := h
+  rw [extCtx_withExists] at hxf
+  exact ⟨Y₁, X, τ', hle, hc, hxf⟩
+
+/-- The binders of a constructor application and the components' budgets, listed. -/
+private theorem cons_budget_binders {n : Nat} {Ys : Nat → Multiset Lifetime}
+    {Xs : Nat → Finset Lifetime} {Y Y₁ : Multiset Lifetime} {X : Finset Lifetime}
+    {γs : List Lifetime} (hnd : γs.Nodup)
+    (hb : ∀ γ, (∑ i ∈ Finset.range n, ((Ys i).count γ + if γ ∈ Xs i then 1 else 0)) +
+      (if γ ∈ γs then 1 else 0) ≤ Y₁.count γ + if γ ∈ X then 1 else 0)
+    (hle : Y₁ + X.val ≤ Y) :
+    (γs : Multiset Lifetime) + lftBudgetSum (List.ofFn (fun i : Fin n => Ys i + (Xs i).val)) ≤
+      Y := by
+  unfold lftBudgetSum
+  rw [List.sum_ofFn, Multiset.le_iff_count]
+  intro γ
+  rw [Multiset.count_add, Multiset.count_sum',
+    Fin.sum_univ_eq_sum_range (fun i => Multiset.count γ (Ys i + (Xs i).val)) n,
+    Multiset.coe_count, List.Nodup.count hnd]
+  simp only [Multiset.count_add, cons_count_finset_val]
+  have h₁ := hb γ
+  have h₂ := Multiset.le_iff_count.mp hle γ
+  rw [Multiset.count_add, cons_count_finset_val] at h₂
+  omega
+
 /-- **The `chain_forget` decomposition at a constructor application (budget split)**: a
-    `chain_forget` of `cons T c τ⃗₀ σ⃗` in `ext(Γ₀)` gives one of each field in `ext(Γ₀)`, at the
-    same `inside`, at
-    the same `μ^?` (or at `μ^? = ∅` for every component when the chain stops), with budgets
-    `Y⃗` summing to at most `Y`: each component's budget is exactly what its own chain and
-    forgettability bind. The budget binds no dead lifetime and no enclosing shared-loan
-    lifetime. -/
+    `chain_forget` of `cons T c τ⃗₀ σ⃗` in `ext(Γ₀)` gives one of each field, at the same
+    `inside`, with budgets `Y⃗` summing, with the existential lifetimes `γ⃗` the constructor
+    application binds (pairwise distinct, of its existential arity), to at most `Y`: either at
+    the same `μ^?`, each chain in `ext(Γ₀)` and its forgettability over `Γ₀ ∪ {μ^? ≤ γ⃗}`
+    (ExtForgettable-Cons-Exists), or, when the chain stops, at `μ^? = ∅` in `ext(Γ₀)` with
+    `γ⃗ = []`. Each component's budget is exactly what its own chain and forgettability bind.
+    The budget binds no dead lifetime and no enclosing shared-loan lifetime. -/
 theorem chainForget.cons_inv (hD : D.WellFormed) {T : String} {c : Nat} {τs₀ : List BC.Value}
     {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
     {Y : Multiset Lifetime} {inside : Bool} {τs : List BC.Value}
@@ -853,10 +910,14 @@ theorem chainForget.cons_inv (hD : D.WellFormed) {T : String} {c : Nat} {τs₀ 
     (hw : (BC.Value.cons T c τs₀ τs).WellFormed D Δ.toBC)
     (hlive : ∀ γ ∈ Y, ¬ BC.LftDead Γ₀ (some γ))
     (hΑY : ∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Y) :
-    ∃ Ys : List (Multiset Lifetime), Ys.length = τs.length ∧ lftBudgetSum Ys ≤ Y ∧
+    ∃ (γs : List Lifetime) (Ys : List (Multiset Lifetime)), Ys.length = τs.length ∧
+      (γs : Multiset Lifetime) + lftBudgetSum Ys ≤ Y ∧ γs.Nodup ∧
+      (γs ≠ [] → ¬ BC.LftDead Γ₀ μ ∧
+        ∃ T_d, D.HasTypeDecl T T_d ∧ γs.length = (T_d.ctorExists c).length) ∧
       ((∀ i (hi : i < τs.length) (hi' : i < Ys.length),
-          chainForget D Δ (.ext Γ₀) μ Α Ys[i] inside τs[i]) ∨
-        ∀ i (hi : i < τs.length) (hi' : i < Ys.length),
+          chainForgetExt D Δ Γ₀ (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs)) μ Α Ys[i]
+            inside τs[i]) ∨
+        γs = [] ∧ ∀ i (hi : i < τs.length) (hi' : i < Ys.length),
           chainForget D Δ (.ext Γ₀) none Α Ys[i] inside τs[i]) := by
   obtain ⟨Y₁, X, τ', hle, _, hc, hxf⟩ := h
   have hY₁ : Y₁ ≤ Y := le_trans (Multiset.le_add_right _ _) hle
@@ -868,23 +929,31 @@ theorem chainForget.cons_inv (hD : D.WellFormed) {T : String} {c : Nat} {τs₀ 
   obtain ⟨Ys, hres⟩ := ConsSpine.chain hD hc hw hlive₁ hΑY₁ (.cons rfl)
   rcases hres with ⟨ρs', hR, hlen, hb, hcs⟩ | ⟨Xs, hb, hst⟩
   case inl =>
-    obtain ⟨Zs, hZs, hx⟩ := hR.xf hD rfl (hc.wf_fwd hD hw) hxf
-    refine ⟨List.ofFn (fun i : Fin τs.length => Ys i + (Zs i).val), by simp,
-      cons_budget (fun γ => ?_) hle, Or.inl fun i hi hi' => ?_⟩
+    obtain ⟨γs, Zs, hZs, hγX, hnd, hγZ, hγT, hx⟩ := hR.xf hD rfl (hc.wf_fwd hD hw) hxf
+    refine ⟨γs, List.ofFn (fun i : Fin τs.length => Ys i + (Zs i).val), by simp,
+      cons_budget_binders hnd (fun γ => ?_) hle, hnd, hγT, Or.inl fun i hi hi' => ?_⟩
     · rw [Finset.sum_add_distrib]
       have h₁ := hb γ
       have h₂ : ∑ i ∈ Finset.range τs.length, (if γ ∈ Zs i then 1 else 0) ≤
           if γ ∈ X then 1 else 0 := hZs.sum_le γ τs.length
       change _ ≤ Y₁.count γ at h₁
-      omega
+      by_cases hγ : γ ∈ γs
+      case pos =>
+        have h₀ : ∑ i ∈ Finset.range τs.length, (if γ ∈ Zs i then 1 else 0) = 0 :=
+          Finset.sum_eq_zero fun i _ => if_neg (hγZ i γ hγ)
+        rw [if_pos hγ, if_pos (hγX γ hγ)]
+        omega
+      case neg =>
+        rw [if_neg hγ]
+        omega
     · have hi'' : i < ρs'.length := by omega
       simp only [List.getElem_ofFn]
-      refine ⟨Ys i, Zs i, ρs'[i], le_rfl, by simp [BC.ExtLftCtx.ext], hcs i hi hi'', ?_⟩
-      rw [extCtx_withExists]
-      exact hx i hi''
+      exact ⟨Ys i, Zs i, ρs'[i], le_rfl, hcs i hi hi'', hx i hi''⟩
   case inr =>
-    refine ⟨List.ofFn (fun i : Fin τs.length => Ys i + (Xs i).val), by simp,
-      cons_budget (fun γ => (hb γ).trans (Nat.le_add_right _ _)) hle, Or.inr fun i hi hi' => ?_⟩
+    refine ⟨[], List.ofFn (fun i : Fin τs.length => Ys i + (Xs i).val), by simp, ?_,
+      List.nodup_nil, by simp, Or.inr ⟨rfl, fun i hi hi' => ?_⟩⟩
+    · rw [Multiset.coe_nil, zero_add]
+      exact cons_budget (fun γ => (hb γ).trans (Nat.le_add_right _ _)) hle
     obtain ⟨ρ', hc', X', hX', j, hx, hB⟩ := hst i hi
     have hx' : BC.ExtForgettable D Δ.toBC ⟨Γ₀, X', ∅⟩ none Α inside ρ' := by
       cases inside with
@@ -900,7 +969,8 @@ theorem chainForget.cons_inv (hD : D.WellFormed) {T : String} {c : Nat} {τs₀ 
     exact hx'
 
 /-- `chainForget.cons_inv` without residual: the stop branch moved from `μ^? = ∅` to `μ^?` by
-    `chainForget.none_mu` (no lifetime of the budget below `μ^?`). -/
+    `chainForget.none_mu` (no lifetime of the budget below `μ^?`), binding no existential
+    lifetime of the constructor. -/
 theorem chainForget.cons_inv_mu (hD : D.WellFormed) {T : String} {c : Nat}
     {τs₀ : List BC.Value} {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τs : List BC.Value}
@@ -909,21 +979,27 @@ theorem chainForget.cons_inv_mu (hD : D.WellFormed) {T : String} {c : Nat}
     (hlive : ∀ γ ∈ Y, ¬ BC.LftDead Γ₀ (some γ))
     (hΑY : ∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Y)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) μ) :
-    ∃ Ys : List (Multiset Lifetime), Ys.length = τs.length ∧ lftBudgetSum Ys ≤ Y ∧
+    ∃ (γs : List Lifetime) (Ys : List (Multiset Lifetime)), Ys.length = τs.length ∧
+      (γs : Multiset Lifetime) + lftBudgetSum Ys ≤ Y ∧ γs.Nodup ∧
+      (γs ≠ [] → ¬ BC.LftDead Γ₀ μ ∧
+        ∃ T_d, D.HasTypeDecl T T_d ∧ γs.length = (T_d.ctorExists c).length) ∧
       ∀ i (hi : i < τs.length) (hi' : i < Ys.length),
-        chainForget D Δ (.ext Γ₀) μ Α Ys[i] inside τs[i] := by
-  obtain ⟨Ys, hlen, hsum, hres⟩ := h.cons_inv hD hwc hlive hΑY
-  refine ⟨Ys, hlen, hsum, ?_⟩
-  rcases hres with hres | hres
+        chainForgetExt D Δ Γ₀ (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs)) μ Α Ys[i]
+          inside τs[i] := by
+  obtain ⟨γs, Ys, hlen, hsum, hnd, hγT, hres⟩ := h.cons_inv hD hwc hlive hΑY
+  refine ⟨γs, Ys, hlen, hsum, hnd, hγT, ?_⟩
+  rcases hres with hres | ⟨rfl, hres⟩
   case inl => exact hres
   case inr =>
     intro i hi hi'
     have hYi : Ys[i] ≤ Y := by
       refine le_trans ?_ hsum
+      refine le_trans ?_ (Multiset.le_add_left _ _)
       unfold lftBudgetSum
       exact cons_le_sum (List.getElem_mem hi')
-    exact (hres i hi hi').none_mu hD (hw _ (List.getElem_mem hi))
-      (fun x hx => hnb x (Multiset.mem_of_le hYi hx))
+    rw [BC.LftCtx.extend_leEach_nil]
+    exact ((hres i hi hi').none_mu hD (hw _ (List.getElem_mem hi))
+      (fun x hx => hnb x (Multiset.mem_of_le hYi hx))).toExt'
 
 end ChainLevel
 

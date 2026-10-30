@@ -1849,12 +1849,12 @@ private theorem HasTypeY.addLiveBot {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {α : Li
   -- forgettability of `τ'` (in `Γ[exists := Γ.exists ∪ X]`) transport after renaming `α` away
   -- along `swap(α, δ)` as in `chainForget.addLive` (keeping `τ' ~ τ_b` by
   -- `Compat.substLifetimes`), but `chainForget.addLive` is stated for `ext(Γ)` of an LLBCα
-  -- context with `AllValidLifetimes` of the image; and the LLBCα forgettability
-  -- `ForgettableU Γ none Α Y U false v` transports by `Forgettable.addLive` only in `ext(Γ)`
-  -- with `Value.WellFormed` / `AllValidLifetimes` of `v`. Missing: both transports in a context
-  -- `⟨Γ, ∅, C⟩` (possibly `kill(Γ, α₀)`) from the weak well-formedness of `v`; in a consuming
-  -- context the padding steps of the forgettability leaves need `no_forbidden(C, L)`, as for
-  -- `ForgettableU.endKBot`.
+  -- context with `AllValidLifetimes` of the image; and the LLBCα forgettability, now in
+  -- `ext(Γ.ctx)` (HasType-Bot checks it with nothing consumed), transports by
+  -- `Forgettable.addLive` only with `Value.WellFormed` / `AllValidLifetimes` of `v` and at
+  -- `U = Y`. Missing: the chain / BC transport in a context `⟨Γ, ∅, C⟩` with `α ∉ C`
+  -- (possibly `kill(Γ, α₀)`), and the forgettability transport (at `U ≤ Y`) from the weak
+  -- well-formedness of `v`.
   sorry
 
 /-- **Positional typing across the addition of a fresh live lifetime**, at the endings of the

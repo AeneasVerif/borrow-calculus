@@ -150,14 +150,148 @@ theorem ExtConeLe.ext_extend_leEach {E : Finset Lifetime} {Γ₀ : BC.LftCtx}
     BC.LftCtx.extend_nil_leEach_none] at hE
   exact hE
 
+/-! ### The binders of a constructor application (ExtForgettable-Cons-Exists)
+
+Forgetting a constructor application at a live `μ^?` may bind its existential lifetimes `γ⃗` to
+hidden lifetimes of the budget and assume `μ^? ≤ γ⃗` in its fields; Forgettable-Adt assumes the
+same (`cons = true`). The fields are transported in the LLBCα context `Γ ∪ {μ^? ≤ γ⃗}`, which
+keeps the hidden lifetimes of `Γ`, and then moved into the field context
+`Γ ∪ {μ^? ≤ η⃗} ∪ {μ^? ≤ γ⃗}` of Forgettable-Adt. -/
+
+open Classical in
+/-- An extension by constraints `μ^? ≤ γ` with live `γ⃗` kills nothing, hence keeps the frozen
+    lifetimes. -/
+theorem BC.LftCtx.extend_leEach_frozen {Γ : BC.LftCtx} {μ : Option Lifetime}
+    {γs : List Lifetime} (hγ : ∀ γ ∈ γs, γ ∈ Γ.live) :
+    (Γ.extend [] (BC.LftOptConstraint.leEach μ γs)).frozen = Γ.frozen := by
+  rw [BC.LftCtx.extend_eq_killSet]
+  show Finset.filter _ Γ.frozen = _
+  apply Finset.filter_true_of_mem
+  rintro x - ⟨k, hk, -⟩
+  obtain ⟨-, c, hc, -, hdk⟩ := BC.LftCtx.mem_extendKilled.mp hk
+  simp only [BC.LftOptConstraint.leEach, List.mem_map] at hc
+  obtain ⟨γ, hγ', rfl⟩ := hc
+  exact BC.LftDead.some_iff.mp hdk (BC.LftCtx.mem_extendPre_live.mpr (Or.inl (hγ γ hγ')))
+
+/-- `Γ ∪ {μ^? ≤ γ⃗}` is an LLBCα lifetime context with the live, frozen and hidden lifetimes of
+    `Γ`, when `μ^?` is not hidden and `γ⃗` are live. Proof-only. -/
+theorem LftCtx.exists_extend_leEach (Γ : LftCtx) {μ : Option Lifetime} {γs : List Lifetime}
+    (hμ : ∀ a, μ = some a → a ∉ Γ.hidden) (hγ : ∀ γ ∈ γs, γ ∈ (Γ : BC.LftCtx).live) :
+    ∃ Γ' : LftCtx, (Γ' : BC.LftCtx) = (Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ γs) ∧
+      Γ'.hidden = Γ.hidden ∧ (Γ' : BC.LftCtx).live = (Γ : BC.LftCtx).live := by
+  have hC : ∀ c ∈ BC.LftOptConstraint.leEach μ γs, ∃ y, c.longer = some y ∧
+      (y ∈ (Γ : BC.LftCtx).live ∨ y ∈ ([] : List Lifetime)) := by
+    intro c hc
+    simp only [BC.LftOptConstraint.leEach, List.mem_map] at hc
+    obtain ⟨γ, hγ', rfl⟩ := hc
+    exact ⟨γ, rfl, Or.inl (hγ γ hγ')⟩
+  have hlive : ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ γs)).live =
+      (Γ : BC.LftCtx).live := by
+    ext x
+    constructor
+    · intro hx
+      rcases BC.LftCtx.mem_extend_live hx with hx | hx
+      case inl => exact hx
+      case inr => exact absurd hx List.not_mem_nil
+    · intro hx
+      exact BC.LftCtx.mem_extend_live_of_longer hC (Or.inl hx)
+  refine ⟨⟨(Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ γs), Γ.hidden, ?_, ?_, ?_⟩,
+    rfl, rfl, hlive⟩
+  · intro x hx
+    rw [hlive]
+    exact Γ.hiddenLive hx
+  · show Γ.hidden ∩ ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ γs)).frozen = ∅
+    rw [BC.LftCtx.extend_leEach_frozen hγ]
+    exact Γ.hiddenFrozen
+  · intro c hc hs
+    rw [BC.LftCtx.extend_eq_killSet] at hc
+    simp only [BC.LftCtx.killSet, Finset.mem_filter] at hc
+    rcases BC.LftCtx.mem_extendPre_constraints (u := c.shorter) (v := c.longer) hc.1 with
+      h | ⟨⟨c', hc', hs', -⟩, -⟩
+    · exact Γ.hiddenConstraints _ h hs
+    · simp only [BC.LftOptConstraint.leEach, List.mem_map] at hc'
+      obtain ⟨γ, -, rfl⟩ := hc'
+      exact absurd hs (hμ _ hs')
+
+/-- The cones of the binder contexts: `Γ ∪ {μ^? ≤ γ⃗}` and `Γ ∪ {μ^? ≤ η⃗ ++ γ⃗}` give no lifetime
+    of `E` (covering `η⃗`, `γ⃗`, and above none of which is `μ^?`) a new upper bound, and the
+    second weakens the first. -/
+theorem ExtConeLe.binders {E : Finset Lifetime} {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {ηs γs : List Lifetime} (hμ : ∀ x ∈ E, ¬ BC.LftLe Γ₀ (some x) μ)
+    (hηs : ∀ η ∈ ηs, η ∈ E) (hγs : ∀ γ ∈ γs, γ ∈ E) :
+    ExtConeLe E (.ext Γ₀) (.ext (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs))) ∧
+      ExtConeLe E (.ext (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs)))
+        (.ext (Γ₀.extend [] (BC.LftOptConstraint.leEach μ (ηs ++ γs)))) := by
+  have hηγ : ∀ x ∈ ηs ++ γs, x ∈ E := fun x hx =>
+    (List.mem_append.mp hx).elim (hηs x) (hγs x)
+  have h₁ := ExtConeLe.ext_extend_leEach (Γ₀ := Γ₀) hμ hγs
+  have h₂ := ExtConeLe.ext_extend_leEach (Γ₀ := Γ₀) hμ hηγ
+  have hsat : (Γ₀.extend [] (BC.LftOptConstraint.leEach μ (ηs ++ γs))).SatisfiesList
+      (BC.LftOptConstraint.leEach μ γs) := by
+    intro c hc
+    simp only [BC.LftOptConstraint.leEach, List.mem_map] at hc
+    obtain ⟨γ, hγ, rfl⟩ := hc
+    exact BC.LftCtx.extend_satisfies_of_mem Γ₀ [] (c := ⟨μ, some γ⟩)
+      (by simp only [BC.LftOptConstraint.leEach, List.mem_map, List.mem_append]
+          exact ⟨γ, Or.inr hγ, rfl⟩)
+  refine ⟨h₁, rfl, rfl, rfl, BC.LftCtx.extend_ctxLe_of_satisfies Γ₀ [] hsat, ?_⟩
+  intro x hx δ hδ
+  exact (BC.Ctx.Le.self_extend_nil _ _).lftLe (h₂.2.2.2.2 x hx δ hδ)
+
+/-- A `chainForgetExt` whose chain context weakens into the context of its forgettability, under
+    the cone condition on its budget, is a `chain_forget` there. -/
+theorem chainForgetExt.lift (hD : D.WellFormed) {E : Finset Lifetime} {Γ₀ Γ₁ : BC.LftCtx}
+    (hR : ExtConeLe E (.ext Γ₀) (.ext Γ₁)) {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value} (hY : ∀ x ∈ Y, x ∈ E)
+    (hw : τ.WellFormed D Δ.toBC) (h : chainForgetExt D Δ Γ₀ Γ₁ μ Α Y inside τ) :
+    chainForget D Δ (.ext Γ₁) μ Α Y inside τ := by
+  obtain ⟨Y₁, X, τ', hle, hch, hxf⟩ := h
+  refine ⟨Y₁, X, τ', hle, by simp [BC.ExtLftCtx.ext], ?_, ?_⟩
+  · exact hR.chain hD (fun x hx => hY x (Multiset.mem_of_le hle (Multiset.mem_add.mpr
+      (Or.inl hx)))) (fun _ _ => Finset.notMem_empty _) (LLBCA.LftSet.Retarget.refl' _) hw hch
+  · rw [extCtx_withExists]
+    exact hxf
+
+/-- The hypotheses of the transport of a field, moved into `Γ' = Γ ∪ {μ^? ≤ γ⃗}`
+    (`LftCtx.exists_extend_leEach`): only the hidden lifetimes are read, and the lifetime
+    context weakens under the cone condition. -/
+theorem Value.WellFormed.to_binders (hD : D.WellFormed) {Γ Γ' : LftCtx} {E : Finset Lifetime}
+    (hle : BC.Ctx.Le Γ Γ') (hcone : ConeOn E Γ Γ') (hH : Γ'.hidden = Γ.hidden)
+    (hL : (Γ' : BC.LftCtx).live = (Γ : BC.LftCtx).live)
+    (hF : (Γ' : BC.LftCtx).frozen = (Γ : BC.LftCtx).frozen) {v : Value} {Α : BC.LftSet}
+    {allowDead : Bool} (hvE : ∀ x ∈ v.hiddenOf, x ∈ E) (hwf : v.WellFormed D Δ Γ Α allowDead) :
+    v.WellFormed D Δ Γ' Α allowDead :=
+  Value.WellFormed.mono_cone hD hle hcone (by rw [hF]) (by rw [hH])
+    (fun _ α hd => by
+      cases hd with
+      | mem hn => exact .mem (by rw [← hL]; exact hn)
+      | empty => exact .empty) hvE hwf
+
+theorem HiddenBudget.of_hidden_eq {Γ Γ' : LftCtx} (hH : Γ'.hidden = Γ.hidden)
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} (h : HiddenBudget Γ μ Α Y) :
+    HiddenBudget Γ' μ Α Y := by
+  unfold HiddenBudget
+  rw [hH]
+  exact h
+
+theorem TransportSide.of_hidden_eq {Γ Γ' : LftCtx} (hH : Γ'.hidden = Γ.hidden) {v : Value}
+    (h : TransportSide Γ v) : TransportSide Γ' v := by
+  unfold TransportSide
+  rw [hH]
+  exact h
+
 /-- **N3 at a constructor application** (`cons = true`): the fields' chains bind parts `Z_k` of
-    `Z` (`chainForget.cons_inv_mu`), each field is funded by its own hidden lifetimes, which add up
-    to those of the value but its hidden list `η⃗ = own(v)` (hidden-distinctness), and the fields
-    are moved into the field context `Γ ∪ {μ^? ≤ η⃗}` of Forgettable-Adt, which gives no hidden
-    lifetime a new upper bound (`μ^?` is not hidden). -/
+    `Z`, and the constructor application binds its existential lifetimes `γ⃗` (pairwise
+    distinct, disjoint from the `Z_k`) when its forgettability is ExtForgettable-Cons-Exists at
+    a live `μ^?` (`chainForget.cons_inv_mu`); each field is funded by its own hidden lifetimes,
+    which add up to those of the value but its hidden list `η⃗ = own(v)` (hidden-distinctness),
+    transported in `Γ ∪ {μ^? ≤ γ⃗}` and moved into the field context
+    `Γ ∪ {μ^? ≤ η⃗} ∪ {μ^? ≤ γ⃗}` of Forgettable-Adt binding `γ⃗`, which gives no hidden lifetime
+    a new upper bound (`μ^?` is not hidden). -/
 theorem ChainTransportW.consAdt (hD : D.WellFormed) {Γ : LftCtx} {T : String} {n : Nat}
     {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    {ηs : List Lifetime} (ih : ∀ i (hi : i < vs.length), ChainTransportW D Δ Γ vs[i]) :
+    {ηs : List Lifetime}
+    (ih : ∀ i (hi : i < vs.length) (Γ' : LftCtx), ChainTransportW D Δ Γ' vs[i]) :
     ChainTransportW D Δ Γ (.adt T n true αs? τs vs ηs) := by
   intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
   have hwc := Value.WellFormed.toBC_wf hD hwf
@@ -165,8 +299,12 @@ theorem ChainTransportW.consAdt (hD : D.WellFormed) {Γ : LftCtx} {T : String} {
   have hwτ : ∀ τ ∈ vs.map Value.toBC, τ.WellFormed D Δ.toBC :=
     (BC.Value.WellFormed.cons_iff.mp hwc).2.2
   obtain ⟨hlive, hΑZ, hnb⟩ := hb.side
-  obtain ⟨Zs, hlenZ, hsumZ, hcomp⟩ := h.cons_inv_mu hD hwc hlive hΑZ hwτ hnb
+  obtain ⟨γs, Zs, hlenZ, hsumZ, hnd, hγT, hcomp⟩ :=
+    h.cons_inv_mu hD hwc hlive hΑZ hwτ hnb
   have hlenZ' : Zs.length = vs.length := by simpa using hlenZ
+  have hsumZ' : lftBudgetSum Zs ≤ Z := le_trans (Multiset.le_add_left _ _) hsumZ
+  have hγZ : ∀ γ ∈ γs, γ ∈ Z := fun γ hγ =>
+    Multiset.mem_of_le hsumZ (Multiset.mem_add.mpr (Or.inl (Multiset.mem_coe.mpr hγ)))
   have hsumH : (vs.map Value.hiddenOf).sum ≤ F := by
     simp only [Value.own] at hF
     rw [hdist.hiddenOf_adt, add_tsub_cancel_left] at hF
@@ -185,6 +323,11 @@ theorem ChainTransportW.consAdt (hD : D.WellFormed) {Γ : LftCtx} {T : String} {
   have hsumY : lftBudgetSum (List.zipWith (· + ·) (vs.map Value.hiddenOf) Zs) ≤ F + Z := by
     unfold lftBudgetSum
     rw [sum_zipWith_add _ _ (by simp [hlenZ'])]
+    exact add_le_add hsumH hsumZ'
+  have hγsum : (γs : Multiset Lifetime) +
+      lftBudgetSum (List.zipWith (· + ·) (vs.map Value.hiddenOf) Zs) ≤ F + Z := by
+    unfold lftBudgetSum at hsumZ ⊢
+    rw [sum_zipWith_add _ _ (by simp [hlenZ']), add_left_comm]
     exact add_le_add hsumH hsumZ
   let E : Finset Lifetime := ((Value.adt T n true αs? τs vs ηs).hiddenOf + Z).toFinset
   have hEH : ∀ x ∈ E, x ∈ Γ.hidden := by
@@ -199,10 +342,29 @@ theorem ChainTransportW.consAdt (hD : D.WellFormed) {Γ : LftCtx} {T : String} {
       simp only [Value.hiddenOf, Value.hiddenAdt, Multiset.mem_add, Finset.mem_val,
         Finset.mem_union, List.mem_toFinset]
       exact Or.inl (Or.inr hη))))
-  have hR := ExtConeLe.ext_extend_leEach (Γ₀ := (Γ : BC.LftCtx)) hμE hηE
-  refine Forgettable.adtY rfl hd hshape hlenτ.symm hn hlenvs (fun h => absurd h (by simp)) rfl
-    hlenY (fun _ => ⟨hsumY, fun i hi hi' => ?_⟩) (fun h => absurd h (by simp))
-    (fun i hi hi' => ?_)
+  have hγE : ∀ γ ∈ γs, γ ∈ E := fun γ hγ =>
+    Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inr (hγZ γ hγ)))
+  have hγL : ∀ γ ∈ γs, γ ∈ (Γ : BC.LftCtx).live := fun γ hγ => by
+    by_contra hn
+    exact hlive γ (hγZ γ hγ) (.mem hn)
+  obtain ⟨Γp, hΓp, hHp, hLp⟩ := LftCtx.exists_extend_leEach Γ hb.2.2 hγL
+  obtain ⟨hRp, hRt⟩ := ExtConeLe.binders (Γ₀ := (Γ : BC.LftCtx)) hμE hηE hγE
+  have hFp : (Γp : BC.LftCtx).frozen = (Γ : BC.LftCtx).frozen := by
+    rw [hΓp]
+    exact BC.LftCtx.extend_leEach_frozen hγL
+  have hleP : BC.Ctx.Le (Γ : BC.LftCtx) (Γp : BC.LftCtx) := by
+    rw [hΓp]
+    exact BC.Ctx.Le.self_extend_nil _ _
+  have hconeP : ConeOn E (Γ : BC.LftCtx) (Γp : BC.LftCtx) := by
+    rw [hΓp]
+    exact hRp.2.2.2.2
+  refine .adt (γs := γs) rfl hd hshape hlenτ.symm hn hlenvs (fun h => absurd h (by simp))
+    (fun h => absurd h (by simp)) (fun hne => ?_) (by simp [BC.ExtLftCtx.ext]) rfl hlenY hlenY
+    (fun _ => ⟨hsumY, hγsum, fun i hi hi' => ?_⟩) (fun h => absurd h (by simp))
+    (fun _ _ _ => le_rfl) (fun i hi hi' _ => ?_)
+  · obtain ⟨-, T_d', hd', hlen'⟩ := hγT hne
+    obtain rfl := hd.unique hd'
+    exact ⟨hlen', hnd⟩
   · have hiZ : i < Zs.length := by omega
     rw [hget i hi hiZ hi']
     exact Multiset.le_add_right _ _
@@ -211,56 +373,59 @@ theorem ChainTransportW.consAdt (hD : D.WellFormed) {Γ : LftCtx} {T : String} {
     rw [hget i hi hiZ hi']
     have hci := hcomp i hiτ hiZ
     rw [List.getElem_map] at hci
-    have hZi : Zs[i] ≤ Z := le_trans (lftBudgetSum_ge hiZ) hsumZ
+    have hZi : Zs[i] ≤ Z := le_trans (lftBudgetSum_ge hiZ) hsumZ'
     have hr : Read (.adt T n true αs? τs vs ηs) [.field i] vs[i] :=
       .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
     have hHi : ∀ E' : Finset Lifetime, (∀ x ∈ (Value.adt T n true αs? τs vs ηs).hiddenOf,
         x ∈ E') → ∀ x ∈ vs[i].hiddenOf, x ∈ E' := fun E' hE' =>
       Value.hiddenOf_child_sub (u := .adt T n true αs? τs vs ηs) (e := .field i)
         (List.getElem?_eq_getElem hi) hE'
-    have hf := ih i hi μ Α Αw S vs[i].hiddenOf Zs[i] inside allowDead
-      (Values.WellFormed.get hwvs i hi) hret (fun a ha => by
+    have hiE : ∀ x ∈ vs[i].hiddenOf, x ∈ E :=
+      hHi E (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl hx)))
+    have hZiE : ∀ x ∈ Zs[i], x ∈ E := fun x hx =>
+      Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inr (Multiset.mem_of_le hZi hx)))
+    have hwi := Values.WellFormed.get hwvs i hi
+    have hcp : chainForget D Δ (.ext (Γp : BC.LftCtx)) μ Α Zs[i] inside vs[i].toBC := by
+      rw [hΓp]
+      exact chainForgetExt.lift hD hRp hZiE
+        (hwτ _ (List.mem_map.mpr ⟨_, List.getElem_mem hi, rfl⟩)) hci
+    have hf := ih i hi Γp μ Α Αw S vs[i].hiddenOf Zs[i] inside allowDead
+      (Value.WellFormed.to_binders hD hleP hconeP hHp hLp hFp hiE hwi) (hret.ctxLe hleP)
+      (fun a ha => by
         rcases Multiset.mem_add.mp ha with ha | ha
         case inl => exact hHi S hH a ha
         case inr => exact hS a (Multiset.mem_add.mpr (Or.inr (Multiset.mem_of_le hZi ha))))
-      (hHi S hH) (fun a ha => hHH a (by
-        have := hHi ((Value.adt T n true αs? τs vs ηs).hiddenOf.toFinset)
-          (fun x hx => Multiset.mem_toFinset.mpr hx) a ha
-        exact Multiset.mem_toFinset.mp this))
-      (hb.mono hZi) (hside.read hr) (Multiset.sub_le_self _ _) (hdist.read hr) hci
-    have hf' := Forgettable.mono_cone hD hf hR (LLBCA.LftSet.Retarget.refl' _)
+      (hHi S hH) (fun a ha => by
+        rw [hHp]
+        exact hHH a (by
+          have := hHi ((Value.adt T n true αs? τs vs ηs).hiddenOf.toFinset)
+            (fun x hx => Multiset.mem_toFinset.mpr hx) a ha
+          exact Multiset.mem_toFinset.mp this))
+      ((hb.mono hZi).of_hidden_eq hHp) ((hside.read hr).of_hidden_eq hHp)
+      (Multiset.sub_le_self _ _) (hdist.read hr) hcp
+    rw [hΓp] at hf
+    have hf' := Forgettable.mono_cone hD hf hRt (LLBCA.LftSet.Retarget.refl' _)
       (fun a ha => by
         rcases Multiset.mem_add.mp ha with ha | ha
-        case inl =>
-          exact hHi E (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl hx)))
-            a ha
-        case inr =>
-          exact Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr
-            (Or.inr (Multiset.mem_of_le hZi ha))))
-      (hHi E (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl hx))))
-      ⟨_, _, _, Values.WellFormed.get hwvs i hi⟩
+        case inl => exact hiE a ha
+        case inr => exact hZiE a ha) hiE ⟨_, _, _, hwi⟩
     have heq : (((BC.ExtLftCtx.ext (Γ : BC.LftCtx)).extendC
-        (BC.LftOptConstraint.leEach μ ηs)).withConsumed
+        (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).withConsumed
         (if true = true then ((BC.ExtLftCtx.ext (Γ : BC.LftCtx)).extendC
-          (BC.LftOptConstraint.leEach μ ηs)).consumed else ∅)) =
-        .ext ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ ηs)) := by
+          (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).consumed
+          else ∅)) =
+        .ext ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ (ηs ++ γs))) := by
+      rw [BC.ExtLftCtx.extendC_leEach_union]
       simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withConsumed,
         BC.ExtLftCtx.ext]
     rw [heq]
     exact hf'
 
-/-- **N3 under a positional typing**, indexed by well-formedness (`ChainTransportW` at the
-    leaves): a value typed at `τ` (index `Αt`) with budget `Y` and a `chain_forget` of `τ`
-    binding lifetimes of `Z` give the forgettability of the value at `Y ⊎ Z`. The typing is in
-    a context binding nothing over the lifetime context `Γ` (its consumed lifetimes only
-    restrict its chains); its index and the well-formedness index of the value are retargeted
-    into the forgettability index `Α` (witnesses outside `S`, which covers the budgets and the
-    hidden lifetimes of the value and is made of hidden lifetimes); the binding budget of the
-    typing is within its funding (`U ≤ Y`, as every premise typing of HasType is). -/
-theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} {Αt : BC.LftSet}
-    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value} (h : HasTypeY D Δ Γe Αt Y U v τ) :
-    Γe.ctx = (Γ : BC.LftCtx) → Γe.exists = ∅ →
-    (∀ w : Value, sizeOf w ≤ sizeOf v → ChainTransportW D Δ Γ w) →
+/-- The conclusion of `HasTypeY.forgetA`. Proof-only. -/
+abbrev ForgetAConcl (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Γe : BC.ExtLftCtx)
+    (Αt : BC.LftSet) (Y U : Multiset Lifetime) (v : Value) (τ : BC.Value) : Prop :=
+  Γe.ctx = (Γ : BC.LftCtx) → Γe.exists = ∅ →
+    (∀ (Γ' : LftCtx) (w : Value), sizeOf w ≤ sizeOf v → ChainTransportW D Δ Γ' w) →
     ∀ (μ : Option Lifetime) (Α Αw : BC.LftSet) (S : Finset Lifetime) (Z : Multiset Lifetime)
       (inside allowDead : Bool),
       v.WellFormed D Δ Γ Αw allowDead → AlphaRetargetHidden Γ S Αw Α →
@@ -268,15 +433,26 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       HiddenBudget Γ μ Α Z → (∀ γ ∈ Y, γ ∈ Γ.hidden) → TransportSide Γ v →
       v.HiddenDistinct → U ≤ Y → (∀ a ∈ S, a ∈ Γ.hidden) →
       chainForget D Δ (.ext Γ) μ Α Z inside τ →
-      Forgettable D Δ (.ext Γ) μ Α (Y + Z) inside v := by
+      Forgettable D Δ (.ext Γ) μ Α (Y + Z) inside v
+
+/-- `HasTypeY.forgetA` for a value of size at most `n`, given it for the smaller values in every
+    lifetime context (the fields of a constructor application binding its existential
+    lifetimes are transported in `Γ ∪ {μ^? ≤ γ⃗}`). -/
+private theorem HasTypeY.forgetA_step (hD : D.WellFormed) (n : Nat)
+    (ihn : ∀ (Γ' : LftCtx) {Γe' : BC.ExtLftCtx} {Αt' : BC.LftSet} {Y' U' : Multiset Lifetime}
+      {w : Value} {τ' : BC.Value}, sizeOf w < n → HasTypeY D Δ Γe' Αt' Y' U' w τ' →
+      ForgetAConcl D Δ Γ' Γe' Αt' Y' U' w τ')
+    {Γ : LftCtx} {Γe : BC.ExtLftCtx} {Αt : BC.LftSet}
+    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value} (h : HasTypeY D Δ Γe Αt Y U v τ) :
+    sizeOf v < n + 1 → ForgetAConcl D Δ Γ Γe Αt Y U v τ := by
   induction h with
   | exact htgt hfund _ =>
-    intro _ _ hA μ Α Αw S Z inside allowDead hwf hret _ hS hH hb _ hside hdist hUY hSH hc
+    intro _ _ _ hA μ Α Αw S Z inside allowDead hwf hret _ hS hH hb _ hside hdist hUY hSH hc
     subst htgt
-    exact hA _ le_rfl μ Α Αw S _ Z inside allowDead hwf hret hS hH
+    exact hA Γ _ le_rfl μ Α Αw S _ Z inside allowDead hwf hret hS hH
       (fun a ha => hSH a (hH a ha)) hb hside hfund hdist hc
   | @tail Γe Αt Y U Y₁ U₁ Y₂ v τ τ' hty hch hY _ hU₁ _ _ ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     have hY₂le : Y₂ ≤ Y := le_trans (Multiset.le_add_left _ _) hY
     have hY₂ : ∀ γ ∈ Y₂, γ ∈ Γ.hidden := fun γ hγ => hYH γ (Multiset.mem_of_le hY₂le hγ)
@@ -287,13 +463,13 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       exact add_le_add hY le_rfl
     have hc' := chainForget.prepend ((hch.toExt hctx hx).change_alpha_core hrett
       (fun a ha => hS a (Multiset.mem_add.mpr (Or.inl (Multiset.mem_of_le hY₂le ha))))) hc
-    have hf := ih hctx hx hA μ Α Αw S (Y₂ + Z) inside allowDead hwf hret hrett
+    have hf := ih hsz hctx hx hA μ Α Αw S (Y₂ + Z) inside allowDead hwf hret hrett
       (fun a ha => hS a (Multiset.mem_of_le hle ha)) hH (HiddenBudget.add_hidden hY₂ hb) hY₁
       hside hdist hU₁ hSH hc'
     exact hf.mono_budget hle
   | @tuple Γe Αt Y U source target vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs
       hall ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc htgt
     have hw := Value.WellFormed.toBC_wf hD hwf
@@ -339,9 +515,12 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         simpa [lftBudgetSum] using this
       have hr : Read (.tuple vs) [.field i] vs[i] :=
         .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
-      exact ih i hi hiτ hiY hiU (by simpa [BC.ExtLftCtx.withConsumed] using hctx)
+      exact ih i hi hiτ hiY hiU (lt_of_le_of_lt (le_of_lt (by
+          have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+          simp only [Value.tuple.sizeOf_spec]
+          omega)) hsz) (by simpa [BC.ExtLftCtx.withConsumed] using hctx)
         (by simpa [BC.ExtLftCtx.withConsumed] using hx)
-        (fun w hw' => hA w (le_trans hw' (le_of_lt (by
+        (fun Γ' w hw' => hA Γ' w (le_trans hw' (le_of_lt (by
           have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
           simp only [Value.tuple.sizeOf_spec]
           omega))))
@@ -350,20 +529,25 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         (fun a ha => hH a (Multiset.mem_of_le hHi ha)) (hb.mono hZi)
         (fun γ hγ => hYH γ (Multiset.mem_of_le hYi hγ)) (hside.read hr)
         (hdist.read hr) (hUs i hiU hiY) hSH (hcomp i hiτ hiZ)
-  | @cons Γe Αt Y U source target T n αs? τs υs ηs τs' Ys Us hsrc htgt hlenτ' hlenY hsum hfund
-      hlenU hsumU hUs hall ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
-      hSH hc
+  | @cons Γe Αt Y U source target T c αs? τs υs ηs τs' Ys Us hsrc htgt hlenτ' hlenY hsum hfund
+      hlenU hsumU hUs hall _ =>
+    -- the fields, with the existential lifetimes `γ⃗` the forgettability of the constructor
+    -- application binds, are transported in `Γ ∪ {μ^? ≤ γ⃗}` (smaller values: `ihn`)
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hcf
     subst hsrc htgt
-    have hty : HasTypeY D Δ Γe Αt Y U (.adt T n true αs? τs υs ηs) (.cons T n τs τs') :=
+    have hty : HasTypeY D Δ Γe Αt Y U (.adt T c true αs? τs υs ηs) (.cons T c τs τs') :=
       .cons rfl rfl hlenτ' hlenY hsum hfund hlenU hsumU hUs hall
-    have hwc : (BC.Value.cons T n τs τs').WellFormed D Δ.toBC :=
+    have hwc : (BC.Value.cons T c τs τs').WellFormed D Δ.toBC :=
       (hty.toChain hx).wf_fwd hD (Value.WellFormed.toBC_wf hD hwf)
     have hwτ : ∀ τ ∈ τs', τ.WellFormed D Δ.toBC := (BC.Value.WellFormed.cons_iff.mp hwc).2.2
     obtain ⟨hlive, hΑZ, hnb⟩ := hb.side
-    obtain ⟨Zs, hlenZ, hsumZ, hcomp⟩ := hc.cons_inv_mu hD hwc hlive hΑZ hwτ hnb
+    obtain ⟨γs, Zs, hlenZ, hsumZ, hnd, hγT, hcomp⟩ := hcf.cons_inv_mu hD hwc hlive hΑZ hwτ hnb
+    have hsumZ' : lftBudgetSum Zs ≤ Z := le_trans (Multiset.le_add_left _ _) hsumZ
+    have hγZ : ∀ γ ∈ γs, γ ∈ Z := fun γ hγ =>
+      Multiset.mem_of_le hsumZ (Multiset.mem_add.mpr (Or.inl (Multiset.mem_coe.mpr hγ)))
     obtain ⟨⟨T_d, hd, hshape, _, hlenτ, hn, _, hfl⟩, hwvs, _⟩ := hwf
-    have hlenvs : υs.length = (T_d.ctor n).fields.length := by
+    have hlenvs : υs.length = (T_d.ctor c).fields.length := by
       have := (hfl _ rfl).1
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using this
     have hlenYZ : (List.zipWith (· + ·) Ys Zs).length = υs.length := by
@@ -373,8 +557,12 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         (List.zipWith (· + ·) Ys Zs)[i] = Ys[i] + Zs[i] :=
       fun i _ _ _ => List.getElem_zipWith ..
     have hsum' : lftBudgetSum (List.zipWith (· + ·) Ys Zs) ≤ Y + Z := by
-      unfold lftBudgetSum at hsum hsumZ ⊢
+      unfold lftBudgetSum at hsum hsumZ' ⊢
       rw [sum_zipWith_add Ys Zs (by omega)]
+      exact add_le_add hsum hsumZ'
+    have hγsum : (γs : Multiset Lifetime) + lftBudgetSum (List.zipWith (· + ·) Ys Zs) ≤ Y + Z := by
+      unfold lftBudgetSum at hsum hsumZ ⊢
+      rw [sum_zipWith_add Ys Zs (by omega), add_left_comm]
       exact add_le_add hsum hsumZ
     have hμS : ∀ x ∈ S, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) μ :=
       fun x hx => LftCtx.not_le_of_hidden (hSH x hx) hb.2.2
@@ -382,10 +570,29 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       simp only [Value.hiddenOf, Value.hiddenAdt, Multiset.mem_add, Finset.mem_val,
         Finset.mem_union, List.mem_toFinset]
       exact Or.inl (Or.inr hη))
-    have hR := ExtConeLe.ext_extend_leEach (Γ₀ := (Γ : BC.LftCtx)) hμS hηS
-    refine Forgettable.adtY rfl hd hshape hlenτ.symm hn hlenvs (fun h => absurd h (by simp)) rfl
-      hlenYZ (fun _ => ⟨hsum', fun i hi hi' => ?_⟩) (fun h => absurd h (by simp))
-      (fun i hi hi' => ?_)
+    have hγS : ∀ γ ∈ γs, γ ∈ S := fun γ hγ =>
+      hS γ (Multiset.mem_add.mpr (Or.inr (hγZ γ hγ)))
+    have hγL : ∀ γ ∈ γs, γ ∈ (Γ : BC.LftCtx).live := fun γ hγ => by
+      by_contra hn'
+      exact hlive γ (hγZ γ hγ) (.mem hn')
+    obtain ⟨Γp, hΓp, hHp, hLp⟩ := LftCtx.exists_extend_leEach Γ hb.2.2 hγL
+    obtain ⟨hRp, hRt⟩ := ExtConeLe.binders (Γ₀ := (Γ : BC.LftCtx)) hμS hηS hγS
+    have hFp : (Γp : BC.LftCtx).frozen = (Γ : BC.LftCtx).frozen := by
+      rw [hΓp]
+      exact BC.LftCtx.extend_leEach_frozen hγL
+    have hleP : BC.Ctx.Le (Γ : BC.LftCtx) (Γp : BC.LftCtx) := by
+      rw [hΓp]
+      exact BC.Ctx.Le.self_extend_nil _ _
+    have hconeP : ConeOn S (Γ : BC.LftCtx) (Γp : BC.LftCtx) := by
+      rw [hΓp]
+      exact hRp.2.2.2.2
+    refine .adt (γs := γs) rfl hd hshape hlenτ.symm hn hlenvs (fun h => absurd h (by simp))
+      (fun h => absurd h (by simp)) (fun hne => ?_) (by simp [BC.ExtLftCtx.ext]) rfl hlenYZ
+      hlenYZ (fun _ => ⟨hsum', hγsum, fun i hi hi' => ?_⟩) (fun h => absurd h (by simp))
+      (fun _ _ _ => le_rfl) (fun i hi hi' _ => ?_)
+    · obtain ⟨-, T_d', hd', hlen'⟩ := hγT hne
+      obtain rfl := hd.unique hd'
+      exact ⟨hlen', hnd⟩
     · have hiY : i < Ys.length := by omega
       have hiZ : i < Zs.length := by omega
       rw [hget i hiY hiZ hi']
@@ -395,39 +602,63 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       have hiU : i < Us.length := by omega
       have hiτ : i < τs'.length := by omega
       rw [hget i hiY hiZ hi']
-      have hZi : Zs[i] ≤ Z := le_trans (lftBudgetSum_ge hiZ) hsumZ
+      have hZi : Zs[i] ≤ Z := le_trans (lftBudgetSum_ge hiZ) hsumZ'
       have hYi : Ys[i] ≤ Y := le_trans (lftBudgetSum_ge hiY) hsum
       have hYZi : Ys[i] + Zs[i] ≤ Y + Z := add_le_add hYi hZi
-      have hr : Read (.adt T n true αs? τs υs ηs) [.field i] υs[i] :=
+      have hr : Read (.adt T c true αs? τs υs ηs) [.field i] υs[i] :=
         .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
       have hHi : ∀ x ∈ υs[i].hiddenOf, x ∈ S :=
-        Value.hiddenOf_child_sub (u := .adt T n true αs? τs υs ηs) (e := .field i)
+        Value.hiddenOf_child_sub (u := .adt T c true αs? τs υs ηs) (e := .field i)
           (List.getElem?_eq_getElem hi) hH
-      have hf := ih i hi hiτ hiY hiU (by simpa [BC.ExtLftCtx.withConsumed] using hctx)
-        (by simpa [BC.ExtLftCtx.withConsumed] using hx)
-        (fun w hw' => hA w (le_trans hw' (le_of_lt (by
-          have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-          simp only [Value.adt.sizeOf_spec]
-          omega))))
-        μ Α Αw S Zs[i] inside allowDead (Values.WellFormed.get hwvs i hi) hret hrett
-        (fun a ha => hS a (Multiset.mem_of_le hYZi ha)) hHi (hb.mono hZi)
-        (fun γ hγ => hYH γ (Multiset.mem_of_le hYi hγ)) (hside.read hr)
-        (hdist.read hr) (hUs i hiU hiY) hSH (hcomp i hiτ hiZ)
-      have hf' := Forgettable.mono_cone hD hf hR (LLBCA.LftSet.Retarget.refl' _)
-        (fun a ha => hS a (Multiset.mem_of_le hYZi ha)) hHi
-        ⟨_, _, _, Values.WellFormed.get hwvs i hi⟩
+      have hlt : sizeOf υs[i] < sizeOf (Value.adt T c true αs? τs υs ηs) := by
+        have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        simp only [Value.adt.sizeOf_spec]
+        omega
+      have hwi := Values.WellFormed.get hwvs i hi
+      -- the field's typing, moved into `Γ ∪ {μ^? ≤ γ⃗}`
+      have htyi := hall i hi hiτ hiY hiU
+      have hRi : ExtConeLe S (Γe.withConsumed (Γe.consumed ∪ (lftBudgetSumExcept Us i).toFinset))
+          ⟨(Γp : BC.LftCtx), ∅, (Γe.withConsumed
+            (Γe.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed⟩ :=
+        ⟨by simpa [BC.ExtLftCtx.withConsumed] using hx, rfl, rfl,
+          by simpa [BC.ExtLftCtx.withConsumed, hctx] using hleP,
+          by simpa [BC.ExtLftCtx.withConsumed, hctx] using hconeP⟩
+      have htyp := HasTypeY.mono_cone hD htyi hRi (LLBCA.LftSet.Retarget.refl' _) (hUs i hiU hiY)
+        (fun x hx => hS x (Multiset.mem_add.mpr (Or.inl (Multiset.mem_of_le hYi hx))))
+        hHi ⟨_, _, _, hwi⟩
+      have hcp : chainForget D Δ (.ext (Γp : BC.LftCtx)) μ Α Zs[i] inside τs'[i] := by
+        rw [hΓp]
+        exact chainForgetExt.lift hD hRp (fun x hx => hS x (Multiset.mem_add.mpr
+          (Or.inr (Multiset.mem_of_le hZi hx)))) (hwτ _ (List.getElem_mem hiτ))
+          (hcomp i hiτ hiZ)
+      have hf := ihn Γp (by omega) htyp rfl rfl
+        (fun Γ' w hw' => hA Γ' w (le_trans hw' (le_of_lt hlt)))
+        μ Α Αw S Zs[i] inside allowDead
+        (Value.WellFormed.to_binders hD hleP hconeP hHp hLp hFp hHi hwi) (hret.ctxLe hleP)
+        (hrett.ctxLe hleP) (fun a ha => hS a (Multiset.mem_of_le hYZi ha)) hHi
+        ((hb.mono hZi).of_hidden_eq hHp) (fun γ hγ => by
+          rw [hHp]
+          exact hYH γ (Multiset.mem_of_le hYi hγ)) ((hside.read hr).of_hidden_eq hHp)
+        (hdist.read hr) (hUs i hiU hiY) (fun a ha => by
+          rw [hHp]
+          exact hSH a ha) hcp
+      rw [hΓp] at hf
+      have hf' := Forgettable.mono_cone hD hf hRt (LLBCA.LftSet.Retarget.refl' _)
+        (fun a ha => hS a (Multiset.mem_of_le hYZi ha)) hHi ⟨_, _, _, hwi⟩
       have heq : (((BC.ExtLftCtx.ext (Γ : BC.LftCtx)).extendC
-          (BC.LftOptConstraint.leEach μ ηs)).withConsumed
+          (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).withConsumed
           (if true = true then ((BC.ExtLftCtx.ext (Γ : BC.LftCtx)).extendC
-            (BC.LftOptConstraint.leEach μ ηs)).consumed else ∅)) =
-          .ext ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ ηs)) := by
+            (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).consumed
+            else ∅)) =
+          .ext ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ (ηs ++ γs))) := by
+        rw [BC.ExtLftCtx.extendC_leEach_union]
         simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withConsumed,
           BC.ExtLftCtx.ext]
       rw [heq]
       exact hf'
   | @mutBorrow Γe Αt Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hαβ
       _ hsub _ _ hYc _ hUcY _ hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc htgt
     obtain ⟨Γc, Xc, Cc⟩ := Γe
@@ -482,7 +713,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     have hr : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) [.deref] v_c :=
       .derefMutBorrow rfl rfl (.base rfl rfl)
     have hYZ : Y_c + Z ≤ Y + Z := add_le_add hYc le_rfl
-    have hfc := ih rfl rfl (fun w hw' => hA w (le_trans hw' (by
+    have hfc := ih (lt_of_le_of_lt (by
+        simp only [Value.mutBorrow.sizeOf_spec]; omega) hsz) rfl rfl (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.mutBorrow.sizeOf_spec]; omega)))
       α _ _ S Z true allowDead hwf.2.2.2.1 (hret.filterLe (some α₀))
       (fun γ hγ => hrett.filterLe (some α₀) γ (BC.LftSet.filterLe_le Αt hle hγ))
@@ -494,7 +726,7 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       (hfc.mono_budget hYZ)
   | @resLoan Γe Αt Y U Y_c U_c source target ℓ α₀ β₀ α α' β β' vis τ_p τ'_p τ'_c τ_f τ'_f τ_s
       v_c hsrc htgt hαα' hββ' _ hsubp hsubf _ _ _ _ hYc _ hUcY _ hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc htgt
     obtain ⟨Γc, Xc, Cc⟩ := Γe
@@ -552,7 +784,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     have hr : Read (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s) [.loan] v_c :=
       .resLoan rfl rfl (.base rfl rfl)
     have hYZ : Y_c + Z ≤ Y + Z := add_le_add hYc le_rfl
-    have hfc := ih rfl rfl (fun w hw' => hA w (le_trans hw' (by
+    have hfc := ih (lt_of_le_of_lt (by
+        simp only [Value.resLoan.sizeOf_spec]; omega) hsz) rfl rfl (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.resLoan.sizeOf_spec]; omega)))
       α _ _ S Z true allowDead hwf.2.2.2.1 (hret.filterLe (some α₀))
       (fun γ hγ => hrett.filterLe (some α₀) γ (BC.LftSet.filterLe_le Αt hle hγ))
@@ -579,23 +812,25 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       hchain (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
       (hfc.mono_budget hYZ) (hfut'.mono_budget (Multiset.le_add_left Z Y))
   | @shrLoanHidden Γe Αt Y U source v τ ℓ α hsrc _ ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc
     have hr : Read (.shrLoan false ℓ α v) [.loan] v := .shrLoan rfl rfl (.base rfl rfl)
     refine .shrLoan rfl (fun h => absurd h Bool.false_ne_true) ?_
     rw [if_neg Bool.false_ne_true]
-    exact ih hctx hx (fun w hw' => hA w (le_trans hw' (by
+    exact ih (lt_of_le_of_lt (by
+        simp only [Value.shrLoan.sizeOf_spec]; omega) hsz) hctx hx (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.shrLoan.sizeOf_spec]; omega)))
       μ Α Αw S Z inside allowDead hwf.2 hret hrett hS
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha))
       hb hYH (hside.read hr) (hdist.read hr) hUY hSH hc
   | @ghost Γe Αt Y U source v τ ηs hsrc _ ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc
     have hr : Read (.ghost v ηs) [.loan] v := .ghost rfl rfl (.base rfl rfl)
-    exact .ghost rfl (ih hctx hx (fun w hw' => hA w (le_trans hw' (by
+    exact .ghost rfl (ih (lt_of_le_of_lt (by
+        simp only [Value.ghost.sizeOf_spec]; omega) hsz) hctx hx (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.ghost.sizeOf_spec]; omega)))
       μ Α Αw S Z inside allowDead hwf hret hrett hS
       (fun a ha => hH a (by
@@ -605,14 +840,15 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
         case inr => exact Or.inr (Or.inl ha)))
       hb hYH (hside.read hr) (hdist.read hr) hUY hSH hc)
   | @box Γe Αt Y U source v target τ hsrc htgt hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc htgt
     have hw := Value.WellFormed.toBC_wf (v := v) hD hwf
     obtain ⟨hlive, _, hnb⟩ := hb.side
     have hwτ := (hty.toChain hx).wf_fwd hD hw
     have hr : Read (.box v) [.deref] v := .derefBox rfl rfl (.base rfl rfl)
-    exact .box rfl (ih hctx hx (fun w hw' => hA w (le_trans hw' (by
+    exact .box rfl (ih (lt_of_le_of_lt (by
+        simp only [Value.box.sizeOf_spec]; omega) hsz) hctx hx (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.box.sizeOf_spec]; omega)))
       μ Α Αw S Z true allowDead hwf hret hrett hS
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha))
@@ -622,7 +858,7 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     -- `ext(Γ)` (consumed lifetimes dropped), at the index `Α`, at `μ^?` (the folded fields move
     -- to `Γ ∪ {μ^? ≤ η⃗}`, `ForgettableU.mono_cone_mu`: hidden lifetimes are below no lifetime
     -- that is not hidden) and at `inside`
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst htgt
     obtain ⟨Γc, Xc, Cc⟩ := Γe
@@ -650,7 +886,7 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     | false => exact h₃.mono_budget hYZ (hUY.trans hYZ)
     | true => exact h₃.inside_true.mono_budget hYZ (hUY.trans hYZ)
   | @ifThenElseTrue Γe Αt Y U Y_v U_v source v target τ_i_0 τ τ' s hsrc htgt hYv _ hUv _ _ hty ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc htgt
     have hw := hwf.2.1
@@ -660,7 +896,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     have hle : Y_v + Z ≤ Y + Z := add_le_add hYv le_rfl
     have hr : Read (.ifThenElse s true v τ_i_0 τ) [.ifThenElse] v :=
       .ifThenElse rfl rfl (.base rfl rfl)
-    have hf := ih hctx hx (fun w hw' => hA w (le_trans hw' (by
+    have hf := ih (lt_of_le_of_lt (by
+        simp only [Value.ifThenElse.sizeOf_spec]; omega) hsz) hctx hx (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.ifThenElse.sizeOf_spec]; omega))) μ Α Αw S Z inside allowDead hwf.1 hret
       hrett (fun a ha => hS a (Multiset.mem_of_le hle ha))
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha)) hb
@@ -670,7 +907,7 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
       ((hc.ite_inv_mu hD true hlive hΑZ hw hnb).mono_budget (Multiset.le_add_left _ _))
   | @ifThenElseFalse Γe Αt Y U Y_v U_v source v target τ_i_0 τ τ' s hsrc htgt hYv _ hUv _ _ hty
       ih =>
-    intro hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc
     subst hsrc htgt
     have hw := hwf.2.1
@@ -680,7 +917,8 @@ theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} 
     have hle : Y_v + Z ≤ Y + Z := add_le_add hYv le_rfl
     have hr : Read (.ifThenElse s false v τ_i_0 τ) [.ifThenElse] v :=
       .ifThenElse rfl rfl (.base rfl rfl)
-    have hf := ih hctx hx (fun w hw' => hA w (le_trans hw' (by
+    have hf := ih (lt_of_le_of_lt (by
+        simp only [Value.ifThenElse.sizeOf_spec]; omega) hsz) hctx hx (fun Γ' w hw' => hA Γ' w (le_trans hw' (by
         simp only [Value.ifThenElse.sizeOf_spec]; omega))) μ Α Αw S Z inside allowDead hwf.1 hret
       hrett (fun a ha => hS a (Multiset.mem_of_le hle ha))
       (fun a ha => hH a (by simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using ha)) hb
@@ -699,24 +937,50 @@ private theorem AlphaRetargetHidden.shrink {Γ : BC.LftCtx} {S S' : Finset Lifet
   case inr.inl => exact Or.inr (Or.inl hm)
   case inr.inr => exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has => hout a ha (hS has), hle⟩)
 
+
+/-- **N3 under a positional typing**, indexed by well-formedness (`ChainTransportW` at the
+    leaves): a value typed at `τ` (index `Αt`) with budget `Y` and a `chain_forget` of `τ`
+    binding lifetimes of `Z` give the forgettability of the value at `Y ⊎ Z`
+    (`ForgetAConcl`). The typing is in a context binding nothing over the lifetime context `Γ`
+    (its consumed lifetimes only restrict its chains); its index and the well-formedness index
+    of the value are retargeted into the forgettability index `Α` (witnesses outside `S`,
+    which covers the budgets and the hidden lifetimes of the value and is made of hidden
+    lifetimes); the binding budget of the typing is within its funding (`U ≤ Y`, as every
+    premise typing of HasType is). -/
+theorem HasTypeY.forgetA (hD : D.WellFormed) {Γ : LftCtx} {Γe : BC.ExtLftCtx} {Αt : BC.LftSet}
+    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value} (h : HasTypeY D Δ Γe Αt Y U v τ) :
+    ForgetAConcl D Δ Γ Γe Αt Y U v τ := by
+  have key : ∀ n (Γ' : LftCtx) {Γe' : BC.ExtLftCtx} {Αt' : BC.LftSet}
+      {Y' U' : Multiset Lifetime} {w : Value} {τ' : BC.Value}, sizeOf w < n →
+      HasTypeY D Δ Γe' Αt' Y' U' w τ' → ForgetAConcl D Δ Γ' Γe' Αt' Y' U' w τ' := by
+    intro n
+    induction n with
+    | zero =>
+      intro _ _ _ _ _ _ _ hs
+      omega
+    | succ n ihn =>
+      intro Γ' Γe' Αt' Y' U' w τ' hs hty
+      exact HasTypeY.forgetA_step hD n (fun Γ'' _ _ _ _ _ _ hs' hty' => ihn Γ'' hs' hty') hty hs
+  exact key _ Γ (Nat.lt_succ_self _) h
+
 /-- **N3, the global transport** (`ChainTransportW` for every value), by strong induction on the
     size of the value, mutual with `HasTypeY.forgetA` (the payloads stored with a typing). -/
-theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
-    ∀ n (v : Value), sizeOf v < n → ChainTransportW D Δ Γ v := by
+theorem chainTransportW (hD : D.WellFormed) :
+    ∀ n {Γ : LftCtx} (v : Value), sizeOf v < n → ChainTransportW D Δ Γ v := by
   intro n
   induction n with
   | zero =>
-    intro v hs
+    intro Γ v hs
     omega
   | succ n ih =>
-    intro v hs
-    have ihs : ∀ w : Value, sizeOf w < sizeOf v → ChainTransportW D Δ Γ w :=
-      fun w hw => ih w (by omega)
+    intro Γ v hs
+    have ihs : ∀ (Γ' : LftCtx) (w : Value), sizeOf w < sizeOf v → ChainTransportW D Δ Γ' w :=
+      fun Γ' w hw => ih (Γ := Γ') w (by omega)
     cases v with
     | lit q lv => exact .of_chainTransport (.lit q lv)
     | var name inner => exact .of_chainTransport (.var name inner)
     | tuple vs =>
-      exact .tuple hD fun i hi => ihs _ (by
+      exact .tuple hD fun i hi => ihs Γ _ (by
         have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         simp only [Value.tuple.sizeOf_spec]
         omega)
@@ -728,7 +992,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
         exact ChainTransportW.of_chainTransport (.mutLoan_hidden ℓ α₀ α τ_f τs (hwf.2.1 rfl))
           μ Α Αw S F Z inside allowDead hwf
     | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
-      exact .mutBorrow hD (ihs _ (by simp only [Value.mutBorrow.sizeOf_spec]; omega))
+      exact .mutBorrow hD (ihs Γ _ (by simp only [Value.mutBorrow.sizeOf_spec]; omega))
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
       intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hside hF hdist h
       exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
@@ -780,7 +1044,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
       by_cases hΑc : ∀ γ ∈ Α_c, ∀ a, γ = some a → a ∉ Γ.hidden
       · case pos =>
         have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
-          (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) β Α_c Α_c S' Z true true hwf.2.2.2.1
+          (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) β Α_c Α_c S' Z true true hwf.2.2.2.1
           (.of_kept fun _ hγ => Or.inr hγ) (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
           (fun a ha => Multiset.mem_toFinset.mpr ha)
           (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
@@ -850,7 +1114,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
           case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
         have hret' := hret.shrink hS'S
         have hfb := HasTypeY.forgetA hD htype rfl rfl
-          (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z false allowDead hwf.1
+          (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z false allowDead hwf.1
           hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
           (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
           (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
@@ -864,14 +1128,14 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
           exact le_trans hle hF'
         exact hfb.mono_budget (add_le_add hbF le_rfl)
     | fakeMutLoan α inner =>
-      exact .fakeMutLoan α (ihs _ (by simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
+      exact .fakeMutLoan α (ihs Γ _ (by simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
     | shrLoan vis ℓ α inner =>
       have hlt : sizeOf inner < sizeOf (Value.shrLoan vis ℓ α inner) := by
         simp only [Value.shrLoan.sizeOf_spec]
         omega
       cases vis with
-      | true => exact .shrLoan_vis ℓ (ihs _ hlt)
-      | false => exact .shrLoan_hidden ℓ α (ihs _ hlt)
+      | true => exact .shrLoan_vis ℓ (ihs Γ _ hlt)
+      | false => exact .shrLoan_hidden ℓ α (ihs Γ _ hlt)
     | shrBorrow ℓ α₀ τ₀ α τ => exact .of_chainTransport (.shrBorrow ℓ α₀ τ₀ α τ)
     | deadShrBorrow α τ₀ τ => exact .of_chainTransport (.deadShrBorrow α τ₀ τ)
     | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
@@ -908,7 +1172,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
         case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
       have hret' := hret.shrink hS'S
       have hfb := HasTypeY.forgetA hD hwf.2.2 rfl rfl
-        (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.1
+        (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.1
         hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
         (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
         (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
@@ -923,7 +1187,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       cases res with
       | true =>
-        exact .resLoan hD (ihs _ (by simp only [Value.resLoan.sizeOf_spec]; omega))
+        exact .resLoan hD (ihs Γ _ (by simp only [Value.resLoan.sizeOf_spec]; omega))
       | false =>
         -- the content from its stored forgettability at the dead `μ^? = α`, the kill chain from
         -- its stored typing (`kill(Γ, α) = Γ`), the future part from the image's
@@ -996,7 +1260,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
         case inr => exact hS a (Multiset.mem_add.mpr (Or.inr ha))
       have hret' := hret.shrink hS'S
       have hfl := HasTypeY.forgetA hD hwf.2.2.2 rfl rfl
-        (fun w hw' => ihs w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.2.1
+        (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) μ Α Αw S' Z inside allowDead hwf.2.2.1
         hret' hret' (fun a ha => Multiset.mem_toFinset.mpr ha)
         (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha))) hb
         (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) (hside.read hr) (hdist.read hr) le_rfl
@@ -1007,7 +1271,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
       exact .activatedResLoan rfl (nf _) (hc.mono_budget (Multiset.le_add_left Z F))
         (hfl.mono_budget (add_le_add hlF le_rfl))
     | ghost v₀ ηs =>
-      exact .ghost ηs (ihs _ (by simp only [Value.ghost.sizeOf_spec]; omega))
+      exact .ghost ηs (ihs Γ _ (by simp only [Value.ghost.sizeOf_spec]; omega))
     | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       cases vis with
       | true => exact .of_chainTransport (.cyclicResLoan_vis ℓ Α_c β₀ β τ_f τs v_c)
@@ -1017,11 +1281,11 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
           (.cyclicResLoan_hidden ℓ Α_c β₀ β τ_f τs v_c (hwf.2.1 rfl))
           μ Α Αw S F Z inside allowDead hwf
     | box inner =>
-      exact .box hD (ihs _ (by simp only [Value.box.sizeOf_spec]; omega))
+      exact .box hD (ihs Γ _ (by simp only [Value.box.sizeOf_spec]; omega))
     | adt T m cons αs τs vs ηs =>
       cases cons with
       | true =>
-        exact .consAdt hD (fun i hi => ihs _ (by
+        exact .consAdt hD (fun i hi Γ' => ihs Γ' _ (by
           have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
           simp only [Value.adt.sizeOf_spec]
           omega))
@@ -1041,7 +1305,7 @@ theorem chainTransportW (hD : D.WellFormed) {Γ : LftCtx} :
     | bot inner τ => exact .of_chainTransport (.bot inner τ)
     | fnPtr f τs τ_fn τ_fn_0 => exact .of_chainTransport (.fnPtr f τs τ_fn τ_fn_0)
     | ifThenElse s b inner τ_i_0 τ =>
-      exact .ifThenElse hD s b τ_i_0 τ (ihs _ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
+      exact .ifThenElse hD s b τ_i_0 τ (ihs Γ _ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
 
 end BorrowCheck.LLBCA
 

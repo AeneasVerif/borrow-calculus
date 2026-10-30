@@ -28,6 +28,11 @@ theorem ExtLftCtx.ext_extendC_leEach_none (Γ₀ : LftCtx) (ηs : List Lifetime)
     (ExtLftCtx.ext Γ₀).extendC (LftOptConstraint.leEach none ηs) = .ext Γ₀ := by
   simp [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.ext, LftCtx.extend_nil_leEach_none]
 
+/-- Constraints `μ^? ≤ γ` for no `γ` add nothing. -/
+theorem LftCtx.extend_leEach_nil (Γ : LftCtx) (μ : Option Lifetime) :
+    Γ.extend [] (LftOptConstraint.leEach μ []) = Γ := by
+  simpa [LftOptConstraint.leEach] using LftCtx.extend_nil_leEach_none Γ []
+
 /-- `Γ ∪ {β⃗, C}` depends on `C` only through its elements. -/
 theorem LftCtx.extend_congr_mem (Γ : LftCtx) (βs : List Lifetime) {C C' : List LftOptConstraint}
     (h : ∀ c, c ∈ C ↔ c ∈ C') : Γ.extend βs C = Γ.extend βs C' := by
