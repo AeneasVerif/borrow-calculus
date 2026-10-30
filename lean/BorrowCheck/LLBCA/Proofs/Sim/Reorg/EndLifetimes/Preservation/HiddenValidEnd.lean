@@ -331,6 +331,263 @@ theorem HiddenConstraintsValid.of_hcvPositions {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := Value.hcvHead_eq_adt he.symm
     exact ⟨π_l, vis', ℓ', ρ, v'_l, _, hy, hle, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hx⟩
 
+/-! ### Changes re-indexing the positions -/
+
+private theorem Path.append_append (q : Path) (P₁ P₂ : PathElems) :
+    q ++ (P₁ ++ P₂) = (q ++ P₁) ++ P₂ := by
+  obtain ⟨pos, projs⟩ := q
+  show (⟨pos, projs ++ (P₁ ++ P₂)⟩ : Path) = ⟨pos, projs ++ P₁ ++ P₂⟩
+  rw [List.append_assoc]
+
+private theorem Path.append_nil'' (q : Path) : q ++ ([] : PathElems) = q := by
+  obtain ⟨pos, projs⟩ := q
+  show (⟨pos, projs ++ []⟩ : Path) = ⟨pos, projs⟩
+  rw [List.append_nil]
+
+/-- Proof-only: `Ω'` has the positions of `Ω` outside the *blocked* positions `Bad`, re-indexed
+    by `f`, with related heads; `f` commutes with a projection from an unblocked position; and a
+    blocked position holds a mutable borrow or a reserved loan of dead initial lifetime, or a
+    leaf without head. No segment of `hidden_constraints_valid` for a live lifetime goes
+    through or ends at a blocked position. -/
+structure Env.HcvMap (Γ : BC.LftCtx) (Ω Ω' : Env) (f : Path → Path) (Bad : Path → Prop) :
+    Prop where
+  fwd : ∀ {q : Path} {v : Value}, EnvRead Ω q v → ¬ Bad q →
+    ∃ v', EnvRead Ω' (f q) v' ∧ HcvHead.Rel Γ v.hcvHead v'.hcvHead
+  step : ∀ {q : Path} (e : PathElem), ¬ Bad q → f (q ++ [e]) = f q ++ [e]
+  bad : ∀ {q : Path} {v : Value}, EnvRead Ω q v → Bad q →
+    (∃ α₀, (v.hcvHead = .mutBorrow α₀ ∨ v.hcvHead = .resLoan α₀) ∧ BC.LftDead Γ (some α₀)) ∨
+    (v.hcvHead = .other ∧ ∀ e, v.childAt e = none)
+
+/-- Proof-only: the values at which a segment of a logical read ends. -/
+def Value.HcvEnd (w : Value) : Prop :=
+  (∃ ηs, w.hcvHead = .adt ηs) ∨ (∃ ℓ, w.hcvHead = .cyclicMutLoan ℓ) ∨
+    (∃ ℓ β₀, w.hcvHead = .cyclicResBorrow ℓ β₀)
+
+/-- No segment for a live lifetime goes through or ends at a blocked position. -/
+private theorem Env.HcvMap.unblocked {Γ : BC.LftCtx} {Ω Ω' : Env} {f : Path → Path}
+    {Bad : Path → Prop} (hm : Env.HcvMap Γ Ω Ω' f Bad) {«λ» : Lifetime}
+    (hlive : BC.LftLive Γ «λ») {q : Path} {a w : Value} {P : PathElems}
+    (ha : EnvRead Ω q a) (hr : Read a P w) (hP : HiddenPathConds Γ «λ» a P) (hE : w.HcvEnd) :
+    ∀ P₁ P₂, P = P₁ ++ P₂ → ¬ Bad (q ++ P₁) := by
+  intro P₁ P₂ hPe hbad
+  subst hPe
+  obtain ⟨x, hx, hxw⟩ := Read.split hr
+  have hlive' : ∀ α₀, BC.LftLe Γ (some «λ») (some α₀) → BC.LftDead Γ (some α₀) → False := by
+    intro α₀ hle hd
+    have hd' := BC.LftDead.leDead hd hle
+    cases hd' with
+    | mem hn => exact hn hlive
+  rcases hm.bad (ha.append hx) hbad with ⟨α₀, hhead, hd⟩ | ⟨hother, hleaf⟩
+  · cases P₂ with
+    | nil =>
+        have he := hxw.det (.base rfl rfl)
+        subst he
+        rcases hE with ⟨ηs, h⟩ | ⟨ℓ, h⟩ | ⟨ℓ, β₀, h⟩
+        · rcases hhead with h' | h'
+          · rw [h] at h'; cases h'
+          · rw [h] at h'; cases h'
+        · rcases hhead with h' | h'
+          · rw [h] at h'; cases h'
+          · rw [h] at h'; cases h'
+        · rcases hhead with h' | h'
+          · rw [h] at h'; cases h'
+          · rw [h] at h'; cases h'
+    | cons e P₃ =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hxw
+        rcases hhead with h | h
+        · obtain ⟨ℓ, α, τ_p_0, τ_p, c', rfl⟩ := Value.hcvHead_eq_mutBorrow h
+          cases e with
+          | deref =>
+              exact hlive' α₀ (hP.2.2.1 P₁ P₃ ℓ α₀ α τ_p_0 τ_p c' rfl hx) hd
+          | var | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+        · obtain ⟨res, ℓ, α, τ_p, c', vis, β₀, β, τ_f, τs, rfl⟩ := Value.hcvHead_eq_resLoan h
+          cases e with
+          | loan =>
+              exact hlive' α₀ (hP.2.2.2 P₁ P₃ res ℓ α₀ α τ_p c' vis β₀ β τ_f τs rfl hx) hd
+          | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  · cases P₂ with
+    | nil =>
+        have he := hxw.det (.base rfl rfl)
+        subst he
+        rcases hE with ⟨ηs, h⟩ | ⟨ℓ, h⟩ | ⟨ℓ, β₀, h⟩
+        · rw [h] at hother; cases hother
+        · rw [h] at hother; cases hother
+        · rw [h] at hother; cases hother
+    | cons e P₃ =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hxw
+        rw [hleaf e] at hc
+        cases hc
+
+/-- `f` commutes with a read path whose positions are unblocked. -/
+private theorem Env.HcvMap.f_append {Γ : BC.LftCtx} {Ω Ω' : Env} {f : Path → Path}
+    {Bad : Path → Prop} (hm : Env.HcvMap Γ Ω Ω' f Bad) (q : Path) :
+    ∀ P : PathElems, (∀ P₁ P₂, P = P₁ ++ P₂ → P₂ ≠ [] → ¬ Bad (q ++ P₁)) →
+      f (q ++ P) = f q ++ P := by
+  intro P
+  induction P using List.reverseRecOn with
+  | nil => intro _; rw [Path.append_nil'', Path.append_nil'']
+  | append_singleton P e ih =>
+      intro hok
+      have hP : ¬ Bad (q ++ P) := hok P [e] rfl (by simp)
+      rw [Path.append_append, hm.step e hP, ih (fun P₁ P₂ hPe hne => hok P₁ (P₂ ++ [e])
+        (by rw [hPe, List.append_assoc]) (by simp)), ← Path.append_append]
+
+/-- **`hidden_constraints_valid` along a change re-indexing the positions.** -/
+theorem HiddenConstraintsValid.of_hcvMap {Γ : LftCtx} {Ω Ω' : Env} {f : Path → Path}
+    {Bad : Path → Prop} (hm : Env.HcvMap Γ Ω Ω' f Bad) (h : HiddenConstraintsValid Γ Ω) :
+    HiddenConstraintsValid Γ Ω' := by
+  intro c hc
+  have hlive := LftCtx.hconstraints_shorter_live hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
+    h c hc
+  let R : Value → Value → Prop := fun a a' =>
+    ∃ q, EnvRead Ω q a ∧ (¬ Bad q → EnvRead Ω' (f q) a')
+  -- a segment read in `Ω` below an unblocked position is read at the image position
+  have himage : ∀ {q : Path} {a a' x : Value} {P : PathElems}, EnvRead Ω q a →
+      EnvRead Ω' (f q) a' → (∀ P₁ P₂, P = P₁ ++ P₂ → ¬ Bad (q ++ P₁)) → Read a P x →
+      ∃ x', Read a' P x' ∧ EnvRead Ω' (f (q ++ P)) x' ∧
+        HcvHead.Rel Γ x.hcvHead x'.hcvHead := by
+    intro q a a' x P ha ha' hok hx
+    obtain ⟨x', hx', hrel⟩ := hm.fwd (q := q ++ P) (ha.append hx) (hok P [] (by simp))
+    have hf := hm.f_append q P (fun P₁ P₂ hPe _ => hok P₁ P₂ hPe)
+    have hx'' := hx'
+    rw [hf] at hx''
+    exact ⟨x', EnvRead.read_of_append ha' hx'', hx', hrel⟩
+  have hseg : ∀ {a a' w : Value} {P : PathElems}, R a a' → Read a P w →
+      HiddenPathConds Γ c.shorter a P → w.HcvEnd →
+      ∃ P' w', Read a' P' w' ∧ HiddenPathConds Γ c.shorter a' P' ∧ R w w' := by
+    intro a a' w P ⟨q, ha, ha'⟩ hw hP hE
+    have hok := hm.unblocked hlive ha hw hP hE
+    have ha'' := ha' (by simpa only [Path.append_nil'', List.nil_append] using hok [] P rfl)
+    obtain ⟨w', hw', hwq, -⟩ := himage ha ha'' hok hw
+    refine ⟨P, w', hw', ?_, q ++ P, ha.append hw, fun _ => hwq⟩
+    -- the path conditions, reflected position by position
+    have hrefl : ∀ {P₁ P₂ : PathElems} {X' : Value}, P = P₁ ++ P₂ → Read a' P₁ X' →
+        ∃ X, Read a P₁ X ∧ HcvHead.Rel Γ X.hcvHead X'.hcvHead := by
+      intro P₁ P₂ X' hPe hX'
+      subst hPe
+      obtain ⟨X, hX, -⟩ := Read.split hw
+      obtain ⟨X'', hX'', -, hrel⟩ := himage ha ha''
+        (fun Q₁ Q₂ hQ => hok Q₁ (Q₂ ++ P₂) (by rw [hQ, List.append_assoc])) hX
+      have he : X'' = X' := hX''.det hX'
+      subst he
+      exact ⟨X, hX, hrel⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hPe hb
+      obtain ⟨X, hX, hrel⟩ := hrefl hPe hb
+      have he := hrel.eq_of_right (fun _ h => by cases h)
+      obtain ⟨Α', α', τ'_p_0, τ'_p, τ'_c_0, τ'_c, c', rfl⟩ := Value.hcvHead_eq_cyclicMutBorrow he
+      exact hP.1 P₁ P₂ ℓ' Α' α' τ'_p_0 τ'_p τ'_c_0 τ'_c c' hPe hX
+    · intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs' v_c hPe hb
+      obtain ⟨X, hX, hrel⟩ := hrefl hPe hb
+      have he := hrel.eq_of_right (fun _ h => by cases h)
+      obtain ⟨vis'', Α', β', τ'_f, τs'', c', rfl⟩ := Value.hcvHead_eq_cyclicResLoan he
+      exact hP.2.1 P₁ P₂ vis'' ℓ' Α' β₀ β' τ'_f τs'' c' hPe hX
+    · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hPe hb
+      obtain ⟨X, hX, hrel⟩ := hrefl hPe hb
+      have he := hrel.eq_of_right (fun _ h => by cases h)
+      obtain ⟨ℓ'', α', τ'_p_0, τ'_p, c', rfl⟩ := Value.hcvHead_eq_mutBorrow he
+      exact hP.2.2.1 P₁ P₂ ℓ'' α₀ α' τ'_p_0 τ'_p c' hPe hX
+    · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hPe hb
+      obtain ⟨X, hX, hrel⟩ := hrefl hPe hb
+      have he := hrel.eq_of_right (fun _ h => by cases h)
+      obtain ⟨res', ℓ'', α', τ'_p, c', vis'', β₀', β', τ'_f, τs'', rfl⟩ :=
+        Value.hcvHead_eq_resLoan he
+      exact hP.2.2.2 P₁ P₂ res' ℓ'' α₀ α' τ'_p c' vis'' β₀' β' τ'_f τs'' hPe hX
+  -- the head of an unblocked related value
+  have hRhead : ∀ {a a' : Value}, R a a' → a.HcvEnd → HcvHead.Rel Γ a.hcvHead a'.hcvHead := by
+    intro a a' ⟨q, ha, ha'⟩ hE
+    have hq : ¬ Bad q := by
+      intro hbad
+      rcases hm.bad ha hbad with ⟨α₀, hhead, -⟩ | ⟨hother, -⟩
+      · rcases hE with ⟨ηs, h⟩ | ⟨ℓ, h⟩ | ⟨ℓ, β₀, h⟩
+        · rcases hhead with h' | h'
+          · rw [h] at h'; cases h'
+          · rw [h] at h'; cases h'
+        · rcases hhead with h' | h'
+          · rw [h] at h'; cases h'
+          · rw [h] at h'; cases h'
+        · rcases hhead with h' | h'
+          · rw [h] at h'; cases h'
+          · rw [h] at h'; cases h'
+      · rcases hE with ⟨ηs, h⟩ | ⟨ℓ, h⟩ | ⟨ℓ, β₀, h⟩
+        · rw [h] at hother; cases hother
+        · rw [h] at hother; cases hother
+        · rw [h] at hother; cases hother
+    obtain ⟨y, hy, hrel⟩ := hm.fwd ha hq
+    have he : y = a' := EnvRead.det hy (ha' hq)
+    subst he
+    exact hrel
+  -- the justifying shared loan
+  have hlq : ¬ Bad π_l := by
+    intro hbad
+    rcases hm.bad hr hbad with ⟨α₀, hhead, -⟩ | ⟨hother, -⟩
+    · rcases hhead with h' | h'
+      · cases h'
+      · cases h'
+    · cases hother
+  obtain ⟨y, hy, hhy⟩ := hm.fwd hr hlq
+  rcases hhy with he | ⟨ρ', hρ', -, hdead⟩
+  case inr =>
+    simp only [Value.hcvHead, HcvHead.shrLoan.injEq] at hρ'
+    subst hρ'
+    have hd := BC.LftDead.leDead hdead hle
+    cases hd with
+    | mem hn => exact (hn hlive).elim
+  case inl =>
+    obtain ⟨vis', ℓ', v'_l, rfl⟩ := Value.hcvHead_eq_shrLoan he.symm
+    have hR₀ : R v_l v'_l := by
+      refine ⟨π_l ++ [PathElem.loan], hr.append (Read.shrLoan rfl rfl (Read.base rfl rfl)), ?_⟩
+      intro _
+      rw [hm.step PathElem.loan hlq]
+      exact hy.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+    obtain ⟨x, hx, hRx⟩ := hlog.transportE id R R Value.HcvEnd (fun _ h => h)
+      (fun {a a' w P} hR hw hP hE => hseg hR hw hP hE)
+      (fun {vis ℓ Α α τ_f τs w'} hR => by
+        have he := (hRhead hR (.inr (.inl ⟨ℓ, rfl⟩))).eq_of_left (fun _ h => by cases h)
+        obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := Value.hcvHead_eq_cyclicMutLoan he.symm
+        exact ⟨vis', Α', α', τ_f', τs', rfl⟩)
+      (fun {π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c} hb => by
+        have hq : ¬ Bad π := by
+          intro hbad
+          rcases hm.bad hb hbad with ⟨α₀, hhead, -⟩ | ⟨hother, -⟩
+          · rcases hhead with h' | h'
+            · cases h'
+            · cases h'
+          · cases hother
+        obtain ⟨z, hz, hhz⟩ := hm.fwd hb hq
+        have he := hhz.eq_of_left (fun _ h => by cases h)
+        obtain ⟨Α', β', τ_p_0', τ_p', τ_c_0', τ_c', c', rfl⟩ :=
+          Value.hcvHead_eq_cyclicMutBorrow he.symm
+        refine ⟨f π, Α', β', τ_p_0', τ_p', τ_c_0', τ_c', c', hz, π ++ [PathElem.cycle],
+          hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)), fun _ => ?_⟩
+        rw [hm.step PathElem.cycle hq]
+        exact hz.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)))
+      (fun {ℓ Α β₀ β τ_f_0 τ_f τ_p τs w'} hR => by
+        have he := (hRhead hR (.inr (.inr ⟨ℓ, β₀, rfl⟩))).eq_of_left (fun _ h => by cases h)
+        obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := Value.hcvHead_eq_cyclicResBorrow he.symm
+        exact ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩)
+      (fun {π vis ℓ Α β₀ β τ_f τs v_c} hl => by
+        have hq : ¬ Bad π := by
+          intro hbad
+          rcases hm.bad hl hbad with ⟨α₀, hhead, -⟩ | ⟨hother, -⟩
+          · rcases hhead with h' | h'
+            · cases h'
+            · cases h'
+          · cases hother
+        obtain ⟨z, hz, hhz⟩ := hm.fwd hl hq
+        have he := hhz.eq_of_left (fun _ h => by cases h)
+        obtain ⟨vis', Α', β', τ_f', τs', c', rfl⟩ := Value.hcvHead_eq_cyclicResLoan he.symm
+        refine ⟨f π, vis', Α', β', τ_f', τs', c', hz, π ++ [PathElem.loan],
+          hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)), fun _ => ?_⟩
+        rw [hm.step PathElem.loan hq]
+        exact hz.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
+      (.inr (.inl ⟨_, rfl⟩)) (.inr (.inr ⟨_, _, rfl⟩)) (.inl ⟨ηs, rfl⟩) hR₀
+    have he := (hRhead hRx (.inl ⟨ηs, rfl⟩)).eq_of_left (fun _ h => by cases h)
+    obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := Value.hcvHead_eq_adt he.symm
+    exact ⟨f π_l, vis', ℓ', ρ, v'_l, _, hy, hle, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩,
+      hx⟩
+
 /-! ### Instances -/
 
 /-- A write of a node with the same children and a related head keeps the positions. -/
@@ -463,6 +720,236 @@ theorem Env.EndLifetimes.hcvPositions {D : BC.DeclCtx} {Γ : LftCtx} {Ξ : BC.Lf
     obtain ⟨v, hv, hend⟩ := h.envRead_right hr
     exact ⟨v, hv, .inl hend.hcvHead_eq⟩
 
+/-- A read at a position not below a write keeps its head. -/
+theorem EnvWrite.hcvHead_outside {Ω Ω' : Env} {π q : Path} {new v : Value}
+    (hw : EnvWrite Ω π new Ω') (hx : EnvRead Ω q v)
+    (hnot : ¬ (q.pos = π.pos ∧ π.projs <+: q.projs)) :
+    ∃ v', EnvRead Ω' q v' ∧ v.hcvHead = v'.hcvHead := by
+  cases hw with
+  | @base v₁ v' hl' hwv hΩ =>
+  subst hΩ
+  obtain ⟨hlx, hrx⟩ := hx
+  rename_i root
+  by_cases hpos : π.pos = q.pos
+  · rw [← hpos, hl'] at hlx
+    cases hlx
+    have hlook : (Env.update Ω π.pos v').lookup q.pos = some v' :=
+      hpos ▸ Env.lookup_update_self hl'
+    have hPR : ¬ π.projs <+: q.projs := fun h => hnot ⟨hpos.symm, h⟩
+    by_cases hRP : q.projs <+: π.projs
+    · obtain ⟨S, hS⟩ := hRP
+      have hS' : S ≠ [] := by
+        rintro rfl
+        exact hPR (by rw [← hS, List.append_nil])
+      rw [← hS] at hwv
+      obtain ⟨v₂, v₂', hv₂, hw₂, hw₀⟩ := Write.split hwv
+      have he := hv₂.det hrx
+      subst he
+      exact ⟨v₂', .base hlook hw₀.readback, hw₂.hcvHead_eq hS'⟩
+    · exact ⟨v, .base hlook ((hwv.read_disjoint_value ⟨hPR, hRP⟩).mpr hrx), rfl⟩
+  · exact ⟨v, .base (by rw [Env.lookup_update_ne hpos]; exact hlx) hrx, rfl⟩
+
+private theorem Path.ext_of {p q : Path} (h₁ : p.pos = q.pos) (h₂ : p.projs = q.projs) :
+    p = q := by
+  obtain ⟨a, b⟩ := p
+  obtain ⟨c, d⟩ := q
+  simp only at h₁ h₂
+  subst h₁ h₂
+  rfl
+
+open Classical in
+/-- Proof-only: the positions below the projection `e₀` of `π`, re-indexed below the projections
+    `W` of `π` (the content of a node moved below a new node or wrappers at the same place). -/
+noncomputable def Path.reindex (π : Path) (e₀ : PathElem) (W : PathElems) (q : Path) : Path :=
+  if q.pos = π.pos ∧ π.projs ++ [e₀] <+: q.projs then
+    ⟨q.pos, π.projs ++ W ++ q.projs.drop (π.projs.length + 1)⟩
+  else q
+
+theorem Path.reindex_inside (π : Path) (e₀ : PathElem) (W X : PathElems) :
+    Path.reindex π e₀ W (π ++ (e₀ :: X)) = π ++ (W ++ X) := by
+  unfold Path.reindex
+  rw [if_pos ⟨rfl, ⟨X, by simp⟩⟩]
+  refine Path.ext_of (by simp) ?_
+  simp only [Path.append_projs]
+  rw [show π.projs.length + 1 = (π.projs ++ [e₀]).length by simp,
+    show π.projs ++ e₀ :: X = (π.projs ++ [e₀]) ++ X by simp,
+    List.drop_left, List.append_assoc]
+
+theorem Path.reindex_outside {π q : Path} {e₀ : PathElem} {W : PathElems}
+    (h : ¬ (q.pos = π.pos ∧ π.projs ++ [e₀] <+: q.projs)) :
+    Path.reindex π e₀ W q = q := by
+  unfold Path.reindex
+  rw [if_neg h]
+
+private theorem Path.eq_below_of {π q : Path} {e₀ : PathElem}
+    (h : q.pos = π.pos ∧ π.projs ++ [e₀] <+: q.projs) :
+    ∃ X, q = π ++ (e₀ :: X) := by
+  obtain ⟨hpos, X, hX⟩ := h
+  exact ⟨X, Path.ext_of hpos (by rw [← hX]; simp)⟩
+
+/-- The re-indexing commutes with a projection away from the moved node. -/
+theorem Path.reindex_step {π q : Path} {e₀ : PathElem} {W : PathElems} (hq : q ≠ π)
+    (e : PathElem) : Path.reindex π e₀ W (q ++ [e]) = Path.reindex π e₀ W q ++ [e] := by
+  by_cases hc : q.pos = π.pos ∧ π.projs ++ [e₀] <+: q.projs
+  · obtain ⟨X, rfl⟩ := Path.eq_below_of hc
+    rw [← Path.append_append, List.cons_append, Path.reindex_inside, Path.reindex_inside,
+      ← Path.append_append, List.append_assoc]
+  · rw [Path.reindex_outside hc, Path.reindex_outside]
+    rintro ⟨hpos, hpre⟩
+    rw [Path.append_projs, List.prefix_concat_iff] at hpre
+    rcases hpre with heq | hpre
+    · obtain ⟨hproj, -⟩ := List.append_inj' heq rfl
+      exact hq (Path.ext_of hpos hproj.symm)
+    · exact hc ⟨hpos, hpre⟩
+
+/-- A position at or below `π`, not below its projection `e₀`, is `π` itself or reads, at the
+    value of `π`, a child other than `e₀`. -/
+private theorem Path.below_cases {π q : Path} {e₀ : PathElem}
+    (hc : ¬ (q.pos = π.pos ∧ π.projs ++ [e₀] <+: q.projs))
+    (h : q.pos = π.pos ∧ π.projs <+: q.projs) :
+    q = π ∨ ∃ e S, e ≠ e₀ ∧ q = π ++ (e :: S) := by
+  obtain ⟨hpos, S, hS⟩ := h
+  cases S with
+  | nil => exact .inl (Path.ext_of hpos (by rw [← hS, List.append_nil]))
+  | cons e S =>
+      refine .inr ⟨e, S, ?_, Path.ext_of hpos hS.symm⟩
+      rintro rfl
+      exact hc ⟨hpos, ⟨S, by rw [← hS]; simp⟩⟩
+
+/-- **A blocked node turned into another node at the same place**, its only child `c` (entered by
+    `e₀`) being moved below the projections `W` of the new node after the write of a leaf `c`
+    holds at `Pi`. The node and the leaf are blocked; the positions below `e₀` are re-indexed
+    below `W`. -/
+theorem Env.hcvMap_reindex {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {e₀ : PathElem}
+    {W Pi : PathElems} {old new c c' leaf leaf' : Value}
+    (hn : EnvRead Ω π old)
+    (hblock : ∃ α₀, (old.hcvHead = .mutBorrow α₀ ∨ old.hcvHead = .resLoan α₀) ∧
+      BC.LftDead Γ (some α₀))
+    (hc : old.childAt e₀ = some c) (honly : ∀ e, e ≠ e₀ → old.childAt e = none)
+    (hleaf : Read c Pi leaf) (hleafHead : leaf.hcvHead = .other)
+    (hleafNo : ∀ e, leaf.childAt e = none)
+    (hwc : Write c Pi leaf' c')
+    (hw : EnvWrite Ω π new Ω')
+    (hnew : ∀ {X : PathElems} {x : Value}, Read c' X x → Read new (W ++ X) x) :
+    Env.HcvMap Γ Ω Ω' (Path.reindex π e₀ W) (fun q => q = π ∨ q = π ++ (e₀ :: Pi)) := by
+  refine ⟨?_, fun e hq => Path.reindex_step (fun h => hq (.inl h)) e, ?_⟩
+  · intro q v hx hbad
+    by_cases hcq : q.pos = π.pos ∧ π.projs ++ [e₀] <+: q.projs
+    · obtain ⟨X, rfl⟩ := Path.eq_below_of hcq
+      rw [Path.reindex_inside]
+      have hvx : Read c X v := by
+        obtain ⟨m, hm, hmr⟩ := EnvRead.split (π₀ := π.projs) (pos := π.pos) hx
+        have he := EnvRead.det hm hn
+        subst he
+        obtain ⟨c₁, hc₁, hcr⟩ := Read.cons_iff.mp hmr
+        rw [hc] at hc₁
+        cases hc₁
+        exact hcr
+      have htarget : ∀ {v'}, Read c' X v' → EnvRead Ω' (π ++ (W ++ X)) v' :=
+        fun hv' => (EnvWrite.read_append (pos := π.pos) (π := π.projs) hw).mpr (hnew hv')
+      by_cases hPX : Pi <+: X
+      · obtain ⟨S, rfl⟩ := hPX
+        cases S with
+        | nil => exact (hbad (.inr (by rw [List.append_nil]))).elim
+        | cons e S =>
+            obtain ⟨m, hm, hmr⟩ := Read.split hvx
+            have he := hm.det hleaf
+            subst he
+            obtain ⟨c₁, hc₁, -⟩ := Read.cons_iff.mp hmr
+            rw [hleafNo e] at hc₁
+            cases hc₁
+      · by_cases hXP : X <+: Pi
+        · obtain ⟨S, hS⟩ := hXP
+          have hS' : S ≠ [] := by
+            rintro rfl
+            exact hPX (by rw [← hS, List.append_nil])
+          rw [← hS] at hwc
+          obtain ⟨v₁, v₁', hv₁, hw₁, hw₀⟩ := Write.split hwc
+          have he := hv₁.det hvx
+          subst he
+          exact ⟨v₁', htarget hw₀.readback, .inl (hw₁.hcvHead_eq hS')⟩
+        · exact ⟨v, htarget ((hwc.read_disjoint_value ⟨hPX, hXP⟩).mpr hvx), .refl _⟩
+    · rw [Path.reindex_outside hcq]
+      have hnot : ¬ (q.pos = π.pos ∧ π.projs <+: q.projs) := by
+        intro hbelow
+        rcases Path.below_cases hcq hbelow with rfl | ⟨e, S, hne, rfl⟩
+        · exact hbad (.inl rfl)
+        · obtain ⟨m, hm, hmr⟩ := EnvRead.split (π₀ := π.projs) (pos := π.pos) hx
+          have he := EnvRead.det hm hn
+          subst he
+          obtain ⟨c₁, hc₁, -⟩ := Read.cons_iff.mp hmr
+          rw [honly e hne] at hc₁
+          cases hc₁
+      obtain ⟨v', hv', heq⟩ := hw.hcvHead_outside hx hnot
+      exact ⟨v', hv', .inl heq⟩
+  · intro q v hx hbad
+    rcases hbad with rfl | rfl
+    · have he := EnvRead.det hx hn
+      subst he
+      exact .inl hblock
+    · have hl : EnvRead Ω (π ++ (e₀ :: Pi)) leaf :=
+        hn.append (Read.cons_iff.mpr ⟨c, hc, hleaf⟩)
+      have he := EnvRead.det hx hl
+      subst he
+      exact .inr ⟨hleafHead, hleafNo⟩
+
+/-- **ReorgEnd-MutableBorrow-Cyclic re-indexes the positions.** The content of the borrow moves
+    from below its dereference to below its `cycle` projection; the borrow (of dead initial
+    lifetime) and the loan (a leaf) are blocked. -/
+theorem Env.hcvMap_mutBorrowCyclic {Γ : BC.LftCtx} {Ω Ω' : Env} {π_b : Path}
+    {π_l : PathElems} {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_l : Lifetime}
+    {α α'_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
+    {v_c v'_c : Value}
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
+    (hl : EnvRead Ω (π_b ++ (PathElem.deref :: π_l)) (.mutLoan vis_l ℓ α₀ α_l τ_f τs))
+    (hd : BC.LftDead Γ (some α₀))
+    (hwc : Write v_c π_l (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs) v'_c)
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω') :
+    Env.HcvMap Γ Ω Ω' (Path.reindex π_b .deref [PathElem.cycle])
+      (fun q => q = π_b ∨ q = π_b ++ (PathElem.deref :: π_l)) := by
+  have hml : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := by
+    obtain ⟨m, hm, hmr⟩ := EnvRead.split (π₀ := π_b.projs) (pos := π_b.pos) hl
+    have he := EnvRead.det hm hb
+    subst he
+    obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hmr
+    cases hc
+    exact hcr
+  refine Env.hcvMap_reindex hb ⟨α₀, .inl rfl, hd⟩ rfl ?_ hml rfl ?_ hwc hw
+    (fun hx => Read.cyclicMutBorrow rfl rfl hx)
+  · intro e hne
+    cases e with
+    | deref => exact (hne rfl).elim
+    | var | loan | bot | cycle | field | ifThenElse => rfl
+  · intro e
+    cases e with
+    | var | deref | loan | bot | cycle | field | ifThenElse => rfl
+
+/-- **ReorgEnd-ReservedBorrow-Cyclic re-indexes the positions.** The content of the reserved
+    loan (of dead initial lifetime) moves below the new cyclic reserved loan (and its wrappers);
+    the loan and the reserved borrow (a leaf) are blocked. -/
+theorem Env.hcvMap_resBorrowCyclic {Γ : BC.LftCtx} {Ω Ω' : Env} {π_l : Path}
+    {Pi_b : PathElems} {res_l res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
+    {α_l β_b β_l : Option Lifetime} {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Value}
+    {τ_s_l τ_s_b : List BC.Value} {v_c v'_c v'_b v''_l : Value}
+    (hl : EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l))
+    (hrb : Read v_c Pi_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b))
+    (hd : BC.LftDead Γ (some α₀))
+    (hwc : Write v_c Pi_b v'_b v'_c)
+    (hw : EnvWrite Ω π_l v''_l Ω')
+    (hnew : ∃ W : PathElems, ∀ {X : PathElems} {x : Value}, Read v'_c X x →
+      Read v''_l (W ++ X) x) :
+    ∃ W, Env.HcvMap Γ Ω Ω' (Path.reindex π_l .loan W)
+      (fun q => q = π_l ∨ q = π_l ++ (PathElem.loan :: Pi_b)) := by
+  obtain ⟨W, hW⟩ := hnew
+  refine ⟨W, Env.hcvMap_reindex hl ⟨α₀, .inr rfl, hd⟩ rfl ?_ hrb rfl ?_ hwc hw hW⟩
+  · intro e hne
+    cases e with
+    | loan => exact (hne rfl).elim
+    | var | deref | bot | cycle | field | ifThenElse => rfl
+  · intro e
+    cases e with
+    | var | deref | loan | bot | cycle | field | ifThenElse => rfl
+
 /-! ### Along the ReorgEnd steps -/
 
 /-- **`hidden_constraints_valid` along one ReorgEnd step.** -/
@@ -540,12 +1027,8 @@ theorem DirectReorgEnd.hiddenConstraintsValid {D : BC.DeclCtx} {Δ : TyVarCtx} {
       -- content moves under a fake mutable loan at the same place (segment transport across
       -- `subtyped_val_sequence`).
       sorry
-  | mutBorrowCyclic =>
-      -- TODO(exadt-w3): ReorgEnd-MutableBorrow-Cyclic. No segment dereferences the borrow
-      -- (`α₀` dead); the content is now under the cyclic mutable borrow (entered by `cycle`,
-      -- not by the path segments), the loan is a cyclic mutable loan: positions below the
-      -- borrow change from `deref` to `cycle`.
-      sorry
+  | mutBorrowCyclic hb hl hd _ hwc hw =>
+      exact h.of_hcvMap (Env.hcvMap_mutBorrowCyclic hb hl hd hwc hw)
   | cyclicMutBorrow =>
       -- TODO(exadt-w3): ReorgEnd-CyclicMutableBorrow (dissolve). A jump from the cyclic mutable
       -- loan `ℓ` to the content becomes a read at the loan's place (content moved there, segment
@@ -557,11 +1040,29 @@ theorem DirectReorgEnd.hiddenConstraintsValid {D : BC.DeclCtx} {Δ : TyVarCtx} {
       -- (`λ ≤ α₀`, `α₀` dead); the content moves below the activated borrow (segment transport
       -- across `subtyped_val_sequence`).
       sorry
-  | resBorrowCyclic =>
-      -- TODO(exadt-w3): ReorgEnd-ReservedBorrow-Cyclic. No segment enters the reserved loan
-      -- (`α₀` dead); the loan becomes a cyclic reserved loan whose content is reached only
-      -- through the jumps.
-      sorry
+  | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
+      τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v'_c v_b v'_b v_l v'_l v''_l
+      hl hrb hd _ _ hwc _ _ hvl hvl' hvl'' hw =>
+      have hnew : ∃ W : PathElems, ∀ {X : PathElems} {x : Value}, Read v'_c X x →
+          Read v''_l (W ++ X) x := by
+        have h₁ : ∀ {X : PathElems} {x : Value}, Read v'_c X x →
+            Read v_l ([PathElem.loan] ++ X) x :=
+          fun hx => by
+            rw [hvl]
+            exact Read.cyclicResLoan rfl rfl hx
+        have h₂ : ∃ W₂ : PathElems, ∀ {X : PathElems} {x : Value}, Read v'_c X x →
+            Read v'_l (W₂ ++ X) x := by
+          rw [hvl']
+          split
+          · exact ⟨[PathElem.loan, PathElem.loan], fun hx => Read.fakeMutLoan rfl rfl (h₁ hx)⟩
+          · exact ⟨[PathElem.loan], fun hx => h₁ hx⟩
+        obtain ⟨W₂, h₂⟩ := h₂
+        rw [hvl'']
+        split
+        · exact ⟨PathElem.loan :: W₂, fun hx => Read.activatedResLoan rfl rfl (h₂ hx)⟩
+        · exact ⟨W₂, fun hx => h₂ hx⟩
+      obtain ⟨W, hm⟩ := Env.hcvMap_resBorrowCyclic hl hrb hd hwc hw hnew
+      exact h.of_hcvMap hm
   | cyclicResBorrow =>
       -- TODO(exadt-w3): ReorgEnd-CyclicReservedBorrow (dissolve). A jump from the cyclic
       -- reserved borrow (`λ ≤ β₀`) becomes a dereference of `MB(ℓ, β₀, …)` (same condition), the
