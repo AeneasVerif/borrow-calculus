@@ -1165,6 +1165,648 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
       exact .ifThenElseFalse rfl ht hi (ih hsh hr hw.1)
 
+/-- Bounded shared typing survives simultaneous initial-view decreases throughout a
+    well-formed value, including under opaque and retained-value wrappers. -/
+theorem InitialViews.sharedSubtypeB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)}
+    {Γ Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool} {m : BC.ExtSubtypeMode}
+    {v w : Value} {σ : BC.Value}
+    (hsh : m.IsShared)
+    (hrel : InitialViews D Δ Γ v w)
+    (hw : w.WellFormed D Δ Γwf Αwf allowDead)
+    (h : SharedSubtypeVTB D Δ U Γ m v σ) : SharedSubtypeVTB D Δ U Γ m w σ := by
+  induction h generalizing w Γwf Αwf allowDead with
+  | resLoanDeadRight ht hd hp hf hi ih =>
+      exact .resLoanDeadRight ht hd hp hf (ih hsh hrel hw)
+  | ghost hv hi ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_17 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .ghost rfl (ih hsh hr hw)
+      case h_18 =>
+          cases hrel
+          exact .ghost rfl hi
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13
+      | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | resBorrowRight ht hi ih =>
+      exact .resBorrowRight ht (ih hsh hrel hw)
+  | resLoan hv hα hβ hp hc hm hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_12 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .resLoan rfl hα hβ hp (ih hsh.strict_isShared hr hw.2.2.2.1) hm hs
+      case h_18 =>
+          cases hrel
+          exact .resLoan rfl hα hβ hp hc hm hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | resBorrow hv hα hβ hm hf hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .resBorrow rfl hα hβ hm hf hs
+  | cyclicResLoan hv hβ hm hs =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_15 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .cyclicResLoan rfl hβ hm hs
+      case h_18 =>
+          cases hrel
+          exact .cyclicResLoan rfl hβ hm hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_16 =>
+          rename_i heq
+          cases heq
+  | cyclicResBorrow hv hσ hβ hm hf hc =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .cyclicResBorrow rfl hσ hβ hm hf hc
+  | activatedResLoan hv hσ hd hp hc hl ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_13 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .activatedResLoan rfl hσ hd hp hc (ih hsh hr hw.2.2.1)
+      case h_18 =>
+          cases hrel
+          exact .activatedResLoan rfl hσ hd hp hc hl
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | activatedResBorrow hv hσ hb ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_14 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .activatedResBorrow rfl hσ (ih hsh hr hw.2.1)
+      case h_18 =>
+          cases hrel
+          exact .activatedResBorrow rfl hσ hb
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | activatedResLoanSkip hv hl ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_13 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .activatedResLoanSkip rfl (ih hsh hr hw.2.2.1)
+      case h_18 =>
+          cases hrel
+          exact .activatedResLoanSkip rfl hl
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | activatedResBorrowSkip hv hb ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_14 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .activatedResBorrowSkip rfl (ih hsh hr hw.2.1)
+      case h_18 =>
+          cases hrel
+          exact .activatedResBorrowSkip rfl hb
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | lit hv hσ hsub =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .lit rfl hσ hsub
+  | fnPtr hv hτ hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .fnPtr rfl hτ hs
+  | var hv hσ hx =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_1 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hc⟩
+          cases hh
+          exact .var rfl hσ hx
+      case h_18 =>
+          cases hrel
+          exact .var rfl hσ hx
+      case h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | tuple hv hσ hlen hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_2 =>
+          rename_i heq
+          cases heq
+          have hlen' := hrel.forall₂.length_eq
+          refine .tuple rfl hσ (hlen'.symm.trans hlen) ?_
+          intro i hi
+          have hri := hrel.forall₂.get (by omega) hi
+          exact ih i (by omega) hsh hri (Values.WellFormed.get hw i hi)
+      case h_18 =>
+          cases hrel
+          exact .tuple rfl hσ hlen hs
+      case h_1 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | mutBorrow hv hσ hge hp hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_4 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hc⟩
+          cases hh
+          exact .mutBorrow rfl hσ hge hp (ih hsh.strict_isShared hc hw.2.2.2.1)
+      case h_18 =>
+          cases hrel
+          exact .mutBorrow rfl hσ hge hp hs
+      case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | cyclicMutBorrow hv hσ hge hp hc =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_5 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .cyclicMutBorrow rfl hσ hge hp hc
+      case h_18 =>
+          cases hrel
+          exact .cyclicMutBorrow rfl hσ hge hp hc
+      case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | deadMutBorrow hv hσ hge hp hc =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .deadMutBorrow rfl hσ hge hp hc
+  | @shrBorrow U Γ m v τx ℓ α₀ τ₀ α β τ_b τ' hv hσ hge hs =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_9 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          refine .shrBorrow rfl hσ hge (BC.ExtSubtype.trans_ext ?_ hs)
+          refine BC.ExtSubtype.shrBorrow (α := some α₀) (β := some α₀) rfl rfl
+            (BC.LftLe.refl rfl)
+            ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩ ?_
+          rw [BC.ExtLftCtx.seal_ext]
+          exact BC.SharedSubtype.toExt (hsh.share_isShared _) hr
+      case h_18 =>
+          cases hrel
+          exact .shrBorrow rfl hσ hge hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | deadShrBorrow hv hσ hge hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .deadShrBorrow rfl hσ hge hs
+  | mutLoan hv hge hmem hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .mutLoan rfl hge hmem hs
+  | virtualMutLoan hv hge hmem hs =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_6 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .virtualMutLoan rfl hge hmem hs
+      case h_18 =>
+          cases hrel
+          exact .virtualMutLoan rfl hge hmem hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | cyclicMutLoan hv hmem hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .cyclicMutLoan rfl hmem hs
+  | fakeMutLoan hv hσ hle hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_7 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .fakeMutLoan rfl hσ hle (ih hsh.strict_isShared hr hw)
+      case h_17 =>
+          rename_i heq
+          cases heq
+      case h_18 =>
+          cases hrel
+          exact .fakeMutLoan rfl hσ hle hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | virtualMutLoanSkip hv hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_6 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .virtualMutLoanSkip rfl (ih hsh hr hw.1)
+      case h_18 =>
+          cases hrel
+          exact .virtualMutLoanSkip rfl hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | fakeMutLoanSkip hv hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_7 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .fakeMutLoanSkip rfl (ih hsh hr hw)
+      case h_17 =>
+          rename_i heq
+          cases heq
+      case h_18 =>
+          cases hrel
+          exact .fakeMutLoanSkip rfl hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | shrLoan hv hσ hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_8 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .shrLoan rfl hσ (ih hsh hr hw.2)
+      case h_18 =>
+          cases hrel
+          exact .shrLoan rfl hσ hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | box hv hσ hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_3 =>
+          rename_i heq
+          cases heq
+          exact .box rfl hσ (ih hsh hrel hw)
+      case h_18 =>
+          cases hrel
+          exact .box rfl hσ hs
+      case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | botBot hv hσ hc =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_11 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .botBot rfl hσ hc
+      case h_18 =>
+          cases hrel
+          exact .botBot rfl hσ hc
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | botEnter hv hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_11 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .botEnter rfl (ih hsh hr hw.2.2.1)
+      case h_18 =>
+          cases hrel
+          exact .botEnter rfl hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | adt hv hσ hT hlenα hlenτ hc hm hη hηρ hf hlen hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_10 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          have hlen' := hr.forall₂.length_eq
+          refine .adt rfl hσ hT hlenα hlenτ hc hm hη hηρ hf (hlen'.symm.trans hlen) ?_
+          intro i hi hi'
+          have hri := hr.forall₂.get (by omega) hi
+          exact ih i (by omega) hi' hsh hri (Values.WellFormed.get hw.2.1 i hi)
+      case h_18 =>
+          cases hrel
+          exact .adt rfl hσ hT hlenα hlenτ hc hm hη hηρ hf hlen hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | cons hv hσ hlenτ hc hlen hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_10 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          have hlen' := hr.forall₂.length_eq
+          refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
+          intro i hi
+          have hri := hr.forall₂.get (by omega) hi
+          exact ih i (by omega) hsh hri (Values.WellFormed.get hw.2.1 i hi)
+      case h_18 =>
+          cases hrel
+          exact .cons rfl hσ hlenτ hc hlen hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | resLoanExists hv hmρ hμ hμU hα hβ hp hc hm hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_12 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .resLoanExists rfl hmρ hμ hμU hα hβ hp
+            (ih ((BC.ExtSubtypeMode.isShared_sharedExists _).cross_isShared _ _) hr hw.2.2.2.1)
+            hm hs
+      case h_18 =>
+          cases hrel
+          exact .resLoanExists rfl hmρ hμ hμU hα hβ hp hc hm hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | resBorrowExists hv hmρ hα hβ hm hf hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .resBorrowExists rfl hmρ hα hβ hm hf hs
+  | cyclicResLoanExists hv hmρ hβ hm hs =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_15 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .cyclicResLoanExists rfl hmρ hβ hm hs
+      case h_18 =>
+          cases hrel
+          exact .cyclicResLoanExists rfl hmρ hβ hm hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_16 =>
+          rename_i heq
+          cases heq
+  | cyclicResBorrowExists hv hσ hmρ hβ hm hf hc =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .cyclicResBorrowExists rfl hσ hmρ hβ hm hf hc
+  | mutBorrowExists hv hσ hmρ hγ hge hp hs hb ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_4 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hc⟩
+          cases hh
+          exact .mutBorrowExists rfl hσ hmρ hγ hge hp (ih (hsh.cross_isShared _ _) hc hw.2.2.2.1) hb
+      case h_18 =>
+          cases hrel
+          exact .mutBorrowExists rfl hσ hmρ hγ hge hp hs hb
+      case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | cyclicMutBorrowExists hv hσ hmρ hge hp hc =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_5 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .cyclicMutBorrowExists rfl hσ hmρ hge hp hc
+      case h_18 =>
+          cases hrel
+          exact .cyclicMutBorrowExists rfl hσ hmρ hge hp hc
+      case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | deadMutBorrowExists hv hσ hmρ hge hp hc =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .deadMutBorrowExists rfl hσ hmρ hge hp hc
+  | mutLoanExists hv hmρ hge hmem hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .mutLoanExists rfl hmρ hge hmem hs
+  | virtualMutLoanExists hv hmρ hge hmem hs =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_6 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .virtualMutLoanExists rfl hmρ hge hmem hs
+      case h_18 =>
+          cases hrel
+          exact .virtualMutLoanExists rfl hmρ hge hmem hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_17 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | fakeMutLoanExists hv hσ hmρ hle hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_7 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .fakeMutLoanExists rfl hσ hmρ hle (ih BC.ExtSubtypeMode.isShared_sharedStrict hr hw)
+      case h_17 =>
+          rename_i heq
+          cases heq
+      case h_18 =>
+          cases hrel
+          exact .fakeMutLoanExists rfl hσ hmρ hle hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_8
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | adtView hv hσ hmρ hT hlenα hlenτ hc hm hf hlen hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_10 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          have hlen' := hr.forall₂.length_eq
+          refine .adtView rfl hσ hmρ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+          intro i hi hi'
+          have hri := hr.forall₂.get (by omega) hi
+          exact ih i (by omega) hi' hsh hri (Values.WellFormed.get hw.2.1 i hi)
+      case h_18 =>
+          cases hrel
+          exact .adtView rfl hσ hmρ hT hlenα hlenτ hc hm hf hlen hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | mutLoanRightExists hσ hmρ hs hb ih =>
+      exact .mutLoanRightExists hσ hmρ (ih hsh hrel hw) hb
+  | resBorrowRightExists hσ hmρ hs hb ih =>
+      exact .resBorrowRightExists hσ hmρ (ih hsh hrel hw) hb
+  | lower hmρ hle hU hs ih =>
+      exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hrel hw)
+  | bot hσ hc => exact .bot hσ (hrel.compatType hc)
+  | shrLoanLeft hv hs ih =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_8 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, hr⟩
+          cases hh
+          exact .shrLoanLeft rfl (ih hsh hr hw.2)
+      case h_18 =>
+          cases hrel
+          exact .shrLoanLeft rfl hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17
+      | h_9 | h_10 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | @mutLoanRight U Γ m v σ α τ hσ hs ih =>
+      exact .mutLoanRight hσ (ih BC.ExtSubtypeMode.isShared_sharedStrict
+        (hrel.mono (LftCtx.kill_toLftCtx Γ α ▸ BC.Ctx.Le.kill_self Γ.toLftCtx α)) hw)
+  | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hsh hrel hw)
+  | symbolicElim hv ht hs ih =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .symbolicElim rfl ht hs
+  | symbolicSubtype hv ht hs ih =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .symbolicSubtype rfl ht hs
+  | ifThenElseTrue hv ht hs hi ih =>
+      rw [hv] at hrel
+      obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
+      exact .ifThenElseTrue rfl ht (ih hsh hr hw.1) hi
+  | ifThenElseFalse hv ht hi hs ih =>
+      rw [hv] at hrel
+      obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
+      exact .ifThenElseFalse rfl ht hi (ih hsh hr hw.1)
+
 /-- Symbolic initial-view preparation preserves identity and the entire
     concrete literal, including its transparency bit. -/
 theorem InitialViews.symbolic_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

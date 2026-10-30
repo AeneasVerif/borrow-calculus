@@ -576,61 +576,9 @@ private theorem HiddenConstraintsValid.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCt
     (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
   intro c hc
   obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  have hseg : ∀ {a a' r : Value} {P : PathElems}, CyclicRepr D Δ Γs a a' → Read a P r →
-      HiddenPathConds Γ c.shorter a P →
-      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ c.shorter a' P' ∧ CyclicRepr D Δ Γs r r' := by
-    intro a a' r P hR hread hP
-    obtain ⟨hmb, hrl⟩ := hP
-    obtain ⟨u, hu, hrel_u⟩ := hR.read hread
-    refine ⟨P, u, hu, ⟨?_, ?_⟩, hrel_u⟩
-    case refine_1 =>
-      intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
-      obtain ⟨c', rfl, -⟩ := hrel_b.invert_back
-      exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
-    case refine_2 =>
-      intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
-      obtain ⟨c', ts₀, rfl, -, -⟩ := hrel_b.invert_back
-      exact hrl P₁ P₂ res ℓ' α₀ α τ_p c' vis' β₀ β τ_f ts₀ hP hb₀
-  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
-      CyclicRepr D Δ Γs (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
-      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' := by
-    intro vis ℓ Α α τ_f τs w' hR
-    obtain ⟨σ_f, σs, rfl, -⟩ := hR.invert
-    exact ⟨vis, Α, α, σ_f, σs, rfl⟩
-  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
-      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
-        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
-        CyclicRepr D Δ Γs v_c v_c' := by
-    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
-    obtain ⟨w, hw, hrel⟩ := henv.read hb
-    obtain ⟨d, rfl, hd⟩ := hrel.invert
-    exact ⟨π, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hw, hd⟩
-  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
-      CyclicRepr D Δ Γs (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
-      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' := by
-    intro ℓ Α β₀ β τ_f_0 τ_f τ_p τs w' hR
-    obtain ⟨p', ts', rfl, -⟩ := hR.invert
-    exact ⟨Α, β, τ_f_0, τ_f, p', ts', rfl⟩
-  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
-      ∃ π' vis' Α' β' τ_f' τs' v_c',
-        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
-        CyclicRepr D Δ Γs v_c v_c' := by
-    intro π vis ℓ Α β₀ β τ_f τs v_c hl
-    obtain ⟨w, hw, hrel⟩ := henv.read hl
-    obtain ⟨d, ts', rfl, -, hd⟩ := hrel.invert
-    exact ⟨π, vis, Α, β, τ_f, ts', d, hw, hd⟩
   obtain ⟨w, hw, hrel⟩ := henv.read hr
   obtain ⟨vis', w_l, rfl, -, hrel_l⟩ := hrel.invert
-  obtain ⟨x, hx, hRx⟩ := hlog.transport id (CyclicRepr D Δ Γs) (CyclicRepr D Δ Γs)
-    (fun _ h => h) hseg hcml hcmb hcrb hcrl hrel_l
+  obtain ⟨x, hx, hRx⟩ := hlog.cyclicRepr henv hrel_l
   obtain ⟨q', αs', ws, rfl, -, -⟩ := hRx.invert
   exact ⟨π_l, vis', ℓ, ρ, w_l, _, hw, hle, ⟨T, n, q', αs', τs, ws, ηs, rfl, hη⟩, hx⟩
 
