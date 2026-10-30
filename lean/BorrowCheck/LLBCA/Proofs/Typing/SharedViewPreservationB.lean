@@ -249,12 +249,9 @@ private theorem SharedSubtypeVTB.activatedLoan_payload_aux {U : List (Option Lif
   | shrLoanRight ht hi ih =>
       intro α β p c f v ηs Γwf Α ad he hw
       exact .shrLoanRight ht (ih he hw)
-  | mutLoanRightExists ht hm hi hs ih =>
+  | existsSubsume hm hi hs ih =>
       intro α β p c f v ηs Γwf Α ad he hw
-      exact .mutLoanRightExists ht hm (ih he hw) hs
-  | resBorrowRightExists ht hm hi hs ih =>
-      intro α β p c f v ηs Γwf Α ad he hw
-      exact .resBorrowRightExists ht hm (ih he hw) hs
+      exact .existsSubsume hm (ih he hw) hs
   | lower hm hle hU hi ih =>
       intro α β p c f v ηs Γwf Α ad he hw
       exact .lower hm hle hU (ih he hw)
@@ -307,12 +304,9 @@ private theorem SharedSubtypeVTB.activatedBorrow_payload_aux {U : List (Option L
   | shrLoanRight ht hi ih =>
       intro α β p f v Γwf Α ad he hw
       exact .shrLoanRight ht (ih he hw)
-  | mutLoanRightExists ht hm hi hs ih =>
+  | existsSubsume hm hi hs ih =>
       intro α β p f v Γwf Α ad he hw
-      exact .mutLoanRightExists ht hm (ih he hw) hs
-  | resBorrowRightExists ht hm hi hs ih =>
-      intro α β p f v Γwf Α ad he hw
-      exact .resBorrowRightExists ht hm (ih he hw) hs
+      exact .existsSubsume hm (ih he hw) hs
   | lower hm hle hU hi ih =>
       intro α β p f v Γwf Α ad he hw
       exact .lower hm hle hU (ih he hw)
@@ -811,8 +805,7 @@ private theorem SharedSubtypeVTB.wrapLift {U : List (Option Lifetime)} {D : BC.D
   | mutLoanRight ht hi ih =>
       exact .mutLoanRight ht (ih hlow hbot hcore (hP _ _ _ hΓ') BC.ExtSubtypeMode.isShared_sharedStrict)
   | shrLoanRight ht hi ih => exact .shrLoanRight ht (ih hlow hbot hcore hΓ' hm)
-  | mutLoanRightExists ht hmρ hi hs ih => exact .mutLoanRightExists ht hmρ (ih hlow hbot hcore hΓ' hm) hs
-  | resBorrowRightExists ht hmρ hi hs ih => exact .resBorrowRightExists ht hmρ (ih hlow hbot hcore hΓ' hm) hs
+  | existsSubsume hmρ hi hs ih => exact .existsSubsume hmρ (ih hlow hbot hcore hΓ' hm) hs
   | lower hmρ hle hU hi ih =>
       subst hmρ
       exact .lower rfl hle hU (ih hlow hbot hcore (hlow _ _ _ hΓ' hU)

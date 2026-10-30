@@ -58,12 +58,111 @@ def HiddenBudget (Γ : LftCtx) (μ : Option Lifetime) (Α : BC.LftSet) (Y : Mult
   (∀ γ ∈ Y, γ ∈ Γ.hidden) ∧ (∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Γ.hidden) ∧
     (∀ a, μ = some a → a ∉ Γ.hidden)
 
+/-- No lifetime of `X` is below a lifetime of the index `Α` (the binder form of the index side
+    condition, Q5 of `exadt-budget-questions.md`). Proof-only. -/
+def BelowNone (Γ : LftCtx) (Α : BC.LftSet) (X : Finset Lifetime) : Prop :=
+  ∀ x ∈ X, ∀ e ∈ Α, ∀ a, e = some a → ¬ BC.LftLe (Γ : BC.LftCtx) (some x) (some a)
+
+/-- The side conditions of N3 in binder form: the budget is made of hidden lifetimes below no
+    lifetime of the index (`BelowNone`), and `μ^?` is not hidden. Weaker than `HiddenBudget`
+    (`HiddenBudget.toB`): the index may hold hidden lifetimes, provided no budget lifetime is
+    below them. Proof-only. -/
+def HiddenBudgetB (Γ : LftCtx) (μ : Option Lifetime) (Α : BC.LftSet) (Y : Multiset Lifetime) :
+    Prop :=
+  (∀ γ ∈ Y, γ ∈ Γ.hidden) ∧ BelowNone Γ Α Y.toFinset ∧ (∀ a, μ = some a → a ∉ Γ.hidden)
+
 /-- The D-chain core of N3 for the value `v`: `chain_forget` of its image gives its funded LLBCα
     forgettability, in `ext(Γ)`. Proof-only. -/
 def ChainTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ (μ : Option Lifetime) (Α : BC.LftSet) (Y : Multiset Lifetime) (inside : Bool),
-    HiddenBudget Γ μ Α Y → chainForget D Δ (.ext Γ) μ Α Y inside v.toBC →
+    HiddenBudgetB Γ μ Α Y → chainForget D Δ (.ext Γ) μ Α Y inside v.toBC →
       Forgettable D Δ (.ext Γ) μ Α Y inside v
+
+namespace BelowNone
+
+variable {Γ : LftCtx} {Α : BC.LftSet} {X : Finset Lifetime}
+
+/-- An index of lifetimes that are not hidden is above no hidden lifetime. -/
+theorem of_not_hidden (hX : ∀ x ∈ X, x ∈ Γ.hidden)
+    (hΑ : ∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Γ.hidden) : BelowNone Γ Α X :=
+  fun x hx e he a ha => LftCtx.not_le_of_hidden (hX x hx) (fun y hy => by
+    cases hy
+    exact hΑ e he a ha)
+
+theorem mono {X' : Finset Lifetime} (h : BelowNone Γ Α X) (hX : X' ⊆ X) : BelowNone Γ Α X' :=
+  fun x hx => h x (hX hx)
+
+/-- Entering a shared loan whose lifetime is not hidden, for hidden lifetimes. -/
+theorem insert (h : BelowNone Γ Α X) (hX : ∀ x ∈ X, x ∈ Γ.hidden) {α : Option Lifetime}
+    (hα : ∀ a, α = some a → a ∉ Γ.hidden) : BelowNone Γ (insert α Α) X := by
+  intro x hx e he a ha
+  rcases Finset.mem_insert.mp he with rfl | he
+  case inl => exact LftCtx.not_le_of_hidden (hX x hx) (fun y hy => by
+    cases hy
+    exact hα a ha)
+  case inr => exact h x hx e he a ha
+
+/-- Filtering the index below a lifetime keeps it above no lifetime of `X`. -/
+theorem filterLe (h : BelowNone Γ Α X) (β₀ : Option Lifetime) :
+    BelowNone Γ (BC.LftSet.filterLe (Γ : BC.LftCtx) β₀ Α) X := by
+  intro x hx e he a ha hle
+  cases β₀ with
+  | none => simp [BC.LftSet.filterLe] at he
+  | some β₀ =>
+    simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter] at he
+    obtain ⟨g, ⟨_, _, β, hβ, hgβ⟩, rfl⟩ := he
+    cases ha
+    exact h x hx (some β) hβ β rfl (hle.trans hgβ)
+
+end BelowNone
+
+/-- `HiddenBudget` (index not hidden) gives the binder form. -/
+theorem HiddenBudget.toB {Γ : LftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} (h : HiddenBudget Γ μ Α Y) : HiddenBudgetB Γ μ Α Y :=
+  ⟨h.1, .of_not_hidden (fun x hx => h.1 x (Multiset.mem_toFinset.mp hx)) h.2.1, h.2.2⟩
+
+namespace HiddenBudgetB
+
+variable {Γ : LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+
+/-- The side conditions of the head decompositions. -/
+theorem side (h : HiddenBudgetB Γ μ Α Y) :
+    (∀ γ ∈ Y, ¬ BC.LftDead (Γ : BC.LftCtx) (some γ)) ∧
+      (∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Y) ∧
+      (∀ x ∈ Y, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) μ) :=
+  ⟨fun γ hγ => LftCtx.not_dead_of_hidden (h.1 γ hγ),
+    fun γ hγ a ha haY => h.2.1 a (Multiset.mem_toFinset.mpr haY) γ hγ a ha (BC.LftLe.refl rfl),
+    fun x hx => LftCtx.not_le_of_hidden (h.1 x hx) h.2.2⟩
+
+/-- Entering a shared loan whose lifetime is not hidden. -/
+theorem insert (h : HiddenBudgetB Γ μ Α Y) {α : Option Lifetime}
+    (hα : ∀ a, α = some a → a ∉ Γ.hidden) : HiddenBudgetB Γ μ (insert α Α) Y :=
+  ⟨h.1, h.2.1.insert (fun x hx => h.1 x (Multiset.mem_toFinset.mp hx)) hα, h.2.2⟩
+
+/-- The side conditions hold at a smaller budget. -/
+theorem mono {Y' : Multiset Lifetime} (h : HiddenBudgetB Γ μ Α Y') (hY : Y ≤ Y') :
+    HiddenBudgetB Γ μ Α Y :=
+  ⟨fun γ hγ => h.1 γ (Multiset.mem_of_le hY hγ),
+    h.2.1.mono (fun _ hx => Multiset.mem_toFinset.mpr
+      (Multiset.mem_of_le hY (Multiset.mem_toFinset.mp hx))), h.2.2⟩
+
+/-- The side conditions at the empty budget: `μ^?` not hidden. -/
+theorem zero (hμ : ∀ a, μ = some a → a ∉ Γ.hidden) : HiddenBudgetB Γ μ Α 0 :=
+  ⟨fun γ hγ => absurd hγ (Multiset.notMem_zero γ),
+    fun x hx => absurd (Multiset.mem_toFinset.mp hx) (Multiset.notMem_zero x), hμ⟩
+
+/-- Adding hidden lifetimes below no lifetime of the index to the budget. -/
+theorem add {U : Multiset Lifetime} (hU : ∀ γ ∈ U, γ ∈ Γ.hidden)
+    (hUB : BelowNone Γ Α U.toFinset) (h : HiddenBudgetB Γ μ Α Y) : HiddenBudgetB Γ μ Α (U + Y) := by
+  refine ⟨fun γ hγ => ?_, fun x hx => ?_, h.2.2⟩
+  · rcases Multiset.mem_add.mp hγ with hγ | hγ
+    case inl => exact hU γ hγ
+    case inr => exact h.1 γ hγ
+  · rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp hx) with hx | hx
+    case inl => exact hUB x (Multiset.mem_toFinset.mpr hx)
+    case inr => exact h.2.1 x (Multiset.mem_toFinset.mpr hx)
+
+end HiddenBudgetB
 
 namespace HiddenBudget
 
@@ -247,6 +346,14 @@ theorem ifThenElse (hD : D.WellFormed) (s : SymbolId) (b : Bool) {v : Value} (τ
     exact .ifThenElse rfl (ih μ Α Y inside hb (h.ite_inv_mu hD true hlive hΑY hw hnb))
       (h.ite_inv_mu hD false hlive hΑY hwτ hnb)
 
+/-- The filtered index of a borrow content meets the side conditions when the outer index does
+    (binder form). -/
+theorem _root_.BorrowCheck.LLBCA.HiddenBudgetB.filterLe {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} (hb : HiddenBudgetB Γ μ Α Y) {α : Option Lifetime}
+    (hα : ∀ a, α = some a → a ∉ Γ.hidden) (β₀ : Option Lifetime) :
+    HiddenBudgetB Γ α (BC.LftSet.filterLe (Γ : BC.LftCtx) β₀ Α) Y :=
+  ⟨hb.1, hb.2.1.filterLe β₀, hα⟩
+
 /-- The filtered index of a borrow content meets the side conditions when the outer index does. -/
 theorem _root_.BorrowCheck.LLBCA.HiddenBudget.filterLe {μ : Option Lifetime} {Α : BC.LftSet}
     {Y : Multiset Lifetime} (hb : HiddenBudget Γ μ Α Y) {α : Option Lifetime}
@@ -292,7 +399,7 @@ theorem mutBorrow (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Op
     (hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀)) (hα : ∀ a, α = some a → a ∉ Γ.hidden)
     (hw : (BC.Value.mutBorrow α τ_p v_c.toBC).WellFormed D Δ.toBC)
     {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-    (hb : HiddenBudget Γ μ Α Y)
+    (hb : HiddenBudgetB Γ μ Α Y)
     (h : chainForget D Δ (.ext Γ) μ Α Y inside (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).toBC) :
     Forgettable D Δ (.ext Γ) μ Α Y inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) := by
   simp only [Value.toBC] at h
@@ -317,7 +424,7 @@ theorem resLoan (hD : D.WellFormed) {ℓ : LoanId} {α₀ β₀ : Lifetime} {α 
     (hw : (BC.Value.resLoan α τ_p v_c.toBC β (latestFuture τ_f τs)).WellFormed D Δ.toBC)
     (hwf : (BC.Value.mutLoan β (latestFuture τ_f τs)).WellFormed D Δ.toBC)
     {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-    (hb : HiddenBudget Γ μ Α Y)
+    (hb : HiddenBudgetB Γ μ Α Y)
     (h : chainForget D Δ (.ext Γ) μ Α Y inside
       (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).toBC) :
     Forgettable D Δ (.ext Γ) μ Α Y inside (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) := by

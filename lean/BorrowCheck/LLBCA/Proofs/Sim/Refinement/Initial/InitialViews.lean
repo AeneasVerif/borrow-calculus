@@ -1118,10 +1118,8 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq
           cases heq
-  | mutLoanRightExists hσ hmρ hs hb ih =>
-      exact .mutLoanRightExists hσ hmρ (ih hsh hrel hw) hb
-  | resBorrowRightExists hσ hmρ hs hb ih =>
-      exact .resBorrowRightExists hσ hmρ (ih hsh hrel hw) hb
+  | existsSubsume hmρ hs hb ih =>
+      exact .existsSubsume hmρ (ih hsh hrel hw) hb
   | lower hmρ hle hs ih =>
       exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hrel hw)
   | bot hσ hc => exact .bot hσ (hrel.compatType hc)
@@ -1760,10 +1758,8 @@ theorem InitialViews.sharedSubtypeB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (
       | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq
           cases heq
-  | mutLoanRightExists hσ hmρ hs hb ih =>
-      exact .mutLoanRightExists hσ hmρ (ih hsh hrel hw) hb
-  | resBorrowRightExists hσ hmρ hs hb ih =>
-      exact .resBorrowRightExists hσ hmρ (ih hsh hrel hw) hb
+  | existsSubsume hmρ hs hb ih =>
+      exact .existsSubsume hmρ (ih hsh hrel hw) hb
   | lower hmρ hle hU hs ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hrel hw)
   | bot hσ hc => exact .bot hσ (hrel.compatType hc)

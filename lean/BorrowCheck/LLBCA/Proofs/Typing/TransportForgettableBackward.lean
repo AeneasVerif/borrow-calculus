@@ -267,6 +267,134 @@ theorem extend (h : HiddenConeAt Γ Γ₀ μ v) {ηs : List Lifetime}
 
 end HiddenConeAt
 
+/-- The side conditions under which `transportForgettableBackward_aux` forgets the payloads stored
+    with an LLBCα derivation (Q6(a) of `exadt-budget-questions.md`): the side conditions of N3
+    (`TransportSide`, `μ^?` not hidden, no hidden lifetime of `v` below a lifetime of the index), the
+    cone condition of the weakening `Γ₀` of `Γ` on the hidden lifetimes of `v`, and `Γ₀` presented as
+    an LLBCα context `Γp` with the hidden, live and frozen lifetimes of `Γ` (`Γ₀` is `Γ` extended by
+    the field contexts `{μ^? ≤ η⃗}` of the folded ADTs above `v`). Proof-only. -/
+def TransportVisible (Γ : LftCtx) (Γ₀ : BC.LftCtx) (μ : Option Lifetime) (Α : BC.LftSet)
+    (v : Value) : Prop :=
+  TransportSide Γ v ∧ (∀ a, μ = some a → a ∉ Γ.hidden) ∧ ConeOn v.hiddenOf.toFinset Γ Γ₀ ∧
+    ∃ Γp : LftCtx, (Γp : BC.LftCtx) = Γ₀ ∧ Γp.hidden = Γ.hidden ∧
+      (Γp : BC.LftCtx).live = (Γ : BC.LftCtx).live ∧
+      (Γp : BC.LftCtx).frozen = (Γ : BC.LftCtx).frozen ∧ BelowNone Γp Α v.hiddenOf.toFinset
+
+namespace TransportVisible
+
+variable {Γ : LftCtx} {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {v c : Value}
+
+/-- At `Γ₀ = Γ`. -/
+theorem refl (hside : TransportSide Γ v) (hμ : ∀ a, μ = some a → a ∉ Γ.hidden)
+    (hB : BelowNone Γ Α v.hiddenOf.toFinset) : TransportVisible Γ Γ μ Α v :=
+  ⟨hside, hμ, fun _ _ _ hδ => hδ, Γ, rfl, rfl, rfl, rfl, hB⟩
+
+/-- A part of `v` hiding less, at a lifetime `μ'^?` that is not hidden and an index `Α'` above no
+    hidden lifetime of the part. -/
+theorem descend (h : TransportVisible Γ Γ₀ μ Α v) (hle : c.hiddenOf ≤ v.hiddenOf)
+    (hside : TransportSide Γ c) {μ' : Option Lifetime} (hμ' : ∀ a, μ' = some a → a ∉ Γ.hidden)
+    {Α' : BC.LftSet}
+    (hΑ : ∀ Γp : LftCtx, (Γp : BC.LftCtx) = Γ₀ → Γp.hidden = Γ.hidden →
+      BelowNone Γp Α c.hiddenOf.toFinset → BelowNone Γp Α' c.hiddenOf.toFinset) :
+    TransportVisible Γ Γ₀ μ' Α' c := by
+  obtain ⟨_, _, hcone, Γp, hΓp, hHp, hLp, hFp, hB⟩ := h
+  have hsub : c.hiddenOf.toFinset ⊆ v.hiddenOf.toFinset := fun _ hx =>
+    Multiset.mem_toFinset.mpr (Multiset.mem_of_le hle (Multiset.mem_toFinset.mp hx))
+  exact ⟨hside, hμ', fun x hx => hcone x (hsub hx), Γp, hΓp, hHp, hLp, hFp,
+    hΑ Γp hΓp hHp (hB.mono hsub)⟩
+
+/-- A part of `v` at the same lifetime and index. -/
+theorem child (h : TransportVisible Γ Γ₀ μ Α v) (hle : c.hiddenOf ≤ v.hiddenOf)
+    (hside : TransportSide Γ c) : TransportVisible Γ Γ₀ μ Α c :=
+  h.descend hle hside h.2.1 fun _ _ _ hB => hB
+
+/-- No hidden lifetime of `v` is below `μ^?` in `Γ₀`. -/
+theorem mu (h : TransportVisible Γ Γ₀ μ Α v) (hHH : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) :
+    ∀ x ∈ v.hiddenOf, ¬ BC.LftLe Γ₀ (some x) μ :=
+  fun x hx hle => LftCtx.not_le_of_hidden (hHH x hx) h.2.1
+    (h.2.2.1 x (Multiset.mem_toFinset.mpr hx) μ hle)
+
+/-- A field of a folded ADT of `v` hiding `η⃗`, in the field context `Γ₀ ∪ {μ^? ≤ η⃗}`. -/
+theorem extend (h : TransportVisible Γ Γ₀ μ Α v) (hHH : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden)
+    {ηs : List Lifetime} (hηs : ∀ η ∈ ηs, η ∈ v.hiddenOf) (hle : c.hiddenOf ≤ v.hiddenOf)
+    (hside : TransportSide Γ c) :
+    TransportVisible Γ (Γ₀.extend [] (BC.LftOptConstraint.leEach μ ηs)) μ Α c := by
+  obtain ⟨_, hμ, hcone, Γp, hΓp, hHp, hLp, hFp, hB⟩ := h
+  subst hΓp
+  have hsub : c.hiddenOf.toFinset ⊆ v.hiddenOf.toFinset := fun _ hx =>
+    Multiset.mem_toFinset.mpr (Multiset.mem_of_le hle (Multiset.mem_toFinset.mp hx))
+  have hHHp : ∀ a ∈ v.hiddenOf, a ∈ Γp.hidden := fun a ha => by
+    rw [hHp]
+    exact hHH a ha
+  have hμp : ∀ a, μ = some a → a ∉ Γp.hidden := fun a ha => by
+    rw [hHp]
+    exact hμ a ha
+  have hηL : ∀ η ∈ ηs, η ∈ (Γp : BC.LftCtx).live := fun η hη => by
+    by_contra hn
+    exact LftCtx.not_dead_of_hidden (hHHp η (hηs η hη)) (.mem hn)
+  obtain ⟨Γq, hΓq, hHq, hLq⟩ := LftCtx.exists_extend_leEach Γp hμp hηL
+  have hE := (ExtConeLe.ext_extend_leEach (E := v.hiddenOf.toFinset) (Γ₀ := (Γp : BC.LftCtx))
+    (μ := μ) (ηs := ηs)
+    (fun x hx => LftCtx.not_le_of_hidden (hHHp x (Multiset.mem_toFinset.mp hx)) hμp)
+    (fun η hη => Multiset.mem_toFinset.mpr (hηs η hη))).2.2.2.2
+  refine ⟨hside, hμ, fun x hx δ hδ => hcone x (hsub hx) δ (hE x (hsub hx) δ hδ), Γq, hΓq,
+    hHq.trans hHp, hLq.trans hLp, ?_, ?_⟩
+  · rw [hΓq, BC.LftCtx.extend_leEach_frozen hηL]
+    exact hFp
+  · refine (hB.mono hsub).of_cone fun x hx δ hδ => hE x (hsub hx) δ ?_
+    rw [← hΓq]
+    exact hδ
+
+end TransportVisible
+
+/-- A payload `w` stored with its typing `has_type(Γ, Αw, w, τ)` is forgettable in `ext(Γ₀)`, funded
+    by its hidden lifetimes, when `τ` has a `chain_forget` binding nothing there: N3
+    (`HasTypeY.forgetA` at `Z = 0`) in the LLBCα presentation `Γp` of `Γ₀`, the typing moved from
+    `Γ` to `Γp` under the cone condition (`TransportVisible`). -/
+private theorem forgetStored {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α Αw Αt : BC.LftSet} {inside allowDead : Bool}
+    {w : Value} {τ : BC.Value} (hΓ : BC.Ctx.Le (Γ : BC.LftCtx) Γ₀) (hty : HasType D Δ Γ Αt w τ)
+    (hwf : w.WellFormed D Δ Γ Αw allowDead) (hvis : TransportVisible Γ Γ₀ μ Α w)
+    (hret : AlphaRetargetHidden Γ₀ w.hiddenOf.toFinset Αw Α)
+    (hrett : AlphaRetargetHidden Γ₀ w.hiddenOf.toFinset Αt Α) (hdist : w.HiddenDistinct)
+    (hHH : ∀ a ∈ w.hiddenOf, a ∈ Γ.hidden) (hc : chainForget D Δ (.ext Γ₀) μ Α 0 inside τ) :
+    Forgettable D Δ (.ext Γ₀) μ Α w.hiddenOf inside w := by
+  obtain ⟨hside, hμ, hcone, Γp, hΓp, hHp, hLp, hFp, hB⟩ := hvis
+  subst hΓp
+  have hR : ExtConeLe w.hiddenOf.toFinset (.ext (Γ : BC.LftCtx)) (.ext (Γp : BC.LftCtx)) :=
+    ⟨rfl, rfl, rfl, hΓ, hcone⟩
+  have htyp : HasType D Δ Γp Αt w τ :=
+    HasTypeY.mono_cone hD hty hR (LLBCA.LftSet.Retarget.refl' _) le_rfl
+      (fun x hx => Multiset.mem_toFinset.mpr hx) (fun x hx => Multiset.mem_toFinset.mpr hx)
+      ⟨_, _, _, hwf⟩
+  have hwfp := Value.WellFormed.to_binders hD hΓ hcone hHp hLp hFp
+    (fun x hx => Multiset.mem_toFinset.mpr hx) hwf
+  have hHHp : ∀ a ∈ w.hiddenOf, a ∈ Γp.hidden := fun a ha => by
+    rw [hHp]
+    exact hHH a ha
+  have hfb := HasTypeY.forgetA hD htyp rfl rfl
+    (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+    w.hiddenOf.toFinset 0 inside allowDead hwfp hret hrett
+    (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
+    (fun a ha => Multiset.mem_toFinset.mpr ha)
+    (.zero fun a ha => by
+      rw [hHp]
+      exact hμ a ha) hB hHHp
+    (hside.of_hidden_eq hHp) hdist le_rfl (fun a ha => hHHp a (Multiset.mem_toFinset.mp ha)) hc
+    (Multiset.le_add_right _ _)
+  rw [add_zero] at hfb
+  exact hfb
+
+/-- Retargeting with witnesses outside `S` is retargeting with witnesses outside a smaller set. -/
+private theorem AlphaRetargetHidden.shrinkTo {Γ : BC.LftCtx} {S S' : Finset Lifetime}
+    {Α Α' : BC.LftSet} (h : AlphaRetargetHidden Γ S Α Α') (hS : S' ⊆ S) :
+    AlphaRetargetHidden Γ S' Α Α' := by
+  intro β hβ
+  rcases h β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
+  case inl => exact Or.inl hd
+  case inr.inl => exact Or.inr (Or.inl hm)
+  case inr.inr => exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has => hout a ha (hS has), hle⟩)
+
 /-- A composition of index retargetings. -/
 private theorem AlphaRetargetHidden.trans {Γ : BC.LftCtx} {S : Finset Lifetime}
     {Α₁ Α₂ Α₃ : BC.LftSet} (h₁ : AlphaRetargetHidden Γ S Α₁ Α₂)
@@ -324,11 +452,12 @@ private theorem mem_freeLifetimes_coe {a : Lifetime} :
     hidden lifetimes of the value, whose hidden lists are pairwise distinct (so that `hidden(v)`
     splits over the components, `Value.HiddenDistinct.hiddenOf_tuple`), and are hidden in `Γ`.
 
-    Only the payloads stored with an LLBCα derivation at `Γ` (the contents of virtual mutable
-    loans and of reserved loans with `res = false`) are moved from `Γ` to `Γ₀`, which needs the
-    cone condition on their hidden lifetimes. It is supplied by the optional hypothesis
-    `C → HiddenConeAt Γ Γ₀ μ v` (`C = True` under the cone condition of the whole value; at
-    `C = False`, it holds at `Γ₀ = Γ`, and the remaining case is a documented gap). -/
+    The payloads stored with an LLBCα derivation at `Γ` are forgotten from it in the LLBCα
+    presentation of `Γ₀` (`forgetStored`), which needs the side conditions of N3 and the cone
+    condition of `Γ₀` on their hidden lifetimes: `TransportVisible Γ Γ₀ μ Α v` (Q6(a)), carried into
+    the parts of `v` and the field contexts of its folded ADTs. The optional hypothesis
+    `C → HiddenConeAt Γ Γ₀ μ v` (`C = True` under the cone condition of the whole value) is
+    threaded but no longer needed. -/
 private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {S : Finset Lifetime} {C : Prop} (hD : D.WellFormed) (n : Nat) :
     ∀ {Γ₀ : BC.LftCtx} {v : Value} {μ : Option Lifetime} {Α Αw : BC.LftSet}
@@ -337,7 +466,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
       sizeOf v < n → v.WellFormed D Δ Γ Αw allowDead →
       AlphaRetargetHidden Γ₀ S Αw Α → (∀ a ∈ Y, a ∈ S) →
       v.hiddenOf ≤ Y → v.HiddenDistinct → (∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) →
-      (C → HiddenConeAt Γ Γ₀ μ v) →
+      (C → HiddenConeAt Γ Γ₀ μ v) → TransportVisible Γ Γ₀ μ Α v →
       BC.ExtForgettable D Δ.toBC (.ext Γ₀) μ Α inside v.toBC →
       Forgettable D Δ (.ext Γ₀) μ Α Y inside v := by
   induction n with
@@ -345,7 +474,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
       intro _ v _ _ _ _ _ _ _ hs
       omega
   | succ n ih =>
-      intro Γ₀ v μ Α Αw Y inside allowDead hΓ hs hwf hret hS hY hdist hHH hcone hf
+      intro Γ₀ v μ Α Αw Y inside allowDead hΓ hs hwf hret hS hY hdist hHH hcone hvis hf
       have hP : (BC.ExtLftCtx.ext Γ₀).Plain := ⟨rfl, rfl⟩
       cases v with
       | lit q lv => exact .lit rfl
@@ -384,7 +513,9 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           simp only [List.getElem_map]
           exact ih hΓ hlt (Values.WellFormed.get hwf i hiv) hret hiS (le_refl _)
             (hdist.read (.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl))) hiH
-            (fun hC => (hcone hC).child hiV hiL) hfi
+            (fun hC => (hcone hC).child hiV hiL)
+            (hvis.child hiV (hvis.1.read (.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl
+              (.base rfl rfl)))) hfi
       | mutLoan vis ℓ α₀ α τ_f τs =>
           cases vis with
           | true =>
@@ -411,7 +542,12 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           exact ih hΓ (by simp only [Value.mutBorrow.sizeOf_spec] at hs; omega) hwf.2.2.2.1
             (hret.filterLe_weak hΓ (some α₀)) hS (budget_of_hiddenOf_le hle hY)
             (hdist.read (.derefMutBorrow rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
-            hconec hc.change_alpha_inside
+            hconec
+            (hvis.descend hle (hvis.1.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
+              (hvis.1.here.1 ℓ α₀ α τ_p_0 τ_p inner rfl) fun Γp hΓp _ hB => by
+                subst hΓp
+                exact hB.filterLe _)
+            hc.change_alpha_inside
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
           exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
@@ -438,44 +574,36 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner).hiddenOf := by
             simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
           have hinH : ∀ a ∈ inner.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hle hHH
-          by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ (∀ γ ∈ Α_c, ∀ a, γ = some a → a ∉ Γ.hidden) ∧
-              TransportSide Γ inner
+          have hβH : ∀ a, β = some a → a ∉ Γ.hidden := fun a ha hah =>
+            LftCtx.not_dead_of_hidden hah (ha ▸ hwf.2.1)
+          have hsubI : inner.hiddenOf.toFinset ⊆
+              (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner).hiddenOf.toFinset :=
+            fun _ hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le hle (Multiset.mem_toFinset.mp hx))
+          by_cases hΑc : BelowNone Γ Α_c inner.hiddenOf.toFinset
           · case pos =>
-              obtain ⟨rfl, hΑc, hside⟩ := hok
-              have hβH : ∀ a, β = some a → a ∉ Γ.hidden := fun a ha hah =>
-                LftCtx.not_dead_of_hidden hah (ha ▸ hdead)
-              have hc' : chainForget D Δ (.ext Γ) β Α_c 0 true τ_c :=
+              have hc' : chainForget D Δ (.ext Γ₀) β Α_c 0 true τ_c :=
                 (chainForget.of_extForgettable hc).change_alpha_core
                   (S := inner.hiddenOf.toFinset)
                   (.of_kept fun _ hy => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hy))
                   (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
                   (fun a ha => absurd ha (Multiset.notMem_zero a))
-              have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
-                (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) β Α_c Α_c
-                inner.hiddenOf.toFinset 0 true true hwf.2.2.2.1 (.of_kept fun _ hγ => Or.inr hγ)
+              have hvisc : TransportVisible Γ Γ₀ β Α_c inner :=
+                hvis.descend hle (hvis.1.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hβH
+                  fun Γp hΓp _ _ => hΑc.of_cone fun x hx δ hδ =>
+                    hvis.2.2.1 x (hsubI hx) δ (hΓp ▸ hδ)
+              exact (forgetStored hD hΓ hwf.2.2.1 hwf.2.2.2.1 hvisc
+                (.of_kept fun _ hγ => Or.inr hγ)
                 (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
-                (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-                (fun a ha => Multiset.mem_toFinset.mpr ha)
-                ⟨fun γ hγ => absurd hγ (Multiset.notMem_zero γ), hΑc, hβH⟩ hinH hside
-                (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) le_rfl
-                (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc'
-              rw [add_zero] at hfb
-              exact (hfb le_rfl).mono_budget (Multiset.le_add_right _ _)
+                (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hinH hc').mono_budget
+                (Multiset.le_add_right _ _)
           · case neg =>
               -- TODO(exadt-w4): the CMB content is forgotten from its own stored typing above
-              -- when (i) `Γ₀ = Γ`, (ii) the index `Α_c` of the cyclic pair holds no hidden
-              -- lifetime and (iii) `TransportSide Γ inner`. Missing otherwise:
-              -- (i) below an ADT field (`Γ₀ = Γ ∪ {μ'^? ≤ η⃗} ∪ …` strictly weakens `Γ`) the BC
-              --     forgettability `hc` of `τ_c` is only available in `Γ₀`, the typing only in
-              --     `Γ`, and `HasTypeY.forgetA` works in `ext` of an LLBCα context: needs the
-              --     typing moved to `Γ₀` (`HasTypeY.mono_cone`: the cone condition on
-              --     `hidden(inner)`, unrecorded, as for the VML content below) and a `forgetA`
-              --     over a weakening of the LLBCα context;
-              -- (ii) as in the CMB case of `chainTransportW` (session 31 Q2: `Α_c` may hold the
-              --     hidden lifetime of an enclosing shared loan of a folded value);
-              -- (iii) `_aux` records no `TransportSide` (current lifetimes of the content's
-              --     mutable borrows / reserved loans and visible shared-loan lifetimes not
-              --     hidden; L-HB), which `forgetA`'s head decompositions read.
+              -- (under `TransportVisible`) when no hidden lifetime of `inner` is below a lifetime
+              -- of the index `Α_c` of the cyclic pair (Q5 binder form, `BelowNone`; it holds when
+              -- `Α_c` holds no hidden lifetime). Missing otherwise: `Α_c` may hold the hidden
+              -- lifetime `e` of an enclosing shared loan of a folded value (session 31 Q2), and no
+              -- invariant keeps the hidden lifetimes of the content (retained lists, cyclic-borrow
+              -- budgets, hidden lists) from being below `e` (Q5 residual: owner decision).
               sorry
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hf
@@ -519,73 +647,44 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                         (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hinS
                         hinS).mono_budget hinY
               · case neg =>
-                  by_cases hC : C
-                  · case pos =>
-                      exact absurd ⟨(hcone hC).cone_sub hinV, Or.inr ((hcone hC).mu_sub hinV)⟩ hc
-                  · case neg =>
-                      -- TODO(exadt-w4): the content of a virtual mutable loan below an ADT field
-                      -- (`Γ₀ = Γ ∪ {μ'^? ≤ η⃗} ∪ …` strictly weakens `Γ`), when a hidden lifetime
-                      -- `x` of `inner` gets a new upper bound in `Γ₀` (some `x ≤ μ'^?` in `Γ`),
-                      -- or is below `μ^?` in `Γ₀`. Only the STORED derivation
-                      -- `Forgettable₀ (ext Γ) Αw true inner` (`hwf.2.2.2.2.1`) is available
-                      -- (the BC image `mutLoan α τ_f` hides `inner`), and moving it to `ext Γ₀` /
-                      -- `μ^?` (`ForgettableU.mono_cone_mu`) needs the cone condition
-                      -- `ConeOn hidden(inner) Γ Γ₀` and `x ≰ μ^?` in `Γ₀`, which no invariant
-                      -- records. Missing: either that cone fact for virtual-mutable-loan contents
-                      -- below folded ADTs, or a transport of the stored derivation that is
-                      -- monotone in the context without it.
-                      sorry
+                  have hvisi : TransportVisible Γ Γ₀ μ Α inner :=
+                    hvis.child hinV (hvis.1.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
+                  exact absurd ⟨hvisi.2.2.1, Or.inr (hvisi.mu (hidden_of_hiddenOf_le hinV hHH))⟩ hc
           | false =>
               -- the content from its stored typing `has_type(inner, τ_f)` in `kill(Γ, α₀) = Γ`
               -- (`α`, hence `α₀`, is dead outside a borrow) by `HasTypeY.forgetA`, with the
               -- `chain_forget` of `τ_f`: the image's (binding nothing), prefixed by the
               -- future-view sequence (as in the VML case of `chainTransportW`)
-              by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧ TransportSide Γ inner
-              · case pos =>
-                  obtain ⟨rfl, hb, hside⟩ := hok
-                  have hcf : chainForget D Δ (.ext Γ) μ Α 0 false
-                      (.mutLoan (some α) (latestFuture τ_f τs)) := chainForget_ext hf
-                  have hαd : BC.LftDead (Γ : BC.LftCtx) (some α) := hcf.mutLoan_dead
-                  have hα₀d : BC.LftDead (Γ : BC.LftCtx) (some α₀) := hαd.leDead hwf.2.1
-                  have htype := hwf.2.2.1
-                  rw [LftCtx.kill_eq_of_dead hα₀d] at htype
-                  have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular τ_f
-                      (latestFuture τ_f τs) :=
-                    (Chain.of_ext hwf.2.2.2.1.baseToLatest).change_alpha_core hret
-                      (fun a ha => by simp at ha)
-                  have hc := chainForget.prepend hpre (chainForget.of_mutLoan_ext (β := some α) hcf)
-                  rw [zero_add] at hc
-                  have hinH : ∀ a ∈ inner.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hinV hHH
-                  have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) inner.hiddenOf.toFinset Αw Α :=
-                    fun β hβ => by
-                      rcases hret β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
-                      case inl => exact Or.inl hd
-                      case inr.inl => exact Or.inr (Or.inl hm)
-                      case inr.inr =>
-                        exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
-                          hout a ha (hinS a (Multiset.mem_toFinset.mp has)), hle⟩)
-                  have hfb := HasTypeY.forgetA hD htype rfl rfl
-                    (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
-                    inner.hiddenOf.toFinset 0 false allowDead hwf.1 hret' hret'
-                    (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-                    (fun a ha => Multiset.mem_toFinset.mpr ha) hb hinH hside
-                    (hdist.read (.virtualMutLoan rfl rfl (.base rfl rfl))) le_rfl
-                    (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc
-                  rw [add_zero] at hfb
-                  exact (hfb le_rfl).mono_budget hinY
-              · case neg =>
-                  -- TODO(exadt-w4): `inner` forgettable at `inside = false` from its stored
-                  -- typing (closed above) when (i) `Γ₀ = Γ`, (ii) `HiddenBudget Γ μ Α 0` (`μ^?`
-                  -- and the index `Α` free of hidden lifetimes) and (iii) `TransportSide Γ inner`.
-                  -- Missing otherwise: (i) below an ADT field the image's BC forgettability is
-                  -- only in `Γ₀`, the typing only in `Γ` (needs the typing moved by
-                  -- `HasTypeY.mono_cone` under the unrecorded cone condition, and `forgetA` over a
-                  -- weakening of the LLBCα context); (ii), (iii) are not recorded by `_aux` (the
-                  -- cone hypothesis `hcone` does not give them). (The route through the stored
-                  -- forgettability `Forgettable₀ (ext Γ) Αw true inner` would need the
-                  -- `inside = false` loan conditions of `inner`; the N3 route through the typing
-                  -- alone at `Γ` is FALSE without the side conditions, session 2026-10-27d.)
-                  sorry
+              have hvisi : TransportVisible Γ Γ₀ μ Α inner :=
+                hvis.child hinV (hvis.1.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
+              have hcf : chainForget D Δ (.ext Γ₀) μ Α 0 false
+                  (.mutLoan (some α) (latestFuture τ_f τs)) := chainForget_ext hf
+              have hαd : BC.LftDead (Γ : BC.LftCtx) (some α) := by
+                obtain ⟨-, -, -, Γp, hΓp, -, hLp, -, -⟩ := hvis
+                have hd : BC.LftDead Γ₀ (some α) := hcf.mutLoan_dead
+                rw [← hΓp] at hd
+                cases hd with
+                | mem hn => exact .mem (by rw [← hLp]; exact hn)
+              have hα₀d : BC.LftDead (Γ : BC.LftCtx) (some α₀) := hαd.leDead hwf.2.1
+              have htype := hwf.2.2.1
+              rw [LftCtx.kill_eq_of_dead hα₀d] at htype
+              have hR : ExtConeLe inner.hiddenOf.toFinset (.ext Γ) (.ext Γ₀) :=
+                ⟨rfl, rfl, rfl, hΓ, hvisi.2.2.1⟩
+              have hwτf : τ_f.WellFormed D Δ.toBC :=
+                htype.wf_fwd hD (Value.WellFormed.toBC_wf hD hwf.1)
+              have hpre : Chain D Δ (.ext Γ₀) (0 : Multiset Lifetime) Α .regular τ_f
+                  (latestFuture τ_f τs) :=
+                (hR.chain hD (fun x hx => absurd hx (Multiset.notMem_zero x))
+                  (fun x hx => absurd hx (Multiset.notMem_zero x)) (LLBCA.LftSet.Retarget.refl' _)
+                  hwτf (Chain.of_ext hwf.2.2.2.1.baseToLatest)).change_alpha_core hret
+                  (fun a ha => by simp at ha)
+              have hc := chainForget.prepend hpre (chainForget.of_mutLoan_ext (β := some α) hcf)
+              rw [zero_add] at hc
+              have hret' : AlphaRetargetHidden Γ₀ inner.hiddenOf.toFinset Αw Α :=
+                hret.shrinkTo fun _ ha => hinS _ (Multiset.mem_toFinset.mp ha)
+              exact (forgetStored hD hΓ htype hwf.1 hvisi hret' hret'
+                (hdist.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
+                (hidden_of_hiddenOf_le hinV hHH) hc).mono_budget hinY
       | fakeMutLoan α inner =>
           simp only [Value.toBC] at hf
           obtain ⟨hc, hor⟩ := xf_mutLoan_inv hf
@@ -597,7 +696,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               (budget_of_hiddenOf_le hle hY) (hdist.read (.fakeMutLoan rfl rfl (.base rfl rfl)))
               (hidden_of_hiddenOf_le hle hHH)
               (fun hC => (hcone hC).child hle (fun y hy => by
-                simp [Value.toBC, BC.Value.lifetimes, hy])) hc)
+                simp [Value.toBC, BC.Value.lifetimes, hy]))
+              (hvis.child hle (hvis.1.read (.fakeMutLoan rfl rfl (.base rfl rfl)))) hc)
       | shrLoan vis ℓ α inner =>
           have hlt : sizeOf inner < n := by
             simp only [Value.shrLoan.sizeOf_spec] at hs
@@ -611,7 +711,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               rw [if_neg Bool.false_ne_true]
               exact ih hΓ hlt hwf.2 hret hS (budget_of_hiddenOf_le hle hY)
                 (hdist.read (.shrLoan rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
-                (fun hC => (hcone hC).child hle (fun y hy => by simp [Value.toBC, hy])) hf
+                (fun hC => (hcone hC).child hle (fun y hy => by simp [Value.toBC, hy]))
+                (hvis.child hle (hvis.1.read (.shrLoan rfl rfl (.base rfl rfl)))) hf
           | true =>
               simp only [Value.toBC] at hf
               obtain ⟨hc, hor⟩ := xf_shrLoan_inv hf
@@ -625,7 +726,14 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 exact ih hΓ hlt hwf.2 (hret.insert α) hS (budget_of_hiddenOf_le hle hY)
                   (hdist.read (.shrLoan rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
                   (fun hC => (hcone hC).child hle (fun y hy => by
-                    simp [Value.toBC, BC.Value.lifetimes, hy])) hc
+                    simp [Value.toBC, BC.Value.lifetimes, hy]))
+                  (hvis.descend hle (hvis.1.read (.shrLoan rfl rfl (.base rfl rfl))) hvis.2.1
+                    fun Γp _ hHp hB => hB.insert (fun x hx => by
+                      rw [hHp]
+                      exact hHH x (Multiset.mem_of_le hle (Multiset.mem_toFinset.mp hx)))
+                      (fun a ha => by
+                        rw [hHp]
+                        exact hvis.1.here.2.2 ℓ α inner rfl a ha)) hc
       | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl
       | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl
       | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
@@ -650,41 +758,19 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           -- (`HasTypeY.forgetA`) and the `chain_forget` of `&β mut τ_f τ_p`: the image's (binding
           -- nothing), prefixed by ExtSubtype-ReservedBorrow-Right (as in the ARB case of
           -- `chainTransportW`), when the context is `Γ` itself
-          by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧ TransportSide Γ v_b
-          · case pos =>
-              obtain ⟨rfl, hb, hside⟩ := hok
-              have nf := BC.ExtLftCtx.notForbidden_ext (Γ : BC.LftCtx)
-              have hpre : Chain D Δ (.ext Γ) (0 : Multiset Lifetime) Α .regular
-                  (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f) :=
-                Chain.of_ext (.resBorrowRight rfl rfl ⟨nf _, nf _⟩)
-              have hc := chainForget.prepend hpre (chainForget_ext (Y := 0) hf)
-              rw [zero_add] at hc
-              have hbH : ∀ a ∈ v_b.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hbV hHH
-              have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) v_b.hiddenOf.toFinset Αw Α :=
-                fun γ hγ => by
-                  rcases hret γ hγ with hd | hm | ⟨δ, hδ, hout, hle⟩
-                  case inl => exact Or.inl hd
-                  case inr.inl => exact Or.inr (Or.inl hm)
-                  case inr.inr =>
-                    exact Or.inr (Or.inr ⟨δ, hδ, fun a ha has =>
-                      hout a ha (hbS a (Multiset.mem_toFinset.mp has)), hle⟩)
-              have hfb := HasTypeY.forgetA hD hwf.2.2 rfl rfl
-                (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
-                v_b.hiddenOf.toFinset 0 inside allowDead hwf.2.1 hret' hret'
-                (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-                (fun a ha => Multiset.mem_toFinset.mpr ha) hb hbH hside
-                (hdist.read (.activatedResBorrow rfl rfl (.base rfl rfl))) le_rfl
-                (fun a ha => hbH a (Multiset.mem_toFinset.mp ha)) hc
-              rw [add_zero] at hfb
-              exact (hfb le_rfl).mono_budget hbY
-          · case neg =>
-              -- TODO(exadt-w4): N3 at the ARB payload, closed above when (i) `Γ₀ = Γ`, (ii)
-              -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ v_b`. Missing otherwise, as
-              -- for the virtual-mutable-loan content at `inside = false`: (i) below an ADT field
-              -- the BC forgettability is only in `Γ₀`, the stored typing only in `Γ`
-              -- (`HasTypeY.forgetA` over a weakening of the LLBCα context, or the typing moved
-              -- under an unrecorded cone condition); (ii), (iii) are not recorded by `_aux`.
-              sorry
+          have hvisb : TransportVisible Γ Γ₀ μ Α v_b :=
+            hvis.child hbV (hvis.1.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
+          have nf := BC.ExtLftCtx.notForbidden_ext Γ₀
+          have hpre : Chain D Δ (.ext Γ₀) (0 : Multiset Lifetime) Α .regular
+              (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f) :=
+            Chain.of_ext (.resBorrowRight rfl rfl ⟨nf _, nf _⟩)
+          have hc := chainForget.prepend hpre (chainForget_ext (Y := 0) hf)
+          rw [zero_add] at hc
+          have hret' : AlphaRetargetHidden Γ₀ v_b.hiddenOf.toFinset Αw Α :=
+            hret.shrinkTo fun _ ha => hbS _ (Multiset.mem_toFinset.mp ha)
+          exact (forgetStored hD hΓ hwf.2.2 hwf.2.1 hvisb hret' hret'
+            (hdist.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
+            (hidden_of_hiddenOf_le hbV hHH) hc).mono_budget hbY
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
           simp only [Value.toBC] at hf
           exact .cyclicResBorrow rfl (chainForget_ext hf)
@@ -735,18 +821,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                       (fun a ha => hS a (Multiset.mem_of_le hYc ha)))).mono_budget hYc)
                     (chainForget_ext hfuture)
               · case neg =>
-                  by_cases hC : C
-                  · case pos => exact absurd ((hcone hC).cone_sub hle) hc
-                  · case neg =>
-                      -- TODO(exadt-w4): the content of a reserved loan with `res = false` below an
-                      -- ADT field (`Γ₀ = Γ ∪ {μ'^? ≤ η⃗} ∪ …` strictly weakens `Γ`), when a hidden
-                      -- lifetime of `v_c` gets a new upper bound in `Γ₀` (some `x ≤ μ'^?` in
-                      -- `Γ`). The BC image `mutLoan β τ_f` hides `v_c`; only the STORED typing
-                      -- `has_type(v_c, τ_p)` and forgettability `Forgettable₀ (ext Γ) … v_c`
-                      -- at the dead `α` are available, and moving them to `ext Γ₀`
-                      -- (`ExtConeLe.chain`, `Forgettable.mono_cone`) needs the cone condition
-                      -- `ConeOn hidden(v_c) Γ Γ₀`, which no invariant records.
-                      sorry
+                  exact absurd (fun x hx => hvis.2.2.1 x (Multiset.mem_toFinset.mpr
+                    (Multiset.mem_of_le hle (Multiset.mem_toFinset.mp hx)))) hc
           | true =>
               simp only [Value.toBC] at hf
               obtain ⟨hborrow, hfuture⟩ := xf_resLoan_inv hf
@@ -767,7 +843,12 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               exact ih hΓ hlt hwf.2.2.2.1 (hret.filterLe_weak hΓ (some α₀)) hS
                 (budget_of_hiddenOf_le hle hY)
                 (hdist.read (.resLoan rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
-                hconec hc.change_alpha_inside
+                hconec
+                (hvis.descend hle (hvis.1.read (.resLoan rfl rfl (.base rfl rfl)))
+                  (hvis.1.here.2.1 ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl) fun Γp hΓp _ hB => by
+                    subst hΓp
+                    exact hB.filterLe _)
+                hc.change_alpha_inside
       | activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
           simp only [Value.toBC] at hf
           obtain ⟨-, hloan⟩ := xf_resLoan_inv hf
@@ -780,37 +861,15 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           -- the payload from its stored typing `has_type(v_l, mutLoan β τ_f)` at `Αw`
           -- (`HasTypeY.forgetA`) and the empty `chain_forget` of the BC forgettability `hloan` of
           -- `mutLoan β τ_f`, when the context is `Γ` itself
-          by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧ TransportSide Γ v_l
-          · case pos =>
-              obtain ⟨rfl, hb, hside⟩ := hok
-              have hc : chainForget D Δ (.ext Γ) μ Α 0 inside (.mutLoan β τ_f) :=
-                chainForget_ext hloan
-              have hlH : ∀ a ∈ v_l.hiddenOf, a ∈ Γ.hidden := hidden_of_hiddenOf_le hlV hHH
-              have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) v_l.hiddenOf.toFinset Αw Α :=
-                fun γ hγ => by
-                  rcases hret γ hγ with hd | hm | ⟨δ, hδ, hout, hle⟩
-                  case inl => exact Or.inl hd
-                  case inr.inl => exact Or.inr (Or.inl hm)
-                  case inr.inr =>
-                    exact Or.inr (Or.inr ⟨δ, hδ, fun a ha has =>
-                      hout a ha (hlS a (Multiset.mem_toFinset.mp has)), hle⟩)
-              have hfl := HasTypeY.forgetA hD hwf.2.2.2 rfl rfl
-                (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
-                v_l.hiddenOf.toFinset 0 inside allowDead hwf.2.2.1 hret' hret'
-                (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-                (fun a ha => Multiset.mem_toFinset.mpr ha) hb hlH hside
-                (hdist.read (.activatedResLoan rfl rfl (.base rfl rfl))) le_rfl
-                (fun a ha => hlH a (Multiset.mem_toFinset.mp ha)) hc
-              rw [add_zero] at hfl
-              exact (hfl le_rfl).mono_budget hlY
-          · case neg =>
-              -- TODO(exadt-w4): N3 at the ARL payload, closed above when (i) `Γ₀ = Γ`, (ii)
-              -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ v_l`. Missing otherwise, as
-              -- for the virtual-mutable-loan content at `inside = false`: (i) below an ADT field
-              -- the BC forgettability is only in `Γ₀`, the stored typing only in `Γ`
-              -- (`HasTypeY.forgetA` over a weakening of the LLBCα context, or the typing moved
-              -- under an unrecorded cone condition); (ii), (iii) are not recorded by `_aux`.
-              sorry
+          have hvisl : TransportVisible Γ Γ₀ μ Α v_l :=
+            hvis.child hlV (hvis.1.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+          have hc : chainForget D Δ (.ext Γ₀) μ Α 0 inside (.mutLoan β τ_f) :=
+            chainForget_ext hloan
+          have hret' : AlphaRetargetHidden Γ₀ v_l.hiddenOf.toFinset Αw Α :=
+            hret.shrinkTo fun _ ha => hlS _ (Multiset.mem_toFinset.mp ha)
+          exact (forgetStored hD hΓ hwf.2.2.2 hwf.2.2.1 hvisl hret' hret'
+            (hdist.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+            (hidden_of_hiddenOf_le hlV hHH) hc).mono_budget hlY
       | ghost v_l ηs =>
           simp only [Value.toBC] at hf
           have hle : v_l.hiddenOf ≤ (Value.ghost v_l ηs).hiddenOf := by
@@ -819,7 +878,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           exact .ghost rfl (ih hΓ (by simp only [Value.ghost.sizeOf_spec] at hs; omega) hwf hret
             hS (budget_of_hiddenOf_le hle hY) (hdist.read (.ghost rfl rfl (.base rfl rfl)))
             (hidden_of_hiddenOf_le hle hHH)
-            (fun hC => (hcone hC).child hle (fun y hy => by simp [Value.toBC, hy])) hf)
+            (fun hC => (hcone hC).child hle (fun y hy => by simp [Value.toBC, hy]))
+            (hvis.child hle (hvis.1.read (.ghost rfl rfl (.base rfl rfl)))) hf)
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
           cases vis with
           | true =>
@@ -840,7 +900,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               (hidden_of_hiddenOf_le hle hHH)
               (fun hC => (hcone hC).child hle (fun y hy => by
                 simp [Value.toBC, BC.Value.lifetimes, hy]))
-              (xf_box_inv hf))
+              (hvis.child hle (hvis.1.read (.derefBox rfl rfl (.base rfl rfl)))) (xf_box_inv hf))
       | adt T m cons αs τs vs ηs =>
           obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, _, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
@@ -891,6 +951,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                       simp only [Value.toBC, BC.Value.lifetimes]
                       exact BC.Values.lifetimes_subset_foldl
                         (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩) hy))
+                  (hvis.extend hHH hηV (hkV k hk) (hvis.1.read (.fieldAdt rfl
+                    (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))))
                   (extForgettable_ext_mono hD hΓ₁ (Value.WellFormed.toBC_wf hD (hwk k hk)) hfk)
             | false =>
                 obtain ⟨lfts, rfl⟩ : ∃ lfts, αs = some lfts := by
@@ -922,46 +984,18 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     -- at `Αw` (retargeted into `Α`, witnesses outside `hidden(vs[k])`) and the
                     -- empty `chain_forget` of the BC forgettability `hfk` of its declared type
                     -- (`HasTypeY.forgetA`, at `Z = 0`), when the field context is `Γ` itself
-                    by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧
-                        TransportSide Γ vs[k]
-                    · case pos =>
-                        obtain ⟨rfl, hb, hside⟩ := hok
-                        have hnil : (Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ []) =
-                            Γ := BC.LftCtx.extend_nil_leEach_none _ []
-                        rw [hnil]
-                        have hc : chainForget D Δ (.ext Γ) μ Α 0 inside
-                            (T_d.fieldTypes 0 lfts τs (List.map some []))[k] := chainForget_ext hfk
-                        have hkH : ∀ a ∈ vs[k].hiddenOf, a ∈ Γ.hidden :=
-                          hidden_of_hiddenOf_le (hkV k hk) hHH
-                        have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) vs[k].hiddenOf.toFinset
-                            Αw Α := fun β hβ => by
-                          rcases hret β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
-                          case inl => exact Or.inl hd
-                          case inr.inl => exact Or.inr (Or.inl hm)
-                          case inr.inr =>
-                            exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
-                              hout a ha (hkS a (Multiset.mem_toFinset.mp has)), hle⟩)
-                        have hfb := HasTypeY.forgetA hD (hty k hk hkf) rfl rfl
-                          (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
-                          Α Αw vs[k].hiddenOf.toFinset 0 inside allowDead (hwk k hk) hret' hret'
-                          (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-                          (fun a ha => Multiset.mem_toFinset.mpr ha) hb hkH hside
-                          (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl
-                            (.base rfl rfl))) le_rfl
-                          (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
-                          (Multiset.le_add_right _ _)
-                        rw [add_zero] at hfb
-                        exact hfb
-                    · case neg =>
-                        -- TODO(exadt-w4): N3 at a field of a folded struct, closed above when
-                        -- (i) the field context is `Γ` itself (`Γ₀ = Γ`), (ii)
-                        -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ vs[k]`. Missing
-                        -- otherwise, as for the virtual-mutable-loan content at `inside = false`:
-                        -- (i) below an ADT field the BC forgettability is only in `Γ₀`, the field
-                        -- typing only in `Γ` (`HasTypeY.forgetA` over a weakening of the LLBCα
-                        -- context, or the typing moved under an unrecorded cone condition); (ii),
-                        -- (iii) are not recorded by `_aux`.
-                        sorry
+                    have hnil : Γ₀.extend [] (BC.LftOptConstraint.leEach μ []) = Γ₀ :=
+                      BC.LftCtx.extend_nil_leEach_none _ []
+                    rw [hnil]
+                    have hc : chainForget D Δ (.ext Γ₀) μ Α 0 inside
+                        (T_d.fieldTypes 0 lfts τs (List.map some []))[k] := chainForget_ext hfk
+                    have hret' : AlphaRetargetHidden Γ₀ vs[k].hiddenOf.toFinset Αw Α :=
+                      hret.shrinkTo fun _ ha => hkS _ (Multiset.mem_toFinset.mp ha)
+                    have hr : Read (.adt T 0 false (some lfts) τs vs []) [.field k] vs[k] :=
+                      .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
+                    exact forgetStored hD hΓ (hty k hk hkf) (hwk k hk)
+                      (hvis.child (hkV k hk) (hvis.1.read hr)) hret' hret' (hdist.read hr)
+                      (hidden_of_hiddenOf_le (hkV k hk) hHH) hc
                 | adt hv hd' _ _ _ _ hlft hvars =>
                     obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj hv
                     rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
@@ -976,59 +1010,35 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     -- instantiation `η⃗`), in `Γ`; then moved into the field context
                     -- `Γ ∪ {μ^? ≤ η⃗}`, which gives the hidden lifetimes of the ADT no new upper
                     -- bound since `μ^?` is not hidden (`ExtConeLe.ext_extend_leEach`)
-                    by_cases hok : Γ₀ = (Γ : BC.LftCtx) ∧ HiddenBudget Γ μ Α 0 ∧
-                        TransportSide Γ vs[k]
-                    · case pos =>
-                        obtain ⟨rfl, hb, hside⟩ := hok
-                        have hbc₀ := BC.TypeDecl.fieldTypes_extForgettable_exists hD hd hlenτ
-                          hwf.2.2 hlft (fun j hj hfj => by
-                            simpa only [BC.ExtLftCtx.seal_ext] using hvars j hj hfj) m
-                          (List.getElem_mem hkf)
-                        have hbcx := (hbc₀.mu_plain ⟨rfl, rfl⟩ μ).change_alpha (Α' := Α)
-                          (fun β hβ => absurd hβ (Finset.notMem_empty β))
-                        have hbc : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside
-                            (T_d.fieldTypes m lfts τs (ηs.map some))[k] := by
-                          cases inside with
-                          | false => exact hbcx
-                          | true => exact hbcx.inside_true
-                        have hc : chainForget D Δ (.ext Γ) μ Α 0 inside
-                            (T_d.fieldTypes m lfts τs (ηs.map some))[k] := chainForget_ext hbc
-                        have hkH : ∀ a ∈ vs[k].hiddenOf, a ∈ Γ.hidden :=
-                          hidden_of_hiddenOf_le (hkV k hk) hHH
-                        have hret' : AlphaRetargetHidden (Γ : BC.LftCtx) vs[k].hiddenOf.toFinset
-                            Αw Α := fun β hβ => by
-                          rcases hret β hβ with hd | hm | ⟨γ, hγ, hout, hle⟩
-                          case inl => exact Or.inl hd
-                          case inr.inl => exact Or.inr (Or.inl hm)
-                          case inr.inr =>
-                            exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
-                              hout a ha (hkS a (Multiset.mem_toFinset.mp has)), hle⟩)
-                        have hfb := HasTypeY.forgetA hD (hty k hk hkf) rfl rfl
-                          (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
-                          Α Αw vs[k].hiddenOf.toFinset 0 inside allowDead (hwk k hk) hret' hret'
-                          (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-                          (fun a ha => Multiset.mem_toFinset.mpr ha) hb hkH hside
-                          (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl
-                            (.base rfl rfl))) le_rfl
-                          (fun a ha => hkH a (Multiset.mem_toFinset.mp ha)) hc
-                          (Multiset.le_add_right _ _)
-                        rw [add_zero] at hfb
-                        have hR := ExtConeLe.ext_extend_leEach (E :=
-                            (Value.adt T m false (some lfts) τs vs ηs).hiddenOf.toFinset)
-                          (Γ₀ := (Γ : BC.LftCtx)) (μ := μ) (ηs := ηs)
-                          (fun x hx => LftCtx.not_le_of_hidden
-                            (hHH x (Multiset.mem_toFinset.mp hx)) hb.2.2)
-                          (fun η hη => Multiset.mem_toFinset.mpr (hηV η hη))
-                        exact Forgettable.mono_cone hD hfb hR (LLBCA.LftSet.Retarget.refl' _)
-                          (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
-                          (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
-                          ⟨_, _, _, hwk k hk⟩
-                    · case neg =>
-                        -- TODO(exadt-w4): N3 at a field of a folded ADT, closed above when
-                        -- (i) the field context is `Γ ∪ {μ^? ≤ η⃗}` (`Γ₀ = Γ`), (ii)
-                        -- `HiddenBudget Γ μ Α 0` and (iii) `TransportSide Γ vs[k]`. Missing
-                        -- otherwise, as for a field of a folded struct.
-                        sorry
+                    have hbc₀ := BC.TypeDecl.fieldTypes_extForgettable_exists hD hd hlenτ
+                      hwf.2.2 hlft (fun j hj hfj => by
+                        simpa only [BC.ExtLftCtx.seal_ext] using hvars j hj hfj) m
+                      (List.getElem_mem hkf)
+                    have hbcx := (hbc₀.mu_plain ⟨rfl, rfl⟩ μ).change_alpha (Α' := Α)
+                      (fun β hβ => absurd hβ (Finset.notMem_empty β))
+                    have hbc : BC.ExtForgettable D Δ.toBC (.ext Γ₀) μ Α inside
+                        (T_d.fieldTypes m lfts τs (ηs.map some))[k] := by
+                      cases inside with
+                      | false => exact hbcx
+                      | true => exact hbcx.inside_true
+                    have hc : chainForget D Δ (.ext Γ₀) μ Α 0 inside
+                        (T_d.fieldTypes m lfts τs (ηs.map some))[k] := chainForget_ext hbc
+                    have hret' : AlphaRetargetHidden Γ₀ vs[k].hiddenOf.toFinset Αw Α :=
+                      hret.shrinkTo fun _ ha => hkS _ (Multiset.mem_toFinset.mp ha)
+                    have hr : Read (.adt T m false (some lfts) τs vs ηs) [.field k] vs[k] :=
+                      .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
+                    have hfb := forgetStored hD hΓ (hty k hk hkf) (hwk k hk)
+                      (hvis.child (hkV k hk) (hvis.1.read hr)) hret' hret' (hdist.read hr)
+                      (hidden_of_hiddenOf_le (hkV k hk) hHH) hc
+                    have hR := ExtConeLe.ext_extend_leEach (E :=
+                        (Value.adt T m false (some lfts) τs vs ηs).hiddenOf.toFinset)
+                      (Γ₀ := Γ₀) (μ := μ) (ηs := ηs)
+                      (fun x hx => hvis.mu hHH x (Multiset.mem_toFinset.mp hx))
+                      (fun η hη => Multiset.mem_toFinset.mpr (hηV η hη))
+                    exact Forgettable.mono_cone hD hfb hR (LLBCA.LftSet.Retarget.refl' _)
+                      (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
+                      (fun x hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le (hkV k hk) hx))
+                      ⟨_, _, _, hwk k hk⟩
                 | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv
                 | mutLoan hv | shrLoan hv | mutBorrow hv | resBorrow hv | resLoan hv | cons hv
                 | consExists hv | symbolic hv | ifThenElse hv => cases hv
@@ -1072,7 +1082,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               exact .ifThenElse rfl (ih hΓ hlt hwf.1 hret hS (budget_of_hiddenOf_le hle hY)
                 (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
                 (fun hC => (hcone hC).child hle (fun y hy => by
-                  simp [Value.toBC, BC.Value.lifetimes, hy])) h₀)
+                  simp [Value.toBC, BC.Value.lifetimes, hy]))
+                (hvis.child hle (hvis.1.read (.ifThenElse rfl rfl (.base rfl rfl)))) h₀)
                 (chainForget_ext h₁)
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hf
@@ -1080,7 +1091,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               exact .ifThenElse rfl (ih hΓ hlt hwf.1 hret hS (budget_of_hiddenOf_le hle hY)
                 (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) (hidden_of_hiddenOf_le hle hHH)
                 (fun hC => (hcone hC).child hle (fun y hy => by
-                  simp [Value.toBC, BC.Value.lifetimes, hy])) h₁)
+                  simp [Value.toBC, BC.Value.lifetimes, hy]))
+                (hvis.child hle (hvis.1.read (.ifThenElse rfl rfl (.base rfl rfl)))) h₁)
                 (chainForget_ext h₀)
 
 /-- `transportForgettableBackward_budget_cone` with the well-formedness index `Αw` retargeted into
@@ -1101,9 +1113,14 @@ theorem transportForgettableBackward_budget_cone_w {D : BC.DeclCtx} {Δ : TyVarC
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
     Forgettable D Δ (.ext Γ) μ Α Y inside v := by
   subst hto
+  obtain ⟨hside, hμ, hB⟩ : TransportSide Γ v ∧ (∀ a, μ = some a → a ∉ Γ.hidden) ∧
+      BelowNone Γ Α v.hiddenOf.toFinset := by
+    -- TODO(exadt-w4): Q6(a), as in `transportForgettableBackward_budget_w`: the side conditions
+    -- of `transportForgettableBackward_budget_vis`, not implied by the cone condition.
+    sorry
   exact transportForgettableBackward_aux (C := True) hD (sizeOf v + 1) (BC.Ctx.Le.refl _)
     (Nat.lt_succ_self _) hwf hret (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid
-    (fun _ => .refl hcone) hforget
+    (fun _ => .refl hcone) (.refl hside hμ hB) hforget
 
 /-- **The backward transport of forgettability** under the cone condition `HiddenCone Γ μ v` (no
     hidden lifetime of `v` below `μ^?` or below a lifetime of its image; e.g. when neither is
@@ -1127,18 +1144,40 @@ theorem transportForgettableBackward_budget_cone {D : BC.DeclCtx} {Δ : TyVarCtx
 /-- `transportForgettableBackward_budget_cone_w` without the cone condition: the forgettability is
     built in `ext(Γ)` itself and in the field contexts `Γ ∪ {μ^? ≤ η⃗}` of ADTs from the BC
     forgettability, which binds nothing (`transportForgettableBackward_aux` at `C = False`).
-    The only use of a cone condition left is the move of the payloads stored with an LLBCα
-    derivation (virtual mutable loans, reserved loans with `res = false`) below the field of an
-    ADT into its field context (TODO(exadt-w4) in `transportForgettableBackward_aux`); the
-    contents of cyclic mutable borrows and of virtual mutable loans outside a borrow are forgotten
-    from their stored typings (`HasTypeY.forgetA`) only at `Γ₀ = Γ` under the side conditions of
-    N3 (TODO(exadt-w4) there).
+    The payloads stored with an LLBCα derivation (contents of cyclic mutable borrows, virtual
+    mutable loans and reserved loans with `res = false`, payloads of activated reserved borrows
+    and loans, fields of folded ADTs) are forgotten from their stored derivations, in the field
+    contexts of the folded ADTs above them, under the side conditions of N3 (`hside`, `hμ`, `hB`:
+    `TransportVisible`, Q6(a)); the content of a cyclic mutable borrow also needs its hidden
+    lifetimes below no lifetime of the index of its cyclic pair (the remaining gap in
+    `transportForgettableBackward_aux`).
 
     (Session 28 claimed this statement FALSE without the cone condition: `v` a folded
     `struct S<∃'e> { f: C<'e> }` hiding `[η]`, the field `C{ RB(…, β = η, current G{&x u32}) }`
     hiding `[x]`, `x ≤ m` hidden, `μ^? = m`. The failure was that of the PROOF METHOD (moving a
     derivation built in `Γ` into `Γ ∪ {m ≤ η}`): built in `Γ ∪ {m ≤ η}` directly, the reserved
     borrow's `chain_forget` is the empty chain from its BC forgettability, which binds nothing.) -/
+theorem transportForgettableBackward_budget_vis {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool}
+    {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Αw allowDead)
+    (hret : AlphaRetargetHidden Γ Y.toFinset Αw Α)
+    (hY : v.hiddenOf ≤ Y) (hdist : v.HiddenDistinct)
+    (hhid : ∀ a ∈ v.hiddenOf, a ∈ Γ.hidden)
+    (hside : TransportSide Γ v) (hμ : ∀ a, μ = some a → a ∉ Γ.hidden)
+    (hB : BelowNone Γ Α v.hiddenOf.toFinset)
+    (hto : v.toBC = τ)
+    (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
+    Forgettable D Δ (.ext Γ) μ Α Y inside v := by
+  subst hto
+  exact transportForgettableBackward_aux (C := False) hD (sizeOf v + 1) (BC.Ctx.Le.refl _)
+    (Nat.lt_succ_self _) hwf hret (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid
+    (fun h => h.elim) (.refl hside hμ hB) hforget
+
+/-- `transportForgettableBackward_budget_vis` without its side conditions (Q6(a)), which the
+    callers are still to discharge. -/
 theorem transportForgettableBackward_budget_w {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime}
     {inside : Bool}
@@ -1151,10 +1190,17 @@ theorem transportForgettableBackward_budget_w {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
     Forgettable D Δ (.ext Γ) μ Α Y inside v := by
-  subst hto
-  exact transportForgettableBackward_aux (C := False) hD (sizeOf v + 1) (BC.Ctx.Le.refl _)
-    (Nat.lt_succ_self _) hwf hret (fun _ ha => Multiset.mem_toFinset.mpr ha) hY hdist hhid
-    (fun h => h.elim) hforget
+  obtain ⟨hside, hμ, hB⟩ : TransportSide Γ v ∧ (∀ a, μ = some a → a ∉ Γ.hidden) ∧
+      BelowNone Γ Α v.hiddenOf.toFinset := by
+    -- TODO(exadt-w4): Q6(a): the side conditions of `transportForgettableBackward_budget_vis`
+    -- (the current lifetimes of the mutable borrows and reserved loans of `v` and the lifetimes
+    -- of its visible shared loans not hidden, `μ^?` not hidden, no hidden lifetime of `v` below a
+    -- lifetime of `Α`), which the payloads stored with an LLBCα typing need (N3, `forgetA`, in the
+    -- field contexts of the folded ADTs above them). Not implied by the well-formedness: hidden
+    -- current lifetimes of mutable borrows are reachable (session 32, Cex 2). Callers that know
+    -- them use the `_vis` variant.
+    sorry
+  exact transportForgettableBackward_budget_vis hD hwf hret hY hdist hhid hside hμ hB hto hforget
 
 /-- BC (extended) forgettability of the exact functional image of a well-formed value implies
     LLBCα forgettability, at a budget covering the hidden lifetimes of the value, whose

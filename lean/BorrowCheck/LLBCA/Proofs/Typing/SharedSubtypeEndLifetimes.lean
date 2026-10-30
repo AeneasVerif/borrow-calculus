@@ -1277,14 +1277,9 @@ private theorem SharedSubtypeVTB.endLifetimesSan {U : List (Option Lifetime)} {�
   | deadMutBorrowExists =>
       -- TODO(exadt-w3): as for `mutBorrowExists` (mode `cross(Γ, m, β^?)`).
       sorry
-  | mutLoanRightExists =>
-      -- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists: end the view premise (IH) and
-      -- the extended-subtyping step `τ₁ ≤ &mut_loan α^? τ'` in `shared-exists(ρ^?)`
-      -- (`ExtSubtype.endLifetimesSan`).
-      sorry
-  | resBorrowRightExists =>
-      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: end the view premise (IH)
-      -- and the extended-subtyping step `τ₁ ≤ &res α^? τ_p β^? τ_f` in `shared-exists(ρ^?)`
+  | existsSubsume =>
+      -- TODO(exadt-w3): SharedSubtype-Exists-Subsume: end the view premise (IH) and the
+      -- extended-subtyping step `τ₁ ≤ τ'` in `shared-exists(ρ^?)`
       -- (`ExtSubtype.endLifetimesSan`).
       sorry
   | lower hm hle hU hs ih =>

@@ -33,17 +33,23 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       exact ih (.shrLoanRight rfl rfl hsub) (.shrLoan rfl hend)
 
 /-- An endable source of the existential form of the scheduling machinery is an
-    `endable_source` at any enclosing set `Α`. -/
+    `endable_source` at any enclosing set `Α`: its plain subtyping is a one-step chain
+    binding nothing, and plain forgettability is extended forgettability in `ext(Γ)`. -/
 private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Α : BC.LftSet} {τ : BC.Value}
     (hs : BCValueEndableSource D Δ Γ Alpha τ) :
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
+  have hhid : (0 : Multiset Lifetime).toFinset ∪ ∅ ⊆ (Γ.killSet Alpha).hidden := by
+    simp
   rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩
   · obtain ⟨T', hsub', hend'⟩ := BC.Subtype.wrapShrLoans Α' hsub hend
-    exact ⟨T', hsub'.mono_alpha (Finset.empty_subset Α), Or.inl hend'⟩
+    have hch : Chain D Δ (.ext (Γ.killSet Alpha)) (0 : Multiset Lifetime) Α .regular τ T' :=
+      Chain.of_step_ext (X := ∅) (by simp [LftMultiset.Bounds])
+        (BC.Subtype.toExt (hsub'.mono_alpha (Finset.empty_subset Α)))
+    exact ⟨0, ∅, T', hhid, hch, Or.inl hend'⟩
   · have htrue : BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
-    exact ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
+    exact ⟨0, ∅, τ, hhid, Chain.refl τ, Or.inr (BC.Forgettable.toExt htrue.change_alpha_inside)⟩
 
 private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}
     (hr : ∃ π, EnvRead Ω π v) (hstep : Read v [e] w) : ∃ π, EnvRead Ω π w := by
@@ -149,7 +155,7 @@ private theorem Value.endableDying_of_read
   | .resBorrow res _ _ _ _ _ _ _ _ _, _, hr, hwf => by
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr
-      refine ⟨fun hd => ?_, fun hd => hinv.pending_resBorrow_return hhid hr hd⟩
+      refine ⟨fun hd => ?_, fun hd => BC.Subtype.toExt (hinv.pending_resBorrow_return hhid hr hd)⟩
       have hs := hinv.headSource hhid hr hwf hd (fun hf => hf.1) (fun h => h.1)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf (hwf.toBC (hD := hinv.wellFormed.declsWf))
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
@@ -168,7 +174,7 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr
       intro hd
-      refine ⟨hinv.pending_cyclicResBorrow_return hhid hr hd, ?_⟩
+      refine ⟨BC.Subtype.toExt (hinv.pending_cyclicResBorrow_return hhid hr hd), ?_⟩
       have hs := hinv.headSource hhid hr hwf hd (fun hf => hf.1) (fun h => h)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf (hwf.toBC (hD := hinv.wellFormed.declsWf))
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs

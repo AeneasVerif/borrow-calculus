@@ -136,10 +136,17 @@ theorem normalize_literal_place
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
       exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hm.2 hs halτ
         (copyable_of_copy (BC.Copy.lit (Δ := Δ.toBC) rfl rfl))).elim
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a literal or symbolic type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the head inversion of that chain at a literal or
+         symbolic type (loans above it), with mode liveness (`ExtModeLive`). -/
+      sorry
   | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | fakeMutLoan
   | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot | mutLoanRight
-  | mutLoanRightExists | resBorrowRightExists | shrLoanRight | activatedResLoan
+    | shrLoanRight | activatedResLoan
   | activatedResBorrow | cyclicResBorrow
   | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse | fnPtr =>
@@ -375,10 +382,17 @@ theorem normalize_symbolic_place
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
       exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hm.2 hs halτ
         (copyable_of_copy (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl))).elim
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a literal or symbolic type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the head inversion of that chain at a literal or
+         symbolic type (loans above it), with mode liveness (`ExtModeLive`). -/
+      sorry
   | lit | symbolicElim | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow
   | cyclicMutBorrowExists | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow
   | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot
-  | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | activatedResLoan | activatedResBorrow
+  | mutLoanRight | shrLoanRight | activatedResLoan | activatedResBorrow
   | cyclicResBorrow | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight
   | ifThenElseTrue | ifThenElseFalse | fnPtr =>
       simp_all only [reduceCtorEq]

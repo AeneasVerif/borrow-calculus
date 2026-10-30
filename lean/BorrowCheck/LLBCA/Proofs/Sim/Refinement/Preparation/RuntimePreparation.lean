@@ -429,6 +429,13 @@ theorem SharedSubtypeVT.tuple_fields
       cases hv'
       cases ht'
       exact ⟨hlen, hs⟩
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a tuple or constructor type. Needs mode liveness
+         (`ExtModeLive`, absent from this statement: in a dead mode a view may drop a live
+         mutable loan, so the components are not typed in `Γ`), the statement generalised to a
+         view followed by a BC chain, and the tuple/ADT head inversion of that chain. -/
+      sorry
   | lit | var | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -436,7 +443,7 @@ theorem SharedSubtypeVT.tuple_fields
   | shrLoanRight | fnPtr
   | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
-  | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
+  | resLoanExists | cyclicResLoanExists | adtView =>
       simp_all only [reduceCtorEq]
   | lower hm hle _ ih =>
       obtain ⟨hlen, hs⟩ := ih hv ht
@@ -525,6 +532,13 @@ theorem SharedSubtypeVT.cons_fields
       cases hv'
       cases ht'
       exact ⟨hlenτ, hh, hlen, hs⟩
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a tuple or constructor type. Needs mode liveness
+         (`ExtModeLive`, absent from this statement: in a dead mode a view may drop a live
+         mutable loan, so the components are not typed in `Γ`), the statement generalised to a
+         view followed by a BC chain, and the tuple/ADT head inversion of that chain. -/
+      sorry
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -532,7 +546,7 @@ theorem SharedSubtypeVT.cons_fields
   | shrLoanRight | fnPtr
   | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
-  | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
+  | resLoanExists | cyclicResLoanExists | adtView =>
       simp_all only [reduceCtorEq]
   | lower hm hle _ ih =>
       obtain ⟨hlenτ, hh, hlen, hs⟩ := ih hv ht

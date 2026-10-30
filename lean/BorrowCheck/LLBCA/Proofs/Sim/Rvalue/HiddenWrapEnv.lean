@@ -695,12 +695,9 @@ private theorem SharedSubtypeVTB.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode}
   | shrLoanRight hτ _ ih =>
       intro S v' hS hr hw
       exact .shrLoanRight hτ (ih hS hr hw)
-  | mutLoanRightExists hτ hm _ hs ih =>
+  | existsSubsume hm _ hs ih =>
       intro S v' hS hr hw
-      exact .mutLoanRightExists hτ hm (ih hS hr hw) hs
-  | resBorrowRightExists hτ hm _ hs ih =>
-      intro S v' hS hr hw
-      exact .resBorrowRightExists hτ hm (ih hS hr hw) hs
+      exact .existsSubsume hm (ih hS hr hw) hs
   | lower hm hle hU _ ih =>
       intro S v' hS hr hw
       exact .lower hm hle hU (ih hS hr hw)

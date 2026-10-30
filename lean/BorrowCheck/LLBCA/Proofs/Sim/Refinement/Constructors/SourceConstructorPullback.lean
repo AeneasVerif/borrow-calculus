@@ -625,7 +625,15 @@ theorem SharedSubtypeVT.pending_current
   | activatedResBorrowSkip hv | fnPtr hv | ghost hv =>
       subst hv₀
       cases hv
-  | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a reserved loan type. Needs the statement generalised to a
+         view followed by a BC chain (modes decreasing outwards through the SharedSubtype-Lower
+         nodes) and the head inversion of that chain at a reserved loan (loans above it,
+         ExtSubtype-ReservedLoan and the shared reserved-loan steps), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
+  | resBorrowRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht =>
       subst ht₀
       cases ht

@@ -3558,12 +3558,9 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
   | shrLoanRight hτ hinner ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       exact .shrLoanRight hτ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat)
-  | mutLoanRightExists hτ hmρ hinner hsub ih =>
+  | existsSubsume hmρ hinner hsub ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
-  | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
+      exact .existsSubsume hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩ hsat) hsub
   | lower hmρ hle hU hinner ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩ hsat
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
