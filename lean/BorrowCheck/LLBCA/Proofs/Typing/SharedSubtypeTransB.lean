@@ -543,8 +543,10 @@ private theorem lowerDeadModeRB {Δ : TyVarCtx} {Γ : LftCtx} {ρ ρ' α β : Op
 private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
     {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {allowDead : Bool}
-    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (h : SharedSubtypeVTB D Δ U Γ m v τ) :
-    VTIB D Δ Γ U m v τ := by
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) : VTIB D Δ Γ U m v τ := by
+  have hτw : BC.Value.WellFormed D Δ.toBC τ :=
+    (h.toVT.wellFormed hD hwf).toWF (h.toVT.closed hD hwf)
   induction h with
   | lit hv ht hs => subst hv ht; exact .base <| .lit hs
   | var hv ht hc => subst hv ht; exact .base <| .var hc
@@ -600,10 +602,10 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
           exact .virtualMutLoanExists hv rfl (BC.LftLe.trans hle hα) hmem
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hα⟩) hle hs) hstep))
   | cyclicMutLoan hv hmem hs =>
-      exact .base <| .absorb (fun hstep => .cyclicMutLoan hv hmem (hs.snoc hstep))
-        (fun _ _ _ hm' hle _ hstep => by
+      exact .base <| .absorb (fun hstep => .cyclicMutLoan hv hmem (Pin.snoc hD hτw hs hstep))
+        (fun _ hD' hτ hm' hle _ hstep => by
           subst hm'
-          exact .cyclicMutLoan hv hmem ((Pin.lowerExists hle hs).snoc hstep))
+          exact .cyclicMutLoan hv hmem (Pin.snoc hD' hτ (Pin.lowerExists hle hs) hstep))
   | fakeMutLoan hv ht hα hi => subst hv ht; exact .base <| .fakeMutLoan rfl hα hi
   | fakeMutLoanExists hv ht hm hα hi => subst hv ht; exact .base <| .fakeMutLoanExists rfl hm hα hi
   | virtualMutLoanSkip hv hi =>
@@ -727,7 +729,7 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
   | mutLoanRightExists ht hm hi hs => subst ht; exact .base <| .mutLoanRightExists rfl hm hi hs
   | resBorrowRightExists ht hm hi hs => subst ht; exact .base <| .resBorrowRightExists rfl rfl hm hi hs
   | lower hm hle hU hi ih =>
-      cases ih hwf with
+      cases ih hwf hτw with
       | base h0 => exact .lower hm hle hU hi h0
       | lower hm' hle' hU' hi' h0' =>
           -- Collapse the nested SharedSubtype-Lower nodes.
@@ -1238,7 +1240,7 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
               SharedSubtypeVTB D Δ U Γ mv v τ') →
             SharedSubtypeVTB D Δ U Γ mv v τ' := by
           intro Γ mv τ τ' hmv hshc hv hb
-          cases hv.toVTIB hwf with
+          cases hv.toVTIB hD hwf with
           | base hvi => exact hb hmv hshc hv hvi
           | lower hm hle hU hi hvi =>
               exact .lower hm hle hU (hb (Or.inr ⟨_, rfl⟩) (hshc.lower hm hU) hi hvi)
@@ -1260,7 +1262,7 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
               SharedSubtypeVTB D Δ U Γ mv v τ') →
             SharedSubtypeVTB D Δ U Γ mv v τ' := by
           intro Γ mx mv τ τ' hok hshc hv hmix hb
-          cases hv.toVTIB hwf with
+          cases hv.toVTIB hD hwf with
           | base hvi => exact hb hok hshc hv hvi
           | lower hm hle hU hi hvi =>
               rcases hok.2 with heq | hstr
@@ -1308,12 +1310,12 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                exact hpin.snoc hc
+                exact Pin.snoc hD (BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)).2.2.1 hpin hc
           | cyclicMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                (hp₀.trans hpc.symm) (hpin.snoc hstep)
+                (hp₀.trans hpc.symm) (PinB.snoc hD (hτwf hwf hv) hpin hstep)
           | deadMutBorrow hβ hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -1322,12 +1324,12 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                exact hpin.snoc hc
+                exact Pin.snoc hD (BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)).2.2.1 hpin hc
           | deadMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .deadMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                (hp₀.trans hpc.symm) (hpin.snoc hstep)
+                (hp₀.trans hpc.symm) (PinB.snoc hD (hτwf hwf hv) hpin hstep)
           | cyclicResBorrow hβ hb hmem hf hc₀ =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -1341,7 +1343,7 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicResBorrowExists rfl rfl hm (BC.LftLe.trans hge hb) hmem
-                (hf.trans hpc.symm) (hs.snoc hstep)
+                (hf.trans hpc.symm) (PinB.snoc hD (hτwf hwf hv) hs hstep)
         have keyLoan : ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {α β : Option Lifetime}
             {f f' : BC.Value}, mv.IsShared → LftLe Γ α β →
             BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict f f' →
@@ -1353,7 +1355,7 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
           have hstep := mlStep hmv hle hf
           rcases hmv with hstr | ⟨ρ, hρ⟩
           · subst hstr
-            cases (hv.toVTIB hwf).strict rfl with
+            cases (hv.toVTIB hD hwf).strict rfl with
             | absorb habs _ => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs (Or.inl rfl) hlt hw (hsk hshc) hstep hi)
             | fakeMutLoan hβ hα hi =>
@@ -2034,9 +2036,9 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
                 exact .ifThenElseTrue rfl rfl
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (ShcOkB.child (fun _ _ => by simp [Value.sharedHiddenConstraints]) hshc) (hok.view hD hw0.2.1 hΓ hs₀))
-                  (hs.snoc (hok.view hD hw0.2.2 hΓ hs₁))
+                  (PinB.snoc hD hw0.2.2 hs (hok.view hD hw0.2.2 hΓ hs₁))
             | ifThenElseFalse hs hi =>
-                exact .ifThenElseFalse rfl rfl (hs.snoc (hok.view hD hw0.2.1 hΓ hs₀))
+                exact .ifThenElseFalse rfl rfl (PinB.snoc hD hw0.2.1 hs (hok.view hD hw0.2.1 hΓ hs₀))
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (ShcOkB.child (fun _ _ => by simp [Value.sharedHiddenConstraints]) hshc) (hok.view hD hw0.2.2 hΓ hs₁))
         | sharedShrLoanLeft h₀ h₁ hm hs ih =>
@@ -2201,17 +2203,17 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  (hpin.snoc hstep)
+                  (PinB.snoc hD (hτwf hwf hv) hpin hstep)
             | deadMutBorrowExists hβ hm₀ hα hp₀ hpin =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .deadMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  (hpin.snoc hstep)
+                  (PinB.snoc hD (hτwf hwf hv) hpin hstep)
             | cyclicResBorrowExists hβ hm₀ hb hmem hf hs =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicResBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hb) hmem (hf.trans hpc)
-                  (hs.snoc hstep)
+                  (PinB.snoc hD (hτwf hwf hv) hs hstep)
             | mutBorrow hβ hα hp₀ hc₀ =>
                 /- SharedSubtype-MutableBorrow-Exists with `γ^?` the lifetime of the view: its
                    BC premise is the step itself, the content view is lifted from

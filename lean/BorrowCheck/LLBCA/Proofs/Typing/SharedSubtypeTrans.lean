@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Typing.PinAlias
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedSharedHidden
 public import BorrowCheck.BC.Proofs.ExtFieldTypes
 public import BorrowCheck.BC.Proofs.ExtSharedVariance
@@ -391,8 +392,9 @@ private inductive VTI (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : BC.Ext
 /-- Classification of a shared-typing derivation (see `VTI`). -/
 private theorem SharedSubtypeVT.toVTI {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
     {allowDead : Bool} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (h : SharedSubtypeVT D Δ Γ m v τ) :
-    VTI D Δ Γ m v τ := by
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
+    (h : SharedSubtypeVT D Δ Γ m v τ) : VTI D Δ Γ m v τ := by
+  have hτw : BC.Value.WellFormed D Δ.toBC τ := (h.wellFormed hD hwf).toWF (h.closed hD hwf)
   cases h with
   | lit hv ht hs => subst hv ht; exact .lit hs
   | var hv ht hc => subst hv ht; exact .var hc
@@ -416,7 +418,7 @@ private theorem SharedSubtypeVT.toVTI {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf :
       exact .absorb fun hstep =>
         .virtualMutLoanExists hv hm hα hmem (BC.ExtSubtype.trans_ext hs hstep)
   | cyclicMutLoan hv hmem hs =>
-      exact .absorb fun hstep => .cyclicMutLoan hv hmem (hs.snoc hstep)
+      exact .absorb fun hstep => .cyclicMutLoan hv hmem (Pin.snoc hD hτw hs hstep)
   | fakeMutLoan hv ht hα hi => subst hv ht; exact .fakeMutLoan rfl hα hi
   | fakeMutLoanExists hv ht hm hα hi => subst hv ht; exact .fakeMutLoanExists rfl hm hα hi
   | virtualMutLoanSkip hv hi =>
@@ -723,12 +725,12 @@ private theorem closedRL {α β : Option Lifetime} {p c f : BC.Value} :
     BC.LftVar.LC_ofOpt, true_and]
 
 /-- A pinned view (a chain) followed by a step in `ext(Γ)` (a step binding nothing). -/
-theorem pinned_trans {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
-    {a b c : BC.Value}
+theorem pinned_trans (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {a b c : BC.Value} (hwb : BC.Value.WellFormed D Δ.toBC b)
     (h₁ : Pin D Δ (.ext Γ) ∅ m a b)
     (h₂ : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m b c) :
     Pin D Δ (.ext Γ) ∅ m a c :=
-  h₁.snoc h₂
+  Pin.snoc hD hwb h₁ h₂
 
 private theorem killLe {Γ : LftCtx} {α β : Option Lifetime} (h : LftLe Γ α β) :
     BC.Ctx.Le (Γ.kill α) (Γ.kill β) := by
@@ -879,7 +881,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             hp.toCompatRec_target hD
               (BC.Value.WellFormedL.mutBorrow_iff.mp (hv.wellFormed hD hwf)).2.1
               (closedMB.mp (hv.closed hD hwf)).1
-          cases hv.toVTI hwf with
+          cases hv.toVTI hD hwf with
           | absorb habs => exact habs hstep
           | skip hi hlt hw hsk hwrap => exact hwrap (ihs hmv hlt hw (hsk hshc) hstep hi)
           | mutBorrow hβ hα hp₀ hc₀ =>
@@ -905,12 +907,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                exact pinned_trans hpin hc
+                exact pinned_trans hD (BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)).2.2.1 hpin hc
           | cyclicMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                (hp₀.trans hpc.symm) (pinned_trans hpin hstep)
+                (hp₀.trans hpc.symm) (pinned_trans hD (hτwf hwf hv) hpin hstep)
           | deadMutBorrow hβ hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -919,12 +921,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                exact pinned_trans hpin hc
+                exact pinned_trans hD (BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)).2.2.1 hpin hc
           | deadMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .deadMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                (hp₀.trans hpc.symm) (pinned_trans hpin hstep)
+                (hp₀.trans hpc.symm) (pinned_trans hD (hτwf hwf hv) hpin hstep)
           | cyclicResBorrow hβ hb hmem hf hc₀ =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -938,7 +940,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicResBorrowExists rfl rfl hm (BC.LftLe.trans hge hb) hmem
-                (hf.trans hpc.symm) (hs.snoc hstep)
+                (hf.trans hpc.symm) (Pin.snoc hD (hτwf hwf hv) hs hstep)
         have keyLoan : ∀ {Γ : LftCtx} {mv : BC.ExtSubtypeMode} {α β : Option Lifetime}
             {f f' : BC.Value}, mv.IsShared → LftLe Γ α β →
             BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict f f' →
@@ -950,7 +952,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
           have hstep := mlStep hmv hle hf
           rcases hmv with hstr | ⟨ρ, hρ⟩
           · subst hstr
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs (Or.inl rfl) hlt hw (hsk hshc) hstep hi)
             | fakeMutLoan hβ hα hi =>
@@ -976,7 +978,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst hΔx hΓx
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ (BC.ExtSubtype.literalValue (D := D) (Δ := Δ.toBC) h₀ h₁)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | lit hs => exact .lit rfl rfl (BC.ExtSubtype.trans_ext hs hstep)
@@ -1003,7 +1005,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ (BC.ExtSubtype.shrBorrow h₀ h₁ hge hnf hs)
             subst h₀ h₁
             have hge' := hΓ.lftLe hge
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | shrBorrow hβ hα hs₀ =>
@@ -1035,7 +1037,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hw0 := BC.Value.WellFormed.resBorrow_iff.mp (hτwf hwf hv)
             have hp' := hok.toStrict.view hD hw0.2.1 hΓ hp
             have hf' := hok.toStrict.view hD (hf.wf_bwd hD hw0.2.2.1) hΓ hf
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResBorrow hαv hβv hi =>
@@ -1058,7 +1060,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.resBorrowActivate (D := D) (Δ := Δ.toBC) h₀ h₁ hne hdead hnf)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResBorrow hαv hβv hi =>
@@ -1101,7 +1103,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
                 ShcOk.strict (hk.mono_strict hD (killLe hb') (hτwf hwf hk))
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResLoan hαv hβv hd hpc hc₀ hi =>
@@ -1134,7 +1136,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
                 ShcOk.strict (hk.mono_strict hD (killLe hb') (hτwf hwf hk))
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResLoan hαv hβv _ _ _ hi =>
@@ -1159,7 +1161,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst h₀ h₁
             have hs' := hok.view hD (BC.Value.WellFormed.shrLoan_iff.mp (hτwf hwf hv)).1 hΓ
               (by rwa [ext_restrict] at hs)
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | shrLoan hβ hi =>
@@ -1178,7 +1180,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst h₀ h₁
             have hs' := hok.view hD (BC.Value.WellFormed.shrLoan_iff.mp (hτwf hwf hv)).1 hΓ
               (by rwa [ext_restrict] at hs)
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | shrLoan hβ hi =>
@@ -1192,7 +1194,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.box h₀ h₁ hs)
             subst h₀ h₁
             have hs' := hok.view hD (BC.Value.WellFormed.box_iff.mp (hτwf hwf hv)) hΓ hs
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | box hi =>
@@ -1209,7 +1211,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst h₀ h₁
             have hdead' := hΓ.lftDead hdead
             have hs' := hok.toStrict.view hD (BC.Value.WellFormed.mutLoan_iff.mp (hτwf hwf hv)).1 hΓ hs
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | fakeMutLoan hβ _ hi =>
@@ -1247,7 +1249,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst h₀ h₁
             have hs' := hok.view hD (BC.Value.WellFormed.shrLoan_iff.mp (hτwf hwf hv)).1 hΓ
               (by rwa [ext_restrict] at hs)
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | shrLoan hβ hi =>
@@ -1298,7 +1300,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst hΔx hΓx
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.tuple h₀ h₁ hlen hsplit hlenΓ hs)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | tuple hlenv hi =>
@@ -1330,7 +1332,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hfs := fun {n : Nat} (γs : List (Option Lifetime)) =>
               BC.TypeDecl.fieldTypes_extSubtype (n := n) hD hd γs hlenα
                 (fun i hi => (hlft i hi).mono hΓ) hlenTA hlenτ hargsV hwAargs hwBargs hok.1
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | adt hαv hd' hlenα' hlenτ₀ hcompat₀ hn hη hηρ hf₀ hlen hi =>
@@ -1371,7 +1373,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.cons h₀ h₁ hlenτ hcompat hlenυ hsplit hlenΓ hs)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | cons hlenτ₀ hcompat₀ hlen hi =>
@@ -1403,7 +1405,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hsplit' := (show (BC.ExtLftCtx.ext Γ₀).withExists
                 ((BC.ExtLftCtx.ext Γ₀).exists \ ([] : List Lifetime).toFinset) =
                   BC.ExtLftCtx.ext Γ₀ from ext_withExists Γ₀ _) ▸ hsplit
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | cons hlenτ₀ hcompat₀ hlen hi =>
@@ -1446,7 +1448,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             /- SharedSubtype-Cons, each field composed with its BC step: the view's field
                types are those of the step, the instantiation of the (absent) existential
                lifetimes being empty. -/
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | adt hαv hd' _ hlenτ₀ hcompat₀ hn hη hηρ hf₀ hlen hi =>
@@ -1499,7 +1501,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 hιlive hcl' hsat hargs hres)
             obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes hsrc
             obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes htgt
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | fnPtr hs₀ => exact .fnPtr rfl rfl (BC.ExtSubtype.trans_ext hs₀ hstep)
@@ -1509,7 +1511,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.symbolicElim (D := D) (Δ := Δ.toBC) h₀ h₁ hne)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | symbolicSubtype hi => exact .symbolicElim rfl rfl hi
@@ -1518,7 +1520,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst hΔx hΓx
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.symbolicSubtype h₀ h₁ hne hs)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | symbolicSubtype hi =>
@@ -1531,16 +1533,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view hD (hτwf hwf hv) hΓ (BC.ExtSubtype.ifThenElse h₀ h₁ hs₀ hs₁)
             subst h₀ h₁
             have hw0 := BC.Value.WellFormed.ifThenElse_iff.mp (hτwf hwf hv)
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | ifThenElseTrue hi hs =>
                 exact .ifThenElseTrue rfl rfl
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (ShcOk.child (fun _ _ => by simp [Value.sharedHiddenConstraints]) hshc) (hok.view hD hw0.2.1 hΓ hs₀))
-                  (pinned_trans hs (hok.view hD hw0.2.2 hΓ hs₁))
+                  (pinned_trans hD hw0.2.2 hs (hok.view hD hw0.2.2 hΓ hs₁))
             | ifThenElseFalse hs hi =>
-                exact .ifThenElseFalse rfl rfl (pinned_trans hs (hok.view hD hw0.2.1 hΓ hs₀))
+                exact .ifThenElseFalse rfl rfl (pinned_trans hD hw0.2.1 hs (hok.view hD hw0.2.1 hΓ hs₀))
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (ShcOk.child (fun _ _ => by simp [Value.sharedHiddenConstraints]) hshc) (hok.view hD hw0.2.2 hΓ hs₁))
         | sharedShrLoanLeft h₀ h₁ hm hs ih =>
@@ -1550,7 +1552,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             subst h₀ h₁
             have hs' := hok.view hD (BC.Value.WellFormed.shrLoan_iff.mp (hτwf hwf hv)).1 hΓ
               (by rwa [ext_restrict] at hs)
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | shrLoan hβ hi =>
@@ -1580,7 +1582,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hss
                 ShcOk.strict (hk.mono_strict hD (killLe hb') (hτwf hwf hk))
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResLoan hαv hβv hd hpc₀ hc₀ hi =>
@@ -1604,7 +1606,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.sharedResLoanActivate (D := D) (Δ := Δ.toBC) h₀ h₁ hm hdead hnf hpc hcf)
             subst h₀ h₁
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResLoan hαv hβv _ _ _ hi =>
@@ -1623,7 +1625,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hge' := hΓ.lftLe hge
             subst hm
             have hmv := (hok.2.resolve_right (fun h => by cases h)).symm
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | mutBorrowExists hβ hm₀ hγ hβ' hp₀ hc₀ hs₀ =>
@@ -1635,17 +1637,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  (pinned_trans hpin hstep)
+                  (pinned_trans hD (hτwf hwf hv) hpin hstep)
             | deadMutBorrowExists hβ hm₀ hα hp₀ hpin =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .deadMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  (pinned_trans hpin hstep)
+                  (pinned_trans hD (hτwf hwf hv) hpin hstep)
             | cyclicResBorrowExists hβ hm₀ hb hmem hf hs =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicResBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hb) hmem (hf.trans hpc)
-                  (hs.snoc hstep)
+                  (Pin.snoc hD (hτwf hwf hv) hs hstep)
             | mutBorrow hβ hα hp₀ hc₀ =>
                 /- SharedSubtype-MutableBorrow-Exists with `γ^?` the lifetime of the view: its
                    BC premise is the step itself, the content view is lifted from
@@ -1705,7 +1707,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hf' := hss.view hD (BC.Value.WellFormed.resLoan_iff.mp (hτwf hwf hv)).2.2.2.2.1 hΓ hf
             have hwt := BC.Value.WellFormedL.resLoan_iff.mp
               ((hstep.wellFormedL_iff hD (hv.closed hD hwf)).mp (hv.wellFormed hD hwf))
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | activatedResLoan hαv hβv hd _ _ hi =>
@@ -1753,7 +1755,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 hlenτv hnfα hnfτ hnfρ hf)
             subst h₀ h₁ hm
             have hmv := (hok.2.resolve_right (fun h => by cases h)).symm
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | @adt _ T_d' _ _ _ _ αs' _ τf vs ηs _ hαv hd' _ hlenτ₀ hcompat₀ hn hη hηρ hf₀ hlen hi =>
@@ -1810,7 +1812,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 hf hlenυ hsplit hlenΓ hs)
             subst h₀ h₁ hm
             have hmv := (hok.2.resolve_right (fun h => by cases h)).symm
-            cases hv.toVTI hwf with
+            cases hv.toVTI hD hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk hshc) hstep hi)
             | cons hlenτ₀ hcompat₀ hlen hi =>

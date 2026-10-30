@@ -503,7 +503,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
             ⟨hw, hτ.wellFormed hD hτw, ?_,
-              pinned_trans hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
+              pinned_trans hD hτw hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
           · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
             exact .ifThenElse rfl rfl (.refl rfl) hle
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
@@ -516,7 +516,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
             ⟨hw, hτ.wellFormed hD hτw, ?_,
-              pinned_trans hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
+              pinned_trans hD hτw hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
           · simp only [Value.toBC, ↓reduceIte]
             exact .ifThenElse rfl rfl hle (.refl rfl)
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans

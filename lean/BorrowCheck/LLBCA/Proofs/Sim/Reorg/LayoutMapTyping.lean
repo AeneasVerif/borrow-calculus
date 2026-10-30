@@ -92,21 +92,35 @@ theorem Chain.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : B
   subst h0 hlast
   exact Chain.wellFormedL_closed hD hsteps hw hc _
 
-/-- **A pin along `L_φ`**, from a closed structurally well-formed type, in a context consuming
-    nothing. -/
-theorem Pin.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+/-- **A pin along `L_φ`** over `ext(Γ₀)`, from a closed structurally well-formed type: the
+    aliases are first renamed away from the images, then each step is mapped. -/
+theorem Pin.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (φ : Lifetime → Lifetime)
-    (h : Pin D Δ Γ Α m τ τ') (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
-    (hC : Γ.consumed = ∅) :
-    Pin D Δ Γ Α m (BCL φ τ) (BCL φ τ') := by
-  induction h with
-  | refl => exact Relation.ReflTransGen.refl
-  | tail hab hbc ih =>
-      obtain ⟨X, m', hm', hstep⟩ := hbc
-      have hwb := Pin.end_wellFormedL_closed hD hab hw hc
-      exact Relation.ReflTransGen.tail ih ⟨X, m', hm',
-        BC.ExtSubtype.layoutMapRec hD φ hstep hwb.1 hwb.2
-          (by simp only [BC.ExtLftCtx.withExists, hC, Finset.inter_empty])⟩
+    (h : Pin D Δ (.ext Γ₀) ∅ m τ τ') (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
+    Pin D Δ (.ext Γ₀) ∅ m (BCL φ τ) (BCL φ τ') := by
+  obtain ⟨fs, κs, hA, hS, hc'⟩ :=
+    Pin.rename_away h ((BCL φ τ).allLifetimes ∪ (BCL φ τ').allLifetimes)
+  refine Pin.intro ⟨hA.1, fun f hf hm => ?_, hA.2.2⟩ ?_
+  · have h1 := hA.2.1 f hf
+    have h2 := hS f hf
+    simp only [Finset.mem_union, not_or] at h1 h2 hm
+    rcases hm with (hm | hm) | hm
+    · exact h1.1.1 hm
+    · exact h2.1 hm
+    · exact h2.2 hm
+  · have key : ∀ c, Relation.ReflTransGen
+        (Pin.Step D Δ (.ext Γ₀) (Pin.aliasCtx (.ext Γ₀) fs κs) ∅ m) τ c →
+        (c.WellFormedL D Δ.toBC ∧ c.Closed) ∧ Relation.ReflTransGen
+          (Pin.Step D Δ (.ext Γ₀) (Pin.aliasCtx (.ext Γ₀) fs κs) ∅ m) (BCL φ τ) (BCL φ c) := by
+      intro c hcc
+      induction hcc with
+      | refl => exact ⟨⟨hw, hc⟩, .refl⟩
+      | tail _ hbc ih =>
+        obtain ⟨X, m', hm', hstep⟩ := hbc
+        exact ⟨⟨(hstep.wellFormedL_iff hD ih.1.2).mp ih.1.1, (hstep.closed_iff hD).mp ih.1.2⟩,
+          ih.2.tail ⟨X, m', hm', BC.ExtSubtype.layoutMapRec hD φ hstep ih.1.1 ih.1.2
+            (by simp [BC.ExtLftCtx.withExists, Pin.aliasCtx_consumed, BC.ExtLftCtx.ext])⟩⟩
+    exact (key τ' hc').2
 
 /-- **A subtyping sequence along `L_φ`**, from a closed structurally well-formed type. -/
 theorem subtypeSequence.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -1452,7 +1466,7 @@ theorem Value.WellFormed.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifeti
       hw'.toL (BC.Value.WellFormed.closed _ hw')
   have hpin : ∀ {τ τ' : BC.Value}, Pin D Δ (.ext Γ) ∅ .sharedStrict τ τ' →
       τ.WellFormed D Δ.toBC → Pin D Δ (.ext Γ) ∅ .sharedStrict (BCL φ τ) (BCL φ τ') :=
-    fun h hw => Pin.layoutMap hD φ h hw.toL (BC.Value.WellFormed.closed _ hw) rfl
+    fun h hw => Pin.layoutMap hD φ h hw.toL (BC.Value.WellFormed.closed _ hw)
   have hseq : ∀ {Α' : BC.LftSet} {τ : BC.Value} {τs : List BC.Value},
       subtypeSequence D Δ (.ext Γ) Α' τ τs → τ.WellFormed D Δ.toBC →
       subtypeSequence D Δ (.ext Γ) Α' (BCL φ τ) (τs.map (BCL φ)) :=

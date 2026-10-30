@@ -62,7 +62,7 @@ private theorem compat_via_pin {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {σ τ : BC.Value} (hc : BC.Compat D v.toBC σ)
     (hs : Pin D Δ Γ Α m σ τ) : BC.Compat D v.toBC τ :=
   hs.induction (fun c => BC.Compat D v.toBC c) hc
-    (fun _ _ _ _ _ hab hca => compat_via hD hw hca hab)
+    (fun _ _ _ _ _ _ _ _ hab hca => compat_via hD hw hca hab)
 
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}

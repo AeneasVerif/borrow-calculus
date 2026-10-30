@@ -52,12 +52,10 @@ theorem BC.ExtSubtype.left_wf (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.Ex
     well formed. -/
 theorem Pin.end_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (h : Pin D Δ Γ Α m τ τ')
-    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) : τ'.WellFormedL D Δ.toBC ∧ τ'.Closed := by
-  induction h with
-  | refl => exact ⟨hw, hc⟩
-  | tail _ hst ih =>
-      obtain ⟨X, m', -, hst⟩ := hst
-      exact ⟨(hst.wellFormedL_iff hD ih.2).mp ih.1, (hst.closed_iff hD).mp ih.2⟩
+    (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) : τ'.WellFormedL D Δ.toBC ∧ τ'.Closed :=
+  h.induction (fun c => c.WellFormedL D Δ.toBC ∧ c.Closed) ⟨hw, hc⟩
+    (fun _ _ _ _ _ _ _ _ hst ih =>
+      ⟨(hst.wellFormedL_iff hD ih.2).mp ih.1, (hst.closed_iff hD).mp ih.2⟩)
 
 /-- **A pin in `ext(Γ)` between layout-equivalent endpoints.** -/
 theorem Pin.ext_layout (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -76,8 +74,8 @@ theorem Pin.ext_layout (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwb := (Pin.end_wellFormedL_closed hD h hwa hca)
   have h₁ := (BC.ExtSubtype.of_layout hD ha hca' hca hwa' hwa ∅ m hX (hnf _) (hnf _)).1
   have h₂ := (BC.ExtSubtype.of_layout hD hb hcb' hwb.2 hwb' hwb.1 ∅ m hX (hnf _) (hnf _)).2
-  exact Relation.ReflTransGen.head ⟨∅, m, Or.inl rfl, h₁⟩
-    (Relation.ReflTransGen.tail h ⟨∅, m, Or.inl rfl, h₂⟩)
+  rw [Chain.empty_ctx] at h₁ h₂
+  exact Pin.cons hD (hwa'.toWF hca') h₁ (Pin.snoc hD (hwb.1.toWF hwb.2) h h₂)
 
 /-- **A bounded pin in `ext(Γ)` between layout-equivalent endpoints.** -/
 theorem PinB.ext_layout (hD : D.WellFormed) {U : List (Option Lifetime)} {Δ : TyVarCtx}
@@ -97,8 +95,9 @@ theorem PinB.ext_layout (hD : D.WellFormed) {U : List (Option Lifetime)} {Δ : T
   have hwb := (Pin.end_wellFormedL_closed hD h.toPin hwa hca)
   have h₁ := (BC.ExtSubtype.of_layout hD ha hca' hca hwa' hwa ∅ m hX (hnf _) (hnf _)).1
   have h₂ := (BC.ExtSubtype.of_layout hD hb hcb' hwb.2 hwb' hwb.1 ∅ m hX (hnf _) (hnf _)).2
-  exact Relation.ReflTransGen.head ⟨∅, m, Or.inl rfl, h₁⟩
-    (Relation.ReflTransGen.tail h ⟨∅, m, Or.inl rfl, h₂⟩)
+  rw [Chain.empty_ctx] at h₁ h₂
+  exact Pin.AliasRel.cons hD (PinB.StepMode.stable U Γ m) (Or.inl rfl) (hwa'.toWF hca') h₁
+    (Pin.AliasRel.snoc hD (PinB.StepMode.stable U Γ m) (Or.inl rfl) (hwb.1.toWF hwb.2) h h₂)
 
 /-- The image of a closed structurally well-formed type is layout equivalent to it. -/
 theorem BCValue.layoutMap_le (hD : D.WellFormed) (φ : Lifetime → Lifetime) {Δ : BC.TyVarCtx}
@@ -154,14 +153,9 @@ private theorem lm_facts (hD : D.WellFormed) (φ : Lifetime → Lifetime) {Δ : 
     well formed. -/
 theorem Pin.start_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value} (h : Pin D Δ Γ Α m τ τ') :
-    τ'.WellFormedL D Δ.toBC → τ'.Closed → τ.WellFormedL D Δ.toBC ∧ τ.Closed := by
-  induction h with
-  | refl => exact fun hw hc => ⟨hw, hc⟩
-  | tail _ hst ih =>
-      intro hw hc
-      obtain ⟨X, m', -, hst⟩ := hst
-      obtain ⟨hw', hc'⟩ := BC.ExtSubtype.left_wf hD hst hw hc
-      exact ih hw' hc'
+    τ'.WellFormedL D Δ.toBC → τ'.Closed → τ.WellFormedL D Δ.toBC ∧ τ.Closed := fun hw hc =>
+  h.induction_back (fun c => c.WellFormedL D Δ.toBC ∧ c.Closed) ⟨hw, hc⟩
+    (fun _ _ _ _ _ _ _ _ hst ih => BC.ExtSubtype.left_wf hD hst ih.1 ih.2)
 
 /-- The start of a bounded pin to a closed structurally well-formed type is closed and
     structurally well formed. -/

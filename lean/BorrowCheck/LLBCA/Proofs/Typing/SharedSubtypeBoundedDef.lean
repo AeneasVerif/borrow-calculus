@@ -13,6 +13,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
+public import BorrowCheck.LLBCA.Proofs.Typing.HasType
 
 @[expose] public section
 
@@ -20,17 +21,21 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftDead LftGe LftLe)
 
+/-- Lean-only: the mode condition of a step of `PinB U`: `m` itself, or a longer mode
+    `shared-exists(μ)` (when `m = shared-exists(ρ)`, `ρ ≤ μ`) bounded by `U`: `Γ ⊢ μ ≤ u` for
+    every `u ∈ U`. Proof-only. -/
+def PinB.StepMode (U : List (Option Lifetime)) (Γ : BC.ExtLftCtx) (m m' : BC.ExtSubtypeMode) :
+    Prop :=
+  m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ ∧
+    ∀ u ∈ U, LftLe Γ.ctx μ u
+
 /-- Lean-only: the pinned relation `Pin` whose steps in a longer mode `shared-exists(μ)`
-    (when `m = shared-exists(ρ)`, `ρ ≤ μ`) are bounded by `U`: `Γ ⊢ μ ≤ u` for every `u ∈ U`.
-    Proof-only. -/
+    (when `m = shared-exists(ρ)`, `ρ ≤ μ`) are bounded by `U`: `Γ ⊢ μ ≤ u` for every `u ∈ U`
+    (`PinB.StepMode`). As in `Pin`, the steps are taken in the context of some aliases of live
+    lifetimes chosen once for the whole chain. Proof-only. -/
 def PinB (U : List (Option Lifetime)) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx)
     (Α : BC.LftSet) (m : BC.ExtSubtypeMode) (τ_a τ_b : BC.Value) : Prop :=
-  Relation.ReflTransGen
-    (fun τ τ' => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode),
-      (m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ ∧
-        ∀ u ∈ U, LftLe Γ.ctx μ u) ∧
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' τ τ')
-    τ_a τ_b
+  Pin.AliasRel D Δ Γ Α (PinB.StepMode U Γ m) τ_a τ_b
 
 /-- Lean-only: `SharedSubtypeVT` whose SharedSubtype-Lower nodes are bounded by `U` (see the
     module docstring). Proof-only. -/

@@ -24,6 +24,7 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {m : BC.ExtSubtypeMode} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value} (hm : m.IsShared)
+    (hD : D.WellFormed) (hwσ : ∀ σ ∈ τ'_f :: (τs' ++ xs), BC.Value.WellFormed D Δ.toBC σ)
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
@@ -41,7 +42,12 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     .mutLoan rfl rfl (BC.LftLe.refl rfl)
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
       (by rw [BC.ExtLftCtx.seal_ext]; exact BC.SharedSubtype.toExt hstrict hs)
-  exact .cyclicMutLoan rfl hm' (Pin.cons hstep hview)
+  have hwl : BC.Value.WellFormed D Δ.toBC (.mutLoan β σ) :=
+    BC.Value.WellFormed.mutLoan_iff.mpr ⟨hwσ σ hm', by
+      rcases β with _ | b
+      · simp [BC.LftVar.ClosedIn]
+      · simp [BC.LftVar.ClosedIn]⟩
+  exact .cyclicMutLoan rfl hm' (Pin.cons hD hwl hstep hview)
 
 /-- `cyclic_future_observation` for the bounded views. -/
 theorem cyclic_future_observationB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)}
@@ -49,6 +55,7 @@ theorem cyclic_future_observationB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (O
     {m : BC.ExtSubtypeMode} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value} (hm : m.IsShared)
+    (hD : D.WellFormed) (hwσ : ∀ σ ∈ τ'_f :: (τs' ++ xs), BC.Value.WellFormed D Δ.toBC σ)
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
@@ -66,7 +73,12 @@ theorem cyclic_future_observationB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (O
     .mutLoan rfl rfl (BC.LftLe.refl rfl)
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
       (by rw [BC.ExtLftCtx.seal_ext]; exact BC.SharedSubtype.toExt hstrict hs)
-  exact .cyclicMutLoan rfl hm' (Pin.cons hstep hview)
+  have hwl : BC.Value.WellFormed D Δ.toBC (.mutLoan β σ) :=
+    BC.Value.WellFormed.mutLoan_iff.mpr ⟨hwσ σ hm', by
+      rcases β with _ | b
+      · simp [BC.LftVar.ClosedIn]
+      · simp [BC.LftVar.ClosedIn]⟩
+  exact .cyclicMutLoan rfl hm' (Pin.cons hD hwl hstep hview)
 
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :

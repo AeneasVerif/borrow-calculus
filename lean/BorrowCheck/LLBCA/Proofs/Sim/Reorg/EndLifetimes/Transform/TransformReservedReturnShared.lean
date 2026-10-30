@@ -39,13 +39,16 @@ private theorem SharedSubtypeVTB.cut_crb_view {U : List (Option Lifetime)} {D : 
   | cyclicResBorrowExists hv ht hρ hge hmem hc hs =>
       intro hm he hΓ
       subst he
+      have hτw := ((SharedSubtypeVTB.cyclicResBorrowExists hv ht hρ hge hmem hc hs).toVT.wellFormed
+        hD hw).toWF ((SharedSubtypeVTB.cyclicResBorrowExists hv ht hρ hge hmem hc hs).toVT.closed
+          hD hw)
       cases hv
       have hp := ((BC.ExtSubtype.regular_to_shared hm.strict_isShared
         (subtypeSequence.mem_subtype hw.2.2.2.2.1 hmem)).shared_change_alpha
           hm.strict_isShared ∅).mono_ext hD hΓ hw.2.2.2.2.2.2.1
       have hdead := hΓ.lftDead hd
       exact .deadMutBorrowExists rfl ht hρ (.deadLe (hdead.leDead hge)) hc
-        (PinB.cons
+        (PinB.cons hD (ht ▸ hτw)
           (.mutBorrow rfl rfl (.deadLe hdead)
             ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
             (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)

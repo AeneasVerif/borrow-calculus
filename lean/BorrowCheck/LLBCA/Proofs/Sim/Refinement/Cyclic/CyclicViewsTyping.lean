@@ -267,19 +267,22 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (BC.ExtSubtype.trans_ext
             (BC.SharedSubtype.toExt hst (BC.SharedSubtype.mono hΓ (hviews.get hi' hi))) hc)
   | cyclicResBorrowExists hv ht hmE hb hmem hp hs =>
+      have hτw := ((SharedSubtypeVT.cyclicResBorrowExists hv ht hmE hb hmem hp hs).wellFormed
+        hD hsrc).toWF ((SharedSubtypeVT.cyclicResBorrowExists hv ht hmE hb hmem hp hs).closed
+          hD hsrc)
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
       rcases List.mem_cons.mp hmem with he | hmem
       · subst he
         exact .cyclicResBorrowExists rfl ht hmE hb List.mem_cons_self hp
-          (Pin.cons (BC.SharedSubtype.toExt hm
+          (Pin.cons_wfc hD (ht ▸ hτw) (BC.SharedSubtype.toExt hm
             (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
               ((hbase.toSharedRec).mono hΓ).of_empty_alpha)) hs)
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         exact .cyclicResBorrowExists rfl ht hmE hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hp
-          (Pin.cons (BC.SharedSubtype.toExt hm
+          (Pin.cons_wfc hD (ht ▸ hτw) (BC.SharedSubtype.toExt hm
             (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
               (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha)) hs)
   | activatedResLoan hv ht hd hp hc hl ih =>
@@ -377,7 +380,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨σ_f, σs, rfl, hbase, σs₀, hseq, xs, rfl, -⟩ := hrel.invert
       have hseq' : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs₀ τs := by
         exact hseq.imp (fun _ _ h => BC.SharedSubtype.mono hΓ h)
-      exact cyclic_future_observation (τs' := σs₀) (xs := xs) hm
+      exact cyclic_future_observation (τs' := σs₀) (xs := xs) hm hD
+        (fun σ hσ => (List.mem_cons.mp hσ).elim (fun he => he ▸ hw.2.2.2.1) (hw.2.2.2.2 σ))
         (BC.SharedSubtype.mono hΓ hbase) hseq' hmem hs
   | fakeMutLoan hv hσ hle hs ih =>
       rw [hv] at hrel hsrc
@@ -555,19 +559,22 @@ theorem CyclicRepr.sharedSubtypeB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Op
           (BC.ExtSubtype.trans_ext
             (BC.SharedSubtype.toExt hst (BC.SharedSubtype.mono hΓ (hviews.get hi' hi))) hc)
   | cyclicResBorrowExists hv ht hmE hb hmem hp hs =>
+      have hτw := ((SharedSubtypeVTB.cyclicResBorrowExists hv ht hmE hb hmem hp hs).toVT.wellFormed
+        hD hsrc).toWF ((SharedSubtypeVTB.cyclicResBorrowExists hv ht hmE hb hmem hp hs).toVT.closed
+          hD hsrc)
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
       rcases List.mem_cons.mp hmem with he | hmem
       · subst he
         exact .cyclicResBorrowExists rfl ht hmE hb List.mem_cons_self hp
-          (PinB.cons (BC.SharedSubtype.toExt hm
+          (PinB.cons hD (ht ▸ hτw) (BC.SharedSubtype.toExt hm
             (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
               ((hbase.toSharedRec).mono hΓ).of_empty_alpha)) hs)
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         exact .cyclicResBorrowExists rfl ht hmE hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hp
-          (PinB.cons (BC.SharedSubtype.toExt hm
+          (PinB.cons hD (ht ▸ hτw) (BC.SharedSubtype.toExt hm
             (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
               (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha)) hs)
   | activatedResLoan hv ht hd hp hc hl ih =>
@@ -665,7 +672,8 @@ theorem CyclicRepr.sharedSubtypeB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Op
       obtain ⟨σ_f, σs, rfl, hbase, σs₀, hseq, xs, rfl, -⟩ := hrel.invert
       have hseq' : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs₀ τs := by
         exact hseq.imp (fun _ _ h => BC.SharedSubtype.mono hΓ h)
-      exact cyclic_future_observationB (τs' := σs₀) (xs := xs) hm
+      exact cyclic_future_observationB (τs' := σs₀) (xs := xs) hm hD
+        (fun σ hσ => (List.mem_cons.mp hσ).elim (fun he => he ▸ hw.2.2.2.1) (hw.2.2.2.2 σ))
         (BC.SharedSubtype.mono hΓ hbase) hseq' hmem hs
   | fakeMutLoan hv hσ hle hs ih =>
       rw [hv] at hrel hsrc

@@ -20,6 +20,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMono
 public import BorrowCheck.LLBCA.Proofs.Typing.SatBelowMode
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBoundedDef
+public import BorrowCheck.LLBCA.Proofs.Typing.PinAlias
 
 @[expose] public section
 
@@ -30,79 +31,95 @@ open BorrowCheck.BC (LftDead LftGe LftLe)
 /-- A bounded pinned relation is a pinned relation. -/
 theorem PinB.toPin {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (h : PinB U D Δ Γ Α m a b) : Pin D Δ Γ Α m a b := by
-  induction h with
-  | refl => exact .refl _
-  | tail _ hs ih =>
-    obtain ⟨X, m', hm, hX⟩ := hs
-    refine ih.tail ⟨X, m', ?_, hX⟩
+    (h : PinB U D Δ Γ Α m a b) : Pin D Δ Γ Α m a b :=
+  Pin.iff.2 (Pin.AliasRel.mapMode h fun _ m' _ _ hm hX => ⟨m', by
     rcases hm with hm | ⟨ρ, μ, h1, h2, h3, -⟩
     case inl => exact Or.inl hm
-    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3⟩
+    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3⟩, hX⟩)
 
 /-- Weakening the bounds of a bounded pinned relation. -/
 theorem PinB.weaken {U₁ U₂ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (hU : U₂ ⊆ U₁) (h : PinB U₁ D Δ Γ Α m a b) : PinB U₂ D Δ Γ Α m a b := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hs ih =>
-    obtain ⟨X, m', hm, hX⟩ := hs
-    refine ih.tail ⟨X, m', ?_, hX⟩
+    (hU : U₂ ⊆ U₁) (h : PinB U₁ D Δ Γ Α m a b) : PinB U₂ D Δ Γ Α m a b :=
+  Pin.AliasRel.mapMode h fun _ m' _ _ hm hX => ⟨m', by
     rcases hm with hm | ⟨ρ, μ, h1, h2, h3, h4⟩
     case inl => exact Or.inl hm
-    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3, fun u hu => h4 u (hU hu)⟩
+    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3, fun u hu => h4 u (hU hu)⟩, hX⟩
 
 /-- Outside `shared-exists`, a pinned relation is bounded by any bounds. -/
 theorem Pin.toPinB_of_ne {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value} (hne : ∀ ρ, m ≠ .sharedExists ρ)
-    (h : Pin D Δ Γ Α m a b) (U : List (Option Lifetime)) : PinB U D Δ Γ Α m a b := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hs ih =>
-    obtain ⟨X, m', hm, hX⟩ := hs
-    exact ih.tail ⟨X, m', Or.inl (Pin.StepMode.eq_of_ne hne hm), hX⟩
+    (h : Pin D Δ Γ Α m a b) (U : List (Option Lifetime)) : PinB U D Δ Γ Α m a b :=
+  Pin.AliasRel.mapMode (Pin.iff.1 h) fun _ m' _ _ hm hX =>
+    ⟨m', Or.inl (Pin.StepMode.eq_of_ne hne hm), hX⟩
 
 /-- A bounded pinned relation of one step in the mode of the relation, binding nothing. -/
 theorem PinB.of_ext {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : BC.ExtSubtype D Δ.toBC Γ Α m a b) : PinB U D Δ Γ Α m a b :=
-  Relation.ReflTransGen.single ⟨∅, m, Or.inl rfl, (Chain.empty_ctx Γ).symm ▸ h⟩
+  Pin.AliasRel.single (X := ∅) (Or.inl rfl) ((Chain.empty_ctx Γ).symm ▸ h)
 
-/-- Appending a step binding nothing to a bounded pinned relation. -/
-theorem PinB.snoc {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
-    (h : PinB U D Δ Γ Α m a b) (h' : BC.ExtSubtype D Δ.toBC Γ Α m b c) :
-    PinB U D Δ Γ Α m a c :=
-  Relation.ReflTransGen.trans h (PinB.of_ext h')
+/-- The bounded mode condition is stable under the renamings fixing the live lifetimes. -/
+theorem PinB.StepMode.stable (U : List (Option Lifetime)) (Γ₀ : BC.LftCtx)
+    (m : BC.ExtSubtypeMode) : Pin.ModeStable Γ₀ (PinB.StepMode U (.ext Γ₀) m) := by
+  intro ρ hρ m' hm
+  have hdead : ∀ o : Option Lifetime, o.map ρ ≠ o → LftDead Γ₀ o := by
+    intro o ho
+    rcases o with _ | x
+    · exact absurd rfl ho
+    · exact .mem fun hl => ho (by simp only [Option.map_some, hρ x hl])
+  have hdead' : ∀ o : Option Lifetime, o.map ρ ≠ o → LftDead Γ₀ (o.map ρ) := by
+    intro o ho
+    rcases o with _ | x
+    · exact absurd rfl ho
+    · refine .mem fun hl => ho ?_
+      have h1 := hρ _ hl
+      simp only [Option.map_some, Option.some.injEq]
+      exact ρ.injective h1
+  rcases hm with rfl | ⟨r, μ, rfl, rfl, hrμ, hμU⟩
+  · cases m' with
+    | regular => exact Or.inl rfl
+    | fnptr => exact Or.inl rfl
+    | sharedStrict => exact Or.inl rfl
+    | sharedExists r =>
+      by_cases hr : r.map ρ = r
+      · left
+        simp only [BC.ExtSubtypeMode.substLifetimes, hr]
+      · exact Or.inr ⟨r, r.map ρ, rfl, rfl, .deadLe (hdead r hr),
+          fun _ _ => .deadLe (hdead' r hr)⟩
+  · by_cases hμ : μ.map ρ = μ
+    · exact Or.inr ⟨r, μ, rfl, by simp only [BC.ExtSubtypeMode.substLifetimes, hμ], hrμ, hμU⟩
+    · exact Or.inr ⟨r, μ.map ρ, rfl, rfl,
+        .deadLe (Pin.dead_of_le_dead hrμ (hdead μ hμ)), fun _ _ => .deadLe (hdead' μ hμ)⟩
+
+/-- Appending a step binding nothing to a bounded pinned relation (`Pin.AliasRel.snoc`). -/
+theorem PinB.snoc (hD : D.WellFormed) {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γ₀ : BC.LftCtx} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
+    (hwb : BC.Value.WellFormed D Δ.toBC b)
+    (h : PinB U D Δ (.ext Γ₀) ∅ m a b) (h' : BC.ExtSubtype D Δ.toBC (.ext Γ₀) ∅ m b c) :
+    PinB U D Δ (.ext Γ₀) ∅ m a c :=
+  Pin.AliasRel.snoc hD (PinB.StepMode.stable U Γ₀ m) (Or.inl rfl) hwb h h'
 
 /-- A bounded pinned relation in `shared-exists(ρ)` with `ρ` bounded by `U` is one in every
     shorter mode `shared-exists(ρ')`: its steps become longer steps. -/
 theorem PinB.lower {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {ρ ρ' : Option Lifetime} {a b : BC.Value}
     (hle : LftLe Γ.ctx ρ' ρ) (hU : ∀ u ∈ U, LftLe Γ.ctx ρ u)
-    (h : PinB U D Δ Γ Α (.sharedExists ρ) a b) : PinB U D Δ Γ Α (.sharedExists ρ') a b := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hs ih =>
-    obtain ⟨X, m', hm, hX⟩ := hs
-    refine ih.tail ⟨X, m', ?_, hX⟩
+    (h : PinB U D Δ Γ Α (.sharedExists ρ) a b) : PinB U D Δ Γ Α (.sharedExists ρ') a b :=
+  Pin.AliasRel.mapMode h fun _ m' _ _ hm hX => ⟨m', by
     rcases hm with hm | ⟨ρ₀, μ, h1, h2, h3, h4⟩
     case inl => exact Or.inr ⟨ρ', ρ, rfl, hm, hle, hU⟩
     case inr =>
       cases h1
-      exact Or.inr ⟨ρ', μ, rfl, h2, BC.LftLe.trans hle h3, h4⟩
+      exact Or.inr ⟨ρ', μ, rfl, h2, BC.LftLe.trans hle h3, h4⟩, hX⟩
 
 /-- A bounded pinned relation in `shared-strict` is one in every shared mode. -/
 theorem PinB.strict_to_shared {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (hm : m.IsShared) (h : PinB U D Δ Γ Α .sharedStrict a b) : PinB U D Δ Γ Α m a b := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hs ih =>
-    obtain ⟨X, m', hm', hX⟩ := hs
+    (hm : m.IsShared) (h : PinB U D Δ Γ Α .sharedStrict a b) : PinB U D Δ Γ Α m a b :=
+  Pin.AliasRel.mapMode h fun _ m' _ _ hm' hX => by
     rcases hm' with rfl | ⟨_, _, h, _⟩
-    case inl => exact ih.tail ⟨X, m, Or.inl rfl, BC.ExtSubtype.strict_to_shared hm hX⟩
+    case inl => exact ⟨m, Or.inl rfl, BC.ExtSubtype.strict_to_shared hm hX⟩
     case inr => cases h
 
 /-- A bounded view is a view. -/
@@ -592,15 +609,11 @@ theorem lftLe_bounds_cons {Γ : BC.LftCtx} {U : List (Option Lifetime)} {a x u�
 /-- Changing the bounds of a bounded pinned relation to bounds above which nothing new lies. -/
 theorem PinB.mapBounds {U₁ U₂ : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (hU : BoundsLe Γ.ctx U₁ U₂) (h : PinB U₁ D Δ Γ Α m a b) : PinB U₂ D Δ Γ Α m a b := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hs ih =>
-    obtain ⟨X, m', hm, hX⟩ := hs
-    refine ih.tail ⟨X, m', ?_, hX⟩
+    (hU : BoundsLe Γ.ctx U₁ U₂) (h : PinB U₁ D Δ Γ Α m a b) : PinB U₂ D Δ Γ Α m a b :=
+  Pin.AliasRel.mapMode h fun _ m' _ _ hm hX => ⟨m', by
     rcases hm with hm | ⟨ρ, μ, h1, h2, h3, h4⟩
     case inl => exact Or.inl hm
-    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3, hU _ h4⟩
+    case inr => exact Or.inr ⟨ρ, μ, h1, h2, h3, hU _ h4⟩, hX⟩
 
 /-- **Changing the bounds** of a bounded view to bounds such that every lifetime below all the
     old bounds is below all the new ones (e.g. fewer bounds, or one more bound above an old

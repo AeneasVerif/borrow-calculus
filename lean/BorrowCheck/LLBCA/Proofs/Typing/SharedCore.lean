@@ -317,23 +317,26 @@ theorem SharedSubtypeVT.toSharedCore
     be bindable; when the step binds `γ^?`, it is renamed (along the swap of `γ^?` with a fresh
     lifetime `γ'`) to bind `γ'` instead, and the renamed endpoints are related to the original
     ones as images at equivalent (dead) lifetimes. -/
-theorem PinB.mutBorrowExists_lift_step {U : List (Option Lifetime)} {D : BC.DeclCtx}
+theorem mutBorrowExists_lift_raw {D : BC.DeclCtx}
     (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {ρ γ : Option Lifetime} {τ_p a b : BC.Value}
     {X : Finset Lifetime} (hγdead : BC.LftDead Γ₀ γ) (hwa : a.WellFormed D Δ.toBC)
     (h : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ ∅
       (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a b) :
-    PinB U D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) := by
+    Relation.ReflTransGen (fun x y => ∃ Y : Finset Lifetime,
+      BC.ExtSubtype D Δ.toBC ⟨Γ₀, Y, ∅⟩ ∅ (.sharedExists ρ) x y)
+      (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) := by
   have hlift : ∀ (Y : Finset Lifetime) (a' b' : BC.Value),
       BC.ExtLftCtx.NotForbidden ⟨Γ₀, Y, ∅⟩ γ →
       BC.ExtSubtype D Δ.toBC ⟨Γ₀, Y, ∅⟩ ∅
         (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a' b' →
-      PinB U D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a') (.mutBorrow γ τ_p b') := by
+      Relation.ReflTransGen (fun x y => ∃ Y : Finset Lifetime,
+        BC.ExtSubtype D Δ.toBC ⟨Γ₀, Y, ∅⟩ ∅ (.sharedExists ρ) x y)
+        (.mutBorrow γ τ_p a') (.mutBorrow γ τ_p b') := by
     intro Y a' b' hnf hab
-    refine Relation.ReflTransGen.single ⟨Y, _, Or.inl rfl, ?_⟩
-    rw [Chain.ext_ctx]
-    exact BC.ExtSubtype.mutBorrowExists rfl rfl rfl (BC.LftLe.refl rfl) ⟨hnf, hnf⟩
-      (BC.Compat.refl rfl) (by rw [BC.LftSet.filterLe_empty]; exact hab)
+    exact Relation.ReflTransGen.single ⟨Y, BC.ExtSubtype.mutBorrowExists rfl rfl rfl
+      (BC.LftLe.refl rfl) ⟨hnf, hnf⟩ (BC.Compat.refl rfl)
+      (by rw [BC.LftSet.filterLe_empty]; exact hab)⟩
   have hnf0 : ∀ α : Option Lifetime, BC.ExtLftCtx.NotForbidden ⟨Γ₀, ∅, ∅⟩ α := by
     intro α x _ hx
     simp [BC.ExtLftCtx.forbidden] at hx
@@ -488,6 +491,33 @@ theorem PinB.mutBorrowExists_lift_step {U : List (Option Lifetime)} {D : BC.Decl
         (hlift ∅ _ _ (hnf0 _) hright)
 
 
+/-- Steps in mode `shared-exists(ρ)` binding some `Y` in `⟨Θ, Y, ∅⟩`, for `Θ` the alias context
+    of some aliases over `ext(Γ)`, are steps of an alias chain over `ext(Γ)` in a mode
+    condition admitting `shared-exists(ρ)`. -/
+theorem rawExists_toStepM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Θ : BC.LftCtx}
+    {fs κs : List Lifetime} (hΘ : Θ = Pin.aliasLft Γ fs κs) {ρ : Option Lifetime}
+    {M : BC.ExtSubtypeMode → Prop} (hM : M (.sharedExists ρ)) {a b : BC.Value}
+    (h : Relation.ReflTransGen (fun x y => ∃ Y : Finset Lifetime,
+      BC.ExtSubtype D Δ.toBC ⟨Θ, Y, ∅⟩ ∅ (.sharedExists ρ) x y) a b) :
+    Relation.ReflTransGen (Pin.StepM D Δ (.ext Γ) (Pin.aliasCtx (.ext Γ) fs κs) ∅ M) a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨Y, hY⟩ := hs
+    exact ih.tail ⟨Y, _, hM, by rw [Pin.ext_ctx, ← hΘ]; exact hY⟩
+
+/-- One step of a pinned relation in the crossing mode of a dead lifetime `γ^?`, lifted under
+    `&γ^? mut (τ_p | ·)` by ExtSubtype-MutableBorrow-Exists (`mutBorrowExists_lift_raw`). -/
+theorem PinB.mutBorrowExists_lift_step {U : List (Option Lifetime)} {D : BC.DeclCtx}
+    (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {ρ γ : Option Lifetime} {τ_p a b : BC.Value}
+    {X : Finset Lifetime} (hγdead : BC.LftDead Γ₀ γ) (hwa : a.WellFormed D Δ.toBC)
+    (h : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ ∅
+      (BC.ExtSubtypeMode.cross Γ₀ (.sharedExists ρ) γ) a b) :
+    PinB U D Δ (.ext Γ₀) ∅ (.sharedExists ρ) (.mutBorrow γ τ_p a) (.mutBorrow γ τ_p b) :=
+  ⟨[], [], Pin.Aliases.nil _ _ _, rawExists_toStepM (Pin.aliasLft_nil Γ₀).symm (Or.inl rfl)
+    (mutBorrowExists_lift_raw hD hγdead hwa h)⟩
+
 /-- `PinB.mutBorrowExists_lift_step` as an unbounded pinned relation. -/
 theorem Pin.mutBorrowExists_lift_step {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {ρ γ : Option Lifetime} {τ_p a b : BC.Value}
@@ -509,19 +539,70 @@ theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx
       (BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) γ) τ_c_0 τ_c) :
     PinB U D Δ (.ext Γ) ∅ (.sharedExists ρ)
       (.mutBorrow none τ_p_0 τ_c_0) (.mutBorrow γ τ_p τ_c) := by
-  refine (PinB.of_ext (BC.ExtSubtype.mutBorrowExists (α := none) (β := γ) (τ_p := τ_p_0)
-      (τ_c := τ_c_0) rfl rfl rfl (.deadLe hγdead)
+  obtain ⟨fs, κs, hA, hS, hc⟩ := Pin.rename_away h
+    (τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪ γ.toFinset ∪ ρ.toFinset)
+  have hfs : ∀ f ∈ fs, f ∉ Γ.toLftCtx.lifetimes ∧ f ∉ τ_c_0.allLifetimes ∧
+      f ∉ τ_c.allLifetimes ∧ f ∉ τ_p_0.allLifetimes ∧ f ∉ τ_p.allLifetimes ∧
+      γ ≠ some f ∧ ρ ≠ some f := by
+    intro f hf
+    have h1 := hA.2.1 f hf
+    have h2 := hS f hf
+    rw [BC.ExtLftCtx.lifetimes_ext] at h1
+    simp only [Finset.mem_union, Option.mem_toFinset, not_or] at h1 h2
+    exact ⟨h1.1.1, h1.1.2, h1.2, h2.1.1.1, h2.1.1.2, fun he => h2.1.2 (by simp [he]),
+      fun he => h2.2 (by simp [he])⟩
+  obtain ⟨Θ, hΘ⟩ : ∃ Θ, Θ = Pin.aliasLft Γ.toLftCtx fs κs := ⟨_, rfl⟩
+  have hlive : ∀ x, x ∈ Θ.live ↔ x ∈ Γ.toLftCtx.live ∨ x ∈ fs := by
+    intro x
+    rw [hΘ, Pin.aliasLft_live (Γ₀ := Γ.toLftCtx) (fs := fs) hA.2.2, Finset.mem_union,
+      List.mem_toFinset]
+  have hdeadIff : ∀ o : Option Lifetime, (∀ f ∈ fs, o ≠ some f) →
+      (BC.LftDead Θ o ↔ BC.LftDead Γ.toLftCtx o) := by
+    intro o ho
+    rcases o with _ | x
+    · exact ⟨fun _ => .empty, fun _ => .empty⟩
+    · have hx : x ∉ fs := fun hm => ho x hm rfl
+      constructor
+      · intro hd
+        cases hd with
+        | mem hn => exact .mem fun hl => hn ((hlive x).mpr (Or.inl hl))
+      · intro hd
+        cases hd with
+        | mem hn => exact .mem fun hl => ((hlive x).mp hl).elim hn hx
+  have hγΘ : BC.LftDead Θ γ := (hdeadIff γ fun f hf => (hfs f hf).2.2.2.2.2.1).mpr hγdead
+  have hcross : BC.ExtSubtypeMode.cross Θ (.sharedExists ρ) γ =
+      BC.ExtSubtypeMode.cross Γ.toLftCtx (.sharedExists ρ) γ := by
+    have hρ := hdeadIff ρ fun f hf => (hfs f hf).2.2.2.2.2.2
+    have h1 : BC.LftLe Θ ρ γ ↔ BC.LftLe Γ.toLftCtx ρ γ :=
+      ⟨fun h => .deadLe (hρ.mp (Pin.dead_of_le_dead h hγΘ)),
+        fun h => .deadLe (hρ.mpr (Pin.dead_of_le_dead h hγdead))⟩
+    simp only [BC.ExtSubtypeMode.cross]
+    by_cases hA1 : BC.LftLe Γ.toLftCtx ρ γ
+    · rw [if_pos hA1, if_pos (h1.mpr hA1)]
+    · rw [if_neg hA1, if_neg (fun h => hA1 (h1.mp h)), if_pos (.deadLe hγΘ),
+        if_pos (.deadLe hγdead)]
+  have hfirst : BC.ExtSubtype D Δ.toBC (.ext Θ) ∅ (.sharedExists ρ)
+      (.mutBorrow none τ_p_0 τ_c_0) (.mutBorrow γ τ_p τ_c_0) :=
+    BC.ExtSubtype.mutBorrowExists (α := none) (β := γ) (τ_p := τ_p_0)
+      (τ_c := τ_c_0) rfl rfl rfl (.deadLe hγΘ)
       ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩ hcompat
-      (BC.ExtSubtype.refl_ext _))).trans ?_
-  induction h with
-  | refl => exact Relation.ReflTransGen.refl
-  | tail hab hbc ih =>
+      (BC.ExtSubtype.refl_ext _)
+  have key : ∀ c, Relation.ReflTransGen (Pin.Step D Δ (.ext Γ) (Pin.aliasCtx (.ext Γ) fs κs) ∅
+      (BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) γ)) τ_c_0 c →
+      c.WellFormed D Δ.toBC ∧ Relation.ReflTransGen (Pin.StepM D Δ (.ext Γ)
+        (Pin.aliasCtx (.ext Γ) fs κs) ∅ (PinB.StepMode U (.ext Γ) (.sharedExists ρ)))
+        (.mutBorrow γ τ_p τ_c_0) (.mutBorrow γ τ_p c) := by
+    intro c hcc
+    induction hcc with
+    | refl => exact ⟨hw, .refl⟩
+    | tail _ hbc ih =>
       obtain ⟨X, m₁, hm₁, hbc⟩ := hbc
-      rw [Chain.ext_ctx] at hbc
+      rw [Pin.ext_ctx, ← hΘ] at hbc
       rcases hm₁ with rfl | ⟨r, μ, hr, rfl, hrμ⟩
       case inl =>
-        exact ih.trans (PinB.mutBorrowExists_lift_step hD hγdead
-          (Pin.wf_fwd hab hD hw) hbc)
+        rw [← hcross] at hbc
+        exact ⟨hbc.wf_fwd hD ih.1, ih.2.trans (rawExists_toStepM hΘ (Or.inl rfl)
+          (mutBorrowExists_lift_raw hD hγΘ ih.1 hbc))⟩
       case inr =>
         -- TODO(exadt-w1): a pinned step in a longer mode `shared-exists(μ)` (`r ≤ μ`, where
         -- `shared-exists(r) = cross(shared-exists(ρ), γ)`) cannot be lifted under `&γ mut`
@@ -532,6 +613,18 @@ theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx
         -- `Pin.mutBorrowExists_lift_step`). Needs a mode-shortening lemma for extended
         -- subtyping under a dead borrow, or pins of shared cores whose steps stay in mode.
         sorry
+  refine ⟨fs, κs, ⟨hA.1, fun f hf => ?_, hA.2.2⟩,
+    Relation.ReflTransGen.head ⟨∅, _, Or.inl rfl, by rw [Pin.ext_ctx, ← hΘ]; exact hfirst⟩
+      (key τ_c hc).2⟩
+  obtain ⟨hΓf, hc0, hcf, hp0, hp, hγf, -⟩ := hfs f hf
+  simp only [BC.ExtLftCtx.lifetimes_ext, BC.Value.allLifetimes, Finset.mem_union, not_or]
+  refine ⟨⟨hΓf, ⟨?_, hp0⟩, hc0⟩, ⟨?_, hp⟩, hcf⟩
+  · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  · rcases γ with _ | g
+    · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+    · simp only [ne_eq, Option.some.injEq] at hγf
+      simp only [BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at ⊢
+      simpa [eq_comm] using hγf
 
 
 /-- `Chain.mutBorrowExists_liftB` as an unbounded pinned relation. -/
