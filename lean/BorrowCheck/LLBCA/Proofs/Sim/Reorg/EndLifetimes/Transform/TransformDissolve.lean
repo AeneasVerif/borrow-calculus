@@ -850,7 +850,7 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
       δ, θ_p_0, θ_p, θ_c_0, θ_c, w'_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      Or.inr hrel, hrel.hiddenGrows,
+      Or.inr hrel.toContentRel, hrel.toContentRel.hiddenGrows,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩

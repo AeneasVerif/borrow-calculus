@@ -37,8 +37,8 @@ structure SequenceLinks
   /-- The cyclic pair transports both ways across the sequence, exactly as it
       does across a single `Subtype` step: `Subtype-CyclicMutableLoan` fixes the
       base future type and `Subtype-CyclicMutableBorrow` subtypes the retained
-      value (`Value.ContentRel`). -/
-  cyclicLinks : source.CyclicLinks D Δ target
+      value, in the context of the sequence (`Value.ContentRelAt`). -/
+  cyclicLinks : Value.CyclicLinksR (Value.ContentRelAt D Δ (.ext Γ)) source target
   /-- Ordered reserved occurrences transport through the actual subtype
       sequence; retained RL/CRL nodes cannot be treated as leaf endpoints. -/
   reservedRecords :

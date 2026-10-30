@@ -141,7 +141,8 @@ theorem SequenceLinks.compose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
       (vl := [source, middle, target]) (n := 2)
       rfl rfl (twoLinkChain h₀.sharedBorrowOrigins h₁.sharedBorrowOrigins)
-    cyclicLinks := Value.CyclicLinks.chain (vl := [source, middle, target]) (n := 2)
+    cyclicLinks := Value.CyclicLinksR.chain (fun _ => .refl) (fun _ _ _ h h' => h.trans h')
+      (vl := [source, middle, target]) (n := 2)
       rfl rfl (twoLinkChain h₀.cyclicLinks h₁.cyclicLinks)
     reservedRecords := ReservedRecords.rel_trans h₀.reservedRecords h₁.reservedRecords }
 

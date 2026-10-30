@@ -4565,7 +4565,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinks.wrap (e := PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
       (by
         intro e' u hchild
         cases e' with

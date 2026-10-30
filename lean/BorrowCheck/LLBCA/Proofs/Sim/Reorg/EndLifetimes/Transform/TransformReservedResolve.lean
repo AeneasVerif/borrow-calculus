@@ -516,7 +516,7 @@ theorem Env.resolveReserved_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     · obtain ⟨Q₀, β', p'₀, p', c'₀, c', child₀, hsource, hrel, _⟩ :=
         hlinks.cyclicLinks.borrowOrigin hread
       exact ⟨π_l ++ (.loan :: Q₀), β', p'₀, p', c'₀, c', child₀,
-        hl.append (.cyclicResLoan rfl rfl hsource), .inr hrel, fun _ => hrel.hiddenGrows⟩
+        hl.append (.cyclicResLoan rfl rfl hsource), .inr hrel.toContentRel, fun _ => hrel.toContentRel.hiddenGrows⟩
   · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
     have hgrowB : Value.HiddenGrows (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b)
         (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) :=
@@ -567,8 +567,8 @@ theorem Env.resolveReserved_cmb_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     obtain ⟨Q', β', p'₀, p', c'₀, c', child', htarget, hrel, _⟩ :=
       hlinks.cyclicLinks.borrowTarget hread
     exact ⟨π_b ++ (.deref :: Q'), β', p'₀, p', c'₀, c', child',
-      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), .inr hrel,
-      fun _ => hrel.hiddenGrows⟩
+      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), .inr hrel.toContentRel,
+      fun _ => hrel.toContentRel.hiddenGrows⟩
   · obtain ⟨mid, hmid, hs₁⟩ := hwl.cmb_target_outside hbackL hl hr hpre hΩa
     have hb₁ := (hwl.read_disjoint hdisj).mpr hb
     have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := hΩa.envWrite (v_n := .ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs)

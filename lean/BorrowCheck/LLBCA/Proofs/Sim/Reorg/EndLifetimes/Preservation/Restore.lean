@@ -117,8 +117,8 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
       hfirst' hlast' (fun i hi =>
         (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi))
-    cyclicLinks := Value.CyclicLinks.chain
-      hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinks)
+    cyclicLinks := Value.CyclicLinksR.chain (fun _ => .refl) (fun _ _ _ h h' => h.trans h')
+      hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinksAt)
     reservedRecords := hseq.reservedRecords
   }
 

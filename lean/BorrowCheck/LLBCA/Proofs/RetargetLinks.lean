@@ -163,6 +163,15 @@ inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       SubtypeSteps D Δ Γ v₁ v₂ →
       SubtypeSteps D Δ Γ v₀ v₂
 
+/-- The content steps of the reserved records are subtyping steps in their context. -/
+theorem ContentSteps.toSubtypeSteps {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : SubtypeSteps D Δ Γ a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+      obtain ⟨Α, Λ, hs⟩ := hs
+      exact .trans ih (.step hs)
+
 structure Value.MutLoanTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId}
@@ -4466,7 +4475,7 @@ theorem Value.CyclicLinksR.refl {R : Value → Value → Prop}
 private theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks D Δ v :=
   Value.CyclicLinksR.refl (fun _ => .refl)
 
-private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
     (h₀ : Value.CyclicLinksR R u v) (h₁ : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR R u w := by
@@ -4493,7 +4502,7 @@ private theorem Value.CyclicLinks.trans {u v w : Value}
     u.CyclicLinks D Δ w :=
   Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') h₀ h₁
 
-private theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
     (hRrefl : ∀ x : Value, R x x)
     (hRtrans : ∀ a b c : Value, R a b → R b c → R a c)
     {vl : List Value} {n : Nat} {source target : Value}

@@ -641,7 +641,7 @@ theorem Env.returnReserved_cmb_origin
         htrace₀, htrace]
     · have hmW := hcutW.read hroot
       simp only [Value.WeakWellFormed] at hmW
-      exact fun {_} hp => hrel.compatTransport hD hmW.2.2.1 (htypes hp)
+      exact fun {_} hp => hrel.toContentRel.compatTransport hD hmW.2.2.1 (htypes hp)
   · obtain ⟨R, before, rfl, rfl, hinner⟩ := hw.cyclicMutBorrow_ancestor hn
     have hrOld : Read before R (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) := by
       rw [hπ] at hloan
@@ -690,7 +690,7 @@ theorem Env.returnReserved_cmb_target
         PathElems.borrowTrace_loan, htrace]
     · have hmW := hcutW.read hcutRead
       simp only [Value.WeakWellFormed] at hmW
-      exact fun {_} hp => hrel.compatTransport hD hmW.2.2.1 (htypes hp)
+      exact fun {_} hp => hrel.toContentRel.compatTransport hD hmW.2.2.1 (htypes hp)
   · have hcW := EnvRead.weakWellFormed_of_bindings hΩw hr
     simp only [Value.WeakWellFormed] at hcW
     obtain ⟨next, ht, htypes⟩ := hwrite.cmb_target_typed_outside hbackRoot hloan hr hp
