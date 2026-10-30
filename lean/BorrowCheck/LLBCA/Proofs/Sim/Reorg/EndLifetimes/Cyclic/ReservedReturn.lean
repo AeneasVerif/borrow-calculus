@@ -234,7 +234,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
     (hfuture : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha)) ∅ .regular f_b f_l)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    (hreturn : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
+    (hreturn : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha)) ∅ .regular (latestFuture p ts_b) f_b) :
     ∃ cut v_p v_f,
       Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) []) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
@@ -322,7 +322,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
   have htypeF : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha))
       (Ω.alphaAt (Γ.killSet Alpha) π_l) .regular v_p.toBC f_l := by
     rw [htp']
-    exact (BC.ExtSubtype.trans_ext hreturn.toExt hfuture).retarget_alpha_ext
+    exact (BC.ExtSubtype.trans_ext hreturn hfuture).retarget_alpha_ext
       (fun _ hβ => absurd hβ (Finset.notMem_empty _))
   have hseqF : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
     ⟨by rw [BC.ExtLftCtx.seal_ext]; exact htypeF, hwLoan.2.2.1⟩
