@@ -17,17 +17,6 @@ node. -/
 
 namespace BorrowCheck.LLBCA
 
-/-- A chain in a context holds with fewer consumed lifetimes (`BC.ExtSubtype.equiv_all`). -/
-theorem Chain.drop_consumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
-    {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (h : Chain D Δ Γ Y Α m a b) (hctx : Γ'.ctx = Γ.ctx) (hex : Γ'.exists = Γ.exists)
-    (hcs : Γ'.consumed ⊆ Γ.consumed) : Chain D Δ Γ' Y Α m a b :=
-  h.map (fun _ => le_rfl) (fun X _ _ _ hab => BC.ExtSubtype.equiv_all.1 hab _
-    ⟨by simp only [BC.ExtLftCtx.withExists, hctx]; exact BC.Ctx.Le.refl _,
-      by simp only [BC.ExtLftCtx.withExists, hctx]; exact BC.Ctx.Le.refl _,
-      by simp only [BC.ExtLftCtx.withExists, hex],
-      by simp only [BC.ExtLftCtx.withExists]; exact hcs⟩)
-
 private theorem lftBudgetSum_map_filter (S : Finset Lifetime) :
     ∀ Us : List (Multiset Lifetime),
       lftBudgetSum (Us.map (fun U => U.filter (fun γ => γ ∉ S))) =
@@ -81,7 +70,7 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     intro _
     subst htgt
     exact ⟨Chain.refl _, hnf, hnf⟩
-  | @tail Γ _ _ _ _ _ _ _ _ _ _ hch _ hU _ hcons hnf ih =>
+  | @tail Γ _ _ _ _ _ _ _ _ _ _ hch _ hU _ _ hcons hnf ih =>
     intro hΓ
     obtain ⟨hc, hv, _⟩ := ih hΓ
     refine ⟨hc.append hch (fun γ => ?_), hv, hnf⟩
@@ -127,7 +116,7 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     refine ⟨?_, ?_, noForbidden_tuple hres.2.2⟩
     · simpa only [Value.toBC] using hres.1
     · simpa only [Value.toBC] using noForbidden_tuple hres.2.1
-  | @cons Γ Α Y U _ _ T n _ τs υs _ τs' Ys Us hsrc htgt hlen hlenY _ _ hlenU hsumU _ _ ih =>
+  | @cons Γ Α Y U _ _ T n _ τs υs ηs τs' Ys Us hsrc htgt hlen hlenY _ _ hlenU hsumU _ _ ih =>
     intro hΓ
     subst hsrc htgt
     let p : Multiset Lifetime → Multiset Lifetime := fun U => U.filter (fun γ => γ ∉ Γ.consumed)
@@ -142,13 +131,14 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
         have hiU : i < Us.length := by omega
         obtain ⟨hc, hv, hτ⟩ := ih i hi' (by omega) (by omega) (by omega) hΓ
         have hsub : (Γ.consumed ∪ (lftBudgetSumExcept (Us.map p) i).toFinset) ⊆
-            (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset) :=
-          Finset.union_subset_union (subset_refl _)
+            (Γ.consumed ∪ ηs.toFinset ∪ (lftBudgetSumExcept Us i).toFinset) :=
+          Finset.union_subset_union Finset.subset_union_left
             (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
               (lftBudgetSumExcept_map_filter_le _ Us i)))
         have hF : (Γ.withConsumed (Γ.consumed ∪
               (lftBudgetSumExcept (Us.map p) i).toFinset)).forbidden ⊆
-            (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).forbidden := by
+            (Γ.withConsumed (Γ.consumed ∪ ηs.toFinset ∪
+              (lftBudgetSumExcept Us i).toFinset)).forbidden := by
           simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed]
           exact Finset.union_subset_union (subset_refl _) hsub
         refine ⟨?_, ?_, ?_⟩
@@ -158,12 +148,23 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
             (fun γ => ?_)
           simp only [LftMultiset.count_ofMultiset]
           exact Multiset.count_le_of_le γ
-            (filter_le_filter_of_le Finset.subset_union_left le_rfl)
+            (filter_le_filter_of_le
+              (Finset.subset_union_left.trans Finset.subset_union_left) le_rfl)
         · simpa only [List.getElem_map] using BC.ExtLftCtx.noForbidden_mono hF hv
         · exact BC.ExtLftCtx.noForbidden_mono hF hτ)
     refine ⟨?_, ?_, noForbidden_cons hres.2.2⟩
     · simpa only [Value.toBC] using hres.1
     · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
+  | fold =>
+    intro _
+    -- TODO(exadt-w3): as in `HasTypeY.toChain_aux`, HasType-Fold lacks the premise that its
+    -- target avoids the folded list (`{η⃗} ∩ ({α'^?_i} ∪ lifetimes(τ'_j)) = ∅`).
+    sorry
+  | cyclicMutBorrow =>
+    intro _
+    -- TODO(exadt-w3): as in `HasTypeY.toChain_aux`, HasType-CyclicMutableBorrow lacks the
+    -- premise `Y₂ ∩ ({α^?, β^?} ∪ lifetimes(τ_p) ∪ lifetimes(τ'_p)) = ∅`.
+    sorry
   | @mutBorrow Γ Α Y U Y_c U_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       _ hUc _ hdisj _ ih =>
     intro hΓ
@@ -243,7 +244,7 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
         hc.mapGen BC.Value.box (fun _ => le_rfl) (fun _ _ _ _ hab => .box rfl rfl hab)
     · simpa only [BC.ExtLftCtx.NoForbidden, Value.toBC, BC.Value.lifetimes] using hv
     · simpa only [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes] using hτ
-  | @bot Γ Α Y U Y₁ v _ τ_b τ' X htgt hY hcons hch hxf hcompat _ _ hnf =>
+  | @bot Γ Α Y U Y₁ v _ τ_b τ' X htgt hY _ hcons hch hxf hcompat _ _ hnf =>
     intro _
     subst htgt
     have hY' : Y₁ + X.val ≤ U.filter (fun γ => γ ∉ Γ.consumed) := by

@@ -688,7 +688,7 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
       (∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) → HasTypeY D Δ Γ' Α' Y U v τ := by
   induction h with
   | exact htgt hY hnf => exact fun hR _ _ _ _ _ => .exact htgt hY (hR.noForbidden hnf)
-  | tail hsub hch hYle hU hU₁ hcons hnf ih =>
+  | tail hsub hch hYle hU hU₁ hbind hcons hnf ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       obtain ⟨_, _, _, hw⟩ := hwf
       have hτ := (hsub.toChain hR.1).wf_fwd hD (Value.WellFormed.toBC_wf hD hw)
@@ -697,7 +697,7 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
       have hY₂ : ∀ x ∈ _, x ∈ E := fun x hx =>
         hY x (Multiset.mem_of_le hYle (Multiset.mem_add.mpr (Or.inr hx)))
       exact .tail (ih hR hA hU₁ hY₁ hvE ⟨_, _, _, hw⟩)
-        (hR.chain hD hY₂ (Multiset.not_mem_of_inter_empty hcons) hA hτ hch) hYle hU hU₁
+        (hR.chain hD hY₂ (Multiset.not_mem_of_inter_empty hcons) hA hτ hch) hYle hU hU₁ hbind
         (by rw [hR.2.2.1]; exact hcons) (hR.noForbidden hnf)
   | tuple hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
@@ -710,17 +710,52 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
         (Value.hiddenOf_child_sub (u := .tuple _) (e := .field i)
           (List.getElem?_eq_getElem hi) hvE)
         ⟨_, _, _, Values.WellFormed.get hw i hi⟩
-  | cons hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
+  | @cons _ _ _ _ _ _ _ _ _ _ _ ηs _ _ Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       subst hsrc
       obtain ⟨_, _, _, hw⟩ := hwf
       refine .cons rfl htgt hlen hlenY hsum hfund hlenU hsumU hUs
         (fun k hk hk' hk'' hk''' => ?_)
-      exact ih k hk hk' hk'' hk''' (hR.withConsumed _) hA (hUs k hk''' hk'')
+      exact ih k hk hk' hk'' hk''' (by
+          simpa only [Finset.union_assoc] using
+            hR.withConsumed (ηs.toFinset ∪ (lftBudgetSumExcept Us k).toFinset)) hA (hUs k hk''' hk'')
         (fun x hx => hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hk'') hsum) hx))
         (Value.hiddenOf_child_sub (u := .adt _ _ _ _ _ _ _) (e := .field k)
           (List.getElem?_eq_getElem hk) hvE)
         ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlenυ hlenY hsum
+      hfund hlenU hsumU hUs hdisjU _ ih =>
+      intro Γ' Α' hR hA hUY hY hvE hwf
+      subst hsrc
+      obtain ⟨_, _, _, hw⟩ := hwf
+      refine .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup
+        (by rw [hR.2.2.1]; exact hcs) (fun i hi => hR.notForbidden (hnfα i hi))
+        (fun j hj => hR.noForbidden (hnfτ j hj)) hσ hlenυ hlenY hsum hfund hlenU hsumU hUs
+        hdisjU (fun k hk hk' hk'' hk''' => ?_)
+      exact ih k hk hk' hk'' hk''' (hR.withConsumed _) hA (hUs k hk''' hk'')
+        (fun x hx => hY x (Multiset.mem_of_le
+          (le_trans (lftBudgetSum_ge hk'') ((Multiset.le_add_left _ _).trans hsum)) hx))
+        (Value.hiddenOf_child_sub (u := .adt _ _ _ _ _ _ _) (e := .field k)
+          (List.getElem?_eq_getElem hk) hvE)
+        ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hsub ih =>
+      intro Γ' Α' hR hA hUY hY hvE hwf
+      subst hsrc htgt
+      obtain ⟨_, _, _, hw⟩ := hwf
+      have htw := ((HasTypeY.cyclicMutBorrow (Α := Α) (Y := Y) rfl rfl hge hnf hp hnfp hnfp' hY₂
+        hY₂U hcs hch hnfc hsub).toChain hR.1).wf_fwd hD (Value.WellFormed.toBC_wf hD hw)
+      have htw' := BC.Value.WellFormed.mutBorrow_iff.mp htw
+      have hvw := BC.Value.WellFormed.mutBorrow_iff.mp
+        (by simpa only [Value.toBC] using Value.WellFormed.toBC_wf hD hw)
+      have hvcE := Value.hiddenOf_child_sub (e := .cycle) rfl hvE
+      exact .cyclicMutBorrow rfl rfl (hR.2.2.2.1.lftLe hge)
+        ⟨hR.notForbidden hnf.1, hR.notForbidden hnf.2⟩
+        (hR.extSubtype_seal hD (LftSet.Retarget.refl' ∅) htw'.2.1 hp) (hR.noForbidden hnfp)
+        (hR.noForbidden hnfp') hY₂ hY₂U (by rw [hR.2.2.1]; exact hcs)
+        (hR.chain hD (fun x hx => hvcE x (Multiset.mem_of_le hY₂ hx))
+          (Multiset.not_mem_of_inter_empty hcs) (LftSet.Retarget.refl' ∅) hvw.2.2.1 hch)
+        (hR.noForbidden hnfc)
+        (ih hR.ext_ctx (LftSet.Retarget.refl' ∅) le_rfl hvcE hvcE ⟨_, _, _, hw.2.2.2.1⟩)
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj hsub ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       subst hsrc htgt
@@ -770,20 +805,20 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
       obtain ⟨_, _, _, hw⟩ := hwf
       exact .box rfl htgt
         (ih hR hA hUY hY (Value.hiddenOf_child_sub (e := .deref) rfl hvE) ⟨_, _, _, hw⟩)
-  | bot htgt hYle hcons hch hxf hcompat hf hct hnf =>
+  | bot htgt hYle hYh hcons hch hxf hcompat hf hct hnf =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       obtain ⟨_, _, _, hw⟩ := hwf
       have hwv := Value.WellFormed.toBC_wf hD hw
       have hsub : ∀ x ∈ _, x ∈ _ := fun x hx => Multiset.mem_of_le (hYle.trans hUY) hx
       have hnc := Multiset.not_mem_of_inter_empty hcons
-      exact .bot htgt hYle (by rw [hR.2.2.1]; exact hcons)
+      exact .bot htgt hYle hYh (by rw [hR.2.2.1]; exact hcons)
         (hR.chain hD (fun x hx => hY x (hsub x (Multiset.mem_add.mpr (Or.inl hx))))
           (fun x hx => hnc x (Multiset.mem_add.mpr (Or.inl hx))) hA hwv hch)
         (hR.extForgettable_step hD
           (fun x hx => hY x (hsub x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx)))))
           (fun x hx => hnc x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx)))) hA
           (hch.wf_fwd hD hwv) hxf)
-        hcompat (ForgettableU.mono_cone hD hf hR.ext_ctx hA hUY hY hvE ⟨_, _, _, hw⟩) hct
+        hcompat (ForgettableU.mono_cone hD hf hR.ext_ctx hA le_rfl hvE hvE ⟨_, _, _, hw⟩) hct
         (hR.noForbidden hnf)
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf

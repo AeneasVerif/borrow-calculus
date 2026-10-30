@@ -2468,10 +2468,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (hcurrent.retarget_alpha (alphaRetarget_filterLe_dead hwf.2.1)).toExtSubtype
                   have htypeC := HasType.trans_ext hwf.2.2.1 hsubC
                   refine ⟨.cyclicMutBorrow _ _ β _ τ'_p _ τ'_c _,
-                    .cyclicMutBorrow rfl rfl hα (toExtSealE hsubP) hsubC (.refl rfl)
+                    .cyclicMutBorrow rfl rfl hα (toExtSealE hsubP) (Chain.of_ext hsubC) (.refl rfl)
                       htypeC, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
                     hwf.subtype hD (Subtype.cyclicMutBorrow (Λ := Λ) rfl rfl hα (toExtSealE hsubP)
-                      hsubC (.refl rfl) htypeC), ?_,
+                      (Chain.of_ext hsubC) (.refl rfl) htypeC), ?_,
                     ⟨(by have h := hallτ'; avl_simp at h; exact h.1), hvalid.2.1, hvalid.2.2.1, (by have h := hallτ'; avl_simp at h; exact h.2.1),
                         hvalid.2.2.2.2.1, (by have h := hallτ'; avl_simp at h; exact h.2.2),
                       hvalid.2.2.2.2.2.2⟩,

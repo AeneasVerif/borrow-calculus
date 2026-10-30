@@ -3285,6 +3285,27 @@ private theorem llEnd_ifThenElse_inv {Ξ : LftCtx} {s : SymbolId} {b : Bool} {v 
     exact ⟨_, _, _, ho, h, h₀, h₁⟩
   | _ => simp only [reduceCtorEq] at *
 
+/-- Ending lifetimes keeps the list held by a dead mutable borrow or an activated reserved
+    loan. -/
+private theorem Value.Bindable.endLifetimes {Ξ : LftCtx} {v v' : Value}
+    (hend : v.EndLifetimes D Ξ v') {ηs : List Lifetime} (hb : v.Bindable ηs) :
+    v'.Bindable ηs := by
+  cases hb with
+  | deadMutBorrow hv =>
+    subst hv
+    cases hend with
+    | deadMutBorrow hs ho _ _ _ _ =>
+      cases hs
+      exact .deadMutBorrow ho
+    | _ => simp only [reduceCtorEq] at *
+  | activatedResLoan hv =>
+    subst hv
+    cases hend with
+    | activatedResLoan hs ho _ _ _ _ =>
+      cases hs
+      exact .activatedResLoan ho
+    | _ => simp only [reduceCtorEq] at *
+
 /-- **Positional typing across a lifetime-ending step, in the context of the ending.**
     Induction on the typing, in contexts `⟨Ξ, ∅, C⟩` (the components of HasType-Tuple and
     HasType-Cons consume their siblings' binding budgets); `Α` and the budgets are kept (an
@@ -3310,7 +3331,7 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     · rw [hendv.own_eq, hendv.hiddenOf_eq]
       exact hY
     · exact hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hbc hwbc hx
-  | tail hsub hch hY hU hU₁ hcons hnf ih =>
+  | tail hsub hch hY hU hU₁ hbind hcons hnf ih =>
     intro hX hΞ hUY hww hnone v' τ' hendv hend
     have hwbc := Value.WeakWellFormed.toBCWF hww hD
     have hwτ := (hsub.toChain hX).wf_fwd hD hwbc
@@ -3321,7 +3342,10 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
           hsub.noForbidden_target hτe).1
         (hch.snoc (EndPad.extSubtype_endLifetimes_selfC hD hΞ _ .regular hwτ' hnf
           hend).2))
-      hY hU hU₁ hcons (hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwτ' hx)
+      hY hU hU₁ (fun hne => by
+        obtain ⟨ηs, hb, hle⟩ := hbind hne
+        exact ⟨ηs, hb.endLifetimes hendv, hle⟩) hcons
+      (hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hend hwτ' hx)
   | tuple hs ht hlen hlenY hsum hfund hlenU hsumU hUs hall ih =>
     intro hX hΞ hUY hww hnone v' τ' hendv hend
     subst hs ht
@@ -3356,6 +3380,22 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     · exact ih k (by omega) (by omega) hk'' hk''' hX hΞ (hUs k hk''' hk'')
         (Values.WeakWellFormed.get hww.2.1 (List.getElem?_eq_getElem (by omega)))
         (hnone _ (List.getElem_mem (by omega))) (hallυ k (by omega)) (hallf k (by omega))
+  | fold =>
+    intro _ _ _ _ _ _ _ _ _
+    -- TODO(exadt-w3): HasType-Fold across a lifetime-ending step (not attempted; fallout of the
+    -- new rule). The folded target `T⟨α⃗'⟩⟨τ⃗'⟩` ends to `T⟨α⃗'_e⟩⟨τ⃗'_e⟩`, the fields' types
+    -- `σ(field_k)` to their endings; needed: the fields' typings at the field types of the
+    -- ended arguments (endings of field types vs field types of ended arguments), then
+    -- HasType-Fold and `HasTypeY.reEnd`, as for HasType-Cons.
+    sorry
+  | cyclicMutBorrow =>
+    intro _ _ _ _ _ _ _ _ _
+    -- TODO(exadt-w3): HasType-CyclicMutableBorrow across a lifetime-ending step (not attempted;
+    -- fallout of the new rule). Expected: invert `Value.EndLifetimes` at the cyclic mutable
+    -- borrow, transport the content typing `has_type(Γ, ∅, v_c, τ'_c)` by the induction
+    -- hypothesis in `ext(Γ.ctx)`, pad the chain `τ_c → τ'_c` by ending steps on both sides (as
+    -- for HasType-Tail) and the promised types as for HasType-MutableBorrow.
+    sorry
   | @mutBorrow Γ Α Y U Y_c U_c _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hs ht hge hnfαβ hsub hnfp
       hnfp' hYc hUc hUcY hdisj hchild ih =>
     intro hX hΞ hUY hww hnone v' τ' hendv hend
@@ -3462,17 +3502,19 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     obtain ⟨v'', rfl, hend'⟩ := llEnd_box_inv hendv
     obtain ⟨τ'', rfl, hendτ⟩ := EndPad.bcEnd_box_inv hend
     exact .box rfl rfl (ih hX hΞ hUY hww hnone hend' hendτ)
-  | bot ht hYX hcons hch hforg hcompat hforgU hct hnf =>
+  | bot ht hYX hYh hcons hch hforg hcompat hforgU hct hnf =>
     intro hX hΞ hUY hww hnone v' τ' hendv hend
     subst ht
     have hwbc := Value.WeakWellFormed.toBCWF hww hD
     have hbc := hendv.toBC hnone
     obtain ⟨τ_b', rfl, hbb'⟩ := EndPad.bcEnd_bot_inv hend
     have hvv' : BC.Compat D _ _ := (hbc.wellFormedL_compat hD hwbc.closed).2 hwbc.toL
-    exact .bot rfl hYX hcons
+    have hf' := ForgettableU.endK hD hendv hΞ hforgU hnone hww
+    rw [← hendv.hiddenOf_eq] at hf'
+    exact .bot rfl hYX (by rw [hendv.hiddenOf_eq]; exact hYh) hcons
       (Chain.cons (EndPad.extSubtype_endLifetimes_selfC hD hΞ _ .regular hwbc hnf
         hbc).1 hch)
-      hforg (hcompat.trans hbb') (ForgettableU.endK hD hendv hΞ hforgU hnone hww)
+      hforg (hcompat.trans hbb') hf'
       (hvv'.symm.trans (hct.trans hbb'))
       (hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hbc hwbc hx)
   | @ifThenElseTrue Γ Α Y U Y_v U_v _ v _ τ_i_0 τ τ'' s hs ht hYv hUv hUvY hdisj hnfτ hchild

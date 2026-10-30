@@ -793,6 +793,18 @@ private theorem Value.expand_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv : BC.Lf
   have hr : Read v [e] w := Read.cons_iff.mpr ⟨w, hc, .base rfl rfl⟩
   exact ⟨hw.read hr, hv.read hr, hg.child hc⟩
 
+/-- Simplification keeps the list held by a dead mutable borrow or an activated reserved
+    loan. -/
+private theorem Value.Bindable.expandFn {v : Value} {ηs : List Lifetime} (h : v.Bindable ηs)
+    (s : SymbolId) (b : Bool) : (v.expandFn s b).Bindable ηs := by
+  cases h with
+  | deadMutBorrow hv =>
+    subst hv
+    exact .deadMutBorrow (by simp only [Value.expandFn]; rfl)
+  | activatedResLoan hv =>
+    subst hv
+    exact .activatedResLoan (by simp only [Value.expandFn]; rfl)
+
 /-- **Simplification keeps a positional typing.** -/
 theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (s : SymbolId) (c : Bool) {Γv : BC.LftCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
@@ -807,12 +819,14 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       ((Value.exactBudget_expandFn s c v).trans hY) ?_
     rw [Value.toBC_expand s c v hg]
     exact noForbidden_expandFn s c hnf
-  | @tail Γ Α Y U Y₁ U₁ Y₂ v τ τ' h₁ hch hY hU hU₁ hcons hnf ih =>
+  | @tail Γ Α Y U Y₁ U₁ Y₂ v τ τ' h₁ hch hY hU hU₁ hbind hcons hnf ih =>
     intro hΓ hw hv hg
     have hτ : τ.WellFormed D Δ.toBC := (h₁.toChain hΓ).wf_fwd hD hw.toBCWF
-    exact .tail (ih hΓ hw hv hg)
-      (hch.expandRec hD s c hτ.toL hτ.closed (chain_disjoint_of_empty hΓ hcons)) hY hU hU₁ hcons
-      (noForbidden_expandFn s c hnf)
+    refine .tail (ih hΓ hw hv hg)
+      (hch.expandRec hD s c hτ.toL hτ.closed (chain_disjoint_of_empty hΓ hcons)) hY hU hU₁
+      (fun hne => ?_) hcons (noForbidden_expandFn s c hnf)
+    obtain ⟨ηs, hb, hle⟩ := hbind hne
+    exact ⟨ηs, hb.expandFn s c, hle⟩
   | @tuple Γ Α Y U _ _ vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     intro hΓ hw hv hg
     subst hsrc htgt
@@ -842,6 +856,32 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     · have hk₀ : k < υs.length := by simpa using hk
       have hk₁ : k < τs'.length := by simpa using hk'
       simpa using ih k hk₀ hk₁ hk'' hk''' hΓ (hch k hk₀).1 (hch k hk₀).2.1 (hch k hk₀).2.2
+  | fold =>
+    intro _ _ _ _
+    -- TODO(exadt-w3): HasType-Fold under simplification. The fields are typed at
+    -- `(σ field_k).expandFn s c` by the induction hypothesis, but the simplified target needs
+    -- them at `T_d.fieldTypes n α⃗' (τ⃗'.map (expandFn s c)) η⃗`, a layout-equivalent type
+    -- (`BC.ExpandRel.fieldTypes`); missing: a binding-free retyping step between
+    -- layout-equivalent field types in the field contexts (as `BC.ExtSubtype.expandRec` does
+    -- for ExtSubtype-Cons-Adt), plus `Compat` of the simplified arguments.
+    sorry
+  | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
+      hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .cycle) rfl hw hv hg
+    have hτp : τ_p.WellFormed D Δ.toBC := hw.2.2.2.1
+    have hτc : τ_c.WellFormed D Δ.toBC := hw.2.2.2.2.1
+    have hc' : τ'_p.Closed := (hp.closed_iff hD).mpr hτp.closed
+    have hτ'p : τ'_p.WellFormedL D Δ.toBC := (hp.wellFormedL_iff hD hc').mpr hτp.toL
+    have hcont := ih rfl hwc hvc hgc
+    rw [← Value.hiddenOf_expandFn s c v_c] at hcont
+    refine .cyclicMutBorrow (by simp only [Value.expandFn]; rfl) (by simp only [BC.Value.expandFn])
+      hge hnf (hp.expandRec hD s c hτ'p hc' (seal_exists_inter_consumed Γ))
+      (noForbidden_expandFn s c hnfp) (noForbidden_expandFn s c hnfp')
+      (by rw [Value.hiddenOf_expandFn]; exact hY₂) hY₂U hcs
+      (hch.expandRec hD s c hτc.toL hτc.closed (chain_disjoint_of_empty hΓ hcs))
+      (noForbidden_expandFn s c hnfc) hcont
   | @mutBorrow Γ Α Y U Y_c U_c _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       hYc hUc hUcY hdisj _ ih =>
     intro hΓ hw hv hg
@@ -899,15 +939,18 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hv hg
     exact .box (by simp only [Value.expandFn]) (by simp only [BC.Value.expandFn])
       (ih hΓ hwc hvc hgc)
-  | @bot Γ Α Y U Y₁ v _ τ_b τ' X htgt hY hc hch hxf hcompat hf hct hnf =>
+  | @bot Γ Α Y U Y₁ v _ τ_b τ' X htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     intro hΓ hw hv hg
     subst htgt
     have hbc := Value.toBC_expand s c v hg
-    have hat : chainForgetAt D Δ Γ none Α U false v.toBC τ' := ⟨Y₁, X, hY, hc, hch, hxf⟩
+    have hat : chainForgetAt D Δ Γ none Α (U ∩ (v.expandFn s c).hiddenOf) false v.toBC τ' :=
+      ⟨Y₁, X, by rw [Value.hiddenOf_expandFn]; exact Multiset.le_inter hY hYh, hc, hch, hxf⟩
     obtain ⟨hat', hcomp'⟩ := hat.expandRec hD s c hw.toBC hw.toBC_closed
       (exists_inter_consumed_of_empty hΓ)
+    have hf' := hf.expandFn hD s c hw hv hg rfl
+    rw [← Value.hiddenOf_expandFn s c v] at hf'
     exact HasTypeY.bot_of_at (by simp only [BC.Value.expandFn]) (hbc ▸ hat')
-      (hcomp'.trans hcompat) (hf.expandFn hD s c hw hv hg rfl)
+      (hcomp'.trans hcompat) hf'
       (CompatType.expand_left s c hw hg hct) (hbc ▸ noForbidden_expandFn s c hnf)
   | @ifThenElseTrue Γ Α Y U Y_v U_v _ v_c _ τ_i_0 τ τ' s' hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro hΓ hw hv hg

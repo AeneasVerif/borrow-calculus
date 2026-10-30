@@ -873,10 +873,11 @@ theorem HasTypeY.leaf_bot_le {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U Y₁ : Multiset Lifetime} {τ_b τ' : BC.Value}
     {X : Finset Lifetime} (hL : LeafCtx Γ₀ H Γ) (hYH : Y.toFinset ⊆ H) (hUH : U.toFinset ⊆ H)
-    (hY : Y₁ + X.val ≤ U) (hc : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
+    (hY : Y₁ + X.val ≤ U) (hYh : Y₁ + X.val ≤ old.hiddenOf)
+    (hc : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
     (hch : Chain D Δ Γ Y₁ Α .regular old.toBC τ')
     (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
-    (hcompat : BC.Compat D τ' τ_b) (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false old)
+    (hcompat : BC.Compat D τ' τ_b) (hf : Forgettable₀ D Δ (.ext Γ.ctx) Α false old)
     (hct : CompatType D old τ_b) (hnf : Γ.NoForbidden old.toBC) :
     HasTypeY D Δ Γ Α (Y + S) U new (.bot τ_b) := by
   have hKH : Γ.consumed ∪ (Y + U + old.hiddenOf).toFinset ⊆ H := by
@@ -894,20 +895,13 @@ theorem HasTypeY.leaf_bot_le {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       LeafCtx Γ.ctx (Γ.consumed ∪ (Y + U + old.hiddenOf).toFinset) Γ'' → LeafCtx Γ₀ H Γ'' :=
     fun h => ⟨h.1, hL.2.1.trans h.2.1, h.2.2.trans hKH⟩
   refine HasTypeY.bot_write_back_grow_nf (Γ₀ := Γ.ctx)
-    (K := Γ.consumed ∪ (Y + U + old.hiddenOf).toFinset) hD
+    (K := Γ.consumed ∪ (Y + U + old.hiddenOf).toFinset) (Y := Y) (U := U) hD
     (fun h hnf => hleafStep (hwiden h) hnf)
     (fun h hf => hleafForget (hwiden h) hf) hwf (.base rfl rfl)
     (.base rfl rfl) ?_
     (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
       (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
-    hL.1 (BC.Ctx.Le.refl _) Finset.subset_union_left
-    (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
-      (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
-        (Or.inl (Multiset.mem_toFinset.mp hγ)))))))
-    (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
-      (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
-        (Or.inr (Multiset.mem_toFinset.mp hγ)))))))
-    hY hc hch hxf hcompat hf hct hnf
+    hL.1 (BC.Ctx.Le.refl _) Finset.subset_union_left hY hYh hc hch hxf hcompat hf hct hnf
   intro Q c R c' hrc hQR hwc
   obtain ⟨hQ, hR⟩ := List.append_eq_nil_iff.mp hQR
   subst hQ hR
@@ -933,7 +927,7 @@ theorem HasTypeY.leaf_exact_le {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value
   have hY' : new.hiddenOf - (new.own : Multiset Lifetime) ≤ Y + S :=
     hown.trans (add_le_add_left hY S)
   exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
-    (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
+    (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) (by simp) hnf
 
 /-- The HasType-Tail case of `HasTypeY.leaf_of_step_le`, from the leaf of the inner typing. -/
 theorem HasTypeY.leaf_tail_le {D : BC.DeclCtx} {Δ : TyVarCtx} {new : Value}
@@ -942,13 +936,15 @@ theorem HasTypeY.leaf_tail_le {D : BC.DeclCtx} {Δ : TyVarCtx} {new : Value}
     (hYH : Y.toFinset ⊆ H) (hUH : U.toFinset ⊆ H)
     (ih : Y₁.toFinset ⊆ H → U₁.toFinset ⊆ H → HasTypeY D Δ Γ Α (Y₁ + S) U₁ new τ)
     (hch : Chain D Δ Γ Y₂ Α .regular τ τ') (hY : Y₁ + Y₂ ≤ Y) (hU : U₁ + Y₂ ≤ U)
-    (hU₁ : U₁ ≤ Y₁) (hcons : Y₂.toFinset ∩ Γ.consumed = ∅) (hnf : Γ.NoForbidden τ') :
+    (hU₁ : U₁ ≤ Y₁)
+    (hbind : Y₂ ≠ ∅ → ∃ ηs, Value.Bindable new ηs ∧ U₁ + Y₂ ≤ (ηs : Multiset Lifetime))
+    (hcons : Y₂.toFinset ∩ Γ.consumed = ∅) (hnf : Γ.NoForbidden τ') :
     HasTypeY D Δ Γ Α (Y + S) U new τ' := by
   have hY₁ := (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
     ((Multiset.le_add_right _ _).trans hY))).trans hYH
   have hU₁' := (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
     ((Multiset.le_add_right _ _).trans hU))).trans hUH
-  refine .tail (ih hY₁ hU₁') hch ?_ hU (hU₁.trans (Multiset.le_add_right _ _)) hcons hnf
+  refine .tail (ih hY₁ hU₁') hch ?_ hU (hU₁.trans (Multiset.le_add_right _ _)) hbind hcons hnf
   rw [add_right_comm]
   exact add_le_add_left hY S
 
@@ -979,12 +975,22 @@ theorem HasTypeY.leaf_of_step_le {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
   | exact htgt hY hnf =>
     subst hv htgt
     exact HasTypeY.leaf_exact_le hown hleafStep hL hY hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih =>
-    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ hv) hch hY hU hU₁ hcons hnf
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
+    subst hv
+    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ rfl) hch hY hU hU₁
+      (fun hne => by
+        obtain ⟨ηs, hb, _⟩ := hbind hne
+        exact (Value.NoStructuralTyping.not_bindable hns hb).elim) hcons hnf
   | tuple hsrc =>
     subst hv hsrc
     exact hns.elim
   | cons hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | fold hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | cyclicMutBorrow hsrc =>
     subst hv hsrc
     exact hns.elim
   | mutBorrow hsrc =>
@@ -1002,9 +1008,9 @@ theorem HasTypeY.leaf_of_step_le {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
   | box hsrc =>
     subst hv hsrc
     exact hns.elim
-  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+  | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     subst hv htgt
-    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hleafForget hL hYH hUH hY hc hch hxf
+    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hleafForget hL hYH hUH hY hYh hc hch hxf
       hcompat hf hct hnf
   | ifThenElseTrue hsrc =>
     subst hv hsrc
@@ -1083,34 +1089,43 @@ theorem Value.EndWriteLeaf.mutBorrow_deadMutBorrow {D : BC.DeclCtx} (hD : D.Well
   | exact htgt hY hnf =>
     subst hv htgt
     exact HasTypeY.leaf_exact_le hown hleafStep hL hY hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih =>
-    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ hv) hch hY hU hU₁ hcons hnf
-  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
+    subst hv
+    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ rfl) hch hY hU hU₁
+      (fun hne => by
+        obtain ⟨ηs, hb, _⟩ := hbind hne
+        cases hb with
+        | deadMutBorrow h =>
+          rw [hold] at h
+          cases h
+        | activatedResLoan h =>
+          rw [hold] at h
+          cases h) hcons hnf
+  | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     subst hv htgt
-    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hc hch hxf
+    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hYh hc hch hxf
       hcompat hf hct hnf
-  | @mutBorrow Γ'' Α'' Y'' U'' Y_c U_c _ _ _ _ _ β _ _ τ'_p τ'_c _ hsrc htgt hge hnf hp hnfp
-      hnfp' hYc hUc hUcY hdisj hc =>
-    subst hv htgt
-    have hmb : HasTypeY D Δ Γ'' Α'' Y_c U_c old (.mutBorrow β τ'_p τ'_c) :=
-      .mutBorrow hsrc rfl hge hnf hp hnfp hnfp' le_rfl le_rfl hUcY hdisj hc
-    obtain ⟨hch, hnfo, hnft⟩ := hmb.toChain_avoid hL.1
-    obtain ⟨hst, hnfn⟩ := hleafStep (Α := Α'') hL hnfo
-    have hfl : U_c.filter (fun γ => γ ∉ Γ''.consumed) ≤ U_c := Multiset.filter_le _ _
-    refine .tail (Y₁ := 0) (U₁ := 0) (.exact rfl (by rw [hown0]) hnfn) (Chain.cons hst hch)
-      ?_ ?_ le_rfl ?_ hnft
-    · rw [zero_add]
-      exact hfl.trans (hUcY.trans (hYc.trans (Multiset.le_add_right _ _)))
-    · rw [zero_add]
-      exact hfl.trans hUc
-    · refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
-      obtain ⟨h₁, h₂⟩ := Finset.mem_inter.mp hγ
-      exact (Multiset.mem_filter.mp (Multiset.mem_toFinset.mp h₁)).2 h₂
+  | mutBorrow =>
+    -- TODO(exadt-w3): MB → DMB under own-list typing (Q2). HasType-Tail binds at the dead
+    -- borrow only within its retained list `η⃗` (`bindable`), but the chain of the borrow's
+    -- typing is funded by the content's binding budget `U_c`, which may hold ancestor surplus
+    -- outside `η⃗`. Missing: L1, a `toChain_hidden` variant of `HasTypeY.toChain_avoid` (the
+    -- binders of a typing lie in the hidden lifetimes of its value), so that the chain is
+    -- funded by `hidden(v) ≤ η⃗` (`hle`).
+    sorry
   | tuple hsrc =>
     subst hv
     rw [hold] at hsrc
     cases hsrc
   | cons hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | fold hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | cyclicMutBorrow hsrc =>
     subst hv
     rw [hold] at hsrc
     cases hsrc

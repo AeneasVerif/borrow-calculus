@@ -751,6 +751,29 @@ private theorem ForgettableU.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
     | box hv | adt hv | bot hv | fnPtr hv | ghost hv | ifThenElse hv => cases hv
 
+/-- A simple ending keeps the list held by a dead mutable borrow or an activated reserved loan. -/
+private theorem SimpleEndPair.bindable {Γ : BC.LftCtx} {old new : Value} (h : SimpleEndPair Γ old new)
+    {ηs : List Lifetime} (hb : old.Bindable ηs) : new.Bindable ηs := by
+  cases hb with
+  | deadMutBorrow hv =>
+    subst hv
+    cases h with
+    | deadMutBorrow hold hnew =>
+      cases hold
+      exact .deadMutBorrow hnew
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadShrBorrow hold | shrBorrowKeep hold | shrLoan hold
+    | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold | cyclicMutLoan hold => cases hold
+  | activatedResLoan hv =>
+    subst hv
+    cases h with
+    | activatedResLoan hold hnew =>
+      cases hold
+      exact .activatedResLoan hnew
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResBorrow hold
+    | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold | shrLoan hold
+    | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold | cyclicMutLoan hold => cases hold
+
 /-- **The positional-typing leaf of a metadata-only `ReorgEnd` write**, in a context reached
     by the growth write-backs: HasType-Exact / -Tail / -Bot as in `HasTypeY.leaf_of_step_le`;
     the structural typings of a mutable borrow, a reserved loan and a hidden shared loan are
@@ -782,12 +805,36 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
   | exact htgt hY hnf =>
     subst hv htgt
     exact HasTypeY.leaf_exact_le hown hleafStep hL hY hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih =>
-    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ hv) hch hY hU hU₁ hcons hnf
-  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
+    subst hv
+    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ rfl) hch hY hU hU₁
+      (fun hne => by
+        obtain ⟨ηs, hb, hle⟩ := hbind hne
+        exact ⟨ηs, hpair.bindable hb, hle⟩) hcons hnf
+  | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     subst hv htgt
-    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hc hch hxf
+    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hYh hc hch hxf
       hcompat hf hct hnf
+  | fold hsrc =>
+    subst hv hsrc
+    cases hpair with
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
+    | cyclicMutLoan hold => cases hold
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hc =>
+    subst hv hsrc htgt
+    cases hpair with
+    | cyclicMutBorrowKeep hold hnew hd =>
+      cases hold
+      subst hnew
+      have hd' := hL.2.1.lftDead hd
+      rw [add_zero]
+      exact .cyclicMutBorrow rfl rfl (.deadLe (hd'.leDead hge)) ⟨(fun _ h => nomatch h), hnf.2⟩
+        hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hc
+    | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
+    | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
+    | shrLoan hold | mutBorrowKeep hold | fakeMutLoan hold | cyclicMutLoan hold => cases hold
   | tuple hsrc =>
     subst hv hsrc
     cases hpair with
@@ -1767,7 +1814,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current)
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) :=
         fun hw => .cyclicMutBorrow rfl rfl (.deadLe .empty)
-          (extSealRefl _) (BC.ExtSubtype.refl_ext _) (.refl rfl) hw.2.2.1
+          (extSealRefl _) (Chain.of_ext (BC.ExtSubtype.refl_ext _)) (.refl rfl) hw.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       have hback :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅

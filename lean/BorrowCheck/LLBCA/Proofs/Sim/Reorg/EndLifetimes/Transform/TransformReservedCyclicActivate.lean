@@ -261,19 +261,29 @@ private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftS
     refine .exact (htgt.trans activationCut_image.symm) ?_ (activationCut_image ▸ hnf)
     rw [activationCutNew_hiddenOf, activationCutNew_own]
     exact hY
-  | tail _ hch hY hU hU₁ hcons hnf ih => exact .tail (ih hv) hch hY hU hU₁ hcons hnf
-  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
+    refine .tail (ih hv) hch hY hU hU₁ (fun hne => ?_) hcons hnf
+    obtain ⟨ηs, hb, _⟩ := hbind hne
     subst hv
-    refine .bot htgt hY hc (activationCut_image ▸ hch) hxf hcompat
-      (Forgettable.of_resBorrow_activate
+    cases hb with
+    | deadMutBorrow h => cases h
+    | activatedResLoan h => cases h
+  | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
+    subst hv
+    refine .bot htgt hY (by rw [activationCutNew_hiddenOf]; exact hYh) hc
+      (activationCut_image ▸ hch) hxf hcompat ?_ ?_ (activationCut_image ▸ hnf)
+    · show ForgettableU D Δ _ none _ (Value.hiddenOf _) (Value.hiddenOf _) false _
+      rw [activationCutNew_hiddenOf]
+      exact Forgettable.of_resBorrow_activate
         (resBorrow_notForbidden_of_image (ℓ := ℓ) (α₀ := α₀) (p_b := p_b) (ts_b := ts_b)
-          (β₀ := β₀) (f_b_0 := f_b_0) (f_b := f_b) (BC.ExtLftCtx.noForbidden_ext _ _)) hf) ?_
-      (activationCut_image ▸ hnf)
+          (β₀ := β₀) (f_b_0 := f_b_0) (f_b := f_b) (BC.ExtLftCtx.noForbidden_ext _ _)) hf
     unfold CompatType at hct ⊢
     rw [activationCut_image]
     exact hct
   | tuple hsrc => cases hv.symm.trans hsrc
   | cons hsrc => cases hv.symm.trans hsrc
+  | fold hsrc => cases hv.symm.trans hsrc
+  | cyclicMutBorrow hsrc => cases hv.symm.trans hsrc
   | mutBorrow hsrc => cases hv.symm.trans hsrc
   | resLoan hsrc => cases hv.symm.trans hsrc
   | shrLoanHidden hsrc => cases hv.symm.trans hsrc

@@ -733,6 +733,21 @@ theorem Value.own_eq_of_eraseCyclicSets {u v : Value}
     (h : u.eraseCyclicSets = v.eraseCyclicSets) : u.own = v.own := by
   rw [← Value.own_eraseCyclicSets u, h, Value.own_eraseCyclicSets]
 
+/-- The list held by a dead mutable borrow or an activated reserved loan does not depend on the
+    stored cyclic sets. -/
+private theorem Value.Bindable.of_eraseCyclicSets {v v' : Value} {ηs : List Lifetime}
+    (he : v'.eraseCyclicSets = v.eraseCyclicSets) (h : v.Bindable ηs) : v'.Bindable ηs := by
+  cases h with
+  | deadMutBorrow hv =>
+    subst hv
+    exact .deadMutBorrow (Value.eq_deadMutBorrow_of_eraseCyclicSets
+      (by simpa only [Value.eraseCyclicSets] using he))
+  | activatedResLoan hv =>
+    subst hv
+    obtain ⟨u, rfl, -⟩ := Value.eq_activatedResLoan_of_eraseCyclicSets
+      (by simpa only [Value.eraseCyclicSets] using he)
+    exact .activatedResLoan rfl
+
 /-- **A positional typing only depends on the value up to the stored cyclic sets**: erasing
     them keeps the structure, the BC image, the hidden lifetimes and the list `own(·)` of every
     node; HasType-Bot by `Forgettable.of_eraseCyclicSets` (hence the growth of the stored sets
@@ -749,9 +764,11 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
     refine .exact (htgt.trans hbc.symm) ?_ (hbc ▸ hnf)
     rw [Value.hiddenOf_eq_of_eraseCyclicSets he, Value.own_eq_of_eraseCyclicSets he]
     exact hY
-  | tail _ hch hY hU hU₁ hcons hnf ih =>
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
     intro v' he hg
-    exact .tail (ih v' he hg) hch hY hU hU₁ hcons hnf
+    refine .tail (ih v' he hg) hch hY hU hU₁ (fun hne => ?_) hcons hnf
+    obtain ⟨ηs, hb, hle⟩ := hbind hne
+    exact ⟨ηs, hb.of_eraseCyclicSets he, hle⟩
   | tuple hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     intro v' he hg
     subst hsrc
@@ -782,6 +799,36 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
         (hg.child (e := .field k)
           (by simp [Value.childAt, List.getElem?_eq_getElem (show k < vs.length by omega)])
           (by simp [Value.childAt, List.getElem?_eq_getElem hk])))
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund
+      hlenU hsumU hUs hdisjU _ ih =>
+    intro v' he hg
+    subst hsrc
+    obtain ⟨us, rfl, hus⟩ :=
+      Value.eq_adt_of_eraseCyclicSets (by simpa only [Value.eraseCyclicSets] using he)
+    obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+    exact .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ (by omega)
+      (by omega) hsum
+      (fun k hk hk' => by
+        rw [Value.hiddenOf_eq_of_eraseCyclicSets (hget k hk (by omega))]
+        exact hfund k (by omega) hk')
+      (by omega) hsumU hUs hdisjU
+      (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k hk (by omega))
+        (hg.child (e := .field k)
+          (by simp [Value.childAt, List.getElem?_eq_getElem (show k < υs.length by omega)])
+          (by simp [Value.childAt, List.getElem?_eq_getElem hk])))
+  | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
+      hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+    intro v' he hg
+    subst hsrc
+    obtain ⟨Α', w', rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets (w := v_c.eraseCyclicSets)
+      (by simpa only [Value.eraseCyclicSets] using he)
+    have hw' : w'.eraseCyclicSets = v_c.eraseCyclicSets := by
+      simpa only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq, true_and] using he
+    have hh := Value.hiddenOf_eq_of_eraseCyclicSets hw'
+    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hh]; exact hY₂) hY₂U hcs hch
+      hnfc ?_
+    rw [hh]
+    exact ih w' hw' (hg.child (e := .cycle) rfl rfl)
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     intro v' he hg
     subst hsrc
@@ -812,11 +859,15 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
     obtain ⟨u, rfl, hu⟩ :=
       Value.eq_box_of_eraseCyclicSets (by simpa only [Value.eraseCyclicSets] using he)
     exact .box rfl htgt (ih u hu (hg.child (e := .deref) rfl rfl))
-  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+  | @bot _ _ _ _ _ v _ _ _ _ htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     intro v' he hg
     have hbc := Value.toBC_eq_of_eraseCyclicSets he
-    exact .bot htgt hY hc (hbc ▸ hch) hxf hcompat (hf.of_eraseCyclicSets he hg)
+    have hh := Value.hiddenOf_eq_of_eraseCyclicSets he
+    refine .bot htgt hY (by rw [hh]; exact hYh) hc (hbc ▸ hch) hxf hcompat ?_
       (hct.of_eraseCyclicSets he) (hbc ▸ hnf)
+    show ForgettableU D Δ _ none _ v'.hiddenOf v'.hiddenOf false v'
+    rw [hh]
+    exact hf.of_eraseCyclicSets he hg
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro v' he hg
     subst hsrc

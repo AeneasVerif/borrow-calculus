@@ -688,6 +688,18 @@ theorem Value.dropDeadHidden_exactBudget (v : Value) :
   | fnPtr => simp only [Value.dropDeadHidden, Value.own, le_refl]
   | ifThenElse => simp only [Value.dropDeadHidden, Value.own, le_refl]
 
+/-- Dropping the dead hidden shared loans keeps the list held by a dead mutable borrow or an
+    activated reserved loan. -/
+private theorem Value.Bindable.dropDeadHidden {v : Value} {ηs : List Lifetime}
+    (h : v.Bindable ηs) : v.dropDeadHidden.Bindable ηs := by
+  cases h with
+  | deadMutBorrow hv =>
+    subst hv
+    exact .deadMutBorrow (by simp only [Value.dropDeadHidden]; rfl)
+  | activatedResLoan hv =>
+    subst hv
+    exact .activatedResLoan (by simp only [Value.dropDeadHidden]; rfl)
+
 /-- **Dropping the dead hidden shared loans keeps the positional typings**: a dropped
     `SL(false, ℓ, ∅, w)` is HasType-SharedLoan-Hidden, whose premise types `w`; every other node
     keeps its structure, BC image, hidden lifetimes and list `own(·)`. -/
@@ -699,7 +711,10 @@ theorem HasTypeY.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
     refine .exact (by rw [htgt, Value.toBC_dropDeadHidden])
       ((Value.dropDeadHidden_exactBudget v).trans hY)
       (by rw [Value.toBC_dropDeadHidden]; exact hnf)
-  | tail _ hch hY hU hU₁ hcons hnfτ ih => exact .tail ih hch hY hU hU₁ hcons hnfτ
+  | tail _ hch hY hU hU₁ hbind hcons hnfτ ih =>
+    refine .tail ih hch hY hU hU₁ (fun hne => ?_) hcons hnfτ
+    obtain ⟨ηs, hb, hle⟩ := hbind hne
+    exact ⟨ηs, hb.dropDeadHidden, hle⟩
   | @tuple Γ _ Y U _ _ vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     subst hsrc
     refine .tuple (vs := vs.map Value.dropDeadHidden)
@@ -719,6 +734,24 @@ theorem HasTypeY.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
       (by simpa using hlenU) hsumU hUs (fun i hi hi' hi'' hi''' => ?_)
     · simpa [Value.hiddenOf_dropDeadHidden] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
+  | @fold Γ _ Y U _ _ T T_d n αs αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU _ ih =>
+    subst hsrc
+    have hdd : (Value.adt T n true αs τs υs ηs).dropDeadHidden =
+        .adt T n true αs τs (υs.map Value.dropDeadHidden) ηs := by
+      simp only [Value.dropDeadHidden, Values.dropDeadHidden_eq_map]
+    refine .fold hdd htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ
+      (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
+      (by simpa using hlenU) hsumU hUs hdisjU (fun i hi hi' hi'' hi''' => ?_)
+    · simpa [Value.hiddenOf_dropDeadHidden] using hfund i (by simpa using hi) hi'
+    · simpa using ih i (by simpa using hi) hi' hi'' hi'''
+  | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
+      hnfp' hY₂ hY₂U hcs hch hnfc hcont _ =>
+    subst hsrc
+    have hdd : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).dropDeadHidden =
+        .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c := by
+      simp only [Value.dropDeadHidden]
+    exact .cyclicMutBorrow hdd htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih
@@ -736,10 +769,14 @@ theorem HasTypeY.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
   | box hsrc htgt _ ih =>
     subst hsrc
     exact .box rfl htgt ih
-  | @bot _ _ _ _ _ v _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnfv =>
-    refine .bot htgt hY hc (by rw [Value.toBC_dropDeadHidden]; exact hch) hxf hcompat
-      (ForgettableU.dropDeadHidden v hf) (CompatType.dropDeadHidden hct)
-      (by rw [Value.toBC_dropDeadHidden]; exact hnfv)
+  | @bot _ _ _ _ _ v _ _ _ _ htgt hY hYh hc hch hxf hcompat hf hct hnfv =>
+    refine .bot htgt hY (by rw [Value.hiddenOf_dropDeadHidden]; exact hYh) hc
+      (by rw [Value.toBC_dropDeadHidden]; exact hch) hxf hcompat ?_
+      (CompatType.dropDeadHidden hct) (by rw [Value.toBC_dropDeadHidden]; exact hnfv)
+    show ForgettableU D Δ _ none _ v.dropDeadHidden.hiddenOf v.dropDeadHidden.hiddenOf false
+      v.dropDeadHidden
+    rw [Value.hiddenOf_dropDeadHidden]
+    exact ForgettableU.dropDeadHidden v hf
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     subst hsrc
     exact .ifThenElseTrue rfl htgt hYv hUv hUvY hdisj hnf ih

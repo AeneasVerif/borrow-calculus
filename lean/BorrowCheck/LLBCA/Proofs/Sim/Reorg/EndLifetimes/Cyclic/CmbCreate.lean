@@ -157,28 +157,23 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     obtain ⟨hst, hnf'⟩ := Value.cmbCreate_step (Α_c := Α_c) (τ_c_0 := τ_c_0)
       hstepC hΓ hd hnf
     exact .tail (Y₁ := 0) (Y₂ := 0) (U₁ := 0) (hexact hnf') (Chain.of_ext hst)
-      (Multiset.zero_le _) (Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
-  | tail _ hch hY hU hU₁ hcons hnf ih => exact .tail (ih hΓ hd hd₀ hv) hch hY hU hU₁ hcons hnf
-  | @mutBorrow Γn Αn Yn Un Y_c U_c _ _ _ _ αn β _ τ_pn τ'_p τ'_c v_c hsrc htgt hge hnf hp
-      hnfp hnfp' hYc hUc hUY hdisj hcont _ =>
+      (Multiset.zero_le _) (Multiset.zero_le _) (Multiset.zero_le _) (by simp) (by simp) hnf
+  | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
     subst hv
-    injection hsrc with hℓ hα₀ hαe hp0 hpe hve
-    subst hℓ hα₀ hαe hp0 hpe hve
-    have hmb : HasTypeY D Δ Γn Αn Y_c U_c (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) _ :=
-      .mutBorrow rfl htgt hge hnf hp hnfp hnfp' le_rfl le_rfl hUY hdisj hcont
-    obtain ⟨hch, hnfv, hnfτ⟩ := hmb.toChain_avoid hΓ
-    obtain ⟨hst, hnf'⟩ := Value.cmbCreate_step (Α_c := Α_c) (τ_c_0 := τ_c_0) (Α := Αn)
-      hstepC hΓ hd hnfv
-    have hY₂ : U_c.filter (fun γ => γ ∉ Γn.consumed) ≤ U_c := Multiset.filter_le _ _
-    refine .tail (Y₁ := 0) (U₁ := 0) (Y₂ := U_c.filter (fun γ => γ ∉ Γn.consumed))
-      (hexact hnf') (Chain.cons hst hch) ?_ ?_ (Multiset.zero_le _) ?_ hnfτ
-    · rw [zero_add]
-      exact hY₂.trans (hUY.trans hYc)
-    · rw [zero_add]
-      exact hY₂.trans hUc
-    · refine Finset.eq_empty_of_forall_notMem fun γ hγ => ?_
-      obtain ⟨hγY, hγc⟩ := Finset.mem_inter.mp hγ
-      exact (Multiset.mem_filter.mp (Multiset.mem_toFinset.mp hγY)).2 hγc
+    refine .tail (ih hΓ hd hd₀ rfl) hch hY hU hU₁ (fun hne => ?_) hcons hnf
+    obtain ⟨ηs, hb, _⟩ := hbind hne
+    cases hb with
+    | deadMutBorrow h => cases h
+    | activatedResLoan h => cases h
+  | mutBorrow =>
+    -- TODO(exadt-w3): MB → CMB under own-list typing (Q2). HasType-Tail can no longer bind at
+    -- the cyclic mutable borrow (`bindable(CMB)` is undefined); rebuild by
+    -- HasType-CyclicMutableBorrow with `Y₂` the binders of the content's chain, which lie in
+    -- `hidden(v_c)` (missing: L1, a `toChain_hidden` variant of `HasTypeY.toChain_avoid`), and
+    -- the content typing `has_type(Γ, ∅, w, τ'_c)` from the MB content typing (missing: L2,
+    -- re-funding a typing at the value's own budget, and the write-back ML → CML of the
+    -- content at the type `τ'_c` with `filterLe α Α = ∅` for the dead `α`).
+    sorry
   | resLoan hsrc =>
     subst hv
     cases hsrc
@@ -186,6 +181,12 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     subst hv
     cases hsrc
   | cons hsrc =>
+    subst hv
+    cases hsrc
+  | fold hsrc =>
+    subst hv
+    cases hsrc
+  | cyclicMutBorrow hsrc =>
     subst hv
     cases hsrc
   | shrLoanHidden hsrc =>
@@ -197,9 +198,9 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
   | box hsrc =>
     subst hv
     cases hsrc
-  | @bot Γn _ Yn Un _ _ _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnf =>
+  | @bot Γn _ Yn Un _ _ _ _ _ _ htgt hY hYh hc hch hxf hcompat hf hct hnf =>
     subst hv htgt
-    have hb := HasTypeY.bot_write_back_grow_nf (S := 0) (Γ₀ := Γn.ctx)
+    have hb := HasTypeY.bot_write_back_grow_nf (S := 0) (Γ₀ := Γn.ctx) (Y := Yn) (U := Un)
       (K := Γn.consumed ∪ (Yn + Un + (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenOf).toFinset) hD
       (new := .cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 w.toBC w)
       (fun hL hnf => Value.cmbCreate_step hstepC hL.1 (BC.Ctx.Le.lftDead hL.2.1 hd) hnf)
@@ -210,14 +211,7 @@ theorem HasTypeY.cmbCreate_leaf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       (.base rfl rfl) ?_
       (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
         (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
-      hΓ (BC.Ctx.Le.refl _) Finset.subset_union_left
-      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
-        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
-          (Or.inl (Multiset.mem_toFinset.mp hγ)))))))
-      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
-        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
-          (Or.inr (Multiset.mem_toFinset.mp hγ)))))))
-      hY hc hch hxf hcompat hf hct hnf
+      hΓ (BC.Ctx.Le.refl _) Finset.subset_union_left hY hYh hc hch hxf hcompat hf hct hnf
     · rw [add_zero] at hb
       exact hb
     · intro Q c R c' hrc hQR hwc
