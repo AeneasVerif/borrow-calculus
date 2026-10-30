@@ -210,7 +210,7 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
       (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own])
       trivial (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) ho hnewBC
-      (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
+      (fun _ _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
     hr hwrite hn (fun _ => Forgettable.deadMutBorrow_of_ext)
     he hf hs ho hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
