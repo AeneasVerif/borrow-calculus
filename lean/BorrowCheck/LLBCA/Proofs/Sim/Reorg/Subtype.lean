@@ -3090,6 +3090,16 @@ private theorem SubtypeSteps.contentSteps {Δ : TyVarCtx} {Γ : LftCtx} {a b : V
   | step hs => exact .single ⟨_, _, _, hs⟩
   | trans _ _ ih₀₁ ih₁₂ => exact ih₀₁.trans ih₁₂
 
+/-- A member of the left list of `List.Forall₂` has a related member in the right list. -/
+private theorem forall₂_exists_of_mem {α β : Type} {R : α → β → Prop} :
+    ∀ {l₁ : List α} {l₂ : List β}, List.Forall₂ R l₁ l₂ → ∀ {a : α}, a ∈ l₁ → ∃ b ∈ l₂, R a b
+  | _, _, .nil, _, h => absurd h List.not_mem_nil
+  | _, _, .cons hab hrest, _, h => by
+      rcases List.mem_cons.mp h with rfl | h
+      · exact ⟨_, List.mem_cons_self .., hab⟩
+      · obtain ⟨b, hb, hr⟩ := forall₂_exists_of_mem hrest h
+        exact ⟨b, List.mem_cons_of_mem _ hb, hr⟩
+
 /-- `hidden_constraints_valid` survives a retargeting. The justifying shared loan `SL(ℓ, ρ, _)`
     of a hidden constraint `λ ≤ η` is kept with a larger lifetime: `λ` is live (constraints
     relate live lifetimes), so `ρ ≥ λ` is not dead and Subtype-SharedLoan-Dead-Left cannot drop
@@ -3105,12 +3115,27 @@ private theorem RetargetedBindings.hiddenConstraintsValid {Δ : TyVarCtx}
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hloan, hlamρ, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
-    hhcv c hc
+  obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := hhcv c hc
   have hlive : c.shorter ∈ Γ.live :=
     (Γ.liveValid c (Finset.mem_filter.mp hc).1).1
-  obtain ⟨π_l', vis', β, v_l', hloan', -, -, hρβ, hsteps⟩ :=
-    hbindings.envRead_sharedLoan_target hloan ⟨c.shorter, hlive, hlamρ⟩
+  obtain ⟨v_l', hroot', hsteps⟩ : ∃ v_l', HiddenRoot Γ Ω' c.shorter v_l' ∧
+      SubtypeSteps D Δ Γ v_l v_l' := by
+    cases hroot with
+    | sharedLoan hloan hlamρ =>
+        obtain ⟨π_l', vis', β, v_l', hloan', -, -, hρβ, hsteps⟩ :=
+          hbindings.envRead_sharedLoan_target hloan ⟨c.shorter, hlive, hlamρ⟩
+        exact ⟨v_l', .sharedLoan hloan' (.trans hlamρ hρβ), hsteps⟩
+    | anon hm =>
+        obtain ⟨⟨b, v_l'⟩, hm', hb, -, hsub, -⟩ := forall₂_exists_of_mem hpointwise hm
+        simp only at hb
+        subst hb
+        exact ⟨v_l', .anon hm', .step hsub⟩
+    | bot hr =>
+        -- TODO(exadt-w3): a root `⊥(v₀, τ)` of `hidden_constraints_valid` (7e3b11d9) across a
+        -- retargeting: the bottom is kept as `⊥(v'₀, τ')` (Subtype-Bot-Bot-Value, Subtype-Bot
+        -- only wraps) with `v₀ ⊑ v'₀`; needs the analogue of `Subtype.sharedLoanTargets` for
+        -- bottoms holding a value.
+        sorry
   have hseg : ∀ {u u' w : Value} {P : PathElems}, ContentSteps D Δ u u' → Read u P w →
       HiddenPathConds Γ c.shorter u P → Value.HiddenKey w w →
       ∃ P' w', Read u' P' w' ∧ HiddenPathConds Γ c.shorter u' P' ∧ Value.HiddenKey w w' := by
@@ -3131,8 +3156,7 @@ private theorem RetargetedBindings.hiddenConstraintsValid {Δ : TyVarCtx}
     ⟨_, _, _, _, _, rfl⟩ ⟨_, _, _, _, _, _, rfl⟩ ⟨_, _, _, _, _, _, rfl⟩
     hsteps.contentSteps
   obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := hkey
-  exact ⟨π_l', vis', ℓ, β, v_l', _, hloan', .trans hlamρ hρβ,
-    ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hlog'⟩
+  exact ⟨v_l', _, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hroot', hlog'⟩
 
 /-- The ADT values read in a well-formed value have a declared type and a hidden list which
     instantiates the existential lifetimes of their constructor, or is empty for an unfolded

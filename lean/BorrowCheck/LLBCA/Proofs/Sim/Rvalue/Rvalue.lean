@@ -211,7 +211,7 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   · simpa [Env.consAnonList] using HiddenConstraintsValid.of_consAnon (v := .lit q lv)
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
       (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
-      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr) Read.lit_not_hiddenRootHead
       (by simpa [Env.consAnonList] using hhcv)
   · simpa [Env.consAnonList] using CyclicSetsCovered.of_consAnon (v := .lit q lv)
       Read.lit_not_cyclic (by simpa [Env.consAnonList] using hcsc)
@@ -1001,14 +1001,14 @@ theorem HiddenConstraintsValid.addSharedLoan {Γ Γ' : LftCtx} {Ω : Env} {π_l 
   · have hc₀ : c ∈ Γ.hconstraints := by
       simp only [LftCtx.hconstraints, Finset.mem_filter]
       exact ⟨hold, hhidden ▸ hlonger⟩
-    obtain ⟨π, vis', ℓ', ρ', v', w, hr, hle', hadt, hlog⟩ := h c hc₀
-    exact ⟨π, vis', ℓ', ρ', v', w, hr, hle.lftLe hle', hadt, hlog.mono hle⟩
+    obtain ⟨v', w, hadt, hroot, hlog⟩ := h c hc₀
+    exact ⟨v', w, hadt, hroot.mono hle.lftLe, hlog.mono hle⟩
   · obtain ⟨μ', hm, hsh, P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
       Value.sharedHiddenConstraints_witness v_l _ c hnew
     simp only [BC.ExtSubtypeMode.sharedExists.injEq, Option.some.injEq] at hm
     subst hm
-    exact ⟨π_l, vis, ℓ, ρ, v_l, _, hread, hle.lftLe (hsh.trans hμ),
-      ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read hr (hP.mono hle)⟩
+    exact ⟨v_l, _, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
+      .sharedLoan hread (hle.lftLe (hsh.trans hμ)), .read hr (hP.mono hle)⟩
 
 /-- Pushing a new shared borrow of initial lifetime `β` keeps `shc_closed` when its loan is
     unique in `Ω` and its content's recorded constraints are entailed. -/

@@ -576,12 +576,35 @@ private theorem HiddenConstraintsValid.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCt
     {Γs Γ : LftCtx} {Ω Ω' : Env} (henv : Env.CyclicRepr D Δ Γs Ω Ω')
     (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  obtain ⟨w, hw, hrel⟩ := henv.read hr
-  obtain ⟨vis', w_l, rfl, -, hrel_l⟩ := hrel.invert
+  obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h c hc
+  obtain ⟨w_l, hroot', hrel_l⟩ : ∃ w_l, HiddenRoot Γ Ω' c.shorter w_l ∧
+      CyclicRepr D Δ Γs v_l w_l := by
+    cases hroot with
+    | sharedLoan hr hle =>
+        obtain ⟨w, hw, hrel⟩ := henv.read hr
+        obtain ⟨vis', w_l, rfl, -, hrel_l⟩ := hrel.invert
+        exact ⟨w_l, .sharedLoan hw hle, hrel_l⟩
+    | bot hr =>
+        obtain ⟨w, hw, hrel⟩ := henv.read hr
+        obtain ⟨d, rfl, hd⟩ := hrel.invert
+        cases d with
+        | none => exact hd.elim
+        | some w_l => exact ⟨w_l, .bot hw, hd⟩
+    | anon hm =>
+        obtain ⟨j, hj, hget⟩ := List.getElem_of_mem hm
+        have hrel := henv j
+        rw [List.getElem?_eq_getElem hj, hget] at hrel
+        cases hy : Ω'.bindings[j]? with
+        | none => rw [hy] at hrel; cases hrel
+        | some y =>
+            rw [hy] at hrel
+            obtain ⟨hb, hrel_l⟩ := hrel
+            refine ⟨y.2, .anon ?_, hrel_l⟩
+            have hm' := List.mem_of_getElem? hy
+            rwa [show y = (.anon, y.2) from Prod.ext hb.symm rfl] at hm'
   obtain ⟨x, hx, hRx⟩ := hlog.cyclicRepr henv hrel_l
   obtain ⟨q', αs', ws, rfl, -, -⟩ := hRx.invert
-  exact ⟨π_l, vis', ℓ, ρ, w_l, _, hw, hle, ⟨T, n, q', αs', τs, ws, ηs, rfl, hη⟩, hx⟩
+  exact ⟨w_l, _, ⟨T, n, q', αs', τs, ws, ηs, rfl, hη⟩, hroot', hx⟩
 
 /-- Every checked initial-view refinement preserves the complete simulation
     invariant and counted acyclicity, including opaque and outer-frame writes. -/

@@ -1360,38 +1360,41 @@ theorem CyclicSetsCovered.moveOutEnv {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {D
       exact CyclicSetsCovered.moveOut hl hmr hcur hwr hD hy hyc hx h
 
 /-- Borrowing the head anonymous value keeps every hidden constraint justified: a justifying
-    shared loan read in the head is read one `deref` deeper, and its justifying read (inside
-    the loan) is unchanged. -/
+    shared loan or bottom read in the head is read one `deref` deeper, and its justifying read
+    (inside it) is unchanged. -/
 theorem HiddenConstraintsValid.consAnon_mutBorrow {Γ : LftCtx} {Ω : Env} {v : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) := by
+  have hall : ∀ {π : Path} {w : Value}, EnvRead (Env.consAnon v Ω) π w →
+      ∃ π', EnvRead (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) π' w := by
+    intro π w hr
+    obtain ⟨pos, Q⟩ := π
+    cases pos with
+    | zero =>
+        exact ⟨⟨0, .deref :: Q⟩,
+          consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hr))⟩
+    | succ i => exact ⟨⟨i + 1, Q⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)⟩
+  have hj : Env.JumpsIn (Env.consAnon v Ω) (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) :=
+    ⟨fun hb => hall hb, fun hb => hall hb⟩
   intro c hc
-  obtain ⟨⟨pos, P_l⟩, vis, ℓ', ρ, v_l, w, hr, hle, hadt, hlog⟩ := h c hc
-  have hj : Env.JumpsIn (Env.consAnon v Ω) (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) := by
-    refine ⟨fun {π _ _ _ _ _ _ _ _} hb => ?_, fun {π _ _ _ _ _ _ _ _} hb => ?_⟩
-    case refine_1 =>
-      obtain ⟨pos', Q⟩ := π
-      cases pos' with
-      | zero =>
-          exact ⟨⟨0, .deref :: Q⟩,
-            consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hb))⟩
-      | succ i => exact ⟨⟨i + 1, Q⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hb)⟩
-    case refine_2 =>
-      obtain ⟨pos', Q⟩ := π
-      cases pos' with
-      | zero =>
-          exact ⟨⟨0, .deref :: Q⟩,
-            consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hb))⟩
-      | succ i => exact ⟨⟨i + 1, Q⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hb)⟩
-  cases pos with
-  | zero =>
-      exact ⟨⟨0, .deref :: P_l⟩, vis, ℓ', ρ, v_l, w,
-        consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hr)),
-        hle, hadt, hlog.of_jumpsIn hj⟩
-  | succ i =>
-      exact ⟨⟨i + 1, P_l⟩, vis, ℓ', ρ, v_l, w,
-        consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), hle, hadt, hlog.of_jumpsIn hj⟩
+  obtain ⟨v_l, w, hadt, hroot, hlog⟩ := h c hc
+  refine ⟨v_l, w, hadt, ?_, hlog.of_jumpsIn hj⟩
+  cases hroot with
+  | sharedLoan hr hle =>
+      obtain ⟨π', hr'⟩ := hall hr
+      exact .sharedLoan hr' hle
+  | bot hr =>
+      obtain ⟨π', hr'⟩ := hall hr
+      exact .bot hr'
+  | anon hm =>
+      rw [Env.bindings_consAnon] at hm
+      rcases List.mem_cons.mp hm with he | hm
+      · -- TODO(exadt-w3): a forgotten root (7e3b11d9) at the borrowed head temporary: below
+        -- the new mutable borrow the path conditions need `λ ≤ α₀`, so the invariant must
+        -- exclude a constraint whose only root is this temporary.
+        exact sorry
+      · exact .anon (by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm)
 
 /-- **Swapping the head anonymous value into a mutable place keeps `cyclic_sets_covered`**
     (Eval-Assign): `w` is written at `π` in place of `old`, which is pushed. The pairs move with

@@ -886,6 +886,62 @@ theorem HiddenLogicalRead.of_jumpsIn {Γ : BC.LftCtx} {Ω Ω' : Env} {«λ» : L
       obtain ⟨π', hl'⟩ := hin.2 hl
       exact .crb hr hP hl' hβ ih
 
+/-- The values below a root of `hidden_constraints_valid` that the justification of a
+    constraint uses: an ADT value (the end of the logical read), the start of a jump (a cyclic
+    mutable loan or a cyclic reserved borrow), or a bottom holding a value (a root). Proof-only. -/
+def Value.HiddenRootHead : Value → Prop
+  | .adt .. => True
+  | .cyclicMutLoan .. => True
+  | .cyclicResBorrow .. => True
+  | .bot (some _) _ => True
+  | _ => False
+
+/-- The first segment of a logical read to an ADT value reads a `Value.HiddenRootHead`. -/
+theorem HiddenLogicalRead.first {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v₀ v : Value}
+    (h : HiddenLogicalRead Γ Ω «λ» v₀ v) (hv : v.HiddenRootHead) :
+    ∃ P r, Read v₀ P r ∧ r.HiddenRootHead := by
+  cases h with
+  | read hr _ => exact ⟨_, _, hr, hv⟩
+  | cml hr _ _ _ => exact ⟨_, _, hr, trivial⟩
+  | crb hr _ _ _ _ => exact ⟨_, _, hr, trivial⟩
+
+/-- Transport of a root of `hidden_constraints_valid` to an environment holding its shared loan,
+    its anonymous binding or its bottom. -/
+theorem HiddenRoot.of_reads {Γ : BC.LftCtx} {Ω Ω' : Env} {«λ» : Lifetime} {v₀ : Value}
+    (hsl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {ρ : Option Lifetime},
+      EnvRead Ω π (.shrLoan vis ℓ ρ v₀) → ∃ π', EnvRead Ω' π' (.shrLoan vis ℓ ρ v₀))
+    (hanon : (.anon, v₀) ∈ Ω.bindings → (.anon, v₀) ∈ Ω'.bindings)
+    (hbot : ∀ {π : Path} {τ : BC.Value},
+      EnvRead Ω π (.bot (some v₀) τ) → ∃ π', EnvRead Ω' π' (.bot (some v₀) τ))
+    (h : HiddenRoot Γ Ω «λ» v₀) : HiddenRoot Γ Ω' «λ» v₀ := by
+  cases h with
+  | sharedLoan hr hle =>
+      obtain ⟨π', hr'⟩ := hsl hr
+      exact .sharedLoan hr' hle
+  | anon hm => exact .anon (hanon hm)
+  | bot hr =>
+      obtain ⟨π', hr'⟩ := hbot hr
+      exact .bot hr'
+
+/-- A root of `hidden_constraints_valid` in another context, when the shared-loan ordering
+    transports. -/
+theorem HiddenRoot.map_le {Γ Γ' : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v₀ : Value}
+    (hle : ∀ ρ : Option Lifetime, BC.LftLe Γ (some «λ») ρ → BC.LftLe Γ' (some «λ») ρ)
+    (h : HiddenRoot Γ Ω «λ» v₀) : HiddenRoot Γ' Ω «λ» v₀ := by
+  cases h with
+  | sharedLoan hr hρ => exact .sharedLoan hr (hle _ hρ)
+  | anon hm => exact .anon hm
+  | bot hr => exact .bot hr
+
+/-- A root of `hidden_constraints_valid` in a context whose order contains the old one. -/
+theorem HiddenRoot.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v₀ : Value}
+    (hle : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b → BC.LftLe Γ' a b)
+    (h : HiddenRoot Γ Ω «λ» v₀) : HiddenRoot Γ' Ω «λ» v₀ := by
+  cases h with
+  | sharedLoan hr hρ => exact .sharedLoan hr (hle hρ)
+  | anon hm => exact .anon hm
+  | bot hr => exact .bot hr
+
 /-- What lies logically below a value of `Ω` is a value of `Ω`. -/
 theorem HiddenLogicalRead.envRead {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w : Value}
     {π : Path} (hv : EnvRead Ω π v) (h : HiddenLogicalRead Γ Ω «λ» v w) :

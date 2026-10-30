@@ -258,9 +258,9 @@ private theorem Env.SimInvariant.hcv_addConstraint {Δ : TyVarCtx}
   have hctx := BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨α, β⟩
     (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ :=
+  obtain ⟨v_l, v, hadt, hroot, hlog⟩ :=
     hinv.hiddenConstraintsValid c (LftCtx.addConstraint_hconstraints hα hβ hc)
-  exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle, hadt, hlog.mono hctx⟩
+  exact ⟨v_l, v, hadt, hroot.mono hctx.lftLe, hlog.mono hctx⟩
 
 /-- Adding a constraint between live lifetimes which are not hidden preserves the
     simulation invariant when `shc_closed` holds in the extended context: it only adds
@@ -1876,9 +1876,8 @@ theorem Env.SimInvariant.equiv_of_toBC {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : B
       rcases Finset.mem_union.mp hmem with hmem | hmem
       · exact absurd hlonger (hbcFree c hmem).2
       · exact (Finset.mem_filter.mp hmem).1
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle', hadt, hlog⟩ :=
-      hinv.hiddenConstraintsValid c hc₀
-    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle', hadt, hlog.mono hctx⟩
+    obtain ⟨v_l, v, hadt, hroot, hlog⟩ := hinv.hiddenConstraintsValid c hc₀
+    exact ⟨v_l, v, hadt, hroot.mono hctx.lftLe, hlog.mono hctx⟩
   have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
     intro γ hdead
     cases γ with
@@ -2075,11 +2074,14 @@ theorem collapse_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {σ : SymbolId →
   rw [Env.toBCWithSymbols_substLifetimes, hΩ₂, hΩ₁]
 
 /-- One BC reorganization step in `toBC(Γ)`, simulated in LLBCα: the step concludes
-    with an LLBC^α context `Γ'` whose BC view is the BC result. -/
+    with an LLBC^α context `Γ'` whose BC view is the BC result. The context entails every
+    hidden constraint with a witness of `hidden_constraints_valid`, the forgotten roots included
+    (`HiddenRootSaturated`): before Reorg-EndLifetimes this records the forgetting assumptions
+    `α^? ≤ η` of the forgotten mutable borrows (`HiddenRootSaturated.forgottenMutBorrow`). -/
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     (hinjective : Function.Injective σ)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenRootSaturated Γ Ω)
     (hbc : BC.DirectReorg D Δ.toBC Γ.toBC (Ω.toBCWithSymbols σ) Γ'_bc Ω_r')
     (hD : D.WellFormed) :
     ∃ Γ' Ω',
@@ -2096,12 +2098,12 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective true hinv hsat
+      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective true hinv hsat.saturated
         hflag hplace hcompat hlive hwf hwrite
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective false hinv hsat
+      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective false hinv hsat.saturated
         hflag hplace hcompat hlive hwf hwrite
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | subtype hΓ hsub hall =>
@@ -2114,7 +2116,11 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
       -- first rename the hidden lifetimes clashing with the fresh `Β` (Reorg-RenameHidden),
       -- then rehide (`Env.Rehide`) and retarget the environment along the extended
       -- environment subtyping (`ExtEnvSubtype` in `⟨toBC(Γ) ∪ C, Α ∪ Β, ∅⟩`), with
-      -- `Γ''` recording `Α` as hidden; `toBC(Γ'')` is the BC result `Γ'_bc`.
+      -- `Γ''` recording `Α` as hidden; `toBC(Γ'')` is the BC result `Γ'_bc`. A hidden
+      -- constraint into a revealed lifetime rooted at a forgotten value (7e3b11d9,
+      -- `HiddenRoot.anon`/`.bot`) is vacuous by the same place lemma as InstExists-Reveal
+      -- (`SourceMatch.lean`): a regular-mode BC place never reaches an ADT logically below an
+      -- anonymous binding or a bottom content.
       sorry
   | equiv hle hge hΩ =>
       subst hΩ
@@ -2198,9 +2204,9 @@ private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     | single hr =>
         intro Γ Ω ν hi hs hΓ he
         rw [← hΓ, ← he] at hr
-        -- Saturate the hidden constraints before the step (Reorg-AddHiddenConstraint steps,
-        -- `toBC(Γ)` unchanged).
-        obtain ⟨Γs, hrs, -, htoBCs, hss, hsat⟩ := hs.saturate
+        -- Saturate the hidden constraints before the step, the forgotten roots included
+        -- (Reorg-AddHiddenConstraint steps, `toBC(Γ)` unchanged).
+        obtain ⟨Γs, hrs, -, htoBCs, hss, hsat⟩ := hs.rootSaturate
         rw [← htoBCs] at hr
         obtain ⟨Γ', Ω', hΓ', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hss hsat hr hD
         exact ⟨Γ', Ω', ν', hΓ', Reorg.trans hrs hr', hs', hi', he'⟩

@@ -319,17 +319,16 @@ theorem HiddenConstraintsValid.shcClose {Γ Γ' : LftCtx} {Ω : Env} {π_w : Pat
   intro c hc
   obtain ⟨hcΓ', hlong⟩ := Finset.mem_filter.mp hc
   by_cases hcΓ : c ∈ Γ.constraints
-  · obtain ⟨π_l, vis', ℓ', ρ, v_l, w, hr, hle', hadt, hlog⟩ :=
-      hcv c (Finset.mem_filter.mpr ⟨hcΓ, hhid ▸ hlong⟩)
-    exact ⟨π_l, vis', ℓ', ρ, v_l, w, hr, hle.lftLe hle', hadt, hlog.mono hle⟩
+  · obtain ⟨v_l, w, hadt, hroot, hlog⟩ := hcv c (Finset.mem_filter.mpr ⟨hcΓ, hhid ▸ hlong⟩)
+    exact ⟨v_l, w, hadt, hroot.mono hle.lftLe, hlog.mono hle⟩
   · obtain ⟨Γ₁, hle₁, -, hsrc⟩ := hprov c hcΓ' hcΓ
     rcases hsrc with hcβ | ⟨π_b, ℓ', α_k, τ₀, α', τ, π_l, vis', ρ, v_k, hb, -, hl, hck⟩
     · obtain ⟨ρ', hm, hρ', P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
         Value.sharedHiddenConstraints_witness v _ c hcβ
       cases hm
       have hP' := hP.mono hle₁
-      exact ⟨π_w, vis, ℓ, some α, v, _, hread, (hle₁.lftLe hρ').trans hβα,
-        ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read hr hP'⟩
+      exact ⟨v, _, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
+        .sharedLoan hread ((hle₁.lftLe hρ').trans hβα), .read hr hP'⟩
     · obtain ⟨ρ', hm, hρ', P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
         Value.sharedHiddenConstraints_witness v_k _ c hck
       cases hm
@@ -339,8 +338,8 @@ theorem HiddenConstraintsValid.shcClose {Γ Γ' : LftCtx} {Ω : Env} {π_w : Pat
       obtain ⟨pos, Q⟩ := π_l
       cases EnvRead.det hl hl'
       have hP' := hP.mono hle₁
-      exact ⟨⟨pos, Q⟩, vis', ℓ', ρ, v_k, _, hl, (hle₁.lftLe hρ').trans hαρ,
-        ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read hr hP'⟩
+      exact ⟨v_k, _, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
+        .sharedLoan hl ((hle₁.lftLe hρ').trans hαρ), .read hr hP'⟩
 
 /-- **Induction along `shc_close`.** A property of lifetime contexts that holds at `Γ` and is
     preserved by every step `Γ_(i+1) = Γ_i ∪ C_i` of hidden constraints (`c.longer` hidden for

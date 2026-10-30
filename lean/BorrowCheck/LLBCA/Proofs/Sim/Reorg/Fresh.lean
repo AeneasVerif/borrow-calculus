@@ -3561,11 +3561,11 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   -- `Γ.addLive α` keeps the hidden lifetimes and the constraints; the justifying
   -- orderings transport since the shorter lifetime of a constraint is not `α`.
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ := h.hiddenConstraintsValid c hc
+  obtain ⟨v₀, v, hadt, hroot, hlog⟩ := h.hiddenConstraintsValid c hc
   have hne : (some c.shorter : Option Lifetime) ≠ some α := fun he =>
     (hfresh.2.2 c (Finset.mem_filter.mp hc).1).1 (Option.some.inj he)
-  exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, BC.LftLe.addLive_of_ne hfresh hne hle,
-    hadt, hlog.map_le (fun _ hx => BC.LftLe.addLive_of_ne hfresh hne hx)⟩
+  exact ⟨v₀, v, hadt, hroot.map_le (fun _ hle => BC.LftLe.addLive_of_ne hfresh hne hle),
+    hlog.map_le (fun _ hx => BC.LftLe.addLive_of_ne hfresh hne hx)⟩
   · -- `shc_closed`: a fresh live lifetime changes no ordering between the lifetimes of `Ω`
     -- (`addLive_rev` and `addLive_of_ne`), hence neither the recorded constraints.
     have hiff : ∀ a b : Lifetime, a ≠ α → b ≠ α →

@@ -42,7 +42,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         (HiddenConstraintsValid.of_consAnon (v := .lit q lv)
           (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
           (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
-          (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+          (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr) Read.lit_not_hiddenRootHead
           (by simpa [Env.consAnonList] using hhcv))
   · simpa [Env.consAnonList] using
       CyclicSetsCovered.consAnon (v := .lit none lv') Read.lit_not_cyclic

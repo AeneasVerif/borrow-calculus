@@ -175,12 +175,46 @@ theorem CyclicSetsCovered.regroup {Γ : LftCtx} (hWnc : ¬ W.IsCyclic)
       case inr => exact ⟨π₀, h₀, he⟩)
 
 include hW₁ in
-/-- **Regrouping preserves `hidden_constraints_valid`**: the justifying shared loans are read
-    at the relocated paths. -/
+/-- **Regrouping preserves `hidden_constraints_valid`**: the justifying shared loans and
+    bottoms are read at the relocated paths; a constraint rooted at a regrouped temporary is
+    rooted at the aggregate, one field step further. -/
 theorem HiddenConstraintsValid.regroup {Γ : LftCtx}
     (h : HiddenConstraintsValid Γ (Env.consAnonList vals.reverse E)) :
     HiddenConstraintsValid Γ (Env.consAnon W E) := by
-  exact h.of_allReads (fun hr => ⟨_, Env.regroup_fwd hW₁ hr⟩)
+  have hall : ∀ {π : Path} {w : Value}, EnvRead (Env.consAnonList vals.reverse E) π w →
+      ∃ π', EnvRead (Env.consAnon W E) π' w := fun hr => ⟨_, Env.regroup_fwd hW₁ hr⟩
+  have hj : Env.JumpsIn (Env.consAnonList vals.reverse E) (Env.consAnon W E) :=
+    ⟨fun hr => hall hr, fun hr => hall hr⟩
+  intro c hc
+  obtain ⟨v₀, w, hadt, hr, hlog⟩ := h c hc
+  have hlog' := hlog.of_jumpsIn hj
+  cases hr with
+  | sharedLoan hr hle =>
+      obtain ⟨π', hr'⟩ := hall hr
+      exact ⟨v₀, w, hadt, .sharedLoan hr' hle, hlog'⟩
+  | bot hr =>
+      obtain ⟨π', hr'⟩ := hall hr
+      exact ⟨v₀, w, hadt, .bot hr', hlog'⟩
+  | anon hm =>
+      rw [Env.bindings_consAnonList] at hm
+      rcases List.mem_append.mp hm with hm | hm
+      · obtain ⟨x, hmem, he⟩ := List.mem_map.mp hm
+        obtain ⟨-, rfl⟩ := Prod.mk.inj he
+        obtain ⟨j, hjl, hget⟩ := List.getElem_of_mem (List.mem_reverse.mp hmem)
+        have hch : W.childAt (.field j) = some x :=
+          hW₁ j _ (hget ▸ List.getElem?_eq_getElem hjl)
+        refine ⟨W, w, hadt, .anon (by rw [Env.bindings_consAnon]; exact List.mem_cons_self ..),
+          HiddenLogicalRead.step hch ?_ ?_ ?_ ?_ hlog'⟩
+        · intro _ _ _ _ _ _ _ _ he
+          cases he
+        · intro _ _ _ _ _ _ _ _ he
+          cases he
+        · intro _ _ _ _ _ _ he
+          cases he
+        · intro _ _ _ _ _ _ _ _ _ _ _ he
+          cases he
+      · exact ⟨v₀, w, hadt, .anon (by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm),
+          hlog'⟩
 
 include hW₁ hW₂ in
 /-- **Regrouping preserves `hidden_wf`** when the aggregate hides no lifetime of its own

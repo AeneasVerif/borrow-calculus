@@ -421,19 +421,48 @@ theorem CyclicSetsCovered.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ :
     obtain ⟨w_src, hw_src, hrel⟩ := henv.read hsrc
     exact ⟨π_src, w_src, P_src, Α_b, hw_src, hwalk.currentViews henv hrel, hcov⟩
 
-/-- A current-view refinement keeps `hidden_constraints_valid`: the justifying shared loan,
-    the ADT value below it and the mutable borrows / reserved loans on the way are read at
-    the same places with the same lifetimes. -/
+/-- The anonymous bindings of a current-view refinement are related ones. -/
+theorem Env.CurrentViews.anon {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env} {v₀ : Value}
+    (henv : Env.CurrentViews D Γ_s Ω Ω') (hm : (.anon, v₀) ∈ Ω.bindings) :
+    ∃ w₀, (.anon, w₀) ∈ Ω'.bindings ∧ LLBCA.CurrentViews D Γ_s v₀ w₀ := by
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
+  have hp := henv i
+  rw [hi] at hp
+  cases hw : Ω'.bindings[i]? with
+  | none => rw [hw] at hp; cases hp
+  | some y =>
+      rw [hw] at hp
+      obtain ⟨hb, hrel⟩ := Option.rel_some_some.mp hp
+      obtain ⟨b, w₀⟩ := y
+      simp only at hb hrel
+      subst hb
+      exact ⟨w₀, List.mem_of_getElem? hw, hrel⟩
+
+/-- A current-view refinement keeps `hidden_constraints_valid`: the justifying root (shared
+    loan, anonymous binding or bottom), the ADT value below it and the mutable borrows /
+    reserved loans on the way are read at the same places with the same lifetimes. -/
 theorem HiddenConstraintsValid.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω') (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  obtain ⟨w, hw, hrel⟩ := henv.read hr
-  obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
-  obtain ⟨x, hx, hRx⟩ := hlog.currentViews henv hrel_l
+  obtain ⟨v₀, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h c hc
+  obtain ⟨w₀, hroot', hrel₀⟩ : ∃ w₀, HiddenRoot Γ Ω' c.shorter w₀ ∧ LLBCA.CurrentViews D Γ_s v₀ w₀ := by
+    cases hroot with
+    | sharedLoan hr hle =>
+        obtain ⟨w, hw, hrel⟩ := henv.read hr
+        obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
+        exact ⟨w_l, .sharedLoan hw hle, hrel_l⟩
+    | anon hm =>
+        obtain ⟨w₀, hm', hrel⟩ := henv.anon hm
+        exact ⟨w₀, .anon hm', hrel⟩
+    | bot hr =>
+        obtain ⟨w, hw, hrel⟩ := henv.read hr
+        have he : w = _ := hrel.invert
+        subst he
+        exact ⟨v₀, .bot hw, LLBCA.CurrentViews.refl _⟩
+  obtain ⟨x, hx, hRx⟩ := hlog.currentViews henv hrel₀
   obtain ⟨ws, rfl, -⟩ := hRx.adt
-  exact ⟨π_l, vis, ℓ, ρ, w_l, _, hw, hle, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, hx⟩
+  exact ⟨w₀, _, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, hroot', hx⟩
 
 end BorrowCheck.LLBCA
 

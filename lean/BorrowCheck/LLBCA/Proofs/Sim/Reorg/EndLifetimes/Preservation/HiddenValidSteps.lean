@@ -501,8 +501,7 @@ theorem HiddenConstraintsValid.of_hcvMove {Γ : LftCtx} {Ω Ω' : Env} {Bad J : 
     (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
   intro cst hc
   have hlive := LftCtx.hconstraints_shorter_live hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, x, hr, hle, ⟨Tn, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
-    h cst hc
+  obtain ⟨v_l, x, ⟨Tn, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h cst hc
   have hanchor : Value.AnchorTargets Γ T c c' := (htrack hlive hT).anchor
   -- the segments ending at an ADT value
   have hfin : ∀ {v v' w : Value} {P : PathElems}, Env.HcvMoveRel Ω Ω' Bad s T v v' →
@@ -641,48 +640,57 @@ theorem HiddenConstraintsValid.of_hcvMove {Γ : LftCtx} {Ω Ω' : Env} {Bad J : 
           hm.crlImage hT hanchor hl hpos (fun hJ => hm.jNotBelow hJ hin) hnd
         exact ⟨v_c', hRc, fun y hy =>
           .crb (Read.append hc₁' hw') (ShcPath.append hP₁' hc₁' hP₂') hl' hβ hy⟩
-  -- the justifying shared loan
-  have hρ : ¬ BC.LftDead Γ ρ := live_not_dead_of_le hlive hle
-  have hnbl : ¬ Bad π_l := by
-    intro hbad
-    rcases hm.bad hr hbad with ⟨_, h | h, -⟩ | ⟨_, h⟩ | ⟨_, _, h⟩ | ⟨h, -⟩
-    · cases h
-    · cases h
-    · cases h
-    · cases h
-    · cases h
-  obtain ⟨π', vis', ℓ', ρ', v'_l, hr', hle', hR₀⟩ : ∃ π' vis' ℓ' ρ' v'_l,
-      EnvRead Ω' π' (.shrLoan vis' ℓ' ρ' v'_l) ∧ BC.LftLe Γ ρ ρ' ∧
+  -- the root
+  obtain ⟨v'_l, hroot', hR₀⟩ : ∃ v'_l, HiddenRoot Γ Ω' cst.shorter v'_l ∧
       Env.HcvMoveRel Ω Ω' Bad s T v_l v'_l := by
-    by_cases hin : Path.Below s π_l
-    · obtain ⟨hpos, S, hS⟩ := hin
-      have hπ : π_l = s ++ S := Path.ext_of' hpos (by rw [← hS]; rfl)
-      rw [hπ] at hr
-      obtain ⟨S', w', hS', ha⟩ := hanchor.read (EnvRead.read_of_append' hm.src hr) hρ
-      obtain ⟨-, vis', ρ', v'_l, rfl, hle', hTc⟩ := ha
-      exact ⟨t ++ S', vis', ℓ, ρ', v'_l, hm.tgt.append' hS', hle',
-        s ++ (S ++ [PathElem.loan]),
-        by rw [Path.append_append']; exact hr.append' (Read.shrLoan rfl rfl (.base rfl rfl)),
-        .inl ⟨(Path.Below.refl s).append _, hTc⟩⟩
-    · obtain ⟨y, hy, hrel⟩ := hm.fwd hr hnbl hin
-      rcases hrel with hJ | hrel
-      · exfalso
-        rcases hm.jHead hr hJ with ⟨_, h⟩ | ⟨_, _, h⟩
+    cases hroot with
+    | anon _ | bot _ =>
+        -- TODO(exadt-w3): a forgotten root (7e3b11d9) along the move of a content: an
+        -- anonymous binding or a bottom holding a value keeps a related image in `Ω'`, which
+        -- `Env.HcvMove` does not track yet.
+        exact sorry
+    | @sharedLoan π_l vis ℓ ρ hr hle =>
+      have hρ : ¬ BC.LftDead Γ ρ := live_not_dead_of_le hlive hle
+      have hnbl : ¬ Bad π_l := by
+        intro hbad
+        rcases hm.bad hr hbad with ⟨_, h | h, -⟩ | ⟨_, h⟩ | ⟨_, _, h⟩ | ⟨h, -⟩
         · cases h
         · cases h
-      · rcases hrel with he | ⟨ρ₀, hρ₀, -, hdead⟩
-        · obtain ⟨vis', ℓ', v'_l, rfl⟩ := Value.hcvHead_eq_shrLoan he.symm
-          exact ⟨π_l, vis', ℓ', ρ, v'_l, hy, BC.LftLe.refl rfl,
-            hm.childRel hT hr hin hnbl hy (e := .loan) rfl rfl⟩
-        · simp only [Value.hcvHead, HcvHead.shrLoan.injEq] at hρ₀
-          subst hρ₀
-          exact (hρ hdead).elim
+        · cases h
+        · cases h
+        · cases h
+      obtain ⟨π', vis', ℓ', ρ', v'_l, hr', hle', hR₀⟩ : ∃ π' vis' ℓ' ρ' v'_l,
+          EnvRead Ω' π' (.shrLoan vis' ℓ' ρ' v'_l) ∧ BC.LftLe Γ ρ ρ' ∧
+          Env.HcvMoveRel Ω Ω' Bad s T v_l v'_l := by
+        by_cases hin : Path.Below s π_l
+        · obtain ⟨hpos, S, hS⟩ := hin
+          have hπ : π_l = s ++ S := Path.ext_of' hpos (by rw [← hS]; rfl)
+          rw [hπ] at hr
+          obtain ⟨S', w', hS', ha⟩ := hanchor.read (EnvRead.read_of_append' hm.src hr) hρ
+          obtain ⟨-, vis', ρ', v'_l, rfl, hle', hTc⟩ := ha
+          exact ⟨t ++ S', vis', ℓ, ρ', v'_l, hm.tgt.append' hS', hle',
+            s ++ (S ++ [PathElem.loan]),
+            by rw [Path.append_append']; exact hr.append' (Read.shrLoan rfl rfl (.base rfl rfl)),
+            .inl ⟨(Path.Below.refl s).append _, hTc⟩⟩
+        · obtain ⟨y, hy, hrel⟩ := hm.fwd hr hnbl hin
+          rcases hrel with hJ | hrel
+          · exfalso
+            rcases hm.jHead hr hJ with ⟨_, h⟩ | ⟨_, _, h⟩
+            · cases h
+            · cases h
+          · rcases hrel with he | ⟨ρ₀, hρ₀, -, hdead⟩
+            · obtain ⟨vis', ℓ', v'_l, rfl⟩ := Value.hcvHead_eq_shrLoan he.symm
+              exact ⟨π_l, vis', ℓ', ρ, v'_l, hy, BC.LftLe.refl rfl,
+                hm.childRel hT hr hin hnbl hy (e := .loan) rfl rfl⟩
+            · simp only [Value.hcvHead, HcvHead.shrLoan.injEq] at hρ₀
+              subst hρ₀
+              exact (hρ hdead).elim
+      exact ⟨v'_l, .sharedLoan hr' (hle.trans hle'), hR₀⟩
   obtain ⟨y, hy, hky⟩ := hlog.transportK (Γ' := Γ) (Ω' := Ω') (μ := cst.shorter)
     (Env.HcvMoveRel Ω Ω' Bad s T) Value.HiddenKey (fun w => ∃ ηs, w.hcvHead = .adt ηs)
     hfin hcml hcrb ⟨ηs, rfl⟩ hR₀
   obtain ⟨Tn', n', cons', αs'?, τs', vs', rfl⟩ := hky
-  exact ⟨π', vis', ℓ', ρ', v'_l, _, hr', hle.trans hle',
-    ⟨Tn', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hy⟩
+  exact ⟨v'_l, _, ⟨Tn', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hroot', hy⟩
 
 /-! ### Instances: the ReorgEnd rules moving a content -/
 
