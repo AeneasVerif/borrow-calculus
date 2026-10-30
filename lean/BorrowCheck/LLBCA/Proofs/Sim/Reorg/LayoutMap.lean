@@ -99,17 +99,17 @@ def Env.layoutMap (φ : Lifetime → Lifetime) (Ω : Env) : Env :=
       | .binding b v => .binding b (v.layoutMap φ)
       | .frame => .frame) }
 
-/-- An involution undoes itself on BC types. -/
-theorem BCValue.substLifetimes_invol {σ : Lifetime → Lifetime} (hσ : ∀ x, σ (σ x) = x)
-    (τ : BC.Value) : (τ.substLifetimes σ).substLifetimes σ = τ := by
+/-- A left inverse undoes a renaming on BC types. -/
+theorem BCValue.substLifetimes_leftInv {σ ρ : Lifetime → Lifetime} (hσ : ∀ x, ρ (σ x) = x)
+    (τ : BC.Value) : (τ.substLifetimes σ).substLifetimes ρ = τ := by
   rw [BC.Value.substLifetimes_comp]
-  have h : σ ∘ σ = id := funext hσ
+  have h : ρ ∘ σ = id := funext hσ
   rw [h, BC.Value.substLifetimes_id]
 
-/-- `σ_nl = L_σ ∘ σ` on BC types, for an involution `σ`. -/
-theorem BCValue.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime}
-    (hσ : ∀ x, σ (σ x) = x) :
-    ∀ τ : BC.Value, BCValue.substLifetimesNL σ τ = BCL σ (τ.substLifetimes σ)
+/-- `σ_nl = L_ρ ∘ σ` on BC types, for a left inverse `ρ` of `σ`. -/
+theorem BCValue.substLifetimesNL_eq_layoutMap_leftInv {σ ρ : Lifetime → Lifetime}
+    (hσ : ∀ x, ρ (σ x) = x) :
+    ∀ τ : BC.Value, BCValue.substLifetimesNL σ τ = BCL ρ (τ.substLifetimes σ)
   | .lit _ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap]
   | .var _ => by
@@ -118,83 +118,84 @@ theorem BCValue.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime}
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
         List.map_map]
       congr 1
-      exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap hσ τ
+      exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ
   | .mutBorrow _ τ_p τ_c => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ_p, BCValue.substLifetimesNL_eq_layoutMap hσ τ_c]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_p, BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_c]
   | .shrBorrow _ τ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ]
   | .mutLoan _ τ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ]
   | .shrLoan _ τ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ]
   | .resBorrow _ τ_p _ τ_f => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ_p, BCValue.substLifetimesNL_eq_layoutMap hσ τ_f]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_p, BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_f]
   | .resLoan _ τ_p τ_c _ τ_f => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ_p, BCValue.substLifetimesNL_eq_layoutMap hσ τ_c,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ_f]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_p, BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_c,
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ_f]
   | .box τ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ]
   | .adt _ _ τs => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
         List.map_map]
       congr 1
-      exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap hσ τ
+      exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ
   | .cons _ _ τs υs => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
         List.map_map]
       congr 1
       · conv => lhs; rw [← List.map_id τs]
-        exact List.map_congr_left fun τ _ => (BCValue.substLifetimes_invol hσ τ).symm
-      · exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap hσ τ
+        exact List.map_congr_left fun τ _ => (BCValue.substLifetimes_leftInv hσ τ).symm
+      · exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ
   | .bot τ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimes_invol hσ τ]
+        BCValue.substLifetimes_leftInv hσ τ]
   | .fnPtr _ _ τs τ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        List.map_map, BCValue.substLifetimesNL_eq_layoutMap hσ τ]
+        List.map_map, BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ]
       congr 1
-      exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap hσ τ
+      exact List.map_congr_left fun τ _ => BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ
   | .symbolic _ _ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap]
   | .ifThenElse _ τ₀ τ₁ => by
       simp only [BCValue.substLifetimesNL, BC.Value.substLifetimes, BCValue.layoutMap,
-        BCValue.substLifetimesNL_eq_layoutMap hσ τ₀, BCValue.substLifetimesNL_eq_layoutMap hσ τ₁]
+        BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ₀, BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ τ₁]
 
-/-- `σ_nl = L_σ ∘ σ` on LLBC^α values, for an involution `σ`. -/
-theorem Value.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime} (hσ : ∀ x, σ (σ x) = x)
-    (hfun : BCValue.substLifetimesNL σ = BCL σ ∘ BC.Value.substLifetimes σ) :
-    ∀ v : Value, v.substLifetimesNL σ = (v.substLifetimes σ).layoutMap σ
+/-- `σ_nl = L_ρ ∘ σ` on LLBC^α values, for a left inverse `ρ` of `σ`. -/
+theorem Value.substLifetimesNL_eq_layoutMap_leftInv {σ ρ : Lifetime → Lifetime}
+    (hσ : ∀ x, ρ (σ x) = x)
+    (hfun : BCValue.substLifetimesNL σ = BCL ρ ∘ BC.Value.substLifetimes σ) :
+    ∀ v : Value, v.substLifetimesNL σ = (v.substLifetimes σ).layoutMap ρ
   | .lit _ _ => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap]
   | .var _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .tuple vs => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, List.map_map]
       congr 1
-      exact List.map_congr_left fun v _ => Value.substLifetimesNL_eq_layoutMap hσ hfun v
+      exact List.map_congr_left fun v _ => Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v
   | .mutLoan .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def]
   | .mutBorrow _ _ _ _ _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .deadMutBorrow .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply]
   | .cyclicMutLoan .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .virtualMutLoan _ _ v _ _ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .fakeMutLoan _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .shrLoan _ _ _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .shrBorrow .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply]
   | .deadShrBorrow .. => by
@@ -202,56 +203,79 @@ theorem Value.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime} (hσ : 
   | .resBorrow .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def]
   | .activatedResBorrow _ _ _ _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .cyclicResBorrow .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def]
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .activatedResLoan _ _ _ _ _ v _ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .ghost v _ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .cyclicResLoan _ _ _ _ _ _ _ v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .box v => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .adt _ _ cons _ τs vs _ => by
       have hvs : vs.map (Value.substLifetimesNL σ) =
-          (vs.map (Value.substLifetimes σ)).map (Value.layoutMap σ) := by
+          (vs.map (Value.substLifetimes σ)).map (Value.layoutMap ρ) := by
         rw [List.map_map]
-        exact List.map_congr_left fun v _ => Value.substLifetimesNL_eq_layoutMap hσ hfun v
+        exact List.map_congr_left fun v _ => Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v
       cases cons with
       | true =>
-          have hτs : (τs.map (BC.Value.substLifetimes σ)).map (BC.Value.substLifetimes σ) = τs := by
+          have hτs : (τs.map (BC.Value.substLifetimes σ)).map (BC.Value.substLifetimes ρ) = τs := by
             rw [List.map_map]
             conv => rhs; rw [← List.map_id τs]
-            exact List.map_congr_left fun τ _ => BCValue.substLifetimes_invol hσ τ
+            exact List.map_congr_left fun τ _ => BCValue.substLifetimes_leftInv hσ τ
           simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, if_true, hτs,
             hvs]
       | false =>
           simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap,
             Bool.false_eq_true, if_false, hfun, List.map_map, hvs]
   | .bot none τ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, BCValue.substLifetimes_invol hσ τ]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, BCValue.substLifetimes_leftInv hσ τ]
   | .bot (some v) τ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, BCValue.substLifetimes_invol hσ τ, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, BCValue.substLifetimes_leftInv hσ τ, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | .fnPtr .. => by
       simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, List.map_map, Function.comp_def]
   | .ifThenElse _ _ v _ _ => by
-      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Value.substLifetimesNL, Value.substLifetimes, Value.layoutMap, hfun, Function.comp_apply, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
 
-/-- `σ_nl = L_σ ∘ σ` on environments, for an involution `σ`. -/
-theorem Env.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime} (hσ : ∀ x, σ (σ x) = x)
-    (Ω : Env) : Ω.substLifetimesNL σ = (Ω.substLifetimes σ).layoutMap σ := by
-  have hfun : BCValue.substLifetimesNL σ = BCL σ ∘ BC.Value.substLifetimes σ :=
-    funext (BCValue.substLifetimesNL_eq_layoutMap hσ)
+/-- `σ_nl = L_ρ ∘ σ` on environments, for a left inverse `ρ` of `σ`. -/
+theorem Env.substLifetimesNL_eq_layoutMap_leftInv {σ ρ : Lifetime → Lifetime}
+    (hσ : ∀ x, ρ (σ x) = x)
+    (Ω : Env) : Ω.substLifetimesNL σ = (Ω.substLifetimes σ).layoutMap ρ := by
+  have hfun : BCValue.substLifetimesNL σ = BCL ρ ∘ BC.Value.substLifetimes σ :=
+    funext (BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ)
   simp only [Env.substLifetimesNL, Env.substLifetimes, Env.layoutMap, List.map_map]
   congr 1
   refine List.map_congr_left fun e _ => ?_
   cases e with
   | binding b v =>
-      simp only [Function.comp_apply, Value.substLifetimesNL_eq_layoutMap hσ hfun v]
+      simp only [Function.comp_apply, Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun v]
   | frame => rfl
+
+/-- An involution undoes itself on BC types. -/
+theorem BCValue.substLifetimes_invol {σ : Lifetime → Lifetime} (hσ : ∀ x, σ (σ x) = x)
+    (τ : BC.Value) : (τ.substLifetimes σ).substLifetimes σ = τ :=
+  BCValue.substLifetimes_leftInv hσ τ
+
+/-- `σ_nl = L_σ ∘ σ` on BC types, for an involution `σ`. -/
+theorem BCValue.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime}
+    (hσ : ∀ x, σ (σ x) = x) :
+    ∀ τ : BC.Value, BCValue.substLifetimesNL σ τ = BCL σ (τ.substLifetimes σ) :=
+  BCValue.substLifetimesNL_eq_layoutMap_leftInv hσ
+
+/-- `σ_nl = L_σ ∘ σ` on LLBC^α values, for an involution `σ`. -/
+theorem Value.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime} (hσ : ∀ x, σ (σ x) = x)
+    (hfun : BCValue.substLifetimesNL σ = BCL σ ∘ BC.Value.substLifetimes σ) :
+    ∀ v : Value, v.substLifetimesNL σ = (v.substLifetimes σ).layoutMap σ :=
+  Value.substLifetimesNL_eq_layoutMap_leftInv hσ hfun
+
+/-- `σ_nl = L_σ ∘ σ` on environments, for an involution `σ`. -/
+theorem Env.substLifetimesNL_eq_layoutMap {σ : Lifetime → Lifetime} (hσ : ∀ x, σ (σ x) = x)
+    (Ω : Env) : Ω.substLifetimesNL σ = (Ω.substLifetimes σ).layoutMap σ :=
+  Env.substLifetimesNL_eq_layoutMap_leftInv hσ Ω
 
 /-! ### Reads along a layout map -/
 
