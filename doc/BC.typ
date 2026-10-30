@@ -16,6 +16,9 @@
 
 #align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus])
 
+#outline(depth: 2)
+#pagebreak()
+
 #include "BC/00-examples.typ"
 #include "BC/01-grammar.typ"
 #include "BC/02-environments.typ"
