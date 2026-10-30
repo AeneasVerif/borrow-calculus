@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Typing.LoanWrapper
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 
 @[expose] public section
 
@@ -161,6 +162,15 @@ inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       SubtypeSteps D Δ Γ v₀ v₁ →
       SubtypeSteps D Δ Γ v₁ v₂ →
       SubtypeSteps D Δ Γ v₀ v₂
+
+/-- The content steps of the reserved records are subtyping steps in their context. -/
+theorem ContentSteps.toSubtypeSteps {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : SubtypeSteps D Δ Γ a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+      obtain ⟨Α, Λ, hs⟩ := hs
+      exact .trans ih (.step hs)
 
 structure Value.MutLoanTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
@@ -4340,6 +4350,18 @@ theorem Value.ContentRelAt.toContentRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       obtain ⟨Α, Λ, hs⟩ := hs
       exact ih.tail ⟨Γ, Α, Λ, hs⟩
 
+/-- The context-indexed content steps of the reserved records are the content relation in
+    `ext(Γ)`. -/
+theorem ContentSteps.toContentRelAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : Value.ContentRelAt D Δ (.ext Γ) a b := h
+
+theorem Value.ContentRelAt.toContentSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} (h : Value.ContentRelAt D Δ (.ext Γ) a b) : ContentSteps D Δ Γ a b := h
+
+theorem ContentSteps.toContentRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : Value.ContentRel D Δ a b :=
+  h.toContentRelAt.toContentRel
+
 /-- Retained values related by content subtyping steps: the target is weakly well formed and
     its BC view is compatible with the source's (`Subtype.weak_compat` at each step). -/
 theorem Value.ContentRel.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' : Value}
@@ -4453,7 +4475,7 @@ theorem Value.CyclicLinksR.refl {R : Value → Value → Prop}
 private theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks D Δ v :=
   Value.CyclicLinksR.refl (fun _ => .refl)
 
-private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
     (h₀ : Value.CyclicLinksR R u v) (h₁ : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR R u w := by
@@ -4480,7 +4502,7 @@ private theorem Value.CyclicLinks.trans {u v w : Value}
     u.CyclicLinks D Δ w :=
   Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') h₀ h₁
 
-private theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
     (hRrefl : ∀ x : Value, R x x)
     (hRtrans : ∀ a b c : Value, R a b → R b c → R a c)
     {vl : List Value} {n : Nat} {source target : Value}

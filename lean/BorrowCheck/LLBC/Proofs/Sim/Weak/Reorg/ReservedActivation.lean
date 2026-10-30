@@ -37,7 +37,7 @@ theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   · constructor
     intro Q ℓ α₀ τ₀ α τ hr
     exact ⟨Q, α, τ, hr, rfl, .refl rfl, .refl⟩
-  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := .ext Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).cyclicLinks
+  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := .ext Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).cyclicLinksAt
 
 theorem Env.activateReserved_identity_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

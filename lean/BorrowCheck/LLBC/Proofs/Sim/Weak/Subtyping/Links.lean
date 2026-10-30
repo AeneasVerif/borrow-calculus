@@ -9,8 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 
 namespace BorrowCheck.LLBCA
 
-theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+theorem Env.ReservedRecordsRelR.weak_rlRbCompat {R : Value → Value → Prop} {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ₀)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
@@ -27,8 +27,8 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hfb := (hb.weak_value hw).2.2.1
   exact (hs.rlRbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
 
-theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+theorem Env.ReservedRecordsRelR.weak_crlCrbCompat {R : Value → Value → Prop} {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ₀)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
@@ -180,7 +180,9 @@ private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx
   cases hr with
   | base hl hr =>
       obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
-      obtain ⟨Q, source, d₀, hs, hd₀, hrel, ht⟩ := hsub.reserved_origin hr hd
+      obtain ⟨Q, source, d₀, hs, hd₀, hrel, ht⟩ :=
+        (Subtype.reservedRecordsR (R := fun _ _ => True) (fun _ => trivial) (fun _ => trivial)
+          (fun _ _ => trivial) hsub).origin hr hd
       have hi := (Value.reservedDescriptor_sideId hd₀ (hrel.side hside)).trans
         (congrArg some hrel.loan)
       refine ⟨⟨π.pos, Q⟩, source, .base hroot hs, ?_, ?_, rfl, ht⟩

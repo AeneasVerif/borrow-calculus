@@ -3022,7 +3022,7 @@ theorem RetargetedBindings.wellFormedAndLive_of_kept (hD : D.WellFormed) {Δ : T
       obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.cyclicResBorrow_target hb
       have hwk := (Env.wellFormed_read_at hwf.bindingsWf hl₀).2.2.2.1.weak hD
-      have hcc := (Value.ContentRel.weak_compat hc hD hwk).2
+      have hcc := (Value.ContentRel.weak_compat hc.toContentRel hD hwk).2
       exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb',
         CompatType.reservedPayload (hcc.symm.trans (HasType.reservedCompat hD hwk ht)),
         .transRule hf' hf⟩
@@ -3032,7 +3032,7 @@ theorem RetargetedBindings.wellFormedAndLive_of_kept (hD : D.WellFormed) {Δ : T
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
       obtain ⟨π_l, vis', β_l', ts_l', c', hl', hc, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
       have hwk := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1.weak hD
-      have hcc := (Value.ContentRel.weak_compat hc hD hwk).2
+      have hcc := (Value.ContentRel.weak_compat hc.toContentRel hD hwk).2
       exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl',
         CompatType.reservedPayload (hcc.symm.trans (HasType.reservedCompat hD hwk ht)),
         .transRule hf₀ hf⟩
@@ -3115,19 +3115,19 @@ private theorem RetargetedBindings.shcClosed (hD : D.WellFormed) {Δ : TyVarCtx}
   have heq := hsteps.sharedHiddenConstraints_eq Γ (.sharedExists (some α₀))
   exact hshc π_b₀ ℓ α₀ τ₀ α₁ τ₁ π_l₀ vis₀ β w_l hborrow hα hloan c (heq ▸ hc)
 
-private theorem ContentSteps.hiddenSegTargets {Δ : TyVarCtx} {a b : Value}
-    (h : ContentSteps D Δ a b) : Value.HiddenSegTargets a b := by
+private theorem ContentSteps.hiddenSegTargets {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : Value.HiddenSegTargets a b := by
   induction h with
   | refl => exact Value.HiddenSegTargets.refl
   | tail _ hs ih =>
-      obtain ⟨Γx, Α, Λ, hs⟩ := hs
+      obtain ⟨Α, Λ, hs⟩ := hs
       exact ih.trans hs.hiddenSegTargets
 
 private theorem SubtypeSteps.contentSteps {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
-    (h : SubtypeSteps D Δ Γ a b) : ContentSteps D Δ a b := by
+    (h : SubtypeSteps D Δ Γ a b) : ContentSteps D Δ Γ a b := by
   induction h with
   | refl => exact .refl
-  | step hs => exact .single ⟨_, _, _, hs⟩
+  | step hs => exact .single ⟨_, _, hs⟩
   | trans _ _ ih₀₁ ih₁₂ => exact ih₀₁.trans ih₁₂
 
 /-- A member of the left list of `List.Forall₂` has a related member in the right list. -/
@@ -3173,17 +3173,17 @@ private theorem RetargetedBindings.hiddenConstraintsValid {Δ : TyVarCtx}
     | bot hr =>
         obtain ⟨π', v_l', τ', hr', hsteps⟩ := hbindings.envRead_bot_target hr
         exact ⟨v_l', .bot hr', hsteps⟩
-  have hseg : ∀ {u u' w : Value} {P : PathElems}, ContentSteps D Δ u u' → Read u P w →
+  have hseg : ∀ {u u' w : Value} {P : PathElems}, ContentSteps D Δ Γ u u' → Read u P w →
       HiddenPathConds Γ c.shorter u P → Value.HiddenKey w w →
       ∃ P' w', Read u' P' w' ∧ HiddenPathConds Γ c.shorter u' P' ∧ Value.HiddenKey w w' := by
     intro u u' w P hR hr hP hk
     obtain ⟨P', w', hr', hk', hc'⟩ := hR.hiddenSegTargets.read hr hk
     exact ⟨P', w', hr', hc' Γ c.shorter hP, hk'⟩
-  obtain ⟨w', hlog', hkey⟩ := hlog.transportE id (ContentSteps D Δ) Value.HiddenKey
+  obtain ⟨w', hlog', hkey⟩ := hlog.transportE id (ContentSteps D Δ Γ) Value.HiddenKey
     (fun w => Value.HiddenKey w w) (fun _ h => h) hseg (fun h => h)
     (fun hb => by
       obtain ⟨π', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hcr, -⟩ :=
-        BindingRetargets.envRead_cyclicMutBorrow_target hpointwise hb
+        BindingRetargets.envRead_cyclicMutBorrow_targetAt hpointwise hb
       exact ⟨π', _, β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hcr⟩)
     (fun h => h)
     (fun hl => by

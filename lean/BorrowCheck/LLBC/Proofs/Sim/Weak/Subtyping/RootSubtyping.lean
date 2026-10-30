@@ -19,7 +19,8 @@ structure RootSubtypes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx)
     ∃ w Α Λ, Ω'.lookup i = some w ∧ Ω.loanSet ⊆ Λ ∧ Subtype D Δ Γ Α Λ v w
 
 theorem RootSubtypes.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ.ctx Ω Ω' := by
+    {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') :
+    Env.ReservedRecordsRelR (Value.ContentRelAt D Δ Γ) D Δ Γ.ctx Ω Ω' := by
   intro i
   cases hl : Ω.lookup i with
   | none =>
@@ -32,7 +33,8 @@ theorem RootSubtypes.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | some v =>
       obtain ⟨v', Α, Λ, hv', hΛ, hs⟩ := h.lookup_source hl
       rw [hv']
-      exact .some hs.reservedRecords
+      exact .some (Subtype.reservedRecordsR (fun hs => .single ⟨_, _, hs⟩) (fun _ => .refl)
+        (fun h h' => h.trans h') hs)
 
 theorem RootSubtypes.bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ₀) :

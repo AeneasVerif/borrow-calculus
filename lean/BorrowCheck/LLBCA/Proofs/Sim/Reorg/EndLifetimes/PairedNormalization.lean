@@ -480,11 +480,29 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
       hpromise_i hfuture_i hnh houterPos hinnerLoanPos hinnerBorrowPos
   have htyped : HasType D Δ (Γ.killSet Alpha) ∅
       (.ghost (.activationMutLoan true k b₀ b_l f_i ts_i) current.hiddenOf.toList) p_b := by
-    -- TODO(exadt-w3): `hcurrent` may bind lifetimes of `X ⊆ hidden(current)`, which do not
-    -- occur in the common BC image (a mutable-loan type) of the reserved loan and of its
-    -- activation; such bindable lifetimes can be dropped (`X = ∅`), which needs an
-    -- extended-subtyping strengthening lemma for unused bindable lifetimes.
-    exact sorry
+    have hinner := hloan.append (.resLoan rfl rfl (.base rfl rfl))
+    have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner
+      hinv.wellFormed.declsWf
+    have hoH := hinv.read_hiddenOf_live hhid hinner
+    have hleaf := Value.EndWriteLeaf.resLoan_activation (res := false) hinv.wellFormed.declsWf
+      hwInner hinnerDead hoH
+    have hold : (Value.resLoan false k a₀ a_l p_i current true b₀ b_l f_i ts_i).hiddenOf =
+        current.hiddenOf := by
+      simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+    have hnew : (Value.ghost (.activationMutLoan true k b₀ b_l f_i ts_i)
+        current.hiddenOf.toList).hiddenOf = current.hiddenOf :=
+      Value.resLoan_activation_hiddenOf (res := false) (α_l := a_l) (p_l := p_i)
+    have hL : LeafCtx (Γ.killSet Alpha).toLftCtx (Γ.killSet Alpha).hidden
+        (.ext (Γ.killSet Alpha).toLftCtx) :=
+      ⟨rfl, BC.Ctx.Le.refl _, Finset.empty_subset _⟩
+    have h := hleaf.hasTypeY hL hoH hoH le_rfl hcurrent
+    simp only [Bool.false_eq_true, ↓reduceIte, hold, hnew] at h
+    have hzero : current.hiddenOf - current.hiddenOf = 0 := by
+      ext x
+      simp only [Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
+    unfold HasType
+    rw [hnew]
+    rwa [hzero, add_zero] at h
   have hnh_n : (Value.ghost (.activationMutLoan true k b₀ b_l f_i ts_i)
       current.hiddenOf.toList).NoHardPendingIn (Γ.killSet Alpha) := by
     simpa only [Value.NoHardPendingIn] using Value.activationMutLoan_noHard hb₀ hb_l

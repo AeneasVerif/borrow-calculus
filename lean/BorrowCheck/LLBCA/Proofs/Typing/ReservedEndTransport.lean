@@ -28,7 +28,7 @@ def Value.ReservedRecordsR (R : Value → Value → Prop)
 
 theorem ReservedDescriptor.RelR.of_rel {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a b : ReservedDescriptor}
-    (hR : ∀ {v w}, ContentSteps D Δ v w → R v w) (h : ReservedDescriptor.RelX D Δ Γ a b) :
+    (hR : ∀ {v w}, ContentSteps D Δ Γ v w → R v w) (h : ReservedDescriptor.RelX D Δ Γ a b) :
     ReservedDescriptor.RelR R D Δ Γ a b := by
   have hk := h.1
   have hc := h.2.2
@@ -49,9 +49,10 @@ theorem ReservedDescriptor.RelR.refl {R : Value → Value → Prop}
   ⟨rfl, BC.ExtSubtype.refl_ext _, optionRel_refl hrefl _, rfl⟩
 
 theorem Value.ReservedRecordsR.of_subtype {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {v w : Value} (hR : ∀ {v w}, ContentSteps D Δ v w → R v w) (h : Subtype D Δ Γ Α Λ v w) :
-    Value.ReservedRecordsR R D Δ Γ.ctx v w := by
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {v w : Value} (hR : ∀ {v w}, ContentSteps D Δ Γ v w → R v w)
+    (h : Subtype D Δ (.ext Γ) Α Λ v w) :
+    Value.ReservedRecordsR R D Δ Γ v w := by
   have hs := h.reservedRecords
   exact hs.imp (fun _ _ h => ⟨h.1, ReservedDescriptor.RelR.of_rel hR h.2⟩)
 

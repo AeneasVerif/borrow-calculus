@@ -537,14 +537,13 @@ theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
         have hv := hborrow.det hr
         cases hv
       obtain ⟨R, hpath, hi⟩ := hborrow.cyclicMutBorrow_prefix_inner hr hp hn
-      obtain ⟨Q, vis', β', ts', current', ht, -⟩ := hlinks.cyclicResLoanTarget hi
-      refine ⟨π_l ++ (if vis₀ then PathElem.loan :: Q else Q), vis', β', ts', current',
-        hwrite_l.read_written.append (Read.givenBack_inner_intro ht), ?_⟩
-      -- TODO(exadt-w3): the retargeted loan's content `current'` is the subtyped content
-      -- (`ContentSteps current current'`, Subtype-CyclicReservedLoan); the `.inner` relation was
-      -- built for the very same content (`.refl`), and needs the no-loan / no-borrow facts and
-      -- the relation transported along the content subtyping steps.
-      sorry
+      obtain ⟨Q, vis', β', ts', current', ht, hsteps⟩ := hlinks.cyclicResLoanTarget hi
+      have hinside : Read v_c (R ++ [PathElem.loan]) current :=
+        hi.append (.cyclicResLoan rfl rfl (.base rfl rfl))
+      exact ⟨π_l ++ (if vis₀ then PathElem.loan :: Q else Q), vis', β', ts', current',
+        hwrite_l.read_written.append (Read.givenBack_inner_intro ht),
+        .inner (Env.dissolve_retained_noLoan hwf hborrow hloan hdisj hinside)
+          (Env.dissolve_retained_noBorrow hwf hborrow hinside) hsteps.toSubtypeSteps⟩
     · have ht := Env.dissolve_outer_target hwf hborrow hloan hdisj
         hwrite_b hwrite_l hlinks hr hp
       exact ⟨π, vis, β, ts, Value.dissolveAt ℓ₀ v_f current,
@@ -596,17 +595,17 @@ theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
         exact hne hℓ.symm
       obtain ⟨R, hpath, hinnerRead⟩ :=
         hborrow.cyclicMutBorrow_prefix_inner hread hprefix hneq
-      obtain ⟨R', β', θ_p_0, θ_p, θ_c_0, θ_c, w'_c, htarget, -, -⟩ :=
+      obtain ⟨R', β', θ_p_0, θ_p, θ_c_0, θ_c, w'_c, htarget, hrel, -⟩ :=
         hlinks.cyclicLinks.borrowTarget hinnerRead
-      refine ⟨π_l ++ (if vis₀ then PathElem.loan :: R' else R'),
+      have hinside : Read v_c (R ++ [PathElem.cycle]) w_c :=
+        hinnerRead.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      exact ⟨π_l ++ (if vis₀ then PathElem.loan :: R' else R'),
         β', θ_p_0, θ_p, θ_c_0, θ_c, w'_c,
         hwrite_l.read_written.append
-          (Read.givenBack_inner_intro htarget), ?_⟩
-      -- TODO(exadt-w3): the retargeted borrow's content `w'_c` is the subtyped content
-      -- (`ContentRel w_c w'_c`, Subtype-CyclicMutableBorrow); the `.inner` relation was built for
-      -- the very same content (`.refl`), and needs the no-loan / no-borrow facts and the
-      -- relation transported along the content subtyping steps.
-      sorry
+          (Read.givenBack_inner_intro htarget),
+        .inner (Env.dissolve_retained_noLoan hwf hborrow hloan hdisj hinside)
+          (Env.dissolve_retained_noBorrow hwf hborrow hinside)
+          hrel.toContentSteps.toSubtypeSteps⟩
     · have htarget :=
         Env.dissolve_outer_target hwf hborrow hloan hdisj
           hwrite_b hwrite_l hlinks hread hprefix

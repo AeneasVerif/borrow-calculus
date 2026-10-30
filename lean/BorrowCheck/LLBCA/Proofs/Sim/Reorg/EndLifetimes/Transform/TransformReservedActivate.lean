@@ -413,7 +413,7 @@ theorem Env.activateReserved_cmb_origin
     · obtain ⟨S₀, a₀, p₀₀, p₀, s₀₀, s₀, value₀, ho, hrel, -⟩ :=
         hlinks.cyclicLinks.borrowOrigin hr
       exact ⟨π_l ++ (.loan :: S₀), a₀, p₀₀, p₀, s₀₀, s₀, value₀,
-        hloan.append (.resLoan rfl rfl ho), .inr hrel, hrel.hiddenGrows⟩
+        hloan.append (.resLoan rfl rfl ho), .inr hrel.toContentRel, hrel.toContentRel.hiddenGrows⟩
   · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hi := EnvRead.inside_from_prefix hs hb₁ hπ
     obtain ⟨before, rfl, htype⟩ := hw.cmb_source_typed hn hi (.refl (activation_borrow_toBC hreturn))
@@ -442,7 +442,7 @@ theorem Env.activateReserved_cmb_target
       (by intro he; cases he)
     obtain ⟨R, a', p'₀, p', s'₀, s', value', ht, hrel, -⟩ := hlinks.cyclicLinks.borrowTarget hi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), a', p'₀, p', s'₀, s',
-      value', Env.activateReserved_returned_read hwBorrow ht, .inr hrel, hrel.hiddenGrows⟩
+      value', Env.activateReserved_returned_read hwBorrow ht, .inr hrel.toContentRel, hrel.toContentRel.hiddenGrows⟩
   · obtain ⟨middle, hm, htype₀⟩ := hwLoan.cmb_target_outside (.refl activation_loan_toBC) hloan hr hp
       (Env.AnnotationsWf.of_weak hΩw)
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
