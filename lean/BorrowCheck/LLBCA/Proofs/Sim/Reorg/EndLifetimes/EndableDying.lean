@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
+import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndableSource
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveDissolve
 
 @[expose] public section
@@ -10,7 +11,9 @@ import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 namespace BorrowCheck.LLBCA
 
 open private BCValueEndableSource BCValueChildSources BCValueEndableSource_childSources
-  Value.EndableEvidence Value.EndableEvidence.toSource
+  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndableSource
+
+open private Value.EndableEvidence Value.EndableEvidence.toSource
   Env.ReorgInvariant.endableEvidence_of_deadReal Env.ReorgInvariant.envRead_endableTargetFact
   Env.ReorgInvariant.mutBorrow_current_pending Env.ReorgInvariant.pending_resLoan_current
   Env.ReorgInvariant.pending_resBorrow_return Env.ReorgInvariant.pending_cyclicResBorrow_return
