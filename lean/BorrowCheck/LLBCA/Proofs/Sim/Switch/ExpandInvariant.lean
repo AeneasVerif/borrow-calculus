@@ -1884,7 +1884,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     · simpa only [Value.expandFn] using
         hU.expandFn (s := s) (c := c) (fun _ _ _ _ he => by cases he)
     · intro hwτ Γ' hle' hnew hs hsU
-      exact (hvt hwsb.2.2.1 Γ' hle' hnew hs.of_expandFn hsU.of_expandFn).expandFn hD hsym s c
+      exact (hvt hwsb.2.2.1 Γ' hle' hnew hs.of_expandFn hsU.of_expandFn).expandFn hD s c
         (hrd hstart) hwsb.2.2.1.toL (hvr hstart) (hg.read hstart)
   · intro π π' s' vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, y, hry, hx, hy, -⟩ := EnvRead.of_expand hr

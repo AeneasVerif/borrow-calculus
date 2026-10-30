@@ -1195,6 +1195,19 @@ theorem ExtSubtype.expandRec {D : DeclCtx} (hD : D.WellFormed)
   (expandBlock hD s b).1 h hX hw ((h.wellFormedL_iff hD hcv).mp hw) hcv ((h.closed_iff hD).mp hcv)
     _ _ (ExpandRel.self _) (ExpandRel.self _)
 
+/-- **Simplification preserves extended subtyping up to layout-equivalent endpoints**:
+    `ExtSubtype.expandRec` with the simplified endpoints replaced by any endpoints related to
+    them by `ExpandRel`. -/
+theorem ExtSubtype.expandRel {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet} {m : ExtSubtypeMode} {v w : Value}
+    (s : SymbolId) (b : Bool)
+    (h : ExtSubtype D Δ Γ Α m v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed)
+    (hX : Γ.exists ∩ Γ.consumed = ∅) {v' w' : Value}
+    (hv' : ExpandRel D Δ Γ (v.expandFn s b) v') (hw' : ExpandRel D Δ Γ (w.expandFn s b) w') :
+    ExtSubtype D Δ Γ Α m v' w' :=
+  (expandBlock hD s b).1 h hX hw ((h.wellFormedL_iff hD hcv).mp hw) hcv ((h.closed_iff hD).mp hcv)
+    _ _ hv' hw'
+
 /-- **Simplification preserves extended forgettability** of structurally
     well-formed types closed outside their layout annotations, in a context whose bindable
     lifetimes are not consumed. -/
