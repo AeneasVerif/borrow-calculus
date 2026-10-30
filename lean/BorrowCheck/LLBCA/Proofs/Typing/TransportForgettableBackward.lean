@@ -597,13 +597,15 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hinH hc').mono_budget
                 (Multiset.le_add_right _ _)
           · case neg =>
-              -- TODO(exadt-w4): the CMB content is forgotten from its own stored typing above
+              -- TODO(exadt-w4): Q5 residual, state part (the chain part is empty here: `hc`
+              -- binds nothing). The CMB content is forgotten from its own stored typing above
               -- (under `TransportVisible`) when no hidden lifetime of `inner` is below a lifetime
               -- of the index `Α_c` of the cyclic pair (Q5 binder form, `BelowNone`; it holds when
               -- `Α_c` holds no hidden lifetime). Missing otherwise: `Α_c` may hold the hidden
               -- lifetime `e` of an enclosing shared loan of a folded value (session 31 Q2), and no
               -- invariant keeps the hidden lifetimes of the content (retained lists, cyclic-borrow
-              -- budgets, hidden lists) from being below `e` (Q5 residual: owner decision).
+              -- budgets, hidden lists) from being below `e` (candidate invariant I5, shape (B)
+              -- open: documented gap, owner decision).
               sorry
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hf

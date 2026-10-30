@@ -1268,30 +1268,41 @@ theorem chainTransportW (hD : D.WellFormed) :
         rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
         case inl => exact hHH a (Multiset.mem_of_le hle ha)
         case inr => exact hb.1 a ha
-      by_cases hΑc : BelowNone Γ Α_c S'
-      · case pos =>
-        have hZS : Z.toFinset ⊆ S' := fun _ ha =>
-          Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp ha)))
-        have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
-          (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) β Α_c Α_c S' Z true true hwf.2.2.2.1
-          (.of_kept fun _ hγ => Or.inr hγ) (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
-          (fun a ha => Multiset.mem_toFinset.mpr ha)
-          (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
-          ⟨hb.1, hΑc.mono hZS, hβH⟩ hΑc (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ))
-          (hside.read hr)
-          (hdist.read hr) le_rfl hSH hc
-        exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
-          hkill ((hfb (Multiset.le_add_right _ _)).mono_budget (add_le_add le_rfl (Multiset.le_add_left Z F)))
-      · case neg =>
-        -- TODO(exadt-w4): `HasTypeY.forgetA` at the content in the index `Α_c` of the cyclic
-        -- pair needs, in binder form (Q5), no hidden lifetime of the content and no lifetime of
-        -- the chain's budget `Z` below a lifetime of `Α_c` (`BelowNone Γ Α_c S'`). It holds when
-        -- `Α_c` is free of hidden lifetimes, and for `Z` at a binding-free chain (D-PROV P1);
-        -- `Α_c` may hold a hidden `e` (an enclosing shared loan of a folded self-referential
-        -- value, session 31 Q2). Missing: that no retained list, cyclic-borrow budget or hidden
-        -- list inside the content is below such an `e` (the narrow invariant of Q5, extended to
-        -- the hidden lists, which `forgetA` here funds from the same set: owner decision).
+      -- the binder-form index condition of the content, split into its state part (the hidden
+      -- lifetimes of the content) and its chain part (the budget `Z` of the image's
+      -- `chain_forget`)
+      by_cases hΑcS : BelowNone Γ Α_c v_c.hiddenOf.toFinset
+      case neg =>
+        -- TODO(exadt-w4): Q5 residual, state part. `HasTypeY.forgetA` at the content in the
+        -- index `Α_c` of the cyclic pair needs no hidden lifetime of the content below a
+        -- lifetime of `Α_c` (`BelowNone Γ Α_c hidden(v_c)`). It holds when `Α_c` is free of
+        -- hidden lifetimes (`BelowNone.of_not_hidden`); `Α_c` may hold the hidden lifetime `e`
+        -- of an enclosing shared loan of a folded value (session 31 Q2), and nothing keeps the
+        -- retained lists, cyclic-borrow budgets and hidden lists of the content from being
+        -- below `e` (candidate invariant I5, `exadt-budget-questions.md`; its shape (B), the
+        -- folded value inside `v_c`, is open: documented gap, owner decision).
         sorry
+      by_cases hΑcZ : BelowNone Γ Α_c Z.toFinset
+      case neg =>
+        -- TODO(exadt-w4): Q5, chain part. The budget `Z` of the image's `chain_forget` must
+        -- also be below no lifetime of `Α_c`. Trivial for a binding-free chain (`Z = 0`,
+        -- D-PROV P1); a binding `Z` comes only from P3 (`Forgettable.mutBorrow_of_resBorrow`)
+        -- or from the binding ARL Tail residual of D-PROV P2, both open.
+        sorry
+      have hΑc : BelowNone Γ Α_c S' := fun x hx => by
+        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp hx) with hx | hx
+        case inl => exact hΑcS x (Multiset.mem_toFinset.mpr hx)
+        case inr => exact hΑcZ x (Multiset.mem_toFinset.mpr hx)
+      have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
+        (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) β Α_c Α_c S' Z true true hwf.2.2.2.1
+        (.of_kept fun _ hγ => Or.inr hγ) (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
+        (fun a ha => Multiset.mem_toFinset.mpr ha)
+        (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
+        ⟨hb.1, hΑcZ, hβH⟩ hΑc (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ))
+        (hside.read hr)
+        (hdist.read hr) le_rfl hSH hc
+      exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
+        hkill ((hfb (Multiset.le_add_right _ _)).mono_budget (add_le_add le_rfl (Multiset.le_add_left Z F)))
     | virtualMutLoan α₀ α inner τ_f τs =>
       intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hBv hside hF hdist h
       have hle : inner.hiddenOf ≤ (Value.virtualMutLoan α₀ α inner τ_f τs).hiddenOf := by
