@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.AccessPullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.InitialProjectionStable
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.InitialBorrowObservation
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.MutBorrowComponents
 
 @[expose] public section
 
@@ -198,72 +199,21 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
       subst ht₀
       cases he
 
-/-- Local copy of the pre-open-binders `SharedSubtypeVT.cyclicBorrow_live_current`
-    (removed upstream). -/
-private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet}
-    {allow : Bool}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ γ : Lifetime} {β : Option Lifetime}
-    {p f₀ f promise current : BC.Value} {ts : List BC.Value}
-    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α allow)
-    (h : SharedSubtypeVT D Δ Γ m (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
-      (.mutBorrow (some γ) promise current)) :
-    BC.SharedSubtype D Δ.toBC Γ p current := by
-  generalize hv₀ : Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts = v at h
-  generalize ht₀ : BC.Value.mutBorrow (some γ) promise current = τ at h
-  induction h with
-  | cyclicResBorrow he ht hβ hmem hf hs =>
-      -- TODO(exadt-w3): snapshot reflection (pending main-agent decision on the snapshot
-      -- typing question): `p ≤ τ_view` (subtyped sequence) and `τ_view ≤ current` are
-      -- now extended subtypings in `ext(Γ)`, while this lemma concludes PLAIN shared
-      -- subtyping.
-      sorry
-  | cyclicResBorrowExists he ht hρ hβ hmem hf hs =>
-      -- TODO(exadt-w3): as for SharedSubtype-CyclicReservedBorrow (extended view step
-      -- in `shared-exists(ρ^?)`, plain conclusion).
-      sorry
-  | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
-  | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
-  | shrBorrow he | deadShrBorrow he
-  | mutLoan he | mutLoanExists he | virtualMutLoan he | virtualMutLoanExists he
-  | cyclicMutLoan he | fakeMutLoan he | fakeMutLoanExists he
-  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
-  | resBorrowExists he
-  | activatedResBorrow he | activatedResBorrowSkip he
-  | resLoan he | resLoanExists he | cyclicResLoan he | cyclicResLoanExists he
-  | activatedResLoan he | activatedResLoanSkip he
-  | box he | tuple he | botBot he | botEnter he
-  | shrLoanLeft he
-  | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he | ghost he =>
-      subst hv₀
-      cases he
-  | existsSubsume =>
-      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
-         `shared-exists(ρ^?)`, `τ` a mutable or reserved borrow type. Needs the statement
-         generalised to a view followed by a BC chain (modes decreasing outwards through the
-         SharedSubtype-Lower nodes) and the head inversion of that chain
-         (`ExtSubtype.mutBorrow_target_chain`), with mode liveness (`ExtModeLive`); at a mutable
-         borrow the content steps are in `cross(Γ, m, β^?)` (pre-existing open configuration
-         `ρ ≤ γ`, `β ≤ γ`, `β ∦ ρ`). -/
-      sorry
-  | resBorrowRight he | resLoanDeadRight he | bot he | mutLoanRight he
-  | shrLoanRight he =>
-      subst ht₀
-      cases he
-  | lower _ _ _ ih => exact ih hw hv₀ ht₀
-
-/-- The promise of a cyclic reserved borrow seen at a reserved-borrow target with a live
-    future lifetime is below the target's promise. -/
-private theorem SharedSubtypeVT.cyclicBorrow_resBorrow_currentSim
+/-- The current view of a cyclic reserved borrow seen at a reserved-borrow target with a live
+    future lifetime reaches the target's current type by a chain of extended steps in the modes
+    `CrbStepMode` (Lean-only restatement, session 59: the former plain conclusion `τ_p ⊑ new` is
+    false for SharedSubtype-CyclicReservedBorrow(-Exists), whose content steps are extended, in
+    `m` or in `cross(Γ, m, β^?)`). -/
+private theorem SharedSubtypeVT.cyclicBorrow_resBorrow_currentChain
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet}
     {allow : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
     {p f₀ f new fut : BC.Value} {ts : List BC.Value} {a : Option BC.LftVar} {γ : Lifetime}
+    (hD : D.WellFormed) (hm : m.IsShared) (hρ : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α allow)
     (h : SharedSubtypeVT D Δ Γ m (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.resBorrow a new (some (.free γ)) fut)) :
-    BC.SharedSubtype D Δ.toBC Γ p new := by
+    CrbContentChain D Δ Γ m β₀ p new := by
   generalize hv₀ : Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts = v at h
   generalize ht₀ : BC.Value.resBorrow a new (some (.free γ)) fut = τ at h
   induction h with
@@ -275,15 +225,29 @@ private theorem SharedSubtypeVT.cyclicBorrow_resBorrow_currentSim
       injection ht with h₁ h₂ h₃ h₄
       rw [BC.LftVar.some_free_eq_monadLift] at h₃
       subst h₂ h₃ h₄
-      exact hi.cyclicBorrow_live_currentSim hw
+      rcases hi.cyclicResBorrow_spine_components hD rfl hw hm hρ trivial with
+        ⟨b, pr, c, he, -, -, hch⟩ | ⟨_, _, _, _, he, _⟩
+      · simp only [BC.Value.shrCore] at he
+        injection he with _ _ h₃
+        subst h₃
+        exact hch
+      · simp only [BC.Value.shrCore] at he
+        cases he
   | existsSubsume hρ hi hs₁ =>
       /- TODO(exadt-w3): SharedSubtype-Exists-Subsume (as for
          MutableLoan-Right-Exists): the cyclic reserved borrow is seen at `τ₁`, related to
          the reserved-borrow target only by extended subtyping in `shared-exists(ρ)`;
          needs "an extended subtype of a mutable-borrow view in a live shared mode keeps
-         its current component" to extract `p ≤ new`. -/
+         its current component" to extract `p ≤ new`. When the reservation lifetime of the
+         target is dead, `SharedSubtypeVT.cyclicResBorrow_spine_components` applies (the target
+         is a mutable-borrow spine); otherwise the BC inversion at a reserved-borrow target with
+         a live reservation lifetime is missing. -/
       sorry
-  | lower _ _ _ ih => exact ih hw hv₀ ht₀
+  | lower hm' hle _ ih =>
+      exact (ih (BC.ExtSubtypeMode.isShared_sharedExists _)
+        (fun _ h hd => by
+          cases h
+          exact hρ _ hm' (hd.leDead hle)) hw hv₀ ht₀).mono (fun _ _ => ⟨_, hm'⟩)
   | lit he ht | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
   | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | fakeMutLoanExists he ht
@@ -1072,8 +1036,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
                     ((hb.rb (.base rfl rfl)).1.shared hD hw.2.2.2.2.2.2.2.1 bases.ctx)
                         hnew).of_empty_alpha hf
         | cyclicResBorrow ℓ Α_c b₀ b future₀ future p ts =>
-            have hnew : BC.SharedSubtype D Δ.toBC bases.ctx p new :=
-              hs.cyclicBorrow_resBorrow_currentSim hw
+            have hnew : BC.SharedSubtype D Δ.toBC bases.ctx p new := by
+              have _hch := hs.cyclicBorrow_resBorrow_currentChain hD hm.1 hm.2 hw
+              -- TODO(exadt-w4): snapshot reflection of a cyclic reserved borrow (pending decision
+              -- on the snapshot typing question): the view only gives a chain of extended steps in
+              -- shared modes from `τ_p` to `new` (`CrbContentChain`; plain shared subtyping is false
+              -- for its SharedSubtype-CyclicReservedBorrow-Exists steps), while the snapshot needs
+              -- plain `τ_p ⊑ new`.
+              sorry
             simp only [Value.toBC] at himage
             obtain ⟨hβ, hf, hp⟩ := himage.mutBorrow_resBorrow_components (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)
             simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
