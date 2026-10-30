@@ -5370,6 +5370,178 @@ private theorem SharedEndCtx.of_ctxLe {Ξ Γ' : LftCtx} (hle : BC.Ctx.Le Ξ Γ')
       exact h
   endedDead := fun h => hle.lftDead h
 
+/-! #### The positional bounds along the metadata ending -/
+
+private theorem Value.EndLifetimes.cyclicMutBorrow_left {D : BC.DeclCtx} {Ξ : LftCtx} {x : Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    {v_c : Value} (h : x.EndLifetimes D Ξ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ Α' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+      x = .cyclicMutBorrow ℓ Α' α τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c := by
+  cases h with
+  | cyclicMutBorrow hv hv' _ _ _ _ _ =>
+      cases hv'
+      exact ⟨_, _, _, _, _, _, hv⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.cyclicResLoan_left {D : BC.DeclCtx} {Ξ : LftCtx} {x : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value} {v_c : Value}
+    (h : x.EndLifetimes D Ξ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)) :
+    ∃ Α' τ'_f τs' v'_c, x = .cyclicResLoan vis ℓ Α' β₀ β τ'_f τs' v'_c := by
+  cases h with
+  | cyclicResLoan hv hv' _ _ _ _ =>
+      cases hv'
+      exact ⟨_, _, _, _, hv⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.mutBorrow_left {D : BC.DeclCtx} {Ξ : LftCtx} {x : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (h : x.EndLifetimes D Ξ (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
+    ∃ τ'_p_0 τ'_p v'_c, x = .mutBorrow ℓ α₀ α τ'_p_0 τ'_p v'_c := by
+  cases h with
+  | mutBorrow hv hv' _ _ _ =>
+      cases hv'
+      exact ⟨_, _, _, hv⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.resLoan_left {D : BC.DeclCtx} {Ξ : LftCtx} {x : Value}
+    {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value}
+    {v_c : Value} {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value}
+    (h : x.EndLifetimes D Ξ (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
+    ∃ τ'_p v'_c τ'_f τs', x = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs' := by
+  cases h with
+  | resLoan hv hv' _ _ _ _ _ =>
+      cases hv'
+      exact ⟨_, _, _, _, hv⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.cyclicMutLoan_right {D : BC.DeclCtx} {Ξ : LftCtx} {x' : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value} (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).EndLifetimes D Ξ x') :
+    ∃ Α' τ'_f τs', x' = .cyclicMutLoan vis ℓ Α' α τ'_f τs' := by
+  cases h with
+  | cyclicMutLoan hv hv' _ _ _ =>
+      cases hv
+      exact ⟨_, _, _, hv'⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.cyclicResBorrow_right {D : BC.DeclCtx} {Ξ : LftCtx}
+    {x' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+    {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    (h : (Value.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs).EndLifetimes D Ξ x') :
+    ∃ Α' τ'_f_0 τ'_f τ'_p τs', x' = .cyclicResBorrow ℓ Α' β₀ β τ'_f_0 τ'_f τ'_p τs' := by
+  cases h with
+  | cyclicResBorrow hv hv' _ _ _ _ _ =>
+      cases hv
+      exact ⟨_, _, _, _, _, hv'⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.cyclicMutBorrow_right {D : BC.DeclCtx} {Ξ : LftCtx}
+    {x' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (h : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).EndLifetimes D Ξ x') :
+    ∃ Α' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+      x' = .cyclicMutBorrow ℓ Α' α τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c ∧ v_c.EndLifetimes D Ξ v'_c := by
+  cases h with
+  | cyclicMutBorrow hv hv' _ _ _ _ hc =>
+      cases hv
+      exact ⟨_, _, _, _, _, _, hv', hc⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.cyclicResLoan_right {D : BC.DeclCtx} {Ξ : LftCtx}
+    {x' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (h : (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).EndLifetimes D Ξ x') :
+    ∃ Α' τ'_f τs' v'_c,
+      x' = .cyclicResLoan vis ℓ Α' β₀ β τ'_f τs' v'_c ∧ v_c.EndLifetimes D Ξ v'_c := by
+  cases h with
+  | cyclicResLoan hv hv' _ _ _ hc =>
+      cases hv
+      exact ⟨_, _, _, _, hv', hc⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.shrLoan_right {D : BC.DeclCtx} {Ξ : LftCtx} {x' : Value}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
+    (h : (Value.shrLoan vis ℓ α v).EndLifetimes D Ξ x') :
+    ∃ v', x' = .shrLoan vis ℓ α v' := by
+  cases h with
+  | shrLoan hv hv' _ =>
+      cases hv
+      exact ⟨_, hv'⟩
+  | _ => simp only [reduceCtorEq] at *
+
+/-- **The positional bounds of a shared loan along the metadata ending**: the bounding shared
+    loan and every value of the logical read keep their positions, kinds and initial lifetimes;
+    the read ends at the image of the bounded loan, by the uniqueness of shared loans. -/
+private theorem Value.BoundAtLoan.endLifetimes {D : BC.DeclCtx} {Ξ : LftCtx} {Ω Ω' : Env}
+    (hend : Env.EndLifetimes D Ξ Ω Ω')
+    (hloanUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId} {α α' : Option Lifetime}
+      {v v' : Value}, EnvRead Ω π (.shrLoan vis ℓ α v) → EnvRead Ω π' (.shrLoan vis' ℓ α' v') →
+      π' = π)
+    {U : List (Option Lifetime)} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
+    {v_l v_l' : Value} (hloan : EnvRead Ω π_l (.shrLoan vis ℓ β v_l))
+    (hloan' : EnvRead Ω' π_l (.shrLoan vis ℓ β v_l'))
+    (hU : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l)) :
+    Value.BoundAtLoan Ω' U (.shrLoan vis ℓ β v_l') := by
+  obtain ⟨π_o, vis_o, ℓ_o, ρ_o, w, hro, hρo, hlog⟩ := hU
+  obtain ⟨y, hy, hendy⟩ := hend.read hro
+  obtain ⟨w', rfl⟩ := hendy.shrLoan_right
+  refine ⟨π_o, vis_o, ℓ_o, ρ_o, w', hy, hρo, ?_⟩
+  intro Γ ρ hρ
+  let R : Value → Value → Prop := fun a a' =>
+    ∃ π, EnvRead Ω π a ∧ EnvRead Ω' π a' ∧ a.EndLifetimes D Ξ a'
+  have hcond : ∀ {a a' : Value} {P : PathElems}, a.EndLifetimes D Ξ a' →
+      HiddenPathConds Γ ρ a P → HiddenPathConds Γ ρ a' P := by
+    intro a a' P ha hP
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hPe hb
+      obtain ⟨X, hX, hendX⟩ := ha.read_right hb
+      obtain ⟨Α', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, rfl⟩ := hendX.cyclicMutBorrow_left
+      exact hP.1 P₁ P₂ ℓ' Α' α τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c hPe hX
+    · intro P₁ P₂ vis' ℓ' Α_c β₀ β' τ_f τs v_c hPe hb
+      obtain ⟨X, hX, hendX⟩ := ha.read_right hb
+      obtain ⟨Α', τ'_f, τs', v'_c, rfl⟩ := hendX.cyclicResLoan_left
+      exact hP.2.1 P₁ P₂ vis' ℓ' Α' β₀ β' τ'_f τs' v'_c hPe hX
+    · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hPe hb
+      obtain ⟨X, hX, hendX⟩ := ha.read_right hb
+      obtain ⟨τ'_p_0, τ'_p, v'_c, rfl⟩ := hendX.mutBorrow_left
+      exact hP.2.2.1 P₁ P₂ ℓ' α₀ α τ'_p_0 τ'_p v'_c hPe hX
+    · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β' τ_f τs hPe hb
+      obtain ⟨X, hX, hendX⟩ := ha.read_right hb
+      obtain ⟨τ'_p, v'_c, τ'_f, τs', rfl⟩ := hendX.resLoan_left
+      exact hP.2.2.2 P₁ P₂ res ℓ' α₀ α τ'_p v'_c vis' β₀ β' τ'_f τs' hPe hX
+  obtain ⟨x, hx, π, hxπ, hxπ', -⟩ := (hlog Γ ρ hρ).transport id R R (fun _ h => h)
+    (fun {a a' w P} hR hw hP => by
+      obtain ⟨π, ha, ha', hend_a⟩ := hR
+      obtain ⟨w', hw', hendw⟩ := hend_a.read hw
+      exact ⟨P, w', hw', hcond hend_a hP, π ++ P, ha.append hw, ha'.append hw', hendw⟩)
+    (fun {vis ℓ Α α τ_f τs w'} hR => by
+      obtain ⟨-, -, -, hendw⟩ := hR
+      obtain ⟨Α', τ'_f, τs', rfl⟩ := hendw.cyclicMutLoan_right
+      exact ⟨vis, Α', α, τ'_f, τs', rfl⟩)
+    (fun {π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c} hb => by
+      obtain ⟨z, hz, hendz⟩ := hend.read hb
+      obtain ⟨Α', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, rfl, hendc⟩ := hendz.cyclicMutBorrow_right
+      exact ⟨π, Α', β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hz, π ++ [PathElem.cycle],
+        hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)),
+        hz.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)), hendc⟩)
+    (fun {ℓ Α β₀ β τ_f_0 τ_f τ_p τs w'} hR => by
+      obtain ⟨-, -, -, hendw⟩ := hR
+      obtain ⟨Α', τ'_f_0, τ'_f, τ'_p, τs', rfl⟩ := hendw.cyclicResBorrow_right
+      exact ⟨Α', β, τ'_f_0, τ'_f, τ'_p, τs', rfl⟩)
+    (fun {π vis ℓ Α β₀ β τ_f τs v_c} hl => by
+      obtain ⟨z, hz, hendz⟩ := hend.read hl
+      obtain ⟨Α', τ'_f, τs', v'_c, rfl, hendc⟩ := hendz.cyclicResLoan_right
+      exact ⟨π, vis, Α', β, τ'_f, τs', v'_c, hz, π ++ [PathElem.loan],
+        hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)),
+        hz.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)), hendc⟩)
+    ⟨π_o, hro, hy, hendy⟩
+  have hπ : π = π_l := hloanUnique hloan hxπ
+  subst hπ
+  rw [EnvRead.det hxπ' hloan'] at hx
+  exact hx
+
 private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ Γ₀ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {allowDead : Bool}
@@ -5658,7 +5830,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       hend.read_right hborrow'
     obtain ⟨σ₀, σ, rfl, -, -⟩ :=
       hendBorrow.shrBorrow_right_inv
-    obtain ⟨π_l, vis_l, β, v_l, hloan, hle, -⟩ :=
+    obtain ⟨π_l, vis_l, β, v_l, hloan, hle, U, hαU, hU, -⟩ :=
       hwf.sbToSl hborrow
     obtain ⟨loan', hloan', hendLoan⟩ :=
       hend.read hloan
@@ -5675,16 +5847,15 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hα₀ : BC.LftLiveOpt (Γ.killSet Alpha) (some α₀) := hborrowNone.1
         rw [BorrowCheck.BC.LftCtx.endLft_eq_self hα₀,
           BC.endLifetime_eq_self' hloanNone.1] at hle'
-        refine ⟨π_l, vis_l, β, _, hloan', hle', ?_⟩
-        -- TODO(exadt-w1): the bounded view and its bounds along the metadata ending
-        -- (`EndLifetimes` of every value, `hv_l` for the loan's content). The view:
-        -- `SharedSubtypeVT.endLifetimesCtxRec` (`Typing/SharedSubtypeEndLifetimes.lean`) restated
-        -- on `SharedSubtypeVTB U`, used as for the VT view before the bounded switch
+        refine ⟨π_l, vis_l, β, _, hloan', hle', U, hαU,
+          Value.BoundAtLoan.endLifetimes hend (fun h₁ h₂ => hwf.loanUnique h₁ h₂ rfl rfl)
+            hloan hloan' hU, ?_⟩
+        -- TODO(exadt-w1): the bounded view along the metadata ending (`hv_l` for the loan's
+        -- content): `SharedSubtypeVT.endLifetimesCtxRec` (`Typing/SharedSubtypeEndLifetimes.lean`)
+        -- restated on `SharedSubtypeVTB U`, used as for the VT view before the bounded switch
         -- (`Value.SatBelow.of_endLifetimes`, then `endLifetimesCtxRec` at the mode
         -- `shared-exists(α₀)`, kept by `endLft` since `α₀` is live); the bounds `U` are above the
-        -- live `α₀`, hence not ended. The bounds: `Value.BoundAt` relocated along `hend` (the
-        -- bounding shared loan is above `α₀`, hence kept, and the logical read is kept by
-        -- `EndLifetimes`).
+        -- live `α₀`, hence not ended.
         sorry
     | _ => simp only [reduceCtorEq] at *
 
