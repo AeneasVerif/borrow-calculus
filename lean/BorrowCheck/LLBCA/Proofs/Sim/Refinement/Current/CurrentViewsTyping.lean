@@ -21,15 +21,15 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     ((BC.Compat.closed_iff hD hold).mp (hv.weak hD).toBC_closed)
     (h.toBC_shape.trans hold.toShape)
 
-/-- All old shared typings survive checked current-view changes. The spine
+/-- All old bounded shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
-theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)}
     {Γ_s Γ Γwf : LftCtx} {m : BC.ExtSubtypeMode} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
-    (h : SharedSubtypeVT D Δ Γ m v σ) : SharedSubtypeVT D Δ Γ m w σ := by
+    (h : SharedSubtypeVTB D Δ U Γ m v σ) : SharedSubtypeVTB D Δ U Γ m w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)
@@ -43,10 +43,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .resBorrow rfl ha hb hm hf hs
-  | resLoanExists hv hmE hμ ha hb hp hc hmem hs ih =>
+  | resLoanExists hv hmE hμ hμU ha hb hp hc hmem hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .resLoanExists rfl hmE hμ ha hb hp hc hmem hs
+      exact .resLoanExists rfl hmE hμ hμU ha hb hp hc hmem hs
   | resBorrowExists hv hmE ha hb hmem hp hs =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -97,8 +97,8 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutLoanRightExists hσ hmE (ih hrel hsrc hw) hb
   | resBorrowRightExists hσ hmE hs hb ih =>
       exact .resBorrowRightExists hσ hmE (ih hrel hsrc hw) hb
-  | lower hmE hle hs ih =>
-      exact .lower hmE hle (ih hrel hsrc hw)
+  | lower hmE hle hU hs ih =>
+      exact .lower hmE hle hU (ih hrel hsrc hw)
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       rw [hrel.invert]
