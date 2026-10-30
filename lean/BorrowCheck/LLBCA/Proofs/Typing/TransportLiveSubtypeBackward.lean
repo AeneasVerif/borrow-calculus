@@ -269,6 +269,18 @@ private theorem bcListWork_le_sizeOf (τs : List BC.Value) :
       simp only [bcListWork, bcValueWork, List.cons.sizeOf_spec] at ih ⊢
       omega
 
+private theorem bcListWork_get_le (τs : List BC.Value) (i : Nat) (hi : i < τs.length) :
+    bcValueWork τs[i] ≤ bcListWork τs := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => simp [bcListWork]
+      | succ i =>
+          have := ih i (by simpa using hi)
+          simp only [bcListWork, List.getElem_cons_succ]
+          omega
+
 private theorem Values.WellFormed.append_one {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs : List Value} {v : Value}
     (hvs : Values.WellFormed D Δ Γ Α vs allowDead)
@@ -797,6 +809,19 @@ private theorem notHidden_of_disjoint {τ : BC.Value} {v : Value} {β : Option L
     (hβ : ∀ a, β = some a → a ∈ τ.lifetimes) : v.NotHidden β :=
   fun a ha hmem => Finset.disjoint_left.mp h (hβ a ha) (Multiset.mem_toFinset.mpr hmem)
 
+/-- The lifetime arguments and the lifetimes of the type arguments of a folded ADT type are
+    lifetimes of the type. -/
+private theorem mem_adt_lifetimes {T : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {x : Lifetime} (hx : x ∈ optLftSet αs ∪ tyLftsUnion τs) :
+    x ∈ (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes := by
+  simp only [BC.Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
+    BC.Values.mem_foldl_lifetimes_iff]
+  rcases Finset.mem_union.mp hx with h | h
+  · refine Or.inl ⟨_, List.mem_map_of_mem (mem_optLftSet.mp h), ?_⟩
+    simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]
+  · obtain ⟨τ, hτ, hxτ⟩ := mem_tyLftsUnion.mp h
+    exact Or.inr (Or.inr ⟨τ, hτ, hxτ⟩)
+
 /-- Subtyping keeps the hidden lists, hence their pairwise distinctness. -/
 private theorem Value.HiddenDistinct.of_subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {v v' : Value} (h : Subtype D Δ Γ Α Λ v v') (hd : v.HiddenDistinct) :
@@ -1218,15 +1243,30 @@ private theorem transportTyped_bot (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
     by simp only [Value.cyclicSet, subset_refl],
     by simp only [Value.retained]⟩
 
-/-- Assembling the transports of the components of a tuple into a transport of the tuple
-    (Subtype-Tuple), the `i`-th component transported with the loans of the earlier transported
-    components excluded. Proof-only. -/
-private theorem transportTuple_assemble {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ : LftCtx}
+/-- Transporting the components of a tuple or of a constructor application one by one, the
+    `i`-th component transported with the loans of the other source components and of the
+    earlier transported components excluded (the loan sets of Subtype-Tuple and Subtype-Adt).
+    Proof-only. -/
+private theorem transportFields_build {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vs : List Value} {τs' : List BC.Value}
     (hlen : τs'.length = vs.length) (hΛ : (Value.tuple vs).loanSet ⊆ Λ)
     (hcomp : ∀ i (hi : i < vs.length) (hi' : i < τs'.length) (Λ' : Finset LoanId),
       vs[i].loanSet ⊆ Λ' → TransportKeyConcl D Δ Γ' Γh Γ Α Λ' vs[i] τs'[i]) :
-    TransportKeyConcl D Δ Γ' Γh Γ Α Λ (.tuple vs) (.tuple τs') := by
+    ∃ outs : List Value, ∃ hlenOut : outs.length = vs.length,
+      (∀ k (hk : k < vs.length),
+        Subtype D Δ (.ext Γ) Α
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (outs.take k)).loanSet) vs[k] (outs[k]'(by omega))) ∧
+      (∀ k (hk : k < outs.length), outs[k].toBC = τs'[k]'(by omega)) ∧
+      Values.WellFormed D Δ Γ Α outs true ∧
+      Values.liveTransportWork outs ≤ Values.liveTransportWork vs + bcListWork τs' ∧
+      Values.AllValidLifetimesH Γ' Γh outs ∧
+      (∀ (Alpha : Finset Lifetime), (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+        Values.hardCount Alpha outs ≤ Values.hardCount Alpha vs) ∧
+      Values.resTrueCount outs ≤ Values.resTrueCount vs ∧
+      (∀ i (hi : i < outs.length), outs[i].hiddenAdt ⊆ (vs[i]'(by omega)).hiddenAdt) ∧
+      (∀ i (hi : i < outs.length), outs[i].cyclicSet ⊆ (vs[i]'(by omega)).cyclicSet) ∧
+      (∀ i (hi : i < outs.length), outs[i].retained = (vs[i]'(by omega)).retained) := by
   classical
   have build : ∀ i, (hi : i ≤ vs.length) →
       ∃ outs : List Value,
@@ -1338,27 +1378,44 @@ private theorem transportTuple_assemble {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ :
   have htakeTargets : τs'.take vs.length = τs' := (List.take_eq_self_iff τs').mpr (by omega)
   rw [htakeVs, htakeTargets] at hworkOut
   rw [htakeVs] at hrcOut
+  refine ⟨outs, hlenOut, fun k hk => ?_, fun k hk => htosOut k (by omega) hk, hwfOut, hworkOut,
+    hvalidOut, fun Alpha hdead => ?_, hrcOut, fun i hi => hhidOut i (by omega) hi,
+    fun i hi => hcycOut i (by omega) hi, fun i hi => hretOut i (by omega) hi⟩
+  · apply Subtype.antiLoanSet (hsub := hsubsOut k hk (by omega))
+    intro ℓ hℓ
+    simp only [Finset.mem_union] at hℓ ⊢
+    rcases hℓ with (hbase | hprefix)
+    · rcases hbase with hbase | hother
+      · exact Or.inl hbase
+      · exact Or.inl (hΛ (tupleLoanSet_mono
+          (fun w hw => by
+            simp only [List.mem_append] at hw
+            rcases hw with hw | hw
+            · exact List.mem_of_mem_take hw
+            · exact List.mem_of_mem_drop hw)
+          hother))
+    · exact Or.inr hprefix
+  · have h := hcleanOut Alpha hdead
+    rwa [htakeVs] at h
+
+/-- Assembling the transports of the components of a tuple into a transport of the tuple
+    (Subtype-Tuple), the `i`-th component transported with the loans of the earlier transported
+    components excluded. Proof-only. -/
+private theorem transportTuple_assemble {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {vs : List Value} {τs' : List BC.Value}
+    (hlen : τs'.length = vs.length) (hΛ : (Value.tuple vs).loanSet ⊆ Λ)
+    (hcomp : ∀ i (hi : i < vs.length) (hi' : i < τs'.length) (Λ' : Finset LoanId),
+      vs[i].loanSet ⊆ Λ' → TransportKeyConcl D Δ Γ' Γh Γ Α Λ' vs[i] τs'[i]) :
+    TransportKeyConcl D Δ Γ' Γh Γ Α Λ (.tuple vs) (.tuple τs') := by
+  obtain ⟨outs, hlenOut, hsubs, htos, hwfOut, hworkOut, hvalidOut, hcleanOut, hrcOut, hhidOut,
+      hcycOut, hretOut⟩ := transportFields_build hlen hΛ hcomp
   have hbcWork := bcListWork_le_tuple τs'
   exact ⟨.tuple outs,
-    .tuple rfl rfl hlenOut.symm (fun i hi => by
-      apply Subtype.antiLoanSet (hsub := hsubsOut i hi (by omega))
-      intro ℓ hℓ
-      simp only [Finset.mem_union] at hℓ ⊢
-      rcases hℓ with (hbase | hprefix)
-      · rcases hbase with hbase | hother
-        · exact Or.inl hbase
-        · exact Or.inl (hΛ (tupleLoanSet_mono
-            (fun w hw => by
-              simp only [List.mem_append] at hw
-              rcases hw with hw | hw
-              · exact List.mem_of_mem_take hw
-              · exact List.mem_of_mem_drop hw)
-            hother))
-      · exact Or.inr hprefix),
+    .tuple rfl rfl hlenOut.symm (fun i hi => hsubs i hi),
     (by
       simp only [Value.toBC]
       exact congrArg BC.Value.tuple
-        (Values.toBC_map_eq (by omega) (fun i hi => htosOut i (by omega) hi))),
+        (Values.toBC_map_eq (by omega) (fun i hi => htos i hi))),
     hwfOut,
     by
       simp only [Value.liveTransportWork]
@@ -1366,16 +1423,13 @@ private theorem transportTuple_assemble {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ :
     hvalidOut,
     fun Alpha hdead => by
       have h := hcleanOut Alpha hdead
-      simpa only [Value.hardCount, List.take_length] using h,
+      simpa only [Value.hardCount] using h,
     by simpa only [Value.resTrueCount] using hrcOut,
-    hiddenAdt_tuple_pointwise (by omega) (fun i hi => by
-      simpa only [List.get_eq_getElem] using hhidOut i (by omega) hi),
-    cyclicSet_tuple_pointwise (by omega) (fun i hi => by
-      simpa only [List.get_eq_getElem] using hcycOut i (by omega) hi),
+    hiddenAdt_tuple_pointwise hlenOut hhidOut,
+    cyclicSet_tuple_pointwise hlenOut hcycOut,
     by
       simp only [Value.retained]
-      exact retained_foldl_congr (by omega) (fun i hi => by
-        simpa only [List.get_eq_getElem] using hretOut i (by omega) hi)⟩
+      exact retained_foldl_congr hlenOut hretOut⟩
 
 /-- **Typed transport** (`Key′`): `key` driven by a positional typing `v ≤ τ₁` of the source
     followed by one binding-free trans-free step `τ₁ ≤ τ'`, instead of a step from the image of
@@ -1775,14 +1829,678 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
         | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | adt | cons
         | consAdt | adtStruct | adtStructAdt | fnPtr =>
       simp only [reduceCtorEq] at *
-  case cons | fold | mutBorrow | cyclicMutBorrow | resLoan =>
-    -- TODO(exadt-w4): Key′ at HasType-Cons, -Fold, -MutableBorrow, -CyclicMutableBorrow and
-    -- -ReservedLoan: dispatch the generic steps as in the Tuple case, invert the shape steps
-    -- (Subtype-Cons / -Cons-Adt; Subtype-Adt / -Adt-Struct / folded round trip, folding at the
-    -- arguments of the target; Subtype-MutableBorrow; Subtype-ReservedLoan /
-    -- ReservedLoan-Left) and recurse into the component typings, as the corresponding cases
-    -- of `key`.
-    sorry
+  case mutBorrow Γx Α Yx Ux Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hs htg hαβ
+      _ hprom _ _ _ _ hUY _ ht₀ _ =>
+    intro htSelf Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs htg
+    rw [hctx] at hαβ ht₀
+    have hle₀ : BC.LftLe Γ α (some α₀) := hwf.1
+    have hpromE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p := by
+      have h := hprom.unseal
+      rw [hctx] at h
+      exact h
+    have hwτ₁ : BC.Value.WellFormed D Δ.toBC (.mutBorrow β τ'_p τ'_c) :=
+      (hctx ▸ htSelf.toHasType hex hdist).wf_fwd hD (hwf.weak hD).toBCWF
+    have ht₁ : HasTypeY D Δ Γx (BC.LftSet.filterLe Γ (some α₀) Α) Y_c U_c v_c τ'_c :=
+      ht₀.retarget_alpha hUY (S := Y_c.toFinset ∪ Γx.consumed ∪ v_c.hiddenOf.toFinset) hex
+        (fun γ hγ => by simp [hγ]) (fun γ hγ => by simp [hγ]) (fun γ hγ => by simp [hγ])
+        (fun x hx => by
+          obtain ⟨hv, hxα, y, hy, hxy⟩ := BC.LftSet.mem_filterLe.mp hx
+          exact Or.inr (Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hv, .trans hxα hle₀, y, hy, hxy⟩)))
+    have mbStep : ∀ {γ : Option Lifetime} {τ''_p τ''_c : BC.Value},
+        τ' = .mutBorrow γ τ''_p τ''_c → BC.LftGe Γ β γ →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ''_p τ'_p →
+        BC.ExtSubtypeTF D Δ.toBC Γ (BC.LftSet.filterLe Γ (some α₀) Α) τ'_c τ''_c →
+        TransportKeyConcl D Δ Γ' Γh Γ Α Λ (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) τ' := by
+      intro γ τ''_p τ''_c hτ' hβγ hp hc
+      subst hτ'
+      have hwτ' : BC.Value.WellFormed D Δ.toBC (.mutBorrow γ τ''_p τ''_c) :=
+        hstep.toExtSubtype.wf_fwd hD hwτ₁
+      have hallτ's := hallτ'
+      avl_simp at hallτ's
+      have hΛInner : v_c.loanSet ⊆ insert ℓ Λ := by
+        intro x hx
+        exact Finset.mem_insert_of_mem (hΛ (by
+          rw [Value.loanSet_mutBorrow]
+          exact Finset.mem_insert_of_mem hx))
+      obtain ⟨v', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+        ihn (v_c.liveTransportWork + bcValueWork τ''_c + 1) (by
+            simp only [Value.liveTransportWork, bcValueWork,
+              BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
+            omega) ht₁ hctx hex hΛInner hwf.2.2.2.1 hvalid.2.2.2.2 hallτ's.2.2 hc (by omega)
+          (by simpa only [Value.resTrueCount] using hk)
+          (Disjoint.mono (by sub_comp) (by sub_comp) hnhτ')
+          (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+      have hcompat' : BC.Compat D τ''_c τ''_p :=
+        BC.Compat.symm (BC.Value.WellFormed.mutBorrow_iff.mp hwτ').1
+      exact ⟨.mutBorrow ℓ α₀ γ τ_p_0 τ''_p v',
+        .mutBorrow rfl rfl (BC.LftLe.trans hβγ hαβ) (toExtSealE (BC.ExtSubtype.trans_ext hp hpromE))
+          hsubV,
+        (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']),
+        ⟨BC.LftLe.trans hβγ (BC.LftLe.trans hαβ hle₀),
+          (by simpa only [CompatType, hto'] using hcompat'),
+          BC.ExtSubtype.trans_ext hp (BC.ExtSubtype.trans_ext hpromE hwf.2.2.1), hwf',
+          (BC.Value.WellFormed.mutBorrow_iff.mp hwτ').2.1⟩,
+        by
+          simp only [Value.liveTransportWork, bcValueWork,
+            BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hwork' ⊢
+          have := sizeOf_le_coe γ
+          omega,
+        ⟨hvalid.1, hallτ's.1, hvalid.2.2.1, hallτ's.2.1, hvalid'⟩,
+        fun Alpha hdead => by
+          have h := hclean' Alpha hdead
+          simp only [Value.hardCount]
+          omega,
+        by simpa only [Value.resTrueCount] using hrc',
+        by simpa only [Value.hiddenAdt] using hhid',
+        by simpa only [Value.cyclicSet] using hcyc',
+        by simp only [Value.retained, hret']⟩
+    cases hstep
+    case refl heq =>
+      exact mbStep heq.symm (BC.LftLe.refl rfl)
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_ext _ _))
+        (.refl rfl)
+    case mutBorrow _ hβγ hp hc hsrc htgt =>
+      injection hsrc with hsrcα hsrcp hsrcc
+      simp only [BC.LftVar.monadLift_inj] at hsrcα
+      subst hsrcα hsrcp hsrcc
+      exact mbStep htgt hβγ hp.toExtSubtype
+        (hc.retarget_alpha (BC.AlphaRetarget.filterLe_le (BC.LftLe.trans hαβ hle₀)))
+    case mutLoanSame hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanSame ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case mutLoanRight hinner hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanRight hD ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner
+        hforget hsize hk hnhτ' hdist hhidΓ
+    case shrLoanRight hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_shrLoanRight ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case resLoanRight hpc hcf _ _ hdead hcont htgt =>
+      subst htgt
+      exact transportTyped_resLoanRight hD htSelf hctx hex hwf hvalid hallτ' hdead hpc hcf hcont
+        hdist
+    case resBorrowRight _ hcont htgt =>
+      subst htgt
+      exact transportTyped_resBorrowRight hD htSelf hctx hex hwf hvalid hallτ' hcont hdist
+    case bot hcompat hwb hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_bot hD htSelf hctx hex hwf hvalid hforget hcompat hwb hdist hhidΓ
+    case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | shrBorrow
+        | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft
+        | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | adt | cons
+        | consAdt | adtStruct | adtStructAdt | fnPtr =>
+      simp only [reduceCtorEq] at *
+  case resLoan Γx Α Yx Ux Y_c U_c source target ℓ α₀ β₀ α α' β β' vis τ_p τ'_p τ'_c τ_f τ'_f
+      τ_s v_c hs htg hαα' hββ' _ hprom hfut _ _ _ _ _ _ hUY _ ht₀ _ =>
+    intro htSelf Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs htg
+    rw [hctx] at hαα' hββ' ht₀
+    have hle₀ : BC.LftLe Γ α (some α₀) := hwf.1
+    have hpromE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p := by
+      have h := hprom.unseal
+      rw [hctx] at h
+      exact h
+    have hfutE : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular (latestFuture τ_f τ_s) τ'_f := by
+      have h := hfut.unseal
+      rw [hctx] at h
+      exact h
+    have ht₁ : HasTypeY D Δ Γx (BC.LftSet.filterLe Γ (some α₀) Α) Y_c U_c v_c τ'_c :=
+      ht₀.retarget_alpha hUY (S := Y_c.toFinset ∪ Γx.consumed ∪ v_c.hiddenOf.toFinset) hex
+        (fun γ hγ => by simp [hγ]) (fun γ hγ => by simp [hγ]) (fun γ hγ => by simp [hγ])
+        (fun x hx => by
+          obtain ⟨hv, hxα, y, hy, hxy⟩ := BC.LftSet.mem_filterLe.mp hx
+          exact Or.inr (Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hv, .trans hxα hle₀, y, hy, hxy⟩)))
+    have rlStep : ∀ {α'' β'' : Option Lifetime} {τ''_p τ''_c τ''_f : BC.Value},
+        τ' = .resLoan α'' τ''_p τ''_c β'' τ''_f → BC.LftGe Γ α' α'' → BC.LftLe Γ β' β'' →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ''_p τ'_p →
+        BC.ExtSubtypeTF D Δ.toBC Γ (BC.LftSet.filterLe Γ (some α₀) Α) τ'_c τ''_c →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular τ'_f τ''_f →
+        TransportKeyConcl D Δ Γ' Γh Γ Α Λ
+          (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s) τ' := by
+      intro α'' β'' τ''_p τ''_c τ''_f hτ' hα'' hβ'' hp hc hf
+      subst hτ'
+      have hallτ's := hallτ'
+      avl_simp at hallτ's
+      have hΛc : v_c.loanSet ⊆ insert ℓ Λ := by
+        intro l hl
+        exact Finset.mem_insert_of_mem (hΛ (by
+          simpa only [Value.loanSet, Value.loans, List.toFinset_cons,
+            List.toFinset_append, Finset.mem_insert, Finset.mem_union]
+            using Or.inr hl))
+      obtain ⟨v', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+        ihn (v_c.liveTransportWork + bcValueWork τ''_c + 1) (by
+            simp only [Value.liveTransportWork, bcValueWork, ↓reduceIte,
+              BC.Value.resLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
+            omega) ht₁ hctx hex hΛc hwf.2.2.2.1 hvalid.2.2.2.2.1 hallτ's.2.2.2.1 hc (by omega)
+          (by simp only [Value.resTrueCount] at hk; omega)
+          (Disjoint.mono (by sub_comp) (by sub_comp) hnhτ')
+          (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+      have hseq := subtypeSequence.append_one_ext hwf.2.2.2.2.2.2.1
+        (BC.ExtSubtype.trans_ext hfutE hf)
+      have hsubR : Subtype D Δ (.ext Γ) Α Λ
+          (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s)
+          (.resLoan true ℓ α₀ α'' τ''_p v' true β₀ β'' τ_f (τ_s ++ [τ''_f])) :=
+        .resLoan rfl rfl (BC.LftLe.trans hα'' hαα') (BC.LftLe.trans hββ' hβ'')
+          (toExtSealE (BC.ExtSubtype.trans_ext hp hpromE)) hsubV (List.prefix_append _ _) hseq
+          (by simp) (by simp) (by simp) (by simp)
+      refine ⟨_, hsubR, ?_, hwf.subtype hD hsubR, ?_, ?_, ?_, ?_,
+        by simpa only [Value.hiddenAdt] using hhid',
+        by simpa only [Value.cyclicSet] using hcyc',
+        by simp only [Value.retained, hret']⟩
+      · simp only [Value.toBC, hto', latestFuture_append_one, BC.LftVar.monadLift_eq_ofOpt]
+      · simp only [Value.liveTransportWork, bcListWork_append_one, ↓reduceIte,
+          bcValueWork, BC.Value.resLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hwork' ⊢
+        have := sizeOf_le_coe α''
+        have := sizeOf_le_coe β''
+        omega
+      · refine ⟨hvalid.1, hallτ's.1, hvalid.2.2.1, hallτ's.2.1, hvalid', hallτ's.2.2.1,
+          hvalid.2.2.2.2.2.2.1, ?_⟩
+        intro σ hσ
+        rcases List.mem_append.mp hσ with hσ | hσ
+        · exact hvalid.2.2.2.2.2.2.2 σ hσ
+        · exact List.mem_singleton.mp hσ ▸ hallτ's.2.2.2.2
+      · intro Alpha hdead
+        have hh := hclean' Alpha hdead
+        simp only [Value.hardCount]
+        omega
+      · simp only [Value.resTrueCount]
+        omega
+    cases hstep
+    case refl heq =>
+      exact rlStep heq.symm (BC.LftLe.refl rfl) (BC.LftLe.refl rfl)
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_ext _ _)) (.refl rfl)
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_ext _ _))
+    case resLoan _ hα'' hβ'' hp hc hf hsrc htgt =>
+      injection hsrc with hsrcα hsrcp hsrcc hsrcβ hsrcf
+      simp only [BC.LftVar.monadLift_inj] at hsrcα hsrcβ
+      subst hsrcα hsrcp hsrcc hsrcβ hsrcf
+      exact rlStep htgt hα'' hβ'' hp.toExtSubtype
+        (hc.retarget_alpha (BC.AlphaRetarget.filterLe_le (BC.LftLe.trans hαα' hle₀)))
+        hf.toExtSubtype
+    case resLoanLeft =>
+      -- TODO(exadt-w4): Key′ at HasType-ReservedLoan followed by ReservedLoan-Left. `key`
+      -- settles the loan by transporting its content to an erasure of the step's current
+      -- type, at a smaller count of pending reservations (`ihk`, not available to Key′,
+      -- which runs at a fixed count), and needs the content's image free of its hidden
+      -- lists, which the typing does not give.
+      sorry
+    case mutLoanSame hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanSame ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case mutLoanRight hinner hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanRight hD ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner
+        hforget hsize hk hnhτ' hdist hhidΓ
+    case shrLoanRight hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_shrLoanRight ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case resLoanRight hpc hcf _ _ hdead hcont htgt =>
+      subst htgt
+      exact transportTyped_resLoanRight hD htSelf hctx hex hwf hvalid hallτ' hdead hpc hcf hcont
+        hdist
+    case resBorrowRight _ hcont htgt =>
+      subst htgt
+      exact transportTyped_resBorrowRight hD htSelf hctx hex hwf hvalid hallτ' hcont hdist
+    case bot hcompat hwb hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_bot hD htSelf hctx hex hwf hvalid hforget hcompat hwb hdist hhidΓ
+    case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | mutBorrow
+        | shrBorrow | mutLoan | shrLoan | resBorrow | resBorrowLeft
+        | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | adt | cons
+        | consAdt | adtStruct | adtStructAdt | fnPtr =>
+      simp only [reduceCtorEq] at *
+  case cyclicMutBorrow Γx Α Yx Ux Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
+      hs htg hαβ _ hprom _ _ hY₂h _ _ hY₂disj hch _ _ htc _ =>
+    intro htSelf Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs htg
+    rw [hctx] at hαβ
+    have hpromE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p := by
+      have h := hprom.unseal
+      rw [hctx] at h
+      exact h
+    have hchE : Chain D Δ (.ext Γ) Y₂ ∅ .regular τ_c τ'_c := hch.toExt hctx hex
+    have htcE : HasType D Δ Γ ∅ v_c τ'_c := by
+      have h : HasType D Δ Γx.ctx ∅ v_c τ'_c := htc
+      rw [hctx] at h
+      exact h
+    have cmbStep : ∀ {γ : Option Lifetime} {τ''_p τ''_c : BC.Value},
+        τ' = .mutBorrow γ τ''_p τ''_c → BC.LftGe Γ β γ →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ''_p τ'_p →
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_c τ''_c →
+        Y₂.toFinset ∩ (optLftSet [α, γ] ∪ τ_p.lifetimes ∪ τ''_p.lifetimes) = ∅ →
+        TransportKeyConcl D Δ Γ' Γh Γ Α Λ
+          (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) τ' := by
+      intro γ τ''_p τ''_c hτ' hβγ hp hc hY
+      subst hτ'
+      have hallτ's := hallτ'
+      avl_simp at hallτ's
+      have hsubR : Subtype D Δ (.ext Γ) Α Λ
+          (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
+          (.cyclicMutBorrow ℓ Α_c γ τ_p_0 τ''_p τ_c_0 τ''_c v_c) :=
+        .cyclicMutBorrow rfl rfl (BC.LftLe.trans hβγ hαβ)
+          (toExtSealE (BC.ExtSubtype.trans_ext hp hpromE)) (hchE.snoc hc) hY₂h hY (.refl rfl)
+          (HasType.trans_ext htcE hc)
+      refine ⟨_, hsubR, by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt],
+        hwf.subtype hD hsubR, ?_,
+        ⟨hallτ's.1, hvalid.2.1, hvalid.2.2.1, hallτ's.2.1, hvalid.2.2.2.2.1, hallτ's.2.2,
+          hvalid.2.2.2.2.2.2⟩,
+        fun _ _ => Nat.le_refl _, Nat.le_refl _,
+        by simp only [Value.hiddenAdt, subset_refl],
+        by simp only [Value.cyclicSet, subset_refl],
+        by simp only [Value.retained]⟩
+      simp only [Value.liveTransportWork, bcValueWork,
+        BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
+      have := sizeOf_le_coe γ
+      omega
+    cases hstep
+    case refl heq =>
+      exact cmbStep heq.symm (BC.LftLe.refl rfl)
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_ext _ _))
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_ext _ _)) hY₂disj
+    case mutBorrow _ hβγ hp hc hsrc htgt =>
+      injection hsrc with hsrcα hsrcp hsrcc
+      simp only [BC.LftVar.monadLift_inj] at hsrcα
+      subst hsrcα hsrcp hsrcc
+      rename_i γ τ''_p τ''_c _
+      have hc' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_c τ''_c :=
+        (hc.retarget_alpha (alphaRetarget_filterLe_dead (hwf.2.1.leDead hαβ))).toExtSubtype
+      by_cases hY : Y₂.toFinset ∩ (optLftSet [α, γ] ∪ τ_p.lifetimes ∪ τ''_p.lifetimes) = ∅
+      case pos =>
+        exact cmbStep htgt hβγ hp.toExtSubtype hc' hY
+      case neg =>
+        -- TODO(exadt-w4): Key′ at HasType-CyclicMutableBorrow (binding chain `Y₂`) followed by
+        -- Subtype-MutableBorrow: Subtype-CyclicMutableBorrow needs the new lifetime and promise
+        -- of the target to avoid `Y₂ ⊆ hidden(v_c)`. The target avoids `hidden_adt(v_c)`; its
+        -- meeting with the retained part of `Y₂` is excluded by no hypothesis (as for the
+        -- hidden-lifetime MutableLoan-Right case).
+        sorry
+    case mutLoanSame hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanSame ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case mutLoanRight hinner hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanRight hD ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner
+        hforget hsize hk hnhτ' hdist hhidΓ
+    case shrLoanRight hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_shrLoanRight ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case resLoanRight hpc hcf _ _ hdead hcont htgt =>
+      subst htgt
+      exact transportTyped_resLoanRight hD htSelf hctx hex hwf hvalid hallτ' hdead hpc hcf hcont
+        hdist
+    case resBorrowRight _ hcont htgt =>
+      subst htgt
+      exact transportTyped_resBorrowRight hD htSelf hctx hex hwf hvalid hallτ' hcont hdist
+    case bot hcompat hwb hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_bot hD htSelf hctx hex hwf hvalid hforget hcompat hwb hdist hhidΓ
+    case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | shrBorrow
+        | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft
+        | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | adt | cons
+        | consAdt | adtStruct | adtStructAdt | fnPtr =>
+      simp only [reduceCtorEq] at *
+  case cons Γx Α Yx Ux source target T nc αs? τs υs ηs τs' Ys Us hs htg hlen _ _ _ _ _ _ htyps
+      ih =>
+    intro htSelf Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs htg
+    obtain ⟨T_d, hd, hshape, -, -, -, hconsη, -⟩ := hwf.1
+    have hnone := hshape.mp rfl
+    subst hnone
+    /- The fields, transported along their typings (structural recursion) to the targets `μs`
+       of their steps. -/
+    have fieldsStep : ∀ {μs : List BC.Value} (hlenμ : μs.length = υs.length),
+        BC.Values.AllValidLifetimes Γ' μs →
+        (∀ k (hk : k < τs'.length) (hk' : k < μs.length),
+          BC.ExtSubtypeTF D Δ.toBC Γ Α τs'[k] μs[k]) →
+        Values.liveTransportWork υs + bcListWork μs < n →
+        (∀ k (hk : k < μs.length) (hk' : k < υs.length),
+          Disjoint μs[k].lifetimes υs[k].hiddenAdt) →
+        ∃ outs : List Value, ∃ hlenOut : outs.length = υs.length,
+          (∀ k (hk : k < υs.length),
+            Subtype D Δ (.ext Γ) Α
+              ((Λ ∪ (Value.tuple (υs.take k ++ υs.drop (k + 1))).loanSet) ∪
+                (Value.tuple (outs.take k)).loanSet) υs[k] (outs[k]'(by omega))) ∧
+          (∀ k (hk : k < outs.length), outs[k].toBC = μs[k]'(by omega)) ∧
+          Values.WellFormed D Δ Γ Α outs true ∧
+          Values.liveTransportWork outs ≤ Values.liveTransportWork υs + bcListWork μs ∧
+          Values.AllValidLifetimesH Γ' Γh outs ∧
+          (∀ (Alpha : Finset Lifetime), (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+            Values.hardCount Alpha outs ≤ Values.hardCount Alpha υs) ∧
+          Values.resTrueCount outs ≤ Values.resTrueCount υs ∧
+          (∀ i (hi : i < outs.length), outs[i].hiddenAdt ⊆ (υs[i]'(by omega)).hiddenAdt) ∧
+          (∀ i (hi : i < outs.length), outs[i].cyclicSet ⊆ (υs[i]'(by omega)).cyclicSet) ∧
+          (∀ i (hi : i < outs.length), outs[i].retained = (υs[i]'(by omega)).retained) := by
+      intro μs hlenμ hallμs hfields hsizeμ hnhμ
+      exact transportFields_build hlenμ hΛ (fun i hi hi' Λ' hΛ' =>
+        ih i hi (by omega) (by omega) (by omega) (htyps i hi (by omega) (by omega) (by omega))
+          (by simpa [BC.ExtLftCtx.withConsumed] using hctx)
+          (by simpa [BC.ExtLftCtx.withConsumed] using hex)
+          hΛ' (Values.WellFormed.get hwf.2.1 i hi) (Values.AllValidLifetimesH.get hvalid.1 i hi)
+          (BC.Values.AllValidLifetimes.get hallμs i hi') (hfields i (by omega) hi')
+          (by
+            have hvWork := Values.liveTransportWork_get_le υs i hi
+            have hbc := bcListWork_get_le μs i hi'
+            omega)
+          (le_trans (Values.resTrueCount_get_le υs i hi)
+            (by simpa only [Value.resTrueCount] using hk))
+          (hnhμ i hi' hi)
+          (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+          (Read.hiddenOf_mem hhidΓ (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))))
+    have consStep : ∀ {τs'' μs : List BC.Value}, τ' = .cons T nc τs'' μs →
+        (hlenτ : τs.length = τs''.length) → (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs''[j]) →
+        (hlenμ : μs.length = υs.length) →
+        (∀ k (hk : k < τs'.length) (hk' : k < μs.length),
+          BC.ExtSubtypeTF D Δ.toBC Γ Α τs'[k] μs[k]) →
+        TransportKeyConcl D Δ Γ' Γh Γ Α Λ (.adt T nc true none τs υs ηs) τ' := by
+      intro τs'' μs hτ' hlenτ hargs hlenμ hfields
+      subst hτ'
+      have hallμs : BC.Values.AllValidLifetimes Γ' μs := by
+        avl_simp at hallτ'
+        exact hallτ'
+      have hbcWork := bcListWork_le_sizeOf μs
+      obtain ⟨outs, hlenOut, hsubs, htos, -, hworkOut, hvalidOut, hcleanOut, hrcOut, hhidOut,
+          hcycOut, hretOut⟩ := fieldsStep hlenμ hallμs hfields
+        (by
+          simp only [Value.liveTransportWork, bcValueWork, BC.Value.cons.sizeOf_spec] at hsize
+          omega)
+        (fun k hk hk' => Disjoint.mono (lifetimes_cons_get _ _ _ _ k hk)
+          (hiddenAdt_adt_get υs ηs k hk') hnhτ')
+      have hsubR : Subtype D Δ (.ext Γ) Α Λ (.adt T nc true none τs υs ηs)
+          (.adt T nc true none τs'' outs ηs) :=
+        .adt rfl rfl (by simp) (by simp) hlenτ hargs (by simp) hlenOut.symm
+          (fun k hk => hsubs k hk) (by simp)
+      refine ⟨_, hsubR,
+        (by
+          simp only [Value.toBC]
+          exact congrArg (BC.Value.cons T nc τs'')
+            (Values.toBC_map_eq (by omega) (fun k hk => htos k hk))),
+        hwf.subtype hD hsubR, ?_, ⟨hvalidOut, hvalid.2⟩, ?_, ?_,
+        hiddenAdt_adt_pointwise hlenOut hhidOut, cyclicSet_adt_pointwise hlenOut hcycOut,
+        by
+          simp only [Value.retained]
+          exact retained_foldl_congr hlenOut hretOut⟩
+      · simp only [Value.liveTransportWork, bcValueWork, BC.Value.cons.sizeOf_spec]
+        omega
+      · intro Alpha hdead
+        have h := hcleanOut Alpha hdead
+        simpa only [Value.hardCount] using h
+      · simpa only [Value.resTrueCount] using hrcOut
+    cases hstep
+    case refl heq =>
+      exact consStep heq.symm rfl (fun j hj => BC.Compat.refl rfl) hlen
+        (fun _ _ _ => .refl rfl)
+    case cons hlenτ hargs hlenμ _ hfields hsrc htgt =>
+      injection hsrc with hsrcT hsrcn hsrcτ hsrcμ
+      subst hsrcT hsrcn hsrcτ hsrcμ
+      exact consStep htgt hlenτ hargs (by omega) (fun k hk _ => hfields k hk)
+    case mutLoanSame hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanSame ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case mutLoanRight hinner hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanRight hD ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner
+        hforget hsize hk hnhτ' hdist hhidΓ
+    case shrLoanRight hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_shrLoanRight ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case resLoanRight hpc hcf _ _ hdead hcont htgt =>
+      subst htgt
+      exact transportTyped_resLoanRight hD htSelf hctx hex hwf hvalid hallτ' hdead hpc hcf hcont
+        hdist
+    case resBorrowRight _ hcont htgt =>
+      subst htgt
+      exact transportTyped_resBorrowRight hD htSelf hctx hex hwf hvalid hallτ' hcont hdist
+    case bot hcompat hwb hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_bot hD htSelf hctx hex hwf hvalid hforget hcompat hwb hdist hhidΓ
+    case consAdt τf hd' hlenα hlenτ hargs _ hnlt hnoex hft hlenυ hfields hsrc htgt =>
+      injection hsrc with hsrcT hsrcn hsrcτ hsrcμ
+      subst hsrcT hsrcn hsrcτ hsrcμ htgt hft
+      rename_i αs' τs'' _
+      obtain rfl := hd.unique hd'
+      -- a constructor without existential lifetimes hides no lifetime
+      obtain rfl : ηs = [] := by
+        rcases hconsη rfl with h | h
+        · exact h
+        · simpa [hnoex] using h
+      /- The fields keep their values: each is typed at its declared field type by its typing
+         followed by the step. -/
+      have hhasType : ∀ k (hk : k < υs.length)
+          (hk' : k < (T_d.fieldTypes nc αs' τs'' []).length),
+          HasType D Δ Γ Α υs[k] (T_d.fieldTypes nc αs' τs'' [])[k] := by
+        intro k hk hk'
+        have hdk : υs[k].HiddenDistinct :=
+          hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))
+        have h := (htyps k hk (by omega) (by omega) (by omega)).toHasType
+          (by simpa [BC.ExtLftCtx.withConsumed] using hex) hdk
+        simp only [BC.ExtLftCtx.withConsumed, hctx] at h
+        exact h.trans_ext (hfields k (by omega)).toExtSubtype
+      have hsubR : Subtype D Δ (.ext Γ) Α Λ (.adt T nc true none τs υs [])
+          (.adt T nc false (some αs') τs'' υs []) :=
+        .adt rfl rfl (by simp) (by simp) hlenτ hargs (by simp) rfl (fun k _ => .refl rfl)
+          (fun _ => ⟨T_d, αs', rfl, hd, hlenα, hnlt, by simp [hnoex], by simp,
+            fun τf hτf k hk hk' => by
+              subst hτf
+              exact hhasType k (by simpa using hk) hk'⟩)
+      refine ⟨_, hsubR, (by simp only [Value.toBC, coeLfts_eq_map]), hwf.subtype hD hsubR, ?_,
+        ?_, fun _ _ => Nat.le_refl _, Nat.le_refl _,
+        by simp only [Value.hiddenAdt, subset_refl],
+        by simp only [Value.cyclicSet, subset_refl],
+        by simp only [Value.retained]⟩
+      · simp only [Value.liveTransportWork]
+        omega
+      · simp only [Value.AllValidLifetimesH] at hvalid ⊢
+        rw [BC.Value.AllValidLifetimes_adt] at hallτ'
+        refine ⟨liveLfts_of_validOrBound hallτ'.1, ?_, hvalid⟩
+        intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+        exact hallτ'.2 _ (List.getElem_mem hj)
+    case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | mutBorrow
+        | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft
+        | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | adt
+        | adtStruct | adtStructAdt | fnPtr =>
+      simp only [reduceCtorEq] at *
+  case fold Γx Α Yx Ux source target T T_d nc αs? αs' τs τs' υs ηs τf Ys Us hs htg hd hnlt
+      hlenα hlenτ hcompat hηlen _ _ _ _ hηdisj hft _ _ _ _ _ _ _ _ htyps ih =>
+    intro htSelf Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs htg hft
+    obtain ⟨T_d₀, hd₀, hshape, -, hlenτs, -⟩ := hwf.1
+    have hnone := hshape.mp rfl
+    subst hnone
+    obtain rfl := hd.unique hd₀
+    have hwτ₁ : BC.Value.WellFormed D Δ.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
+      (hctx ▸ htSelf.toHasType hex hdist).wf_fwd hD (hwf.weak hD).toBCWF
+    have hwτs' : ∀ t ∈ τs', t.WellFormed D Δ.toBC := (BC.Value.WellFormed.adt_iff.mp hwτ₁).2.1
+    /- Each field is typed at its declared field type by its own typing. -/
+    have hfieldTy : ∀ k (hk : k < υs.length)
+        (hk' : k < (T_d.fieldTypes nc αs' τs' (ηs.map some)).length),
+        HasType D Δ Γ Α υs[k] (T_d.fieldTypes nc αs' τs' (ηs.map some))[k] := by
+      intro k hk hk'
+      have hdk : υs[k].HiddenDistinct :=
+        hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))
+      have h := (htyps k hk hk' (by omega) (by omega)).toHasType
+        (by simpa [BC.ExtLftCtx.withConsumed] using hex) hdk
+      simp only [BC.ExtLftCtx.withConsumed, hctx] at h
+      exact h
+    /- Folding the constructor application at the target's arguments (Subtype-Adt to a folded
+       value); the fields keep their values. -/
+    have foldStep : ∀ {αs'' : List (Option Lifetime)} {τs'' : List BC.Value},
+        τ' = .adt T (αs''.map BC.LftVar.ofOpt) τs'' → αs''.length = T_d.lifetimes.length →
+        (hlenτ'' : τs.length = τs''.length) → (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs''[j]) →
+        (∀ k (hk : k < υs.length)
+          (hk' : k < (T_d.fieldTypes nc αs'' τs'' (ηs.map some)).length),
+          HasType D Δ Γ Α υs[k] (T_d.fieldTypes nc αs'' τs'' (ηs.map some))[k]) →
+        TransportKeyConcl D Δ Γ' Γh Γ Α Λ (.adt T nc true none τs υs ηs) τ' := by
+      intro αs'' τs'' hτ' hlenα'' hlenτ'' hargs hty
+      subst hτ'
+      have hηd : ηs.toFinset ∩ (optLftSet αs'' ∪ tyLftsUnion τs'') = ∅ := by
+        ext x
+        simp only [Finset.mem_inter, Finset.notMem_empty, iff_false, not_and]
+        intro hxη hx
+        exact Finset.disjoint_left.mp hnhτ' (mem_adt_lifetimes hx)
+          (by simp only [Value.hiddenAdt, Finset.mem_union]; exact Or.inr hxη)
+      have hsubR : Subtype D Δ (.ext Γ) Α Λ (.adt T nc true none τs υs ηs)
+          (.adt T nc false (some αs'') τs'' υs ηs) :=
+        .adt rfl rfl (by simp) (by simp) hlenτ'' hargs (by simp) rfl (fun k _ => .refl rfl)
+          (fun _ => ⟨T_d, αs'', rfl, hd, hlenα'', hnlt, hηlen, fun _ => hηd,
+            fun τf hτf k hk hk' => by
+              subst hτf
+              exact hty k (by simpa using hk) hk'⟩)
+      refine ⟨_, hsubR, (by simp only [Value.toBC, coeLfts_eq_map]), hwf.subtype hD hsubR, ?_,
+        ?_, fun _ _ => Nat.le_refl _, Nat.le_refl _,
+        by simp only [Value.hiddenAdt, subset_refl],
+        by simp only [Value.cyclicSet, subset_refl],
+        by simp only [Value.retained]⟩
+      · simp only [Value.liveTransportWork]
+        omega
+      · simp only [Value.AllValidLifetimesH] at hvalid ⊢
+        rw [BC.Value.AllValidLifetimes_adt] at hallτ'
+        refine ⟨liveLfts_of_validOrBound hallτ'.1, ?_, hvalid⟩
+        intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+        exact hallτ'.2 _ (List.getElem_mem hj)
+    cases hstep
+    case refl heq =>
+      exact foldStep heq.symm hlenα hlenτ hcompat hfieldTy
+    case adt T_d' αsx αs'' τsx τs'' hd' hlenα' hlenτ' hwτs'' _ hlft hargs hcall hsrc htgt =>
+      injection hsrc with hsrcT hsrcα hsrcτ
+      rw [BC.LftVar.map_ofOpt_inj] at hsrcα
+      subst hsrcT hsrcα hsrcτ
+      obtain rfl := hd.unique hd'
+      have hτE : ∀ j (hj : j < τs'.length),
+          BC.ExtSubtypeV D Δ.toBC (.ext Γ) (T_d.extAdtMode j .regular)
+            (T_d.tyVarVariance j) τs'[j] τs''[j] := by
+        intro j hj
+        unfold BC.TypeDecl.extAdtMode
+        split
+        · exact (hcall j hj ‹_›).toExtV
+        · exact (hargs j hj).toExtSubtypeV
+      have hwτs'' : ∀ t ∈ τs'', t.WellFormed D Δ.toBC := fun t ht => by
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp ht
+        exact hwτs'' j hj
+      have hcompArgs : ∀ j (hj : j < τs'.length), BC.Compat D τs'[j] τs''[j] := by
+        intro j hj
+        exact BC.Compat.ofShapeRec
+          ((BC.Value.WellFormedL.adt_iff.mp hwτ₁.toL).2 _ (List.getElem_mem hj))
+          (hwτs'' _ (List.getElem_mem (by omega))).toL
+          (BC.Value.WellFormed.closed _ (hwτs' _ (List.getElem_mem hj)))
+          (BC.Value.WellFormed.closed _ (hwτs'' _ (List.getElem_mem (by omega))))
+          (hargs j hj).toExtSubtypeV.toShape
+      have hfsub := BC.TypeDecl.fieldTypes_extSubtype_regular (Α := Α) (n := nc) hD hd
+        (ηs.map some) hlenα' hlft (by omega) hlenτ' hτE hwτs' hwτs''
+      exact foldStep htgt (by omega) (by omega)
+        (fun j hj => (hcompat j hj).trans (hcompArgs j (by omega)))
+        (fun k hk hk' => (hfieldTy k hk (by simpa [BC.TypeDecl.fieldTypes] using hk')).trans_ext
+          (hfsub k (by simpa [BC.TypeDecl.fieldTypes] using hk')))
+    case adtStructAdt T' T_d' αsx αs'' τsx τs'' hd' hone hnoex _ hlenα'' hlenτ' hargs _ _
+        hfields hsrc htgt =>
+      injection hsrc with hsrcT hsrcα hsrcτ
+      rw [BC.LftVar.map_ofOpt_inj] at hsrcα
+      subst hsrcT hsrcα hsrcτ
+      obtain rfl := hd.unique hd'
+      -- a structure: the constructor is `0` and has no existential lifetime
+      obtain rfl : nc = 0 := by omega
+      obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa [hnoex] using hηlen)
+      exact foldStep htgt hlenα'' (by omega)
+        (fun j hj => (hcompat j hj).trans (hargs j (by omega)))
+        (fun k hk hk' => (hfieldTy k hk (by simpa [BC.TypeDecl.fieldTypes] using hk')).trans_ext
+          (hfields k (by simpa [BC.TypeDecl.fieldTypes] using hk')).toExtSubtype)
+    case adtStruct T' T_d' αsx τsx τs'' μs τf' hd' _ hone hnoex hlenτ' hargs hft' hlenυ' _ _
+        hfields hsrc htgt =>
+      injection hsrc with hsrcT hsrcα hsrcτ
+      rw [BC.LftVar.map_ofOpt_inj] at hsrcα
+      subst hsrcT hsrcα hsrcτ htgt hft'
+      obtain rfl := hd.unique hd'
+      -- a structure: the constructor is `0` and has no existential lifetime
+      obtain rfl : nc = 0 := by omega
+      obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa [hnoex] using hηlen)
+      /- Unfolding back to the constructor application: the fields, typed at the declared field
+         types, are transported along their typings to the fields of the target. -/
+      have hlenf := fieldTypes_length (T_d := T_d) (n := 0) (αs := αs') (τs := τs')
+        (γs := [])
+      have hlenf' := fieldTypes_length (T_d := T_d) (n := 0) (αs := αs') (τs := τs')
+        (γs := List.map some [])
+      have hlenμ : μs.length = υs.length := by omega
+      have hallμs : BC.Values.AllValidLifetimes Γ' μs := by
+        avl_simp at hallτ'
+        exact hallτ'
+      have hbcWork := bcListWork_le_sizeOf μs
+      have hsizeμ : Values.liveTransportWork υs + bcListWork μs < n := by
+        simp only [Value.liveTransportWork, bcValueWork, BC.Value.cons.sizeOf_spec] at hsize
+        omega
+      obtain ⟨outs, hlenOut, hsubs, htos, -, hworkOut, hvalidOut, hcleanOut, hrcOut, hhidOut,
+          hcycOut, hretOut⟩ := transportFields_build hlenμ hΛ (fun i hi hi' Λ' hΛ' =>
+        ih i hi (by omega) (by omega) (by omega) (htyps i hi (by omega) (by omega) (by omega))
+          (by simpa [BC.ExtLftCtx.withConsumed] using hctx)
+          (by simpa [BC.ExtLftCtx.withConsumed] using hex)
+          hΛ' (Values.WellFormed.get hwf.2.1 i hi) (Values.AllValidLifetimesH.get hvalid.1 i hi)
+          (BC.Values.AllValidLifetimes.get hallμs i hi') (hfields i (by omega))
+          (by
+            have hvWork := Values.liveTransportWork_get_le υs i hi
+            have hbc := bcListWork_get_le μs i hi'
+            omega)
+          (le_trans (Values.resTrueCount_get_le υs i hi)
+            (by simpa only [Value.resTrueCount] using hk))
+          (Disjoint.mono (lifetimes_cons_get _ _ _ _ i hi') (hiddenAdt_adt_get υs [] i hi) hnhτ')
+          (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+          (Read.hiddenOf_mem hhidΓ (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))))
+      have hsubR : Subtype D Δ (.ext Γ) Α Λ (.adt T 0 true none τs υs [])
+          (.adt T 0 true none τs'' outs []) :=
+        .adt rfl rfl (by simp) (by simp) (by omega)
+          (fun j hj => (hcompat j hj).trans (hargs j (by omega))) (by simp) hlenOut.symm
+          (fun k hk => hsubs k hk) (by simp)
+      refine ⟨_, hsubR,
+        (by
+          simp only [Value.toBC]
+          exact congrArg (BC.Value.cons T 0 τs'')
+            (Values.toBC_map_eq (by omega) (fun k hk => htos k hk))),
+        hwf.subtype hD hsubR, ?_, ⟨hvalidOut, hvalid.2⟩, ?_, ?_,
+        hiddenAdt_adt_pointwise hlenOut hhidOut, cyclicSet_adt_pointwise hlenOut hcycOut,
+        by
+          simp only [Value.retained]
+          exact retained_foldl_congr hlenOut hretOut⟩
+      · simp only [Value.liveTransportWork, bcValueWork, BC.Value.cons.sizeOf_spec]
+        omega
+      · intro Alpha hdead
+        have h := hcleanOut Alpha hdead
+        simpa only [Value.hardCount] using h
+      · simpa only [Value.resTrueCount] using hrcOut
+    case mutLoanSame hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanSame ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case mutLoanRight hinner hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_mutLoanRight hD ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner
+        hforget hsize hk hnhτ' hdist hhidΓ
+    case shrLoanRight hinner hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_shrLoanRight ihn htSelf hctx hex hΛ hwf hvalid hallτ' hinner hsize hk
+        hnhτ' hdist hhidΓ
+    case resLoanRight hpc hcf _ _ hdead hcont htgt =>
+      subst htgt
+      exact transportTyped_resLoanRight hD htSelf hctx hex hwf hvalid hallτ' hdead hpc hcf hcont
+        hdist
+    case resBorrowRight _ hcont htgt =>
+      subst htgt
+      exact transportTyped_resBorrowRight hD htSelf hctx hex hwf hvalid hallτ' hcont hdist
+    case bot hcompat' hwb hforget hsrc htgt =>
+      subst hsrc htgt
+      exact transportTyped_bot hD htSelf hctx hex hwf hvalid hforget hcompat' hwb hdist hhidΓ
+    case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | mutBorrow
+        | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft
+        | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | cons | consAdt
+        | fnPtr =>
+      simp only [reduceCtorEq] at *
 
 /-- Key′ at every measure, by strong induction on the work bound. Proof-only. -/
 private theorem transportTypedAll (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh : LftCtx}
