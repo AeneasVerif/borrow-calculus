@@ -135,6 +135,65 @@ theorem source_match_folded
   refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩
   simpa only [Env.toBCWithSymbols, hb'] using hout
 
+/-- **The renaming of InstExists-Reveal.** Hidden lists `η⃗` and BC-chosen lifetimes `γ⃗`
+    (each duplicate-free, of the same length) are related by a permutation `σ` with
+    `σ(η_l) = γ_l`, which moves only lifetimes of `η⃗`, of `γ⃗`, or outside a given finite
+    set `F`: `η⃗` is first swapped with lifetimes `δ⃗` fresh for `F`, `η⃗` and `γ⃗`, then `δ⃗`
+    with `γ⃗` (this also handles a `γ_l` equal to some `η_k`). -/
+theorem exists_reveal_perm {ηs γs : List Lifetime} (hη : ηs.Nodup) (hγ : γs.Nodup)
+    (hlen : γs.length = ηs.length) (F : Finset Lifetime) :
+    ∃ σ : Equiv.Perm Lifetime,
+      (∀ l (hl : l < ηs.length) (hl' : l < γs.length), σ ηs[l] = γs[l]) ∧
+      ∀ x, σ x ≠ x → x ∈ ηs ∨ x ∈ γs ∨ x ∉ F := by
+  obtain ⟨δs, hδlen, hδnd, hδF⟩ :=
+    BC.Lifetime.exists_fresh_list (F ∪ ηs.toFinset ∪ γs.toFinset) ηs.length
+  have hηδ : ∀ e ∈ ηs, e ∉ δs := fun e he hd =>
+    hδF e hd (by simp [he])
+  have hδγ : ∀ d ∈ δs, d ∉ γs := fun d hd hg =>
+    hδF d hd (by simp [hg])
+  refine ⟨(BC.Lifetime.swapList ηs δs).trans (BC.Lifetime.swapList δs γs), ?_, ?_⟩
+  · intro l hl hl'
+    simp only [Equiv.trans_apply]
+    rw [BC.Lifetime.swapList_getElem hη hδnd hηδ hδlen.symm l hl,
+      BC.Lifetime.swapList_getElem hδnd hγ hδγ (hδlen.trans hlen.symm) l (by omega)]
+  · intro x hx
+    by_cases hxη : x ∈ ηs
+    case pos => exact Or.inl hxη
+    case neg =>
+      by_cases hxγ : x ∈ γs
+      case pos => exact Or.inr (Or.inl hxγ)
+      case neg =>
+        by_cases hxδ : x ∈ δs
+        case pos =>
+          refine Or.inr (Or.inr fun hF => hδF x hxδ ?_)
+          simp [hF]
+        case neg =>
+          refine (hx ?_).elim
+          simp only [Equiv.trans_apply]
+          rw [BC.Lifetime.swapList_fix hxη hxδ, BC.Lifetime.swapList_fix hxδ hxγ]
+
+/-- The renaming of `exists_reveal_perm` (with `F ⊇ lifetimes(Γ)`) satisfies the side
+    condition of InstExists-Reveal: it moves only hidden or fresh lifetimes, the hidden lists
+    being hidden and the BC-chosen lifetimes fresh for `toBC(Γ)`. -/
+theorem reveal_perm_side {Γ : LftCtx} {ηs γs : List Lifetime} {F : Finset Lifetime}
+    {σ : Lifetime → Lifetime} (hηh : ∀ e ∈ ηs, e ∈ Γ.hidden)
+    (hγ : ∀ g ∈ γs, g ∉ Γ.toBC.live) (hF : Γ.live ⊆ F)
+    (hmv : ∀ x, σ x ≠ x → x ∈ ηs ∨ x ∈ γs ∨ x ∉ F) :
+    ∀ «λ», («λ» ∈ Γ.hidden ∨ Γ.fresh «λ») ∨ σ «λ» = «λ» := by
+  intro x
+  by_cases hx : σ x = x
+  case pos => exact Or.inr hx
+  case neg =>
+    refine Or.inl ?_
+    by_cases hxh : x ∈ Γ.hidden
+    case pos => exact Or.inl hxh
+    case neg =>
+      refine Or.inr (BC.LftCtx.fresh_iff.mpr fun hl => ?_)
+      rcases hmv x hx with he | hg | hnF
+      · exact hxh (hηh x he)
+      · exact hγ x hg (Finset.mem_sdiff.mpr ⟨hl, hxh⟩)
+      · exact hnF (hF hl)
+
 /-- **Eval-Match-Adt with existential constructors**: the observed folded constructor `c`
     at `π_v` instantiates its existential lifetimes as BC does (`BC.InstExists` with `γs`,
     reaching `Γc`): LLBCα `InstExists` reaches `Γ_l` with `toBC(Γ_l) = Γc`, after which the
@@ -195,11 +254,14 @@ theorem source_match_instExists
       -- TODO(exadt-w3): (WP30) InstExists-Reveal, proof only (no rule or statement change
       -- needed). Realize BC's `γs`, `C` by LLBCα InstExists-Reveal on the observed value
       -- `adt T c cons αs' τs' vs ηs` at `π_v`:
-      -- - `σ`: the bijection mapping `ηs[l] ↦ γs[l]` and every other hidden lifetime named
-      --   `γs[l]` to a fresh one (a product of swaps); it moves only hidden or fresh lifetimes,
-      --   because `γs` is fresh for `toBC(Γ)` and the BC image (`hfresh`), so `toBC(σ_nl(E)) =
-      --   toBC(E)`. Check that no `γs[l]` occurs in `E` outside a hidden position (layout
-      --   annotations included: compare the FreshLifetime `lifetimes_nl` precedent).
+      -- - `σ`: `exists_reveal_perm` (with `F ⊇ Γ.live ∪ lifetimes(E)`) gives the bijection with
+      --   `σ(ηs[l]) = γs[l]`, and `reveal_perm_side` its side condition (`ηs` hidden by
+      --   `hidden_wf`, `γs` fresh for `toBC(Γ)` by `hfresh`). Still to show: `toBC(σ_nl(E)) =
+      --   toBC(E)` (`Env.toBCWithSymbols_substLifetimesNL_eq`: the moved lifetimes are hidden
+      --   or fresh, hence not in the image outside layout annotations), the read of the
+      --   renamed value with hidden list `γs`, and `SimInvariant` of `σ(Γ)`, `σ_nl(E)`
+      --   (`Env.SimInvariant.substLifetimes` then the layout map: `σ` is not an involution,
+      --   so `Env.substLifetimesNL_eq_layoutMap` must be generalized to a left inverse).
       -- - LLBCα `C := C` (BC's), and `C_H` the hidden constraints of `σ(Γ)` into
       --   `σ(Γ.hidden) ∖ γs` with a visible shorter end. The premise that every constraint of
       --   `σ(Γ)` into `γs` stays derivable in `Γ_l` follows from `hidden_constraints_valid`
