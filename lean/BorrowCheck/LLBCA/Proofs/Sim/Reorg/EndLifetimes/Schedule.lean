@@ -3356,7 +3356,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed
             sbToSl := Env.returnReserved_sbToSl hinv.wellFormed hloan hinner hwrite hcut.wellFormed
-              hseqP hseqF htypeF htoF hwF hdead houterWrite hlocal.bindingsWf hnosb }
+              hseqP hseqF htypeF htoF hwF hdead houterWrite hlocal.bindingsWf hnosb
+              (Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
+                hinv.wellFormed hreturnedShared) }
   | shrBorrow hread hα₀ =>
       exact (hα₀ (hnosb hread)).elim
   | virtualMutLoan hread hα₀ hhard =>

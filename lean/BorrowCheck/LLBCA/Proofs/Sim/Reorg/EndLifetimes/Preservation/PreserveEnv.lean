@@ -60,7 +60,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       obtain ⟨π', β'', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hrel, -, -⟩ :=
         h.cyclicMutBorrowTarget hb
       exact ⟨π', Α, β'', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hrel.segLive⟩
-    · intro π vis ℓ' Α β₀ β' τ_f τs c hl
+    · intro π vis ℓ' Α β₀ β' τ_f τs c hl _
       obtain ⟨π', vis', β'', τs', c', hl', hrel, -, -⟩ :=
         h.reservedRecordsRel.cyclicResLoan_target hl
       exact ⟨π', vis', Α, β'', τ_f, τs', c', hl', hrel.segLive⟩

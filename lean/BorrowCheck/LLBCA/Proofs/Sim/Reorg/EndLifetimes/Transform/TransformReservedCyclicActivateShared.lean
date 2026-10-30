@@ -341,7 +341,7 @@ theorem Env.activateCyclic_wellFormed
     loanUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true
     borrowUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false
     sbToSl := ?_ }
-  apply Env.sbToSl_of_live_targets
+  apply Env.sbToSl_of_live_targets_seg
   · intro π visible k a inner hr hu
     obtain ⟨π', inner', ht, hrel⟩ := cyclicActivation_sharedLoan_target hwf hloan hborrow hcut hwrite
       hwCut hbindings hlocalCut hlocalRoot hdead hr
@@ -349,6 +349,34 @@ theorem Env.activateCyclic_wellFormed
   · intro π k a₀ initial b t hr
     obtain ⟨π₀, hs⟩ := cyclicActivation_sharedBorrow_origin hloan hcut hwrite hr
     exact ⟨π₀, b, t, hs⟩
+  · intro π k Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    by_cases hp : Path.IsPrefix π_l π
+    · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
+        hloan hb hp
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        (by intro he; cases he)
+      have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
+      obtain ⟨c', ht, hrel⟩ := hcut.cmbTarget_shared hD hwCurrent hwCut hborrow hlocalCut hi hn
+      exact ⟨_, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, c',
+        hwrite.read_written.append ht.activationCyclic_wrap, hrel.segLive⟩
+    · obtain ⟨c', ht, hrel⟩ := hwrite.cyclicMutBorrowTarget_outside hD hwf.bindingsWf
+        hloan hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hD) hb hp
+      exact ⟨π, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, c', ht, hrel.segLive⟩
+  · intro π vis' k Α b₀ b τ_f τs c hl _
+    by_cases hp : Path.IsPrefix π_l π
+    · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
+        hloan hl hp
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        (by intro he; cases he)
+      have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
+      obtain ⟨c', ht, hrel⟩ := hcut.crlTarget_shared hD hwCurrent hwCut hborrow hlocalCut hi hn
+      exact ⟨_, vis', Α, b, τ_f, τs, c',
+        hwrite.read_written.append ht.activationCyclic_wrap, hrel.segLive⟩
+    · obtain ⟨c', ht, hrel⟩ := hwrite.cyclicResLoanTarget_outside hD hwf.bindingsWf
+        hloan hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hD) hl hp
+      exact ⟨π, vis', Α, b, τ_f, τs, c', ht, hrel.segLive⟩
+  · intro π π' vis vis' k a a' v v' hl hl'
+    exact Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true hl hl' rfl rfl
   · exact hwf
   · intro π π' k a₀ initial a a' t t' hs ht
     exact hnosb hs

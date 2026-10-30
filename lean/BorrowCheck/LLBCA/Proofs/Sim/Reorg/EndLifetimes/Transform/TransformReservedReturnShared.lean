@@ -436,7 +436,9 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hdead : BC.LftDead Γ (some β₀))
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω')
     (hbindings : ∀ b ∈ Ω'.bindings, b.2.WellFormed D Δ Γ ∅ true)
-    (hnosb : Ω.NoHardShrBorrow Γ) :
+    (hnosb : Ω.NoHardShrBorrow Γ)
+    (hloanUnique' : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω' π v → EnvRead Ω' π' v' → v.loanId = some ℓ → v'.loanId = some ℓ → π' = π) :
     ∀ {π_b k a₀ initial b t},
       EnvRead Ω' π_b (.shrBorrow k a₀ initial b t) →
       ∃ π_l' visible β loan,
@@ -456,11 +458,53 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hlinksP := subtypedValSequence.links hD hwCut hseqP
   have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF
   have hlinks := hlinksP.compose hlinksF
+  have hwCurrent := hwLoan.2.2.2.1
+  have hanchors : Value.AnchorTargets Γ (Value.SegLive Γ) cut v_f :=
+    Value.AnchorTargets.trans (T := Value.SegLive Γ) (fun h₁ h₂ => Value.SegLive.trans h₁ h₂)
+      hseqP.anchorSegLive hseqF.anchorSegLive
+  have hrootWf : ∀ {root target : Value}, Ω.lookup π_l.pos = some root →
+      Write root π_l.projs (if vis then .fakeMutLoan β'_l v_f else v_f) target →
+      ∃ Α : BC.LftSet, target.WellFormed D Δ Γ Α true :=
+    fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hD
   intro π_b k a₀ initial b t hr
-  exact Env.sbToSl_of_live_targets
+  refine Env.sbToSl_of_live_targets_seg
     (return_sharedLoan_target hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot)
     (Env.cyclicResBorrow_return_sharedBorrow_origin hloan hcut hlinksP hlinksF hwrite)
-    hwf (fun hs _ => hnosb hs) hr
+    ?_ ?_ ?_ hwf (fun hs _ => hnosb hs) hr
+  · intro π k' Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    by_cases hp : Path.IsPrefix π_l π
+    · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
+        hloan hb hp
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        (by intro he; cases he)
+      have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
+      obtain ⟨c₁, hc₁, hrel⟩ := hcut.cmbTarget_shared hD hwCurrent hwCut hborrow hlocalCut hi hn
+      obtain ⟨Q', Α', β', a₁, a₂, a₃, a₄, c₂, hc₂, hseg⟩ := hanchors.cyclicMutBorrow hc₁
+      obtain ⟨π', hr'⟩ := hwrite.returned_read hc₂
+      exact ⟨π', Α', β', a₁, a₂, a₃, a₄, c₂, hr', hrel.segLive.trans hseg⟩
+    · obtain ⟨c', ht, hrel⟩ := hwrite.cyclicMutBorrowTarget_outside hD hwf.bindingsWf
+        hloan hlocalRoot hrootWf hb hp
+      exact ⟨π, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, c', ht, hrel.segLive⟩
+  · intro π vis₁ k' Α b₀ b₁ τ_f τs c hl hlive
+    by_cases hp : Path.IsPrefix π_l π
+    · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
+        hloan hl hp
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        (by
+          intro he
+          cases he
+          cases hdead with
+          | mem hn => exact hn hlive)
+      have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
+      obtain ⟨c₁, hc₁, hrel⟩ := hcut.crlTarget_shared hD hwCurrent hwCut hborrow hlocalCut hi hn
+      obtain ⟨Q', vis₂, Α', b₂, τ'_f, τs', c₂, hc₂, hseg⟩ := hanchors.cyclicResLoan hc₁
+      obtain ⟨π', hr'⟩ := hwrite.returned_read hc₂
+      exact ⟨π', vis₂, Α', b₂, τ'_f, τs', c₂, hr', hrel.segLive.trans hseg⟩
+    · obtain ⟨c', ht, hrel⟩ := hwrite.cyclicResLoanTarget_outside hD hwf.bindingsWf
+        hloan hlocalRoot hrootWf hl hp
+      exact ⟨π, vis₁, Α, b₁, τ_f, τs, c', ht, hrel.segLive⟩
+  · intro π π' vis₁ vis₂ k' a a' v v' hl hl'
+    exact hloanUnique' hl hl' rfl rfl
 
 end BorrowCheck.LLBCA
 
