@@ -199,12 +199,12 @@ theorem HasTypeY.mono_budget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx
     exact .tuple hsrc htgt hlen hlenY (hsum.trans hY) hfund hlenU (hsumU.trans hU) hUs hcomp
   | cons hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs hcomp _ =>
     exact .cons hsrc htgt hlen hlenY (hsum.trans hY) hfund hlenU (hsumU.trans hU) hUs hcomp
-  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlenυ hlenY hsum
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum
       hfund hlenU hsumU hUs hdisjU hcomp _ =>
-    exact .fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlenυ hlenY
+    exact .fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY
       (hsum.trans hY) hfund hlenU (hsumU.trans hU) hUs hdisjU hcomp
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hcont _ =>
-    exact .cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ (hY₂U.trans hU) hcs hch hnfc hcont
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont _ =>
+    exact .cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ (hY₂U.trans hU) hcs hY₂d hch hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj hcont _ =>
     exact .mutBorrow hsrc htgt hge hnf hp hnfp hnfp' (hYc.trans hY) (hUc.trans hU) hUcY hdisj
       hcont
@@ -655,7 +655,7 @@ private theorem HasTypeY.write_congr_aux
           (Value.hiddenOf_toFinset_child_sub hch hVK) hok' hr' hw' hQ')
         (hstep hok hch) hrc hwc
   | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
-      hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
     intro P out hΓK hUK hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
@@ -666,7 +666,7 @@ private theorem HasTypeY.write_congr_aux
     subst hvi
     have hhid : c'.hiddenOf = υs[i].hiddenOf := hwc.hiddenOf_congr hrc hadt hret
     have hsumU' : lftBudgetSum Us ≤ U := (Multiset.le_add_left _ _).trans hsumU
-    refine .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ
+    refine .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ
       (by simpa using hlen) (by simpa using hlenY) hsum
       (fun j hj hj' => ?_) (by simpa using hlenU) hsumU hUs hdisjU
       (fun j hj hj' hj'' hj''' => ?_)
@@ -687,7 +687,7 @@ private theorem HasTypeY.write_congr_aux
           (Value.hiddenOf_toFinset_child_sub hch hVK) hok' hr' hw' hQ')
         (hstep hok hch) hrc hwc
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hch' hnfc hcont ih =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch' hnfc hcont ih =>
     intro P out hΓK hUK hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
@@ -697,7 +697,7 @@ private theorem HasTypeY.write_congr_aux
     have hrc := hr.after_child hch
     have hhid : c'.hiddenOf = v_c.hiddenOf := hwc.hiddenOf_congr hrc hadt hret
     have hVc := Value.hiddenOf_toFinset_child_sub hch hVK
-    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (hhid ▸ hY₂) hY₂U hcs hch' hnfc ?_
+    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (hhid ▸ hY₂) hY₂U hcs hY₂d hch' hnfc ?_
     rw [hhid]
     exact HasTypeY.write_congr_leafOr hleaf hcont
       (fun hok' hr' hw' hQ' => ih (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hVc hVc
@@ -1010,7 +1010,7 @@ private theorem HasTypeY.write_back_aux
           ih i hi hj' hj'' hj''' hΓ' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ')
         (hstepOk hok hch) hrc hwc
   | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
-      hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
     intro P out hΓ hΓK hYK hUK hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
@@ -1022,7 +1022,7 @@ private theorem HasTypeY.write_back_aux
     have hhid : c'.hiddenOf = υs[i].hiddenOf := hwc.hiddenOf_congr hrc hadt hret
     have hsum' : lftBudgetSum Ys ≤ Y := (Multiset.le_add_left _ _).trans hsum
     have hsumU' : lftBudgetSum Us ≤ U := (Multiset.le_add_left _ _).trans hsumU
-    refine .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ
+    refine .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ
       (by simpa using hlen) (by simpa using hlenY) hsum
       (fun j hj hj' => ?_) (by simpa using hlenU) hsumU hUs hdisjU
       (fun j hj hj' hj'' hj''' => ?_)
@@ -1045,7 +1045,7 @@ private theorem HasTypeY.write_back_aux
           ih i hi hj' hj'' hj''' hΓ' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ')
         (hstepOk hok hch) hrc hwc
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hch' hnfc hcont ih =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch' hnfc hcont ih =>
     intro P out hΓ hΓK hYK hUK hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
@@ -1055,7 +1055,7 @@ private theorem HasTypeY.write_back_aux
     have hrc := hr.after_child hch
     have hhid : c'.hiddenOf = v_c.hiddenOf := hwc.hiddenOf_congr hrc hadt hret
     have hVc := Value.hiddenOf_toFinset_child_sub hch hVK
-    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (hhid ▸ hY₂) hY₂U hcs hch' hnfc ?_
+    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (hhid ▸ hY₂) hY₂U hcs hY₂d hch' hnfc ?_
     rw [hhid]
     exact HasTypeY.write_back_leafOr hleaf hcont rfl (by simp [BC.ExtLftCtx.ext]) hVc hVc hVc ih
       (hstepOk hok hch) hrc hwc
@@ -2739,7 +2739,7 @@ private theorem HasTypeY.write_back_grow_aux
     · simp only [List.getElem_set_ne hji]
       exact hcomp j (by simpa using hj) hj' (by simpa using hj'') hj'''
   | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
-      hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
     intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
@@ -2754,7 +2754,7 @@ private theorem HasTypeY.write_back_grow_aux
     have hsum' : lftBudgetSum Ys ≤ Y := (Multiset.le_add_left _ _).trans hsum
     have hsumU' : lftBudgetSum Us ≤ U := (Multiset.le_add_left _ _).trans hsumU
     refine .fold (Ys := Ys.set i (Ys[i] + S)) rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup
-      hcs hnfα hnfτ hσ (by simpa using hlen) (by simpa using hlenY)
+      hcs hnfα hnfτ hηd hσ (by simpa using hlen) (by simpa using hlenY)
       (by rw [lftBudgetSum_set_add hiY, ← add_assoc]; exact add_le_add_left hsum S)
       (fund_set_grow hi hiY hfund (hgrow hokc hrc hwc)) (by simpa using hlenU) hsumU
       (uses_set_grow hUs hiY) hdisjU (fun j hj hj' hj'' hj''' => ?_)
@@ -2772,7 +2772,7 @@ private theorem HasTypeY.write_back_grow_aux
     · simp only [List.getElem_set_ne hji]
       exact hcomp j (by simpa using hj) hj' (by simpa using hj'') hj'''
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hch' hnfc hcont ih =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch' hnfc hcont ih =>
     intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
@@ -2784,7 +2784,7 @@ private theorem HasTypeY.write_back_grow_aux
     have hhid : c'.hiddenOf = v_c.hiddenOf + S := hgrow hokc hrc hwc
     have hVc := Value.hiddenOf_toFinset_child_sub hch hVK
     refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp'
-      (hY₂.trans (by rw [hhid]; exact Multiset.le_add_right _ _)) hY₂U hcs hch' hnfc ?_
+      (hY₂.trans (by rw [hhid]; exact Multiset.le_add_right _ _)) hY₂U hcs hY₂d hch' hnfc ?_
     rw [hhid]
     exact (HasTypeY.write_back_grow_leafOr hleaf hcont rfl hle (by simp [BC.ExtLftCtx.ext]) hVc
       hVc hVc ih hokc hrc hwc).mono_budget le_rfl (Multiset.le_add_right _ _)

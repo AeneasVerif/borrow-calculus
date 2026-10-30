@@ -708,7 +708,7 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
     | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
     | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
     | cyclicMutLoan hold => cases hold
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hc =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hc =>
     subst hv hsrc htgt
     cases hpair with
     | cyclicMutBorrowKeep hold hnew hd =>
@@ -717,7 +717,17 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
       have hd' := hL.2.1.lftDead hd
       rw [add_zero]
       exact .cyclicMutBorrow rfl rfl (.deadLe (hd'.leDead hge)) ⟨(fun _ h => nomatch h), hnf.2⟩
-        hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hc
+        hp hnfp hnfp' hY₂ hY₂U hcs
+        (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hY₂d (by
+          intro x hx
+          simp only [optLftSet, Finset.mem_union, List.mem_toFinset, List.mem_filterMap,
+            List.mem_cons, List.not_mem_nil, or_false, id] at hx ⊢
+          rcases hx with (⟨a, ha | ha, hax⟩ | hx) | hx
+          · subst ha
+            cases hax
+          · exact Or.inl (Or.inl ⟨a, Or.inr ha, hax⟩)
+          · exact Or.inl (Or.inr hx)
+          · exact Or.inr hx)) hch hnfc hc
     | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
     | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
     | shrLoan hold | mutBorrowKeep hold | fakeMutLoan hold | cyclicMutLoan hold => cases hold
@@ -1686,7 +1696,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current)
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) :=
         fun hw => .cyclicMutBorrow rfl rfl (.deadLe .empty)
-          (extSealRefl _) (Chain.of_ext (BC.ExtSubtype.refl_ext _)) (.refl rfl) hw.2.2.1
+          (extSealRefl _) (Chain.of_ext (Y := (0 : Multiset Lifetime)) (BC.ExtSubtype.refl_ext _))
+          (Multiset.zero_le _) (by simp) (.refl rfl) hw.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       have hback :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅

@@ -223,8 +223,8 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       (fun xs ys hx hy => (hargs xs ys hx hy).mono_alpha hΑ) hlen
       (fun k hk => ih k hk Α' hΑ) ?_
     intro hcons'
-    obtain ⟨T_d, αs', hsome, hd, hlenα, hnlt, hη, hhas⟩ := hfields hcons'
-    refine ⟨T_d, αs', hsome, hd, hlenα, hnlt, hη, ?_⟩
+    obtain ⟨T_d, αs', hsome, hd, hlenα, hnlt, hη, hηd, hhas⟩ := hfields hcons'
+    refine ⟨T_d, αs', hsome, hd, hlenα, hnlt, hη, hηd, ?_⟩
     intro τf hτf k hk hk'
     exact (hhas τf hτf k hk hk').mono_alpha hΑ
   case bot =>
@@ -268,9 +268,9 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     obtain ⟨γ, hγ, hγle⟩ := hguard hvis
     exact ⟨γ, hΑ hγ, hγle⟩
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hsub htype _ih _Α' _hΑ
-    exact .cyclicMutBorrow hsource htarget hle hp hc hsub htype
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hsub htype _ih _Α' _hΑ
+    exact .cyclicMutBorrow hsource htarget hle hp hc hYc hYcd hsub htype
   case cyclicMutLoan =>
     intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead Α' hΑ
@@ -1525,8 +1525,8 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hsub htype ihc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hsub htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -2285,8 +2285,8 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
       Read.shrLoan rfl rfl hread',
       hbranches, hγδ, hsteps⟩
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hsub htype ihc hΓx
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hsub htype ihc hΓx
     subst hΓx
     have ih : Value.SharedLoanTargets D Δ Γ v_c v'_c := ihc rfl
     subst source
@@ -3297,8 +3297,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     exact ⟨out', π',
       .enterSharedLoan rfl hne hpe', hsteps⟩
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hsub htype ih hΓx
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hsub htype ih hΓx
     subst hΓx
     try simp only [eq_self, true_implies] at *
     constructor
@@ -3314,7 +3314,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP
         subst hout
         exact ⟨_, pre', .base rfl rfl,
-          .step (.cyclicMutBorrow (Α := Α) (Λ := Λ) rfl rfl hle hp hc hsub htype)⟩
+          .step (.cyclicMutBorrow (Α := Α) (Λ := Λ) rfl rfl hle hp hc hYc hYcd hsub htype)⟩
     | derefBox hv _ _ => simp at hv
     | derefMutBorrow hv _ _ _ => simp at hv
     | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
@@ -4648,8 +4648,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hsub htype ih huniq hΓx
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hsub htype ih huniq hΓx
     clear hΓx
     try simp only [eq_self, true_implies] at *
     subst source

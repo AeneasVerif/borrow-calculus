@@ -723,14 +723,14 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
         (Value.hiddenOf_child_sub (u := .adt _ _ _ _ _ _ _) (e := .field k)
           (List.getElem?_eq_getElem hk) hvE)
         ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
-  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlenυ hlenY hsum
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum
       hfund hlenU hsumU hUs hdisjU _ ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       subst hsrc
       obtain ⟨_, _, _, hw⟩ := hwf
       refine .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup
         (by rw [hR.2.2.1]; exact hcs) (fun i hi => hR.notForbidden (hnfα i hi))
-        (fun j hj => hR.noForbidden (hnfτ j hj)) hσ hlenυ hlenY hsum hfund hlenU hsumU hUs
+        (fun j hj => hR.noForbidden (hnfτ j hj)) hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs
         hdisjU (fun k hk hk' hk'' hk''' => ?_)
       exact ih k hk hk' hk'' hk''' (hR.withConsumed _) hA (hUs k hk''' hk'')
         (fun x hx => hY x (Multiset.mem_of_le
@@ -738,12 +738,12 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
         (Value.hiddenOf_child_sub (u := .adt _ _ _ _ _ _ _) (e := .field k)
           (List.getElem?_eq_getElem hk) hvE)
         ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hsub ih =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hsub ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       subst hsrc htgt
       obtain ⟨_, _, _, hw⟩ := hwf
       have htw := ((HasTypeY.cyclicMutBorrow (Α := Α) (Y := Y) rfl rfl hge hnf hp hnfp hnfp' hY₂
-        hY₂U hcs hch hnfc hsub).toChain hR.1).wf_fwd hD (Value.WellFormed.toBC_wf hD hw)
+        hY₂U hcs hY₂d hch hnfc hsub).toChain hR.1).wf_fwd hD (Value.WellFormed.toBC_wf hD hw)
       have htw' := BC.Value.WellFormed.mutBorrow_iff.mp htw
       have hvw := BC.Value.WellFormed.mutBorrow_iff.mp
         (by simpa only [Value.toBC] using Value.WellFormed.toBC_wf hD hw)
@@ -751,7 +751,7 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
       exact .cyclicMutBorrow rfl rfl (hR.2.2.2.1.lftLe hge)
         ⟨hR.notForbidden hnf.1, hR.notForbidden hnf.2⟩
         (hR.extSubtype_seal hD (LftSet.Retarget.refl' ∅) htw'.2.1 hp) (hR.noForbidden hnfp)
-        (hR.noForbidden hnfp') hY₂ hY₂U (by rw [hR.2.2.1]; exact hcs)
+        (hR.noForbidden hnfp') hY₂ hY₂U (by rw [hR.2.2.1]; exact hcs) hY₂d
         (hR.chain hD (fun x hx => hvcE x (Multiset.mem_of_le hY₂ hx))
           (Multiset.not_mem_of_inter_empty hcs) (LftSet.Retarget.refl' ∅) hvw.2.2.1 hch)
         (hR.noForbidden hnfc)

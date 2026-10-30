@@ -643,7 +643,13 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨ls, rfl⟩ := hsome
             simp only [Option.getD_some] at hfields
             have hlenη := ((hfields _ rfl).2.2 hcons).2.1
-            refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, hlenη, ?_⟩
+            refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, hlenη, ?_, ?_⟩
+            · -- TODO(exadt-w3): the folding branch of Subtype-Adt needs
+              -- `{η⃗} ∩ ({α⃗'} ∪ ⋃_j lifetimes_nl(τ'_j)) = ∅` (6c6e320f) at this already folded value
+              -- (same `α⃗'`, `τ⃗'`, `η⃗`); the well-formedness of folded ADT values does not state it (see
+              -- `Value.strictify`). Missing: that disjointness in the well-formedness of folded ADT
+              -- values (invariant change, owner decision).
+              sorry
             intro τf hτf j hj hj'
             obtain ⟨hlen, hcompat, htypes⟩ := hfields τf hτf
             have htype := (htypes hcons).2.2 j (by simpa using hj) hj'

@@ -950,8 +950,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hcontent htype ihc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hcontent htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -1810,8 +1810,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hcontent htype ihc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hcontent htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -2647,8 +2647,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hcontent htype ihc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hcontent htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -3401,8 +3401,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hcontent htype ih
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hcontent htype ih
     subst source
     subst target
     constructor
@@ -4197,8 +4197,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hcontent htype ih
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hcontent htype ih
     subst source
     subst target
     constructor
@@ -5466,8 +5466,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hcontent htype ih
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc
+      hsource htarget hle hp hc hYc hYcd hcontent htype ih
     subst source
     subst target
     exact Value.CyclicLinksR.cyclicMutBorrow (.single ⟨_, _, _, hcontent⟩) ih

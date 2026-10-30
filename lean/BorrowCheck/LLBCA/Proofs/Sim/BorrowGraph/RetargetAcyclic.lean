@@ -444,8 +444,8 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCt
   | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl
   case cyclicMutBorrow =>
-    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c c c' hs ht ha hp hcur hc
-      htype ih
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c c c' _ hs ht ha hp hcur _ _
+      hc htype ih
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case cyclicResLoan =>

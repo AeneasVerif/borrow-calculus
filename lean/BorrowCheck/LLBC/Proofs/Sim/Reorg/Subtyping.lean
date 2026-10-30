@@ -1137,12 +1137,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c vc vc' hv hv' hα hp hc hsub htype ih
-      hm w hr hweak
+    intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c vc vc' Yc hv hv' hα hp hc hYc hYcd
+      hsub htype ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c vc)
         (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vc') :=
-      .cyclicMutBorrow rfl rfl hα hp hc hsub htype
+      .cyclicMutBorrow rfl rfl hα hp hc hYc hYcd hsub htype
     have hi := hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
     rw [ToLLBC.cases_iff] at hr
     obtain ⟨τ, wc, rfl, hAnn, hrc⟩ := hr

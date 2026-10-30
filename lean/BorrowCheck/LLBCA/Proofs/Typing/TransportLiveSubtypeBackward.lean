@@ -2468,10 +2468,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (hcurrent.retarget_alpha (alphaRetarget_filterLe_dead hwf.2.1)).toExtSubtype
                   have htypeC := HasType.trans_ext hwf.2.2.1 hsubC
                   refine ⟨.cyclicMutBorrow _ _ β _ τ'_p _ τ'_c _,
-                    .cyclicMutBorrow rfl rfl hα (toExtSealE hsubP) (Chain.of_ext hsubC) (.refl rfl)
-                      htypeC, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
+                    .cyclicMutBorrow rfl rfl hα (toExtSealE hsubP) (Chain.of_ext (Y := (0 : Multiset Lifetime)) hsubC)
+                      (Multiset.zero_le _) (by simp) (.refl rfl) htypeC, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
                     hwf.subtype hD (Subtype.cyclicMutBorrow (Λ := Λ) rfl rfl hα (toExtSealE hsubP)
-                      (Chain.of_ext hsubC) (.refl rfl) htypeC), ?_,
+                      (Chain.of_ext (Y := (0 : Multiset Lifetime)) hsubC) (Multiset.zero_le _) (by simp) (.refl rfl)
+                      htypeC), ?_,
                     ⟨(by have h := hallτ'; avl_simp at h; exact h.1), hvalid.2.1, hvalid.2.2.1, (by have h := hallτ'; avl_simp at h; exact h.2.1),
                         hvalid.2.2.2.2.1, (by have h := hallτ'; avl_simp at h; exact h.2.2),
                       hvalid.2.2.2.2.2.2⟩,
@@ -4826,9 +4827,18 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         exact hbcsub)
                       rfl (fun k _ => .refl rfl)
                       (fun _ => by
-                        exact ⟨T_d, βs', rfl, hd, hlenβ', hnnlt, hηlen, fun τf hτf k hk hk' => by
+                        refine ⟨T_d, βs', rfl, hd, hlenβ', hnnlt, hηlen, ?_,
+                          fun τf hτf k hk hk' => by
                           subst hτf
-                          exact hhasType k (by simpa using hk) hk'⟩),
+                          exact hhasType k (by simpa using hk) hk'⟩
+                        -- TODO(exadt-w3): the folding branch of Subtype-Adt now requires the
+                        -- hidden list `η⃗` to avoid the new arguments `β⃗'`, `τ⃗''` (6c6e320f), but
+                        -- the BC step `T<α⃗'>(τ⃗') ≤ T<β⃗'>(τ⃗'')` may name a lifetime of `η⃗` (BC does
+                        -- not see the hidden list), and the well-formedness of the folded source
+                        -- does not exclude it. Missing: a hypothesis that BC targets avoid the
+                        -- hidden lifetimes of the value (statement of the transport, owner
+                        -- decision) or a well-formedness invariant implying it.
+                        sorry),
                     (by simp only [Value.toBC, coeLfts_eq_map]), ?_, ?_, ?_, ?_⟩
                   · refine ⟨⟨T_d, hd, by simp,
                       (by intro xs hx; cases Option.some.inj hx; exact hlenβ'), by omega,
@@ -4959,7 +4969,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         rw [coeLfts_eq_map, coeLfts_eq_map]
                         exact hsubBC)
                       rfl (fun k _ => .refl rfl)
-                      (fun _ => ⟨Td, βs', rfl, hd, hlenβ'', hnnlt, by simp [hexB],
+                      (fun _ => ⟨Td, βs', rfl, hd, hlenβ'', hnnlt, by simp [hexB], by simp,
                         fun τf hτf k hk hk' => by
                           subst hτf
                           exact hhasType k hk hk'⟩)
@@ -5127,7 +5137,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .adt rfl rfl (by simp) (by simp) hlenτ hargs (by simp)
                       rfl (fun k _ => .refl rfl)
                       (fun _ => by
-                        exact ⟨T_d, βs', rfl, hd, hlenβ'', hnnlt, by simp [hexB],
+                        exact ⟨T_d, βs', rfl, hd, hlenβ'', hnnlt, by simp [hexB], by simp,
                           fun τf hτf k hk hk' => by
                           subst hτf
                           exact hhasType k (by simpa using hk) hk'⟩),
