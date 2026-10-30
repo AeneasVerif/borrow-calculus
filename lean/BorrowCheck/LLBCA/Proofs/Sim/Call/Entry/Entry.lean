@@ -176,16 +176,14 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact hclosed
   · rw [Env.consAnonList_nil]
     have hsrc : HiddenWf D Γ.freeze source :=
-      HiddenWf.mono hΓ rfl (fun _ h => h) hinv.hiddenWf
-    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := hsrc
+      HiddenWf.mono rfl hinv.hiddenWf
+    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := hsrc
     have horig : ∀ {π v}, (∀ τ, v ≠ .bot none τ) → EnvRead target π v →
         ∃ π₀, EnvRead source π₀ v ∧
           rootPath (entryRoot locals.length args.length) π₀ = π :=
       fun hv hr => entry_nonbottom_read_origin_path hsource htarget hlocalBottom ⟨_, rfl⟩ hv hr
     refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_,
-      fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => ?_,
-      Env.HiddenFutureViews.of_reads (h := hfv) fun {π w} hr hw => ?_⟩
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
     · obtain ⟨π₀, hr₀, -⟩ := horig (fun _ he => by cases he) hr
       exact hdecl _ T n cons αs? τs vs ηs hr₀
     · obtain ⟨π₀, hr₀, -⟩ := horig (fun _ he => by cases he) hr
@@ -234,10 +232,6 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · exact hnamed x w (by
           simp only [source, Env.bindings_consAnonList, List.mem_append]
           exact Or.inr hΩ)
-    · obtain ⟨π₀, hr₀, -⟩ := horig (fun _ he => by cases he) hr
-      exact hrbs _ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr₀
-    · obtain ⟨π₀, hr₀, -⟩ := horig (fun τ he => by subst he; exact hw) hr
-      exact ⟨π₀, hr₀⟩
   · rw [Env.consAnonList_nil]
     intro c hc
     obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ :=
