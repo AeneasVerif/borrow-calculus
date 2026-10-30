@@ -1143,10 +1143,14 @@ theorem SharedSubtypeVT.adt_constructor
       simp_all only [reduceCtorEq]
   | existsSubsume =>
       /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ T(α'⃗, τ'⃗)` in
-         `shared-exists(ρ^?)`. Needs the ADT head inversion of extended subtyping (the
-         `adt`/`cons` chain of Cons-Adt, Adt-Struct and the `-View` steps) with the statement
-         generalised to a view followed by such a chain, and mode liveness (`ExtModeLive`: in a
-         dead mode a view may drop a live mutable loan). -/
+         `shared-exists(ρ^?)`. The constructor view is carried along the absorbed steps by
+         `BC.ExtSubtype.ctorAt_forward` (as in `PlaceEval.normalize_adtSpine_aux`), but the view
+         of `v` found below a dead mutable loan is in `shared-strict` and must be lifted to the
+         mode of the step, possibly longer than the mode of the statement (below a
+         SharedSubtype-Lower node): needs a bounded view (`SharedSubtypeVTB`) with liveness and
+         the saturation of the hidden constraints of `v` in the mode and below the bounds,
+         absent from this statement and its callers (`snapshot_shared_constructor_aux`,
+         `SharedSubtypeVT.adt_pullback_form`). -/
       sorry
 
 private def constructorChoice (T : String) (Td : BC.TypeDecl) (c : Nat) : BC.Value → Prop
