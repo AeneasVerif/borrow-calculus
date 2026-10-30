@@ -112,6 +112,29 @@ theorem reorganization_rename_frameTransport
     rename_caller_hframeTransport hinv hfixed hsaved hsavedFixed⟩
   rw [Env.toBCWithSymbols_id, Env.toBC_substLifetimes]
 
+/-- Renaming a lifetime `η` away when it is hidden (`freshLifetime_frame_prepare`), keeping the
+    lifetimes of `A` which are not hidden not hidden. -/
+private theorem unhide_reorg_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
+    (η : Lifetime) (A : Finset Lifetime) :
+    ∃ Γ₁ Ω₁, Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+      (∀ ν, Ω₁.toBCWithSymbols ν = Ω.toBCWithSymbols ν) ∧ η ∉ Γ₁.hidden ∧
+      (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ₁.hidden)) ∧
+      HFrameTransport Γ.hidden Γ₁.hidden Ω.outFrames Ω₁.outFrames ∧
+      Γ₁.frozen = Γ.frozen ∧ (∀ x ∈ A, x ∉ Γ.hidden → x ∉ Γ₁.hidden) := by
+  by_cases hη : η ∈ Γ.hidden
+  case pos =>
+    obtain ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, -, -, h₈, h₉, h₁₀, h₁₁⟩ :=
+      freshLifetime_frame_prepare hinv hf hvars (LftCtx.toBC_fresh_of_hidden hη) A
+    exact ⟨Γ₁, Ω₁, h₁, h₂, h₃, h₄, h₅, h₈, h₉, h₁₀, h₁₁⟩
+  case neg =>
+    exact ⟨Γ, Ω, rfl, Reorg.refl, hinv, fun _ => rfl, hη, hvars, HFrameTransport.refl _ _, rfl,
+      fun _ _ h => h⟩
+
 theorem reorganization_collapse_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {saved Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime}
@@ -124,11 +147,37 @@ theorem reorganization_collapse_frameTransport
     {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γ.hidden saved Ω.outFrames)
     (hsavedFixed : saved.substLifetimes σ = saved) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
-  -- TODO(exadt-w3): Reorg-CollapseLifetimes with hidden lifetimes (as in
-  -- `reorganization_step_sim`): the LLBCα context `Γ'` with `LftCtx.IsSubst σ Γ Γ'` and
-  -- `toBC(Γ') = σ(toBC(Γ))`; the invariant by `Env.SimInvariant.substLifetimes`
-  -- (`LftSubstCompat.of_collapse`), the payload provenance by `rename_env_var_frozen`, the
-  -- caller frames by `rename_caller_hframeTransport`.
-  sorry
+  -- Reorg-CollapseLifetimes, as in `collapse_sim`: the hidden ones among `α` and `β` are
+  -- renamed away first (Reorg-RenameHidden), then neither is hidden.
+  obtain ⟨Γ₁, Ω₁, hΓ₁, hr₁, hi₁, hΩ₁, hα₁, hv₁, hft₁, hF₁, -⟩ :=
+    unhide_reorg_frame_prepare hinv hf hvars α ∅
+  obtain ⟨Γ₂, Ω₂, hΓ₂, hr₂, hi₂, hΩ₂, hβ₂, hv₂, hft₂, hF₂, hα₂⟩ :=
+    unhide_reorg_frame_prepare hi₁ (hF₁ ▸ hf) hv₁ β {α}
+  have hα₂' : α ∉ Γ₂.hidden := hα₂ α (Finset.mem_singleton_self α) hα₁
+  have hctx : Γ₂.toBC = Γ.toBC := hΓ₂.trans hΓ₁
+  have hF : Γ₂.frozen = Γ.frozen := hF₂.trans hF₁
+  rw [← hctx] at heq
+  have hn₂ : α ∉ Γ₂.frozen := hF ▸ hn
+  obtain ⟨Γ', hΓ', hH', -, hr, hi'⟩ := collapse_sim_visible hi₂ hα₂' hβ₂ hσ heq hn₂ hfix
+  have hfixed₂ : ∀ x ∈ Γ₂.frozen, σ x = x := fun x hx => hfix x (fun he => hn₂ (he ▸ hx))
+  have hH : ∀ x ∈ Γ₂.hidden, σ x = x := fun x hx => hfix x (fun he => hα₂' (he ▸ hx))
+  have himage : Γ₂.hidden.image σ = Γ'.hidden := by
+    rw [hH']
+    ext x
+    constructor
+    · intro hx
+      obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+      rw [hH y hy]
+      exact hy
+    · intro hx
+      exact Finset.mem_image.mpr ⟨x, hx, hH x hx⟩
+  have hframes := rename_caller_hframeTransport hi₂ hfixed₂
+    (hsaved.trans (hft₁.trans hft₂)) hsavedFixed
+  rw [himage] at hframes
+  refine ⟨Γ', Ω₂.substLifetimes σ, by rw [hΓ', hctx], Reorg.trans hr₁ (Reorg.trans hr₂ hr), hi',
+    ⟨id, Function.injective_id, ?_⟩, ?_, (hft₁.trans hft₂).trans hframes⟩
+  · rw [Env.toBCWithSymbols_substLifetimes, hΩ₂, hΩ₁, Env.toBCWithSymbols_id]
+  · exact rename_env_var_frozen_hidden (fun x hx => hfixed₂ x (hF ▸ hf hx))
+      (fun x hx => himage ▸ Finset.mem_image_of_mem σ hx) hv₂
 
 end BorrowCheck.LLBCA.Call
