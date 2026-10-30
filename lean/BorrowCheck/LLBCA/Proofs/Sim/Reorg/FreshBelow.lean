@@ -496,8 +496,8 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ hγ) [] Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ) :
-    ∃ Ω', Reorg D Δ (Γ.freshBelow γ hγ) Ω Γ Ω' ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
+    ∃ Γ' Ω', Γ.HiddenExt Γ' ∧ Reorg D Δ (Γ.freshBelow γ hγ) Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hk := LftCtx.killSet_freshBelow hγl hγ
   have hkBC : ((Γ.freshBelow γ hγ).killSet {γ}).toLftCtx = Γ.toLftCtx := by rw [hk]
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -517,14 +517,14 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     obtain ⟨hx, hxh⟩ := Finset.mem_inter.mp hx
     rw [Finset.mem_singleton.mp hx] at hxh
     exact hγ hxh
-  obtain ⟨Ω', hreorg, hinv', hto⟩ :=
+  obtain ⟨Γ', Ω', hext, hreorg, hinv', hto⟩ :=
     reorganization_endLifetimes_sim_of hinv
       (BC.LftCtx.endableLifetimeCtx_freshBelowOn hγl Finset.sdiff_subset) hhid
       (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf
         (by rw [hkBC]; exact hnone) hwfBC)
-  rw [hk] at hreorg hinv'
-  exact ⟨Ω', hreorg, hinv', hto⟩
+  rw [hk] at hext
+  exact ⟨Γ', Ω', hext, hreorg, hinv', hto⟩
 
 end BorrowCheck.LLBCA
 

@@ -82,22 +82,16 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hf : Env.OuterFramesFrozen Γ Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hshc : ShcClosed Γ Ω) (hhcv : HiddenConstraintsValid Γ Ω) :
-    Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
-      Env.SimInvariant D Δ Γ [] Ω.dropDeadHidden ∧
+    (hH : Ω.hiddenOf.toFinset ⊆ Γ.hidden) (hhcv : HiddenConstraintsValid Γ Ω) :
+    ∃ Γ', Γ.HiddenExt Γ' ∧ Reorg D Δ Γ Ω Γ' Ω.dropDeadHidden ∧
+      Env.SimInvariant D Δ Γ' [] Ω.dropDeadHidden ∧
       Ω.dropDeadHidden.toBC = Ω.toBC ∧
       (∀ b ∈ Ω.dropDeadHidden.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hretarget := Env.dropDeadHidden_retargets hw
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
-  have houter : Env.OuterFramesFrozen Γ Ω.dropDeadHidden := by
-    intro p hp
-    rw [Env.outFrames_bindings_dropDeadHidden] at hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact Value.AllValidLifetimes.erase_dropDeadHidden (hf q hq)
-  exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter hshc hhcv,
-    Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
+  obtain ⟨Γ', hext, hr, hs⟩ := Env.dropDeadHidden_resaturate_sim hw.declsWf hw hd hc hacyc hf hH hhcv
+  exact ⟨Γ', hext, hr, hs, Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Actual Reorg-EndLifetimes realization with original opaque provenance.
 All runtime cleanup, metadata ending and closing subtype witnesses are
@@ -111,8 +105,8 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧ Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   have hi := hinv.toReorgInvariant hgroup hhid hall hend
@@ -125,19 +119,21 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact hgroup.frozen_live (hf ha)
       · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
-  obtain ⟨hshc', hhcv'⟩ : ShcClosed (Γ.killSet Alpha) Ω' ∧
-      HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `shc_closed` and `hidden_constraints_valid` of the output of the
-    -- lifetime-ending phase (not carried by `Env.ReorgInvariant.finish`), for its closing
-    -- `Reorg-Subtype` (`RetargetedBindings.simInvariant_of_permissive`).
+  have hH' : Ω'.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+    (hmetadata.hiddenOf_subset.trans hif.hiddenInv.hiddenSub).trans
+      (LftCtx.hidden_subset_killSet hhid)
+  have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
+    -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
+    -- lifetime-ending phase (as in `reorganization_endLifetimes_sim_of`); `shc_closed` needs
+    -- nothing more (`Env.dropDeadHidden_resaturate_sim`).
     sorry
-  obtain ⟨hdrop, hout, hbc, hvout⟩ :=
+  obtain ⟨Γ', hext, hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hshc' hhcv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hH' hhcv'
   have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hhid (hi.endableDying hhid) rfl hsteps hnone hclosed
       hmetadata)
-  exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto, hvout⟩
+  exact ⟨Γ', Ω'.dropDeadHidden, hext, hrun.trans hdrop, hout, hbc.trans hto, hvout⟩
 
 end BorrowCheck.LLBCA.Call
 

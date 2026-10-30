@@ -364,11 +364,14 @@ theorem runtime_end_framed
     (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) η.symm
   have he₀ := he'.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hl₀ he₀
-  obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=
+  obtain ⟨Γ', E', hext, hr, hi', hb, hv', hframe⟩ :=
     reorganization_endLifetimes_frameTransport hf hi hg' hhid hl₀ he₀ hv
-  exact ⟨Γ.killSet (Alpha \ Γ.hidden), E', η, hkill, hr, hi', η.injective, hagree,
+  have hhid' : Γ.hidden ⊆ Γ'.hidden := by
+    rw [hext.2.2.1]
+    exact LftCtx.hidden_subset_killSet hhid
+  exact ⟨Γ', E', η, hext.toBC_eq.trans hkill, hr, hi', η.injective, hagree,
     (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..),
-    payloads_frozen_hidden_mono (LftCtx.hidden_subset_killSet hhid) hv',
-    HFrameTransport.of_plain hframe (LftCtx.hidden_subset_killSet hhid)⟩
+    payloads_frozen_hidden_mono hhid' hv',
+    HFrameTransport.of_plain hframe hhid'⟩
 
 end BorrowCheck.LLBCA.Call

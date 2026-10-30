@@ -186,8 +186,8 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Γ' Ω', (Γ.killSet Alpha).HiddenExt Γ' ∧ Reorg D Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant D Δ Γ' [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden := by
@@ -211,19 +211,21 @@ theorem reorganization_endLifetimes_caller_framed_of
       · exact hgroup.frozen_live (hf ha)
       · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
-  obtain ⟨hshc', hhcv'⟩ : ShcClosed (Γ.killSet Alpha) Ω' ∧
-      HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
-    -- TODO(exadt-w3): `shc_closed` and `hidden_constraints_valid` of the output of the
-    -- lifetime-ending phase (not carried by `Env.ReorgInvariant.finish_chosen`), for its closing
-    -- `Reorg-Subtype` (`RetargetedBindings.simInvariant_of_permissive`).
+  have hH' : Ω'.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+    (hmetadata.hiddenOf_subset.trans hif.hiddenInv.hiddenSub).trans
+      (LftCtx.hidden_subset_killSet hhid)
+  have hhcv' : HiddenConstraintsValid (Γ.killSet Alpha) Ω' := by
+    -- TODO(exadt-w3): `hidden_constraints_valid(kill(Γ, Α), Ω')` at the output of the
+    -- lifetime-ending phase (as in `reorganization_endLifetimes_sim_of`); `shc_closed` needs
+    -- nothing more (`Env.dropDeadHidden_resaturate_sim`).
     sorry
-  obtain ⟨hdrop, hout, hbc, hvout⟩ :=
+  obtain ⟨Γ', hext, hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hshc' hhcv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv' hH' hhcv'
   have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hhid (hi.endableDying hhid) rfl hsteps hnone hclosedf
       hmetadata)
-  exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,
+  exact ⟨Γ', Ω'.dropDeadHidden, hext, hrun.trans hdrop, hout, hbc.trans hto', hvout,
     Ω'.outFrames, hframe.trans hmetaFrame, dropDeadHidden_outFrames Ω'⟩
 
 end BorrowCheck.LLBCA.Call

@@ -1503,6 +1503,28 @@ private theorem Value.EndLifetimes.hiddenOf_eq {Ξ : LftCtx} {v v' : Value}
   obtain ⟨h₁, h₂⟩ := hend.hidden_eq
   simp only [Value.hiddenOf, h₁, h₂]
 
+/-- Metadata ending keeps `hidden(Ω)`. -/
+theorem Env.EndLifetimes.hiddenOf_subset {Ξ : LftCtx} {Ω Ω' : Env}
+    (hend : Env.EndLifetimes D Ξ Ω Ω') :
+    Ω'.hiddenOf.toFinset ⊆ Ω.hiddenOf.toFinset := by
+  have key : ∀ {l l' : List (Binder × Value)},
+      List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) l l' →
+      ∀ q ∈ l', ∃ p ∈ l, q.2.hiddenOf = p.2.hiddenOf := by
+    intro l l' h
+    induction h with
+    | nil => intro q hq; cases hq
+    | cons hr _ ih =>
+        intro q hq
+        rcases List.mem_cons.mp hq with rfl | hq
+        · exact ⟨_, List.mem_cons_self, hr.2.hiddenOf_eq⟩
+        · obtain ⟨p, hp, he⟩ := ih q hq
+          exact ⟨p, List.mem_cons_of_mem _ hp, he⟩
+  intro x hx
+  obtain ⟨q, hq, hx⟩ := Env.mem_hiddenOf_bindings.mp (Multiset.mem_toFinset.mp hx)
+  obtain ⟨p, hp, he⟩ := key hend.2 q hq
+  rw [he] at hx
+  exact Multiset.mem_toFinset.mpr (Env.mem_hiddenOf_bindings.mpr ⟨p, hp, hx⟩)
+
 /-- Ending lifetimes commutes with erasing hidden-loan lifetimes: the
     shared-loan rule keeps the loan's lifetime unchanged. -/
 private theorem Value.EndLifetimes.eraseHidden {Ξ : LftCtx} {v v' : Value}

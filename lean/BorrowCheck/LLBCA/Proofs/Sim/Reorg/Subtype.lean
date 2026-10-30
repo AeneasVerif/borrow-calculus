@@ -2921,7 +2921,7 @@ private theorem RetargetedBindings.hiddenConstraintsValid {Δ : TyVarCtx}
     `Env.WellFormed` only through `bindingsWf`, and every consumer of a source
     binding goes through `Value.WellFormed.read`, which already lands at the
     permissive mode. -/
-theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
+theorem RetargetedBindings.simInvariantParts_of_permissive (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
@@ -2930,14 +2930,17 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings)
-    (hshc : ShcClosed Γ Ω) (hhcv : HiddenConstraintsValid Γ Ω) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
+    (hhcv : HiddenConstraintsValid Γ Ω) :
+    Env.CoreSimInvariant D Δ Γ [] Ω' ∧ Env.ClosedCycles (Env.consAnonList [] Ω') ∧
+      (Env.consAnonList [] Ω').BorrowDepAcyclic ∧ HiddenWf D Γ (Env.consAnonList [] Ω') ∧
+      HiddenConstraintsValid Γ (Env.consAnonList [] Ω') ∧
+      CyclicSetsCovered Γ (Env.consAnonList [] Ω') := by
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hconsΩ']
     exact hbindings.wellFormedAndLive hD hwf
   · rw [hconsΩ']
@@ -2956,8 +2959,26 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     -- `cyclic_sets_covered(Γ, Ω)` as a hypothesis of this helper, then as in
     -- `RetargetedBindings.simInvariant`.
     exact sorry
-  · rw [hconsΩ']
-    exact hbindings.shcClosed hD hwf (hbindings.wellFormedAndLive hD hwf) hshc
+
+/-- `RetargetedBindings.simInvariantParts_of_permissive` with the closure of the hidden
+    constraints, transported to the retargeted environment. -/
+theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
+    (hdrop : Env.AnonDroppable D Δ Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω')
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
+      Ω.bindings Ω'.bindings)
+    (hshc : ShcClosed Γ Ω) (hhcv : HiddenConstraintsValid Γ Ω) :
+    Env.SimInvariant D Δ Γ [] Ω' := by
+  obtain ⟨hcore, hcc, hac, hhwf, hhcv', hcov⟩ :=
+    hbindings.simInvariantParts_of_permissive hD hwf hdrop hclosed hacyc hfrozen hhcv
+  have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
+  refine ⟨hcore, hcc, hac, hhwf, hhcv', hcov, ?_⟩
+  rw [hconsΩ']
+  exact hbindings.shcClosed hD hwf (hbindings.wellFormedAndLive hD hwf) hshc
 
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
