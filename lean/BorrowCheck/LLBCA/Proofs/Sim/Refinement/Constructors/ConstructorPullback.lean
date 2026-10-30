@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedStructInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SharedConstructorAgreement
@@ -1145,10 +1146,13 @@ theorem SharedSubtypeVT.box_components
       exact hs
   | existsSubsume =>
       /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
-         `shared-exists(ρ^?)`, `τ` a box type. Needs the statement generalised to a view
-         followed by a BC chain (modes decreasing outwards through the SharedSubtype-Lower
-         nodes) and the box head inversion of that chain (as
-         `ExtSubtype.mutBorrow_target_chain`), with mode liveness (`ExtModeLive`). -/
+         `shared-exists(ρ^?)`. Below a SharedSubtype-Lower node towards `shared-exists(ρ)`, the
+         content found below a dead mutable loan is seen in `shared-strict` and must be lifted
+         to `shared-exists(ρ)`, which needs the hidden constraints saturated at `ρ`, longer than
+         the mode: not available for an unbounded view. Proved for bounded views
+         (`SharedSubtypeVTB.box_components`); missing: bounded inputs in
+         `SharedSubtypeVT.constructor_pullback` (its views `hold`/`hnew` and the helpers
+         producing the views of the children). -/
       sorry
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists

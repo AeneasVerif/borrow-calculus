@@ -44,6 +44,17 @@ def Value.AdtCore : Value → Prop
   | .resLoan _ _ _ _ τ_f => τ_f.AdtCore
   | _ => False
 
+/-- The constructor `c` of `T` is chosen by an ADT or constructor type under loans (through the
+    future type of a reserved loan): a constructor type `T::c`, or the ADT `T` when it is a
+    structure (`c = 0`). Proof-only. -/
+def Value.AdtChoice (D : DeclCtx) (T : String) (c : Nat) : Value → Prop
+  | .adt U _ _ => U = T ∧ c = 0 ∧ ∃ T_d, D.HasTypeDecl T T_d ∧ T_d.constructors.length = 1
+  | .cons U n _ _ => U = T ∧ n = c
+  | .mutLoan _ τ => τ.AdtChoice D T c
+  | .shrLoan _ τ => τ.AdtChoice D T c
+  | .resLoan _ _ _ _ τ_f => τ_f.AdtChoice D T c
+  | _ => False
+
 /-- A literal or symbolic type (`S = none`), or a symbolic type of symbol `s` (`S = some s`),
     under loans (through the future type of a reserved loan). Proof-only. -/
 def Value.ScalarCore (S : Option SymbolId) : Value → Prop
@@ -253,6 +264,83 @@ theorem ExtSubtype.adtCore_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {
   case fnPtr hτ' _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hτ'
     simp [Value.AdtCore] at hs
+
+private theorem adtChoice_fold {D : DeclCtx} {T U : String} {T_d : TypeDecl} {c n : Nat}
+    (hT : D.HasTypeDecl U T_d) (hn : n < T_d.constructors.length)
+    (h : U = T ∧ c = 0 ∧ ∃ T_d, D.HasTypeDecl T T_d ∧ T_d.constructors.length = 1) :
+    U = T ∧ n = c := by
+  obtain ⟨rfl, rfl, T_d', hT', hone⟩ := h
+  cases hT.unique hT'
+  exact ⟨rfl, by omega⟩
+
+/-- **The constructor chosen by an extended subtyping target is chosen by its source**, in every
+    context and every mode (folding a constructor into a structure, ExtSubtype-Cons-Adt and
+    -Shared-Cons-Adt-View, happens at its only constructor). -/
+theorem ExtSubtype.adtChoice_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
+    {m : ExtSubtypeMode} {τ τ' : Value} (h : ExtSubtype D Δ Γ Α m τ τ') {T : String} {c : Nat}
+    (hs : τ'.AdtChoice D T c) : τ.AdtChoice D T c := by
+  revert hs
+  apply ExtSubtype.recAll
+    (motive_1 := fun _ _ _ τ τ' _ => τ'.AdtChoice D T c → τ.AdtChoice D T c)
+    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ _ _ => True) (t := h)
+  case refl =>
+    intro Γ Α m v₀ v₁ τ he₀ he₁ _ hs
+    subst he₀ he₁
+    exact hs
+  case transRule =>
+    intro Γ Α m v₀ v₁ v₂ _ _ ih₀ ih₁ hs
+    exact ih₀ (ih₁ hs)
+  case adt | cons =>
+    intros
+    rename_i hs
+    subst_vars
+    exact hs
+  case consAdt =>
+    intro Γ Α m v₀ v₁ U T_d n αs' τs τs' υs τf γs Γs he₀ he₁ hT _ _ _ hn _ _ _ _ _ _ _ _ _ _ _ hs
+    subst he₀ he₁
+    exact adtChoice_fold hT hn hs
+  case sharedConsAdtView =>
+    intro Γ Α m v₀ v₁ ρ U T_d n αs' τs τs' υs τf Γs he₀ he₁ _ hT hn _ _ _ _ _ _ _ _ _ _ _ _ hs
+    subst he₀ he₁
+    exact adtChoice_fold hT hn hs
+  case adtStruct =>
+    intro Γ Α m v₀ v₁ U T_d αs τs τs' υs τf γs Γs he₀ he₁ hT _ hone _ _ _ _ _ _ _ _ _ _ _ _ _ hs
+    subst he₀ he₁
+    obtain ⟨rfl, rfl⟩ := hs
+    exact ⟨rfl, rfl, T_d, hT, hone⟩
+  case sharedAdtStructView =>
+    intro Γ Α m v₀ v₁ ρ U T_d αs τs τf he₀ he₁ _ hT hone _ _ _ _ _ _ hs
+    subst he₀ he₁
+    obtain ⟨rfl, rfl⟩ := hs
+    exact ⟨rfl, rfl, T_d, hT, hone⟩
+  case mutLoan | sharedMutLoanExists | resLoan | sharedResLoan | sharedResLoanExists
+  | resLoanActivate | sharedResLoanActivate | resLoanDeadRight | shrLoan | mutLoanDeadLeft
+  | shrLoanDeadLeft | sharedShrLoanLeft | sharedMutLoanRight | mutLoanSame | mutLoanRight
+  | shrLoanSubsumed | shrLoanRight =>
+    intros
+    subst_vars
+    simp_all only [Value.AdtChoice]
+  case literalValue | symbolicElim | symbolicSubtype | mutBorrow | shrBorrow | resBorrow
+  | resBorrowActivate | resBorrowRight | box | tuple | bot | sharedBot | ifThenElse
+  | mutBorrowExists | sharedResBorrowExists =>
+    intros
+    rename_i hs
+    subst_vars
+    simp [Value.AdtChoice, Literal.Val.toType] at hs
+  case fnPtr =>
+    intro Γ _ _ _ _ _ _ _ γ δ _ _ _ C' _ _ _ _ βs _ _ _ hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hδ hΓ'''
+      hιlen hιlive hC hsat hargs hret _ _ hs
+    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+    simp [Value.AdtChoice] at hs
+  case covariant | contravariant | invariant =>
+    intros
+    trivial
+  case fVar | fBox | fLit | fShrBorrow | fBot | fFnPtr | fTuple | fMutLoan | fShrLoan
+  | fMutBorrow | fResBorrow | fResLoan | fAdt | fCons | fConsExists | fStruct | fSymbolic
+  | fIfThenElse =>
+    intros
+    trivial
 
 /-- An ADT spine is an ADT core. -/
 theorem Value.AdtSpine.adtCore {Γ : LftCtx} : ∀ {τ : Value}, τ.AdtSpine Γ → τ.AdtCore
