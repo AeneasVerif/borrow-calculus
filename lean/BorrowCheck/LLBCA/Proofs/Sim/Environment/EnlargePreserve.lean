@@ -1582,16 +1582,28 @@ theorem HiddenLogicalRead.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {«λ�
       ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ «λ» a' P' ∧
         r.eraseCyclicSets = r'.eraseCyclicSets := by
     intro a a' r P hR hread hP
-    obtain ⟨hmb, hrl⟩ := hP
+    obtain ⟨hcmb, hcrl, hmb, hrl⟩ := hP
     obtain ⟨r', hr', hre⟩ := hread.cyclicSetsEq hR
-    refine ⟨P, r', hr', ⟨?_, ?_⟩, hre⟩
+    refine ⟨P, r', hr', ⟨?_, ?_, ?_, ?_⟩, hre⟩
     case refine_1 =>
+      intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hb
+      obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hR.symm
+      simp only [Value.eraseCyclicSets] at hre₁
+      obtain ⟨Α₁, u₁, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets hre₁.symm
+      exact hcmb P₁ P₂ ℓ' Α₁ α τ_p_0 τ_p τ_c_0 τ_c u₁ hP hr₁
+    case refine_2 =>
+      intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs' v_c hP hb
+      obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hR.symm
+      simp only [Value.eraseCyclicSets] at hre₁
+      obtain ⟨Α₁, u₁, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets hre₁.symm
+      exact hcrl P₁ P₂ vis' ℓ' Α₁ β₀ β τ_f τs' u₁ hP hr₁
+    case refine_3 =>
       intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
       obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hR.symm
       simp only [Value.eraseCyclicSets] at hre₁
       obtain ⟨u₁, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hre₁.symm
       exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p u₁ hP hr₁
-    case refine_2 =>
+    case refine_4 =>
       intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
       obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hR.symm
       simp only [Value.eraseCyclicSets] at hre₁

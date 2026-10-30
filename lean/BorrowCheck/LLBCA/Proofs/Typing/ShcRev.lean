@@ -470,7 +470,7 @@ theorem Value.ShcRev.of_deadMutBorrow {Γ : LftCtx} {ℓ : LoanId} {α₀ : Life
   | cons e P =>
       have hα : BC.LftLe Γ' (some c.shorter) (some α₀) := by
         cases e with
-        | deref => exact hP.1 [] P ℓ α₀ α τ_p_0 τ_p v_c rfl (.base rfl rfl)
+        | deref => exact hP.2.2.1 [] P ℓ α₀ α τ_p_0 τ_p v_c rfl (.base rfl rfl)
         | var | loan | cycle | bot | field | ifThenElse =>
             obtain ⟨w, hw, -⟩ := Read.cons_iff.mp hr
             simp [Value.childAt] at hw
@@ -497,7 +497,7 @@ theorem Value.ShcRev.of_deadResLoan {Γ : LftCtx} {res vis : Bool} {ℓ : LoanId
       have hα : BC.LftLe Γ' (some c.shorter) (some α₀) := by
         cases e with
         | loan =>
-            exact hP.2 [] P res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl (.base rfl rfl)
+            exact hP.2.2.2 [] P res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl (.base rfl rfl)
         | var | deref | cycle | bot | field | ifThenElse =>
             obtain ⟨w, hw, -⟩ := Read.cons_iff.mp hr
             simp [Value.childAt] at hw

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RuntimeCleanupFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.HiddenValidEnd
 
 @[expose] public section
 
@@ -23,7 +24,9 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
-      HiddenEq Ω.outFrames Ω'.outFrames := by
+      HiddenEq Ω.outFrames Ω'.outFrames ∧
+      (HiddenConstraintsValid (Γ.killSet Alpha) Ω →
+        HiddenConstraintsValid (Γ.killSet Alpha) Ω') := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hhid hinv hvars
   have hcBatch : ∀ {π name payload},
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
@@ -55,7 +58,14 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hframe := (checked_cleanup_outer hibatch.cyclicPairsSameFrame
     (ending_outer_erasedValid hibatch.group hhid hibatch.outerFrozen) hbatchClosed
     hchecked hif.wellFormed).1
+  have hhcv : HiddenConstraintsValid (Γ.killSet Alpha) Ω →
+      HiddenConstraintsValid (Γ.killSet Alpha) Ω_f := fun h₀ =>
+    (hsimple₂.checked hic hhid hsc).hiddenConstraintsValid
+      (hcyclic.hiddenConstraintsValid
+        ((hsimple.checked hihard hhid hshard).hiddenConstraintsValid
+          (hhard.hiddenConstraintsValid
+            (h₀.of_hcvPositions (Env.hcvPositions_endHardShrBorrows (Ξ := Γ.killSet Alpha) Ω)))))
   exact ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, hnf, hclosedf, hvf,
-    hbatchFrame ▸ hframe⟩
+    hbatchFrame ▸ hframe, hhcv⟩
 
 end BorrowCheck.LLBCA.Call

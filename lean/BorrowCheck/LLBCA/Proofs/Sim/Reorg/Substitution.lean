@@ -6493,15 +6493,27 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
           r' = r.substLifetimes σ := by
       intro a a' r P hR hread hP
       subst hR
-      obtain ⟨hmb, hrl⟩ := hP
-      refine ⟨P, _, Read.substLifetimes σ hread, ⟨?_, ?_⟩, rfl⟩
+      obtain ⟨hcmb, hcrl, hmb, hrl⟩ := hP
+      refine ⟨P, _, Read.substLifetimes σ hread, ⟨?_, ?_, ?_, ?_⟩, rfl⟩
       case refine_1 =>
+        intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hb
+        obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
+        obtain ⟨Α_c', α', τ_p_0', τ_p', τ_c_0', τ_c', v_c', rfl, -⟩ :=
+          Value.substLifetimes_eq_cyclicMutBorrow hw₀
+        exact hcmb P₁ P₂ ℓ' Α_c' α' τ_p_0' τ_p' τ_c_0' τ_c' v_c' hP hb₀
+      case refine_2 =>
+        intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs' v_c hP hb
+        obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
+        obtain ⟨Α_c', β₀', β', τ_f', τs'', w₀', rfl, -⟩ :=
+          Value.substLifetimes_eq_cyclicResLoan hw₀
+        exact hcrl P₁ P₂ vis' ℓ' Α_c' β₀' β' τ_f' τs'' w₀' hP hb₀
+      case refine_3 =>
         intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
         obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
         obtain ⟨α₀', α', τ_p_0', τ_p', v_c', rfl, hα₀, -⟩ := Value.substLifetimes_eq_mutBorrow hw₀
         rw [← hα₀]
         exact hle' (hmb P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' v_c' hP hb₀)
-      case refine_2 =>
+      case refine_4 =>
         intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
         obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
         obtain ⟨α₀', α', τ_p', w₀', β₀', β', τ_f', τs'', rfl, hα₀, -⟩ :=

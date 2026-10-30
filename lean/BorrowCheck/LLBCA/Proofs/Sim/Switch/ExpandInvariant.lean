@@ -1552,7 +1552,7 @@ theorem HiddenPathConds.expandFn {Γ : BC.LftCtx} {«λ» : Lifetime} {s : Symbo
     {a r : Value} {P : PathElems} (hrv : Read a P r) (hP : HiddenPathConds Γ «λ» a P)
     (hend : ∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ) :
     HiddenPathConds Γ «λ» (a.expandFn s c) (Value.trProjs s a P) := by
-  obtain ⟨hmb, hrs⟩ := hP
+  obtain ⟨hcmb, hcrl, hmb, hrs⟩ := hP
   -- a prefix of the translated path reading `y.expandFn` is the translation of a prefix
   -- of `P` reading `y`, followed by the same projection
   have reflect : ∀ {P₁' P₂' : PathElems} {e : PathElem} {x : Value},
@@ -1570,13 +1570,24 @@ theorem HiddenPathConds.expandFn {Γ : BC.LftCtx} {«λ» : Lifetime} {s : Symbo
           Bool.false_eq_true, ↓reduceIte, List.cons.injEq] at hR
         obtain ⟨rfl, -⟩ := hR
         exact ⟨Q, R', y, rfl, hry, hx, hy⟩
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   case refine_1 =>
+    intro P₁' P₂' ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c htr hr
+    obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
+    obtain ⟨τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v₀, rfl, -, -, -, -, -⟩ :=
+      Value.expand_eq_cyclicMutBorrow hx.symm hy
+    exact hcmb P₁ P₂ ℓ' Α_c α τ_p₀_0 τ_p₀ τ_c₀_0 τ_c₀ v₀ rfl hry
+  case refine_2 =>
+    intro P₁' P₂' vis' ℓ' Α_c β₀ β τ_f τs' v_c htr hr
+    obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
+    obtain ⟨τ_f₀, τs₀, v₀, rfl, -, -, -⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
+    exact hcrl P₁ P₂ vis' ℓ' Α_c β₀ β τ_f₀ τs₀ v₀ rfl hry
+  case refine_3 =>
     intro P₁' P₂' ℓ' α₀ α τ_p_0 τ_p v_c htr hr
     obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
     obtain ⟨τ_p_00, τ_p₀, v₀, rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hy
     exact hmb P₁ P₂ ℓ' α₀ α τ_p_00 τ_p₀ v₀ rfl hry
-  case refine_2 =>
+  case refine_4 =>
     intro P₁' P₂' res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' htr hr
     obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
     obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, -, -, -, -⟩ := Value.expand_eq_resLoan hx.symm hy

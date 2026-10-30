@@ -39,26 +39,39 @@ theorem HiddenLogicalRead.prepend {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime
   | cons e Q ih =>
       intro w v x hr hP h
       obtain ⟨w₁, hc, hr₁⟩ := Read.cons_iff.mp hr
-      refine HiddenLogicalRead.step hc ?_ ?_ (ih hr₁ (hP.tail hc) h)
+      refine HiddenLogicalRead.step hc ?_ ?_ ?_ ?_ (ih hr₁ (hP.tail hc) h)
       case refine_1 =>
+        intro ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c he hw
+        subst he hw
+        exact hP.1 [] Q ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c rfl (Read.base rfl rfl)
+      case refine_2 =>
+        intro vis' ℓ' Α_c β₀ β τ_f τs v_c he hw
+        subst he hw
+        exact hP.2.1 [] Q vis' ℓ' Α_c β₀ β τ_f τs v_c rfl (Read.base rfl rfl)
+      case refine_3 =>
         intro ℓ' α₀ α τ_p_0 τ_p v_c he hw
         subst he hw
-        exact hP.1 [] Q ℓ' α₀ α τ_p_0 τ_p v_c rfl (Read.base rfl rfl)
-      case refine_2 =>
+        exact hP.2.2.1 [] Q ℓ' α₀ α τ_p_0 τ_p v_c rfl (Read.base rfl rfl)
+      case refine_4 =>
         intro res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs he hw
         subst he hw
-        exact hP.2 [] Q res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs rfl (Read.base rfl rfl)
+        exact hP.2.2.2 [] Q res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs rfl (Read.base rfl rfl)
 
-/-- The path conditions for every lifetime bounded by `U`, when the initial lifetimes of the
-    mutable borrows dereferenced and of the reserved loans entered along the path are bounds. -/
+/-- The path conditions for every lifetime bounded by `U`, when the path enters no cyclic
+    mutable borrow and no cyclic reserved loan, and the initial lifetimes of the mutable borrows
+    dereferenced and of the reserved loans entered along the path are bounds. -/
 theorem ShcPath.of_bounds {Γ : BC.LftCtx} {U : List (Option Lifetime)} {w : Value}
     {Q : PathElems}
+    (hcmb : ∀ P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c, Q = P₁ ++ PathElem.cycle :: P₂ →
+      ¬ Read w P₁ (.cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hcrl : ∀ P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs v_c, Q = P₁ ++ PathElem.loan :: P₂ →
+      ¬ Read w P₁ (.cyclicResLoan vis' ℓ' Α_c β₀ β τ_f τs v_c))
     (hmb : ∀ P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c, Q = P₁ ++ PathElem.deref :: P₂ →
       Read w P₁ (.mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c) → some α₀ ∈ U)
     (hrl : ∀ P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, Q = P₁ ++ PathElem.loan :: P₂ →
       Read w P₁ (.resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs) → some α₀ ∈ U)
     {ρ : Lifetime} (hρ : ∀ u ∈ U, LftLe Γ (some ρ) u) : ShcPath Γ ρ w Q :=
-  ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr => hρ _ (hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr),
+  ⟨hcmb, hcrl, fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr => hρ _ (hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr),
     fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hr =>
       hρ _ (hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hr)⟩
 
@@ -93,10 +106,10 @@ theorem HiddenLogicalRead.lowerLam {Γ : BC.LftCtx} {Ω : Env} {«λ» lam : Lif
     (hle : LftLe Γ (some lam) (some «λ»)) (h : HiddenLogicalRead Γ Ω «λ» v w) :
     HiddenLogicalRead Γ Ω lam v w := by
   have hc : ∀ {u : Value} {P : PathElems}, HiddenPathConds Γ «λ» u P → HiddenPathConds Γ lam u P :=
-    fun hP => ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb =>
-        hle.trans (hP.1 P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb),
+    fun hP => ⟨hP.1, hP.2.1, fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb =>
+        hle.trans (hP.2.2.1 P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb),
       fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb =>
-        hle.trans (hP.2 P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb)⟩
+        hle.trans (hP.2.2.2 P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb)⟩
   induction h with
   | read hr hP => exact .read hr (hc hP)
   | cml hr hP hb _ ih => exact .cml hr (hc hP) hb ih

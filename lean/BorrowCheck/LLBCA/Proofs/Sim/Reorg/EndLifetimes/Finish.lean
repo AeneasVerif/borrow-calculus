@@ -648,6 +648,18 @@ private theorem Env.EndLifetimes.read_right
           apply Option.map_eq_some_iff.mpr
           exact ⟨p, hp, rfl⟩
 
+/-- A read before the metadata ending has an image after it, at the same path. -/
+theorem Env.EndLifetimes.envRead_left {Ξ : LftCtx} {Ω Ω' : Env}
+    (hend : Env.EndLifetimes D Ξ Ω Ω') {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    ∃ v', EnvRead Ω' π v' ∧ Value.EndLifetimes D Ξ v v' :=
+  hend.read hread
+
+/-- A read after the metadata ending comes from a read before it, at the same path. -/
+theorem Env.EndLifetimes.envRead_right {Ξ : LftCtx} {Ω Ω' : Env}
+    (hend : Env.EndLifetimes D Ξ Ω Ω') {π : Path} {v' : Value} (hread : EnvRead Ω' π v') :
+    ∃ v, EnvRead Ω π v ∧ Value.EndLifetimes D Ξ v v' :=
+  hend.read_right hread
+
 
 
 

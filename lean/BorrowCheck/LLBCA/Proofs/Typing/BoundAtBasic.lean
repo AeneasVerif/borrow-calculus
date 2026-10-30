@@ -57,7 +57,26 @@ theorem ShcPath.snocShrLoan {Γ : BC.LftCtx} {«λ» : Lifetime} {v₀ : Value} 
     {vis : Bool} {ℓ : LoanId} {ρ : Option Lifetime} {v : Value}
     (hr : Read v₀ P (.shrLoan vis ℓ ρ v)) (h : ShcPath Γ «λ» v₀ P) :
     ShcPath Γ «λ» v₀ (P ++ [PathElem.loan]) := by
-  constructor
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hb
+    rcases List.eq_nil_or_concat P₂ with hP₂ | ⟨L, b, hP₂⟩
+    · subst hP₂
+      have := (List.append_inj' hP rfl).2
+      simp at this
+    · subst hP₂
+      have h' : P ++ [PathElem.loan] = (P₁ ++ PathElem.cycle :: L) ++ [b] := by
+        rw [hP]; simp
+      exact h.1 P₁ L ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c (List.append_inj' h' rfl).1 hb
+  · intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs v_c hP hb
+    rcases List.eq_nil_or_concat P₂ with hP₂ | ⟨L, b, hP₂⟩
+    · subst hP₂
+      have hPP : P = P₁ := (List.append_inj' hP rfl).1
+      subst hPP
+      exact absurd (Read.det hr hb) (by simp)
+    · subst hP₂
+      have h' : P ++ [PathElem.loan] = (P₁ ++ PathElem.loan :: L) ++ [b] := by
+        rw [hP]; simp
+      exact h.2.1 P₁ L vis' ℓ' Α_c β₀ β τ_f τs v_c (List.append_inj' h' rfl).1 hb
   · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
     rcases List.eq_nil_or_concat P₂ with hP₂ | ⟨L, b, hP₂⟩
     · subst hP₂
@@ -66,7 +85,7 @@ theorem ShcPath.snocShrLoan {Γ : BC.LftCtx} {«λ» : Lifetime} {v₀ : Value} 
     · subst hP₂
       have h' : P ++ [PathElem.loan] = (P₁ ++ PathElem.deref :: L) ++ [b] := by
         rw [hP]; simp
-      exact h.1 P₁ L ℓ' α₀ α τ_p_0 τ_p v_c (List.append_inj' h' rfl).1 hb
+      exact h.2.2.1 P₁ L ℓ' α₀ α τ_p_0 τ_p v_c (List.append_inj' h' rfl).1 hb
   · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb
     rcases List.eq_nil_or_concat P₂ with hP₂ | ⟨L, b, hP₂⟩
     · subst hP₂
@@ -76,7 +95,7 @@ theorem ShcPath.snocShrLoan {Γ : BC.LftCtx} {«λ» : Lifetime} {v₀ : Value} 
     · subst hP₂
       have h' : P ++ [PathElem.loan] = (P₁ ++ PathElem.loan :: L) ++ [b] := by
         rw [hP]; simp
-      exact h.2 P₁ L res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs (List.append_inj' h' rfl).1 hb
+      exact h.2.2.2 P₁ L res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs (List.append_inj' h' rfl).1 hb
 
 /-- A logical read ending at a shared loan extends into the loan's content. -/
 theorem HiddenLogicalRead.snocShrLoan {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v₀ : Value}

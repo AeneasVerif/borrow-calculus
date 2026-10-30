@@ -447,49 +447,49 @@ private theorem no_live_reserved_empty_future
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | fakeMutLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | botEnter he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.bot rfl rfl (.base rfl rfl)))
         (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | shrLoanLeft he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | activatedResLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | activatedResBorrowSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | ghost he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.ghost rfl rfl (.base rfl rfl)))
         (hz.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hα hm hi
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | @cyclicMutLoan _ _ _ _ vis ℓ Α_c a β τ_f τ_view τ_seq he hmem hs =>
       subst v
