@@ -387,11 +387,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       intro hwf
       subst_vars
       simpa [BC.Value.shape] using ih hwf
-  | mutLoanRightExists hτ hm hinner hs ih =>
-      intro hwf
-      subst_vars
-      exact (ih hwf).trans hs.toShape
-  | resBorrowRightExists hτ hm hinner hs ih =>
+  | existsSubsume hm hinner hs ih =>
       intro hwf
       subst_vars
       exact (ih hwf).trans hs.toShape
@@ -987,11 +983,7 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       subst_vars
       have h := ih hwf
       exact ⟨BC.Value.WellFormedL.shrLoan_iff.mpr h.1, closed_shrLoan.mpr h.2⟩
-  | mutLoanRightExists hτ hm hinner hs ih =>
-      intro hwf
-      subst_vars
-      exact sharedFwd hD hs (ih hwf)
-  | resBorrowRightExists hτ hm hinner hs ih =>
+  | existsSubsume hm hinner hs ih =>
       intro hwf
       subst_vars
       exact sharedFwd hD hs (ih hwf)

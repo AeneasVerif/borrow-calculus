@@ -617,13 +617,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
   | shrLoanRight hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
       exact .shrLoanRight hτ (ih hsh hΓΓ' hnew hw.1 hsat)
-  | mutLoanRightExists hτ hm _ hs ih =>
-      rw [hτ] at hw
-      exact .mutLoanRightExists hτ hm (ih hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat)
-        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
-  | resBorrowRightExists hτ hm _ hs ih =>
-      rw [hτ] at hw
-      exact .resBorrowRightExists hτ hm (ih hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat)
+  | existsSubsume hm _ hs ih =>
+      exact .existsSubsume hm (ih hsh hΓΓ' hnew (hs.wf_bwd hD hw) hsat)
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | @lower _ _ _ _ ρ _ hm hle _ ih =>
       cases ρ with

@@ -133,8 +133,15 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | adt hs | adtView hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs | ghost hs =>
       subst hv₀
       cases hs
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a literal or symbolic type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the head inversion of that chain at a literal or
+         symbolic type (loans above it), with mode liveness (`ExtModeLive`). -/
+      sorry
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
-  | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht =>
+  | shrLoanRight ht =>
       subst ht₀
       cases ht
   | symbolicElim hs | symbolicSubtype hs =>
@@ -154,9 +161,16 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ π, ∃ vis transparent π', PlaceEval Γ Ω π v [] .immut
       (.lit (some (s, vis)) ⟨transparent, lit⟩) π' := by
   induction hview generalizing s lit ρ with
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a literal or symbolic type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the head inversion of that chain at a literal or
+         symbolic type (loans above it), with mode liveness (`ExtModeLive`). -/
+      sorry
   | lit hs ht hi | var hs ht hc | mutBorrow hs ht hl hc hi ih
   | mutBorrowExists hs ht | cyclicMutBorrowExists hs ht | deadMutBorrowExists hs ht
-  | fakeMutLoanExists hs ht | cyclicResBorrowExists hs ht | adtView hs ht | mutLoanRightExists ht | resBorrowRightExists ht
+  | fakeMutLoanExists hs ht | cyclicResBorrowExists hs ht | adtView hs ht
   | cyclicMutBorrow hs ht hl hc hi | deadMutBorrow hs ht hl hc hi
   | shrBorrow hs ht hl hi | deadShrBorrow hs ht hl hi
   | fakeMutLoan hs ht hl hi ih | shrLoan hs ht hi ih

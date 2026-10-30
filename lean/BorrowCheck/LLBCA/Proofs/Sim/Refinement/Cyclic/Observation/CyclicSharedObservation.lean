@@ -96,10 +96,18 @@ private theorem SharedSubtypeVT.adt_transparent
   | virtualMutLoanExists hv hm hle hmem hs =>
       subst hv ht
       exact (hlive.2 _ hm (BC.LftDead.leDead (hs.mutLoan_adt_dead hlive) hle)).elim
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` an ADT or constructor type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the ADT head inversion of that chain (the `adt`/`cons`
+         steps of Cons-Adt, Adt-Struct and the `-View` rules, below loans), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
-  | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
+  | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | lower hm hle _ ih =>
       have hlive' : ExtModeLive _ (.sharedExists _) :=
@@ -133,12 +141,20 @@ private theorem SharedSubtypeVT.cml_adt_future
       refine .mutLoanSame rfl rfl (BC.ExtLftCtx.notForbidden_ext _ _) ?_
       rw [BC.ExtLftCtx.seal_ext]
       exact BC.ExtSubtype.refl_ext _
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` an ADT or constructor type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the ADT head inversion of that chain (the `adt`/`cons`
+         steps of Cons-Adt, Adt-Struct and the `-View` rules, below loans), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow
   | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists | fakeMutLoan
   | fakeMutLoanExists | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | adtView | cons | bot
-  | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
+  | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
       simp_all only [reduceCtorEq]
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
@@ -172,6 +188,14 @@ private theorem SharedSubtypeVT.resLoan_not_adt
       subst hv₀ ht₀
       cases hv
       exact hlive.2 _ hmρ (BC.LftDead.leDead (hs.resLoan_adt_dead hlive) hb)
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` an ADT or constructor type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the ADT head inversion of that chain (the `adt`/`cons`
+         steps of Cons-Adt, Adt-Struct and the `-View` rules, below loans), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
   | var | lit | tuple | box | mutBorrow | mutBorrowExists | deadMutBorrow | deadMutBorrowExists
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | cyclicMutBorrow | cyclicMutBorrowExists
   | cyclicMutLoan | virtualMutLoan | virtualMutLoanExists | fakeMutLoan | fakeMutLoanExists
@@ -179,7 +203,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | botBot | botEnter | shrLoanLeft | adt | adtView | cons | resBorrow | resBorrowExists
   | cyclicResLoan | cyclicResLoanExists | cyclicResBorrow | cyclicResBorrowExists
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
+  | bot | mutLoanRight | shrLoanRight
   | resLoanDeadRight | resBorrowRight | fnPtr | ghost => simp_all only [reduceCtorEq]
   | lower hm hle _ ih =>
       have hlive' : ExtModeLive _ (.sharedExists _) :=
@@ -196,6 +220,14 @@ private theorem SharedSubtypeVT.ifThenElse_not_adt
   generalize hv₀ : Value.ifThenElse s b child other₀ other = v at h
   generalize ht₀ : BC.Value.adt T αs τs = τ at h
   induction h with
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` an ADT or constructor type. Needs the statement generalised
+         to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the ADT head inversion of that chain (the `adt`/`cons`
+         steps of Cons-Adt, Adt-Struct and the `-View` rules, below loans), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
   | var | lit | tuple | box | mutBorrow | mutBorrowExists | deadMutBorrow
   | deadMutBorrowExists | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists
   | cyclicMutBorrow | cyclicMutBorrowExists | cyclicMutLoan
@@ -204,8 +236,8 @@ private theorem SharedSubtypeVT.ifThenElse_not_adt
   | botBot | botEnter | shrLoanLeft | adt | adtView | cons | resLoan | resLoanExists
   | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
-  | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight | mutLoanRightExists
-  | resBorrowRightExists | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
+  | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight
+  | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
   | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr | ghost =>
       simp_all only [reduceCtorEq]
   | lower _ _ _ ih => exact ih hv₀ ht₀

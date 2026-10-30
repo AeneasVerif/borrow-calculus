@@ -528,9 +528,14 @@ private theorem no_live_reserved_empty_future
   | shrLoan he ht | cyclicResBorrow he ht | cyclicResBorrowExists he ht
   | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
-  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
-  | mutLoanRightExists ht => cases ht
-  | resBorrowRightExists ht => cases ht
+  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with
+         `τ₁ ≤ &res_loan(α, p, c, ∅, f)` in a live mode, so `τ₁` has a live reserved root
+         (`ExtLiveReservedRoot.backward`). Needs the statement generalised from the
+         reserved-loan target to a target with a live reserved root, by induction on the view
+         derivation (the value does not decrease at this node). -/
+      sorry
   | lower hmρ hle hs =>
       -- TODO(exadt-w3): SharedSubtype-Lower case: the inner view in `shared-exists(ρ)` has the same value (no decrease of the termination measure) and needs `ShcProv` at the longer mode `shared-exists(ρ)`.
       sorry

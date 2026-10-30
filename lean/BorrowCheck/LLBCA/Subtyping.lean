@@ -672,24 +672,15 @@ inductive SharedSubtypeVT :
       τ = .shrLoan α τ' →
       SharedSubtypeVT D Δ Γ m v τ' →
       SharedSubtypeVT D Δ Γ m v τ
-  /-- SharedSubtype-MutableLoan-Right-Exists -/
-  | mutLoanRightExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime}
-      {α : Option Lifetime} {τ₁ τ' : BC.Value},
-      τ = .mutLoan α τ' →
+  /-- SharedSubtype-Exists-Subsume: in `shared-exists(ρ^?)` a view composes with
+      extended subtyping. -/
+  | existsSubsume : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {m : BC.ExtSubtypeMode} {v : Value} {τ' : BC.Value} {ρ : Option Lifetime}
+      {τ₁ : BC.Value},
       m = .sharedExists ρ →
       SharedSubtypeVT D Δ Γ m v τ₁ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.mutLoan α τ') →
-      SharedSubtypeVT D Δ Γ m v τ
-  /-- SharedSubtype-ReservedBorrow-Right-Exists -/
-  | resBorrowRightExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime}
-      {α β : Option Lifetime} {τ₁ τ_p τ_f : BC.Value},
-      τ = .resBorrow α τ_p β τ_f →
-      m = .sharedExists ρ →
-      SharedSubtypeVT D Δ Γ m v τ₁ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.resBorrow α τ_p β τ_f) →
-      SharedSubtypeVT D Δ Γ m v τ
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ τ' →
+      SharedSubtypeVT D Δ Γ m v τ'
   /-- SharedSubtype-Lower: a view through a shared borrow also holds through a shorter
       one. -/
   | lower : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1921,8 +1912,7 @@ attribute [docRule "Bot"] SharedSubtypeVT.bot
 attribute [docRule "SharedLoan-Left"] SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Right"] SharedSubtypeVT.shrLoanRight
-attribute [docRule "MutableLoan-Right-Exists"] SharedSubtypeVT.mutLoanRightExists
-attribute [docRule "ReservedBorrow-Right-Exists"] SharedSubtypeVT.resBorrowRightExists
+attribute [docRule "Exists-Subsume"] SharedSubtypeVT.existsSubsume
 attribute [docRule "Lower"] SharedSubtypeVT.lower
 attribute [docRule "Adt"] SharedSubtypeVT.adt
 attribute [docRule "Adt-View"] SharedSubtypeVT.adtView

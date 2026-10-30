@@ -541,20 +541,9 @@ theorem SharedSubtypeVTB.substTight {Δ : TyVarCtx} (hD : D.WellFormed) {σ : Li
       rw [BC.Value.WellFormed.shrLoan_iff] at hw
       simp only [BC.Value.substLifetimes, optLft_rename]
       exact .shrLoanRight rfl (ih hc hle hge hsh hw.1)
-  | mutLoanRightExists hτ hm _ hs ih =>
-      subst hτ hm
-      have hi' := ih hc hle hge hsh (hs.wf_bwd hD hw)
-      have hs' := ext hX hc hle hge hs
-      simp only [BC.Value.substLifetimes, optLft_rename] at hs'
-      simp only [BC.Value.substLifetimes, optLft_rename]
-      exact .mutLoanRightExists rfl rfl hi' hs'
-  | resBorrowRightExists hτ hm _ hs ih =>
-      subst hτ hm
-      have hi' := ih hc hle hge hsh (hs.wf_bwd hD hw)
-      have hs' := ext hX hc hle hge hs
-      simp only [BC.Value.substLifetimes, optLft_rename] at hs'
-      simp only [BC.Value.substLifetimes, optLft_rename]
-      exact .resBorrowRightExists rfl rfl hi' hs'
+  | existsSubsume hm _ hs ih =>
+      subst hm
+      exact .existsSubsume rfl (ih hc hle hge hsh (hs.wf_bwd hD hw)) (ext hX hc hle hge hs)
   | lower hm hle' hU _ ih =>
       subst hm
       exact .lower rfl (lftLe hc hle hle') (bounds hc hle hU)

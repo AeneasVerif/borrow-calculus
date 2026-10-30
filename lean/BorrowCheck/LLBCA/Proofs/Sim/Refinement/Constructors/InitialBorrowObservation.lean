@@ -155,12 +155,11 @@ private theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live_aux
   | botBot he ht | adt he ht | adtView he ht | cons he ht | fnPtr he ht =>
       subst ht₀
       cases ht
-  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
-  | mutLoanRightExists ht =>
+  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht =>
       subst ht₀
       cases ht
-  | resBorrowRightExists ht =>
-      /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (new rule): the view
+  | existsSubsume =>
+      /- TODO(exadt-w3): SharedSubtype-Exists-Subsume: the view
          `v ⊑ τ₁` with `τ₁ ≤_m &res α τ_p β τ_f`; needs the observation for `τ₁` (any type)
          composed with the BC step, i.e. the induction on the shared-typing derivation. -/
       sorry
@@ -254,12 +253,11 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | fakeMutLoanSkip he | botEnter he | shrLoanLeft he | ghost he =>
           subst hv₀
           cases he
-      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
-      | mutLoanRightExists he =>
+      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he =>
           subst ht₀
           cases he
-      | resBorrowRightExists he =>
-        /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (new rule), as above. -/
+      | existsSubsume =>
+        /- TODO(exadt-w3): SharedSubtype-Exists-Subsume, as above. -/
         sorry
       | lower hmρ hle _ ih =>
           have hm' : ExtModeLive _ (.sharedExists _) :=

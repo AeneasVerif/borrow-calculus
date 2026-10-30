@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSpineInversion
 
 @[expose] public section
 
@@ -867,17 +868,9 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       | some β =>
           exact ih he (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
             (by simp [BC.Value.ConstructorHead, BC.Value.ObservationHead])
-  | mutLoanRightExists ht hρ hs hb ih =>
+  | existsSubsume hρ hs hb ih =>
       intro s b child pin other he hl hh
-      -- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists: the intermediate type `τ₁`
-      -- is only related to the constructor-sensitive target by extended subtyping, so the
-      -- induction hypothesis (which needs `τ₁` to be a valid constructor-sensitive head)
-      -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
-      -- live shared mode is one, or a dead loan" (as in `constructor_child`).
-      sorry
-  | resBorrowRightExists ht hρ hs hb ih =>
-      intro s b child pin other he hl hh
-      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists): the intermediate type `τ₁`
+      -- TODO(exadt-w3): SharedSubtype-Exists-Subsume: the intermediate type `τ₁`
       -- is only related to the constructor-sensitive target by extended subtyping, so the
       -- induction hypothesis (which needs `τ₁` to be a valid constructor-sensitive head)
       -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
@@ -945,11 +938,18 @@ theorem SharedSubtypeVT.constructor_source
   | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
   | fnPtr hv ht => cases ht; trivial
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`. Needs the statement generalised to a view followed by a BC chain
+         (modes decreasing outwards through the SharedSubtype-Lower nodes) and the head
+         inversion of that chain at the heads of `τ`, with mode liveness (`ExtModeLive`: in a
+         dead mode a view may drop a live mutable loan). -/
+      sorry
   | var hv ht hx | adt hv ht hd hα hlenτ hc hi hη hf hlen hs
   | adtView hv ht hρ hd hα hlenτ hc hi hf hlen hs
   | fakeMutLoan hv ht hle hs | fakeMutLoanExists hv ht hρ hle hs | shrLoan hv ht hs
   | botBot hv ht hc
-  | bot ht hc | mutLoanRight ht hs | mutLoanRightExists ht hρ hs hb | resBorrowRightExists ht hρ hs hb
+  | bot ht hc | mutLoanRight ht hs
   | shrLoanRight ht hs =>
       cases ht
       trivial
@@ -1143,12 +1143,19 @@ theorem SharedSubtypeVT.box_components
       cases hv
       cases ht
       exact hs
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a box type. Needs the statement generalised to a view
+         followed by a BC chain (modes decreasing outwards through the SharedSubtype-Lower
+         nodes) and the box head inversion of that chain (as
+         `ExtSubtype.mutBorrow_target_chain`), with mode liveness (`ExtModeLive`). -/
+      sorry
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | resBorrowExists | cyclicResBorrow | cyclicResBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1183,12 +1190,21 @@ theorem SharedSubtypeVT.mutBorrow_components
       -- step (promise `τ'_p ≤ τ''_p ≤ τ_p_0`, child in `shared-strict`) and the
       -- composition of the child view with it.
       sorry
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a mutable or reserved borrow type. Needs the statement
+         generalised to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the head inversion of that chain
+         (`ExtSubtype.mutBorrow_target_chain`), with mode liveness (`ExtModeLive`); at a mutable
+         borrow the content steps are in `cross(Γ, m, β^?)` (pre-existing open configuration
+         `ρ ≤ γ`, `β ≤ γ`, `β ∦ ρ`). -/
+      sorry
   | lit | var | tuple | cyclicMutBorrow | cyclicMutBorrowExists | deadMutBorrow
   | deadMutBorrowExists
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | box | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | resBorrowExists | cyclicResBorrow | cyclicResBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1228,12 +1244,21 @@ private theorem SharedSubtypeVT.crb_components
       -- `&β₀ mut (τ_f,0, τ_view) ≤ &β mut (τ'_f, τ'_c)` in `m`; needs its inversion
       -- (promise `τ'_f ≤ τ_f,0` and child `τ_view ≤ τ'_c` in `shared-strict`).
       sorry
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a mutable or reserved borrow type. Needs the statement
+         generalised to a view followed by a BC chain (modes decreasing outwards through the
+         SharedSubtype-Lower nodes) and the head inversion of that chain
+         (`ExtSubtype.mutBorrow_target_chain`), with mode liveness (`ExtModeLive`); at a mutable
+         borrow the content steps are in `cross(Γ, m, β^?)` (pre-existing open configuration
+         `ρ ≤ γ`, `β ≤ γ`, `β ∦ ρ`). -/
+      sorry
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | box | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | resBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1247,33 +1272,13 @@ theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId}
     {α₀ β : Lifetime}
     {α : Option Lifetime} {initial current τ : BC.Value}
+    (hm : ExtModeLive Γ m)
     (h : SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow (some α₀) initial)
         (.shrBorrow (some β) τ) := by
-  cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
-      simp_all only [reduceCtorEq]
-  | shrBorrow hv ht hge hs =>
-      cases hv
-      injection ht with hβ hτ
-      rw [BC.LftVar.some_free_eq_monadLift] at hβ
-      subst hβ hτ
-      exact ⟨hge, hs⟩
-  | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
-  | deadMutBorrow | deadMutBorrowExists
-  | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
-  | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
-  | shrLoan | box | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
-  | resBorrow | resBorrowExists | cyclicResBorrow | cyclicResBorrowExists | activatedResBorrow
-  | activatedResBorrowSkip | resBorrowRight
-  | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
-  | activatedResLoanSkip | resLoanDeadRight | fnPtr | ghost =>
-      simp_all only [reduceCtorEq]
-  | lower hρ hle hs =>
-      -- TODO(exadt-w3): SharedSubtype-Lower case: needs the lemma recursively for the inner view in `shared-exists(ρ)` and lowering its extended step from `shared-exists(ρ)` to `shared-exists(ρ')`, which this `cases`-based inversion cannot do.
-      sorry
+  have hc := h.shrBorrow_spine rfl hm.1 hm.2 trivial
+  exact ⟨hc.lftGe rfl rfl, hc.toExt hm.1⟩
 
 /-- A mutable loan seen through extended subtyping in a live shared mode as a
     reserved loan with a live observer has a dead lifetime. -/
@@ -1362,7 +1367,15 @@ private theorem SharedSubtypeVT.resLoan_observer_absurd
   | botBot he ht | adt he ht | adtView he ht | cons he ht | fnPtr he ht =>
       subst ht₀
       cases ht
-  | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)`, `τ` a reserved loan type. Needs the statement generalised to a
+         view followed by a BC chain (modes decreasing outwards through the SharedSubtype-Lower
+         nodes) and the head inversion of that chain at a reserved loan (loans above it,
+         ExtSubtype-ReservedLoan and the shared reserved-loan steps), with mode liveness
+         (`ExtModeLive`). -/
+      sorry
+  | resBorrowRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht =>
       subst ht₀
       cases ht
@@ -1399,8 +1412,8 @@ private theorem SharedSubtypeVT.resBorrow_target_mutable
       rw [BC.LftVar.some_free_eq_monadLift] at h₃
       subst h₂ h₃ h₄
       exact hi
-  | resBorrowRightExists ht hρ hi hs₁ =>
-      /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: `v ⊑ τ₁` with
+  | existsSubsume hρ hi hs₁ =>
+      /- TODO(exadt-w3): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with
          `τ₁ ≤ &β^? res_borrow(…)` in `shared-exists(ρ)`; needs "an extended subtype of a
          reserved borrow in a live shared mode comes from a mutable-borrow view" to
          recover `v ⊑ &β mut (f | p)` (as for MutableLoan-Right-Exists). -/
@@ -1455,7 +1468,7 @@ private theorem SharedSubtypeVT.resBorrow_target_mutable
   | botBot he ht | adt he ht | adtView he ht | cons he ht | fnPtr he ht =>
       subst ht₀
       cases ht
-  | resLoanDeadRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht =>
+  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht =>
       subst ht₀
       cases ht
 
@@ -1877,8 +1890,8 @@ theorem SharedSubtypeVT.constructor_pullback
         hbase.shrBorrow_source (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)) hmi hsi hri
       obtain ⟨ℓ, α₀, stored, α, current, rfl⟩ :=
         hold.constructor_source hm hvw hvl hli hheadI hnc hncy hna hnb hconditional hng
-      obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components
-      obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components
+      obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hm
+      obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hm
       have hview : SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ stored α current)
           (.shrBorrow (some α₀) stored) :=
         .shrBorrow rfl rfl (BC.LftLe.refl rfl) (BC.ExtSubtype.refl_ext _)

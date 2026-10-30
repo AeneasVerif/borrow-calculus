@@ -272,13 +272,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrLoanRight ht hs ih =>
       subst ht
       exact (BC.Compat.shrLoan rfl (ih hw).symm).symm
-  | mutLoanRightExists ht hm hinner hs ih =>
-      subst ht
-      have hc := ih hw
-      have hcl := (BC.Compat.closed_iff hD hc).mp hw.toBC_closed
-      exact hc.trans (hs.toCompatRec hD ((hc.wellFormedL_iff hD hw.toBC_closed).mp hw.toBC) hcl)
-  | resBorrowRightExists ht hm hinner hs ih =>
-      subst ht
+  | existsSubsume hm hinner hs ih =>
       have hc := ih hw
       have hcl := (BC.Compat.closed_iff hD hc).mp hw.toBC_closed
       exact hc.trans (hs.toCompatRec hD ((hc.wellFormedL_iff hD hw.toBC_closed).mp hw.toBC) hcl)
