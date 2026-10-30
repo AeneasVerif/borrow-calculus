@@ -863,6 +863,27 @@ theorem Refine.preserves
       intro hinv
       exact ih (hstep.preserves hinv)
 
+/-- The constructor view `cons(T, c, τ⃗, fields(c, α⃗, τ⃗, []))` of an ADT type
+    `T⟨α⃗, τ⃗⟩` mentions only lifetimes of the type (outside the layout annotations). -/
+theorem BC.Value.cons_fieldTypes_lifetimes_subset {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} :
+    (BC.Value.cons T c τs (T_d.fieldTypes c αs τs [])).lifetimes ⊆
+      (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes := by
+  intro x h
+  simp only [BC.Value.lifetimes] at h
+  rcases (BC.Values.mem_foldl_lifetimes_iff.mp h).resolve_left (Finset.notMem_empty x)
+    with ⟨υ, hυ, hxυ⟩
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hυ
+  rcases BC.TypeDecl.mem_lifetimes_fieldTypes hj hxυ with ha | hg | ⟨v, hv, hxv⟩
+  · simp only [BC.Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
+      List.mem_map]
+    refine Or.inl ⟨_, ⟨some x, ha, rfl⟩, ?_⟩
+    simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]
+  · simp at hg
+  · simp only [BC.Value.lifetimes]
+    exact Finset.mem_union_right _
+      (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩))
+
 /-- A selected physical retarget below a named current-frame binding is an
     actual checked refinement step. The existing binding retarget proof
     supplies the root subtype and all source-environment checks. -/
@@ -880,7 +901,9 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
     (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
     (hkeepNew : Value.CyclicContentsKept D Δ Γ old new)
-    (hleafNew : Value.RetargetLeaf D Δ Γ old new) (hhw : HiddenWf D Γ Ω) :
+    (hleafNew : Value.RetargetLeaf D Δ Γ old new) (hhw : HiddenWf D Γ Ω)
+    (hlftNew : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
+    (hretNew : ∀ a ∈ new.retained, a ∈ Γ.hidden) :
     Refine D Δ Γ Ω Ω' := by
   have hbindings :=
     hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew hkeepNew
@@ -908,14 +931,28 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine .step (.physical hlook hs
         (Write.cyclicContentsKept_of_writeRead (hread root hlook) hw hkeepNew) ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      /- TODO(exadt-w3): the hidden facts of the named root `out` (the root with `new` written
-         at `π.projs`): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` and `retained(out) ⊆ Γ.hidden`.
-         The root's are given by `hidden_wf` (`Write.mem_retained`, `Write.toBC_lifetimes_subset`),
-         so this needs `lifetimes(toBC(new)) ∩ Γ.hidden = ∅` and `retained(new) ⊆ Γ.hidden`,
-         which `EnvWrite.physicalRefine` does not take: its callers (`ViewUpdate`,
-         `RefineFraming`) choose `new` from BC types and must supply them. -/
+      /- The hidden facts of the named root `out` (the root with `new` written at `π.projs`)
+         follow from those of the root (`hidden_wf`) and of `new`. -/
+      have hreadOld : Read root π.projs old := (hread root hlook).toRead
+      have hmem : (b, root) ∈ Ω.bindings := List.mem_of_getElem? hget
       have hhid : (∀ x, b = .named x → out.toBC.lifetimes ∩ Γ.hidden = ∅) ∧
-          out.retained.toFinset ⊆ Γ.hidden := sorry
+          out.retained.toFinset ⊆ Γ.hidden := by
+        refine ⟨?_, ?_⟩
+        · intro x hbx
+          subst hbx
+          have hroot := hhw.2.2 x root hmem
+          refine Finset.eq_empty_of_forall_notMem fun y hy => ?_
+          obtain ⟨hyo, hyh⟩ := Finset.mem_inter.mp hy
+          have hyr := Write.toBC_lifetimes_subset_union (X := ∅) hw hreadOld
+            (fun z hz => Finset.mem_union_left _ (hlftNew hz)) hyo
+          rw [Finset.union_empty] at hyr
+          have : y ∈ root.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hyr, hyh⟩
+          rw [hroot] at this
+          exact Finset.notMem_empty y this
+        · intro a ha
+          rcases Write.mem_retained hw hreadOld (Multiset.mem_toFinset.mp ha) with h | h
+          · exact hhw.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr h))
+          · exact hretNew a h
       refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, hhid⟩
       · intro hAnon
         rw [hnamed] at hAnon

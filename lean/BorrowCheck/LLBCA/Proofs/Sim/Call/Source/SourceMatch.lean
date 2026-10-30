@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.RevealPath
 
 @[expose] public section
 
@@ -251,40 +252,41 @@ theorem source_match_instExists
       href.toRaw hD hi, hi', hη, hagree, hlayout, hv'⟩
   cases hinst with
   | reveal hpm hfresh hγs hC hΓ' hlive =>
-      -- TODO(exadt-w3): (WP30) InstExists-Reveal, proof only (no rule or statement change
-      -- needed). Realize BC's `γs`, `C` by LLBCα InstExists-Reveal on the observed value
-      -- `adt T c cons αs' τs' vs ηs` at `π_v`:
-      -- - `σ`: `exists_reveal_perm` (with `F ⊇ Γ.live ∪ lifetimes(E)`) gives the bijection with
-      --   `σ(ηs[l]) = γs[l]`, and `reveal_perm_side` its side condition (`ηs` hidden by
-      --   `hidden_wf`, `γs` fresh for `toBC(Γ)` by `hfresh`). Still to show: `toBC(σ_nl(E)) =
-      --   toBC(E)` (`Env.toBCWithSymbols_substLifetimesNL_eq`: the moved lifetimes are hidden
-      --   or fresh, hence not in the image outside layout annotations), the read of the
-      --   renamed value with hidden list `γs`, and `SimInvariant` of `σ(Γ)`, `σ_nl(E)`
-      --   (`Env.SimInvariant.substLifetimes` then the layout map at `σ⁻¹`,
-      --   `Env.substLifetimesNL_eq_layoutMap_leftInv`).
-      -- - BLOCKER (needs an owner decision): the premise that every constraint `s ≤ η_l` of
-      --   `Γ` (renamed) stays derivable in `Γ'` fails when `s` is hidden (a hidden lifetime is
-      --   below hidden ones only, and `Γ'` adds constraints into `γs` with visible shorter
-      --   ends only), and for a visible `s` it needs `s ≤ ρ` with `ρ` a shared loan BC sees
-      --   crossed by `π` (`hlive`), while the `HiddenRoot` of `s ≤ η_l` may be a loan reached
-      --   only through cyclic jumps, an anonymous binding or a bottom. The simulation needs a
-      --   Lean-only invariant: at a folded ADT reached from a named binding by a regular-mode
-      --   path, every hidden constraint into its hidden list has a visible shorter end below
-      --   a visible shared loan crossed by that path (`reports/exadt-par-w2.md`, Session 51).
-      -- - LLBCα `C := C` (BC's), and `C_H` the hidden constraints of `σ(Γ)` into
-      --   `σ(Γ.hidden) ∖ γs` with a visible shorter end. The premise that every constraint of
-      --   `σ(Γ)` into `γs` stays derivable in `Γ_l` follows from `hidden_constraints_valid`
-      --   (its shorter end is a shared loan crossed on the way to the value) and BC's
-      --   crossed-loan premise `hlive`; then `toBC(Γ_l) = toBC(Γ).extend γs C = Γc`.
-      --   Since 7e3b11d9 the root may also be a forgotten value (`HiddenRoot.anon`/`.bot`):
-      --   that case is vacuous, and needs a lemma that the ADT reached at `π_v` by a
-      --   regular-mode BC place (unique by `hidden_wf` distinctness) is not logically below an
-      --   anonymous binding or a bottom content (the place starts at a named binding, and BC
-      --   regular mode does not take PlaceProj-Enter-VirtualBottom).
-      -- - `ShcClosed Γ_l E₁` / `HiddenConstraintsValid Γ_l E₁`, then `Env.SimInvariant` at `Γ_l`
-      --   for `E₁ = strip_γs(write(σ_nl(E), π_v, adt … []))` (the renaming as for
-      --   Reorg-RenameHidden, `hidden_wf` loses `γs` by distinctness), and the unfolding and
-      --   refinement of `source_match_folded` at `Γ_l` with the field types at `γs` (`hwrite`).
+      -- TODO(exadt-w2): (WP30) InstExists-Reveal, proof only (no rule or statement change
+      -- needed, `reports/exadt-implied-bounds.md` §G). Realize BC's `γs`, `C` by LLBCα
+      -- InstExists-Reveal on the observed value `adt T c cons αs' τs' vs ηs` at `π_v`, with
+      -- `C_H := ∅`. Available (`Call/Source/RevealPath.lean`, this file):
+      -- - the renaming `σ` (`exists_reveal_perm` with `F ⊇ Γ.live ∪ lifetimes(E)`) and its side
+      --   condition (`reveal_perm_side`); it fixes the lifetimes BC sees (`reveal_perm_fixes`);
+      -- - the record `Γ'` is a context with `toBC(Γ') = toBC(Γ) ∪ {γ⃗, C} = Γc` (`reveal_ctx`,
+      --   `reveal_extendKilled`, `extend_leExcept`);
+      -- - the premise on the constraints of `σ(Γ)` into `γ⃗` (`reveal_hle`), from BC's `hlive`
+      --   and the fact (§G.3) that every hidden constraint `s ≤ η_l` of `Γ`, `η_l ∈ ηs`, has
+      --   `s ∉ Γ.hidden` and `toBC(Γ) ⊢ s ≤ ρ` for some `ρ ∈ shared_loans(E, π)`.
+      -- Missing:
+      -- - that §G.3 fact: BC's regular-mode path `π` and `π_v` follow tree edges from the named
+      --   binding (no `bot`, `cycle` or cyclic jump, by `Env.ClosedCycles`); the witness of
+      --   `hidden_constraints_valid` then has no jump and its root is a shared loan on `π_v`
+      --   (anonymous and bottom roots excluded); `hidden_wf` (named clause), F1 and the local
+      --   subsumption of hidden shared loans give the visible `s` and `ρ`; and the visible shared
+      --   loans crossed by `π_v` are BC's `shared_loans(E, π)`. This needs a correspondence
+      --   between `hplace` and BC's access path `π`, which the hypotheses do not carry (the
+      --   folded `cons = false` needed for `γs.length = ηs.length` comes from it too);
+      -- - `γs.length = ηs.length`; `toBC(σ_nl(E)) = toBC(E)` (`Env.toBCWithSymbols_substLifetimesNL_eq`);
+      --   the read of `σ_nl(E)` at `π_v` with hidden list `γs`;
+      -- - `ShcClosed Γ' E₁` and `HiddenConstraintsValid Γ' E₁` for
+      --   `E₁ = strip_γs(write(σ_nl(E), π_v, adt … []))`, from those of `σ(Γ)`, `σ_nl(E)`
+      --   (`Env.SimInvariant.substLifetimes`, then the layout map at `σ⁻¹`,
+      --   `Env.substLifetimesNL_eq_layoutMap_leftInv`) and `σ(Γ) ⊑ Γ'` on orderings (`reveal_hle`);
+      -- - the refinement `E₁ → E'` and `SimInvariant Γ' E'`. `source_match_folded` cannot be
+      --   reused at `Γ'`: `E₁` breaks the first clause of `hidden_wf` (a folded value of a
+      --   constructor with existential lifetimes and an empty hidden list) and its fields are
+      --   typed at `γ⃗`, not at the empty list. The unfolding must start from `σ_nl(E)` (where the
+      --   value is well formed with hidden list `γs`): `Value.retargetFoldedAdt` there gives fields
+      --   typed at `fields(c, α⃗, τ⃗, γ⃗)`, written as `adt T c true none τs outs []` into `E₁`
+      --   (Subtype-Adt keeps the empty list); then the invariant at `Γ'` (well-formedness under
+      --   the orderings of `Γ'`, `hidden_wf` with `γs` no longer hidden, the stripped retained
+      --   lists) and the BC layout equivalence with `hwrite`.
       -- Consumers: `Call.physical_view_frameTransport`, `CheckingBodyMap.statement`.
       sorry
   | view hpm hlen hρ hΓ' => exact hkeep hΓ'

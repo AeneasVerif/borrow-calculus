@@ -20,6 +20,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.HideSubsumed
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.LLBCA.Proofs.RetargetBotTargets
 public import BorrowCheck.LLBCA.Proofs.Sim
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
