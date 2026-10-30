@@ -2064,7 +2064,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-          Value.BoundAt Ω' U v_l' ∧
+          Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   have hpointwise :
@@ -2088,9 +2088,9 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hwf_l := hwf.wellTyped_of_envRead hrootLoan
   have hshared' : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
-    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l hαU hU.boundsVisible
+    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l hαU hU.toBoundAt.boundsVisible
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
-      Value.BoundAt Ω' (x :: U) v_l' := by
+      Value.BoundAtLoan Ω' (x :: U) (.shrLoan visL' ℓ γ v_l') := by
     -- TODO(exadt-w1): relocation of the bounds along Reorg-Subtype: the bounding shared loan of
     -- `Value.BoundAt Ω U v_l` is retargeted to a shared loan of `Ω'` whose lifetime `x` is
     -- above its old one (`envRead_sharedLoan_target`), and the logical read from its content

@@ -27,7 +27,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe (Γ.killSet Alpha) (some α₀) u) ∧
-          Value.BoundAt Ω' U v_l' ∧
+          Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ (Γ.killSet Alpha) (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
@@ -42,9 +42,9 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     ⟨α₀, hα₀Live, hα₀β⟩
   obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hvt, -⟩ :=
     h.sharedLoanTarget hloan husable
-  have hup' := hvt.upToSat hαU hU.boundsVisible hup
+  have hup' := hvt.upToSat hαU hU.toBoundAt.boundsVisible hup
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe (Γ.killSet Alpha) u₀ x ∧
-      Value.BoundAt Ω' (x :: U) v_l' := by
+      Value.BoundAtLoan Ω' (x :: U) (.shrLoan vis_l' ℓ γ v_l') := by
     -- TODO(exadt-w1): the bounds of a shared loan's content along a root end transform:
     -- `Value.BoundAt Ω U v_l` relocated to `Ω'` (the bounding shared loan, of a lifetime above
     -- `α₀` hence usable, is kept with a larger lifetime `x`, `sharedLoanTarget`, and the logical

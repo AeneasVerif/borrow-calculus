@@ -1206,7 +1206,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     exact ⟨⟨i_l, Pi_l⟩, true, some α, v_a,
       hwrite.read_written, hle.lftLe hαβ, [some α],
       fun u hu => (List.mem_singleton.mp hu) ▸ hle.lftLe hαβ,
-      Value.BoundAt.loanSelf hwrite.read_written (List.mem_singleton_self _),
+      Value.BoundAtLoan.loanSelf hwrite.read_written (List.mem_singleton_self _),
       SharedSubtypeVTB.UpToSat.of_view hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_aB⟩
   have hhcv' : HiddenConstraintsValid Γ' Ω' := by
     have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
@@ -1332,7 +1332,8 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   obtain ⟨v_out, π', hpe, hrel_outB, -⟩ :=
     placeEval_shared_subtypeB hwf (fun hb => hwf.sbToSl hb) hsatL hacyc hproj
       (.deref β rfl rfl) v_l
-      ⟨_, U_l, hmdα, hrel_l, hprovα, hU_l.boundsVisible, hU_l.shcProvU hsatL⟩
+      ⟨_, U_l, hmdα, hrel_l, hprovα, hU_l.toBoundAt.boundsVisible,
+        hU_l.toBoundAt.shcProvU hsatL⟩
       (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
       (hwf.allLive_read hread_l)
       halAccessB.unfoldStep.2 hread_l
@@ -1398,7 +1399,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
   have hrel_c : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c ∧
       ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ' (some β) u) ∧
-        Value.BoundAt (Ω₁.update π'.pos out) U v_a ∧
+        Value.BoundAtLoan (Ω₁.update π'.pos out) U (.shrLoan false ℓ' (some β) v_a) ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
     obtain ⟨m_out, hmd_out, hrel_out, -⟩ := hrel_out
     rcases hmd_out.1 with hm₀ | ⟨ρ, hm₀⟩
@@ -1412,7 +1413,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
         ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)
       exact ⟨hstrict_c.liftStrict Γ' hm hshc, [some β],
         fun u hu => (List.mem_singleton.mp hu) ▸ BC.LftLe.refl rfl,
-        Value.BoundAt.loanSelf hwrite.read_written (List.mem_singleton_self _),
+        Value.BoundAtLoan.loanSelf hwrite.read_written (List.mem_singleton_self _),
         SharedSubtypeVTB.UpToSat.of_view hD (BC.ExtSubtypeMode.isShared_sharedExists _)
           (SharedSubtypeVTB.liftStrict Γ' hm hshc (hstrict_c.toVTB_strict rfl []))⟩
     · /- TODO(exadt-w3): mode lowering. The bounded shared access (`placeEval_shared_subtypeB`)
@@ -1421,8 +1422,8 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
          after which `SharedSubtypeVTB.shrBorrow_deref` with `BC.SharedSubtype.toExt hss` (and
          the recorded constraints `hshc`) concludes in `Γ'`, for the view and for its bounded
          form. The bounded form is bounded by the bounds of the access (`hrel_outB`), with
-         `Value.BoundAt` for `v_a` (the bounds of the outer loan and the initial lifetimes
-         crossed by the access, `HiddenLogicalRead.trans`), not by `[β]`. -/
+         `Value.BoundAtLoan` for the new loan (the bounds of the outer loan and the initial
+         lifetimes crossed by the access, `HiddenLogicalRead.trans`), not by `[β]`. -/
       sorry
   have hrel_c₁ := hrel_c.1
   let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
@@ -1594,7 +1595,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
   have hrel_c : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c ∧
       ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ' (some β) u) ∧
-        Value.BoundAt (Ω₁.update π'.pos out) U v_a ∧
+        Value.BoundAtLoan (Ω₁.update π'.pos out) U (.shrLoan false ℓ' (some β) v_a) ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
     obtain ⟨m_out, hmd_out, hrel_out, -⟩ := hrel_out
     rcases hmd_out.1 with hm₀ | ⟨ρ, hm₀⟩
@@ -1608,7 +1609,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)
       exact ⟨hstrict_c.liftStrict Γ' hm hshc, [some β],
         fun u hu => (List.mem_singleton.mp hu) ▸ BC.LftLe.refl rfl,
-        Value.BoundAt.loanSelf hwrite.read_written (List.mem_singleton_self _),
+        Value.BoundAtLoan.loanSelf hwrite.read_written (List.mem_singleton_self _),
         SharedSubtypeVTB.UpToSat.of_view hD (BC.ExtSubtypeMode.isShared_sharedExists _)
           (SharedSubtypeVTB.liftStrict Γ' hm hshc (hstrict_c.toVTB_strict rfl []))⟩
     · /- TODO(exadt-w3): mode lowering. The bounded shared access (`placeEval_shared_subtypeB`)
@@ -1617,8 +1618,8 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
          after which `SharedSubtypeVTB.shrBorrow_deref` with `BC.SharedSubtype.toExt hss` (and
          the recorded constraints `hshc`) concludes in `Γ'`, for the view and for its bounded
          form. The bounded form is bounded by the bounds of the access (`hrel_outB`), with
-         `Value.BoundAt` for `v_a` (the bounds of the outer loan and the initial lifetimes
-         crossed by the access, `HiddenLogicalRead.trans`), not by `[β]`. -/
+         `Value.BoundAtLoan` for the new loan (the bounds of the outer loan and the initial
+         lifetimes crossed by the access, `HiddenLogicalRead.trans`), not by `[β]`. -/
       sorry
   have hrel_c₁ := hrel_c.1
   let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c

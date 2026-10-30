@@ -605,7 +605,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
       ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-        Value.BoundAt Ω U v_l ∧
+        Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l) ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω) := by

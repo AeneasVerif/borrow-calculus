@@ -128,10 +128,11 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
       rw [consAnon_envRead_succ] at h
       exact ⟨i, rfl, h⟩
 
-/-- The bounds of a bounded view are kept by dropping a loan-free head binding. -/
-theorem Value.BoundAt.of_consAnon_loanFree {v0 : Value} {Ω : Env} {U : List (Option Lifetime)}
-    {v : Value} (hlf : v0.loans = []) (h : Value.BoundAt (Env.consAnon v0 Ω) U v) :
-    Value.BoundAt Ω U v := by
+/-- The positional bounds are kept by dropping a loan-free head binding. -/
+theorem Value.BoundAtLoan.of_consAnon_loanFree {v0 : Value} {Ω : Env}
+    {U : List (Option Lifetime)} {v : Value} (hlf : v0.loans = [])
+    (h : Value.BoundAtLoan (Env.consAnon v0 Ω) U v) :
+    Value.BoundAtLoan Ω U v := by
   refine h.relocate ?_ ⟨?_, ?_⟩
   · intro π _ _ _ _ hr
     obtain ⟨i, -, hr'⟩ := consAnon_loanFree_read_succ (pos := π.pos) (pj := π.projs) hlf

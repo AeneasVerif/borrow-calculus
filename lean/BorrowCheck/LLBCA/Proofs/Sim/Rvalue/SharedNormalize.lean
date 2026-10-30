@@ -168,7 +168,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some β) u) ∧ Value.BoundAt Ω U v_l ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some β) u) ∧
+        Value.BoundAtLoan Ω U (.shrLoan vis ℓ γ v_l) ∧
         SharedSubtypeVTB D Δ U Γ (.sharedExists (some β)) v_l τ := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -410,7 +411,8 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some β) u) ∧ Value.BoundAt Ω U v_l ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some β) u) ∧
+        Value.BoundAtLoan Ω U (.shrLoan vis ℓ γ v_l) ∧
         SharedSubtypeVTB D Δ U Γ (.sharedExists (some β)) v_l τ :=
   Place.normalize_sharedBorrow_aux Ω.loanSet.card (V := ∅) hwf hsatL hacyc
     (Finset.empty_subset _) (by simp) hmd hpl hrel hprov hal hβlive Env.ZeroReach.empty

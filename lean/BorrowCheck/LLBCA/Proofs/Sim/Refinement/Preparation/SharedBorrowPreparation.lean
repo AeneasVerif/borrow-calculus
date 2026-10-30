@@ -23,7 +23,7 @@ theorem PlaceEval.shared_link_suffix
     ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
       (∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-        Value.BoundAt Ω U loan ∧
+        Value.BoundAtLoan Ω U (.shrLoan vis ℓ β loan) ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) loan initial) ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
         (.adt T c cons αs τs values ηs) π := by
