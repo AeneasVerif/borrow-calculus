@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LCvClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd
 public import BorrowCheck.LLBCA.Proofs.Typing.EndPadding
+public import BorrowCheck.LLBCA.Proofs.Typing.FoldEndStep
 
 @[expose] public section
 
@@ -3415,14 +3416,62 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     · exact ih k (by omega) (by omega) hk'' hk''' hX hΞ (hUs k hk''' hk'')
         (Values.WeakWellFormed.get hww.2.1 (List.getElem?_eq_getElem (by omega)))
         (hnone _ (List.getElem_mem (by omega))) (hallυ k (by omega)) (hallf k (by omega))
-  | fold =>
-    intro _ _ _ _ _ _ _ _ _
-    -- TODO(exadt-w3): HasType-Fold across a lifetime-ending step (not attempted; fallout of the
-    -- new rule). The folded target `T⟨α⃗'⟩⟨τ⃗'⟩` ends to `T⟨α⃗'_e⟩⟨τ⃗'_e⟩`, the fields' types
-    -- `σ(field_k)` to their endings; needed: the fields' typings at the field types of the
-    -- ended arguments (endings of field types vs field types of ended arguments), then
-    -- HasType-Fold and `HasTypeY.reEnd`, as for HasType-Cons.
-    sorry
+  | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hs ht hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU hall ih =>
+    intro hX hΞ hUY hww hnone v' τ' hendv hend
+    subst hs ht hσ
+    simp only [Value.noLifetimeFor] at hnone
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.adt T n true αs? τs υs ηs)
+        (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
+      .fold rfl rfl hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd rfl hlenυ hlenY hsum
+        hfund hlenU hsumU hUs hdisjU hall
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hwτ' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ.toBC :=
+      fun j hj => (BC.Value.WellFormed.adt_iff.mp hwT).2.1 _ (List.getElem_mem hj)
+    obtain ⟨rfl, ρs, υs', rfl, ⟨hlenρ, hcompρ⟩, hlenυ', hallυ⟩ := llEnd_cons_inv hendv
+    obtain ⟨τs'_e, rfl, hlenτe, hends⟩ := hend.adt_inv
+    refine .fold rfl rfl hd hn (by simpa [BC.endLftArgs_eq_map] using hlenα)
+      (hlenρ.symm.trans (hlenτ.trans hlenτe))
+      (fun j hj => BC.Compat.trans (BC.Compat.symm (hcompρ j (by omega)))
+        (BC.Compat.trans (hcompat j (by omega))
+          (((hends j (by omega)).wellFormedL_compat hD (hwτ' j (by omega)).closed).2
+            (hwτ' j (by omega)).toL)))
+      hlenη hnodup hcs
+      (fun i hi => by
+        simp only [BC.endLftArgs_eq_map, List.getElem_map]
+        exact EndPad.notForbidden_endLft (hnfα i (by simpa [BC.endLftArgs_eq_map] using hi)))
+      (fun j hj => (hnfτ j (by omega)).of_subset fun _ hx =>
+        EndPad.bcEnd_lifetimes_subset hD (hends j (by omega)) (hwτ' j (by omega)) hx)
+      (EndPad.inter_eq_empty_of_subset hηd (Finset.union_subset_union
+        (EndPad.optLftSet_subset fun a ha => by
+          simp only [BC.endLftArgs_eq_map, List.mem_map] at ha
+          obtain ⟨x, hx, hxa⟩ := ha
+          rw [EndPad.endLft_eq_some hxa] at hx
+          exact hx)
+        (fun γ hγ => by
+          obtain ⟨τ, hτ, hγτ⟩ := mem_tyLftsUnion.mp hγ
+          obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+          exact mem_tyLftsUnion.mpr ⟨_, List.getElem_mem (by omega),
+            EndPad.bcEnd_lifetimes_subset hD (hends j (by omega)) (hwτ' j (by omega)) hγτ⟩)))
+      rfl (by omega) (by omega) hsum (fun k hk hk' => ?_) (by omega) hsumU hUs hdisjU
+      (fun k hk hk' hk'' hk''' => ?_)
+    · rw [(hallυ k (by omega)).hiddenOf_eq]
+      exact hfund k (by omega) hk'
+    have hkf : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length := by
+      simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+      exact hk'
+    have hchild := hall k (by omega) hkf hk'' hk'''
+    have hwf : (T_d.fieldTypes n αs' τs' (ηs.map some))[k].WellFormed D Δ.toBC :=
+      BC.TypeDecl.fieldTypes_wellFormed hD hd hwT k hkf
+    obtain ⟨_, τe, hτe, hstep, -, hnfρ⟩ := EndPad.fold_field_step hD
+      (Γ := Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) hΞ Α hd hwT
+      hlenτe hends k hkf hchild.noForbidden_target
+    exact .tail (Y₂ := 0)
+      (ih k (by omega) hkf hk'' hk''' hX hΞ (hUs k hk''' hk'')
+        (Values.WeakWellFormed.get hww.2.1 (List.getElem?_eq_getElem (by omega)))
+        (hnone _ (List.getElem_mem (by omega))) (hallυ k (by omega)) hτe)
+      (Chain.of_ext hstep) (by simp) (by simp) (hUs k hk''' hk'') (by simp) (by simp) hnfρ
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hs ht hge hnfαβ
       hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc_c hnfc hchild ih =>
     intro hX hΞ hUY hww hnone v' τ' hendv hend
