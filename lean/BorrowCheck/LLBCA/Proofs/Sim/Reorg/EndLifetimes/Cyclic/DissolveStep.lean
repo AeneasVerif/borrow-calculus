@@ -63,6 +63,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out)
     (hfrozen : ¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out)
     (hretained : out.retained = current.retained)
+    (hcyc : out.cyclicSet ⊆ current.cyclicSet)
     (hnoVar : PathElem.var ∉ π_b.projs)
     (hcurNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω' out,
@@ -225,7 +226,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed.borrowUnique
         hloan hborrow hdisj hwLoan hwBorrow hlinks
       sbToSl := Env.resolveReserved_sbToSl hinv.wellFormed
-        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcurrent hsequence
+        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcyc hcurrent hsequence
         hlocal.bindingsWf hnosb }
   have hpairs : Env.CyclicPairsSameFrame Ω₂ := by
     have hsame := hinv.cyclicPairsSameFrame.2 hloan hborrow
@@ -315,10 +316,10 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr⟩ :=
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr, hcyc⟩ :=
     hinv.restore_cyclicResBorrow_at hhid hloan hborrow hcurrent
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hhid hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hnoVar hcurNoHard
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hcyc hnoVar hcurNoHard
 
 /-- No-hard current support discharges the restored sequence without generic
     ending transport; both same-ID updated reads and all preservation fields
@@ -346,10 +347,10 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
       EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr⟩ :=
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf, hr, hcyc⟩ :=
     hinv.restore_cyclicResBorrow_at_noHard hhid hloan hborrow hcurrent hnh
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hhid hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hnoVar (fun _ => hnh)
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hr hcyc hnoVar (fun _ => hnh)
 
 /-- A hard disjoint cyclic reservation first resolves, then gives back the
     resulting ordinary borrow. Only the second phase must decrease hardCount. -/
