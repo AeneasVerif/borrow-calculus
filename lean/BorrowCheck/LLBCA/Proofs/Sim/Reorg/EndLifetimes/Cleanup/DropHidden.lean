@@ -746,12 +746,12 @@ theorem HasTypeY.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
     · simpa [Value.hiddenOf_dropDeadHidden] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont _ =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hcont _ =>
     subst hsrc
     have hdd : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).dropDeadHidden =
         .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c := by
       simp only [Value.dropDeadHidden]
-    exact .cyclicMutBorrow hdd htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont
+    exact .cyclicMutBorrow hdd htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih

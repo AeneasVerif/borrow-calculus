@@ -386,7 +386,7 @@ theorem HasTypeY.noForbidden_target {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC
   | fold _ ht _ _ _ _ _ _ _ _ hnfα hnfτ =>
     subst ht
     exact BC.ExtLftCtx.noForbidden_adt hnfα hnfτ
-  | cyclicMutBorrow _ ht _ hnfαβ _ _ hnfp' _ _ _ _ _ hnfc _ =>
+  | cyclicMutBorrow _ ht _ hnfαβ _ _ hnfp' _ _ _ _ _ _ hnfc _ =>
     subst ht
     exact noForbidden_mutBorrow hnfαβ.2 hnfp' hnfc
   | mutBorrow _ ht _ hnfαβ _ _ hnfp' _ _ _ _ _ ih =>

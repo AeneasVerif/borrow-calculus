@@ -3424,14 +3424,14 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     -- HasType-Fold and `HasTypeY.reEnd`, as for HasType-Cons.
     sorry
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hs ht hge hnfαβ
-      hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc hchild ih =>
+      hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc_c hnfc hchild ih =>
     intro hX hΞ hUY hww hnone v' τ' hendv hend
     subst hs ht
     simp only [Value.noLifetimeFor] at hnone
     have hwbc := Value.WeakWellFormed.toBCWF hww hD
     have horig : HasTypeY D Δ Γ Α Y U (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
         (.mutBorrow β τ'_p τ'_c) :=
-      .cyclicMutBorrow rfl rfl hge hnfαβ hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc hchild
+      .cyclicMutBorrow rfl rfl hge hnfαβ hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc_c hnfc hchild
     have hwT := (horig.toChain hX).wf_fwd hD hwbc
     have hwp : BC.Value.WellFormed D Δ.toBC τ_p := hww.2.2.2.1
     have hwc : BC.Value.WellFormed D Δ.toBC τ_c := hww.2.2.2.2.1
@@ -3442,11 +3442,6 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     have hα := BC.LftCtx.endLft_eq_self hnone.1
     have hge' := EndPad.lftLe_endLft hΞ hge
     rw [hα] at hge'
-    have hnfc_c : Γ.NoForbidden τ_c := by
-      -- TODO(exadt-w3): `no_forbidden(Γ, τ_c)` is not stated by HasType-CyclicMutableBorrow
-      -- (see `HasTypeY.toChain_aux`); needed to pad the chain `τ_c → τ'_c` by the ending step
-      -- `τ_ce ≤ τ_c` at its source (as HasType-Tail does with its sub-derivation's target).
-      sorry
     refine .cyclicMutBorrow rfl rfl hge' ⟨hnfαβ.1, EndPad.notForbidden_endLft hnfαβ.2⟩
       (BC.ExtSubtype.trans_seal
         (EndPad.extSubtype_endLifetimes_selfC hD (Γ := Γ.seal) hΞ ∅ .regular hwp'
@@ -3459,6 +3454,7 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
       (by rw [hve.hiddenOf_eq]; exact hY₂) hY₂U hcs (EndPad.inter_eq_empty_of_subset hdisj ?_)
       (Chain.cons (EndPad.extSubtype_endLifetimes_selfC hD hΞ _ .regular hwc hnfc_c hce).1
         (hch.snoc (EndPad.extSubtype_endLifetimes_selfC hD hΞ _ .regular hwc' hnfc hce').2))
+      (hnfc_c.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hce hwc hx)
       (hnfc.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hce' hwc' hx) ?_
     · refine Finset.union_subset_union (Finset.union_subset_union ?_
         (EndPad.bcEnd_lifetimes_subset hD hpe hwp)) (EndPad.bcEnd_lifetimes_subset hD hpe' hwp')

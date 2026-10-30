@@ -450,12 +450,12 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont _ =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hcont _ =>
     subst hsrc
     have hsv : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).strictView =
         .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c := by
       simp only [Value.strictView]
-    exact .cyclicMutBorrow hsv htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont
+    exact .cyclicMutBorrow hsv htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih
