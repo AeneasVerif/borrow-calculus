@@ -15,6 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.WriteOrigin
 public import BorrowCheck.LLBCA.Proofs.Typing.ToChainAvoid
+public import BorrowCheck.LLBCA.Proofs.Typing.SegLive
 
 @[expose] public section
 
@@ -4539,7 +4540,8 @@ structure Value.MutBorrowEndTargets
     its content `v'` after an end transform, in every weakening of the context (given the
     recorded hidden constraints of `v` below the mode and below the bounds), and the hidden
     constraints justified inside `v'` below the mode give those of `v` (so that the views up to
-    saturation transport). -/
+    saturation transport), and the segments of the logical reads with live path conditions are
+    kept (`Value.SegLive`, for the positional bounds `Value.BoundAtLoan`). -/
 def Value.LoanViewTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v v' : Value) :
     Prop :=
   (∀ {U : List (Option Lifetime)} {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
@@ -4547,11 +4549,12 @@ def Value.LoanViewTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v v'
     Value.SatBelowModeB Γ' U m v → SharedSubtypeVTB D Δ U Γ' m v τ →
     SharedSubtypeVTB D Δ U Γ' m v' τ) ∧
   (∀ {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}, BC.Ctx.Le Γ Γ' →
-    Value.SatBelow Γ' H m v' → Value.SatBelow Γ' H m v)
+    Value.SatBelow Γ' H m v' → Value.SatBelow Γ' H m v) ∧
+  Value.SegLive Γ v v'
 
 theorem Value.LoanViewTransport.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (v : Value) : Value.LoanViewTransport D Δ Γ v v :=
-  ⟨fun _ _ _ h => h, fun _ h => h⟩
+  ⟨fun _ _ _ h => h, fun _ h => h, .refl⟩
 
 /-- The bounded views up to saturation of a shared loan's content, in a mode below visible
     bounds, are transported by a `Value.LoanViewTransport`. -/
@@ -4561,8 +4564,8 @@ theorem Value.LoanViewTransport.upToSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hvis : Value.BoundsVisible Γ U)
     (hv : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ) :
     SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v' τ :=
-  hv.transport hαU hvis h.2
-    (fun hle hs => Value.SatBelowBound.rev_of_satBelow (fun ht => h.2 hle ht) hs)
+  hv.transport hαU hvis h.2.1
+    (fun hle hs => Value.SatBelowBound.rev_of_satBelow (fun ht => h.2.1 hle ht) hs)
     (fun hm hle hsat _ hview => h.1 hm hle hsat hview)
 
 structure Value.SharedLoanEndTargets
@@ -4652,17 +4655,23 @@ structure Value.RetainedTransform
       `.cyclicMutBorrow` clause, and `Env.WellFormed.cmbToCml`). -/
   hasType : ∀ {τ_f : BC.Value},
     HasType D Δ Γ ∅ source τ_f → HasType D Δ Γ ∅ target τ_f
+  /-- Lean-only: the segments of the logical reads with live path conditions are kept
+      (`Value.SegLive`), so that the positional bounds `Value.BoundAtLoan` follow a jump to the
+      retained value. -/
+  segLive : Value.SegLive Γ source target
 
 theorem Value.RetainedTransform.refl {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} : Value.RetainedTransform D Δ Γ v v where
   placeEval := fun hpe _ =>
     ⟨_, _, hpe, fun hwf => ⟨_, hwf⟩⟩
   hasType := fun htype => htype
+  segLive := .refl
 
 theorem Value.RetainedTransform.trans {Δ : TyVarCtx} {Γ : LftCtx} {u v w : Value}
     (h : Value.RetainedTransform D Δ Γ u v) (h' : Value.RetainedTransform D Δ Γ v w) :
     Value.RetainedTransform D Δ Γ u w where
   hasType := fun ht => h'.hasType (h.hasType ht)
+  segLive := h.segLive.trans h'.segLive
   placeEval := by
     intro Ω π π_out P capa out he hc
     obtain ⟨out₁, π₁, he₁, ht₁⟩ := h.placeEval he hc
@@ -4671,6 +4680,14 @@ theorem Value.RetainedTransform.trans {Δ : TyVarCtx} {Γ : LftCtx} {u v w : Val
     intro Α hw
     obtain ⟨Α₁, hw₁⟩ := ht₁ hw
     exact ht₂ hw₁
+
+/-- Subtyping steps keep the live segments. -/
+theorem SubtypeSteps.segLive {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
+    (h : SubtypeSteps D Δ Γ v w) : Value.SegLive Γ v w := by
+  induction h with
+  | refl => exact .refl
+  | step hs => exact .of_subtype hs
+  | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
 
 theorem SubtypeSteps.reservedRecords {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SubtypeSteps D Δ Γ v w) :
@@ -4757,6 +4774,9 @@ structure Value.EndTransform
     Value.ReservedRecordsR (Value.RetainedTransform D Δ Γ) D Δ Γ source target
   sharedLoanUnique :
     source.SharedLoanUnique → target.SharedLoanUnique
+  /-- Lean-only: the segments of the logical reads with live path conditions are kept
+      (`Value.SegLive`): the transform only rewrites values a live segment does not enter. -/
+  segLive : Value.SegLive Γ source target
   borrowEdgeOrigin :
     source.MutBorrowUnique →
     ∀ {ℓ ℓ' : LoanId},
@@ -4809,6 +4829,7 @@ theorem Value.EndTransform.toRetainedTransform {Δ : TyVarCtx}
     exact ⟨out', π', hpe', fun hwf => (hpres hwf).1⟩
   hasType := fun htype => HasType.ofSubtypeBack_alpha h.subtypeBack.of_empty_alpha
     h.hiddenGrows.le htype
+  segLive := h.segLive
 
 theorem Subtype.toEndTransform {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -4850,6 +4871,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     reservedRecords := Value.ReservedRecordsR.of_subtype (fun _ => sorry) hsub
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
+    segLive := .of_subtype hsub
     borrowEdgeOrigin := ?_
   }
   · constructor
@@ -4872,7 +4894,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
           (hread.append
             (.shrLoan rfl rfl (.base rfl rfl))))
         hsat hview,
-        fun _ hs => hsteps.satBelow_rev hs⟩,
+        fun _ hs => hsteps.satBelow_rev hs, hsteps.segLive⟩,
       fun hpe hcap => by
         obtain ⟨out', π', hpe', hsteps'⟩ :=
           hsteps.placeEval_sameEnv hpe hcap _

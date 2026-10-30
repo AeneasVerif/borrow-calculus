@@ -197,6 +197,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   shape := congrArg BC.Value.shape hto
   sharedView := fun hm hΓ _ hs => hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl hΓ
   shcRev := Value.ShcRev.of_deadResLoan hdead
+  segLive := .of_deadResLoan hdead
 private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
@@ -336,7 +337,8 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         (latestFuture_mem p ts) hpin).toVT).toShape
     sharedView := fun hm hΓ hsat hs => hs.activate_borrow_view hD hn hpin @hviews hm rfl hΓ hsat
     shcRev := Value.ShcRev.of_empty
-      (fun _ _ => Value.sharedHiddenConstraints_resBorrow _ _ _ _ _ _ _ _ _ _) }
+      (fun _ _ => Value.sharedHiddenConstraints_resBorrow _ _ _ _ _ _ _ _ _ _)
+    segLive := .of_resBorrow }
 
 private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v : Value}
     {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}

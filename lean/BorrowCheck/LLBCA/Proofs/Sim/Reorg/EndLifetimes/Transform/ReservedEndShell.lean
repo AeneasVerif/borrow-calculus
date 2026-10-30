@@ -95,6 +95,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
       (s.child source) (s.child target) (s.notCyclic source) (s.notCyclic target) h.cyclicLinks
     reservedRecords := ?_
     sharedLoanUnique := ?_
+    segLive := hshared.segLive
     borrowEdgeOrigin := ?_
   }
   · cases s with

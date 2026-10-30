@@ -23,6 +23,9 @@ structure Value.SharedTransform
   /-- Lean-only: the hidden constraints recorded for the source are recorded for the target or
       entailed, in every weakening of the context. -/
   shcRev : Value.ShcRev Γ source target
+  /-- Lean-only: the segments of the logical reads with live path conditions are kept
+      (`Value.SegLive`), for the positional bounds `Value.BoundAtLoan`. -/
+  segLive : Value.SegLive Γ source target
 
 theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -36,6 +39,7 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
   sharedView := fun hm hΓ hsat hview =>
     h.sharedView hm hΓ (h.shcRev.satBelowModeB hΓ hsat) hview
   shcRev := h.shcRev
+  segLive := h.segLive
 }
 
 /-- The hidden constraints justified below the mode inside the target of a shared transform
@@ -55,6 +59,7 @@ theorem Value.SharedTransform.refl {Δ : TyVarCtx}
   shape := rfl
   sharedView := fun _ _ _ hview => hview
   shcRev := Value.ShcRev.refl v
+  segLive := .refl
 }
 
 /-- The bounded views up to saturation of a shared loan's content, in a mode below visible
@@ -81,6 +86,7 @@ theorem Value.SharedTransform.trans {Δ : TyVarCtx}
     h₁₂.sharedView hm hΓ hsat
       (h₀₁.sharedView hm hΓ (h₁₂.shcRev.satBelowModeB hΓ hsat) hview)
   shcRev := h₀₁.shcRev.trans h₁₂.shcRev
+  segLive := h₀₁.segLive.trans h₁₂.segLive
 }
 
 theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
@@ -125,6 +131,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
       hsteps.sharedSubtypeB_of_le hD hm hΓΓ' (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ'
         ⟨Α, hsourceWf⟩ (hsteps.shcRev.satBelowModeB hΓΓ' hsat) hview
     shcRev := hsteps.shcRev
+    segLive := hsteps.segLive
   }
 
 /-- The promise of an ended (dead or cyclic) borrow stays compatible with the promise of
@@ -290,6 +297,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
   sharedView := fun hm hΓ _ hview =>
     Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hm hΓ hview
   shcRev := Value.ShcRev.of_deadMutBorrow hfixed
+  segLive := .of_deadMutBorrow hfixed
 }
 
 private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
@@ -519,6 +527,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
   sharedView := fun hm hΓ hsat hview =>
     Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hm hΓ hsat hview
   shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_mutLoan _ _ _ _ _ _)
+  segLive := .of_mutLoan
 }
 
 private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
@@ -623,6 +632,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
   sharedView := fun hm hΓ _ hview =>
     Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hm hΓ hview
   shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_shrBorrow _ _ _ _ _)
+  segLive := .of_shrBorrow
 }
 
 end BorrowCheck.LLBCA
