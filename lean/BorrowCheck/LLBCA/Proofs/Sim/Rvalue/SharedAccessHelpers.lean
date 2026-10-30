@@ -518,9 +518,8 @@ theorem HasType.sharedViewB {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftS
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
     SharedSubtypeVTB D Δ U Γ m v τ_view := by
-  have hbase : SharedSubtypeVTB D Δ U Γ m v v.toBC := hwf.shared_toBCB hnone hm hD hshc
   have hf : SharedSubtypeVTB D Δ U Γ m v τ_f :=
-    SharedSubtypeVTB.trans_hasType hnone hm hD hwf hshc hbase h
+    SharedSubtypeVTB.trans_hasType hnone hm hD hwf hshc h
   exact SharedSubtypeVTB.trans_none hnone hm hD hwf hshc hf
     (BC.ExtSubtype.regular_to_shared hm (hseq.mem_subtype hmem))
 

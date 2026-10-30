@@ -547,8 +547,7 @@ private theorem resolve_returned_view {m : BC.ExtSubtypeMode} (hm : m.IsShared)
          (`shared_hidden_constraints(Γ, m, current)`), which the resolution does not carry. -/
       sorry
   have hnone := List.mem_singleton_self (none : Option Lifetime)
-  have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hwf.declsWf hwCurrent hshc
-    (hwCurrent.shared_toBCB hnone hm hwf.declsWf hshc) hcurrent
+  have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hwf.declsWf hwCurrent hshc hcurrent
   have hv := SharedSubtypeVTB.trans_none hnone hm hwf.declsWf hwCurrent hshc hv₁ hs₂
   exact (hsequence.subtypeSteps.sharedSubtypeB_none hnone hwf.declsWf hm
     ⟨_, hwCurrent.to_allowDead hwf.declsWf⟩ hshc hv).toVT

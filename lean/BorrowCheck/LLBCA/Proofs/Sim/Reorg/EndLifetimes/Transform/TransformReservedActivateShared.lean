@@ -564,8 +564,7 @@ theorem Env.activateReserved_wellFormed
     have hsm := BC.ExtSubtypeMode.isShared_sharedStrict
     have hnone := List.mem_singleton_self (none : Option Lifetime)
     have hv₁ := SharedSubtypeVTB.trans_hasType hnone hsm hD hwCurrent
-      Value.SatBelowMode.sharedStrict
-      (hwCurrent.shared_toBCB hnone hsm hD Value.SatBelowMode.sharedStrict) hcurrent
+      Value.SatBelowMode.sharedStrict hcurrent
     have hv := SharedSubtypeVTB.trans_none hnone hsm hD hwCurrent
       Value.SatBelowMode.sharedStrict hv₁
       (BC.ExtSubtype.regular_to_shared hsm (hwB.2.2.2.2.1.mem_subtype hm))
