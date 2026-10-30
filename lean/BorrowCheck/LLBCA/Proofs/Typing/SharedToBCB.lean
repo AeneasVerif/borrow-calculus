@@ -138,6 +138,589 @@ theorem SharedSubtypeVTB.trans_mutLoanRight {U : List (Option Lifetime)} {Δ : T
       (fun _ _ => Or.inr List.mem_cons_self) hv0 hbc
     exact hc.mapBounds U (fun _ hρ u hu => hρ u (List.mem_cons_of_mem _ hu))
 
+/-! ### Dead mutable borrows absorb binding steps (HasType-Tail at `bindable(v)`) -/
+
+/-- **Appending a regular step binding any lifetimes to a pinned relation in `shared-strict`**,
+    the step being in a context whose lifetime context `Γ₀` has `Γ₀'` as a one-way weakening
+    (the single-step case of `Pin.append_chain_mono`, for any enclosing set: in `shared-strict`
+    the step does not depend on it, `ExtSubtype.shared_change_alpha`). -/
+private theorem Pin.snoc_bind (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ Γ₀' : BC.LftCtx}
+    (hle : BC.Ctx.Le Γ₀ Γ₀') {X Y : Finset Lifetime} {Α : BC.LftSet} {a b c : BC.Value}
+    (hwb : BC.Value.WellFormed D Δ.toBC b)
+    (h₁ : Pin D Δ (.ext Γ₀') ∅ .sharedStrict a b)
+    (h₂ : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, Y⟩ Α .regular b c) :
+    Pin D Δ (.ext Γ₀') ∅ .sharedStrict a c := by
+  have hsh : BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ ∅ .sharedStrict b c :=
+    BC.ExtSubtype.drop_consumed (Finset.empty_subset _)
+      ((BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict h₂).shared_change_alpha
+        BC.ExtSubtypeMode.isShared_sharedStrict ∅)
+  obtain ⟨fs, κs, hA, hS, hc⟩ := Pin.rename_away h₁ (c.allLifetimes ∪ X)
+  have hfs : ∀ f ∈ fs, f ∉ Γ₀'.lifetimes ∧ f ∉ a.allLifetimes ∧ f ∉ b.allLifetimes := by
+    intro f hf
+    have := hA.2.2.1 f hf
+    rw [BC.ExtLftCtx.lifetimes_ext] at this
+    simp only [Finset.mem_union, not_or] at this
+    exact ⟨this.1.1, this.1.2, this.2⟩
+  have hwc := hsh.wf_fwd hD hwb
+  have hmono := Pin.step_mono hD hle (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict)
+    (fun _ hm => by cases hm) hwb hwc hsh
+  have hlift := Pin.lift_ext hD fs κs (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict)
+    (fun _ hm => by cases hm) hwb (fun f hf => ⟨(hfs f hf).1,
+      fun hm => hS f hf (Finset.mem_union_right _ hm), (hfs f hf).2.2,
+      fun hm => hS f hf (Finset.mem_union_left _ hm), fun _ hm => (by cases hm),
+      fun _ h => absurd h (Finset.notMem_empty _)⟩) hmono
+  refine Pin.intro ⟨hA.1, hA.2.1, fun f hf => ?_, hA.2.2.2⟩
+    (hc.tail ⟨X, .sharedStrict, Or.inl rfl, by rw [Pin.ext_ctx]; exact hlift⟩)
+  simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union, not_or]
+  exact ⟨⟨(hfs f hf).1, (hfs f hf).2.1⟩, fun hm => hS f hf (Finset.mem_union_left _ hm)⟩
+
+/-- Lean-only: the bounded views of a dead mutable borrow in `shared-strict`, by the shape of
+    the type: SharedSubtype-DeadMutableBorrow at a mutable-borrow type, and otherwise one of the
+    rules applying to every value (SharedSubtype-Bot, -MutableLoan-Right, -SharedLoan-Right,
+    -ReservedLoan-Dead-Right, -ReservedBorrow-Right). Proof-only. -/
+private theorem SharedSubtypeVTB.dmb_inv {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γ : LftCtx} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime}
+    {τ : BC.Value}
+    (h : SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ) :
+    (∃ (β : Option Lifetime) (p c : BC.Value), τ = .mutBorrow β p c ∧ LftGe Γ α β ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict p τ_p_0 ∧
+        Pin D Δ (.ext Γ) ∅ .sharedStrict τ_c_0 c) ∨
+      (∃ τ_b, τ = .bot τ_b ∧ CompatType D (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ_b) ∨
+      (∃ (β : Option Lifetime) (f : BC.Value), τ = .mutLoan β f ∧
+        SharedSubtypeVTB D Δ U (Γ.kill β) .sharedStrict
+          (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) f) ∨
+      (∃ (β : Option Lifetime) (t : BC.Value), τ = .shrLoan β t ∧
+        SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) t) ∨
+      (∃ (a b : Option Lifetime) (p c f : BC.Value), τ = .resLoan a p c b f ∧ LftDead Γ a ∧
+        SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
+          (.mutLoan b f)) ∨
+      (∃ (a b : Option Lifetime) (p f : BC.Value), τ = .resBorrow a p b f ∧
+        SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
+          (.mutBorrow b f p)) := by
+  cases h with
+  | lit hv => cases hv
+  | var hv => cases hv
+  | mutBorrow hv => cases hv
+  | mutBorrowExists hv => cases hv
+  | cyclicMutBorrow hv => cases hv
+  | cyclicMutBorrowExists hv => cases hv
+  | deadMutBorrow hv ht hα hp hpin =>
+      cases hv
+      exact Or.inl ⟨_, _, _, ht, hα, hp, hpin⟩
+  | deadMutBorrowExists _ _ hm => cases hm
+  | shrBorrow hv => cases hv
+  | deadShrBorrow hv => cases hv
+  | mutLoan hv => cases hv
+  | mutLoanExists hv => cases hv
+  | virtualMutLoan hv => cases hv
+  | virtualMutLoanExists hv => cases hv
+  | cyclicMutLoan hv => cases hv
+  | fakeMutLoan hv => cases hv
+  | fakeMutLoanExists hv => cases hv
+  | virtualMutLoanSkip hv => cases hv
+  | fakeMutLoanSkip hv => cases hv
+  | shrLoan hv => cases hv
+  | resBorrow hv => cases hv
+  | resBorrowExists hv => cases hv
+  | cyclicResBorrow hv => cases hv
+  | cyclicResBorrowExists hv => cases hv
+  | activatedResBorrow hv => cases hv
+  | activatedResBorrowSkip hv => cases hv
+  | resBorrowRight ht hi =>
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, ht, hi⟩))))
+  | resLoan hv => cases hv
+  | resLoanExists hv => cases hv
+  | cyclicResLoan hv => cases hv
+  | cyclicResLoanExists hv => cases hv
+  | activatedResLoan hv => cases hv
+  | activatedResLoanSkip hv => cases hv
+  | ghost hv => cases hv
+  | resLoanDeadRight ht hd _ _ hi =>
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, ht, hd, hi⟩))))
+  | box hv => cases hv
+  | tuple hv => cases hv
+  | fnPtr hv => cases hv
+  | botBot hv => cases hv
+  | botEnter hv => cases hv
+  | bot ht hc => exact Or.inr (Or.inl ⟨_, ht, hc⟩)
+  | shrLoanLeft hv => cases hv
+  | mutLoanRight ht hi => exact Or.inr (Or.inr (Or.inl ⟨_, _, ht, hi⟩))
+  | shrLoanRight ht hi => exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, ht, hi⟩)))
+  | existsSubsume hm => cases hm
+  | lower hm => cases hm
+  | adt hv => cases hv
+  | adtView hv => cases hv
+  | cons hv => cases hv
+  | symbolicElim hv => cases hv
+  | symbolicSubtype hv => cases hv
+  | ifThenElseTrue hv => cases hv
+  | ifThenElseFalse hv => cases hv
+
+/-- Lean-only: the head shapes of the types at which a dead mutable borrow has a bounded view
+    in `shared-strict` (`SharedSubtypeVTB.dmb_inv`). Proof-only. -/
+private def DmbShape : BC.Value → Prop
+  | .mutBorrow _ _ _ => True
+  | .bot _ => True
+  | .mutLoan _ _ => True
+  | .shrLoan _ _ => True
+  | .resLoan _ _ _ _ _ => True
+  | .resBorrow _ _ _ _ => True
+  | _ => False
+
+private theorem SharedSubtypeVTB.dmb_shape {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γ : LftCtx} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime}
+    {τ : BC.Value}
+    (h : SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ) :
+    DmbShape τ := by
+  rcases h.dmb_inv with ⟨_, _, _, rfl, -⟩ | ⟨_, rfl, -⟩ | ⟨_, _, rfl, -⟩ | ⟨_, _, rfl, -⟩ |
+    ⟨_, _, _, _, _, rfl, -⟩ | ⟨_, _, _, _, rfl, -⟩
+  · trivial
+  · trivial
+  · trivial
+  · trivial
+  · trivial
+  · trivial
+
+private theorem dmbRegularNotShared : ¬ BC.ExtSubtypeMode.regular.IsShared := by
+  intro h
+  rcases h with h | ⟨_, h⟩
+  · cases h
+  · cases h
+
+private theorem dmbKillSelf (Γ : LftCtx) (α : Option Lifetime) :
+    BC.Ctx.Le Γ (Γ.kill α) := by
+  rw [LftCtx.kill_toLftCtx]
+  exact BC.Ctx.Le.kill_self _ α
+
+private theorem dmbKillLe {Γ : LftCtx} {α β : Option Lifetime} (h : LftLe Γ α β) :
+    BC.Ctx.Le (Γ.kill α) (Γ.kill β) := by
+  rw [LftCtx.kill_toLftCtx, LftCtx.kill_toLftCtx]
+  exact BC.Ctx.Le.kill_le h
+
+private theorem dmbKillDead {Γ : LftCtx} {α : Option Lifetime} (h : LftDead Γ α) :
+    BC.Ctx.Le (Γ.kill α) Γ := by
+  rw [LftCtx.kill_toLftCtx]
+  exact BC.Ctx.Le.kill_dead h
+
+private theorem dmbKillMono {Γ₀ : BC.LftCtx} {Γ : LftCtx} (h : BC.Ctx.Le Γ₀ Γ)
+    (α : Option Lifetime) : BC.Ctx.Le (Γ₀.kill α) (Γ.kill α) := by
+  rw [LftCtx.kill_toLftCtx]
+  exact h.kill α
+
+/-- Lean-only: **a bounded view of a dead mutable borrow in `shared-strict` absorbs a regular
+    step binding any lifetimes**, taken in a context whose lifetime context is weaker than the
+    one of the view: the content steps are appended to the pinned chain of
+    SharedSubtype-DeadMutableBorrow (pinned steps bind freely, `Pin.snoc_bind`), the promise
+    steps compose with its promise premise, and the loan wrappers are crossed through the
+    rules applying to every value (the view moves into `kill(Γ, α)` for
+    SharedSubtype-MutableLoan-Right). Induction on the step. Proof-only. -/
+private theorem SharedSubtypeVTB.dmb_step {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γwf : LftCtx} {Αwf : BC.LftSet} {ad : Bool} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime} (hD : D.WellFormed)
+    (hwf : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs).WellFormed D Δ Γwf Αwf ad)
+    {Γx : BC.ExtLftCtx} {Α : BC.LftSet} {mx : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (h' : BC.ExtSubtype D Δ.toBC Γx Α mx τ τ') :
+    mx = .regular → ∀ {Γ : LftCtx}, BC.Ctx.Le Γx.ctx Γ →
+    SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ →
+    SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ' := by
+  have hτwf : ∀ {Γ : LftCtx} {τ : BC.Value},
+      SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ →
+      BC.Value.WellFormed D Δ.toBC τ :=
+    fun hv => (hv.toVT.wellFormed hD hwf).toWF (hv.toVT.closed hD hwf)
+  generalize hΔx : Δ.toBC = Δx at h'
+  induction h' using BC.ExtSubtype.recExt with
+  | refl h₀ h₁ _ =>
+      intro _ Γ _ hv
+      subst h₀ h₁
+      exact hv
+  | literalValue h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | transRule _ _ ih₁ ih₂ =>
+      intro hmx Γ hΓ hv
+      exact ih₂ hmx hΓ (ih₁ hmx hΓ hv)
+  | mutBorrow h₀ h₁ hge _ hp hc _ _ =>
+      intro hmx Γ hΓ hv
+      subst hΔx hmx h₀ h₁
+      rcases hv.dmb_inv with ⟨β₀, p, c, he, hα, hp₀, hpin⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨_, _, he, -⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨_, _, _, _, he, -⟩
+      · injection he with hβ hpe hce
+        rw [BC.LftVar.monadLift_inj] at hβ
+        subst hβ hpe hce
+        have hw0 := BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hv)
+        have hp' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict _ _ :=
+          BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
+            ((BC.ExtSubtype.unseal hp).mono_ext hD hΓ (hp.wf_bwd hD hw0.2.1))
+        exact .deadMutBorrow rfl rfl (BC.LftLe.trans (hΓ.lftLe hge) hα)
+          (BC.ExtSubtype.trans_ext hp' hp₀) (Pin.snoc_bind hD hΓ hw0.2.2.1 hpin hc)
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | shrBorrow h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | mutLoan h₀ h₁ hle _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨β₀, f, he, hk⟩ |
+        ⟨_, _, he, -⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · injection he with hβ hfe
+        rw [BC.LftVar.monadLift_inj] at hβ
+        subst hβ hfe
+        have hle' := hΓ.lftLe hle
+        exact .mutLoanRight rfl (ih rfl ((hΓ.trans (dmbKillSelf Γ _)).trans (dmbKillLe hle'))
+          ((hk.toVT.mono_strict hD (dmbKillLe hle') (hτwf hk)).toVTB_strict rfl U))
+      · cases he
+      · cases he
+      · cases he
+  | resBorrow h₀ h₁ _ hb _ hp hf _ _ =>
+      intro hmx Γ hΓ hv
+      subst hΔx hmx h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨_, _, he, -⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨a₀, b₀, p₀, f₀, he, hi⟩
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hae hpe hbe hfe
+        rw [BC.LftVar.monadLift_inj] at hbe
+        subst hbe hpe hfe
+        rcases hi.dmb_inv with ⟨β₀, p, c, he', hα, hp₀, hpin⟩ | ⟨_, he', -⟩ | ⟨_, _, he', -⟩ |
+          ⟨_, _, he', -⟩ | ⟨_, _, _, _, _, he', -⟩ | ⟨_, _, _, _, he', -⟩
+        · injection he' with hβ hpe' hce'
+          rw [BC.LftVar.monadLift_inj] at hβ
+          subst hβ hpe' hce'
+          have hw0 := BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hi)
+          have hf' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict _ _ :=
+            BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
+              ((BC.ExtSubtype.unseal hf).mono_ext hD hΓ (hf.wf_bwd hD hw0.2.1))
+          exact .resBorrowRight rfl (.deadMutBorrow rfl rfl (BC.LftLe.trans (hΓ.lftLe hb) hα)
+            (BC.ExtSubtype.trans_ext hf' hp₀) (Pin.snoc_bind hD hΓ hw0.2.2.1 hpin hp))
+        · cases he'
+        · cases he'
+        · cases he'
+        · cases he'
+        · cases he'
+  | resBorrowActivate h₀ h₁ =>
+      intro _ Γ _ hv
+      subst h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨_, _, he, -⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨a₀, b₀, p₀, f₀, he, hi⟩
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hae hpe hbe hfe
+        rw [BC.LftVar.monadLift_inj] at hbe
+        subst hbe hpe hfe
+        exact hi
+  | resBorrowRight h₀ h₁ _ =>
+      intro _ Γ _ hv
+      subst h₀ h₁
+      exact .resBorrowRight rfl hv
+  | resLoan h₀ h₁ hge hle _ _ _ hf _ _ ihf =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      have hwt := BC.Value.WellFormed.resLoan_iff.mp
+        ((BC.ExtSubtype.resLoan (D := D) (Δ := Δx) rfl rfl hge hle ‹_› ‹_› ‹_› hf).wf_fwd hD
+          (hΔx ▸ hτwf hv))
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨_, _, he, -⟩ | ⟨a₀, b₀, p₀, c₀, f₀, he, hd, hi⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hae hpe hce hbe hfe
+        rw [BC.LftVar.monadLift_inj] at hae hbe
+        subst hae hbe hpe hce hfe
+        rcases hi.dmb_inv with ⟨_, _, _, he', -⟩ | ⟨_, he', -⟩ | ⟨β₁, f₁, he', hk⟩ |
+          ⟨_, _, he', -⟩ | ⟨_, _, _, _, _, he', -⟩ | ⟨_, _, _, _, he', -⟩
+        · cases he'
+        · cases he'
+        · injection he' with hβ hfe'
+          rw [BC.LftVar.monadLift_inj] at hβ
+          subst hβ hfe'
+          have hle' := hΓ.lftLe hle
+          refine .resLoanDeadRight rfl (hd.leDead (hΓ.lftLe hge)) hwt.1
+            (hwt.1.symm.trans hwt.2.1) (.mutLoanRight rfl ?_)
+          exact ihf rfl ((hΓ.trans (dmbKillSelf Γ _)).trans (dmbKillLe hle'))
+            ((hk.toVT.mono_strict hD (dmbKillLe hle') (hτwf hk)).toVTB_strict rfl U)
+        · cases he'
+        · cases he'
+        · cases he'
+      · cases he
+  | resLoanActivate h₀ h₁ _ _ hle _ _ _ _ ihf =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨_, _, he, -⟩ | ⟨a₀, b₀, p₀, c₀, f₀, he, -, hi⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hae hpe hce hbe hfe
+        rw [BC.LftVar.monadLift_inj] at hbe
+        subst hbe hfe
+        rcases hi.dmb_inv with ⟨_, _, _, he', -⟩ | ⟨_, he', -⟩ | ⟨β₁, f₁, he', hk⟩ |
+          ⟨_, _, he', -⟩ | ⟨_, _, _, _, _, he', -⟩ | ⟨_, _, _, _, he', -⟩
+        · cases he'
+        · cases he'
+        · injection he' with hβ hfe'
+          rw [BC.LftVar.monadLift_inj] at hβ
+          subst hβ hfe'
+          have hle' := hΓ.lftLe hle
+          exact .mutLoanRight rfl (ihf rfl ((hΓ.trans (dmbKillSelf Γ _)).trans (dmbKillLe hle'))
+            ((hk.toVT.mono_strict hD (dmbKillLe hle') (hτwf hk)).toVTB_strict rfl U))
+        · cases he'
+        · cases he'
+        · cases he'
+      · cases he
+  | resLoanDeadRight h₀ h₁ _ hdead _ _ _ hpc hcf =>
+      intro _ Γ hΓ hv
+      subst h₀ h₁
+      exact .resLoanDeadRight rfl (hΓ.lftDead hdead) hpc hcf hv
+  | shrLoan h₀ h₁ _ _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨β₀, t, he, hi⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hβ hte
+        subst hte
+        exact .shrLoanRight rfl (ih hmx hΓ hi)
+      · cases he
+      · cases he
+  | shrLoanSubsumed h₀ h₁ _ _ _ _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨β₀, t, he, hi⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hβ hte
+        subst hte
+        exact ih hmx hΓ hi
+      · cases he
+      · cases he
+  | box h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | bot h₀ h₁ _ hcompat _ =>
+      intro _ Γ _ hv
+      subst hΔx h₀ h₁
+      exact .bot rfl (CompatType.compat (hv.toVT.toCompat hD hwf) hcompat.symm)
+  | mutLoanDeadLeft h₀ h₁ _ hdead _ ih =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨β₀, f, he, hk⟩ |
+        ⟨_, _, he, -⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · injection he with hβ hfe
+        rw [BC.LftVar.monadLift_inj] at hβ
+        subst hβ hfe
+        exact ih rfl hΓ
+          ((hk.toVT.mono_strict hD (dmbKillDead (hΓ.lftDead hdead)) (hτwf hk)).toVTB_strict rfl U)
+      · cases he
+      · cases he
+      · cases he
+  | shrLoanDeadLeft h₀ h₁ _ _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      rcases hv.dmb_inv with ⟨_, _, _, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ |
+        ⟨β₀, t, he, hi⟩ | ⟨_, _, _, _, _, he, -⟩ | ⟨_, _, _, _, he, -⟩
+      · cases he
+      · cases he
+      · cases he
+      · injection he with hβ hte
+        subst hte
+        exact ih rfl hΓ hi
+      · cases he
+      · cases he
+  | mutLoanRight h₀ h₁ _ _ _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      exact .mutLoanRight rfl (ih rfl (dmbKillMono hΓ _)
+        ((hv.toVT.mono_strict hD (dmbKillSelf Γ _) (hτwf hv)).toVTB_strict rfl U))
+  | mutLoanSame h₀ h₁ _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst hmx h₀ h₁
+      have hi := ih rfl hΓ hv
+      exact .mutLoanRight rfl
+        ((hi.toVT.mono_strict hD (dmbKillSelf Γ _) (hτwf hi)).toVTB_strict rfl U)
+  | shrLoanRight h₀ h₁ _ _ ih =>
+      intro hmx Γ hΓ hv
+      subst h₀ h₁
+      exact .shrLoanRight rfl (ih hmx hΓ hv)
+  | tuple h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | adt h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | cons h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | consAdt h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | adtStruct h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | fnPtr _ _ _ _ hsrc =>
+      intro _ Γ _ hv
+      obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes hsrc
+      exact (hv.dmb_shape : False).elim
+  | symbolicElim h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | symbolicSubtype h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | ifThenElse h₀ =>
+      intro _ Γ _ hv
+      subst h₀
+      exact (hv.dmb_shape : False).elim
+  | sharedShrLoanLeft _ _ hm =>
+      intro hmx
+      subst hmx
+      exact absurd hm dmbRegularNotShared
+  | sharedBot _ _ hm =>
+      intro hmx
+      subst hmx
+      exact absurd hm dmbRegularNotShared
+  | sharedMutLoanRight _ _ hm =>
+      intro hmx
+      subst hmx
+      exact absurd hm dmbRegularNotShared
+  | sharedResLoan _ _ hm =>
+      intro hmx
+      subst hmx
+      exact absurd hm dmbRegularNotShared
+  | sharedResLoanActivate _ _ hm =>
+      intro hmx
+      subst hmx
+      exact absurd hm dmbRegularNotShared
+  | mutBorrowExists _ _ hm =>
+      intro hmx
+      subst hmx
+      cases hm
+  | sharedMutLoanExists _ _ hm =>
+      intro hmx
+      subst hmx
+      cases hm
+  | sharedResLoanExists _ _ hm =>
+      intro hmx
+      subst hmx
+      cases hm
+  | sharedResBorrowExists _ _ hm =>
+      intro hmx
+      subst hmx
+      cases hm
+  | sharedAdtStructView _ _ hm =>
+      intro hmx
+      subst hmx
+      cases hm
+  | sharedConsAdtView _ _ hm =>
+      intro hmx
+      subst hmx
+      cases hm
+
+/-- Lean-only: **every positional typing of a well-formed dead mutable borrow is a bounded view
+    in `shared-strict`**, in a context over `Γ`: HasType-Exact is SharedSubtype-DeadMutableBorrow
+    with the stored promise and pinned view, HasType-Tail absorbs its chain step by step
+    (`SharedSubtypeVTB.dmb_step`, whatever the steps bind), and HasType-Bot is SharedSubtype-Bot.
+    Proof-only. -/
+private theorem SharedSubtypeVTB.dmb_hasType {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Αwf : BC.LftSet} {ad : Bool} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime} (hD : D.WellFormed)
+    (hwf : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs).WellFormed D Δ Γ Αwf ad) :
+    ∀ {Γe : BC.ExtLftCtx} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {w : Value}
+      {τ : BC.Value}, HasTypeY D Δ Γe Α' Y Y' w τ →
+      Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs = w → Γe.ctx = Γ.toLftCtx →
+      SharedSubtypeVTB D Δ U Γ .sharedStrict (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ := by
+  intro Γe Α' Y Y' w τ hty
+  induction hty with
+  | exact ht _ _ =>
+      intro hw _
+      subst hw ht
+      exact .deadMutBorrow rfl (by simp only [Value.toBC]) (BC.LftLe.refl rfl)
+        (BC.ExtSubtype.regular_to_shared (Or.inl rfl) hwf.2.2.2.2.1) hwf.2.2.2.2.2.1
+  | tail _ hchain _ _ _ _ _ _ ih =>
+      intro hw hctx
+      refine Chain.induction _ hchain (ih hw hctx) ?_
+      intro X _ a b hab ha
+      exact SharedSubtypeVTB.dmb_step hD hwf hab rfl
+        (by rw [← hctx]; exact BC.Ctx.Le.refl _)
+        ha
+  | tuple hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | cons hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | fold hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | mutBorrow hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | cyclicMutBorrow hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | resLoan hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | shrLoanHidden hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | ghost hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | box hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | bot ht _ _ _ _ _ _ _ hct _ =>
+      intro hw _
+      subst hw ht
+      exact .bot rfl hct
+  | ifThenElseTrue hs =>
+      intro hw _
+      subst hw
+      cases hs
+  | ifThenElseFalse hs =>
+      intro hw _
+      subst hw
+      cases hs
+
 /-- Lean-only joint induction behind `Value.WellFormed.shared_toBCB` and
     `SharedSubtypeVTB.trans_hasType`: a well-formed value admits its BC conversion as a bounded
     shared view, and every positional typing of the value (`HasTypeY`, in a context `Γ` binding
@@ -448,7 +1031,7 @@ theorem Value.WellFormed.shared_toBCB_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {
               intro hvw _ _
               subst hvw ht
               exact hA
-          | @tail Γe _ _ _ _ _ Y₂ _ τ₁ τ₂ _ hchain _ _ _ hbind _ _ ih =>
+          | @tail Γe _ _ _ _ _ Y₂ _ τ₁ τ₂ hty₁ hchain _ _ _ hbind _ _ ih =>
               intro hvw hctx hex
               have hv₁ := ih hvw hctx hex
               by_cases hY : Y₂ = ∅
@@ -465,14 +1048,35 @@ theorem Value.WellFormed.shared_toBCB_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {
                 rw [hex, hctx, Finset.empty_union] at h₁
                 exact SharedSubtypeVTB.trans_none hnone hm hD hwf hshc ha
                   (BC.ExtSubtype.regular_to_shared hm h₁)
-              · /- TODO(exadt-w1): HasType-Tail binding the retained lifetimes `η⃗` of a dead
-                   mutable borrow or an activated reserved loan (`Value.Bindable`): the view of
-                   the borrow (resp. loan) must absorb a regular step binding some of its own
-                   retained lifetimes. Needs the inversion of such a step at the current
-                   mutable-borrow (resp. reserved-loan) type of the view (the content step being
-                   appended to the pinned chain of SharedSubtype-DeadMutableBorrow, as
-                   `Pin.append_chain_mono` does for SharedSubtype-CyclicMutableBorrow below). -/
-                sorry
+              · /- HasType-Tail binding lifetimes: `v` is a dead mutable borrow or an activated
+                   reserved loan (`bindable(v)`). -/
+                obtain ⟨ηs, hbv, -⟩ := hbind hY
+                cases hbv with
+                | deadMutBorrow hd =>
+                    /- The typing is built in `shared-strict`, where the chain steps are absorbed
+                       whatever they bind (`SharedSubtypeVTB.dmb_step`), then lifted to `m`. -/
+                    subst hd
+                    subst hvw
+                    refine SharedSubtypeVTB.liftStrict (U := U) Γ hm hshc.shc ?_
+                    refine Chain.induction _ hchain
+                      (SharedSubtypeVTB.dmb_hasType hD hwf hty₁ rfl hctx) ?_
+                    intro X _ a b hab ha
+                    exact SharedSubtypeVTB.dmb_step hD hwf hab rfl
+                      (by rw [← hctx]; exact BC.Ctx.Le.refl _) ha
+                | activatedResLoan hd =>
+                    /- TODO(exadt-w1): HasType-Tail binding retained lifetimes `η⃗` of an
+                       activated reserved loan `v = act_res_loan(α, τ_p, τ_c, β, τ_f, v_l, η⃗)`.
+                       Steps on the current type are absorbed by SharedSubtype-ReservedLoan-Dead-Right
+                       (only `Compat`), and the steps on the future type of the view of `v_l` at
+                       `&mut_loan β τ_f` (SharedSubtype-ActivatedReservedLoan-Skip) bind nothing
+                       (ExtSubtype-MutableLoan seals). Missing: a chain may activate, then cross a
+                       dead `β` by ExtSubtype-MutableLoan-Dead-Left and bind `η⃗` in the future type
+                       itself (e.g. fold a constructor with existential lifetimes in `η⃗`); the view
+                       must then be a view of the loan `v_l` at a type binding lifetimes it does not
+                       hold, which the views of `v_l` (in `ext(Γ)`, binding nothing) do not give in
+                       `shared-strict`. Either the step lemma for the views of `v_l` with
+                       bindings in `shared-exists` modes, or a counterexample. -/
+                    sorry
           | @tuple _ _ _ _ _ _ vs τs _ _ hs ht hlen _ _ _ _ _ _ hcomp =>
               intro hvw hctx hex
               subst hvw ht
