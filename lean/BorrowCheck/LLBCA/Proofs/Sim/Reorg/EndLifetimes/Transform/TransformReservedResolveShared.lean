@@ -398,6 +398,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂)
   (hto : returned.toBC = latestFuture p ts_b)
   (hlinks : SequenceLinks D Δ Γ Ω.loanSet current returned)
+  (hcyc : returned.cyclicSet ⊆ current.cyclicSet)
 
 include hwf hl hb hdisj in
 private theorem resolve_current_absent : NoConsumedReserved ℓ current :=
@@ -913,7 +914,7 @@ private theorem resolve_sharedLoan_target
     exact ⟨π, vis', α, Value.resolveReservedAt ℓ returned inner,
       by simpa only [Value.resolveReservedAt] using ht, .refl rfl, .inl rfl⟩
 
-include hwf hl hb hdisj hwl hwb hto hlinks in
+include hwf hl hb hdisj hwl hwb hto hlinks hcyc in
 private theorem resolve_cmb_target
     {π : Path} {k : LoanId} {α : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α' α promise₀ promise stored₀ stored inner)) :
@@ -930,15 +931,21 @@ private theorem resolve_cmb_target
       (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
     refine ⟨π_b ++ (.deref :: Q'), β, p'₀, promise', s'₀, stored', inner',
       hwb.read_written.append (.derefMutBorrow rfl rfl htarget), .inr ⟨hn, ?_⟩⟩
-    -- TODO(exadt-w3): `SubtypeSteps D Δ Γ inner inner'` from `ContentRel inner inner'`: the
-    -- content subtyping steps of the sequence links (Subtype-CyclicMutableBorrow) are recorded
-    -- with existentially quantified contexts; needs `ContentRel` to record them (`ext(Γ)`).
-    sorry
+    -- the restored current keeps the cyclic nodes of `current`, read once each in it
+    have huniq := EnvRead.cyclicUnique hwf (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    obtain ⟨P, γ, a, b, c, d, hP⟩ :=
+      (Value.read_of_mem_cyclicSet current (hcyc htarget.cmb_mem_cyclicSet)).1 _ _ _ rfl
+    have hPQ : P = Q := huniq.1 hread hP
+    subst hPQ
+    have heq := Read.det hread hP
+    injection heq with _ _ _ _ _ _ _ hc
+    subst hc
+    exact .refl
   · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
     exact ⟨π, α, promise₀, promise, stored₀, stored, Value.resolveReservedAt ℓ returned inner,
       by simpa only [Value.resolveReservedAt] using ht, .inl rfl⟩
 
-include hwf hl hb hdisj hwl hwb hto hlinks in
+include hwf hl hb hdisj hwl hwb hto hlinks hcyc in
 private theorem resolve_crl_target
     {π : Path} {vis' : Bool} {k : LoanId} {b₀ b : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {inner : Value}
@@ -958,10 +965,16 @@ private theorem resolve_crl_target
       (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
     refine ⟨π_b ++ (.deref :: Q'), vis'', b', ts', inner',
       hwb.read_written.append (.derefMutBorrow rfl rfl htarget), .inr ⟨hn, ?_⟩⟩
-    -- TODO(exadt-w3): `SubtypeSteps D Δ Γ inner inner'` from `ContentSteps D Δ inner inner'`:
-    -- the content steps of Subtype-CyclicReservedLoan are recorded with existentially
-    -- quantified contexts; needs `ContentSteps` to record them (`ext(Γ)`).
-    sorry
+    -- the restored current keeps the cyclic nodes of `current`, read once each in it
+    have huniq := EnvRead.cyclicUnique hwf (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    obtain ⟨P, vis₀, b₁, f₁, ts₁, hP⟩ :=
+      (Value.read_of_mem_cyclicSet current (hcyc htarget.crl_mem_cyclicSet)).2 _ _ _ _ rfl
+    have hPQ : P = Q := huniq.2 hread hP
+    subst hPQ
+    have heq := Read.det hread hP
+    injection heq with _ _ _ _ _ _ _ hc
+    subst hc
+    exact .refl
   · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
     exact ⟨π, vis', b, ts, Value.resolveReservedAt ℓ returned inner,
       by simpa only [Value.resolveReservedAt, if_neg hk] using ht, .inl rfl⟩
@@ -1021,7 +1034,7 @@ private theorem resolve_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {tar
   obtain ⟨out, π, hp', hs⟩ := hsteps.placeEval_sameEnv hp hcap pre
   exact ⟨out, π, hp', hs.wellFormed hD hw, fun hm h => hs.sharedSubtype hD hm hw (hv hm h)⟩
 
-include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
+include hwf hl hb hdisj hwl hwb hto hlinks hcyc hcurrent hsequence in
 private theorem resolve_replay
     (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
     {pre π_out ρ : Path} {v v' originalOut : Value} {P : Projs} {δ : Lifetime}
@@ -1144,7 +1157,7 @@ private theorem resolve_replay
   | cyclicMutLoan hv hborrow hi ih =>
       subst hv
       obtain ⟨πb', β', p'₀, promise', s'₀, stored', next, hborrow', hs⟩ :=
-        resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hborrow
+        resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hcyc hborrow
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hs.steps (πb' ++ [PathElem.cycle])
@@ -1180,7 +1193,7 @@ private theorem resolve_replay
         simp only [Value.resolveReservedAt, ↓reduceIte]
         exact .derefMutBorrowDerefCapa rfl hP hcapa.symm hle hp
       · obtain ⟨πl', vis', b', ts', next, hloan', hs⟩ :=
-          resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hk hloan
+          resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hcyc hk hloan
         obtain ⟨out, π, hp, hrest⟩ := ih
           (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hs.steps (πl' ++ [PathElem.loan])
           hcapa
@@ -1202,7 +1215,7 @@ private theorem resolve_replay
       refine ⟨out, π, .fieldAdt rfl ?_ hP hp, hrest⟩
       simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
 
-include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
+include hwf hl hb hdisj hwl hwb hto hlinks hcyc hcurrent hsequence in
 
 /-- Replay every shared lookup through the actual reserved resolution. The
     target binding-WF premise is supplied by the local preservation proof. -/
@@ -1292,7 +1305,7 @@ theorem Env.resolveReserved_sbToSl
           obtain ⟨hP', hr'⟩ := HiddenPathConds.resolveReservedAt (consumed := ℓ)
             (returned := returned) hr (hP.restrict hv hc₁)
           obtain ⟨π', b₂, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hc', hcc⟩ :=
-            resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hc
+            resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hcyc hc
           refine ⟨v'_c, hrelR (hc.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))) hcc,
             fun x hx => ?_⟩
           simp only [Value.resolveReservedAt] at hr'
@@ -1301,7 +1314,7 @@ theorem Env.resolveReserved_sbToSl
             ⟨vis₃, Α, α, f₁, ts₁, rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq)
           obtain ⟨vis₄, Α₄, α₄, f₄, ts₄, rfl⟩ := hk'
           obtain ⟨π', b₂, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hc', hcc⟩ :=
-            resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hc
+            resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hcyc hc
           exact ⟨v'_c, hrelR (hc.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))) hcc,
             fun x hx => .cml hr' (hcP Γ' ρ (hP.restrict hv hc₁)) hc' hx⟩
       case crb =>
@@ -1334,7 +1347,7 @@ theorem Env.resolveReserved_sbToSl
                   exact hc₁ _ hβmem hβ₀)
                 (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h) ShcPath.nil) hx
           · obtain ⟨π', vis₄, b₄, ts₄, current', hlr', hcc⟩ :=
-              resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hk hlr
+              resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hcyc hk hlr
             refine ⟨current', hrelR (hlr.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
               hcc, fun x hx => ?_⟩
             simp only [Value.resolveReservedAt, if_neg hk] at hr'
@@ -1347,7 +1360,7 @@ theorem Env.resolveReserved_sbToSl
             (fun _ _ _ _ _ _ _ _ heq => by cases heq; exact hblive)
           obtain ⟨Α₃, b₃, f₀₃, f₃, p₃, ts₃, rfl⟩ := hk'
           obtain ⟨π', vis₄, b₄, ts₄, current', hlr', hcc⟩ :=
-            resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hk hlr
+            resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hcyc hk hlr
           exact ⟨current', hrelR (hlr.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
             hcc, fun x hx => .crb hr' (hcP Γ' ρ (hP.restrict hv hc₁)) hlr' (hc₁ _ hβmem hβ₀) hx⟩
   exact ⟨x :: U, lftLe_bounds_cons hαU hu₀ hx, hU',
