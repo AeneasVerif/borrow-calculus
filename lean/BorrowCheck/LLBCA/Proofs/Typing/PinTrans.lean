@@ -699,6 +699,163 @@ theorem Pin.map_strict (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact h₀.2 h'
     · exact hfL f hf h'
 
+/-! ### Congruences -/
+
+/-- A pinned relation in `shared-strict` under a box. -/
+theorem Pin.box_strict (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx} {a b : BC.Value}
+    (hwa : a.WellFormed D Δ.toBC) (h : Pin D Δ (.ext Γ) ∅ .sharedStrict a b) :
+    Pin D Δ (.ext Γ) ∅ .sharedStrict (.box a) (.box b) :=
+  Pin.map_strict hD ∅ BC.Value.box (fun x => by simp [BC.Value.allLifetimes])
+    (fun _ _ hs => .box rfl rfl hs) hwa h
+
+/-- A pinned relation in `shared-strict` on the current type of `&α^? mut (τ_p | ·)`
+    (ExtSubtype-MutableBorrow with a reflexive promise). -/
+theorem Pin.mutBorrow_strict (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (α : Option Lifetime) (τ_p : BC.Value) {a b : BC.Value}
+    (hwa : a.WellFormed D Δ.toBC) (h : Pin D Δ (.ext Γ) ∅ .sharedStrict a b) :
+    Pin D Δ (.ext Γ) ∅ .sharedStrict (.mutBorrow α τ_p a) (.mutBorrow α τ_p b) := by
+  refine Pin.map_strict hD (BC.LftVar.freeLifetimes α ∪ τ_p.allLifetimes)
+    (fun x => .mutBorrow α τ_p x) (fun x => ?_) (fun {Θ} {X} {_} {_} hX _ hs => ?_) hwa h
+  · intro y hy
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at hy ⊢
+    rcases hy with (hy | hy) | hy
+    · exact Or.inr (Or.inl hy)
+    · exact Or.inr (Or.inr hy)
+    · exact Or.inl hy
+  · have hnf : BC.ExtLftCtx.NotForbidden ⟨Θ, X, ∅⟩ α := by
+      intro z hz hzf
+      subst hz
+      simp only [BC.ExtLftCtx.forbidden, Finset.union_empty] at hzf
+      exact hX z hzf (Finset.mem_union_left _ (by simp [BC.LftVar.freeLifetimes,
+        BC.LftVar.toFree?]))
+    refine .mutBorrow rfl rfl (BC.LftLe.refl rfl) ⟨hnf, hnf⟩ ?_ ?_
+    · refine .refl rfl rfl ?_
+      simp only [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.seal, BC.ExtLftCtx.forbidden,
+        Finset.empty_union, Finset.union_empty]
+      refine Finset.eq_empty_of_forall_notMem fun z hz => ?_
+      obtain ⟨hz₁, hz₂⟩ := Finset.mem_inter.mp hz
+      exact hX z hz₂ (Finset.mem_union_right _ (BC.Value.lifetimes_subset_allLifetimes _ hz₁))
+    · exact BC.ExtSubtype.shared_change_alpha (Or.inl rfl) hs _
+
+/-- The split of `⟨Θ, X, ∅⟩` giving all of `X` to the component `k`, the others consuming it. -/
+theorem Pin.split_single (Θ : BC.LftCtx) (X : Finset Lifetime) (n k : Nat) :
+    (⟨Θ, X, ∅⟩ : BC.ExtLftCtx).Split
+      (List.ofFn (n := n) fun i => if i.1 = k then ⟨Θ, X, ∅⟩ else ⟨Θ, ∅, X⟩) := by
+  refine ⟨fun i => ?_, ?_, fun i j hij => ?_, fun i => ?_⟩
+  · by_cases hik : (i : Nat) = k
+    · simp [hik]
+    · simp [hik]
+  · intro x hx
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hx
+    by_cases hik : (i : Nat) = k
+    · simpa [hik] using hi
+    · simp [hik] at hi
+  · by_cases hik : (i : Nat) = k
+    · have hjk : (j : Nat) ≠ k := fun h => hij (Fin.ext (by simpa using hik.trans h.symm))
+      simp [hik, hjk]
+    · simp [hik]
+  · by_cases hik : (i : Nat) = k
+    · simp [hik]
+    · simp [hik]
+
+private theorem Pin.getElem_mid_ne {pre post : List BC.Value} {x y : BC.Value} {i : Nat}
+    (hi : i < (pre ++ x :: post).length) (hne : i ≠ pre.length) :
+    (pre ++ x :: post)[i] = (pre ++ y :: post)[i]'(by simpa using hi) ∧
+      (pre ++ x :: post)[i] ∈ pre ++ post := by
+  rcases Nat.lt_or_gt_of_ne hne with h | h
+  · rw [List.getElem_append_left h, List.getElem_append_left h]
+    exact ⟨rfl, List.mem_append_left _ (List.getElem_mem h)⟩
+  · obtain ⟨j, rfl⟩ : ∃ j, i = pre.length + (j + 1) := ⟨i - pre.length - 1, by omega⟩
+    have hj : j < post.length := by simp at hi; omega
+    rw [List.getElem_append_right (by omega), List.getElem_append_right (by omega)]
+    simp only [Nat.add_sub_cancel_left, List.getElem_cons_succ]
+    exact ⟨trivial, List.mem_append_right _ (List.getElem_mem hj)⟩
+
+private theorem Pin.getElem_mid {pre post : List BC.Value} {x : BC.Value}
+    (hi : pre.length < (pre ++ x :: post).length) : (pre ++ x :: post)[pre.length] = x := by
+  rw [List.getElem_append_right (by omega)]
+  simp
+
+/-- The lifetimes of a list of types. -/
+private theorem Pin.mem_foldl_of_mem {τs : List BC.Value} {τ : BC.Value} (hτ : τ ∈ τs)
+    {y : Lifetime} (hy : y ∈ τ.allLifetimes) :
+    y ∈ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ :=
+  BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨τ, hτ, hy⟩)
+
+/-- The components of a tuple or of a constructor type, one of them related by a step binding
+    `X` and the others reflexive, in the split giving `X` to that component. -/
+private theorem Pin.mid_components {Δ : TyVarCtx} {Θ : BC.LftCtx} {X : Finset Lifetime}
+    {pre post : List BC.Value} {x y : BC.Value}
+    (hX : ∀ z ∈ X, z ∉ (pre ++ post).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅)
+    (hs : BC.ExtSubtype D Δ.toBC ⟨Θ, X, ∅⟩ ∅ .sharedStrict x y) :
+    ∀ i (hi : i < (pre ++ x :: post).length),
+      BC.ExtSubtype D Δ.toBC
+        ((List.ofFn (n := (pre ++ x :: post).length) fun j =>
+          if j.1 = pre.length then (⟨Θ, X, ∅⟩ : BC.ExtLftCtx) else ⟨Θ, ∅, X⟩)[i]'(by
+            simp only [List.length_ofFn]; exact hi))
+        ∅ .sharedStrict (pre ++ x :: post)[i] ((pre ++ y :: post)[i]'(by simpa using hi)) := by
+  intro i hi
+  by_cases hik : i = pre.length
+  · subst hik
+    simp only [List.getElem_ofFn]
+    rw [Pin.getElem_mid, Pin.getElem_mid (by simp)]
+    exact hs
+  · simp only [List.getElem_ofFn, if_neg hik]
+    obtain ⟨heq, hmem⟩ := Pin.getElem_mid_ne (y := y) hi hik
+    rw [← heq]
+    refine .refl rfl rfl ?_
+    simp only [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, Finset.empty_union]
+    refine Finset.eq_empty_of_forall_notMem fun z hz => ?_
+    obtain ⟨hz₁, hz₂⟩ := Finset.mem_inter.mp hz
+    exact hX z hz₂ (Pin.mem_foldl_of_mem hmem (BC.Value.lifetimes_subset_allLifetimes _ hz₁))
+
+/-- A pinned relation in `shared-strict` on one component of a tuple. -/
+theorem Pin.tuple_strict (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (pre post : List BC.Value) {a b : BC.Value}
+    (hwa : a.WellFormed D Δ.toBC) (h : Pin D Δ (.ext Γ) ∅ .sharedStrict a b) :
+    Pin D Δ (.ext Γ) ∅ .sharedStrict (.tuple (pre ++ a :: post)) (.tuple (pre ++ b :: post)) := by
+  refine Pin.map_strict hD ((pre ++ post).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅)
+    (fun x => .tuple (pre ++ x :: post)) (fun x => ?_) (fun {Θ} {X} {x} {y} hX _ hs => ?_) hwa h
+  · intro z hz
+    simp only [BC.Value.allLifetimes] at hz
+    obtain ⟨τ, hτ, hzτ⟩ := (BC.Values.mem_foldl_allLifetimes_iff.mp hz).resolve_left
+      (Finset.notMem_empty _)
+    rcases List.mem_append.mp hτ with hτ | hτ
+    · exact Finset.mem_union_right _ (Pin.mem_foldl_of_mem (List.mem_append_left _ hτ) hzτ)
+    · rcases List.mem_cons.mp hτ with rfl | hτ
+      · exact Finset.mem_union_left _ hzτ
+      · exact Finset.mem_union_right _ (Pin.mem_foldl_of_mem (List.mem_append_right _ hτ) hzτ)
+  · exact .tuple rfl rfl (by simp) (Pin.split_single Θ X _ pre.length) (by simp only [List.length_ofFn])
+      (Pin.mid_components hX hs)
+
+/-- A pinned relation in `shared-strict` on one field of a constructor type
+    (ExtSubtype-Cons with reflexive type arguments). -/
+theorem Pin.cons_strict (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (T : String) (n : Nat) (τs pre post : List BC.Value) {a b : BC.Value}
+    (hwa : a.WellFormed D Δ.toBC) (h : Pin D Δ (.ext Γ) ∅ .sharedStrict a b) :
+    Pin D Δ (.ext Γ) ∅ .sharedStrict (.cons T n τs (pre ++ a :: post))
+      (.cons T n τs (pre ++ b :: post)) := by
+  refine Pin.map_strict hD ((pre ++ post).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
+      τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅)
+    (fun x => .cons T n τs (pre ++ x :: post)) (fun x => ?_)
+    (fun {Θ} {X} {x} {y} hX _ hs => ?_) hwa h
+  · intro z hz
+    simp only [BC.Value.allLifetimes, Finset.mem_union] at hz
+    rcases hz with hz | hz
+    · exact Finset.mem_union_right _ (Finset.mem_union_right _ hz)
+    · obtain ⟨τ, hτ, hzτ⟩ := (BC.Values.mem_foldl_allLifetimes_iff.mp hz).resolve_left
+        (Finset.notMem_empty _)
+      rcases List.mem_append.mp hτ with hτ | hτ
+      · exact Finset.mem_union_right _ (Finset.mem_union_left _
+          (Pin.mem_foldl_of_mem (List.mem_append_left _ hτ) hzτ))
+      · rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact Finset.mem_union_left _ hzτ
+        · exact Finset.mem_union_right _ (Finset.mem_union_left _
+            (Pin.mem_foldl_of_mem (List.mem_append_right _ hτ) hzτ))
+  · exact .cons rfl rfl rfl (fun _ _ => BC.Compat.refl rfl) (by simp)
+      (Pin.split_single Θ X _ pre.length) (by simp only [List.length_ofFn])
+      (Pin.mid_components (fun z hz h => hX z hz (Finset.mem_union_left _ h)) hs)
+
 end BorrowCheck.LLBCA
 
 end
