@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewSatErase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AlphaAtWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AlphaAtCrb
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
@@ -1496,10 +1497,9 @@ theorem Env.CyclicSetsEq.mem_bindings_grow {Ω Ω' : Env} (h : Env.CyclicSetsEq 
     stored at the same path in `Ω` is a live member *kept* in the index at which
     `Value.WellFormed` reaches that anchor in `Ω`, `Ω.alphaAt Γ π` (resp. its
     `filterLe β₀`) — the form EnlargeWalk provides, which implies the live coverage
-    conjunct of `Value.WellFormed` for the new members. A reserved anchor receiving new
-    members is moreover not inside a type-variable payload (`PathElem.var ∉ π.projs`),
-    so that `Env.alphaAt` is realized by an `OuterSharedLoans` walk
-    (`Env.outerSharedLoans_alphaAt_of_noVar`), as `cyclic_sets_covered` requires. -/
+    conjunct of `Value.WellFormed` for the new members. At a cyclic reserved borrow,
+    `Env.alphaAt` is realized by an `OuterSharedLoans` walk
+    (`Env.outerSharedLoans_alphaAt_crb`), as `cyclic_sets_covered` requires. -/
 def Env.EnlargeCovered (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -1511,8 +1511,7 @@ def Env.EnlargeCovered (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
     EnvRead Ω π (.cyclicResBorrow ℓ A β₀ β τ_f_0 τ_f τ_p τs) →
     EnvRead Ω' π (.cyclicResBorrow ℓ A' β₀ β τ_f_0 τ_f τ_p τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
-      (some γ ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π) ∧ BC.LftLive Γ γ ∧
-        PathElem.var ∉ π.projs))
+      (some γ ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π) ∧ BC.LftLive Γ γ))
 
 /-- The kept form of `Env.EnlargeCovered` implies the live coverage form. -/
 theorem Env.enlargeCovered_live {Γ : LftCtx} {X : BC.LftSet} {γ : Lifetime}
@@ -1541,7 +1540,7 @@ theorem Env.enlargeHyps_of_lookup {Γ : LftCtx} {Ω Ω' : Env}
   case refine_3 =>
     intro P ℓ A A' β₀ β τ_f_0 τ_f τ_p τs hr hr' γ hγ
     rcases hcov.2 (π := ⟨i, P⟩) (.base hl hr) (.base hl' hr') γ hγ with
-      hold | ⟨hkept, hlive, -⟩
+      hold | ⟨hkept, hlive⟩
     case inl => exact Or.inl hold
     case inr =>
       rw [hα] at hkept
@@ -2174,8 +2173,7 @@ theorem DirectEnlargeCyclicSets.reserved_facts {π_l π_b : Path} {vis : Bool} {
     (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω') :
     Env.CyclicSetsGrow Ω Ω' ∧
       ((∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
-          some γ ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b) ∧ BC.LftLive Γ γ ∧
-            PathElem.var ∉ π_b.projs) →
+          some γ ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b) ∧ BC.LftLive Γ γ) →
         Env.EnlargeCovered Γ Ω Ω') := by
   have hb₁ := hwl.enlargeRes_borrow_read hl hb
   have cases := fun {q : Path} {r r' : Value} (hr : EnvRead Ω q r) (hr' : EnvRead Ω' q r') =>
@@ -2637,7 +2635,8 @@ theorem EnlargeCyclicSets.preserves_wellFormedAndLive {D : BC.DeclCtx} {Δ : TyV
     transported instead. -/
 theorem CyclicSetsCovered.enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {ad : Bool} (hcsc : CyclicSetsCovered Γ Ω) (h : EnlargeCyclicSets Γ Ω Ω')
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) (hcov : Env.EnlargeCovered Γ Ω Ω') :
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) (hclosed : Ω.ClosedCycles)
+    (hcov : Env.EnlargeCovered Γ Ω Ω') :
     CyclicSetsCovered Γ Ω' := by
   have heq := h.cyclicSetsEq
   have hgrow := h.cyclicSetsGrow
@@ -2697,35 +2696,21 @@ theorem CyclicSetsCovered.enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst hA
     obtain ⟨π_src, v_src, P_src, Α_w, hsrc, hwalk, hc⟩ :=
       hcsc.2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hxl hxb
-    by_cases hvar : PathElem.var ∈ π_b.projs
-    case pos =>
-      obtain ⟨w, Α', hw, hwalk', hsub⟩ := htransport hsrc hwalk
-      have hold := CyclicSetsCovered.clause_retarget hc (fun β hβ =>
-        Or.inl (BC.LftSet.filterLe_mono hsub hβ))
-      refine ⟨π_src, w, P_src, Α', hw, hwalk', ?_⟩
-      intro γ hγ
-      cases γ with
-      | none => exact Or.inl .empty
-      | some g =>
-          rcases hcov.2 hxb hb' g hγ with hm | ⟨-, -, hnv⟩
-          case inl => exact hold (some g) hm
-          case inr => exact absurd hvar hnv
-    case neg =>
-      obtain ⟨π₀, v₀, P₀, hsrc₀, hwalk₀⟩ :=
-        Env.outerSharedLoans_alphaAt_of_noVar hwfΩ.bindingsWf hwfΩ.cmbHasCml hxb hvar
-      obtain ⟨w₀, Α', hw₀, hwalk', hsub⟩ := htransport hsrc₀ hwalk₀
-      have hold := CyclicSetsCovered.clause_retarget hc (fun β hβ => by
-        rcases BC.LftSet.filterLe_change (hkeep hsrc hwalk) β hβ with hk | hd
-        case inl => exact Or.inl (BC.LftSet.filterLe_mono hsub hk)
-        case inr => exact Or.inr hd)
-      refine ⟨π₀, w₀, P₀, Α', hw₀, hwalk', ?_⟩
-      intro γ hγ
-      cases γ with
-      | none => exact Or.inl .empty
-      | some g =>
-          rcases hcov.2 hxb hb' g hγ with hm | ⟨hk, -, -⟩
-          case inl => exact hold (some g) hm
-          case inr => exact Or.inr (Or.inl (BC.LftSet.filterLe_mono hsub hk))
+    obtain ⟨π₀, v₀, P₀, hsrc₀, hwalk₀⟩ :=
+      Env.outerSharedLoans_alphaAt_crb hwfΩ hclosed hxb
+    obtain ⟨w₀, Α', hw₀, hwalk', hsub⟩ := htransport hsrc₀ hwalk₀
+    have hold := CyclicSetsCovered.clause_retarget hc (fun β hβ => by
+      rcases BC.LftSet.filterLe_change (hkeep hsrc hwalk) β hβ with hk | hd
+      case inl => exact Or.inl (BC.LftSet.filterLe_mono hsub hk)
+      case inr => exact Or.inr hd)
+    refine ⟨π₀, w₀, P₀, Α', hw₀, hwalk', ?_⟩
+    intro γ hγ
+    cases γ with
+    | none => exact Or.inl .empty
+    | some g =>
+        rcases hcov.2 hxb hb' g hγ with hm | ⟨hk, -⟩
+        case inl => exact hold (some g) hm
+        case inr => exact Or.inr (Or.inl (BC.LftSet.filterLe_mono hsub hk))
 
 /-- **`Γ ⊢ Ω ≈_cyclic Ω'` preserves the simulation invariant** and the BC view,
     provided the new members of every anchor's set are covered at that anchor in
@@ -2751,7 +2736,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
       (Env.BorrowBound.enlargeCyclicSets h (Env.borrowBound_self Ω)) hacyc'
   case refine_4 => exact hhwf.of_cyclicSetsEq heq
   case refine_5 => exact hhcv.of_cyclicSetsEq heq
-  case refine_6 => exact hcsc.enlarge h hwf' hcov
+  case refine_6 => exact hcsc.enlarge h hwf' hclosed' hcov
   case refine_7 => exact hshc.of_cyclicSetsEq heq
 
 /-- The direct-step form of `EnlargeCyclicSets.preserves_simInvariant`. -/
@@ -2802,8 +2787,7 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariant {D : BC.DeclCtx}
     (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
-      some γ ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b) ∧ BC.LftLive Γ γ ∧
-        PathElem.var ∉ π_b.projs) :
+      some γ ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b) ∧ BC.LftLive Γ γ) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (DirectEnlargeCyclicSets.reserved hl hb hsub hvalid hwl hwb).preserves_simInvariant hinv
     ((DirectEnlargeCyclicSets.reserved_facts hl hb hsub hwl hwb).2 hcov)

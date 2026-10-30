@@ -112,8 +112,7 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ βl τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (ha : some a ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
-    (hnv : PathElem.var ∉ π_b.projs) :
+    (ha : some a ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b)) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some a) Α_c) β₀ βl τ_f τ_s v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
@@ -127,7 +126,7 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (new := .cyclicResBorrow ℓ (insert (some a) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariant
     hl hb hsub hvalid hwl hwb hinv (fun γ hγ hn =>
-      ⟨(insert_cover ha hlive γ hγ hn).1, (insert_cover ha hlive γ hγ hn).2, hnv⟩)
+      ⟨(insert_cover ha hlive γ hγ hn).1, (insert_cover ha hlive γ hγ hn).2⟩)
   have hd := DirectEnlargeCyclicSets.reserved hl hb hsub hvalid hwl hwb
   obtain ⟨x, hx, hxe⟩ := hl.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets hxe.symm
@@ -280,25 +279,8 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       simp only [Value.eraseCyclicSets, Value.cyclicResLoan.injEq] at hxe
       obtain ⟨y, hy, hβy, hyd⟩ := hiddenWrap_mem_filterLe hβ hle hs.alphaAt
       obtain ⟨a, rfl, hlive⟩ := witness_live hyd
-      have hnv : PathElem.var ∉ π₀.projs := by
-        -- TODO(exadt-w3): a `.deref β` place walk never reaches a cyclic reserved borrow inside
-        -- a type-variable payload. Places do not project through `.var`, and the cyclic jumps
-        -- (cyclic mutable loan to its borrow, cyclic reserved borrow to its loan) land on an
-        -- ancestor of their source, so only the SharedBorrow jump to its shared loan can enter a
-        -- payload. Not derivable from the frozen-payload fact: Moveable-MutableBorrow (and BC
-        -- `moveable`) puts no condition on the borrowed content, so a mutable borrow whose
-        -- content holds a shared loan `ℓ` with a live shared borrow outside appears movable into
-        -- a generic argument (candidate counterexample, not checked end to end); a callee
-        -- reaching that shared borrow (through another argument) then walks into the payload,
-        -- whose frozen lifetimes do not contradict a live `β`. So `.var ∉ π₀.projs` (needed by
-        -- `enlargeWalk_resStep`) may fail, and an invariant excluding such links would be
-        -- violated by that call. Missing (decision):
-        -- the cover condition of EnlargeCyclicSets-Reserved
-        -- (`Env.outerSharedLoans_alphaAt_of_noVar`) extended to anchor walks entering a
-        -- payload, or a restriction of Op-Move/the call rules excluding the scenario.
-        exact sorry
       obtain ⟨Ω₁, u₁, hd, hinv₁, hl₁, hu₁⟩ :=
-        enlargeWalk_resStep hlive hinv hx hs.envRead hy hnv
+        enlargeWalk_resStep hlive hinv hx hs.envRead hy
       obtain ⟨Ω_f, w₁, hen, hinv_f, hΩ_f, hs_f, hw⟩ :=
         ih rfl (hΩ.trans hd.cyclicSetsEq) hinv₁ (hxe.2.2.2.2.2.2.2.trans hu₁)
           (hiddenWrapSite_cyclicResLoan hl₁ (insert_site hβy hlive))
