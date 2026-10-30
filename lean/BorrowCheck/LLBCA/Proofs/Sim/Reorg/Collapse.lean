@@ -10,6 +10,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExtSubstCompat
 
 @[expose] public section
 
@@ -24,14 +25,20 @@ theorem Env.SimInvariant.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
     (hfixed : ∀ α' ≠ α, σ α' = α') (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden)
     (hΓ' : LftCtx.IsSubst σ Γ Γ') (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] (Ω.substLifetimes σ) := by
-  -- TODO(exadt-w3): the collapse counterpart of `Env.SimInvariant.substLifetimes`, whose
-  -- injectivity is only used through: `BC.ExtSubtype.substLifetimes_ext` (all modes, needs an
-  -- extended-subtyping collapse along `LftSubstCompat σ Γ` — `LftSubstCompat.of_collapse` —,
-  -- of which only `BC.ExtSubtype.collapse_fnptr` exists), `pinnedView_substLifetimes`,
-  -- `subtypeSequence.substLifetimes`, `relatedMutb.substLifetimes`,
-  -- `Value.WellFormed.fnPtr_substLifetimes`, and, for `hidden_wf`, `hidden_constraints_valid`
-  -- and `cyclic_sets_covered`, injectivity on the hidden lifetimes (here `σ` fixes them and
-  -- maps no other lifetime to one).
+  -- TODO(exadt-w3): blocked on an owner decision. The pinned views (`pin` conjuncts of the
+  -- DMB, CMB and ITE clauses of `well_formed`) do not survive a collapse of two live
+  -- lifetimes when a pin step binds the collapsed lifetime and the other one occurs outside
+  -- the folded constructor (counterexample and proposals P1/P2 in
+  -- `reports/exadt-par-w2.md`, Session 40). The other parts are the collapse counterpart of
+  -- `Env.SimInvariant.substLifetimes` with `Function.Injective σ` replaced by the collapse
+  -- data. Extended subtyping in every mode is `BC.ExtSubtype.substCompat_ext` and
+  -- `BC.ExtForgettable.substCompat_ext` (`ExtSubstCompat.lean`, cofinite by `hfixed`). Still
+  -- to transport: `Value.WellFormed.fnPtr_substLifetimes`, `has_type` and LLBCα
+  -- forgettability (TODO for the injective case too), and the shared views. For
+  -- `hidden_wf` and `hidden_constraints_valid`, `σ` fixes the hidden lifetimes and maps no
+  -- other lifetime onto one. For `cyclic_sets_covered`, both members of a cyclic pair store
+  -- the same `Α_c`/`β₀` by `Env.ClosedCycles` and the uniqueness of the cyclic borrow
+  -- identifiers.
   sorry
 
 end BorrowCheck.LLBCA
