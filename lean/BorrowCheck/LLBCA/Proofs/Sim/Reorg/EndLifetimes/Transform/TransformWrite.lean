@@ -1667,7 +1667,8 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     (hsourceWf :
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target).WellFormed D Δ Γ Α true)
+    (htype : ∀ {τ_f : BC.Value}, HasType D Δ Γ ∅ source τ_f → HasType D Δ Γ ∅ target τ_f) :
     Value.EndTransform D Δ Γ Α Λ
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source)
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) := by
@@ -1691,7 +1692,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks :=
-      Value.CyclicLinksR.cyclicMutBorrow h.toRetainedTransform h.cyclicLinks
+      Value.CyclicLinksR.cyclicMutBorrow (h.toRetainedTransform htype) h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -2032,20 +2033,29 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
        transform is supplied as a function of the position's well formedness —
        exactly the datum the base case has to hand. -/
     (hlocal : old.WellFormed D Δ Γ (Value.alphaAt Γ Α source P) true →
-      Value.EndTransform D Δ Γ (Value.alphaAt Γ Α source P) Λ old new) :
+      Value.EndTransform D Δ Γ (Value.alphaAt Γ Α source P) Λ old new)
+    /- The leaf facts of the write, which re-type the retained values of the cyclic mutable
+       borrows and cyclic reserved loans on the path (`HasType.endWrite_back`). -/
+    (hleaf : Value.EndWriteLeaf D Δ Γ old new)
+    (hnewOrigin : BCOriginStep D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden)
+    (hsH : source.hiddenOf.toFinset ⊆ Γ.hidden)
+    (hgP : ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read source Q c →
+      Q ++ R = P → Write c R new c' → c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf)) :
     Value.EndTransform D Δ Γ Α Λ source target := by
-  revert hsourceWf htargetWf hsourceLoans hread hlocal
-  induction hwrite generalizing old Α with
+  revert hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
+  induction hwrite generalizing Α with
   | @ifThenElse source new target inner out s b other₀ other P Q hs hp ht hw ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst target
       subst P
       have hinnerLoans : inner.loanSet ⊆ Λ := hsourceLoans
-      exact (ih hsourceWf.1 htargetWf.1 hinnerLoans (hread.after_child rfl) hlocal).ifThenElse
+      exact (ih hleaf hnewOrigin hnewBC hsourceWf.1 htargetWf.1 hinnerLoans (hread.after_child rfl) hlocal
+          (Value.hiddenSub_child hsH (e := .ifThenElse) rfl) (growPath_child (e := .ifThenElse) rfl hgP)).ifThenElse
         hD s b other₀ other hsourceWf htargetWf
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst target
       subst P
@@ -2054,11 +2064,15 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         have hk' : k ∈ current.loans := by simpa [Value.loanSet] using hk
         simp [Value.loanSet, Value.loans, hk']
-      have hi := ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
+      have hi := ih hleaf hnewOrigin hnewBC hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
         (hread.after_child rfl) hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact hi.reservedShell (s := .loan res ℓ a₀ α p vis b₀ β f ts) hD hsourceWf htargetWf
+        (fun htype => HasType.endWrite_back hD hleaf hnewOrigin hnewBC (BC.Ctx.Le.refl _)
+          (hsourceWf.2.2.2.1.weak hD) (Value.hiddenSub_child hsH (e := .loan) rfl) htype
+          (hread.after_child rfl) hw (growPath_child (e := .loan) rfl hgP))
   | @cyclicResLoan source new target current out vis ℓ A b₀ β f ts P Q hs hp ht hw ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst target
       subst P
@@ -2067,11 +2081,15 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         have hk' : k ∈ current.loans := by simpa [Value.loanSet] using hk
         simp [Value.loanSet, Value.loans, hk']
-      have hi := ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
+      have hi := ih hleaf hnewOrigin hnewBC hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
         (hread.after_child rfl) hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact hi.reservedShell (s := .cyclicLoan vis ℓ A b₀ β f ts) hD hsourceWf htargetWf
+        (fun htype => HasType.endWrite_back hD hleaf hnewOrigin hnewBC (BC.Ctx.Le.refl _)
+          (hsourceWf.2.2.2.1.weak hD) (Value.hiddenSub_child hsH (e := .loan) rfl) htype
+          (hread.after_child rfl) hw (growPath_child (e := .loan) rfl hgP))
   | @ghost source new target inner out ηs P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2084,30 +2102,39 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         simpa [Value.loanSet, Value.loans] using hk
       have htransform :=
-        ih hsourceWf htargetWf hinnerLoans hreadInner hlocal
+        ih hleaf hnewOrigin hnewBC hsourceWf htargetWf hinnerLoans hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact htransform.ghost ηs hsourceWf htargetWf
   | @activatedResLoan source new target current out α β p c f P Q ηs hs hp ht hw ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst target
       subst P
       have hinnerLoans : current.loanSet ⊆ Λ := by
         simpa only [Value.loanSet, Value.loans] using hsourceLoans
-      have hi := ih hsourceWf.2.2.1 htargetWf.2.2.1 hinnerLoans
+      have hi := ih hleaf hnewOrigin hnewBC hsourceWf.2.2.1 htargetWf.2.2.1 hinnerLoans
         (hread.after_child rfl) hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact hi.reservedShell (s := .activatedLoan α p c β f ηs) hD hsourceWf htargetWf
+        (fun htype => HasType.endWrite_back hD hleaf hnewOrigin hnewBC (BC.Ctx.Le.refl _)
+          (hsourceWf.2.2.1.weak hD) (Value.hiddenSub_child hsH (e := .loan) rfl) htype
+          (hread.after_child rfl) hw (growPath_child (e := .loan) rfl hgP))
   | @activatedResBorrow source new target current out α β p f P Q hs hp ht hw ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst target
       subst P
       have hinnerLoans : current.loanSet ⊆ Λ := by
         simpa only [Value.loanSet, Value.loans] using hsourceLoans
-      have hi := ih hsourceWf.2.1 htargetWf.2.1 hinnerLoans
+      have hi := ih hleaf hnewOrigin hnewBC hsourceWf.2.1 htargetWf.2.1 hinnerLoans
         (hread.after_child rfl) hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact hi.reservedShell (s := .activatedBorrow α p β f) hD hsourceWf htargetWf
+        (fun htype => HasType.endWrite_back hD hleaf hnewOrigin hnewBC (BC.Ctx.Le.refl _)
+          (hsourceWf.2.1.weak hD) (Value.hiddenSub_child hsH (e := .loan) rfl) htype
+          (hread.after_child rfl) hw (growPath_child (e := .loan) rfl hgP))
   | @base value replacement out projs hP hout =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst_vars
       have hold : old = value :=
         Read.det hread (.base rfl rfl)
@@ -2115,7 +2142,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
       exact hlocal hsourceWf
   | @var source new target inner out name P Q
       hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2127,12 +2154,13 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
       have htargetWrapWf := htargetWf
       obtain ⟨_, _, hsourceInnerWf, _, _, _⟩ := hsourceWf
       obtain ⟨_, _, htargetInnerWf, _, _, _⟩ := htargetWf
-      exact (ih hsourceInnerWf htargetInnerWf
-        hsourceLoans hreadInner hlocal).var
+      exact (ih hleaf hnewOrigin hnewBC hsourceInnerWf htargetInnerWf
+        hsourceLoans hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .var) rfl) (growPath_child (e := .var) rfl hgP)).var
           name hD hsourceWrapWf htargetWrapWf
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2147,11 +2175,12 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           simpa [Value.loanSet] using hk
         simp [Value.loanSet, Value.loans, hk']
       have htransform :=
-        ih hsourceWf htargetWf hinnerLoans hreadInner hlocal
+        ih hleaf hnewOrigin hnewBC hsourceWf htargetWf hinnerLoans hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .deref) rfl) (growPath_child (e := .deref) rfl hgP)
       exact htransform.box hD hsourceWf htargetWf
   | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p
       current out P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2166,8 +2195,9 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           simpa [Value.loanSet] using hk
         simp [Value.loanSet, Value.loans, hk']
       have htransform :=
-        ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
+        ih hleaf hnewOrigin hnewBC hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
           hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .deref) rfl) (growPath_child (e := .deref) rfl hgP)
       exact htransform.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
         hsourceWf htargetWf
   | @cyclicMutBorrow source new target v_c v'_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
@@ -2177,7 +2207,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
          lifetime stored there must be ended like any other. BC cannot see the
          retained value, so the whole borrow moves by an end-transform as soon
          as the retained value does. -/
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2192,13 +2222,16 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           simpa [Value.loanSet] using hk
         simp [Value.loanSet, Value.loans, hk']
       have htransform :=
-        ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1
+        ih hleaf hnewOrigin hnewBC hsourceWf.2.2.2.1 htargetWf.2.2.2.1
           hinnerLoans hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .cycle) rfl) (growPath_child (e := .cycle) rfl hgP)
       exact htransform.cyclicMutBorrow ℓ β τ_p_0 τ_p τ_c_0 τ_c
-        hsourceWf htargetWf
+        hsourceWf htargetWf (fun htype => HasType.endWrite_back hD hleaf hnewOrigin hnewBC
+          (BC.Ctx.Le.refl _) (hsourceWf.2.2.2.1.weak hD) (Value.hiddenSub_child hsH (e := .cycle) rfl)
+          htype hreadInner hinner (growPath_child (e := .cycle) rfl hgP))
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2211,13 +2244,14 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         simpa [Value.loanSet, Value.loans] using hk
       have htransform :=
-        ih hsourceWf.1 htargetWf.1 hinnerLoans
+        ih hleaf hnewOrigin hnewBC hsourceWf.1 htargetWf.1 hinnerLoans
           hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact htransform.virtualMutLoan α₀ α τ_f τs
         hsourceWf htargetWf
   | @fakeMutLoan source new target inner out α
       P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2230,12 +2264,13 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         simpa [Value.loanSet, Value.loans] using hk
       have htransform :=
-        ih hsourceWf htargetWf hinnerLoans hreadInner hlocal
+        ih hleaf hnewOrigin hnewBC hsourceWf htargetWf hinnerLoans hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact htransform.fakeMutLoan hD α
         hsourceWf htargetWf
   | @bot source new target inner out τ
       P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2248,12 +2283,13 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         simpa [Value.loanSet, Value.loans] using hk
       have htransform :=
-        ih hsourceWf.2.2.1 htargetWf.2.2.1 hinnerLoans
+        ih hleaf hnewOrigin hnewBC hsourceWf.2.2.1 htargetWf.2.2.1 hinnerLoans
           hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .bot) rfl) (growPath_child (e := .bot) rfl hgP)
       exact htransform.bot τ hsourceWf htargetWf
   | @shrLoan source new target inner out vis ℓ α
       P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst source
       subst P
       subst target
@@ -2271,12 +2307,13 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         apply hsourceLoans
         simp [Value.loanSet, Value.loans]
       have htransform :=
-        ih hsourceWf.2 htargetWf.2 hinnerLoans hreadInner hlocal
+        ih hleaf hnewOrigin hnewBC hsourceWf.2 htargetWf.2 hinnerLoans hreadInner hlocal
+          (Value.hiddenSub_child hsH (e := .loan) rfl) (growPath_child (e := .loan) rfl hgP)
       exact htransform.shrLoan hD vis ℓ α hℓ
         hsourceWf htargetWf
   | @fieldTuple _ _ _ component componentTarget values index _ _
       hroot hlookup hP hout hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst hroot
       subst hout
       cases hread with
@@ -2311,8 +2348,10 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           /- The descent index steps through a field by the field lookup. -/
           simp only [Value.alphaAt, hlookup] at hlocal
           have htransform :=
-            ih hsourceComponentWf htargetComponentWf
+            ih hleaf hnewOrigin hnewBC hsourceComponentWf htargetComponentWf
               hcomponentLoans hreadInner hlocal
+                (Value.hiddenSub_child hsH (e := .field index) hlookup)
+                (growPath_child (e := .field index) (by exact hlookup) hgP)
           exact htransform.tuple hD hlookup hsourceLoans
             hsourceWf htargetWf
       | _ => simp_all
@@ -2320,7 +2359,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
   | @fieldAdt _ _ _ component componentTarget T n? cons αs τs
       values ηs index _ _
       hroot hlookup hP hout hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      intro hsourceWf htargetWf hsourceLoans hread hlocal hsH hgP
       subst hroot
       subst hout
       cases hread with
@@ -2355,8 +2394,10 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           /- The descent index steps through a field by the field lookup. -/
           simp only [Value.alphaAt, hlookup] at hlocal
           have htransform :=
-            ih hsourceComponentWf htargetComponentWf
+            ih hleaf hnewOrigin hnewBC hsourceComponentWf htargetComponentWf
               hcomponentLoans hreadInner hlocal
+                (Value.hiddenSub_child hsH (e := .field index) hlookup)
+                (growPath_child (e := .field index) (by exact hlookup) hgP)
           exact htransform.adt hD hlookup hsourceLoans
             hsourceWf htargetWf
       | _ => simp_all
@@ -2375,7 +2416,15 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
       ∀ {root target : Value},
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
-        target.WellFormed D Δ Γ ∅ true) :
+        target.WellFormed D Δ Γ ∅ true)
+    (hleaf : Value.EndWriteLeaf D Δ Γ old new)
+    (hnewOrigin : BCOriginStep D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden)
+    (hsH : ∀ {root : Value}, Ω.lookup π.pos = some root → root.hiddenOf.toFinset ⊆ Γ.hidden)
+    (hgP : ∀ {root : Value}, Ω.lookup π.pos = some root →
+      ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read root Q c →
+      Q ++ R = π.projs → Write c R new c' →
+        c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf)) :
     ∃ binder source target,
       Env.RootEndTransform D Δ Γ Ω Ω'
         π.pos binder source target := by
@@ -2402,7 +2451,8 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
           simp only [Env.alphaAt, hlook] at hnewTransform
           have htransform :=
             Value.endTransform_write hD hsourceWf htargetWf
-              hsourceLoans hreadValue hwriteValue hnewTransform
+              hsourceLoans hreadValue hwriteValue hnewTransform hleaf hnewOrigin hnewBC
+              (hsH hlook) (hgP hlook)
           exact ⟨binder, source, target, {
             get := hget
             output := rfl
@@ -2441,12 +2491,20 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     (hsymbols : ∀ {ρ s vis lv}, EnvRead Ω' ρ (.lit (some (s, vis)) lv) →
       ∃ ρ₀ vis₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {ρ s b v τ_i_0 τ}, EnvRead Ω' ρ (.ifThenElse s b v τ_i_0 τ) →
-      ∃ ρ₀ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
+      ∃ ρ₀ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀))
+    (hleaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new)
+    (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hsH : ∀ {root : Value}, Ω.lookup π.pos = some root → root.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden)
+    (hgP : ∀ {root : Value}, Ω.lookup π.pos = some root →
+      ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read root Q c →
+      Q ++ R = π.projs → Write c R new c' →
+        c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
-      htransform htargetRootWf
+      htransform htargetRootWf hleaf hnewOrigin hnewBC hsH hgP
   exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals,
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
 

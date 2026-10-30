@@ -50,7 +50,8 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     (h : Value.EndTransform D Δ Γ (s.childAlpha Γ Α) Λ source target)
     (hD : D.WellFormed)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
-    (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
+    (ht : (s.wrap target).WellFormed D Δ Γ Α true)
+    (htype : ∀ {τ_f : BC.Value}, HasType D Δ Γ ∅ source τ_f → HasType D Δ Γ ∅ target τ_f) :
     Value.EndTransform D Δ Γ Α Λ (s.wrap source) (s.wrap target) := by
   have hshared := (h.toSharedTransform hD).reservedShell s hD hs ht
   refine {
@@ -208,7 +209,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
         exact List.Forall₂.cons ⟨rfl, rfl, BC.ExtSubtype.refl_ext _, .none, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | cyclicLoan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, BC.ExtSubtype.refl_ext _, .some h.toRetainedTransform, rfl⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, BC.ExtSubtype.refl_ext _, .some (h.toRetainedTransform htype), rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | activatedLoan | activatedBorrow => exact h.reservedRecords.wrap rfl rfl
   · intro hu P P' vis vis' ℓ α α' inner inner' hr hr'

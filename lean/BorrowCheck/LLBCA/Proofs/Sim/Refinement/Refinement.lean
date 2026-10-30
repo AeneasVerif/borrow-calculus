@@ -836,10 +836,12 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
     (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
-    (hkeepNew : Value.CyclicContentsKept D Δ Γ old new) :
+    (hkeepNew : Value.CyclicContentsKept D Δ Γ old new)
+    (hleafNew : Value.RetargetLeaf D Δ Γ old new) (hhw : HiddenWf D Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
   have hbindings :=
     hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew hkeepNew
+      hleafNew hhw
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
