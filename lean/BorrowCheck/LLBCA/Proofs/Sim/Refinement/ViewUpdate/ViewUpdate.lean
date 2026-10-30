@@ -374,7 +374,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       subst hv
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl)))
-        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal
         (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
   | shrLoanLeft hv _ ih =>
@@ -385,35 +385,35 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         · simp
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl)))
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
         (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | virtualMutLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl)))
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
         (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | fakeMutLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl)))
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
         (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | activatedResLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
         (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
   | ghost hv _ ih =>
       subst hv
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterGhost rfl (.base rfl rfl)))
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp))
         (by simpa only [Value.AllValidLifetimes] using hal)
         (hzr.elem (Read.ghost rfl rfl (.base rfl rfl)) rfl) htarget
@@ -421,7 +421,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       subst hv
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl)))
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
         (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
   | resLoan hv ha hb hp hc hm hs ih =>
@@ -602,7 +602,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         subst hv
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl)))
-          (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal
           (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget
     | shrLoanLeft hv h ih =>
@@ -613,35 +613,35 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           · simp
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
           (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | virtualMutLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
           (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | fakeMutLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
           (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | activatedResLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
           (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | ghost hv h ih =>
         subst hv
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterGhost rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp))
           (by simpa only [Value.AllValidLifetimes] using hal)
           (hzr.elem (Read.ghost rfl rfl (.base rfl rfl)) rfl) htarget
@@ -649,7 +649,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         subst hv
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
           (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | resLoan hv ha hb hp hc hm hs ih =>

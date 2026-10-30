@@ -117,17 +117,21 @@ theorem Value.PlainSatBelow.of_reads {Γ' : LftCtx} {ρ : Lifetime} {u v : Value
   intro lam η P hle hadtv hP hE
   obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadtv
   obtain ⟨T', n', cons', αs'?, τs', vs', hr'⟩ := hadt hr
-  refine h lam η P hle ⟨T', n', cons', αs'?, τs', vs', ηs, hr', hη⟩ ⟨?_, ?_⟩ ?_
-  case refine_3 =>
+  have hEu : u.ShcEdges P := by
     intro P₁ e P₂ x hP' hx hop'
     obtain ⟨x', hx', hop''⟩ := hop hx hop'
     exact hE P₁ e P₂ x' hP' hx' hop''
+  refine h lam η P hle ⟨T', n', cons', αs'?, τs', vs', ηs, hr', hη⟩ ⟨?_, ?_, ?_, ?_⟩ hEu
+  · intro P₁ P₂ ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP' hr₁
+    exact hEu P₁ .cycle P₂ _ hP' hr₁ trivial
+  · intro P₁ P₂ vis ℓ Α_c β₀ β τ_f τs v_c hP' hr₁
+    exact hEu P₁ .loan P₂ _ hP' hr₁ trivial
   · intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p v_c hP' hr₁
     obtain ⟨ℓ', α', τ'_p_0, τ'_p, v'_c, hr₁'⟩ := hmb hr₁
-    exact hP.1 P₁ P₂ ℓ' α₀ α' τ'_p_0 τ'_p v'_c hP' hr₁'
+    exact hP.2.2.1 P₁ P₂ ℓ' α₀ α' τ'_p_0 τ'_p v'_c hP' hr₁'
   · intro P₁ P₂ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hP' hr₁
     obtain ⟨res', ℓ', α', τ'_p, v'_c, vis', β'₀, β', τ'_f, τs', hr₁'⟩ := hrl hr₁
-    exact hP.2 P₁ P₂ res' ℓ' α₀ α' τ'_p v'_c vis' β'₀ β' τ'_f τs' hP' hr₁'
+    exact hP.2.2.2 P₁ P₂ res' ℓ' α₀ α' τ'_p v'_c vis' β'₀ β' τ'_f τs' hP' hr₁'
 
 theorem Value.SatBelow.of_reads {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}
     {u v : Value}

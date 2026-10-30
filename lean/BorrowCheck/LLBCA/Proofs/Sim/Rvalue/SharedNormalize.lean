@@ -228,13 +228,13 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | activatedResLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_activatedResLoan
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
         (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
   | activatedResBorrowSkip hv hi ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_activatedResBorrow
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
         (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
   | @shrBorrow _ m₀ _ _ ℓ α₀ τ₀ α targetα τ_b τ' hv hτ hge hinner =>
@@ -256,31 +256,31 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | botEnter hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_virtualBottom
-        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal hβlive
         (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_sharedLoan
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
         (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_virtualMutLoan
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
         (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | fakeMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_fakeMutLoan
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
         (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | ghost hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_ghost
-        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal hβlive
         (hzr.elem (Read.ghost rfl rfl (Read.base rfl rfl)) rfl) htarget
   | deadShrBorrow hv hτ hge hshared =>

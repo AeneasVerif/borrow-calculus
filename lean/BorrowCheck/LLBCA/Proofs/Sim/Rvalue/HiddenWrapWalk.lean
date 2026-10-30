@@ -592,13 +592,41 @@ theorem HiddenLogicalRead.hwrap {Γ : BC.LftCtx} {«λ» : Lifetime} {a a' r : V
       HiddenPathConds Γ «λ» a Pc →
       ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ «λ» a' P' ∧ Re r r' := by
     intro a a' r Pc hR hread hP
-    obtain ⟨hmb, hrl⟩ := hP
+    obtain ⟨hcmb, hcrl, hmb, hrl⟩ := hP
     rcases hR with rfl | ⟨S, hS, hW⟩
-    case inl => exact ⟨Pc, r, hread, ⟨hmb, hrl⟩, .inl rfl⟩
+    case inl => exact ⟨Pc, r, hread, ⟨hcmb, hcrl, hmb, hrl⟩, .inl rfl⟩
     case inr =>
       obtain ⟨R, w', hR, hreadR, hw'⟩ := Write.hwrap_forward hS hW hread
-      refine ⟨R, w', hreadR, ⟨?_, ?_⟩, hw'⟩
+      refine ⟨R, w', hreadR, ⟨?_, ?_, ?_, ?_⟩, hw'⟩
       case refine_1 =>
+        intro P₁ P₂ ℓ'' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hb
+        rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+        case inl => cases hx
+        case inr =>
+          have hb₀' : ∃ v_c₀, Read a Q₁ (.cyclicMutBorrow ℓ'' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c₀) := by
+            rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+            case inl => exact ⟨v_c, hb₀⟩
+            case inr =>
+              obtain ⟨c₀, rfl⟩ := hW'.hwrap_cyclicMutBorrow_target_eq hS'
+              exact ⟨c₀, hb₀⟩
+          obtain ⟨v_c₀, hb₀⟩ := hb₀'
+          obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
+          exact hcmb Q₁ P₂' ℓ'' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c₀ hP' hb₀
+      case refine_2 =>
+        intro P₁ P₂ vis' ℓ'' Α_c β₀ β τ_f τs' v_c hP hb
+        rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+        case inl => cases hx
+        case inr =>
+          have hb₀' : ∃ v_c₀, Read a Q₁ (.cyclicResLoan vis' ℓ'' Α_c β₀ β τ_f τs' v_c₀) := by
+            rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+            case inl => exact ⟨v_c, hb₀⟩
+            case inr =>
+              obtain ⟨c₀, rfl⟩ := hW'.hwrap_cyclicResLoan_target_eq hS'
+              exact ⟨c₀, hb₀⟩
+          obtain ⟨v_c₀, hb₀⟩ := hb₀'
+          obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
+          exact hcrl Q₁ P₂' vis' ℓ'' Α_c β₀ β τ_f τs' v_c₀ hP' hb₀
+      case refine_3 =>
         intro P₁ P₂ ℓ'' α₀ α τ_p_0 τ_p v_c hP hb
         rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
         case inl => cases hx
@@ -612,7 +640,7 @@ theorem HiddenLogicalRead.hwrap {Γ : BC.LftCtx} {«λ» : Lifetime} {a a' r : V
           obtain ⟨v_c₀, hb₀⟩ := hb₀'
           obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
           exact hmb Q₁ P₂' ℓ'' α₀ α τ_p_0 τ_p v_c₀ hP' hb₀
-      case refine_2 =>
+      case refine_4 =>
         intro P₁ P₂ res ℓ'' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
         rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
         case inl => cases hx
@@ -732,7 +760,9 @@ theorem Value.BoundAtLoan.hwrap {U : List (Option Lifetime)} {ρ : Path} {vis : 
       · rfl
       · obtain ⟨S', c'', rfl, -, -⟩ := hW.hwrap_shrLoan_source hrS hS
         rfl
-    exact hfin (HiddenLogicalRead.step (e := .loan) rfl (fun _ _ _ _ _ _ he _ => by cases he)
+    exact hfin (HiddenLogicalRead.step (e := .loan) rfl
+      (fun _ _ _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ hv => by cases hv)
+      (fun _ _ _ _ _ _ he _ => by cases he)
       (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hx) hid
 
 end HwOuterWalk

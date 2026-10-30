@@ -45,15 +45,25 @@ theorem HiddenLogicalRead.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv : L
       HiddenPathConds Γ «λ» a P →
       ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ «λ» a' P' ∧ InitialViews D Δ Γv r r' := by
     intro a a' r P hR hread hP
-    obtain ⟨hmb, hrl⟩ := hP
+    obtain ⟨hcmb, hcrl, hmb, hrl⟩ := hP
     obtain ⟨u, hu, hrel_u⟩ := hR.read hread
-    refine ⟨P, u, hu, ⟨?_, ?_⟩, hrel_u⟩
+    refine ⟨P, u, hu, ⟨?_, ?_, ?_, ?_⟩, hrel_u⟩
     case refine_1 =>
+      intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hb
+      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
+      obtain ⟨c', rfl, -⟩ := hrel_b.invert_back
+      exact hcmb P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c c' hP hb₀
+    case refine_2 =>
+      intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs' v_c hP hb
+      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
+      obtain ⟨c', rfl, -⟩ := hrel_b.invert_back
+      exact hcrl P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs' c' hP hb₀
+    case refine_3 =>
       intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
       obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
       obtain ⟨c', rfl, -⟩ := hrel_b.invert_back
       exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
-    case refine_2 =>
+    case refine_4 =>
       intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
       obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
       obtain ⟨c', rfl, -⟩ := hrel_b.invert_back

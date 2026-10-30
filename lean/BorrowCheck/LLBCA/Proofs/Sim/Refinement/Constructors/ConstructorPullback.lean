@@ -1667,7 +1667,7 @@ theorem SharedSubtypeVT.constructor_pullback
     have ht := hnew.activatedResLoan_constructor hlt hheadT (hnew.wellFormedWF hD hvw)
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) hm
-        (hprov.ofRead1 (.activatedResLoan rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
+        (hprov.ofRead1 (.activatedResLoan rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
         hw hli hlb hbc hbase hctor hs ht
     exact ⟨ζ, hc, .activatedResLoanSkip rfl hs, ht⟩
   by_cases hactiveB : ∃ α p β f child, v = .activatedResBorrow α p β f child
@@ -1676,7 +1676,7 @@ theorem SharedSubtypeVT.constructor_pullback
     have ht := hnew.activatedResBorrow_constructor hlt hheadT (hnew.wellFormedWF hD hvw)
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hm
-        (hprov.ofRead1 (.activatedResBorrow rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
+        (hprov.ofRead1 (.activatedResBorrow rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
         hw hli hlb hbc hbase hctor hs ht
     exact ⟨ζ, hc, .activatedResBorrowSkip rfl hs, ht⟩
   by_cases hghost : ∃ child ηs, v = .ghost child ηs
@@ -1685,7 +1685,7 @@ theorem SharedSubtypeVT.constructor_pullback
     have ht := hnew.conditional_constructor_child (.inr ⟨_, rfl⟩) hlt hheadT
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (.ghost rfl rfl (.base rfl rfl))) hm
-        (hprov.ofRead1 (.ghost rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
+        (hprov.ofRead1 (.ghost rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
         hw hli hlb hbc hbase hctor hs ht
     exact ⟨ζ, hc, .ghost rfl hs, ht⟩
   by_cases hchild : ∃ e child, v.preparationChild = some (e, child)
@@ -1696,6 +1696,8 @@ theorem SharedSubtypeVT.constructor_pullback
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (Value.preparationChild_read hdesc)) hm
         (hprov.ofRead1 (Value.preparationChild_read hdesc)
+          (fun _ _ _ _ _ _ _ _ _ hv => by rw [hv] at hdesc; simp [Value.preparationChild] at hdesc)
+          (fun _ _ _ _ _ _ _ _ _ hv => by rw [hv] at hdesc; simp [Value.preparationChild] at hdesc)
           (fun _ _ _ _ _ _ _ hv => by rw [hv] at hdesc; simp [Value.preparationChild] at hdesc)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by
             rw [hv] at hdesc; simp [Value.preparationChild] at hdesc))
@@ -1814,7 +1816,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback (initial := i) (base := oldChild) (target := newChild)
           hwf (hr.append (Read.derefBox rfl rfl (.base rfl rfl))) hm
-          (hprov.ofRead1 (Read.derefBox rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
+          (hprov.ofRead1 (Read.derefBox rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
           (BC.Value.WellFormedV.box_iff.mp hw) hli.unfoldStep hlb.unfoldStep hbc hbi hctor
           hold.box_components hnew.box_components
       have hc' : BC.ConstructorRefines D (.box i) (.box ζ) := by
@@ -1929,7 +1931,7 @@ theorem SharedSubtypeVT.constructor_pullback
         have hiNew : i.val < targetFields.length := by omega
         exact constructor_pullback hwf
           (hr.append (Read.fieldTuple rfl (List.getElem?_eq_getElem i.isLt) rfl (.base rfl rfl))) hm
-          (hprov.ofRead1 (Read.fieldTuple rfl (List.getElem?_eq_getElem i.isLt) rfl (.base rfl rfl))
+          (hprov.ofRead1 (Read.fieldTuple rfl (List.getElem?_eq_getElem i.isLt) rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
             (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
           ((BC.Value.WellFormedV.tuple_iff.mp hw) _ (List.getElem_mem hiInitial))
           (BC.Values.AllValidLifetimes.getElem hli.unfoldStep i.val hiInitial)
@@ -1974,7 +1976,7 @@ theorem SharedSubtypeVT.constructor_pullback
           have hiBase : i < baseFields.length := by omega
           exact constructor_pullback hwf
             (hr.append (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl))) hm
-            (hprov.ofRead1 (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl))
+            (hprov.ofRead1 (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
               (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
             ((BC.Value.WellFormed.cons_iff.mp hw').2.2 _ (List.getElem_mem hiInitial)).toV
             (BC.Values.AllValidLifetimes.getElem hli'.unfoldStep i hiInitial)
@@ -2025,7 +2027,7 @@ theorem SharedSubtypeVT.constructor_pullback
           have hiBase : i < (T_d.fieldTypes n βs υs []).length := by omega
           exact constructor_pullback hwf
             (hr.append (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl))) hm
-            (hprov.ofRead1 (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl))
+            (hprov.ofRead1 (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
               (fun _ _ _ _ _ _ _ hv => by cases hv) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv))
             ((BC.Value.WellFormed.cons_iff.mp hw').2.2 _ (List.getElem_mem hiInitial)).toV
             (BC.Values.AllValidLifetimes.getElem hli'.unfoldStep i hiInitial)

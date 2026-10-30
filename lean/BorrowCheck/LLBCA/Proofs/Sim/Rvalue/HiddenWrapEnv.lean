@@ -154,6 +154,30 @@ theorem Write.hwrap_mutBorrow_target {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
       exact ⟨_, hv⟩
   | _ => simp_all
 
+/-- The source of a cyclic mutable borrow strictly above the wrap is a cyclic mutable borrow. -/
+theorem Write.hwrap_cyclicMutBorrow_target_eq {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (hw : Write w S (.shrLoan vw ℓ' βw cur) (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c'))
+    (hS : S ≠ []) : ∃ c, w = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
+  cases hw with
+  | base hS' _ => exact (hS hS').elim
+  | cyclicMutBorrow hv hp hout hi =>
+      cases hout
+      exact ⟨_, hv⟩
+  | _ => simp_all
+
+/-- The source of a cyclic reserved loan strictly above the wrap is a cyclic reserved loan. -/
+theorem Write.hwrap_cyclicResLoan_target_eq {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hw : Write w S (.shrLoan vw ℓ' βw cur) (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c'))
+    (hS : S ≠ []) : ∃ c, w = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c := by
+  cases hw with
+  | base hS' _ => exact (hS hS').elim
+  | cyclicResLoan hv hp hout hi =>
+      cases hout
+      exact ⟨_, hv⟩
+  | _ => simp_all
+
 theorem Write.hwrap_cyclicMutBorrow_source {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S (.shrLoan vw ℓ' βw cur) w')
