@@ -1138,7 +1138,7 @@ theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
     simpa [Env.consAnonList] using hinv.hiddenWf.2.2
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ', hpl, ⟨md, U, hmd, hrel, hprovA, hvis, hprovU⟩, hread, hal⟩ :=
+  obtain ⟨v, π_v, ρ', hpl, ⟨md, U, hmd, hrel, hprovA, hvis, hprovU, -⟩, hread, hal⟩ :=
     access_sharedB hwf hsatL hfreeN hacyc hacc
   cases hpl with
   | @base i root hfind hlook hp =>
@@ -1165,7 +1165,7 @@ theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     simpa [Env.consAnonList] using hinv.hiddenWf.2.2
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π_v, ρ', hpl, ⟨md, U, hmd, hrel, hprovA, hvis, hprovU⟩, hread, hal⟩ :=
+  obtain ⟨v, π_v, ρ', hpl, ⟨md, U, hmd, hrel, hprovA, hvis, hprovU, -⟩, hread, hal⟩ :=
     access_sharedB hwf hsatL hfreeN hacyc hacc
   obtain ⟨c, cons, αs₀, τs₀, vs, ηs, π_v, γs, hc, hpl, -⟩ :=
     Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf hacyc
@@ -1196,7 +1196,7 @@ theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     simpa [Env.consAnonList] using hinv.hiddenWf.2.2
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π₀, ρ', hpl₀, ⟨md, U, hmd, hrel, hprovA, hvis, hprovU⟩, hread, hal⟩ :=
+  obtain ⟨v, π₀, ρ', hpl₀, ⟨md, U, hmd, hrel, hprovA, hvis, hprovU, -⟩, hread, hal⟩ :=
     access_sharedB hwf hsatL hfreeN hacyc hacc
   obtain ⟨c', cons', αs₀', τs₀', vs', ηs', π_v', γs, hc', hpl', hshared⟩ :=
     Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf hacyc

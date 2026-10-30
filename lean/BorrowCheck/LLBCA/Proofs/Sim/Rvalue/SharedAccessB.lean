@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeDerefB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BoundAtTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransportB
+public import BorrowCheck.LLBCA.Proofs.Typing.MutBorrowContentB
 
 @[expose] public section
 
@@ -24,12 +25,20 @@ open BorrowCheck.BC (LftCtx LftLe)
 def Value.ShcProvU (Γ : LftCtx) (Ω : Env) (U : List (Option Lifetime)) (v : Value) : Prop :=
   ∀ ρ : Lifetime, ρ ∉ Γ.hidden → (∀ u ∈ U, LftLe Γ (some ρ) u) → Value.HiddenSatBelow Γ Ω ρ v
 
-/-- `SharedSubtypeVTSat` for a bounded view, with the saturation below its bounds (Lean-only). -/
+/-- Lean-only: the `shared-exists` lifetime of `m`, if any, is below every bound of `U`.
+    Proof-only. -/
+def ExtModeBelowBounds (Γ : BC.LftCtx) (m : BC.ExtSubtypeMode) (U : List (Option Lifetime)) :
+    Prop :=
+  ∀ ρ, m = .sharedExists ρ → ∀ u ∈ U, LftLe Γ ρ u
+
+/-- `SharedSubtypeVTSat` for a bounded view, with the saturation below its bounds and its mode
+    below its bounds (Lean-only; the last conjunct added in session 59/60 for the mode lowerings
+    of SharedSubtype-MutableBorrow-Exists, `SharedSubtypeVTB.mutBorrowExists_content`). -/
 def SharedSubtypeVTSatB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (v : Value)
     (τ : BC.Value) : Prop :=
   ∃ (m : BC.ExtSubtypeMode) (U : List (Option Lifetime)), ExtModeLive Γ m ∧
     SharedSubtypeVTB D Δ U Γ m v τ ∧ Value.ShcProv Γ Ω m v ∧ Value.BoundsVisible Γ U ∧
-    Value.ShcProvU Γ Ω U v
+    Value.ShcProvU Γ Ω U v ∧ ExtModeBelowBounds Γ m U
 
 /-- Lean-only: the conjunct `Env.WellFormedAndLive.sbToSl` stated on its own (the view of the
     loan's value at the borrow's initial type is bounded by `U`, whose bounds are above `α₀`).
@@ -120,7 +129,8 @@ theorem SharedSubtypeVTSatB.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ .sharedStrict v τ) :
     SharedSubtypeVTSatB D Δ Γ Ω v τ :=
   ⟨_, [Option.none], ExtModeLive.sharedStrict Γ, h.toVTB_strict rfl _, Value.ShcProv.sharedStrict,
-    Value.BoundsVisible.ofNone Γ, Value.ShcProvU.ofNone Γ Ω v⟩
+    Value.BoundsVisible.ofNone Γ, Value.ShcProvU.ofNone Γ Ω v,
+    fun _ h => by cases h⟩
 
 theorem SharedSubtypeVTSatB.of_modeStrict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
@@ -132,7 +142,7 @@ theorem SharedSubtypeVTSatB.of_modeStrict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
 theorem SharedSubtypeVTSatB.toVTSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVTSatB D Δ Γ Ω v τ) :
     SharedSubtypeVTSat D Δ Γ Ω v τ :=
-  let ⟨m, _, hm, hv, hp, _, _⟩ := h
+  let ⟨m, _, hm, hv, hp, _, _, _⟩ := h
   ⟨m, hm, hv.toVT, hp⟩
 
 private theorem bc_valid_getB {Γ : BC.LftCtx}
@@ -182,7 +192,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
   | h m decrV => {
   intro Γ Ω V σ P k k' τ Pi hwf hsb hsatL hacyc hVsub hVcard hacc hcap v hrelAny P₀ hP₀ σ₀ hσ₀
   intro pre ρ hal halσ hread hzr
-  obtain ⟨md, U, hmd, hrel, hprov, hvis, hprovU⟩ := hrelAny
+  obtain ⟨md, U, hmd, hrel, hprov, hvis, hprovU, hmb⟩ := hrelAny
   subst P
   have hVempty : (∅ : Finset LoanId) ⊆ Ω.loanSet := Finset.empty_subset _
   have hCardEmpty : Ω.loanSet.card - (∅ : Finset LoanId).card ≤ Ω.loanSet.card := by
@@ -194,7 +204,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst P₀; subst τ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | enterReservedLoan hs hl =>
           injection hs with hα
           rw [BC.LftVar.monadLift_inj] at hα
@@ -209,7 +219,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst P₀; subst τ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
       | enterSharedLoan hs | enterReservedLoan hs | fieldTuple hs | fieldCons hs => cases hs
   | resLoan hv ha hb hp hc hm hs ih =>
@@ -221,11 +231,11 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
           ⟨m', inner, Q, hm', hac, hali, ho, hsi, hbound⟩
       · subst P₀; subst τ
-        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
         have hs' := SharedSubtypeVTB.trans hmd.1 hwf.declsWf hwr hprov.satBelowMode
           (hprovU.satBelowModes hvis) (fun _ _ => hal) hwhole hsi
-        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU⟩
+        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU, hmb⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · have hrc := hread.append (.resLoan rfl rfl (.base rfl rfl))
         obtain ⟨Α, hwc⟩ := hwf.wellFormed_of_envRead hrc
@@ -263,11 +273,11 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
           ⟨m', inner, Q, hm', hac, hali, ho, hsi⟩
       · subst P₀; subst τ
-        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
         have hs' := SharedSubtypeVTB.trans hmd.1 hwf.declsWf hwr hprov.satBelowMode
           (hprovU.satBelowModes hvis) (fun _ _ => hal) hwhole hsi
-        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU⟩
+        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU, hmb⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · cases ho
   | cyclicResLoan hv hb hm hs =>
@@ -276,7 +286,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
       obtain ⟨hP, hfinal⟩ := hs.access_usableMutLoan_base hmd hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
-      exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, .cyclicResLoan rfl hb hm hfinal, hprov, hvis, hprovU⟩, hal⟩
+      exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, .cyclicResLoan rfl hb hm hfinal, hprov, hvis, hprovU, hmb⟩, hal⟩
   | activatedResLoanSkip hv hi ih =>
       subst hv
       obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
@@ -284,7 +294,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hi
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hi
       exact ⟨va, π', .enterActivatedResLoan rfl he, ht, hl⟩
   | ghost hv hi ih =>
       subst hv
@@ -293,7 +303,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         (hzr.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hi
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hi
       exact ⟨va, π', .enterGhost rfl he, ht, hl⟩
   | activatedResBorrowSkip hv hi ih =>
       subst hv
@@ -302,14 +312,14 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hi
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hi
       exact ⟨va, π', .enterActivatedResBorrow rfl he, ht, hl⟩
   | activatedResLoan hv ht hd hp hc hl ih =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
           subst P₀; subst τ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | enterReservedLoan hv hl hk hp hPi hi =>
           injection hv with hα
           rw [BC.LftVar.monadLift_inj] at hα
@@ -321,14 +331,14 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst P₀; subst τ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ => simp only [reduceCtorEq] at *
   | @cyclicResBorrow _ Γ₀ m₀ source target f₀ f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
           subst P₀; subst τ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hp hPi hk hi =>
           injection hv with hβ hvp hvc
           rw [BC.LftVar.monadLift_eq_some_free] at hβ
@@ -366,7 +376,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -375,7 +385,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -384,7 +394,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -395,7 +405,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @fieldTuple nInner _ targetTy _ targetTypes tupleIndex
           _ innerP _ innerPi _ hv hlookup hP hPi hinner =>
           injection hv
@@ -410,7 +420,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
               ⟨_, _, hmd, hcomponents tupleIndex hiValue,
                 hprov.child (e := .field tupleIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
                   (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .field tupleIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
-                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩
+                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hmb⟩
               _ rfl targetTypes[tupleIndex] rfl
               (pre ++ [PathElem.field tupleIndex]) _
               (Values.AllValidLifetimes.get hal tupleIndex hiValue)
@@ -437,7 +447,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with e₁ e₂ e₃
           simp only [BC.LftVar.monadLift_eq_some_free] at e₁
@@ -477,7 +487,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @derefSharedBorrow nInner source target innerTy lifetime
           ps P_inner psout Pi_inner cap
           hv hP hPi hallow hacc_inner =>
@@ -509,7 +519,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
               (LftCtx.not_hidden_of_toBC_live (BC.LftLiveOptV_free.mp halσ.unfoldStep.1))
           obtain ⟨v_a, π_out, hpe', hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
-              hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_l ⟨_, _, hlive, hprefixRel', hprovL, hvisL, hprovUL⟩
+              hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_l ⟨_, _, hlive, hprefixRel', hprovL, hvisL, hprovUL,
+                fun _ h u hu => by cases h; exact BC.LftLe.trans hge (hαU u hu)⟩
               P_inner rfl τ' rfl
               (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
               (hwf.allLive_read hreal) halσ.unfoldStep.2 hreal Env.ZeroReach.empty
@@ -537,7 +548,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | enterSharedLoan hv hk hP hPi hacc_inner =>
           injection hv with e₁ e₂
           simp only [BC.LftVar.monadLift_inj] at e₁
@@ -545,7 +556,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_inner ⟨_, _, hmd, hinner,
-                hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩ _ rfl τ' rfl
+                hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hmb⟩ _ rfl τ' rfl
               (pre ++ [PathElem.loan]) _
               hal.2 halσ.unfoldStep.2
               (hread.append
@@ -568,7 +579,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefBox hv hP hPi hacc_inner =>
           injection hv with e
           subst e; subst hP; subst hPi
@@ -577,7 +588,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
               hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_inner ⟨_, _, hmd, hinner,
                 hprov.child (e := .deref) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ => by simp)
                   (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he), hvis, hprovU.child (e := .deref) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ => by simp)
-                  (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he)⟩ _ rfl τ' rfl
+                  (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he), hmb⟩ _ rfl τ' rfl
               (pre ++ [PathElem.deref]) _
               hal halσ.unfoldStep
               (hread.append
@@ -597,7 +608,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) hmd
             (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hinner
       exact ⟨v_a, π', PlaceEval.enterVirtualBottom rfl hpe, hrel, hal_a⟩
   | shrLoanLeft hv hinner ih =>
       subst hv
@@ -609,7 +620,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hinner
       have hk' : k' ≠ .mut := by
         intro hk
         cases hcap with
@@ -629,7 +640,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hinner
       have hallow' : k' = .immut ∨ ∃ δ, k' = .deref δ := by
         cases hcap with
         | immut hk hk' => exact Or.inl hk'
@@ -642,13 +653,13 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | enterSharedLoan hv hk hP hPi hacc_inner =>
           injection hv with e₁ e₂
           simp only [BC.LftVar.monadLift_inj] at e₁
           subst e₁; subst e₂; subst hP; subst hPi
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
-            hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_inner ⟨_, _, hmd, hinner, hprov, hvis, hprovU⟩ P₀ rfl τ' rfl
+            hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_inner ⟨_, _, hmd, hinner, hprov, hvis, hprovU, hmb⟩ P₀ rfl τ' rfl
             pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
       | _ =>
           clear decr
@@ -662,7 +673,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_free
@@ -688,7 +699,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_free
@@ -744,7 +755,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hP
             subst hτ
             subst hPi
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | @enterMutableLoan nInner _ _ _ _ ps Pin ps' Piin capa
             hvσ hdead hP hPi hinner =>
             subst hP
@@ -757,13 +768,13 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
                 decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap v_c
                   ⟨_, _, hmd, SharedSubtypeVTB.trans hmd.1 hwf.declsWf hwfC
                     hprovC.satBelowMode (hprovUC.satBelowModes hvis) (fun _ _ => halC)
-                    hviewC hsub, hprovC, hvis, hprovUC⟩
+                    hviewC hsub, hprovC, hvis, hprovUC, hmb⟩
                   P₀ rfl _ rfl
                   (π_b ++ [PathElem.cycle]) (π_b ++ [PathElem.cycle])
                   halC halσ.unfoldStep.2 hreadC Env.ZeroReach.empty
               exact ⟨v_a, π', .cyclicMutLoan rfl hborrow hpe, hrelA, halA⟩
             · exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap _
-                ⟨_, _, hmd, .cyclicMutLoan rfl hmem (.of_ext (hsub _ rfl hdead)), hprov, hvis, hprovU⟩
+                ⟨_, _, hmd, .cyclicMutLoan rfl hmem (.of_ext (hsub _ rfl hdead)), hprov, hvis, hprovU, hmb⟩
                 P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
@@ -775,7 +786,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hP
             subst hτ
             subst hPi
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | @enterSharedLoan nInner _ _ _ _ ps Pin ps' Piin capa
             hvσ hk hP hPi hinner =>
             subst hP
@@ -784,7 +795,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hρ
             subst hσ'
             exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap _
-              ⟨_, _, hmd, .cyclicMutLoan rfl hmem (.of_ext (hsub _ rfl)), hprov, hvis, hprovU⟩
+              ⟨_, _, hmd, .cyclicMutLoan rfl hmem (.of_ext (hsub _ rfl)), hprov, hvis, hprovU, hmb⟩
               P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
@@ -796,7 +807,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hP
             subst hτ
             subst hPi
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -807,7 +818,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hP
             subst hτ
             subst hPi
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | derefMutBorrow hvσ hP hPi hallow hinner =>
             injection hvσ with hα' hτp hτc
             subst_vars
@@ -823,7 +834,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             subst hP
             subst hτ
             subst hPi
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | derefSharedBorrow hvσ hP hPi hallow hinner =>
             injection hvσ with hα' hτ'
             subst_vars
@@ -848,7 +859,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         have hrelC : SharedSubtypeVTSatB _ _ _ _ v_c _ :=
           ⟨_, _, hmd, SharedSubtypeVTB.trans hmd.1 hwf.declsWf hwfC
             hprovC.satBelowMode (hprovUC.satBelowModes hvis) (fun _ _ => halC)
-            hviewC hsub, hprovC, hvis, hprovUC⟩
+            hviewC hsub, hprovC, hvis, hprovUC, hmb⟩
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
           rfl
@@ -869,7 +880,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         cases hacc with
         | base hP hτ hPi =>
             subst P₀; subst τ
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | enterReservedLoan hv hl hk hp hPi hi =>
             cases hv
             exact (hl.not_dead (by simpa only [BC.LftVar.toFree?_monadLift] using hdeadb)).elim
@@ -878,7 +889,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         cases hacc with
         | base hP hτ hPi =>
             subst P₀; subst τ
-            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+            exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
         | _ => simp only [reduceCtorEq] at *
   | deadShrBorrow hv hσ hge hshared =>
       subst hv
@@ -889,7 +900,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefSharedBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτ
           subst_free
@@ -911,7 +922,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl,
-        ⟨_, _, hmd, .mutLoan rfl hle hmem hfinal, hprov, hvis, hprovU⟩, hal⟩
+        ⟨_, _, hmd, .mutLoan rfl hle hmem hfinal, hprov, hvis, hprovU, hmb⟩, hal⟩
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -921,7 +932,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl,
-        ⟨_, _, hmd, .virtualMutLoan rfl hle hmem hfinal, hprov, hvis, hprovU⟩, hal⟩
+        ⟨_, _, hmd, .virtualMutLoan rfl hle hmem hfinal, hprov, hvis, hprovU, hmb⟩, hal⟩
   | fakeMutLoan hv hσ hle hinner ih =>
       rename_i α₀ β v_inner τ_inner
       subst hv
@@ -932,7 +943,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @enterMutableLoan nInner source targetValue targetInner
           targetLifetime ps P ps' targetPi capa
           hv hdead hP hPi haccInner =>
@@ -966,7 +977,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | enterMutableLoan hv hdead hP hPi haccInner =>
           simp at hv
       | _ =>
@@ -980,7 +991,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -993,7 +1004,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @enterMutableLoan nInner source targetValue targetInner
           targetLifetime ps P ps' targetPi capa
           hv hdead hP hPi haccInner =>
@@ -1024,7 +1035,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hmd
             (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hmb hacc hinner
       exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
   | adt hv hσ hview =>
@@ -1035,7 +1046,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -1051,7 +1062,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @fieldCons nInner _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
           hv hlookup hP hPi hinner =>
           injection hv
@@ -1066,7 +1077,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
               ⟨_, _, hmd, hcomponents fieldIndex hiValue,
                 hprov.child (e := .field fieldIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
                   (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .field fieldIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
-                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩
+                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hmb⟩
               _ rfl fieldValues[fieldIndex] rfl
               (pre ++ [PathElem.field fieldIndex]) _
               (Values.AllValidLifetimes.get hvals fieldIndex hiValue)
@@ -1096,7 +1107,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_free
@@ -1115,7 +1126,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_free
@@ -1137,7 +1148,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl,
-        ⟨_, _, hmd, .mutLoanExists rfl hmρ hle hmem hfinal, hprov, hvis, hprovU⟩, hal⟩
+        ⟨_, _, hmd, .mutLoanExists rfl hmρ hle hmem hfinal, hprov, hvis, hprovU, hmb⟩, hal⟩
   | virtualMutLoanExists hv hmρ hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -1147,7 +1158,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl,
-        ⟨_, _, hmd, .virtualMutLoanExists rfl hmρ hle hmem hfinal, hprov, hvis, hprovU⟩, hal⟩
+        ⟨_, _, hmd, .virtualMutLoanExists rfl hmρ hle hmem hfinal, hprov, hvis, hprovU, hmb⟩, hal⟩
   | fakeMutLoanExists hv hσ hmρ hle hinner ih =>
       rename_i α₀ β v_inner τ_inner
       subst hv
@@ -1158,7 +1169,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @enterMutableLoan nInner source targetValue targetInner
           targetLifetime ps P ps' targetPi capa
           hv hdead hP hPi haccInner =>
@@ -1192,11 +1203,11 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
           ⟨m', inner, Q, hm', hac, hali, ho, hsi⟩
       · subst P₀; subst τ
-        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
         have hs' := SharedSubtypeVTB.trans hmd.1 hwf.declsWf hwr hprov.satBelowMode
           (hprovU.satBelowModes hvis) (fun _ _ => hal) hwhole hsi
-        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU⟩
+        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU, hmb⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · cases ho
   | cyclicResLoanExists hv hmρ hb hm hs =>
@@ -1205,7 +1216,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hb)
       obtain ⟨hP, hfinal⟩ := hs.access_usableMutLoan_base hmd hnotDead (LftCtx.allValid_of_toBC_allValid halσ) hacc.toAccess
       subst P₀
-      exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, .cyclicResLoanExists rfl hmρ hb hm hfinal, hprov, hvis, hprovU⟩, hal⟩
+      exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, .cyclicResLoanExists rfl hmρ hb hm hfinal, hprov, hvis, hprovU, hmb⟩, hal⟩
   | resLoanExists hv hmρ hμ hμU ha hb hp hc hm hs ih =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -1215,11 +1226,11 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
           ⟨m', inner, Q, hm', hac, hali, ho, hsi, hbound⟩
       · subst P₀; subst τ
-        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+        exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
         have hs' := SharedSubtypeVTB.trans hmd.1 hwf.declsWf hwr hprov.satBelowMode
           (hprovU.satBelowModes hvis) (fun _ _ => hal) hwhole hsi
-        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU⟩
+        exact decr m' hm' Ω.loanSet.card hwf hsb hsatL hacyc hVempty hCardEmpty hac hcap _ ⟨_, _, hmd, hs', hprov, hvis, hprovU, hmb⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · -- TODO(exadt-w3): SharedSubtype-ReservedLoan-Exists, BC entering the reserved loan
         -- through its observed current type: the content `v_c` is typed in
@@ -1227,22 +1238,85 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
         -- is in `m` (`ExtReservedRoot`); composing them needs the mode lowering of shared
         -- typing (`cross(Γ, shared-exists(μ), α'^?)` vs `m`), as in `SharedSubtypeVT.trans`.
         sorry
-  | mutBorrowExists hv hσ hmρ hγ hge hp hcur hb ih =>
+  | @mutBorrowExists Uc Γc _ _ _ ρ_m ℓ α₀ α γ β τ_p_0 τ_p τ''_p τ''_c τ'_p τ'_c v_c
+      hv hσ hmρ hγ hge hp hcur hb ih =>
       subst hv
       subst hσ
       subst σ₀
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
-          -- TODO(exadt-w3): SharedSubtype-MutableBorrow-Exists, BC dereferencing the
-          -- borrow: the content is typed at the intermediate `τ''_c` in
-          -- `cross(Γ, m, γ^?)`, and the BC premise relates the whole borrow types
-          -- `&γ^? mut (τ''_p | τ''_c) ≤ &β^? mut (τ'_p | τ'_c)` in `m`; continuing at `τ'_c`
-          -- needs the inversion of that premise (content step in `cross(Γ, m, β^?)`) and
-          -- the mode lowering of shared typing from `cross(Γ, m, γ^?)`.
-          sorry
+          injection hv with e₁ e₂ e₃
+          simp only [BC.LftVar.monadLift_eq_some_free] at e₁
+          subst e₁; subst e₂; subst e₃; subst hP; subst hPi
+          obtain ⟨_, hvW⟩ := hwf.wellFormed_of_envRead hread
+          -- the content is saturated below every `y ≤ ρ`, `y ≤ α₀`, and below the bounds
+          have hprovc : ∀ y, LftLe Γc y ρ_m → LftLe Γc y (some α₀) →
+              Value.ShcProv Γc Ω (.sharedExists y) v_c := by
+            intro y hyρ hyα r hr
+            cases hr
+            cases ρ_m with
+            | none => exact .of_dead ((BC.LftDead.empty).leDead hyρ)
+            | some ρ₀ =>
+                exact (hprov ρ₀ hmρ).cross (e := .deref) rfl (fun _ _ _ _ _ _ _ _ he => nomatch he)
+                  (fun _ _ _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ h => by cases h; rfl)
+                  (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he) hyρ hyα
+          have hprovUc : Value.ShcProvU Γc Ω (some α₀ :: Uc) v_c := by
+            intro r hr hrU
+            exact (hprovU r hr (fun u hu => hrU u (List.mem_cons_of_mem _ hu))).cross (e := .deref)
+              rfl (fun _ _ _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ he => nomatch he)
+              (fun _ _ _ _ _ _ _ h => by cases h; rfl) (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he)
+              (.refl rfl) (hrU _ List.mem_cons_self)
+          have hvisc : Value.BoundsVisible Γc (some α₀ :: Uc) := hvis.cons _
+          have H : MutBorrowContentHypsB D Δ (some α₀ :: Uc) Γc ρ_m α₀ v_c :=
+            ⟨hwf.declsWf, ⟨_, _, _, hvW.2.2.2.1⟩, hprovUc.satBelowModes hvisc,
+              fun y hyρ hyα => (hprovc y hyρ hyα).satBelowMode,
+              fun u hu => by
+                rcases List.mem_cons.mp hu with rfl | hu
+                · exact .inl (.refl rfl)
+                · exact .inr (hmb _ hmρ u hu)⟩
+          obtain ⟨M, hM, hvc⟩ := SharedSubtypeVTB.mutBorrowExists_content H (hmd.2 _ hmρ)
+            (fun hd => hd.not_live (LftCtx.live_of_toBC_live
+              (BC.LftLiveOptV_free.mp (by simpa using halσ.unfoldStep.1)))) hγ
+            (by rw [hmρ] at hcur; exact hcur) (by rw [hmρ] at hb; exact hb)
+          have hrelC : SharedSubtypeVTSatB D Δ Γc Ω v_c τ'_c := by
+            rcases hM with rfl | ⟨x, rfl, hxα, hxρ, hxl⟩
+            · exact ⟨_, _, ExtModeLive.sharedStrict Γc, hvc, Value.ShcProv.sharedStrict, hvisc,
+                hprovUc, fun _ h => by cases h⟩
+            · refine ⟨_, _, ⟨BC.ExtSubtypeMode.isShared_sharedExists x, fun _ h => by
+                  cases h; exact hxl⟩, hvc, hprovc x hxρ hxα, hvisc, hprovUc, ?_⟩
+              intro _ h u hu
+              cases h
+              rcases List.mem_cons.mp hu with rfl | hu
+              · exact hxα
+              · exact LftLe.trans hxρ (hmb _ hmρ u hu)
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+              hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap v_c hrelC _ rfl τ'_c rfl
+              (pre ++ [PathElem.deref]) _
+              hal.2.2.2.2 halσ.unfoldStep.2.2
+              (hread.append
+                (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+              Env.ZeroReach.empty
+          cases hcap with
+          | immut hk hk' =>
+              subst k; subst k'
+              exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl
+                (Or.inr (Or.inl rfl)) hpe, hrel, hal_a⟩
+          | deref γ' hk hk' =>
+              subst k; subst k'
+              rcases hallow with h | h | h | ⟨γ'', hk, hleγ⟩
+              · contradiction
+              · contradiction
+              · contradiction
+              · injection hk with e
+                subst e
+                exact ⟨v_a, π',
+                  PlaceEval.derefMutBorrowDerefCapa rfl rfl rfl
+                    (BC.LftLe.trans hleγ hge) hpe,
+                  hrel, hal_a⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -1251,7 +1325,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst P₀; subst τ
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefMutBorrow hv hp hPi hk hi =>
           -- TODO(exadt-w3): SharedSubtype-CyclicReservedBorrow-Exists, BC dereferencing
           -- the borrow: the BC premise relates the whole borrow types
@@ -1267,7 +1341,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           subst hP
           subst hτ
           subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | @enterMutableLoan nInner source targetValue targetInner
           targetLifetime ps P ps' targetPi capa
           hv hdead hP hPi haccInner =>
@@ -1281,7 +1355,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             hprov.satBelowMode (hprovU.satBelowModes hvis) (fun _ _ => hal)
             hinner hstep
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
-            hwf hsb hsatL hacyc hVempty hCardEmpty haccInner hcap _ ⟨_, _, hmd, hinner', hprov, hvis, hprovU⟩
+            hwf hsb hsatL hacyc hVempty hCardEmpty haccInner hcap _ ⟨_, _, hmd, hinner', hprov, hvis, hprovU, hmb⟩
             P₀ rfl targetInner rfl pre ρ
             hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
       | _ =>
@@ -1301,7 +1375,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           cases h
           exact hmd.2 _ hmρ (BC.LftDead.leDead hd hle)⟩
       exact ih hwf hsb hsatL P₀ hσ₀ pre ρ hal halσ hread hzr hmdρ
-        (hprovU.prov hvis hU) hvis hprovU hacc hinner
+        (hprovU.prov hvis hU) hvis hprovU (fun _ h => by cases h; exact hU) hacc hinner
   | adtView hv hσ hmρ hview =>
       -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
       subst hv
@@ -1310,7 +1384,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -1319,7 +1393,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv
       | enterMutableLoan hv | enterSharedLoan hv | enterReservedLoan hv
       | fieldTuple hv | fieldCons hv => cases hv
@@ -1328,7 +1402,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU⟩, hal⟩
+          exact ⟨_, pre, .base rfl rfl, ⟨_, _, hmd, hwhole, hprov, hvis, hprovU, hmb⟩, hal⟩
       | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv
       | enterMutableLoan hv | enterSharedLoan hv | enterReservedLoan hv
       | fieldTuple hv | fieldCons hv => cases hv
