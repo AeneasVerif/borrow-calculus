@@ -826,6 +826,172 @@ local macro "hid_comp " h:term : tactic =>
   `(tactic| exact hiddenIn_of_le $h (by sub_comp)
       (by simp only [Value.retained, le_refl, Multiset.le_add_right]))
 
+/-- A chain binding nothing is one extended subtyping step in `ext(Γ₀)`. -/
+private theorem chain_zero_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Α : BC.LftSet}
+    {a b : BC.Value}
+    (h : Chain D Δ (.ext Γ₀) ((0 : Multiset Lifetime) : LftMultiset) Α .regular a b) :
+    BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α .regular a b := by
+  refine h.induction_back_ext (fun x => BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α .regular x b)
+    (BC.ExtSubtype.refl_ext b) (fun X hX a c hac hcb => ?_)
+  have hX0 : X = ∅ := by
+    ext γ
+    simp only [Finset.notMem_empty, iff_false]
+    intro hγ
+    have h0 := hX γ hγ
+    simp [LftMultiset.count_ofMultiset] at h0
+  subst hX0
+  exact BC.ExtSubtype.trans_ext hac hcb
+
+/-- The stored futures of a virtual mutable loan avoid the hidden lists of its content, given
+    that its latest future (the one in its image) does. Proof-only. -/
+private theorem virtualMutLoan_futures_avoid {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (_hwf : (Value.virtualMutLoan α₀ α v τ_f τs).WellFormed D Δ Γ Α true)
+    (_hnh : Disjoint (latestFuture τ_f τs).lifetimes v.hiddenAdt) :
+    ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v.hiddenAdt := by
+  -- TODO(exadt-w4): only the latest future is in the image (`mutLoan α (latestFuture τ_f τs)`);
+  -- no invariant relates the earlier futures to `hidden_adt(v)` (Session 48 A).
+  sorry
+
+/-- The conclusion of the exact materialization `key` of `transportSubtypeBackwardCoreH` for
+    the source `v` and the target `τ'`. Proof-only. -/
+abbrev TransportKeyConcl (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ' Γh Γ : LftCtx) (Α : BC.LftSet)
+    (Λ : Finset LoanId) (v : Value) (τ' : BC.Value) : Prop :=
+  ∃ v', Subtype D Δ (.ext Γ) Α Λ v v' ∧ (v'.toBC = τ') ∧
+    v'.WellFormed D Δ Γ Α true ∧
+    v'.liveTransportWork ≤ v.liveTransportWork + bcValueWork τ' ∧
+    v'.AllValidLifetimesH Γ' Γh ∧
+    (∀ (Alpha : Finset Lifetime),
+      (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+      v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+    v'.resTrueCount ≤ v.resTrueCount ∧
+    v'.hiddenAdt ⊆ v.hiddenAdt ∧ v'.cyclicSet ⊆ v.cyclicSet ∧ v'.retained = v.retained
+
+/-- The single-step component of `key` (in `transportSubtypeBackwardCoreH`) at the measure
+    `(k, n)`. Proof-only. -/
+abbrev TransportKeyAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ' Γh : LftCtx) (k n : Nat) : Prop :=
+  ∀ {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value},
+    v.loanSet ⊆ Λ →
+    (v.toBC = τ) → v.WellFormed D Δ Γ Α true →
+    v.AllValidLifetimesH Γ' Γh →
+    BC.Value.AllValidLifetimes Γ' τ' →
+    BC.ExtSubtypeTF D Δ.toBC Γ Α τ τ' →
+    v.liveTransportWork + bcValueWork τ' < n →
+    v.resTrueCount ≤ k →
+    Disjoint τ.lifetimes v.hiddenAdt →
+    Disjoint τ'.lifetimes v.hiddenAdt →
+    v.HiddenDistinct →
+    (∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) →
+    TransportKeyConcl D Δ Γ' Γh Γ Α Λ v τ'
+
+/-- **Typed transport** (`Key′`): `key` driven by a positional typing `v ≤ τ₁` of the source
+    followed by one binding-free trans-free step `τ₁ ≤ τ'`, instead of a step from the image of
+    `v`. It needs no disjointness of the image of `v` from its hidden lists: every annotation
+    it creates comes from the target `τ'`. Derived from `key` at the same measure, by induction
+    on the typing. Proof-only. -/
+private theorem transportTyped (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh : LftCtx}
+    {k n : Nat} (hkey : TransportKeyAt D Δ Γ' Γh k n)
+    {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value}
+    {τ₁ : BC.Value} (ht : HasTypeY D Δ Γe Α Y U v τ₁) :
+    ∀ {Γ : LftCtx} {Λ : Finset LoanId} {τ' : BC.Value},
+      Γe.ctx = Γ → Γe.exists = ∅ →
+      v.loanSet ⊆ Λ → v.WellFormed D Δ Γ Α true → v.AllValidLifetimesH Γ' Γh →
+      BC.Value.AllValidLifetimes Γ' τ' → BC.ExtSubtypeTF D Δ.toBC Γ Α τ₁ τ' →
+      v.liveTransportWork + bcValueWork τ' < n → v.resTrueCount ≤ k →
+      Disjoint τ'.lifetimes v.hiddenAdt → v.HiddenDistinct →
+      (∀ a ∈ v.hiddenOf, a ∈ Γ.hidden) →
+      TransportKeyConcl D Δ Γ' Γh Γ Α Λ v τ' := by
+  induction ht
+  case exact v τ hτ _ _ =>
+    intro Γ Λ τ' _ _ hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hτ
+    have hnhτ : Disjoint v.toBC.lifetimes v.hiddenAdt := by
+      by_cases hτ' : τ' = v.toBC
+      case pos =>
+        rw [← hτ']
+        exact hnhτ'
+      case neg =>
+        -- TODO(exadt-w4): residual of Key′ (Session 48 A): `key` needs the image of an
+        -- Exact leaf free of the leaf's own hidden lists. Only the target side is known;
+        -- below a binding-free Tail removing a hidden lifetime the image names, the
+        -- facts `key` consumes (the nested Left targets of the RL / ARL / ARB nodes of
+        -- the leaf vs. `hidden_adt` of their contents) are not given by any invariant.
+        sorry
+    exact hkey hΛ rfl hwf hvalid hallτ' hstep hsize hk hnhτ hnhτ' hdist hhidΓ
+  case tail Y₂ v τ₀ τ₁ ht₀ hch _ _ _ _ _ _ ih =>
+    intro Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    by_cases hY₂ : Y₂ = 0
+    case pos =>
+      subst hY₂
+      have hc₀ := chain_zero_ext (hch.toExt hctx hex)
+      have hwv : BC.Value.WellFormed D Δ.toBC v.toBC := (hwf.weak hD).toBCWF
+      have hwτ₀ : BC.Value.WellFormed D Δ.toBC τ₀ :=
+        ((ht₀.toChain hex).toExt hctx hex).wf_fwd hD hwv
+      have hstep₀ := BC.ExtSubtype.toExtTransFreeRec hD hwτ₀
+          (BC.ExtSubtype.trans_ext hc₀ hstep.toExtSubtype)
+      exact ih hctx hex hΛ hwf hvalid hallτ' hstep₀ hsize hk hnhτ' hdist hhidΓ
+    case neg =>
+      -- TODO(exadt-w4): Key′ at a binding HasType-Tail (a dead mutable borrow or an
+      -- activated reserved loan holding the bound list): Subtype-DeadMutableBorrow /
+      -- Subtype-ActivatedReservedLoan with the components of the target, after a
+      -- decomposition of the chain and the step at the borrow / loan image.
+      sorry
+  case shrLoanHidden source w τ ℓ α hs ht₀ ih =>
+    intro Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs
+    have hΛInner : w.loanSet ⊆ insert ℓ Λ := by
+      intro x hx
+      exact Finset.mem_insert_of_mem (hΛ (by
+        rw [Value.loanSet_shrLoan]
+        exact Finset.mem_insert_of_mem hx))
+    obtain ⟨w', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+      ih hctx hex hΛInner hwf.2 hvalid.2 hallτ' hstep (by
+          simp only [Value.liveTransportWork] at hsize
+          omega) (by simpa only [Value.resTrueCount] using hk)
+        (by simpa only [Value.hiddenAdt] using hnhτ')
+        (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist)
+        (by hid_comp hhidΓ)
+    refine ⟨.shrLoan false ℓ α w',
+      .shrLoan rfl rfl (BC.LftLe.refl rfl) (fun h => nomatch h)
+        (fun _ => Or.inl ⟨rfl, rfl⟩) (by simpa using hsubV),
+      (by simpa only [Value.toBC] using hto'), ⟨hwf.1, hwf'⟩, ?_, ⟨hvalid.1, hvalid'⟩,
+      fun Alpha hdead => by simpa only [Value.hardCount] using hclean' Alpha hdead,
+      by simpa only [Value.resTrueCount] using hrc',
+      by simpa only [Value.hiddenAdt] using hhid',
+      by simpa only [Value.cyclicSet] using hcyc',
+      by simp only [Value.retained, hret']⟩
+    simp only [Value.liveTransportWork]
+    omega
+  case ghost source w τ ηs hs ht₀ ih =>
+    intro Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
+    subst hs
+    obtain ⟨w', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+      ih hctx hex (by simpa only [Value.loanSet, Value.loans] using hΛ) hwf hvalid hallτ'
+        hstep (by
+          simp only [Value.liveTransportWork] at hsize
+          omega) (by simpa only [Value.resTrueCount] using hk)
+        (by simpa only [Value.hiddenAdt] using hnhτ')
+        (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist)
+        (by hid_comp hhidΓ)
+    refine ⟨.ghost w' ηs, .ghost rfl rfl hsubV,
+      (by simpa only [Value.toBC] using hto'), hwf', ?_, hvalid',
+      fun Alpha hdead => by simpa only [Value.hardCount] using hclean' Alpha hdead,
+      by simpa only [Value.resTrueCount] using hrc',
+      by simpa only [Value.hiddenAdt] using hhid',
+      by simpa only [Value.cyclicSet] using hcyc',
+      by simp only [Value.retained, hret']⟩
+    simp only [Value.liveTransportWork]
+    omega
+  case tuple | cons | fold | mutBorrow | cyclicMutBorrow | resLoan | box | bot
+      | ifThenElseTrue | ifThenElseFalse =>
+    -- TODO(exadt-w4): Key′ at the structural and binding typings (HasType-Tuple, -Cons,
+    -- -Fold, -MutableBorrow, -CyclicMutableBorrow, -ReservedLoan, -Box, -Bot,
+    -- -IfThenElse): invert the trans-free step at the image shape and recurse into the
+    -- component typings, as the corresponding cases of `key`; HasType-Fold folds at the
+    -- arguments of the target (Subtype-Adt), HasType-Bot and a Bot step wrap the value
+    -- whole (Subtype-Bot, forgettability by `HasTypeY.forgetA`).
+    sorry
+
 set_option maxHeartbeats 400000 in
 theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
     {Γ Γ' Γh : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
@@ -1919,23 +2085,19 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rw [eq_comm] at hb
                   subst hb
                   subst hf₀
-                  have htyped : BC.ExtSubtypeTF D Δ.toBC Γ Α inner.toBC (.mutLoan b f) ∧
-                      Disjoint inner.toBC.lifetimes inner.hiddenAdt := by
-                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
-                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
-                    -- a binding-free re-fold with the value's own hidden list is not always possible.
-                    sorry
                   have hnhInner : Disjoint (BC.Value.mutLoan b f).lifetimes inner.hiddenAdt :=
                     Disjoint.mono (fun x hx => by
                       simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢
                       rcases hx with hx | hx
                       · simp only [hx, or_true, true_or]
                       · simp only [hx, or_true]) (by sub_comp) hnhτ
+                  /- The payload is transported to its stored type along its stored typing
+                     (Key′), which binds hidden lifetimes of the payload where needed. -/
                   obtain ⟨middle, hs, he', hw', hwork, hl', hcount, hrc, hhid, hcyc, hret⟩ :=
-                    ih.1 (v := inner) (τ' := .mutLoan b f) hΛ rfl hwf.2.2.1 hvalid.2.2.1
-                      (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2.2)⟩) htyped.1 (by
+                    transportTyped hD ih.1 hwf.2.2.2 rfl rfl hΛ hwf.2.2.1 hvalid.2.2.1
+                      (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2.2)⟩) (.refl rfl) (by
                         simp only [Value.liveTransportWork] at hsize
-                        omega) (by simpa only [Value.resTrueCount] using hk) htyped.2 hnhInner (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+                        omega) (by simpa only [Value.resTrueCount] using hk) hnhInner (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
                   have hhid₀ : middle.hiddenAdt ⊆
                       (Value.activatedResLoan a p c b f inner ηs).hiddenAdt :=
                     hhid.trans (by simp only [Value.hiddenAdt, subset_refl])
@@ -2102,12 +2264,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rw [eq_comm] at hb
                   subst hb
                   subst hf₀
-                  have htyped : BC.ExtSubtypeTF D Δ.toBC Γ Α inner.toBC (.mutBorrow b f p) ∧
-                      Disjoint inner.toBC.lifetimes inner.hiddenAdt := by
-                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
-                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
-                    -- a binding-free re-fold with the value's own hidden list is not always possible.
-                    sorry
                   have hnhInner : Disjoint (BC.Value.mutBorrow b f p).lifetimes inner.hiddenAdt :=
                     Disjoint.mono (fun x hx => by
                       simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢
@@ -2116,10 +2272,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       · simp only [hx, or_true]
                       · simp only [hx, or_true, true_or]) (by sub_comp) hnhτ
                   obtain ⟨middle, hs, he', hw', hwork, hl', hcount, hrc, hhid, hcyc, hret⟩ :=
-                    ih.1 (v := inner) (τ' := .mutBorrow b f p) hΛ rfl hwf.2.1 hvalid.2.2.1
-                      (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2), (by have h := hallτ; avl_simp at h; exact h.2.2.1)⟩) htyped.1 (by
+                    transportTyped hD ih.1 hwf.2.2 rfl rfl hΛ hwf.2.1 hvalid.2.2.1
+                      (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2), (by have h := hallτ; avl_simp at h; exact h.2.2.1)⟩) (.refl rfl) (by
                         simp only [Value.liveTransportWork] at hsize
-                        omega) (by simpa only [Value.resTrueCount] using hk) htyped.2 hnhInner (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+                        omega) (by simpa only [Value.resTrueCount] using hk) hnhInner (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
                   have hhid₁ : middle.hiddenAdt ⊆ (Value.activatedResBorrow a p b f inner).hiddenAdt :=
                     hhid.trans (by sub_comp)
                   have hcyc₁ : middle.cyclicSet ⊆ (Value.activatedResBorrow a p b f inner).cyclicSet :=
@@ -3045,31 +3201,52 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       have hfixedDead :
                           BC.LftDead Γ (some α₀) :=
                         .leDead hcurrentDead hwf.2.1
-                      have hbaseΓ : BC.Subtype D Δ.toBC Γ Α v_inner.toBC τ_f ∧
-                          Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
-                          ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
-                        have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                        -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
-                        -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
-                        -- a binding-free re-fold with the value's own hidden list is not always possible.
-                        sorry
-                      have hfullSeq :
-                          subtypeSequence D Δ (.ext Γ) Α v_inner.toBC (τ_f :: τs) :=
-                        ⟨(toExtSeal hbaseΓ.1), hwf.2.2.2.1⟩
-                      obtain ⟨v_f, hseqV, hto_f, hwf_f,
-                          hwork_f, hvalid_f, hclean_f, hrc_f, hhid_f, hcyc_f, hret_f⟩ :=
-                        ih.2 Finset.Subset.rfl hΛ rfl
-                          hwf.1 hvalid.2.2.1
-                          (by
-                            intro t ht
-                            rcases List.mem_cons.mp ht with rfl | ht
-                            · exact hvalid.2.2.2.1
-                            · exact hvalid.2.2.2.2 t ht)
-                          hfullSeq (by
-                            simp only [Value.liveTransportWork, bcListWork,
-                              List.length_cons, bcValueWork] at hsize ⊢
+                      have hbaseΓ : HasType D Δ Γ Α v_inner τ_f := by
+                        have hkΓ := LLBCA.LftCtx.kill_eq_of_dead hfixedDead
+                        rw [hkΓ] at hbase
+                        exact hbase
+                      have hnhFut : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt :=
+                        virtualMutLoan_futures_avoid hwf (Disjoint.mono (by sub_comp) (by sub_comp) hnhτ)
+                      have hdist₀ : v_inner.HiddenDistinct := by
+                        simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist
+                      have hhid₀ : ∀ a ∈ v_inner.hiddenOf, a ∈ Γ.hidden := by hid_comp hhidΓ
+                      /- The content reaches its first future along its stored typing (Key′),
+                         then the remaining futures by `key`'s sequence component. -/
+                      obtain ⟨v₁, hs₁, hto₁, hwf₁, hwork₁, hvalid₁, hclean₁, hrc₁, hhid₁, hcyc₁,
+                          hret₁⟩ :=
+                        transportTyped hD ih.1 hbaseΓ rfl rfl hΛ hwf.1 hvalid.2.2.1
+                          hvalid.2.2.2.1 (.refl rfl) (by
+                            simp only [Value.liveTransportWork, bcValueWork] at hsize ⊢
                             omega) (by simpa only [Value.resTrueCount] using hk)
-                          hbaseΓ.2.1 hbaseΓ.2.2 (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+                          (hnhFut τ_f List.mem_cons_self) hdist₀ hhid₀
+                      obtain ⟨v_f, hseq₁, hto_f, hwf_f,
+                          hwork_f₁, hvalid_f, hclean_f₁, hrc_f₁, hhid_f₁, hcyc_f₁, hret_f₁⟩ :=
+                        ih.2 (Λ₀ := Λ ∪ v_inner.loanSet)
+                          (Λ := Λ ∪ v_inner.loanSet ∪ v₁.loanSet) Finset.subset_union_left
+                          Finset.subset_union_right hto₁ hwf₁ hvalid₁ hvalid.2.2.2.2
+                          hwf.2.2.2.1 (by
+                            simp only [Value.liveTransportWork, bcValueWork] at hsize hwork₁ ⊢
+                            omega)
+                          (le_trans hrc₁ (by simpa only [Value.resTrueCount] using hk))
+                          (Disjoint.mono subset_rfl hhid₁ (hnhFut τ_f List.mem_cons_self))
+                          (fun σ hσ => Disjoint.mono subset_rfl hhid₁
+                            (hnhFut σ (List.mem_cons_of_mem _ hσ)))
+                          (hdist₀.of_subtype hs₁)
+                          (hiddenIn_of_le hhid₀ hhid₁ hret₁.le)
+                      have hseqV : subtypedValSequence D Δ (.ext Γ) Α Λ v_inner (τ_f :: τs) v_f :=
+                        ⟨v₁, hs₁, hto₁, ⟨_, hvalid₁.toValid hl⟩, hseq₁⟩
+                      have hwork_f : v_f.liveTransportWork ≤
+                          v_inner.liveTransportWork + bcListWork (τ_f :: τs) := by
+                        simp only [bcListWork]
+                        omega
+                      have hclean_f : ∀ (Alpha : Finset Lifetime),
+                          (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                          v_f.hardCount Alpha ≤ v_inner.hardCount Alpha :=
+                        fun Alpha hdead => Nat.le_trans (hclean_f₁ Alpha hdead) (hclean₁ Alpha hdead)
+                      have hrc_f : v_f.resTrueCount ≤ v_inner.resTrueCount := le_trans hrc_f₁ hrc₁
+                      have hhid_f : v_f.hiddenAdt ⊆ v_inner.hiddenAdt := hhid_f₁.trans hhid₁
+                      have hcyc_f : v_f.cyclicSet ⊆ v_inner.cyclicSet := hcyc_f₁.trans hcyc₁
+                      have hret_f : v_f.retained = v_inner.retained := hret_f₁.trans hret₁
                       have hsubExpose :
                           Subtype D Δ (.ext Γ) Α Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
@@ -3184,31 +3361,52 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           .leDead hcurrentDead hwf.2.1
                         change v_inner.loanSet ⊆ Λ at hΛ
                         have hbase := hwf.2.2.1
-                        have hbaseΓ : BC.Subtype D Δ.toBC Γ Α v_inner.toBC τ_f ∧
-                            Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
-                            ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
-                          have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                          -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
-                          -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
-                          -- a binding-free re-fold with the value's own hidden list is not always possible.
-                          sorry
-                        have hfullSeq :
-                            subtypeSequence D Δ (.ext Γ) Α v_inner.toBC (τ_f :: τs) :=
-                          ⟨(toExtSeal hbaseΓ.1), hwf.2.2.2.1⟩
-                        obtain ⟨v_f, hseqV, hto_f, hwf_f,
-                            hwork_f, hvalid_f, hclean_f, hrc_f, hhid_f, hcyc_f, hret_f⟩ :=
-                          ih.2 Finset.Subset.rfl hΛ rfl
-                            hwf.1 hvalid.2.2.1
-                            (by
-                              intro t ht
-                              rcases List.mem_cons.mp ht with rfl | ht
-                              · exact hvalid.2.2.2.1
-                              · exact hvalid.2.2.2.2 t ht)
-                            hfullSeq (by
-                              simp only [Value.liveTransportWork, bcListWork,
-                                List.length_cons, bcValueWork] at hsize ⊢
+                        have hbaseΓ : HasType D Δ Γ Α v_inner τ_f := by
+                          have hkΓ := LLBCA.LftCtx.kill_eq_of_dead hfixedDead
+                          rw [hkΓ] at hbase
+                          exact hbase
+                        have hnhFut : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt :=
+                          virtualMutLoan_futures_avoid hwf (Disjoint.mono (by sub_comp) (by sub_comp) hnhτ)
+                        have hdist₀ : v_inner.HiddenDistinct := by
+                          simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist
+                        have hhid₀ : ∀ a ∈ v_inner.hiddenOf, a ∈ Γ.hidden := by hid_comp hhidΓ
+                        /- The content reaches its first future along its stored typing (Key′),
+                           then the remaining futures by `key`'s sequence component. -/
+                        obtain ⟨v₁, hs₁, hto₁, hwf₁, hwork₁, hvalid₁, hclean₁, hrc₁, hhid₁, hcyc₁,
+                            hret₁⟩ :=
+                          transportTyped hD ih.1 hbaseΓ rfl rfl hΛ hwf.1 hvalid.2.2.1
+                            hvalid.2.2.2.1 (.refl rfl) (by
+                              simp only [Value.liveTransportWork, bcValueWork] at hsize ⊢
                               omega) (by simpa only [Value.resTrueCount] using hk)
-                            hbaseΓ.2.1 hbaseΓ.2.2 (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+                            (hnhFut τ_f List.mem_cons_self) hdist₀ hhid₀
+                        obtain ⟨v_f, hseq₁, hto_f, hwf_f,
+                            hwork_f₁, hvalid_f, hclean_f₁, hrc_f₁, hhid_f₁, hcyc_f₁, hret_f₁⟩ :=
+                          ih.2 (Λ₀ := Λ ∪ v_inner.loanSet)
+                            (Λ := Λ ∪ v_inner.loanSet ∪ v₁.loanSet) Finset.subset_union_left
+                            Finset.subset_union_right hto₁ hwf₁ hvalid₁ hvalid.2.2.2.2
+                            hwf.2.2.2.1 (by
+                              simp only [Value.liveTransportWork, bcValueWork] at hsize hwork₁ ⊢
+                              omega)
+                            (le_trans hrc₁ (by simpa only [Value.resTrueCount] using hk))
+                            (Disjoint.mono subset_rfl hhid₁ (hnhFut τ_f List.mem_cons_self))
+                            (fun σ hσ => Disjoint.mono subset_rfl hhid₁
+                              (hnhFut σ (List.mem_cons_of_mem _ hσ)))
+                            (hdist₀.of_subtype hs₁)
+                            (hiddenIn_of_le hhid₀ hhid₁ hret₁.le)
+                        have hseqV : subtypedValSequence D Δ (.ext Γ) Α Λ v_inner (τ_f :: τs) v_f :=
+                          ⟨v₁, hs₁, hto₁, ⟨_, hvalid₁.toValid hl⟩, hseq₁⟩
+                        have hwork_f : v_f.liveTransportWork ≤
+                            v_inner.liveTransportWork + bcListWork (τ_f :: τs) := by
+                          simp only [bcListWork]
+                          omega
+                        have hclean_f : ∀ (Alpha : Finset Lifetime),
+                            (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                            v_f.hardCount Alpha ≤ v_inner.hardCount Alpha :=
+                          fun Alpha hdead => Nat.le_trans (hclean_f₁ Alpha hdead) (hclean₁ Alpha hdead)
+                        have hrc_f : v_f.resTrueCount ≤ v_inner.resTrueCount := le_trans hrc_f₁ hrc₁
+                        have hhid_f : v_f.hiddenAdt ⊆ v_inner.hiddenAdt := hhid_f₁.trans hhid₁
+                        have hcyc_f : v_f.cyclicSet ⊆ v_inner.cyclicSet := hcyc_f₁.trans hcyc₁
+                        have hret_f : v_f.retained = v_inner.retained := hret_f₁.trans hret₁
                         have hsubExpose :
                             Subtype D Δ (.ext Γ) Α Λ
                               (.virtualMutLoan α₀ current
@@ -4210,31 +4408,52 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hfixedDead :
                       BC.LftDead Γ (some α₀) :=
                     .leDead hdead hwf.2.1
-                  have hbaseΓ : BC.Subtype D Δ.toBC Γ Α v_inner.toBC τ_f ∧
-                      Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
-                      ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
-                    have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
-                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
-                    -- a binding-free re-fold with the value's own hidden list is not always possible.
-                    sorry
-                  have hfullSeq :
-                      subtypeSequence D Δ (.ext Γ) Α v_inner.toBC (τ_f :: τs) :=
-                    ⟨(toExtSeal hbaseΓ.1), hwf.2.2.2.1⟩
-                  obtain ⟨v_f, hseqV, hto_f, hwf_f,
-                      hwork_f, hvalid_f, hclean_f, hrc_f, hhid_f, hcyc_f, hret_f⟩ :=
-                    ih.2 Finset.Subset.rfl hΛ rfl hwf.1
-                      hvalid.2.2.1
-                      (by
-                        intro t ht
-                        rcases List.mem_cons.mp ht with rfl | ht
-                        · exact hvalid.2.2.2.1
-                        · exact hvalid.2.2.2.2 t ht)
-                      hfullSeq (by
-                        simp only [Value.liveTransportWork, bcListWork,
-                          List.length_cons, bcValueWork] at hsize ⊢
+                  have hbaseΓ : HasType D Δ Γ Α v_inner τ_f := by
+                    have hkΓ := LLBCA.LftCtx.kill_eq_of_dead hfixedDead
+                    rw [hkΓ] at hbase
+                    exact hbase
+                  have hnhFut : ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt :=
+                    virtualMutLoan_futures_avoid hwf (Disjoint.mono (by sub_comp) (by sub_comp) hnhτ)
+                  have hdist₀ : v_inner.HiddenDistinct := by
+                    simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist
+                  have hhid₀ : ∀ a ∈ v_inner.hiddenOf, a ∈ Γ.hidden := by hid_comp hhidΓ
+                  /- The content reaches its first future along its stored typing (Key′),
+                     then the remaining futures by `key`'s sequence component. -/
+                  obtain ⟨v₁, hs₁, hto₁, hwf₁, hwork₁, hvalid₁, hclean₁, hrc₁, hhid₁, hcyc₁,
+                      hret₁⟩ :=
+                    transportTyped hD ih.1 hbaseΓ rfl rfl hΛ hwf.1 hvalid.2.2.1
+                      hvalid.2.2.2.1 (.refl rfl) (by
+                        simp only [Value.liveTransportWork, bcValueWork] at hsize ⊢
                         omega) (by simpa only [Value.resTrueCount] using hk)
-                      hbaseΓ.2.1 hbaseΓ.2.2 (by simpa only [Value.HiddenDistinct, Value.hiddenAdtM] using hdist) (by hid_comp hhidΓ)
+                      (hnhFut τ_f List.mem_cons_self) hdist₀ hhid₀
+                  obtain ⟨v_f, hseq₁, hto_f, hwf_f,
+                      hwork_f₁, hvalid_f, hclean_f₁, hrc_f₁, hhid_f₁, hcyc_f₁, hret_f₁⟩ :=
+                    ih.2 (Λ₀ := Λ ∪ v_inner.loanSet)
+                      (Λ := Λ ∪ v_inner.loanSet ∪ v₁.loanSet) Finset.subset_union_left
+                      Finset.subset_union_right hto₁ hwf₁ hvalid₁ hvalid.2.2.2.2
+                      hwf.2.2.2.1 (by
+                        simp only [Value.liveTransportWork, bcValueWork] at hsize hwork₁ ⊢
+                        omega)
+                      (le_trans hrc₁ (by simpa only [Value.resTrueCount] using hk))
+                      (Disjoint.mono subset_rfl hhid₁ (hnhFut τ_f List.mem_cons_self))
+                      (fun σ hσ => Disjoint.mono subset_rfl hhid₁
+                        (hnhFut σ (List.mem_cons_of_mem _ hσ)))
+                      (hdist₀.of_subtype hs₁)
+                      (hiddenIn_of_le hhid₀ hhid₁ hret₁.le)
+                  have hseqV : subtypedValSequence D Δ (.ext Γ) Α Λ v_inner (τ_f :: τs) v_f :=
+                    ⟨v₁, hs₁, hto₁, ⟨_, hvalid₁.toValid hl⟩, hseq₁⟩
+                  have hwork_f : v_f.liveTransportWork ≤
+                      v_inner.liveTransportWork + bcListWork (τ_f :: τs) := by
+                    simp only [bcListWork]
+                    omega
+                  have hclean_f : ∀ (Alpha : Finset Lifetime),
+                      (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                      v_f.hardCount Alpha ≤ v_inner.hardCount Alpha :=
+                    fun Alpha hdead => Nat.le_trans (hclean_f₁ Alpha hdead) (hclean₁ Alpha hdead)
+                  have hrc_f : v_f.resTrueCount ≤ v_inner.resTrueCount := le_trans hrc_f₁ hrc₁
+                  have hhid_f : v_f.hiddenAdt ⊆ v_inner.hiddenAdt := hhid_f₁.trans hhid₁
+                  have hcyc_f : v_f.cyclicSet ⊆ v_inner.cyclicSet := hcyc_f₁.trans hcyc₁
+                  have hret_f : v_f.retained = v_inner.retained := hret_f₁.trans hret₁
                   have hsubExpose :
                       Subtype D Δ (.ext Γ) Α Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
@@ -5633,18 +5852,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hvalid.2.2.1
                   have hallυs : BC.Values.AllValidLifetimes Γ' υs := by
                     avl_simp at hallτ'; exact hallτ'
-                  have hfieldSub : ∀ i (hi : i < vs.length),
-                      BC.Subtype D Δ.toBC Γ Α vs[i].toBC (υs[i]'(by
-                          rw [← hlenυ, ← hlenvf]; exact hi)) ∧
-                        Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt := by
-                    intro i hi
-                    have hiField :
-                        i < (T_d.fieldTypes 0 lfts τs' []).length := by
-                      rw [← hlenvf]; exact hi
-                    -- TODO(exadt-w3): deferred: HasType budget redesign (re-fold with own hidden list;
-                    -- see exadt-proof-progress D2). `has_type` may bind hidden lifetimes of the value, and
-                    -- a binding-free re-fold with the value's own hidden list is not always possible.
-                    sorry
                   have build : ∀ i, (hi : i ≤ vs.length) →
                       ∃ outs : List Value,
                         outs.length = i ∧
@@ -5693,19 +5900,18 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           intro ℓ hℓ
                           exact Finset.mem_union_left _
                             (hΛ (loanSet_get_subset_tuple vs i hiElem hℓ))
-                        have hσsub := (hfieldSub i hiElem).1
-                        have hσwf : BC.Value.WellFormedL D Δ.toBC vs[i].toBC :=
-                          (Values.WellFormed.get hwfvs i hiElem).toBC
+                        have hiField :
+                            i < (T_d.fieldTypes 0 lfts τs' []).length := by
+                          rw [← hlenvf]; exact hiElem
+                        /- The field reaches the target's field type along its stored typing
+                           at the source's field type and the rule's field premise (Key′). -/
                         obtain ⟨out, hsubOut, htoOut, hwfOne,
                             hworkOne, hvalidOne, hcleanOne, hrcOne, hhidOne, hcycOne, hretOne⟩ :=
-                          ih.1 hΛi rfl
+                          transportTyped hD ih.1 ((hhasvs trivial).2.2 i hiElem hiField) rfl rfl hΛi
                             (Values.WellFormed.get hwfvs i hiElem)
                             (Values.AllValidLifetimesH.get hvalidvs i hiElem)
                             (BC.Values.AllValidLifetimes.get hallυs i hiυ)
-                            (hσsub.toTransFreeRec hD ((Values.WellFormed.get hwfvs i hiElem).weak hD).toBCWF
-                              ((Values.WellFormed.get hwfvs i hiElem).weak hD).toBC_closed
-                              ((hσsub.closed_iff hD).mp
-                                ((Values.WellFormed.get hwfvs i hiElem).weak hD).toBC_closed)).toExtTF (by
+                            (hfields i hiField) (by
                               have hvWork :=
                                 Values.liveTransportWork_get_le vs i hiElem
                               have hτSize :=
@@ -5716,7 +5922,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                               omega)
                             (le_trans (Values.resTrueCount_get_le vs i hiElem)
                               (by simpa only [Value.resTrueCount] using hk))
-                            (hfieldSub i hiElem).2
                             (Disjoint.mono (lifetimes_cons_get _ _ _ _ i hiυ)
                               (hiddenAdt_adt_get vs [] i hiElem) hnhτ')
                             (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hiElem) rfl (.base rfl rfl)))
