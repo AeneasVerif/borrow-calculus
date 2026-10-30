@@ -647,12 +647,13 @@ private theorem Chain.addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Y : LftMu
   exact Chain.cons ha (Chain.snoc hchain (hb h₁ hnfb))
 
 /-- A pinned relation as an explicit sequence of steps, each in its own step mode. -/
-private theorem Pin.toSteps {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {m : BC.ExtSubtypeMode} {a b : BC.Value} (h : Pin D Δ Γ Α m a b) :
+private theorem Pin.toSteps {Δ : TyVarCtx} {Γ C : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (h : Relation.ReflTransGen (Pin.Step D Δ Γ C Α m) a b) :
     ∃ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime)
       (ms : Fin n → BC.ExtSubtypeMode),
       τs 0 = a ∧ τs (Fin.last n) = b ∧ (∀ i, Pin.StepMode Γ m (ms i)) ∧
-      ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α (ms i)
+      ∀ i, BC.ExtSubtype D Δ.toBC (C.withExists (Γ.exists ∪ Xs i)) Α (ms i)
         (τs i.castSucc) (τs i.succ) := by
   induction h using Relation.ReflTransGen.head_induction_on with
   | refl => exact ⟨0, fun _ => b, Fin.elim0, Fin.elim0, rfl, rfl, fun i => i.elim0,
@@ -2402,12 +2403,34 @@ private theorem pinned_addLive {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifetime}
     (h₀ : BC.Value.AllValidLifetimes Γ τ₀) (h₁ : BC.Value.AllValidLifetimes Γ τ₁)
     (h : Pin D Δ (.ext Γ) ∅ m τ₀ τ₁) :
     Pin D Δ (.ext (Γ.addLive α)) ∅ m τ₀ τ₁ := by
-  obtain ⟨n, τs, Xs, ms, h0, hn, hms, hsteps⟩ := Pin.toSteps h
+  -- the aliases of the pinned relation are first renamed away from `α`; the steps are then
+  -- taken in the alias context `Θ`, to which `α` is added as for the context itself
+  have hα₀ := BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₀
+  have hα₁ := BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₁
+  obtain ⟨fs, κs, hA, hS, hc⟩ := Pin.rename_away h {α}
+  have hfsα : α ∉ fs := fun hm => hS α hm (Finset.mem_singleton_self α)
+  obtain ⟨Θ, hΘ⟩ : ∃ Θ, Θ = Pin.aliasLft Γ.toLftCtx fs κs := ⟨_, rfl⟩
+  have hΘfresh : Θ.fresh α := hΘ ▸ Pin.aliasLft_fresh hA.2.2 hfsα hfresh
+  have hΘ' : Θ.addLive α = Pin.aliasLft (Γ.addLive α).toLftCtx fs κs := by
+    rw [hΘ]
+    exact Pin.aliasLft_addLive hA.2.2
+  have hctxΘ : ∀ X, (Pin.aliasCtx (.ext Γ) fs κs).withExists
+      ((BC.ExtLftCtx.ext Γ.toLftCtx).exists ∪ X) =
+      (BC.ExtLftCtx.ext Θ).withExists ((BC.ExtLftCtx.ext Θ).exists ∪ X) := by
+    intro X
+    rw [Pin.ext_ctx, Chain.ext_ctx, hΘ]
+  have hctxΘ' : ∀ X, (Pin.aliasCtx (.ext (Γ.addLive α)) fs κs).withExists
+      ((BC.ExtLftCtx.ext (Γ.addLive α).toLftCtx).exists ∪ X) =
+      (BC.ExtLftCtx.ext (Θ.addLive α)).withExists
+        ((BC.ExtLftCtx.ext (Θ.addLive α)).exists ∪ X) := by
+    intro X
+    rw [Pin.ext_ctx, Chain.ext_ctx, hΘ']
+  obtain ⟨n, τs, Xs, ms, h0, hn, hms, hsteps⟩ := Pin.toSteps hc
   subst h0 hn
-  obtain ⟨δ, -, -, hδα, hδms, -, hstep, ha, hb⟩ := steps_addLive (m := m) (Γ := .ext Γ)
-    (Γ' := .ext (Γ.addLive α)) (hnf₀ := (BC.ExtLftCtx.noForbidden_ext _ _)) hD hfresh rfl (Finset.notMem_empty α) rfl rfl
-    rfl BC.LftSet.empty_ne ∅ hw₀
-    (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₀) hsteps
+  obtain ⟨δ, -, -, hδα, hδms, -, hstep, ha, hb⟩ := steps_addLive (m := m) (Γ := .ext Θ)
+    (Γ' := .ext (Θ.addLive α)) (hnf₀ := (BC.ExtLftCtx.noForbidden_ext _ _)) hD hΘfresh rfl
+    (Finset.notMem_empty α) rfl rfl
+    rfl BC.LftSet.empty_ne ∅ hw₀ hα₀ (fun i => hctxΘ (Xs i) ▸ hsteps i)
   -- the renamed step modes are step modes of `m` in the revived context: a longer mode
   -- `shared-exists(α)` (above a dead `ρ`, as `α` is dead in `Γ`) becomes `shared-exists(δ)`
   have hmode : ∀ i, Pin.StepMode (.ext (Γ.addLive α)) m
@@ -2443,14 +2466,33 @@ private theorem pinned_addLive {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifetime}
       case neg =>
         rw [hfixρ μ (fun r hr => hδms i r (hmμ ▸ hr ▸ rfl)) hμα]
         exact BC.LftLe.addLive_of_ne hfresh hρα hρμ
-  have hall : ∀ i : Fin (n + 1), Pin D Δ (.ext (Γ.addLive α)) ∅ m
+  have hall : ∀ i : Fin (n + 1), Relation.ReflTransGen
+      (Pin.Step D Δ (.ext (Γ.addLive α)) (Pin.aliasCtx (.ext (Γ.addLive α)) fs κs) ∅ m)
       ((τs 0).substLifetimes (Equiv.swap α δ)) ((τs i).substLifetimes (Equiv.swap α δ)) := by
     intro i
     induction i using Fin.induction with
-    | zero => exact .refl _
-    | succ i ih => exact ih.trans (.of_stepMode (hmode i) (hstep i))
-  exact Pin.cons ha (Pin.snoc (hall _) (hb (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₁)
-    (BC.ExtLftCtx.noForbidden_ext _ _)))
+    | zero => exact .refl
+    | succ i ih => exact ih.tail ⟨_, _, hmode i, by rw [hctxΘ']; exact hstep i⟩
+  have hfirst : Pin.Step D Δ (.ext (Γ.addLive α)) (Pin.aliasCtx (.ext (Γ.addLive α)) fs κs) ∅ m
+      (τs 0) ((τs 0).substLifetimes (Equiv.swap α δ)) :=
+    ⟨∅, m, .self, by rw [hctxΘ']; exact (Chain.empty_ctx _).symm ▸ ha⟩
+  have hlast : Pin.Step D Δ (.ext (Γ.addLive α)) (Pin.aliasCtx (.ext (Γ.addLive α)) fs κs) ∅ m
+      ((τs (Fin.last n)).substLifetimes (Equiv.swap α δ)) (τs (Fin.last n)) :=
+    ⟨∅, m, .self, by
+      rw [hctxΘ']
+      exact (Chain.empty_ctx _).symm ▸ hb hα₁ (BC.ExtLftCtx.noForbidden_ext _ _)⟩
+  refine Pin.intro ⟨hA.1, fun f hf hm => ?_, fun κ hκ => Finset.mem_insert_of_mem (hA.2.2 κ hκ)⟩
+    (Relation.ReflTransGen.head hfirst ((hall _).tail hlast))
+  have hfα : f ≠ α := fun he => hfsα (he ▸ hf)
+  refine hA.2.1 f hf ?_
+  simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union] at hm ⊢
+  rcases hm with (hm | hm) | hm
+  · refine Or.inl (Or.inl ?_)
+    simp only [LftCtx.addLive, BC.LftCtx.addLive, BC.LftCtx.lifetimes, Finset.mem_union,
+      Finset.mem_insert] at hm ⊢
+    tauto
+  · exact Or.inl (Or.inr hm)
+  · exact Or.inr hm
 
 /-- A well-formed function pointer stays well formed when a fresh lifetime
     is added as live. -/

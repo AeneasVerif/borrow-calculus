@@ -1130,9 +1130,11 @@ private theorem SharedSubtypeVTB.subtype_structural {Δ : TyVarCtx} {Γ : BC.Lft
              to `β^?`: prepend the step `&β^? mut … ≤ &α^? mut …` in `ext(Γ)` (`α^?` dead). -/
           have hαd : BC.LftDead Γ'.toLftCtx α := hP.2.lftDead hwf.2.1
           subst hmρ
+          obtain ⟨hpc, -, hwfP, -, hsub, hshr, hwfC₀⟩ := hwf
           exact .deadMutBorrowExists rfl hτ rfl
             (BC.LftLe.deadLe (BC.LftDead.leDead hαd hge)) hcompat
-            ((PinB.of_ext (deadLower_step hαd)).trans hview)
+            (Pin.AliasRel.cons hD (PinB.StepMode.stable _ _ _) (Or.inl rfl)
+              (pinnedMB_wf hD hpc hwfP hsub hshr hwfC₀) (deadLower_step hαd) hview)
     case cyclicMutBorrow =>
       intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc hv hv'
         hα hpromise hcurrent hYc hYcd hcontent htype ih hΓx Αw hret hwf Γ' m τ U hP hH hm hc
@@ -1147,9 +1149,11 @@ private theorem SharedSubtypeVTB.subtype_structural {Δ : TyVarCtx} {Γ : BC.Lft
           -- as for the dead mutable borrow
           have hαd : BC.LftDead Γ'.toLftCtx α := hP.2.lftDead hwf.2.1
           subst hmρ
+          obtain ⟨hpc, -, -, -, hwfP, -, hsub, hshr, hwfC₀⟩ := hwf
           exact .cyclicMutBorrowExists rfl hτ rfl
             (BC.LftLe.deadLe (BC.LftDead.leDead hαd hαB)) hcompat
-            ((PinB.of_ext (deadLower_step hαd)).trans hview)
+            (Pin.AliasRel.cons hD (PinB.StepMode.stable _ _ _) (Or.inl rfl)
+              (pinnedMB_wf hD hpc hwfP hsub hshr hwfC₀) (deadLower_step hαd) hview)
     case shrBorrow =>
       intro Α Λ v v' ℓ α₀ τ₀ α β τ_b τ'_b hv hv' hα hstored
         hΓx Αw hret hwf Γ' m τ U hP hH hm hc

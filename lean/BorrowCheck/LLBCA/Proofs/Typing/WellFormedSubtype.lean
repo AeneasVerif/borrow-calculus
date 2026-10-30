@@ -15,6 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ExtMonoGen
+public import BorrowCheck.LLBCA.Proofs.Typing.PinAlias
 public import BorrowCheck.LLBCA.Proofs.Typing.StrictIslands
 
 @[expose] public section
@@ -140,12 +141,6 @@ theorem BC.LftSet.filterLe_ctxLe_kept_to {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le �
     · exact Or.inr (BC.LftSet.mem_filterLe.mpr ⟨hl, hle, γ, hγw, hβγ⟩)
   · exact Or.inl hdead
 
-/-- A pinned relation extended by a step binding nothing. -/
-private theorem Pin.tail_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Α : BC.LftSet}
-    {m : BC.ExtSubtypeMode} {a b c : BC.Value} (h : Pin D Δ (.ext Γ₀) Α m a b)
-    (hs : BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α m b c) : Pin D Δ (.ext Γ₀) Α m a c :=
-  Relation.ReflTransGen.tail h ⟨∅, m, Or.inl rfl, by rw [Chain.empty_ctx]; exact hs⟩
-
 /-- **A regular chain in `ext(Γ)` is a pinned relation in `shared-strict` in a one-way
     weakening `Γ'`**: each step binding `X` is a `shared-strict` step
     (`ExtSubtype.regular_to_shared`) carried to `⟨Γ', X, ∅⟩` by the shared-mode branch of
@@ -155,7 +150,8 @@ theorem Chain.toPin_mono {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx
     (hw : BC.Value.WellFormed D Δ.toBC a) (h : Chain D Δ (.ext Γ) Y Α .regular a b) :
     Pin D Δ (.ext Γ') Α .sharedStrict a b := by
   have H := Chain.induction_ext
-    (P := fun c => BC.Value.WellFormed D Δ.toBC c ∧ Pin D Δ (.ext Γ') Α .sharedStrict a c) h
+    (P := fun c => BC.Value.WellFormed D Δ.toBC c ∧ Relation.ReflTransGen
+      (Pin.Step D Δ (.ext Γ') (Pin.aliasCtx (.ext Γ') [] []) Α .sharedStrict) a c) h
     ⟨hw, Relation.ReflTransGen.refl⟩ (fun X _ a' b' hab hP => by
       have hwb := hab.wf_fwd hD hP.1
       have hstep := BC.ExtSubtype.mono_gen.1
@@ -165,8 +161,8 @@ theorem Chain.toPin_mono {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx
         (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
         (fun _ hm => by cases hm)
       exact ⟨hwb, Relation.ReflTransGen.tail hP.2
-        ⟨X, .sharedStrict, Or.inl rfl, by rw [Chain.ext_ctx]; exact hstep⟩⟩)
-  exact H.2
+        (Pin.Step.of_nil (Or.inl rfl) (by rw [Chain.ext_ctx]; exact hstep))⟩)
+  exact Pin.intro (Pin.Aliases.nil _ a b) H.2
 
 /-- `Value.WellFormed.subtype_of_le` with the derivation's index `Α` decoupled
     from the well-formedness index `Αw`: every lifetime of `Α` need only be dead or
@@ -228,7 +224,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨hinnerWf, ht.wf_fwd hD hwf.2.1,
       (hwf.2.2.1.subtype hD hinner hwf.1 hinnerWf).compat
         (ht.toCompatRec hD hwf.2.1.toL),
-      Pin.tail_ext hwf.2.2.2.1 (((ht.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
+      Pin.snoc hD hwf.2.1 hwf.2.2.2.1 (((ht.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
         ).shared_change_alpha BC.ExtSubtypeMode.isShared_sharedStrict ∅).mono_ext hD hΓΓ'
           hwf.2.1),
       hwf.2.2.2.2⟩
@@ -261,7 +257,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.trans hpc (hcurrent.toCompatRec hD hwfC.toL)),
       BC.LftDead.leDead hdead (hΓΓ'.lftLe hα), hwfP', hwfC',
       BC.ExtSubtype.trans_ext (hpromise.mono_ext hD hΓΓ' hwfP') hsub,
-      Relation.ReflTransGen.trans hshr (Chain.toPin_mono hD hΓΓ' hwfC hcurrent),
+      Pin.append_chain_mono hD hΓΓ' hwfC hshr hcurrent,
       hwfC₀⟩
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ'
@@ -337,7 +333,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       htype.mono hΓΓ' hΓ'Γ,
       hwfInner', hwfP', hwfC',
       BC.ExtSubtype.trans_ext (hpromise.mono_ext hD hΓΓ' hwfP') hsub,
-      Relation.ReflTransGen.trans hshr (Chain.toPin_mono hD hΓΓ' hwfC hcurrent),
+      Pin.append_chain_mono hD hΓΓ' hwfC hshr hcurrent,
       hwfC₀⟩
   case virtualMutLoan =>
     intro Α Λ v v' v_inner v'_inner α₀ α β τ_f

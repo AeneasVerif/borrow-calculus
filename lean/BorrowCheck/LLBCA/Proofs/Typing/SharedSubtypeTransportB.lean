@@ -134,12 +134,15 @@ theorem Value.SatBelowModeB.of_iteFake {Γ' : LftCtx} {U : List (Option Lifetime
   | true => exact h.child (fun _ => Value.sharedHiddenConstraints_fakeMutLoan _)
   | false => exact h
 
-/-- Prepending a step binding nothing to a bounded pinned relation (`Pin.cons`). -/
-theorem PinB.cons {U : List (Option Lifetime)} {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
-    (h' : BC.ExtSubtype D Δ.toBC Γ Α m a b) (h : PinB U D Δ Γ Α m b c) :
-    PinB U D Δ Γ Α m a c :=
-  (PinB.of_ext h').trans h
+/-- Prepending a step binding nothing to a bounded pinned relation to a well-formed type
+    (`Pin.AliasRel.cons`). -/
+theorem PinB.cons {U : List (Option Lifetime)} {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
+    (hwc : BC.Value.WellFormed D Δ.toBC c)
+    (h' : BC.ExtSubtype D Δ.toBC (.ext Γ₀) ∅ m a b) (h : PinB U D Δ (.ext Γ₀) ∅ m b c) :
+    PinB U D Δ (.ext Γ₀) ∅ m a c :=
+  Pin.AliasRel.cons hD (PinB.StepMode.stable U Γ₀ m) (Or.inl rfl)
+    (h'.wf_bwd hD (h.toPin.wf_bwd hD hwc)) h' h
 
 /-- Reverse transport of the hypothesis of the bounded view transports. -/
 theorem Value.ShcRev.satBelowModeB {Γ : LftCtx} {s t : Value} (h : Value.ShcRev Γ s t)

@@ -2121,27 +2121,48 @@ private theorem pinnedView_substLifetimes {Δ : TyVarCtx}
   /- Each step is renamed along a permutation agreeing with `σ` on the context and the
      endpoints of the whole pinned relation (`BC.ExtSubtype.substLifetimes`); the bound set
      `X` of a step becomes its image, which a pinned step may bind freely. -/
+  obtain ⟨fs, κs, hA, hc⟩ := Pin.iff.1 h
   obtain ⟨π, hπ⟩ := exists_perm_agree hinj (Γ.lifetimes ∪ τ.allLifetimes ∪ τ'.allLifetimes)
+  have hΓπ : BC.LftCtx.substLifetimesTight σ Γ = Γ.substLifetimes π := by
+    rw [BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive,
+      BC.LftCtx.substLifetimes_congr_of (fun x hx => hπ x (by simp [hx]))]
   have hctx : ∀ X : Finset Lifetime,
-      ((BC.ExtLftCtx.ext Γ).withExists ((BC.ExtLftCtx.ext Γ).exists ∪ X)).substLifetimes π =
-        (BC.ExtLftCtx.ext (BC.LftCtx.substLifetimesTight σ Γ)).withExists
-          ((BC.ExtLftCtx.ext (BC.LftCtx.substLifetimesTight σ Γ)).exists ∪ X.image π) := by
+      (Pin.aliasLft Γ fs κs).substLifetimes π =
+        Pin.aliasLft (BC.LftCtx.substLifetimesTight σ Γ) (fs.map π) (κs.map π) := by
     intro X
-    rw [BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
-    simp only [BC.ExtLftCtx.substLifetimes, BC.ExtLftCtx.ext, BC.ExtLftCtx.withExists,
-      Finset.image_empty, Finset.empty_union]
-    rw [BC.LftCtx.substLifetimes_congr_of (fun x hx => hπ x (by simp [hx]))]
-  have hpin : Pin D Δ (.ext (BC.LftCtx.substLifetimesTight σ Γ)) ∅ .sharedStrict
-      (τ.substLifetimes π) (τ'.substLifetimes π) := by
-    clear hπ
-    induction h with
-    | refl => exact .refl _
+    rw [hΓπ, Pin.aliasLft_substLifetimes_gen]
+  have hsteps : Relation.ReflTransGen (Pin.Step D Δ (.ext (BC.LftCtx.substLifetimesTight σ Γ))
+      (Pin.aliasCtx (.ext (BC.LftCtx.substLifetimesTight σ Γ)) (fs.map π) (κs.map π)) ∅
+        .sharedStrict) (τ.substLifetimes π) (τ'.substLifetimes π) := by
+    clear hπ hA h
+    induction hc with
+    | refl => exact .refl
     | tail _ hstep ih =>
       obtain ⟨X, m', hm', hX⟩ := hstep
       obtain rfl := Pin.StepMode.eq_sharedStrict hm'
-      have hr := (BC.ExtSubtype.substLifetimes (D := D) (Δ := Δ.toBC) π).1 hX
-      rw [hctx X, Finset.image_empty] at hr
-      exact ih.trans (.of_step hr)
+      rw [Pin.ext_ctx] at hX
+      have hr := Pin.ext_step_rename π (by simp [BC.LftSet.lifetimes]) hX
+      rw [hctx X] at hr
+      exact ih.tail ⟨X.image π, .sharedStrict, Or.inl rfl, by rw [Pin.ext_ctx]; exact hr⟩
+  have hfs : ∀ f ∈ fs, f ∉ Γ.lifetimes ∪ τ.allLifetimes ∪ τ'.allLifetimes := by
+    intro f hf
+    have := hA.2.1 f hf
+    rwa [BC.ExtLftCtx.lifetimes_ext] at this
+  have hpin : Pin D Δ (.ext (BC.LftCtx.substLifetimesTight σ Γ)) ∅ .sharedStrict
+      (τ.substLifetimes π) (τ'.substLifetimes π) := by
+    refine Pin.intro ⟨by simp only [List.length_map]; exact hA.1, fun f hf hm => ?_,
+      fun κ hκ => ?_⟩ hsteps
+    · obtain ⟨f₀, hf₀, rfl⟩ := List.mem_map.mp hf
+      refine hfs f₀ hf₀ ?_
+      rw [BC.ExtLftCtx.lifetimes_ext, hΓπ, BC.LftCtx.lifetimes_substLifetimes,
+        BC.Value.allLifetimes_substLifetimes, BC.Value.allLifetimes_substLifetimes] at hm
+      simp only [Finset.mem_union, Finset.mem_image, EmbeddingLike.apply_eq_iff_eq,
+        exists_eq_right] at hm ⊢
+      exact hm
+    · obtain ⟨κ₀, hκ₀, rfl⟩ := List.mem_map.mp hκ
+      change π κ₀ ∈ (BC.LftCtx.substLifetimesTight σ Γ).live
+      rw [hΓπ, BC.LftCtx.substLifetimes_live']
+      exact Finset.mem_image_of_mem _ (hA.2.2 κ₀ hκ₀)
   rwa [BC.Value.substLifetimes_congr τ (fun x hx => hπ x (by simp [hx])),
     BC.Value.substLifetimes_congr τ' (fun x hx => hπ x (by simp [hx]))] at hpin
 

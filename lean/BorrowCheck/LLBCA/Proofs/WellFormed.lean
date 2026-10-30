@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Proofs.ExtLiveLoan
 public import BorrowCheck.BC.Proofs.ExtModeChange
 public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.LLBCA.Proofs.Typing.HasType
+public import BorrowCheck.LLBCA.Proofs.Typing.PinAlias
 public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Proofs.Lifetime
@@ -3991,26 +3992,46 @@ theorem subtypeSequence.prefixLatest_shape {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {
       exact ih h.2
 
 /-- **A pinned relation in `shared-strict` is preserved by a one-way weakening**, for a
-    well-formed target: each step (binding some `X`) is carried to `⟨Γ', X, ∅⟩` by the
-    shared-mode branch of `BC.ExtSubtype.mono_gen` (no cone condition; the mode lifetime
-    condition is vacuous in `shared-strict`). -/
+    well-formed target: the aliases of the lifetimes that stay live are kept, the others die
+    with their aliased lifetime (`Pin.aliasLft_le_prune`), and each step (binding some `X`) is
+    carried to the pruned alias context by the shared-mode branch of `BC.ExtSubtype.mono_gen`
+    (no cone condition; the mode lifetime condition is vacuous in `shared-strict`). -/
 theorem Pin.mono_sharedStrict {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx}
     (hle : BC.Ctx.Le Γ Γ') {Α : BC.LftSet} {a b : BC.Value}
     (hw : BC.Value.WellFormed D Δ.toBC b) (h : Pin D Δ (.ext Γ) Α .sharedStrict a b) :
     Pin D Δ (.ext Γ') Α .sharedStrict a b := by
-  have H := Pin.induction_back_ext
-    (P := fun c => BC.Value.WellFormed D Δ.toBC c ∧ Pin D Δ (.ext Γ') Α .sharedStrict c b) h
-    ⟨hw, Relation.ReflTransGen.refl⟩ (fun X m' a' b' hm hab hP => by
-      obtain rfl := hm.eq_sharedStrict
-      have hwa := hab.wf_bwd hD hP.1
-      have hstep := BC.ExtSubtype.mono_gen.1 hab hD hwa hP.1
-        ⟨Γ', X, ∅⟩ Α .sharedStrict
-        ⟨hle, subset_rfl, subset_rfl, subset_rfl, fun _ _ h => absurd h (Finset.notMem_empty _)⟩
-        (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
-        (fun _ hm => by cases hm)
-      exact ⟨hwa, Relation.ReflTransGen.head
-        ⟨X, .sharedStrict, Or.inl rfl, by rw [Chain.ext_ctx]; exact hstep⟩ hP.2⟩)
-  exact H.2
+  obtain ⟨fs, κs, hA, hc⟩ := Pin.iff.1 h
+  have hfs : ∀ f ∈ fs, f ∉ Γ.lifetimes := by
+    intro f hf hm
+    refine hA.2.1 f hf ?_
+    rw [BC.ExtLftCtx.lifetimes_ext]
+    exact Finset.mem_union_left _ (Finset.mem_union_left _ hm)
+  by_cases hnd : fs.Nodup
+  case neg =>
+    -- TODO(exadt-w3): `pin` (doc/Proofs/llbca.typ, § Basic, 91d1d0b1) does not require the
+    -- aliases `f_i` to be pairwise distinct; one alias `f` of two unrelated live `κ, κ'`
+    -- equates them inside the chain, and the pinned view can then depend on `κ = κ'`. If `κ`
+    -- dies in `Γ'` while `κ'` stays live, nothing aliases `κ` any more and the view is lost:
+    -- `pin(&κ u32, &κ' u32)` holds in `{κ, κ'}` through `f ≡ κ ≡ κ'`, not in `{κ'}`
+    -- (reports/exadt-par-w2.md, Session 41). Needs `pin` to require pairwise distinct `f_i`.
+    sorry
+  case pos =>
+  set P := Pin.prune Γ' fs κs with hP
+  have hle' := Pin.aliasLft_le_prune hle hfs hA.2.2 hnd
+  have hP_sub : ∀ p ∈ P, p ∈ fs.zip κs := fun p hp => (List.mem_filter.mp hp).1
+  have hA' : Pin.Aliases (.ext Γ') (P.map Prod.fst) (P.map Prod.snd) a b := by
+    refine ⟨by simp only [List.length_map], fun f hf hm => ?_, fun κ hκ => ?_⟩
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hf
+      refine hA.2.1 _ (List.of_mem_zip (hP_sub p hp)).1 ?_
+      simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union] at hm ⊢
+      rcases hm with (hm | hm) | hm
+      · exact Or.inl (Or.inl (Finset.mem_union_left _ (Finset.mem_union_left _
+          (hle.live_of (Pin.lifetimes_live _ hm)))))
+      · exact Or.inl (Or.inr hm)
+      · exact Or.inr hm
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hκ
+      exact of_decide_eq_true (List.mem_filter.mp hp).2
+  exact Pin.intro hA' (Pin.steps_mono_sharedStrict hD hle' hw hc)
 
 /-- **LLBC^α shared subtyping in `shared-strict` is preserved by a one-way context
     weakening.** In `shared-strict` the `-Exists` rules do not apply and every mode reached

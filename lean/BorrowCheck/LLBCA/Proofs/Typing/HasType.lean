@@ -446,16 +446,144 @@ theorem Pin.StepMode.eq_strict {Γ : BC.ExtLftCtx} {m m' : BC.ExtSubtypeMode}
     (h : Pin.StepMode Γ m.strict m') : m' = m.strict :=
   h.eq_of_ne (fun ρ h => by cases m <;> simp [BC.ExtSubtypeMode.strict] at h)
 
+/-- The alias constraints `{f_i ≤ κ_i, κ_i ≤ f_i | i}` of a pinned relation (as in `Pin`). -/
+def Pin.aliasCs (fs κs : List Lifetime) : List BC.LftOptConstraint :=
+  (fs.zip κs).flatMap fun p => [⟨some p.1, some p.2⟩, ⟨some p.2, some p.1⟩]
+
+/-- The lifetime context `(Γ₀ ∪ {f⃗}) ∪ {f_i ≤ κ_i, κ_i ≤ f_i | i}` of the steps of a pinned
+    relation with the aliases `fs` of `κs`. -/
+noncomputable def Pin.aliasLft (Γ₀ : BC.LftCtx) (fs κs : List Lifetime) : BC.LftCtx :=
+  (Γ₀.extend fs []).extend [] (Pin.aliasCs fs κs)
+
+/-- The context `Γ' = (Γ ∪ {f⃗}) ∪ {f_i ≤ κ_i, κ_i ≤ f_i | i}` of the steps of a pinned
+    relation with the aliases `fs` of `κs` (as in `Pin`). -/
+noncomputable def Pin.aliasCtx (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) : BC.ExtLftCtx :=
+  (Γ.extend fs []).extendC (Pin.aliasCs fs κs)
+
+/-- A step over `Γ` binding some `X`, taken in the alias context `Γ'`, in a mode satisfying
+    `M`. -/
+def Pin.StepM (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.ExtLftCtx) (Α : BC.LftSet)
+    (M : BC.ExtSubtypeMode → Prop) (τ τ' : BC.Value) : Prop :=
+  ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode), M m' ∧
+    BC.ExtSubtype D Δ.toBC (Γ'.withExists (Γ.exists ∪ X)) Α m' τ τ'
+
+/-- A step of a pinned relation over `Γ`, taken in the alias context `Γ'`. -/
+def Pin.Step (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.ExtLftCtx) (Α : BC.LftSet)
+    (m : BC.ExtSubtypeMode) (τ τ' : BC.Value) : Prop :=
+  Pin.StepM D Δ Γ Γ' Α (Pin.StepMode Γ m) τ τ'
+
+/-- The conditions on the aliases `fs` of `κs` of a pinned relation over `Γ`, apart from the
+    endpoints: as many aliases as aliased lifetimes, aliases not in `Γ`, aliased lifetimes
+    live. -/
+def Pin.AliasesCtx (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) : Prop :=
+  fs.length = κs.length ∧ (∀ f ∈ fs, f ∉ Γ.lifetimes) ∧ ∀ κ ∈ κs, κ ∈ Γ.ctx.live
+
+/-- The conditions on the aliases `fs` of `κs` of a pinned relation from `a` to `b` over
+    `Γ` (as in `Pin`). -/
+def Pin.Aliases (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) (a b : BC.Value) : Prop :=
+  fs.length = κs.length ∧ (∀ f ∈ fs, f ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) ∧
+    ∀ κ ∈ κs, κ ∈ Γ.ctx.live
+
+/-- The chains of steps in modes satisfying `M`, in the context of some aliases chosen once
+    for the whole chain (as in `Pin`). -/
+def Pin.AliasRel (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
+    (M : BC.ExtSubtypeMode → Prop) (a b : BC.Value) : Prop :=
+  ∃ fs κs, Pin.Aliases Γ fs κs a b ∧
+    Relation.ReflTransGen (Pin.StepM D Δ Γ (Pin.aliasCtx Γ fs κs) Α M) a b
+
+/-- `Pin` with its alias context and steps named. -/
+theorem Pin.iff {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode}
+    {a b : BC.Value} :
+    Pin D Δ Γ Α m a b ↔ ∃ fs κs, Pin.Aliases Γ fs κs a b ∧
+      Relation.ReflTransGen (Pin.Step D Δ Γ (Pin.aliasCtx Γ fs κs) Α m) a b :=
+  ⟨fun ⟨fs, κs, h₁, h₂, h₃, h₄⟩ => ⟨fs, κs, ⟨h₁, h₂, h₃⟩, h₄⟩,
+    fun ⟨fs, κs, ⟨h₁, h₂, h₃⟩, h₄⟩ => ⟨fs, κs, h₁, h₂, h₃, h₄⟩⟩
+
+/-- Introduction of a pinned relation from aliases and a chain of steps. -/
+theorem Pin.intro {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode}
+    {a b : BC.Value} {fs κs : List Lifetime} (hA : Pin.Aliases Γ fs κs a b)
+    (h : Relation.ReflTransGen (Pin.Step D Δ Γ (Pin.aliasCtx Γ fs κs) Α m) a b) :
+    Pin D Δ Γ Α m a b :=
+  Pin.iff.2 ⟨fs, κs, hA, h⟩
+
+theorem Pin.Aliases.toCtx {Γ : BC.ExtLftCtx} {fs κs : List Lifetime} {a b : BC.Value}
+    (h : Pin.Aliases Γ fs κs a b) : Pin.AliasesCtx Γ fs κs :=
+  ⟨h.1, fun f hf hm => h.2.1 f hf (Finset.mem_union_left _ (Finset.mem_union_left _ hm)), h.2.2⟩
+
+theorem Pin.Aliases.nil (Γ : BC.ExtLftCtx) (a b : BC.Value) : Pin.Aliases Γ [] [] a b :=
+  ⟨rfl, fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩
+
+theorem Pin.aliasCtx_ctx (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) :
+    (Pin.aliasCtx Γ fs κs).ctx = Pin.aliasLft Γ.ctx fs κs := rfl
+
+theorem Pin.aliasCtx_consumed (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) :
+    (Pin.aliasCtx Γ fs κs).consumed = Γ.consumed := rfl
+
+/-- The step context of a pinned relation over `ext(Γ₀)`. -/
+theorem Pin.ext_ctx (Γ₀ : BC.LftCtx) (fs κs : List Lifetime) (X : Finset Lifetime) :
+    (Pin.aliasCtx (.ext Γ₀) fs κs).withExists ((BC.ExtLftCtx.ext Γ₀).exists ∪ X) =
+      ⟨Pin.aliasLft Γ₀ fs κs, X, ∅⟩ := by
+  simp [BC.ExtLftCtx.ext, BC.ExtLftCtx.withExists, Pin.aliasCtx_ctx, Pin.aliasCtx_consumed]
+
+/-- Extending a context with nothing leaves it unchanged. -/
+theorem Pin.extend_nil_nil (Γ₀ : BC.LftCtx) : Γ₀.extend [] [] = Γ₀ := by
+  ext x
+  · simp [BC.LftCtx.extend, BC.LftCtx.killSet]
+  · simp [BC.LftCtx.extend, BC.LftCtx.killSet]
+  · simp [BC.LftCtx.extend, BC.LftCtx.killSet]
+
+theorem Pin.aliasLft_nil (Γ₀ : BC.LftCtx) : Pin.aliasLft Γ₀ [] [] = Γ₀ := by
+  simp only [Pin.aliasLft, Pin.aliasCs, List.zip_nil_left, List.flatMap_nil, Pin.extend_nil_nil]
+
+/-- The step context of a pinned relation with no alias. -/
+theorem Pin.aliasCtx_nil (Γ : BC.ExtLftCtx) (X : Finset Lifetime) :
+    (Pin.aliasCtx Γ [] []).withExists X = Γ.withExists X := by
+  have h := Pin.aliasLft_nil Γ.ctx
+  rw [← Pin.aliasCtx_ctx] at h
+  simp only [BC.ExtLftCtx.withExists, h, Pin.aliasCtx_consumed]
+
+/-- A step over `Γ` is a pinned step with no alias. -/
+theorem Pin.Step.of_nil {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m m' : BC.ExtSubtypeMode} {a b : BC.Value} {X : Finset Lifetime}
+    (hm : Pin.StepMode Γ m m')
+    (h : BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' a b) :
+    Pin.Step D Δ Γ (Pin.aliasCtx Γ [] []) Α m a b :=
+  ⟨X, m', hm, by rw [Pin.aliasCtx_nil]; exact h⟩
+
+/-- An alias chain whose steps change mode, each step keeping its context. -/
+theorem Pin.AliasRel.mapMode {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {M M' : BC.ExtSubtypeMode → Prop} {a b : BC.Value} (h : Pin.AliasRel D Δ Γ Α M a b)
+    (hM : ∀ (Γ' : BC.ExtLftCtx) m' a b, M m' → BC.ExtSubtype D Δ.toBC Γ' Α m' a b →
+      ∃ m'', M' m'' ∧ BC.ExtSubtype D Δ.toBC Γ' Α m'' a b) :
+    Pin.AliasRel D Δ Γ Α M' a b := by
+  obtain ⟨fs, κs, hA, hc⟩ := h
+  refine ⟨fs, κs, hA, ?_⟩
+  clear hA
+  induction hc with
+  | refl => exact .refl
+  | tail _ hs ih =>
+    obtain ⟨X, m', hm, hX⟩ := hs
+    obtain ⟨m'', hm'', hX'⟩ := hM _ m' _ _ hm hX
+    exact ih.tail ⟨X, m'', hm'', hX'⟩
+
+/-- An alias chain of one step with no alias. -/
+theorem Pin.AliasRel.single {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {M : BC.ExtSubtypeMode → Prop} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    {X : Finset Lifetime} (hm : M m)
+    (h : BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m a b) :
+    Pin.AliasRel D Δ Γ Α M a b :=
+  ⟨[], [], Pin.Aliases.nil Γ a b,
+    Relation.ReflTransGen.single ⟨X, m, hm, by rw [Pin.aliasCtx_nil]; exact h⟩⟩
+
+/-- The empty alias chain. -/
+theorem Pin.AliasRel.refl {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {M : BC.ExtSubtypeMode → Prop} (a : BC.Value) : Pin.AliasRel D Δ Γ Α M a a :=
+  ⟨[], [], Pin.Aliases.nil Γ a a, .refl⟩
+
 /-- The empty pinned relation. -/
 theorem Pin.refl {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} (a : BC.Value) : Pin D Δ Γ Α m a a :=
-  Relation.ReflTransGen.refl
-
-/-- **Concatenation** of pinned relations. -/
-theorem Pin.trans {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {m : BC.ExtSubtypeMode} {a b c : BC.Value}
-    (h₁ : Pin D Δ Γ Α m a b) (h₂ : Pin D Δ Γ Α m b c) : Pin D Δ Γ Α m a c :=
-  Relation.ReflTransGen.trans h₁ h₂
+  Pin.intro (Pin.Aliases.nil Γ a a) Relation.ReflTransGen.refl
 
 /-- A pinned relation of one step binding `X`, in a step mode `m'`. -/
 theorem Pin.of_stepMode {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
@@ -463,7 +591,7 @@ theorem Pin.of_stepMode {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     (hm : Pin.StepMode Γ m m')
     (h : BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' a b) :
     Pin D Δ Γ Α m a b :=
-  Relation.ReflTransGen.single ⟨X, m', hm, h⟩
+  Pin.intro (Pin.Aliases.nil Γ a b) (Relation.ReflTransGen.single (Pin.Step.of_nil hm h))
 
 /-- A pinned relation of one step binding `X`. -/
 theorem Pin.of_step {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
@@ -478,75 +606,83 @@ theorem Pin.of_ext {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     (h : BC.ExtSubtype D Δ.toBC Γ Α m a b) : Pin D Δ Γ Α m a b :=
   .of_step (X := ∅) ((Chain.empty_ctx Γ).symm ▸ h)
 
-/-- Appending a step binding nothing to a pinned relation. -/
-theorem Pin.snoc {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {m : BC.ExtSubtypeMode} {a b c : BC.Value}
-    (h : Pin D Δ Γ Α m a b) (h' : BC.ExtSubtype D Δ.toBC Γ Α m b c) : Pin D Δ Γ Α m a c :=
-  h.trans (.of_ext h')
-
-/-- Prepending a step binding nothing to a pinned relation. -/
-theorem Pin.cons {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {m : BC.ExtSubtypeMode} {a b c : BC.Value}
-    (h' : BC.ExtSubtype D Δ.toBC Γ Α m a b) (h : Pin D Δ Γ Α m b c) : Pin D Δ Γ Α m a c :=
-  (Pin.of_ext h').trans h
-
 /-- **A chain is a pinned relation** (forgetting its budget). -/
 theorem Chain.toPin {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Y : LftMultiset}
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : Chain D Δ Γ Y Α m a b) : Pin D Δ Γ Α m a b := by
   obtain ⟨n, τs, Xs, h0, hn, -, hsteps⟩ := h
-  have hall : ∀ i : Fin (n + 1), Pin D Δ Γ Α m a (τs i) := by
+  have hall : ∀ i : Fin (n + 1),
+      Relation.ReflTransGen (Pin.Step D Δ Γ (Pin.aliasCtx Γ [] []) Α m) a (τs i) := by
     intro i
     induction i using Fin.induction with
-    | zero => rw [h0]; exact .refl a
-    | succ i ih => exact Relation.ReflTransGen.tail ih ⟨Xs i, m, Or.inl rfl, hsteps i⟩
+    | zero => rw [h0]
+    | succ i ih => exact Relation.ReflTransGen.tail ih (Pin.Step.of_nil .self (hsteps i))
   rw [← hn]
-  exact hall _
+  exact Pin.intro (Pin.Aliases.nil Γ a _) (hall _)
 
-/-- **Induction along a pinned relation**: a property that every step preserves. -/
+/-- **Induction along a pinned relation**: a property that every step (in the context of
+    some aliases) preserves. -/
 theorem Pin.induction {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value} (P : BC.Value → Prop)
     (h : Pin D Δ Γ Α m a b) (h0 : P a)
-    (hs : ∀ X m' a b, Pin.StepMode Γ m m' →
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' a b → P a → P b) :
+    (hs : ∀ fs κs X m' a b, Pin.AliasesCtx Γ fs κs → Pin.StepMode Γ m m' →
+      BC.ExtSubtype D Δ.toBC ((Pin.aliasCtx Γ fs κs).withExists (Γ.exists ∪ X)) Α m' a b →
+      P a → P b) :
     P b := by
-  induction h with
+  obtain ⟨fs, κs, hA, hc⟩ := Pin.iff.1 h
+  have hΓ := hA.toCtx
+  clear hA h
+  induction hc with
   | refl => exact h0
   | tail _ hstep ih =>
     obtain ⟨X, m', hm, hX⟩ := hstep
-    exact hs X m' _ _ hm hX ih
+    exact hs fs κs X m' _ _ hΓ hm hX ih
 
-/-- **Backward induction along a pinned relation**: a property that every step
-    reflects. -/
+/-- **Backward induction along a pinned relation**: a property that every step (in the
+    context of some aliases) reflects. -/
 theorem Pin.induction_back {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value} (P : BC.Value → Prop)
     (h : Pin D Δ Γ Α m a b) (hb : P b)
-    (hs : ∀ X m' a b, Pin.StepMode Γ m m' →
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' a b → P b → P a) :
+    (hs : ∀ fs κs X m' a b, Pin.AliasesCtx Γ fs κs → Pin.StepMode Γ m m' →
+      BC.ExtSubtype D Δ.toBC ((Pin.aliasCtx Γ fs κs).withExists (Γ.exists ∪ X)) Α m' a b →
+      P b → P a) :
     P a := by
-  induction h using Relation.ReflTransGen.head_induction_on with
+  obtain ⟨fs, κs, hA, hc⟩ := Pin.iff.1 h
+  have hΓ := hA.toCtx
+  clear hA h
+  induction hc using Relation.ReflTransGen.head_induction_on with
   | refl => exact hb
   | head hstep _ ih =>
     obtain ⟨X, m', hm, hX⟩ := hstep
-    exact hs X m' _ _ hm hX ih
+    exact hs fs κs X m' _ _ hΓ hm hX ih
 
 /-- **Transport of a pinned relation** along an invariant `I` of its types: the steps are
-    mapped by a transformation `F` of the types, keeping the bound sets. -/
+    mapped by a transformation `F` of the types, keeping the aliases and the bound sets. -/
 theorem Pin.mapInv {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     {Α Α' : BC.LftSet} {m m' : BC.ExtSubtypeMode} {a b : BC.Value}
     (I : BC.Value → Prop) (F : BC.Value → BC.Value)
     (h : Pin D Δ Γ Α m a b) (hI : I a)
-    (hstep : ∀ X m₁ a b, I a → Pin.StepMode Γ m m₁ →
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m₁ a b →
+    (hA : ∀ fs κs, Pin.Aliases Γ fs κs a b → Pin.Aliases Γ' fs κs (F a) (F b))
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx Γ fs κs → Pin.AliasesCtx Γ' fs κs → I a →
+      Pin.StepMode Γ m m₁ →
+      BC.ExtSubtype D Δ.toBC ((Pin.aliasCtx Γ fs κs).withExists (Γ.exists ∪ X)) Α m₁ a b →
       I b ∧ ∃ m₂, Pin.StepMode Γ' m' m₂ ∧
-        BC.ExtSubtype D' Δ'.toBC (Γ'.withExists (Γ'.exists ∪ X)) Α' m₂ (F a) (F b)) :
+        BC.ExtSubtype D' Δ'.toBC ((Pin.aliasCtx Γ' fs κs).withExists (Γ'.exists ∪ X)) Α' m₂
+          (F a) (F b)) :
     Pin D' Δ' Γ' Α' m' (F a) (F b) := by
-  have hP : I b ∧ Pin D' Δ' Γ' Α' m' (F a) (F b) := by
-    induction h with
-    | refl => exact ⟨hI, .refl _⟩
+  obtain ⟨fs, κs, hAl, hc⟩ := Pin.iff.1 h
+  have hA' := hA fs κs hAl
+  have hΓ := hAl.toCtx
+  have hΓ' := hA'.toCtx
+  refine Pin.intro hA' ?_
+  clear hA hAl hA' h
+  have hP : I b ∧ Relation.ReflTransGen (Pin.Step D' Δ' Γ' (Pin.aliasCtx Γ' fs κs) Α' m')
+      (F a) (F b) := by
+    induction hc with
+    | refl => exact ⟨hI, .refl⟩
     | tail _ hs ih =>
       obtain ⟨X, m₁, hm, hX⟩ := hs
-      obtain ⟨hIc, m₂, hm₂, hc⟩ := hstep X m₁ _ _ ih.1 hm hX
+      obtain ⟨hIc, m₂, hm₂, hc⟩ := hstep fs κs X m₁ _ _ hΓ hΓ' ih.1 hm hX
       exact ⟨hIc, ih.2.tail ⟨X, m₂, hm₂, hc⟩⟩
   exact hP.2
 
@@ -554,12 +690,16 @@ theorem Pin.mapInv {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
 theorem Pin.mapGen {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     {Α Α' : BC.LftSet} {m m' : BC.ExtSubtypeMode} {a b : BC.Value}
     (F : BC.Value → BC.Value) (h : Pin D Δ Γ Α m a b)
-    (hstep : ∀ X m₁ a b, Pin.StepMode Γ m m₁ →
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m₁ a b →
+    (hA : ∀ fs κs, Pin.Aliases Γ fs κs a b → Pin.Aliases Γ' fs κs (F a) (F b))
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx Γ fs κs → Pin.AliasesCtx Γ' fs κs →
+      Pin.StepMode Γ m m₁ →
+      BC.ExtSubtype D Δ.toBC ((Pin.aliasCtx Γ fs κs).withExists (Γ.exists ∪ X)) Α m₁ a b →
       ∃ m₂, Pin.StepMode Γ' m' m₂ ∧
-        BC.ExtSubtype D' Δ'.toBC (Γ'.withExists (Γ'.exists ∪ X)) Α' m₂ (F a) (F b)) :
+        BC.ExtSubtype D' Δ'.toBC ((Pin.aliasCtx Γ' fs κs).withExists (Γ'.exists ∪ X)) Α' m₂
+          (F a) (F b)) :
     Pin D' Δ' Γ' Α' m' (F a) (F b) :=
-  h.mapInv (fun _ => True) F trivial (fun X m₁ a b _ hm hab => ⟨trivial, hstep X m₁ a b hm hab⟩)
+  h.mapInv (fun _ => True) F trivial hA
+    (fun fs κs X m₁ a b hΓ hΓ' _ hm hab => ⟨trivial, hstep fs κs X m₁ a b hΓ hΓ' hm hab⟩)
 
 /-- Transport of a pinned relation step by step in the same modes, to a context with at
     least the orderings of `Γ`. -/
@@ -567,29 +707,74 @@ theorem Pin.mapSame {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.ExtLftCtx
     {Α Α' : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (F : BC.Value → BC.Value) (h : Pin D Δ Γ Α m a b)
     (hle : ∀ x y, BC.LftLe Γ.ctx x y → BC.LftLe Γ'.ctx x y)
-    (hstep : ∀ X m₁ a b, Pin.StepMode Γ m m₁ →
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m₁ a b →
-      BC.ExtSubtype D' Δ'.toBC (Γ'.withExists (Γ'.exists ∪ X)) Α' m₁ (F a) (F b)) :
+    (hA : ∀ fs κs, Pin.Aliases Γ fs κs a b → Pin.Aliases Γ' fs κs (F a) (F b))
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx Γ fs κs → Pin.AliasesCtx Γ' fs κs →
+      Pin.StepMode Γ m m₁ →
+      BC.ExtSubtype D Δ.toBC ((Pin.aliasCtx Γ fs κs).withExists (Γ.exists ∪ X)) Α m₁ a b →
+      BC.ExtSubtype D' Δ'.toBC ((Pin.aliasCtx Γ' fs κs).withExists (Γ'.exists ∪ X)) Α' m₁
+        (F a) (F b)) :
     Pin D' Δ' Γ' Α' m (F a) (F b) :=
-  h.mapGen F (fun X m₁ a b hm hab => ⟨m₁, hm.mono hle, hstep X m₁ a b hm hab⟩)
+  h.mapGen F hA (fun fs κs X m₁ a b hΓ hΓ' hm hab =>
+    ⟨m₁, hm.mono hle, hstep fs κs X m₁ a b hΓ hΓ' hm hab⟩)
 
 /-- Transport of a pinned relation step by step, keeping the types and the bound sets. -/
 theorem Pin.map {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     {Α Α' : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : Pin D Δ Γ Α m a b)
     (hle : ∀ x y, BC.LftLe Γ.ctx x y → BC.LftLe Γ'.ctx x y)
-    (hstep : ∀ X m₁ a b, Pin.StepMode Γ m m₁ →
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m₁ a b →
-      BC.ExtSubtype D' Δ'.toBC (Γ'.withExists (Γ'.exists ∪ X)) Α' m₁ a b) :
+    (hA : ∀ fs κs, Pin.Aliases Γ fs κs a b → Pin.Aliases Γ' fs κs a b)
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx Γ fs κs → Pin.AliasesCtx Γ' fs κs →
+      Pin.StepMode Γ m m₁ →
+      BC.ExtSubtype D Δ.toBC ((Pin.aliasCtx Γ fs κs).withExists (Γ.exists ∪ X)) Α m₁ a b →
+      BC.ExtSubtype D' Δ'.toBC ((Pin.aliasCtx Γ' fs κs).withExists (Γ'.exists ∪ X)) Α' m₁
+        a b) :
     Pin D' Δ' Γ' Α' m a b :=
-  h.mapSame id hle hstep
+  h.mapSame id hle hA hstep
+
+/-- The live lifetimes of mutually weakening contexts coincide. -/
+theorem Pin.live_eq_of_le {Γ₀ Γ₀' : BC.LftCtx} (hle : BC.Ctx.Le Γ₀ Γ₀')
+    (hge : BC.Ctx.Le Γ₀' Γ₀) : Γ₀.live = Γ₀'.live := by
+  ext x
+  exact ⟨fun hx => hge.live_of hx, fun hx => hle.live_of hx⟩
+
+/-- A lifetime of a context is live in it. -/
+theorem Pin.lifetimes_live (Γ₀ : BC.LftCtx) {x : Lifetime} (hx : x ∈ Γ₀.lifetimes) :
+    x ∈ Γ₀.live := by
+  simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
+    Finset.mem_image] at hx
+  rcases hx with (hx | hx) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)
+  · exact hx
+  · exact Γ₀.frozenLive hx
+  · exact (Γ₀.liveValid c hc).1
+  · exact (Γ₀.liveValid c hc).2
+
+/-- The aliases of a context remain aliases in an equivalent one. -/
+theorem Pin.Aliases.equiv {Γ Γ' : BC.ExtLftCtx} (hE : Γ.Equiv Γ') {fs κs : List Lifetime}
+    {a b : BC.Value} (h : Pin.Aliases Γ fs κs a b) : Pin.Aliases Γ' fs κs a b := by
+  have hlive := Pin.live_eq_of_le hE.1 hE.2.1
+  refine ⟨h.1, fun f hf hm => h.2.1 f hf ?_, fun κ hκ => hlive ▸ h.2.2 κ hκ⟩
+  simp only [BC.ExtLftCtx.lifetimes, Finset.mem_union] at hm ⊢
+  rcases hm with ((hm | hm) | hm) | hm
+  · exact Or.inl (Or.inl (Or.inl (Finset.mem_union_left _ (Finset.mem_union_left _
+      (hlive ▸ Pin.lifetimes_live _ hm)))))
+  · exact Or.inl (Or.inl (Or.inr (hE.2.2.2 hm)))
+  · exact Or.inl (Or.inr hm)
+  · exact Or.inr hm
 
 /-- Transport of a pinned relation to an equivalent context. -/
 theorem Pin.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : Pin D Δ Γ Α m a b) (hE : Γ.Equiv Γ') : Pin D Δ Γ' Α m a b :=
-  h.map (fun _ _ hab => hE.lftLe hab) (fun X _ _ _ _ hab =>
-    BC.ExtSubtype.equiv_all.1 hab _ (by rw [hE.2.2.1]; exact hE.withExists _))
+  h.map (fun _ _ hab => hE.lftLe hab) (fun _ _ hA => hA.equiv hE)
+    (fun fs κs X _ _ _ hΓ _ _ hab => by
+      refine BC.ExtSubtype.equiv_all.1 hab _ ?_
+      rw [hE.2.2.1]
+      refine BC.ExtLftCtx.Equiv.withExists ?_ _
+      refine BC.ExtLftCtx.Equiv.extendC (BC.ExtLftCtx.Equiv.extend hE ?_ []) _
+      intro f hf hl
+      exact hΓ.2.1 f hf (by
+        simp only [BC.ExtLftCtx.lifetimes, BC.LftCtx.lifetimes, Finset.mem_union]
+        exact Or.inl (Or.inl (Or.inl hl))))
 
 /-- Transport of a pinned relation over `ext(Γ₀)` to a mutually weakening context. -/
 theorem Pin.ext_equiv {Δ : TyVarCtx} {Γ₀ Γ₀' : BC.LftCtx}
@@ -598,23 +783,26 @@ theorem Pin.ext_equiv {Δ : TyVarCtx} {Γ₀ Γ₀' : BC.LftCtx}
     (h : Pin D Δ (.ext Γ₀) Α m a b) : Pin D Δ (.ext Γ₀') Α m a b :=
   h.equiv ⟨hle, hge, rfl, subset_rfl⟩
 
-/-- `Pin.induction` over `ext(Γ₀)`, with the step contexts `⟨Γ₀, X, ∅⟩`. -/
+/-- `Pin.induction` over `ext(Γ₀)`, with the step contexts `⟨Γ₀', X, ∅⟩` of the aliases. -/
 theorem Pin.induction_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value} (P : BC.Value → Prop)
     (h : Pin D Δ (.ext Γ₀) Α m a b) (h0 : P a)
-    (hs : ∀ X m' a b, Pin.StepMode (.ext Γ₀) m m' →
-      BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ Α m' a b → P a → P b) :
+    (hs : ∀ fs κs X m' a b, Pin.AliasesCtx (.ext Γ₀) fs κs → Pin.StepMode (.ext Γ₀) m m' →
+      BC.ExtSubtype D Δ.toBC ⟨Pin.aliasLft Γ₀ fs κs, X, ∅⟩ Α m' a b → P a → P b) :
     P b :=
-  h.induction P h0 (fun X m' a b hm hab => hs X m' a b hm (Chain.ext_ctx Γ₀ X ▸ hab))
+  h.induction P h0 (fun fs κs X m' a b hΓ hm hab =>
+    hs fs κs X m' a b hΓ hm (Pin.ext_ctx Γ₀ fs κs X ▸ hab))
 
-/-- `Pin.induction_back` over `ext(Γ₀)`, with the step contexts `⟨Γ₀, X, ∅⟩`. -/
+/-- `Pin.induction_back` over `ext(Γ₀)`, with the step contexts `⟨Γ₀', X, ∅⟩` of the
+    aliases. -/
 theorem Pin.induction_back_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value} (P : BC.Value → Prop)
     (h : Pin D Δ (.ext Γ₀) Α m a b) (hb : P b)
-    (hs : ∀ X m' a b, Pin.StepMode (.ext Γ₀) m m' →
-      BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ Α m' a b → P b → P a) :
+    (hs : ∀ fs κs X m' a b, Pin.AliasesCtx (.ext Γ₀) fs κs → Pin.StepMode (.ext Γ₀) m m' →
+      BC.ExtSubtype D Δ.toBC ⟨Pin.aliasLft Γ₀ fs κs, X, ∅⟩ Α m' a b → P b → P a) :
     P a :=
-  h.induction_back P hb (fun X m' a b hm hab => hs X m' a b hm (Chain.ext_ctx Γ₀ X ▸ hab))
+  h.induction_back P hb (fun fs κs X m' a b hΓ hm hab =>
+    hs fs κs X m' a b hΓ hm (Pin.ext_ctx Γ₀ fs κs X ▸ hab))
 
 /-- `Pin.of_step` over `ext(Γ₀)`. -/
 theorem Pin.of_step_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -632,50 +820,57 @@ theorem Pin.of_stepMode_ext {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
   .of_stepMode hm ((Chain.ext_ctx Γ₀ X).symm ▸ h)
 
 /-- `Pin.mapGen` between pinned relations over `ext(·)`, with the step contexts
-    `⟨Γ₀, X, ∅⟩`. -/
+    `⟨Γ₀', X, ∅⟩` of the aliases. -/
 theorem Pin.mapGen_ext {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ₀ Γ₀' : BC.LftCtx}
     {Α Α' : BC.LftSet} {m m' : BC.ExtSubtypeMode} {a b : BC.Value}
     (F : BC.Value → BC.Value)
     (h : Pin D Δ (.ext Γ₀) Α m a b)
-    (hstep : ∀ X m₁ a b, Pin.StepMode (.ext Γ₀) m m₁ →
-      BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ Α m₁ a b →
+    (hA : ∀ fs κs, Pin.Aliases (.ext Γ₀) fs κs a b → Pin.Aliases (.ext Γ₀') fs κs (F a) (F b))
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx (.ext Γ₀) fs κs →
+      Pin.AliasesCtx (.ext Γ₀') fs κs → Pin.StepMode (.ext Γ₀) m m₁ →
+      BC.ExtSubtype D Δ.toBC ⟨Pin.aliasLft Γ₀ fs κs, X, ∅⟩ Α m₁ a b →
       ∃ m₂, Pin.StepMode (.ext Γ₀') m' m₂ ∧
-        BC.ExtSubtype D' Δ'.toBC ⟨Γ₀', X, ∅⟩ Α' m₂ (F a) (F b)) :
+        BC.ExtSubtype D' Δ'.toBC ⟨Pin.aliasLft Γ₀' fs κs, X, ∅⟩ Α' m₂ (F a) (F b)) :
     Pin D' Δ' (.ext Γ₀') Α' m' (F a) (F b) :=
-  h.mapGen F (fun X m₁ a b hm hab => by
-    obtain ⟨m₂, hm₂, h₂⟩ := hstep X m₁ a b hm (Chain.ext_ctx Γ₀ X ▸ hab)
-    exact ⟨m₂, hm₂, (Chain.ext_ctx Γ₀' X).symm ▸ h₂⟩)
+  h.mapGen F hA (fun fs κs X m₁ a b hΓ hΓ' hm hab => by
+    obtain ⟨m₂, hm₂, h₂⟩ := hstep fs κs X m₁ a b hΓ hΓ' hm (Pin.ext_ctx Γ₀ fs κs X ▸ hab)
+    exact ⟨m₂, hm₂, (Pin.ext_ctx Γ₀' fs κs X).symm ▸ h₂⟩)
 
 /-- `Pin.mapSame` between pinned relations over `ext(·)`, with the step contexts
-    `⟨Γ₀, X, ∅⟩`. -/
+    `⟨Γ₀', X, ∅⟩` of the aliases. -/
 theorem Pin.mapSame_ext {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ₀ Γ₀' : BC.LftCtx}
     {Α Α' : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (F : BC.Value → BC.Value)
     (h : Pin D Δ (.ext Γ₀) Α m a b)
     (hle : ∀ x y, BC.LftLe Γ₀ x y → BC.LftLe Γ₀' x y)
-    (hstep : ∀ X m₁ a b, Pin.StepMode (.ext Γ₀) m m₁ →
-      BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ Α m₁ a b →
-      BC.ExtSubtype D' Δ'.toBC ⟨Γ₀', X, ∅⟩ Α' m₁ (F a) (F b)) :
+    (hA : ∀ fs κs, Pin.Aliases (.ext Γ₀) fs κs a b → Pin.Aliases (.ext Γ₀') fs κs (F a) (F b))
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx (.ext Γ₀) fs κs →
+      Pin.AliasesCtx (.ext Γ₀') fs κs → Pin.StepMode (.ext Γ₀) m m₁ →
+      BC.ExtSubtype D Δ.toBC ⟨Pin.aliasLft Γ₀ fs κs, X, ∅⟩ Α m₁ a b →
+      BC.ExtSubtype D' Δ'.toBC ⟨Pin.aliasLft Γ₀' fs κs, X, ∅⟩ Α' m₁ (F a) (F b)) :
     Pin D' Δ' (.ext Γ₀') Α' m (F a) (F b) :=
-  h.mapGen_ext F (fun X m₁ a b hm hab => ⟨m₁, hm.mono hle, hstep X m₁ a b hm hab⟩)
+  h.mapGen_ext F hA (fun fs κs X m₁ a b hΓ hΓ' hm hab =>
+    ⟨m₁, hm.mono hle, hstep fs κs X m₁ a b hΓ hΓ' hm hab⟩)
 
 /-- `Pin.map` between pinned relations over `ext(·)`, with the step contexts
-    `⟨Γ₀, X, ∅⟩`. -/
+    `⟨Γ₀', X, ∅⟩` of the aliases. -/
 theorem Pin.map_ext {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ₀ Γ₀' : BC.LftCtx}
     {Α Α' : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : Pin D Δ (.ext Γ₀) Α m a b)
     (hle : ∀ x y, BC.LftLe Γ₀ x y → BC.LftLe Γ₀' x y)
-    (hstep : ∀ X m₁ a b, Pin.StepMode (.ext Γ₀) m m₁ →
-      BC.ExtSubtype D Δ.toBC ⟨Γ₀, X, ∅⟩ Α m₁ a b →
-      BC.ExtSubtype D' Δ'.toBC ⟨Γ₀', X, ∅⟩ Α' m₁ a b) :
+    (hA : ∀ fs κs, Pin.Aliases (.ext Γ₀) fs κs a b → Pin.Aliases (.ext Γ₀') fs κs a b)
+    (hstep : ∀ fs κs X m₁ a b, Pin.AliasesCtx (.ext Γ₀) fs κs →
+      Pin.AliasesCtx (.ext Γ₀') fs κs → Pin.StepMode (.ext Γ₀) m m₁ →
+      BC.ExtSubtype D Δ.toBC ⟨Pin.aliasLft Γ₀ fs κs, X, ∅⟩ Α m₁ a b →
+      BC.ExtSubtype D' Δ'.toBC ⟨Pin.aliasLft Γ₀' fs κs, X, ∅⟩ Α' m₁ a b) :
     Pin D' Δ' (.ext Γ₀') Α' m a b :=
-  h.mapSame_ext id hle hstep
+  h.mapSame_ext id hle hA hstep
 
 /-- A pinned relation in `shared-strict` is a pinned relation in every shared mode. -/
 theorem Pin.strict_to_shared {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value} (hm : m.IsShared)
     (h : Pin D Δ Γ Α .sharedStrict a b) : Pin D Δ Γ Α m a b :=
-  h.mapGen id fun _ _ _ _ hm₁ hab => ⟨m, .self, by
+  h.mapGen id (fun _ _ hA => hA) fun _ _ _ _ _ _ _ _ hm₁ hab => ⟨m, .self, by
     obtain rfl := hm₁.eq_sharedStrict
     exact BC.ExtSubtype.strict_to_shared hm hab⟩
 
@@ -684,7 +879,7 @@ theorem Pin.strict_to_shared {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
 theorem Pin.lowerExists {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {ρ ρ' : Option Lifetime} {a b : BC.Value} (hle : BC.LftLe Γ.ctx ρ' ρ)
     (h : Pin D Δ Γ Α (.sharedExists ρ) a b) : Pin D Δ Γ Α (.sharedExists ρ') a b :=
-  Pin.mapGen id h fun _ m₁ _ _ hm hab => ⟨m₁, by
+  Pin.mapGen id h (fun _ _ hA => hA) fun _ _ _ m₁ _ _ _ _ hm hab => ⟨m₁, by
     rcases hm with rfl | ⟨ρ₁, μ, hm, rfl, hρμ⟩
     · exact Or.inr ⟨ρ', ρ, rfl, rfl, hle⟩
     · cases hm
@@ -695,7 +890,7 @@ theorem Pin.toShape {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : Pin D Δ Γ Α m a b) : a.shape = b.shape :=
   h.induction (fun c => a.shape = c.shape) rfl
-    (fun _ _ _ _ _ hab hsa => hsa.trans hab.toShape)
+    (fun _ _ _ _ _ _ _ _ hab hsa => hsa.trans hab.toShape)
 
 /-- A pinned relation preserves structural well-formedness (closed world). -/
 theorem Pin.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -703,7 +898,7 @@ theorem Pin.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftC
     (h : Pin D Δ Γ Α m a b) (hc : a.Closed := by lcv_close) :
     a.WellFormedL D Δ.toBC ↔ b.WellFormedL D Δ.toBC := by
   have hP := h.induction (fun c => c.Closed ∧ (a.WellFormedL D Δ.toBC ↔ c.WellFormedL D Δ.toBC))
-    ⟨hc, Iff.rfl⟩ (fun _ _ _ _ _ hab ⟨hca, hia⟩ =>
+    ⟨hc, Iff.rfl⟩ (fun _ _ _ _ _ _ _ _ hab ⟨hca, hia⟩ =>
       ⟨(hab.closed_iff hD).mp hca, hia.trans (hab.wellFormedL_iff hD hca)⟩)
   exact hP.2
 
@@ -713,7 +908,7 @@ theorem Pin.toCompatRec (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     (h : Pin D Δ Γ Α m a b) (hw : a.WellFormedL D Δ.toBC)
     (hc : a.Closed := by lcv_close) : BC.Compat D a b := by
   have hP := h.induction (fun c => c.WellFormedL D Δ.toBC ∧ c.Closed ∧ a.shape = c.shape)
-    ⟨hw, hc, rfl⟩ (fun _ _ _ _ _ hab ⟨hwa, hca, hsa⟩ =>
+    ⟨hw, hc, rfl⟩ (fun _ _ _ _ _ _ _ _ hab ⟨hwa, hca, hsa⟩ =>
       ⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca,
         hsa.trans hab.toShape⟩)
   exact BC.Compat.ofShapeRec hw hP.1 hc hP.2.1 hP.2.2
@@ -730,7 +925,16 @@ theorem Pin.wf_fwd {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {a b : BC.Value}
     (h : Pin D Δ Γ Α m a b) (hD : D.WellFormed) (hw : a.WellFormed D Δ.toBC) :
     b.WellFormed D Δ.toBC :=
-  h.induction (fun c => c.WellFormed D Δ.toBC) hw (fun _ _ _ _ _ hab hwa => hab.wf_fwd hD hwa)
+  h.induction (fun c => c.WellFormed D Δ.toBC) hw
+    (fun _ _ _ _ _ _ _ _ hab hwa => hab.wf_fwd hD hwa)
+
+/-- The source of a pinned relation to a well-formed type is well formed. -/
+theorem Pin.wf_bwd {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (h : Pin D Δ Γ Α m a b) (hD : D.WellFormed) (hw : b.WellFormed D Δ.toBC) :
+    a.WellFormed D Δ.toBC :=
+  h.induction_back (fun c => c.WellFormed D Δ.toBC) hw
+    (fun _ _ _ _ _ _ _ _ hab hwb => hab.wf_bwd hD hwb)
 
 /-! ### Typing (`has_type`, a chain binding hidden lifetimes of the value) -/
 

@@ -600,7 +600,7 @@ private theorem sharedFwdPinned (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.Ext
     (h : a.WellFormedL D Δ.toBC ∧ a.Closed) :
     b.WellFormedL D Δ.toBC ∧ b.Closed :=
   hs.induction (fun c => c.WellFormedL D Δ.toBC ∧ c.Closed) h
-    (fun _ _ _ _ _ hab hwa => sharedFwd hD hab hwa)
+    (fun _ _ _ _ _ _ _ _ hab hwa => sharedFwd hD hab hwa)
 
 /-- Shared subtyping transports structural well-formedness and closedness backward. -/
 theorem sharedBwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx}

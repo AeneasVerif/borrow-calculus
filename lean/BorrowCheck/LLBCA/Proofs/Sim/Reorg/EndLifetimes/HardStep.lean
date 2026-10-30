@@ -1148,8 +1148,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       (hvWf.weak hD).sharedCore_wf hD
     have hcoreShared : Pin D Δ (.ext (Γ.killSet Alpha)) ∅ .sharedStrict
           (v.sharedCore D) v'_c.toBC :=
-      hcoreBC.snoc (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict
-        hvUp.toExt)
+      Pin.snoc hD (hvWf.weak hD).toBCWF hcoreBC
+        (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict hvUp.toExt)
     have hcmbWf :
         (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) ∅ true :=

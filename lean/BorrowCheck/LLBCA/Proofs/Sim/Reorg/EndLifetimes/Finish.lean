@@ -2638,9 +2638,9 @@ private theorem extSubtypePinnedEnd {Δ : TyVarCtx} (hD : D.WellFormed)
     (hw : τ₀.WellFormed D Δ.toBC)
     (h₀ : τ₀.EndLifetimes D Γ τ'₀) (h₁ : τ₁.EndLifetimes D Γ τ'₁) :
     Pin D Δ (.ext Γ) ∅ m τ'₀ τ'₁ :=
-  (Pin.of_ext (extSubtype_endLifetimes_self hD (fun _ hx => hx) ∅ m hw h₀).1).trans
-    (h.trans (Pin.of_ext
-      (extSubtype_endLifetimes_self hD (fun _ hx => hx) ∅ m (h.wf_fwd hD hw) h₁).2))
+  have hs₀ := (extSubtype_endLifetimes_self hD (fun _ hx => hx) ∅ m hw h₀).1
+  Pin.cons hD (hs₀.wf_bwd hD hw) hs₀ (Pin.snoc hD (h.wf_fwd hD hw) h
+    (extSubtype_endLifetimes_self hD (fun _ hx => hx) ∅ m (h.wf_fwd hD hw) h₁).2)
 
 private theorem subtypeSequence.endLifetimesCtx {Δ : TyVarCtx}
     (hD : D.WellFormed)

@@ -102,7 +102,13 @@ theorem Pin.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     Pin D Δ Γ Α m (a.expandFn s c) (b.expandFn s c) :=
   h.mapInv (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed) (BC.Value.expandFn s c)
     ⟨hw, hc⟩
-    (fun _ m₁ _ _ ⟨hwa, hca⟩ hm₁ hab =>
+    (fun _ _ hA => ⟨hA.1, fun f hf hm => hA.2.1 f hf (by
+      simp only [Finset.mem_union] at hm ⊢
+      rcases hm with (hm | hm) | hm
+      · exact Or.inl (Or.inl hm)
+      · exact Or.inl (Or.inr (BC.Value.allLifetimes_expand s c _ f hm))
+      · exact Or.inr (BC.Value.allLifetimes_expand s c _ f hm)), hA.2.2⟩)
+    (fun _ _ _ m₁ _ _ _ _ ⟨hwa, hca⟩ hm₁ hab =>
       ⟨⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩, m₁, hm₁,
         hab.expandRec hD s c hwa hca (inter_eq_empty_of_forall (fun γ _ hγ => by
           change γ ∈ Γ.consumed at hγ
