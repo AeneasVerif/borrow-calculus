@@ -663,14 +663,149 @@ private theorem HasTypeY.forgetA_step (hD : D.WellFormed) (n : Nat)
           BC.ExtLftCtx.ext]
       rw [heq]
       exact hf'
-  | fold =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    -- TODO(exadt-w3): forgettability from HasType-Fold: the `chain_forget` of the folded type
-    -- `T⟨α⃗'^?⟩⟨τ⃗'⟩` must be inverted into per-field `chain_forget`s at the field types
-    -- `σ(field_k)` (binding `η⃗` as Forgettable-Adt's own list), as `chainForget.cons_inv_mu`
-    -- does for a constructor type; then each field is transported by `ihn` as in the
-    -- HasType-Cons case.
-    sorry
+  | @fold Γe Αt Y U source target T T_d c αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα
+      hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs
+      hdisjU hall _ =>
+    -- as HasType-Cons, the fields following the instantiated field types `σ(field_k)` of the
+    -- folded type (`chainForget.spine_inv_mu` from the folded `T⟨α⃗'⟩⟨τ⃗'⟩` at `η⃗`)
+    intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
+      hSH hcf _
+    subst hsrc htgt
+    have hty : HasTypeY D Δ Γe Αt Y U (.adt T c true αs? τs υs ηs)
+        (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
+      .fold rfl rfl hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum
+        hfund hlenU hsumU hUs hdisjU hall
+    have hwa : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormed D Δ.toBC :=
+      (hty.toChain hx).wf_fwd hD (Value.WellFormed.toBC_wf hD hwf)
+    obtain ⟨⟨T_d', hd', hshape, _, hlenτs, _, _, _⟩, hwvs, _⟩ := hwf
+    obtain rfl := hd.unique hd'
+    have hlenτf : τf.length = υs.length := by
+      rw [← hσ]
+      simp only [BC.TypeDecl.fieldTypes, List.length_map]
+      exact hlenυ.symm
+    have hwτf : ∀ τ ∈ τf, τ.WellFormed D Δ.toBC := by
+      intro τ hτ
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
+      have hkυ : k < υs.length := by omega
+      exact ((hall k hkυ hk (by omega) (by omega)).toChain
+        (by simpa [BC.ExtLftCtx.withConsumed] using hx)).wf_fwd hD
+        (Value.WellFormed.toBC_wf hD (Values.WellFormed.get hwvs k hkυ))
+    have hspine : ConsSpine D T c (.adt T (αs'.map BC.LftVar.ofOpt) τs') τf :=
+      .adt rfl hd hn (by simpa using hlenη) hσ.symm
+    obtain ⟨hlive, hΑZ, hnb⟩ := hb.side
+    obtain ⟨γs, Zs, hlenZ, hsumZ, hnd, hγT, hcomp⟩ :=
+      hcf.spine_inv_mu hD hspine hwa hlive hΑZ hwτf hnb
+    have hsumZ' : lftBudgetSum Zs ≤ Z := le_trans (Multiset.le_add_left _ _) hsumZ
+    have hsumY : lftBudgetSum Ys ≤ Y := le_trans (Multiset.le_add_left _ _) hsum
+    have hγZ : ∀ γ ∈ γs, γ ∈ Z := fun γ hγ =>
+      Multiset.mem_of_le hsumZ (Multiset.mem_add.mpr (Or.inl (Multiset.mem_coe.mpr hγ)))
+    have hlenYZ : (List.zipWith (· + ·) Ys Zs).length = υs.length := by
+      simp [hlenY, hlenZ, hlenτf]
+    have hget : ∀ i (hiY : i < Ys.length) (hiZ : i < Zs.length)
+        (hi : i < (List.zipWith (· + ·) Ys Zs).length),
+        (List.zipWith (· + ·) Ys Zs)[i] = Ys[i] + Zs[i] :=
+      fun i _ _ _ => List.getElem_zipWith ..
+    have hsum' : lftBudgetSum (List.zipWith (· + ·) Ys Zs) ≤ Y + Z := by
+      unfold lftBudgetSum at hsumY hsumZ' ⊢
+      rw [sum_zipWith_add Ys Zs (by omega)]
+      exact add_le_add hsumY hsumZ'
+    have hγsum : (γs : Multiset Lifetime) + lftBudgetSum (List.zipWith (· + ·) Ys Zs) ≤ Y + Z := by
+      unfold lftBudgetSum at hsumY hsumZ ⊢
+      rw [sum_zipWith_add Ys Zs (by omega), add_left_comm]
+      exact add_le_add hsumY hsumZ
+    have hμS : ∀ x ∈ S, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) μ :=
+      fun x hx => LftCtx.not_le_of_hidden (hSH x hx) hb.2.2
+    have hηS : ∀ η ∈ ηs, η ∈ S := fun η hη => hH η (by
+      simp only [Value.hiddenOf, Value.hiddenAdt, Multiset.mem_add, Finset.mem_val,
+        Finset.mem_union, List.mem_toFinset]
+      exact Or.inl (Or.inr hη))
+    have hγS : ∀ γ ∈ γs, γ ∈ S := fun γ hγ =>
+      hS γ (Multiset.mem_add.mpr (Or.inr (hγZ γ hγ)))
+    have hγL : ∀ γ ∈ γs, γ ∈ (Γ : BC.LftCtx).live := fun γ hγ => by
+      by_contra hn'
+      exact hlive γ (hγZ γ hγ) (.mem hn')
+    obtain ⟨Γp, hΓp, hHp, hLp⟩ := LftCtx.exists_extend_leEach Γ hb.2.2 hγL
+    obtain ⟨hRp, hRt⟩ := ExtConeLe.binders (Γ₀ := (Γ : BC.LftCtx)) hμS hηS hγS
+    have hFp : (Γp : BC.LftCtx).frozen = (Γ : BC.LftCtx).frozen := by
+      rw [hΓp]
+      exact BC.LftCtx.extend_leEach_frozen hγL
+    have hleP : BC.Ctx.Le (Γ : BC.LftCtx) (Γp : BC.LftCtx) := by
+      rw [hΓp]
+      exact BC.Ctx.Le.self_extend_nil _ _
+    have hconeP : ConeOn S (Γ : BC.LftCtx) (Γp : BC.LftCtx) := by
+      rw [hΓp]
+      exact hRp.2.2.2.2
+    refine .adt (γs := γs) rfl hd hshape hlenτs.symm hn hlenυ (fun h => absurd h (by simp))
+      (fun h => absurd h (by simp)) (fun hne => ?_) (by simp [BC.ExtLftCtx.ext]) rfl hlenYZ
+      hlenYZ (fun _ => ⟨hsum', hγsum, fun i hi hi' => ?_⟩) (fun h => absurd h (by simp))
+      (fun _ _ _ => le_rfl) (fun i hi hi' _ => ?_)
+    · obtain ⟨-, T_d', hd', hlen'⟩ := hγT hne
+      obtain rfl := hd.unique hd'
+      exact ⟨hlen', hnd⟩
+    · have hiY : i < Ys.length := by omega
+      have hiZ : i < Zs.length := by omega
+      rw [hget i hiY hiZ hi']
+      exact le_trans (hfund i hi hiY) (Multiset.le_add_right _ _)
+    · have hiY : i < Ys.length := by omega
+      have hiZ : i < Zs.length := by omega
+      have hiU : i < Us.length := by omega
+      have hiτ : i < τf.length := by omega
+      rw [hget i hiY hiZ hi']
+      have hZi : Zs[i] ≤ Z := le_trans (lftBudgetSum_ge hiZ) hsumZ'
+      have hYi : Ys[i] ≤ Y := le_trans (lftBudgetSum_ge hiY) hsumY
+      have hYZi : Ys[i] + Zs[i] ≤ Y + Z := add_le_add hYi hZi
+      have hr : Read (.adt T c true αs? τs υs ηs) [.field i] υs[i] :=
+        .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
+      have hHi : ∀ x ∈ υs[i].hiddenOf, x ∈ S :=
+        Value.hiddenOf_child_sub (u := .adt T c true αs? τs υs ηs) (e := .field i)
+          (List.getElem?_eq_getElem hi) hH
+      have hlt : sizeOf υs[i] < sizeOf (Value.adt T c true αs? τs υs ηs) := by
+        have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        simp only [Value.adt.sizeOf_spec]
+        omega
+      have hwi := Values.WellFormed.get hwvs i hi
+      -- the field's typing, moved into `Γ ∪ {μ^? ≤ γ⃗}`
+      have htyi := hall i hi hiτ hiY hiU
+      have hRi : ExtConeLe S
+          (Γe.withConsumed (Γe.consumed ∪ (lftBudgetSumExcept Us i).toFinset))
+          ⟨(Γp : BC.LftCtx), ∅, (Γe.withConsumed
+            (Γe.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed⟩ :=
+        ⟨by simpa [BC.ExtLftCtx.withConsumed] using hx, rfl, rfl,
+          by simpa [BC.ExtLftCtx.withConsumed, hctx] using hleP,
+          by simpa [BC.ExtLftCtx.withConsumed, hctx] using hconeP⟩
+      have htyp := HasTypeY.mono_cone hD htyi hRi (LLBCA.LftSet.Retarget.refl' _) (hUs i hiU hiY)
+        (fun x hx => hS x (Multiset.mem_add.mpr (Or.inl (Multiset.mem_of_le hYi hx))))
+        hHi ⟨_, _, _, hwi⟩
+      have hcp : chainForget D Δ (.ext (Γp : BC.LftCtx)) μ Α Zs[i] inside τf[i] := by
+        rw [hΓp]
+        exact chainForgetExt.lift hD hRp (fun x hx => hS x (Multiset.mem_add.mpr
+          (Or.inr (Multiset.mem_of_le hZi hx)))) (hwτf _ (List.getElem_mem hiτ))
+          (hcomp i hiτ hiZ)
+      have hf := ihn Γp (by omega) htyp rfl rfl
+        (fun Γ' w hw' => hA Γ' w (le_trans hw' (le_of_lt hlt)))
+        μ Α Αw S Zs[i] inside allowDead
+        (Value.WellFormed.to_binders hD hleP hconeP hHp hLp hFp hHi hwi) (hret.ctxLe hleP)
+        (hrett.ctxLe hleP) (fun a ha => hS a (Multiset.mem_of_le hYZi ha)) hHi
+        ((hb.mono hZi).of_hidden_eq hHp) (fun γ hγ => by
+          rw [hHp]
+          exact hYH γ (Multiset.mem_of_le hYi hγ)) ((hside.read hr).of_hidden_eq hHp)
+        (hdist.read hr) (hUs i hiU hiY) (fun a ha => by
+          rw [hHp]
+          exact hSH a ha) hcp ((hfund i hi hiY).trans (Multiset.le_add_right _ _))
+      rw [hΓp] at hf
+      have hf' := Forgettable.mono_cone hD hf hRt (LLBCA.LftSet.Retarget.refl' _)
+        (fun a ha => hS a (Multiset.mem_of_le hYZi ha)) hHi ⟨_, _, _, hwi⟩
+      have heq : (((BC.ExtLftCtx.ext (Γ : BC.LftCtx)).extendC
+          (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).withConsumed
+          (if true = true then ((BC.ExtLftCtx.ext (Γ : BC.LftCtx)).extendC
+            (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)).consumed
+            else ∅)) =
+          .ext ((Γ : BC.LftCtx).extend [] (BC.LftOptConstraint.leEach μ (ηs ++ γs))) := by
+        rw [BC.ExtLftCtx.extendC_leEach_union]
+        simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.ExtLftCtx.withConsumed,
+          BC.ExtLftCtx.ext]
+      rw [heq]
+      exact hf'
   | @cyclicMutBorrow Γe Αt Y U Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc
       htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hty _ =>
     -- the whole value at its image (`ChainTransportW`), the typing being a chain from the image

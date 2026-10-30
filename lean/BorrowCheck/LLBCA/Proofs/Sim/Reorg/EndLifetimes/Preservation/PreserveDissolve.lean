@@ -211,29 +211,9 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
   have hleaf_b : Value.EndWriteLeaf D Δ (Γ.killSet Alpha)
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) :=
-    Value.EndWriteLeaf.of_step hinv.wellFormed.declsWf (hborrowWf.weak hinv.wellFormed.declsWf)
-      hdeadGrows.le
-      (by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, Finset.empty_val,
-          zero_add, Multiset.coe_toList]
-        refine Multiset.le_iff_count.mpr fun x => ?_
-        simp only [Multiset.count_sub, Multiset.count_add]
-        omega)
-      (by
-        -- TODO(exadt-w3): CMB → DMB under own-list typing (Q2). A cyclic mutable borrow now has
-        -- a structural rule (HasType-CyclicMutableBorrow), so `Value.EndWriteLeaf.of_step` does
-        -- not apply. A dedicated leaf (HasType-Tail over HasType-Exact of the dead borrow along
-        -- the chain, binding `Y₂ ⊆ hidden(v_c) ≤ ηr₁`) needs `Y₂ ⊆ Y + S` (HasType-Tail:
-        -- `Y₁ ⊎ Y₂ ⊆ Y`), but HasType-CyclicMutableBorrow charges `Y₂` to the binding budget
-        -- `U` only, never to the funding budget `Y`: a CMB typed at `Y = ∅` inside the content
-        -- of a mutable borrow (HasType-MutableBorrow only asks `Y_c ⊆ Y`) makes the leaf
-        -- statement `Value.EndWriteLeaf` false. Missing: either the premise `Y₂ ⊆ Y` in
-        -- HasType-CyclicMutableBorrow (rule change, owner decision), or a write-back that
-        -- re-funds the typing along the path (`HasTypeY.refund`, so that `hidden(old) ⊆ Y` at
-        -- the leaf; needs `HiddenDistinct` threaded through `HasTypeY.write_back_grow`).
-        sorry)
+    Value.EndWriteLeaf.cyclicMutBorrow_deadMutBorrow hinv.wellFormed.declsWf
+      (hborrowWf.weak hinv.wellFormed.declsWf) hdeadGrows.le
       (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin hnewBC_b
-      (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
