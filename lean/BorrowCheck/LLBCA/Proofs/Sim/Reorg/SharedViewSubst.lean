@@ -17,6 +17,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExtSubstCompat
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.HasTypeSubst
 public import BorrowCheck.LLBCA.Proofs.Typing.PinCollapse
+public import BorrowCheck.LLBCA.Proofs.Typing.PinRebind
 
 @[expose] public section
 
@@ -851,10 +852,292 @@ theorem BC.Value.WellFormed.of_substLifetimes_fin (hD : D.WellFormed) {Δ : BC.T
       case neg => simp only [Function.comp_apply, hfixed (σ x) hβ]
     case neg => simp only [Function.comp_apply, hfixed x hx]
 
+/-- The alias context of a collapse of `α` onto `σ(α) ≠ α` (`Γ₀ ⊢ α = σ(α)`, every other
+    lifetime fixed), as in `Pin.collapse_sharedStrict`: aliases `fs` of `κs` for a pinned
+    relation over `ext(Γ₀)` chosen away from `α` and `σ(α)` give aliases of the collapsed
+    endpoints over `ext(σ(Γ₀))` (with `α` an alias of `σ(α)` when `α` is live), whose alias
+    context weakens the original one and makes `α` and `σ(α)` equivalent. -/
+private theorem collapse_aliases {Γ₀ : BC.LftCtx} {σ : Lifetime → Lifetime} {α : Lifetime}
+    (hfixed : ∀ α' ≠ α, σ α' = α') (hne : σ α ≠ α) (heq : BC.LftEq Γ₀ (some α) (some (σ α)))
+    {fs κs : List Lifetime} {τ τ' : BC.Value} (hA : Pin.Aliases (.ext Γ₀) fs κs τ τ')
+    (hS : ∀ f ∈ fs, f ∉ ({α, σ α} : Finset Lifetime)) :
+    ∃ fs' κs', Pin.Aliases (.ext (Γ₀.substLifetimes σ)) fs' κs' (τ.substLifetimes σ)
+        (τ'.substLifetimes σ) ∧
+      BC.Ctx.Le (Pin.aliasLft Γ₀ fs κs) (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs') ∧
+      BC.LftEq (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs') (some α) (some (σ α)) := by
+  have hSα : ∀ f ∈ fs, f ≠ α := fun f hf he => hS f hf (by simp [he])
+  have hSβ : ∀ f ∈ fs, f ≠ σ α := fun f hf he => hS f hf (by simp [he])
+  have hfresh : ∀ f ∈ fs, f ∉ Γ₀.lifetimes ∧ f ∉ τ.allLifetimes ∧ f ∉ τ'.allLifetimes := by
+    intro f hf
+    have := hA.2.2.1 f hf
+    rw [BC.ExtLftCtx.lifetimes_ext] at this
+    simp only [Finset.mem_union, not_or] at this
+    exact ⟨this.1.1, this.1.2, this.2⟩
+  have hκ : ∀ κ ∈ κs, κ ∈ Γ₀.live := hA.2.2.2
+  have hκσ : ∀ κ ∈ κs.map σ, κ ∈ (Γ₀.substLifetimes σ).live := by
+    intro κ hm
+    obtain ⟨κ₀, hκ₀, rfl⟩ := List.mem_map.mp hm
+    exact Finset.mem_image_of_mem σ (hκ κ₀ hκ₀)
+  have hmemimg : ∀ x, x ∈ (BC.ExtLftCtx.ext (Γ₀.substLifetimes σ)).lifetimes ∪
+      (τ.substLifetimes σ).allLifetimes ∪ (τ'.substLifetimes σ).allLifetimes →
+      x = σ α ∨ ((x ∈ Γ₀.lifetimes ∨ x ∈ τ.allLifetimes ∨ x ∈ τ'.allLifetimes) ∧ x ≠ α) := by
+    intro x hm
+    rw [BC.ExtLftCtx.lifetimes_ext, BC.Value.allLifetimes_substLifetimes,
+      BC.Value.allLifetimes_substLifetimes] at hm
+    replace hm : x ∈ (Γ₀.lifetimes ∪ τ.allLifetimes ∪ τ'.allLifetimes).image σ := by
+      rw [Finset.image_union, Finset.image_union]
+      simp only [Finset.mem_union] at hm ⊢
+      rcases hm with (hm | hm) | hm
+      case inl.inl => exact Or.inl (Or.inl (Pin.lifetimes_substLifetimes_subset σ Γ₀ hm))
+      case inl.inr => exact Or.inl (Or.inr hm)
+      case inr => exact Or.inr hm
+    rcases Pin.collapse_mem_image hfixed hm with he | ⟨hm, hxα⟩
+    case inl => exact Or.inl he
+    case inr =>
+      simp only [Finset.mem_union] at hm
+      refine Or.inr ⟨?_, hxα⟩
+      rcases hm with (hm | hm) | hm
+      case inl.inl => exact Or.inl hm
+      case inl.inr => exact Or.inr (Or.inl hm)
+      case inr => exact Or.inr (Or.inr hm)
+  have hfsfresh : ∀ f ∈ fs, f ∉ (BC.ExtLftCtx.ext (Γ₀.substLifetimes σ)).lifetimes ∪
+      (τ.substLifetimes σ).allLifetimes ∪ (τ'.substLifetimes σ).allLifetimes := by
+    intro f hf hm
+    rcases hmemimg f hm with he | ⟨hm, -⟩
+    case inl => exact hSβ f hf he
+    case inr =>
+      obtain ⟨h₁, h₂, h₃⟩ := hfresh f hf
+      rcases hm with hm | hm | hm
+      case inl => exact h₁ hm
+      case inr.inl => exact h₂ hm
+      case inr.inr => exact h₃ hm
+  have hlive₀ := Pin.aliasLft_live (Γ₀ := Γ₀) (fs := fs) hκ
+  have hzip : ∀ p ∈ fs.zip κs, (p.1, σ p.2) ∈ fs.zip (κs.map σ) := by
+    intro p hp
+    rw [List.zip_map_right]
+    exact List.mem_map_of_mem hp
+  by_cases hαl : α ∈ Γ₀.live
+  case pos =>
+    -- `α` becomes an alias of `σ(α)`
+    have hβl : σ α ∈ Γ₀.live := heq.1.live hαl
+    have hκ' : ∀ κ ∈ σ α :: κs.map σ, κ ∈ (Γ₀.substLifetimes σ).live := by
+      intro κ hm
+      rcases List.mem_cons.mp hm with rfl | hm
+      case inl => exact Finset.mem_image_of_mem σ hαl
+      case inr => exact hκσ κ hm
+    have hlive' := Pin.aliasLft_live (Γ₀ := Γ₀.substLifetimes σ) (fs := α :: fs) hκ'
+    have hαβ : BC.LftEq (Pin.aliasLft (Γ₀.substLifetimes σ) (α :: fs) (σ α :: κs.map σ))
+        (some α) (some (σ α)) := by
+      have hp : (α, σ α) ∈ (α :: fs).zip (σ α :: κs.map σ) := by
+        rw [List.zip_cons_cons]
+        exact List.mem_cons_self
+      exact ⟨.assum ((Pin.mem_aliasLft_constraints hκ').mpr (Or.inr ⟨_, hp, Or.inl rfl⟩)),
+        .assum ((Pin.mem_aliasLft_constraints hκ').mpr (Or.inr ⟨_, hp, Or.inr rfl⟩))⟩
+    have hσeq : ∀ x, BC.LftEq (Pin.aliasLft (Γ₀.substLifetimes σ) (α :: fs) (σ α :: κs.map σ))
+        (some x) (some (σ x)) := by
+      intro x
+      by_cases hx : x = α
+      case pos =>
+        subst hx
+        exact hαβ
+      case neg =>
+        rw [hfixed x hx]
+        exact ⟨.refl rfl, .refl rfl⟩
+    refine ⟨α :: fs, σ α :: κs.map σ, ⟨?_, ?_, ?_, hκ'⟩, ⟨?_, ?_⟩, hαβ⟩
+    case refine_1 => simp [hA.1]
+    case refine_2 => exact List.nodup_cons.mpr ⟨fun hm => hSα α hm rfl, hA.2.1⟩
+    case refine_3 =>
+      intro f hf
+      rcases List.mem_cons.mp hf with rfl | hf
+      case inl =>
+        intro hm
+        rcases hmemimg f hm with he | ⟨-, hne'⟩
+        case inl => exact hne he.symm
+        case inr => exact hne' rfl
+      case inr => exact hfsfresh f hf
+    case refine_4 =>
+      intro c hc
+      rcases (Pin.mem_aliasLft_constraints hκ).mp hc with hc | ⟨p, hp, hcp⟩
+      case inl =>
+        have h₁ : LftLe (Pin.aliasLft (Γ₀.substLifetimes σ) (α :: fs) (σ α :: κs.map σ))
+            (some (σ c.shorter)) (some (σ c.longer)) :=
+          .assum (α := σ c.shorter) (β := σ c.longer)
+            ((Pin.mem_aliasLft_constraints hκ').mpr (Or.inl (Finset.mem_image_of_mem _ hc)))
+        exact ((hσeq _).1.trans h₁).trans (hσeq _).2
+      case inr =>
+        have hp' : (p.1, σ p.2) ∈ (α :: fs).zip (σ α :: κs.map σ) := by
+          rw [List.zip_cons_cons]
+          exact List.mem_cons_of_mem _ (hzip p hp)
+        rcases hcp with rfl | rfl
+        case inl =>
+          exact (LftLe.assum ((Pin.mem_aliasLft_constraints hκ').mpr
+            (Or.inr ⟨_, hp', Or.inl rfl⟩))).trans (hσeq p.2).2
+        case inr =>
+          exact (hσeq p.2).1.trans (LftLe.assum ((Pin.mem_aliasLft_constraints hκ').mpr
+            (Or.inr ⟨_, hp', Or.inr rfl⟩)))
+    case refine_5 =>
+      intro x hx
+      refine .mem fun hl => hx ?_
+      change x ∈ (Pin.aliasLft Γ₀ fs κs).live
+      change x ∈ (Pin.aliasLft (Γ₀.substLifetimes σ) (α :: fs) (σ α :: κs.map σ)).live at hl
+      rw [hlive', Finset.mem_union, List.mem_toFinset, List.mem_cons] at hl
+      rw [hlive₀, Finset.mem_union, List.mem_toFinset]
+      rcases hl with hl | hl | hl
+      case inl =>
+        rcases Pin.collapse_mem_image hfixed hl with rfl | ⟨hl, -⟩
+        case inl => exact Or.inl hβl
+        case inr => exact Or.inl hl
+      case inr.inl =>
+        subst hl
+        exact Or.inl hαl
+      case inr.inr => exact Or.inr hl
+  case neg =>
+    -- `α` and `σ(α)` are dead, and so equal
+    have hβl : σ α ∉ Γ₀.live := fun h => hαl (heq.2.live h)
+    have hfixL : ∀ x ∈ Γ₀.live, σ x = x := fun x hx => hfixed x (fun he => hαl (he ▸ hx))
+    have hlimg : ∀ x ∈ (Γ₀.substLifetimes σ).live, x ∈ Γ₀.live := by
+      intro x hx
+      obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+      rw [hfixL y hy]
+      exact hy
+    have hlive' := Pin.aliasLft_live (Γ₀ := Γ₀.substLifetimes σ) (fs := fs) hκσ
+    have hdead : ∀ x, x ∉ Γ₀.live → x ∉ fs →
+        LftDead (Pin.aliasLft (Γ₀.substLifetimes σ) fs (κs.map σ)) (some x) := by
+      intro x hx hxf
+      refine .mem fun hl => ?_
+      change x ∈ (Pin.aliasLft (Γ₀.substLifetimes σ) fs (κs.map σ)).live at hl
+      rw [hlive', Finset.mem_union, List.mem_toFinset] at hl
+      rcases hl with hl | hl
+      case inl => exact hx (hlimg x hl)
+      case inr => exact hxf hl
+    have hαβ : BC.LftEq (Pin.aliasLft (Γ₀.substLifetimes σ) fs (κs.map σ))
+        (some α) (some (σ α)) :=
+      ⟨.deadLe (hdead α hαl fun hm => hSα α hm rfl),
+        .deadLe (hdead (σ α) hβl fun hm => hSβ (σ α) hm rfl)⟩
+    refine ⟨fs, κs.map σ, ⟨?_, hA.2.1, hfsfresh, hκσ⟩, ⟨?_, ?_⟩, hαβ⟩
+    case refine_1 => simp [hA.1]
+    case refine_2 =>
+      intro c hc
+      rcases (Pin.mem_aliasLft_constraints hκ).mp hc with hc | ⟨p, hp, hcp⟩
+      case inl =>
+        have hs := hfixL _ (Γ₀.liveValid c hc).1
+        have hl := hfixL _ (Γ₀.liveValid c hc).2
+        have h₁ : LftLe (Pin.aliasLft (Γ₀.substLifetimes σ) fs (κs.map σ))
+            (some (σ c.shorter)) (some (σ c.longer)) :=
+          .assum (α := σ c.shorter) (β := σ c.longer)
+            ((Pin.mem_aliasLft_constraints hκσ).mpr (Or.inl (Finset.mem_image_of_mem _ hc)))
+        rwa [hs, hl] at h₁
+      case inr =>
+        have hp' : (p.1, p.2) ∈ fs.zip (κs.map σ) := by
+          have := hzip p hp
+          rwa [hfixL _ (hκ _ (List.of_mem_zip hp).2)] at this
+        exact .assum ((Pin.mem_aliasLft_constraints hκσ).mpr (Or.inr ⟨_, hp', hcp⟩))
+    case refine_3 =>
+      intro x hx
+      refine hdead x (fun hl => hx ?_) fun hm => hx ?_
+      case refine_1 =>
+        change x ∈ (Pin.aliasLft Γ₀ fs κs).live
+        rw [hlive₀]
+        exact Finset.mem_union_left _ hl
+      case refine_2 =>
+        change x ∈ (Pin.aliasLft Γ₀ fs κs).live
+        rw [hlive₀]
+        exact Finset.mem_union_right _ (List.mem_toFinset.mpr hm)
+
+/-- The source of an alias chain to a well-formed type is well formed. -/
+private theorem aliasRel_wf_bwd (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {M : BC.ExtSubtypeMode → Prop} {a b : BC.Value}
+    (h : Pin.AliasRel D Δ Γ Α M a b) (hw : b.WellFormed D Δ.toBC) : a.WellFormed D Δ.toBC := by
+  obtain ⟨fs, κs, -, hc⟩ := h
+  induction hc using Relation.ReflTransGen.head_induction_on with
+  | refl => exact hw
+  | head hs _ ih =>
+    obtain ⟨X, m', -, hX⟩ := hs
+    exact hX.wf_bwd hD ih
+
+/-- A mode whose lifetime is `α` is `shared-exists(α)`. -/
+private theorem eq_sharedExists_of_mem {m : BC.ExtSubtypeMode} {α : Lifetime}
+    (h : α ∈ m.lifetimes) : m = .sharedExists (some α) := by
+  cases m with
+  | regular => simp [BC.ExtSubtypeMode.lifetimes] at h
+  | fnptr => simp [BC.ExtSubtypeMode.lifetimes] at h
+  | sharedStrict => simp [BC.ExtSubtypeMode.lifetimes] at h
+  | sharedExists r =>
+    rcases r with _ | z
+    case none => simp [BC.ExtSubtypeMode.lifetimes] at h
+    case some =>
+      simp only [BC.ExtSubtypeMode.lifetimes, Option.toList_some, List.toFinset_cons,
+        List.toFinset_nil, insert_empty_eq, Finset.mem_singleton] at h
+      rw [h]
+
+/-- The normalized steps of a pinned relation over the alias context `Θ`, carried to an alias
+    context `T` weakening it in which `α ≡ β`. A step in `shared-exists(α)` is renamed along the
+    swap of `α` and `β` (`Pin.ext_step_rename`), so that its mode becomes `shared-exists(β)`,
+    between steps binding nothing which relate its endpoints to their renamings
+    (`Pin.equiv_step`, in a mode `m_t` of the target condition); the other steps are carried as
+    they are (`Pin.step_mono`). -/
+private theorem collapse_qsteps (hD : D.WellFormed) {Δ : TyVarCtx} {Θ T : BC.LftCtx}
+    (hle : BC.Ctx.Le Θ T) {α β : Lifetime} (hαβ : BC.LftEq T (some α) (some β))
+    {M Mt : BC.ExtSubtypeMode → Prop} (hsh : ∀ m', M m' → m'.IsShared)
+    (hMt : ∀ m', M m' → α ∉ m'.lifetimes → Mt m')
+    (hMtα : ∀ m', M m' → α ∈ m'.lifetimes → Mt (.sharedExists (some β)))
+    {mt : BC.ExtSubtypeMode} (hmt : Mt mt) {a b : BC.Value}
+    (h : Relation.ReflTransGen
+      (Pin.QStep D Δ Θ M (fun X m' => ∀ x ∈ m'.lifetimes, x ∉ X)) a b) :
+    Relation.ReflTransGen (fun x y => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode), Mt m' ∧
+      BC.ExtSubtype D Δ.toBC ⟨T, X, ∅⟩ ∅ m' x y) a b := by
+  have hπ := Pin.lftEq_swap hαβ
+  induction h with
+  | refl => exact .refl
+  | @tail x y _ hs ih =>
+    obtain ⟨X, m', hm, hq, hwx, hX⟩ := hs
+    have hwy := hX.wf_fwd hD hwx
+    by_cases hα : α ∈ m'.lifetimes
+    case neg =>
+      exact ih.tail ⟨X, m', hMt m' hm hα, Pin.step_mono hD hle (Or.inl (hsh m' hm))
+        (Pin.modeOk_of hq) hwx hwy hX⟩
+    case pos =>
+      have hMβ := hMtα m' hm hα
+      have hαX : α ∉ X := hq α hα
+      obtain rfl := eq_sharedExists_of_mem hα
+      have h₂ := Pin.ext_step_rename (Equiv.swap α β) (by simp [BC.LftSet.lifetimes]) hX
+      have hmode : (BC.ExtSubtypeMode.sharedExists (some α)).substLifetimes (Equiv.swap α β) =
+          .sharedExists (some β) := by
+        simp only [BC.ExtSubtypeMode.substLifetimes, Option.map_some, Equiv.swap_apply_left]
+      rw [hmode] at h₂
+      have hle' := Pin.ctxLe_substLifetimes (Equiv.swap α β) hle hπ
+      have hok : BC.ExtSubtypeMode.ModeOk ⟨T, X.image (Equiv.swap α β), ∅⟩
+          (.sharedExists (some β)) := by
+        refine Pin.modeOk_of fun z hz hzX => ?_
+        have hzβ : z = β := by
+          simpa only [BC.ExtSubtypeMode.lifetimes, Option.toList_some, List.toFinset_cons,
+            List.toFinset_nil, insert_empty_eq, Finset.mem_singleton] using hz
+        subst hzβ
+        obtain ⟨w, hw, hwz⟩ := Finset.mem_image.mp hzX
+        have hwα : w = α := by
+          have := congrArg (Equiv.swap α z) hwz
+          rwa [Equiv.swap_apply_self, Equiv.swap_apply_right] at this
+        exact hαX (hwα ▸ hw)
+      have hmid := (BC.ExtSubtype.mono_gen_rp.1 h₂ hD
+        (BC.Value.WellFormed.substLifetimesR (Equiv.swap α β) hwx)
+        (BC.Value.WellFormed.substLifetimesR (Equiv.swap α β) hwy)
+        ⟨T, X.image (Equiv.swap α β), ∅⟩ ∅ (.sharedExists (some β))
+        ⟨hle', subset_rfl, subset_rfl, subset_rfl, fun _ _ h => absurd h (Finset.notMem_empty _)⟩
+        (Or.inl (Or.inr ⟨_, rfl⟩)) (fun _ hβ => Or.inl hβ) (BC.ExtSubtypeMode.Relax.refl _)
+        hok).1
+      have he₁ := (Pin.equiv_step hD (Equiv.swap α β) hπ mt hwx).1
+      have he₂ := (Pin.equiv_step hD (Equiv.swap α β) hπ mt hwy).2
+      exact ((ih.tail ⟨∅, mt, hmt, he₁⟩).tail ⟨_, _, hMβ, hmid⟩).tail ⟨∅, mt, hmt, he₂⟩
+
 open SubstTight in
 /-- **A bounded pinned relation renamed along a collapse** of `α` onto `σ(α)` (every other
     lifetime fixed), towards a well-formed type: in `shared-strict` by
-    `Pin.collapse_sharedStrict`; a trivial collapse is injective. -/
+    `Pin.collapse_sharedStrict`; a trivial collapse is injective. In `shared-exists(ρ)`, the
+    chain is normalized so that no step binds its mode lifetime (`Pin.AliasRel.normalize`) and
+    carried to the alias context of the collapse, where `α ≡ σ(α)` (`collapse_aliases`); a step
+    in `shared-exists(α)` (whose condition fails in `σ(Γ₀)`, where `α` is dead) is renamed into
+    one in `shared-exists(σ(α))` (`collapse_qsteps`), and the endpoints are related to their
+    collapsed images as in `Pin.collapse_core`. -/
 theorem PinB.substTight_collapse {Δ : TyVarCtx} (hD : D.WellFormed) {σ : Lifetime → Lifetime}
     {α : Lifetime} (hfixed : ∀ α' ≠ α, σ α' = α') : PinBSubstTransport D Δ σ := by
   intro Γ₀ hc U m a b hsh hwb h
@@ -879,14 +1162,103 @@ theorem PinB.substTight_collapse {Δ : TyVarCtx} (hD : D.WellFormed) {σ : Lifet
       rw [← BC.LftCtx.substLifetimesTight_eq hc Γ₀.frozenLive] at hpin
       exact hpin.toPinB_of_ne (fun _ h => by cases h) _
     case inr =>
-      -- TODO(exadt-w3): collapse of a bounded pinned relation in `shared-exists(ρ)`.
-      -- `Pin.collapse_sharedStrict` only covers `shared-strict`. Plan: carry the steps to
-      -- `ext(σ(Γ₀) ∪ {α ≡ σ(α)})` (`PinB.mono_shared`), read that context as the alias context
-      -- of `σ(Γ₀)` with the alias `α` of `σ(α)`, rename the step modes `shared-exists(μ)` with
-      -- `μ = α` to `shared-exists(σ(α))` there (`Pin.AliasRel.normalize`, then
-      -- `BC.ExtSubtype.sharedExists_equiv`), and relate the endpoints to their collapsed images
-      -- (`BC.ExtSubtype.of_mapOpt_equiv`), as in `Pin.collapse_core`.
-      exact sorry
+      have hwa := aliasRel_wf_bwd hD h hwb
+      have hshM : ∀ m', PinB.StepMode U (.ext Γ₀) (.sharedExists ρ) m' → m'.IsShared := by
+        intro m' hm'
+        rcases hm' with rfl | ⟨_, μ, -, rfl, -⟩
+        case inl => exact Or.inr ⟨_, rfl⟩
+        case inr => exact Or.inr ⟨μ, rfl⟩
+      obtain ⟨fs, κs, hA, hS, hcq⟩ := Pin.AliasRel.normalize hD
+        (PinB.StepMode.stable U Γ₀ (.sharedExists ρ)) hshM
+        (Q := fun X m' => ∀ x ∈ m'.lifetimes, x ∉ X) (fun _ _ h => h)
+        (fun _ _ x _ => Finset.notMem_empty x) (fun X m' _ hq => Pin.modeSel X m' hq) hwa h
+        {α, σ α}
+      obtain ⟨fs', κs', hA', hle, hαβ⟩ := collapse_aliases hfixed hne heq hA hS
+      have hl : ∀ x y : Option Lifetime, LftLe Γ₀ x y →
+          LftLe (Γ₀.substLifetimes σ) (x.map σ) (y.map σ) := by
+        intro x y hxy
+        have h' := BC.LftLe.substLifetimesTight σ (hc := hc) hxy
+        rwa [BC.LftCtx.substLifetimesTight_eq hc Γ₀.frozenLive] at h'
+      have hfixO : ∀ r : Option Lifetime, α ∉ (BC.ExtSubtypeMode.sharedExists r).lifetimes →
+          r.map σ = r := by
+        intro r hr
+        rcases r with _ | z
+        case none => rfl
+        case some =>
+          have hz : z ≠ α := by
+            intro hz
+            subst hz
+            simp [BC.ExtSubtypeMode.lifetimes] at hr
+          simp only [Option.map_some, hfixed z hz]
+      have hsteps := collapse_qsteps hD hle hαβ hshM
+        (Mt := PinB.StepMode (U.map (Option.map σ)) (.ext (Γ₀.substLifetimes σ))
+          (.sharedExists (ρ.map σ)))
+        (fun m' hm hα => by
+          rcases hm with rfl | ⟨ρ', μ, hρ', rfl, hρμ, hμU⟩
+          case inl => exact Or.inl (by rw [hfixO ρ hα])
+          case inr =>
+            obtain rfl : ρ' = ρ := (BC.ExtSubtypeMode.sharedExists.inj hρ').symm
+            have hμ := hfixO μ hα
+            refine Or.inr ⟨ρ'.map σ, μ, rfl, rfl, hμ ▸ hl _ _ hρμ, fun u hu => ?_⟩
+            obtain ⟨u₀, hu₀, rfl⟩ := List.mem_map.mp hu
+            exact hμ ▸ hl _ _ (hμU u₀ hu₀))
+        (fun m' hm hα => by
+          obtain rfl := eq_sharedExists_of_mem hα
+          rcases hm with hm | ⟨ρ', μ, hρ', hμ, hρμ, hμU⟩
+          case inl =>
+            obtain rfl : ρ = some α := (BC.ExtSubtypeMode.sharedExists.inj hm).symm
+            exact Or.inl rfl
+          case inr =>
+            obtain rfl : ρ' = ρ := (BC.ExtSubtypeMode.sharedExists.inj hρ').symm
+            obtain rfl : μ = some α := (BC.ExtSubtypeMode.sharedExists.inj hμ).symm
+            refine Or.inr ⟨ρ'.map σ, some (σ α), rfl, rfl, hl _ _ hρμ, fun u hu => ?_⟩
+            obtain ⟨u₀, hu₀, rfl⟩ := List.mem_map.mp hu
+            exact hl _ _ (hμU u₀ hu₀))
+        (Or.inl rfl) hcq
+      have hσT : ∀ x : Option Lifetime,
+          BC.LftEq (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs') (x.map σ) x := by
+        intro x
+        rcases x with _ | y
+        case none => exact ⟨.refl rfl, .refl rfl⟩
+        case some =>
+          by_cases hy : y = α
+          case pos =>
+            subst hy
+            exact ⟨hαβ.2, hαβ.1⟩
+          case neg =>
+            simp only [Option.map_some, hfixed y hy]
+            exact ⟨.refl rfl, .refl rfl⟩
+      have hEq : ∀ (τ : BC.Value) (g₁ g₂ : Option Lifetime → Option Lifetime),
+          (g₁ = Option.map σ ∧ g₂ = fun x => x) ∨ (g₁ = (fun x => x) ∧ g₂ = Option.map σ) →
+          (BC.ExtLftCtx.ext (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs')).EquivOn
+            τ.lifetimes g₁ g₂ := by
+        intro τ g₁ g₂ hg x _
+        refine ⟨?_, BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+        rcases hg with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        case inl => exact hσT x
+        case inr => exact ⟨(hσT x).2, (hσT x).1⟩
+      have hto : BC.ExtSubtype D Δ.toBC (.ext (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs')) ∅
+          (.sharedExists (ρ.map σ)) (a.substLifetimes σ) a := by
+        have h' := BC.ExtSubtype.of_mapOpt_equiv hD a hwa
+          (.ext (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs')) ∅ (.sharedExists (ρ.map σ))
+          (Option.map σ) (fun x => x) rfl (hEq a _ _ (Or.inl ⟨rfl, rfl⟩))
+        rwa [BC.Value.mapOptLifetimes_id, ← BC.Value.substLifetimes_eq_mapOpt] at h'
+      have hfrom : BC.ExtSubtype D Δ.toBC (.ext (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs')) ∅
+          (.sharedExists (ρ.map σ)) b (b.substLifetimes σ) := by
+        have h' := BC.ExtSubtype.of_mapOpt_equiv hD b hwb
+          (.ext (Pin.aliasLft (Γ₀.substLifetimes σ) fs' κs')) ∅ (.sharedExists (ρ.map σ))
+          (fun x => x) (Option.map σ) rfl (hEq b _ _ (Or.inr ⟨rfl, rfl⟩))
+        rwa [BC.Value.mapOptLifetimes_id, ← BC.Value.substLifetimes_eq_mapOpt] at h'
+      have hpin : PinB (U.map (Option.map σ)) D Δ (.ext (Γ₀.substLifetimes σ)) ∅
+          (.sharedExists (ρ.map σ)) (a.substLifetimes σ) (b.substLifetimes σ) := by
+        refine ⟨fs', κs', hA', Relation.ReflTransGen.head
+          ⟨∅, _, Or.inl rfl, by rw [Pin.ext_ctx]; exact hto⟩ ((Pin.rtg_mono ?_ hsteps).tail
+            ⟨∅, _, Or.inl rfl, by rw [Pin.ext_ctx]; exact hfrom⟩)⟩
+        intro x y hxy
+        obtain ⟨X, m', hm, hX⟩ := hxy
+        exact ⟨X, m', hm, by rw [Pin.ext_ctx]; exact hX⟩
+      rw [← BC.LftCtx.substLifetimesTight_eq hc Γ₀.frozenLive] at hpin
+      exact hpin
 
 /-- The substitutions of the simulation are injective or move a single lifetime. -/
 theorem PinBSubstTransport.of_fin {Δ : TyVarCtx} (hD : D.WellFormed) {σ : Lifetime → Lifetime}

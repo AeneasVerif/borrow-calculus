@@ -125,6 +125,11 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     -- to `Γ_l`) and is invisible in LLBC (`EnvToLLBC D Δ Ω₁ Ω_l` from
     -- `EnvToLLBC D Δ Ω Ω_l`), then `CodeStatementCases.match_case` restated with the
     -- refinement and the branch evaluated in `Γ_l` from `Ω₁`.
+    -- Obstacle (InstExists-Reveal): `ExecutionState` records `hidden_adt(Ω) ⊆ Γ.hidden` but
+    -- not that the hidden lists are pairwise distinct. Another ADT value of `Ω` sharing a
+    -- lifetime `η_l` of the revealed list keeps `σ(η_l) = γ_l` in its hidden list, and
+    -- `γ_l ∉ Γ_l.hidden`, so `ExecutionState Γ_l Ω₁` fails. Needs `Env.HiddenListsDistinct`
+    -- in `ExecutionState` (a Lean-only invariant: owner decision), preserved by every case.
     sorry
   case loopOutOfFuel =>
     intros
