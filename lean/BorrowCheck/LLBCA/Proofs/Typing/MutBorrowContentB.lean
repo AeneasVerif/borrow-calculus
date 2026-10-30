@@ -13,9 +13,9 @@
   (SharedSubtype-Exists-Subsume; `SharedSubtypeVTB.trans` in `shared-strict`;
   `SharedSubtypeVTB.liftStrict` when a strict view meets a `shared-exists` step). The views at
   mutable-borrow spines (SharedSubtype-Exists-Subsume, -Lower and the loan rules on the right)
-  are handled by `SharedSubtypeVTB.mutBorrow_spine_content`. The bounded
-  counterpart of `SharedSubtypeVT.mutBorrow_spine_components` (`MutBorrowComponents.lean`), whose
-  SharedSubtype-Lower case lacks this saturation.
+  are handled by `SharedSubtypeVTB.mutBorrow_spine_content`. Bounded
+  SharedSubtype-Lower nodes keep their inner mode below the bounds, whose saturation
+  (`Value.SatBelowModes`) the strict lifts need.
 
   Proof-only.
 -/

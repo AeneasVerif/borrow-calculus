@@ -32,7 +32,7 @@ def ExtModeBelowBounds (Γ : BC.LftCtx) (m : BC.ExtSubtypeMode) (U : List (Optio
   ∀ ρ, m = .sharedExists ρ → ∀ u ∈ U, LftLe Γ ρ u
 
 /-- `SharedSubtypeVTSat` for a bounded view, with the saturation below its bounds and its mode
-    below its bounds (Lean-only; the last conjunct added in session 59/60 for the mode lowerings
+    below its bounds (Lean-only; the last conjunct added in session 60 for the mode lowerings
     of SharedSubtype-MutableBorrow-Exists, `SharedSubtypeVTB.mutBorrowExists_content`). -/
 def SharedSubtypeVTSatB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (v : Value)
     (τ : BC.Value) : Prop :=
