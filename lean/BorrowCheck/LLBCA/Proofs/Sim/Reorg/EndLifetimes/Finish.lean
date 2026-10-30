@@ -5347,6 +5347,18 @@ private theorem Value.SatBelow.of_endLifetimes {Ξ Γ' : LftCtx} {H : Finset Lif
     obtain ⟨r, hr', hend'⟩ := hend.read_right hr
     exact ⟨r, hr', hend'.shcOpaque_left hx⟩
 
+/-- The hidden constraints justified inside a value below every lifetime bounded by `U` are kept
+    by ending lifetimes (`Value.SatBelow.of_endLifetimes` at the mode of each such lifetime). -/
+private theorem Value.SatBelowBound.of_endLifetimes {Ξ Γ' : LftCtx} {H : Finset Lifetime}
+    {U : List (Option Lifetime)} {v v' : Value} (hend : v.EndLifetimes D Ξ v')
+    (h : Value.SatBelowBound Γ' H U v') : Value.SatBelowBound Γ' H U v := by
+  intro ρ hρ hU
+  have h' : Value.SatBelow Γ' H (.sharedExists (some ρ)) v' := by
+    intro α₀ ρ' hm hρ' hle
+    cases hm
+    exact h ρ' hρ' (fun u hu => BC.LftLe.trans hle (hU u hu))
+  exact (h'.of_endLifetimes hend) ρ ρ rfl hρ (BC.LftLe.refl rfl)
+
 /-- Ending the lifetimes dead in `Ξ` is a context ending in every weakening of `Ξ`. -/
 private theorem SharedEndCtx.of_ctxLe {Ξ Γ' : LftCtx} (hle : BC.Ctx.Le Ξ Γ') :
     SharedEndCtx Γ' Γ' Ξ where
@@ -5828,9 +5840,9 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
   · intro π_b ℓ α₀ τ₀ α τ hborrow'
     obtain ⟨borrow, hborrow, hendBorrow⟩ :=
       hend.read_right hborrow'
-    obtain ⟨σ₀, σ, rfl, -, -⟩ :=
+    obtain ⟨σ₀, σ, rfl, h₀, -⟩ :=
       hendBorrow.shrBorrow_right_inv
-    obtain ⟨π_l, vis_l, β, v_l, hloan, hle, U, hαU, hU, -⟩ :=
+    obtain ⟨π_l, vis_l, β, v_l, hloan, hle, U, hαU, hU, hup⟩ :=
       hwf.sbToSl hborrow
     obtain ⟨loan', hloan', hendLoan⟩ :=
       hend.read hloan
@@ -5850,13 +5862,26 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
         refine ⟨π_l, vis_l, β, _, hloan', hle', U, hαU,
           Value.BoundAtLoan.endLifetimes hend (fun h₁ h₂ => hwf.loanUnique h₁ h₂ rfl rfl)
             hloan hloan' hU, ?_⟩
-        -- TODO(exadt-w1): the bounded view along the metadata ending (`hv_l` for the loan's
-        -- content): `SharedSubtypeVT.endLifetimesCtxRec` (`Typing/SharedSubtypeEndLifetimes.lean`)
-        -- restated on `SharedSubtypeVTB U`, used as for the VT view before the bounded switch
-        -- (`Value.SatBelow.of_endLifetimes`, then `endLifetimesCtxRec` at the mode
-        -- `shared-exists(α₀)`, kept by `endLft` since `α₀` is live); the bounds `U` are above the
-        -- live `α₀`, hence not ended.
-        sorry
+        have hrootLoan := hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+        have hm : (BC.ExtSubtypeMode.sharedExists (some α₀)).endLft (Γ.killSet Alpha) =
+            .sharedExists (some α₀) := by
+          simp only [BC.ExtSubtypeMode.endLft]
+          rw [BorrowCheck.BC.LftCtx.endLft_eq_self hα₀]
+        have hUe : U.map (BC.LftCtx.endLft (Γ.killSet Alpha)) = U := by
+          refine (List.map_congr_left fun u hu => ?_).trans (List.map_id U)
+          rw [BC.LftCtx.endLft, if_neg fun hd => (hd.leDead (hαU u hu)).not_live hborrowNone.1]
+          rfl
+        have hwσ := (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.1
+        intro _ Γ'' hle'' hnew hs hsU
+        have hsub' :=
+          (hup hwσ Γ'' hle'' hnew (hs.of_endLifetimes hv_l)
+            (hsU.of_endLifetimes hv_l)).endLifetimesCtxRec hwf.declsWf
+            (SharedEndCtx.of_ctxLe hle'')
+            (Env.wellFormed_read_at hwf.bindingsWf hrootLoan).bcWellFormed
+            ((Env.wellFormed_read_at hwf.bindingsWf hrootLoan).weak hwf.declsWf)
+            hwσ hv_l h₀ (hvalid.read hrootLoan)
+        rw [hm, hUe] at hsub'
+        exact hsub'
     | _ => simp only [reduceCtorEq] at *
 
 private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}

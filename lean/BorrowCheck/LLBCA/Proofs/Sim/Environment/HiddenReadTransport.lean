@@ -24,6 +24,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Typing.BoundAtBasic
 public import BorrowCheck.LLBCA.Proofs.Typing.SegLive
+public import BorrowCheck.LLBCA.Proofs.Typing.HiddenTrack
 
 @[expose] public section
 
@@ -275,7 +276,8 @@ theorem Value.BoundAtLoan.relocateLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ :
 
 /-- **Transport of a logical read whose path conditions hold for a live lifetime** along an
     environment change `Ω ↦ Ω'` relating the contents of the cyclic mutable borrows and of the
-    cyclic reserved loans of `Ω` to those of their images by `Value.SegLive Γk` (`hcmb`, `hcrl`):
+    cyclic reserved loans of `Ω` to those of their images by `Value.SegLive Γk` (`hcmb`, `hcrl`;
+    the latter only for a live initial lifetime `β₀`, the condition of the jumps into them):
     a logical read from `w` (read in `Ω`) for `ρs` in `Γs`, whose conditions on the lifetimes of
     `Ω` hold for `ρ` in `Γ` and for `α₀` live in `Γk` (`hconds`, as produced by
     `HiddenLogicalRead.decouple`), ending at a key, has an image from any `Value.SegLive Γk`-image
@@ -290,7 +292,7 @@ theorem HiddenLogicalRead.transportLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ 
         Value.SegLive Γk v_c v'_c)
     (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) →
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) → BC.LftLive Γk β₀ →
       ∃ π' vis' Α' β' τ'_f τs' c',
         EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ Value.SegLive Γk c c')
     {Γ Γs : BC.LftCtx} {ρ ρs : Lifetime}
@@ -327,7 +329,7 @@ theorem HiddenLogicalRead.transportLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ 
       obtain ⟨P', w₁, hr', hk', hc'⟩ := hR.read (ℓk := ℓk) hα₀ (hP.restrict hw hc₂) hr
         ⟨Α, β, τ_f_0, τ_f, τ_p, τs, rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq; exact hblive)
       obtain ⟨Α₁, β₁, τ_f_0₁, τ_f₁, τ_p₁, τs₁, rfl⟩ := hk'
-      obtain ⟨π', vis', Α'', β'', τ''_f, τs'', v'_i, hl', hseg⟩ := hcrl hl
+      obtain ⟨π', vis', Α'', β'', τ''_f, τs'', v'_i, hl', hseg⟩ := hcrl hl hblive
       obtain ⟨x', hx', hkx⟩ := ih hkey hkl
         (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl))) hseg
       exact ⟨x', .crb hr' (hc' Γ ρ (hP.restrict hw hc₁)) hl' (hc₁ _ hβmem hβ) hx', hkx⟩
@@ -350,7 +352,7 @@ theorem Value.BoundAtLoan.relocateSegLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α�
         Value.SegLive Γk v_c v'_c)
     (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) →
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) → BC.LftLive Γk β₀ →
       ∃ π' vis' Α' β' τ'_f τs' c',
         EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ Value.SegLive Γk c c')
     {ℓ : LoanId}
@@ -370,6 +372,55 @@ theorem Value.BoundAtLoan.relocateSegLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α�
     hw hR
   obtain ⟨-, -, vis₂, α₂, c₂, rfl, -⟩ := hk
   exact ⟨vis₂, α₂, c₂, hx'⟩
+
+/-! ### Cyclic contents along `subtyped_val_sequence` -/
+
+/-- **The anchors moved by `subtyped_val_sequence` in `ext(Γ)` keep their live segments**: every
+    live shared loan, cyclic mutable borrow and cyclic reserved loan has an image whose content
+    is related by `Value.SegLive Γ` (`Subtype.anchorTargets` at each step). -/
+theorem subtypedValSequence.anchorSegLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} :
+    ∀ {τs : List BC.Value} {Λ : Finset LoanId} {v v_f : Value},
+      subtypedValSequence D Δ (.ext Γ) Α Λ v τs v_f →
+      Value.AnchorTargets Γ (Value.SegLive Γ) v v_f := by
+  intro τs
+  induction τs with
+  | nil =>
+      intro Λ v v_f h
+      have he : v = v_f := h
+      subst he
+      exact Value.AnchorTargets.refl (fun _ => Value.SegLive.refl)
+  | cons τ τs ih =>
+      intro Λ v v_f h
+      obtain ⟨v', hs, -, -, hrest⟩ := h
+      have hstep : Value.AnchorTargets Γ (Value.SegLive Γ) v v' :=
+        hs.anchorTargets (Γx := .ext Γ) (T := Value.SegLive Γ)
+          (fun h => Value.SegLive.of_subtype h) (fun _ => Value.SegLive.refl)
+          (fun h₁ h₂ => Value.SegLive.trans h₁ h₂)
+      exact Value.AnchorTargets.trans (T := Value.SegLive Γ)
+        (fun h₁ h₂ => Value.SegLive.trans h₁ h₂) hstep (ih hrest)
+
+/-- The image of a cyclic mutable borrow along `Value.AnchorTargets`. -/
+theorem Value.AnchorTargets.cyclicMutBorrow {Γ : BC.LftCtx} {T : Value → Value → Prop}
+    {v v' : Value} (h : Value.AnchorTargets Γ T v v') {Q : PathElems} {ℓ : LoanId}
+    {Α : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hr : Read v Q (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ Q' Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+      Read v' Q' (.cyclicMutBorrow ℓ Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧ T v_c v'_c := by
+  obtain ⟨Q', w', hr', ha⟩ := h.read hr trivial
+  obtain ⟨Α', β', a₁, a₂, a₃, a₄, c', rfl, hc⟩ := ha
+  exact ⟨Q', Α', β', a₁, a₂, a₃, a₄, c', hr', hc⟩
+
+/-- The image of a cyclic reserved loan along `Value.AnchorTargets`. -/
+theorem Value.AnchorTargets.cyclicResLoan {Γ : BC.LftCtx} {T : Value → Value → Prop}
+    {v v' : Value} (h : Value.AnchorTargets Γ T v v') {Q : PathElems} {vis : Bool} {ℓ : LoanId}
+    {Α : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value}
+    (hr : Read v Q (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c)) :
+    ∃ Q' vis' Α' β' τ'_f τs' c',
+      Read v' Q' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ T c c' := by
+  obtain ⟨Q', w', hr', ha⟩ := h.read hr trivial
+  obtain ⟨vis', Α', β', τ_f', τs', c', rfl, hc⟩ := ha
+  exact ⟨Q', vis', Α', β', τ_f', τs', c', hr', hc⟩
 
 end BorrowCheck.LLBCA
 

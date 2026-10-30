@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
 public import BorrowCheck.BC.Proofs.ExtEndLifetimes
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBoundedDef
 
 @[expose] public section
 
@@ -566,24 +567,24 @@ local macro "ww_close" : tactic => `(tactic| first
   | (simp only [Value.WeakWellFormed] at hwwv; exact hwwv.2.2.1)
   | (simp only [Value.WeakWellFormed] at hwwv; exact hwwv.2.2.2.1))
 
-/-- `SharedSubtypeVT.endLifetimesCtxRec` towards the sanitized target: the
+/-- `SharedSubtypeVTB.endLifetimesCtxRec` towards the sanitized target: the
     observed BC type is ended through its sanitized form, so that the BC types
     the rules existentially choose (lifetimes of the views, promises and
     currents of reserved loans) need not be closed: every BC premise is
     transported between sanitized endpoints (`BC.SharedSubtype.endLifetimesSan`),
     the components of the value being closed by its validity. -/
-private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
+private theorem SharedSubtypeVTB.endLifetimesSan {U : List (Option Lifetime)} {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ Γ' Ξ : LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {m : BC.ExtSubtypeMode} {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ m v τ)
+    (hty : SharedSubtypeVTB D Δ U Γ m v τ)
     (hwfv : v.BCWellFormed D Δ) (hwwv : v.WeakWellFormed D Δ)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
     (hendv : v.EndLifetimes D Ξ v')
     (hend : (τ.sanitize []).EndLifetimes D Ξ τ') {Γv : BC.LftCtx}
     (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ Γ' (m.endLft Ξ) v' τ' := by
+    SharedSubtypeVTB D Δ (U.map (BC.LftCtx.endLft Ξ)) Γ' (m.endLft Ξ) v' τ' := by
   revert hwfτ hvv
   revert v' τ'
   induction hty generalizing Γ' with
@@ -1014,7 +1015,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | ghost hv | cyclicResLoan hv
       | cyclicResBorrow hv | box hv | adt hv | cons hv | botNone hv | botSome hv | fnPtr hv => cases hv
-  | @mutLoan Γ₀ m₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
+  | @mutLoan U₀ Γ₀ m₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
       hv hα hmem hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -1046,7 +1047,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
         (hctx.lftLeRight hα') hmem'
         (hshared.endLifetimesSan hD hctx.endCtx
           (BC.Value.WellFormedL.mutLoan_iff.mpr hwfview.toL) hsource hend)
-  | @cyclicMutLoan Γ₀ m₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq
+  | @cyclicMutLoan U₀ Γ₀ m₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq
       hv hmem hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -1079,7 +1080,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
         -- (steps with bindable lifetimes) is the counterpart of `ExtSubtype.endLifetimesSan`
         -- still missing.
         sorry
-  | @virtualMutLoan Γ₀ m₀ v₀ τ₀ α₀ α β v_inner
+  | @virtualMutLoan U₀ Γ₀ m₀ v₀ τ₀ α₀ α β v_inner
       τ_f τ_view τ_seq hv hα hmem hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -1161,7 +1162,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
         exact .box rfl rfl (ih hctx hwfv (by ww_close) hendInner hend'
           (BC.Value.WellFormed.box_iff.mp hwfτ) hvv)
       | _ => simp only [reduceCtorEq] at *
-  | @botBot Γ₀ m₀ v₀ τ₀ v_inner τ_stored τ_b hv hτ hcompat =>
+  | @botBot U₀ Γ₀ m₀ v₀ τ₀ v_inner τ_stored τ_b hv hτ hcompat =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
       subst hτ
@@ -1207,7 +1208,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       subst hv
       obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.shrLoan_inv
       exact .shrLoanLeft rfl (ih hctx hwfv (by ww_close) hendInner hend hwfτ hvv.2)
-  | @mutLoanRight Γ₀ m₀ v₀ τ₀ α τ_inner hτ hinner ih =>
+  | @mutLoanRight U₀ Γ₀ m₀ v₀ τ₀ α τ_inner hτ hinner ih =>
       intro v' τ' hendv hend hwfτ hvv
       subst hτ
       simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free] at hend
@@ -1286,10 +1287,13 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       -- and the extended-subtyping step `τ₁ ≤ &res α^? τ_p β^? τ_f` in `shared-exists(ρ^?)`
       -- (`ExtSubtype.endLifetimesSan`).
       sorry
-  | lower hm hle hs ih =>
+  | lower hm hle hU hs ih =>
       intro v' τ' hendv hend hwfτ hvv
       subst hm
-      exact .lower rfl (hctx.endCtx.lftLe hle) (ih hctx hwfv hwwv hendv hend hwfτ hvv)
+      refine .lower rfl (hctx.endCtx.lftLe hle) ?_ (ih hctx hwfv hwwv hendv hend hwfτ hvv)
+      intro u hu
+      obtain ⟨u₀, hu₀, rfl⟩ := List.mem_map.mp hu
+      exact hctx.endCtx.lftLe (hU u₀ hu₀)
   | mutLoanExists =>
       -- TODO(exadt-w3): SharedSubtype-MutableLoan-Exists: `ρ^? ≤ β^?` and the premise in
       -- `shared-exists(ρ^?)` after ending lifetimes.
@@ -1468,48 +1472,49 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
                 (Values.AllValidLifetimes.get hvv.adt_vs k (by grind)))
       | _ => simp only [reduceCtorEq] at *
 
-/-- `SharedSubtypeVT.endLifetimesCtx` under structural well-formedness of the
+/-- `SharedSubtypeVTB.endLifetimesCtx` under structural well-formedness of the
     BC type only: local closure is not preserved along the BC subtyping premises
     the induction crosses. -/
-theorem SharedSubtypeVT.endLifetimesCtxRec {Δ : TyVarCtx}
+theorem SharedSubtypeVTB.endLifetimesCtxRec {U : List (Option Lifetime)} {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ Γ' Ξ : LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {m : BC.ExtSubtypeMode} {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ m v τ)
+    (hty : SharedSubtypeVTB D Δ U Γ m v τ)
     (hwfv : v.BCWellFormed D Δ) (hwwv : v.WeakWellFormed D Δ)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
     (hendv : v.EndLifetimes D Ξ v')
     (hend : τ.EndLifetimes D Ξ τ') {Γv : BC.LftCtx} (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ Γ' (m.endLft Ξ) v' τ' :=
+    SharedSubtypeVTB D Δ (U.map (BC.LftCtx.endLft Ξ)) Γ' (m.endLft Ξ) v' τ' :=
   hty.endLifetimesSan hD hctx hwfv hwwv hwfτ hendv (endSan_of_wf hwfτ hend) hvv
 
 /-- LLBCα shared typing is preserved by target-context normalization
     in the runtime metadata and the observed BC type. -/
-theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
+theorem SharedSubtypeVTB.endLifetimesCtx {U : List (Option Lifetime)} {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ Γ' Ξ : LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {m : BC.ExtSubtypeMode} {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ m v τ)
+    (hty : SharedSubtypeVTB D Δ U Γ m v τ)
     (hwfv : v.BCWellFormed D Δ) (hwwv : v.WeakWellFormed D Δ)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
     (hendv : v.EndLifetimes D Ξ v')
     (hend : τ.EndLifetimes D Ξ τ') {Γv : BC.LftCtx} (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ Γ' (m.endLft Ξ) v' τ' :=
+    SharedSubtypeVTB D Δ (U.map (BC.LftCtx.endLft Ξ)) Γ' (m.endLft Ξ) v' τ' :=
   hty.endLifetimesCtxRec hD hctx hwfv hwwv hwfτ hendv hend hvv
 
-private theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeVTB.endLifetimes {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed)
     {Alpha : Finset Lifetime}
     {m : BC.ExtSubtypeMode} {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ m v τ)
+    (hty : SharedSubtypeVTB D Δ U Γ m v τ)
     (hwfv : v.BCWellFormed D Δ) (hwwv : v.WeakWellFormed D Δ)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
     (hendv : v.EndLifetimes D (Γ.killSet Alpha) v')
     (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') {Γv : BC.LftCtx}
     (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ (Γ.killSet Alpha) (m.endLft (Γ.killSet Alpha)) v' τ' :=
+    SharedSubtypeVTB D Δ (U.map (BC.LftCtx.endLft (Γ.killSet Alpha))) (Γ.killSet Alpha)
+      (m.endLft (Γ.killSet Alpha)) v' τ' :=
   hty.endLifetimesCtx hD SharedEndCtx.ofGroup hwfv hwwv hwfτ hendv hend hvv
 
 end BorrowCheck.LLBCA
