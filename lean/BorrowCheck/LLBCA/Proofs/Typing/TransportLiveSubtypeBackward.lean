@@ -1243,6 +1243,37 @@ private theorem transportTyped_bot (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
     by simp only [Value.cyclicSet, subset_refl],
     by simp only [Value.retained]⟩
 
+/-- Key′ to a bottom target `⊥ τ_b` reached by any step, for a value forgettable on its own
+    (Subtype-Bot; the shape compatibility of `τ_b` with the image of `v` through the typing and
+    the step). Proof-only. -/
+private theorem transportTyped_botTarget (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh : LftCtx}
+    {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ₁ : BC.Value}
+    (ht : HasTypeY D Δ Γe Α Y U v τ₁) {Γ : LftCtx} {Λ : Finset LoanId} {τ_b : BC.Value}
+    (hctx : Γe.ctx = Γ) (hex : Γe.exists = ∅)
+    (hwf : v.WellFormed D Δ Γ Α true) (hvalid : v.AllValidLifetimesH Γ' Γh)
+    (hstep : BC.ExtSubtypeTF D Δ.toBC Γ Α τ₁ (.bot τ_b))
+    (hforgetV : Forgettable₀ D Δ (.ext Γ) Α false v) (hdist : v.HiddenDistinct) :
+    TransportKeyConcl D Δ Γ' Γh Γ Α Λ v (.bot τ_b) := by
+  have hty : HasType D Δ Γ Α v τ₁ := by
+    have h := ht.toHasType hex hdist
+    rw [hctx] at h
+    exact h
+  have hwτ₁ : BC.Value.WellFormed D Δ.toBC τ₁ := hty.wf_fwd hD (hwf.weak hD).toBCWF
+  have hwτ' : (BC.Value.bot τ_b).WellFormed D Δ.toBC := hstep.toExtSubtype.wf_fwd hD hwτ₁
+  have hc₂ : BC.Compat D τ₁ (.bot τ_b) :=
+    (hstep.toExtSubtype.wellFormedL_compat hD (BC.Value.WellFormed.closed _ hwτ₁)).2 hwτ₁.toL
+  have hcv : CompatType D v τ_b :=
+    BC.Compat.bot_right (BC.Compat.trans (hty.wf_compat hD (hwf.weak hD).toBCWF) hc₂)
+  exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl) hforgetV hcv,
+    (by simp only [Value.toBC]), ⟨hforgetV, hcv, hwf, BC.Value.WellFormed.bot_iff.mp hwτ'⟩,
+    by
+      simp only [Value.liveTransportWork, bcValueWork, BC.Value.bot.sizeOf_spec]
+      omega, hvalid,
+    fun _ _ => Nat.le_refl _, Nat.le_refl _,
+    by simp only [Value.hiddenAdt, subset_refl],
+    by simp only [Value.cyclicSet, subset_refl],
+    by simp only [Value.retained]⟩
+
 /-- Transporting the components of a tuple or of a constructor application one by one, the
     `i`-th component transported with the loans of the other source components and of the
     earlier transported components excluded (the loan sets of Subtype-Tuple and Subtype-Adt).
@@ -1690,12 +1721,21 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
           rcases mutSpine_chain_aux n τs Xs _ hcov hsteps' α τ_p τ_c hR0 hαd with
             ⟨β', p', c', hR', hβ', hcc, hp'⟩ | hstop
           case inr =>
-            -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose chain
-            -- (typing chain, then the step) stops on the borrow (ExtSubtype-Bot, or
-            -- ExtSubtype-MutableLoan-Right forgetting it): Subtype-DeadMutableBorrow needs the
-            -- target to be a mutable borrow reached by the spine; after a stop the chain may
-            -- continue (e.g. ExtSubtype-MutableLoan-Dead-Left) and is not followed.
-            sorry
+            by_cases hbot : ∃ τ_b, τ' = .bot τ_b
+            case pos =>
+              -- the chain ends at a bottom type: Subtype-Bot, a dead mutable borrow being
+              -- forgettable on its own (Forgettable-DeadMutableBorrow)
+              obtain ⟨τ_b, rfl⟩ := hbot
+              exact transportTyped_botTarget hD htSelf hctx hex hwf hvalid hstep
+                (.deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)) hdist
+            case neg =>
+              -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose chain
+              -- (typing chain, then the step) stops on the borrow (ExtSubtype-Bot, or
+              -- ExtSubtype-MutableLoan-Right forgetting it) and does not end at a bottom type
+              -- (closed above): after a stop the chain continues (e.g. under a mutable loan, then
+              -- ExtSubtype-MutableLoan-Dead-Left) and the borrow may reappear; this continuation is
+              -- not followed.
+              sorry
           case inl =>
             rw [hn] at hR'
             cases hR' with
