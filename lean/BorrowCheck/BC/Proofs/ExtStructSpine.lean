@@ -254,7 +254,9 @@ theorem ExtSubtype.tupleSpine_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx
     have hΓk := hsub i hi
     rw [(hP.split hsplit i hk).eq_ext, hsplit.ctx_eq i hk] at hΓk
     exact hΓk.shared_change_alpha hm ∅
-  case literalValue | mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | bot | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype | ifThenElse | sharedBot | mutBorrowExists | sharedResBorrowExists | sharedAdtStructView | sharedConsAdtView =>
+  case literalValue | mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box
+  | bot | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype | ifThenElse
+  | sharedBot | mutBorrowExists | sharedResBorrowExists | sharedAdtStructView | sharedConsAdtView =>
     intros
     rename_i hs
     subst_vars
@@ -431,7 +433,9 @@ theorem ExtSubtype.boxSpine_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} 
     refine ⟨trivial, τ, τ', rfl, rfl, ?_⟩
     rw [hP.eq_ext] at hsub
     exact hsub.shared_change_alpha hm ∅
-  case literalValue | mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | bot | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype | ifThenElse | sharedBot | mutBorrowExists | sharedResBorrowExists | sharedAdtStructView | sharedConsAdtView =>
+  case literalValue | mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | bot
+  | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype | ifThenElse
+  | sharedBot | mutBorrowExists | sharedResBorrowExists | sharedAdtStructView | sharedConsAdtView =>
     intros
     rename_i hs
     subst_vars

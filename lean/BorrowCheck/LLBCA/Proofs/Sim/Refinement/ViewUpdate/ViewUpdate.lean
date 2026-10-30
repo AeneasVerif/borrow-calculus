@@ -497,10 +497,16 @@ private theorem PlaceEval.normalize_adtSpine_aux {D : BC.DeclCtx} {Δ : TyVarCtx
         subst hv
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl)))
-          (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal
-          (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .bot) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | shrLoanLeft hv h ih =>
         subst hv
@@ -510,55 +516,91 @@ private theorem PlaceEval.normalize_adtSpine_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           · simp
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
-          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | virtualMutLoanSkip hv h ih =>
         subst hv
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
-          (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | fakeMutLoanSkip hv h ih =>
         subst hv
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
-          (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | activatedResLoanSkip hv h ih =>
         subst hv
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
-          (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | ghost hv h ih =>
         subst hv
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterGhost rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) (by simpa only [Value.AllValidLifetimes] using hal)
-          (hzr.elem (Read.ghost rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.ghost rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | activatedResBorrowSkip hv h ih =>
         subst hv
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
-          (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | shrLoan hv ht h ih =>
         subst hv ht
@@ -568,46 +610,66 @@ private theorem PlaceEval.normalize_adtSpine_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           · simp
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
-          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | activatedResLoan hv ht _ _ _ h ih =>
         subst hv ht
         exact (ih hwf hcap hmd hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
-          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1
-          (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hsp).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hsp)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | fakeMutLoan hv ht _ h ih =>
         subst hv ht
         simp only [BC.Value.AdtSpine, BC.LftVar.toFree?_monadLift] at hsp
-        have hprovC := (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+        have hprovC := (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp))
         have out := ih hwf hcap hmd.strict hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl)))
           (by rw [hmd.1.strict_eq]; exact Value.ShcProv.sharedStrict) hvis
-          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
           (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hsp.2
         rw [hmd.1.strict_eq] at out
-        exact (out.ofStrict hmd.1 hprovC).wrap (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+        exact (out.ofStrict hmd.1 hprovC)
+          |>.wrap (fun _ h' => (h'.child (e := .loan) rfl
+            (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | fakeMutLoanExists hv ht _ _ h ih =>
         subst hv ht
         simp only [BC.Value.AdtSpine, BC.LftVar.toFree?_monadLift] at hsp
-        have hprovC := (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+        have hprovC := (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp))
         exact ((ih hwf hcap (ExtModeLive.sharedStrict _) hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl)))
           Value.ShcProv.sharedStrict hvis
-          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2
           (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hsp.2).ofStrict hmd.1 hprovC).wrap
-          (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ h' => (h'.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp)
+            (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)))
     | resLoan hv _ hb _ _ _ hs _ =>
         subst hv
@@ -737,7 +799,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       c < T_d.constructors.length ∧
       PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs ηs) π_v ∧
       SharedSubtypeVT D Δ Γ md (.adt T c cons αs₀ τs₀ vs ηs)
-        (.cons T c τs (T_d.fieldTypes c αs τs γs)) := by 
+        (.cons T c τs (T_d.fieldTypes c αs τs γs)) := by
   intro m Γ Ω V pre ρ root P k v π T T_d αs τs md U hwf hacyc hVsub hVcard hT hcap hmd hroot hpl
     hrel hprov hvis hprovU hal hzr
   rw [coeLft_eq_map] at hrel
