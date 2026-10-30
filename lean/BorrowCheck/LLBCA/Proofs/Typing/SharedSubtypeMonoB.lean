@@ -10,6 +10,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTransB
+public import BorrowCheck.LLBCA.Proofs.Typing.PinRebind
 
 @[expose] public section
 
@@ -222,6 +223,22 @@ theorem subtype {m : BC.ExtSubtypeMode} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : 
 
 end Value.SatBelowModeB
 
+/-- **A bounded pinned relation in a shared mode carried to a one-way weakening.** -/
+theorem PinB.mono_shared (hD : D.WellFormed) {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} (hle : BC.Ctx.Le Γ Γ') {m : BC.ExtSubtypeMode} (hm : m.IsShared)
+    {a b : BC.Value} (hwa : a.WellFormed D Δ.toBC) (h : PinB U D Δ (.ext Γ) ∅ m a b) :
+    PinB U D Δ (.ext Γ') ∅ m a b :=
+  Pin.AliasRel.mono_shared hD hle (PinB.StepMode.stable U Γ m)
+    (fun _ hm' => by
+      rcases hm' with h | ⟨ρ, μ, h1, h2, h3, h4⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨ρ, μ, h1, h2, hle.lftLe h3, fun u hu => hle.lftLe (h4 u hu)⟩)
+    (fun _ hm' => by
+      rcases hm' with rfl | ⟨_, μ, -, rfl, -⟩
+      · exact hm
+      · exact Or.inr ⟨μ, rfl⟩)
+    hwa h
+
 /-- `SharedSubtypeVT.mono_strict` for a bounded view in `shared-strict`. -/
 theorem SharedSubtypeVTB.mono_sharedStrict {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
@@ -289,13 +306,8 @@ theorem SharedSubtypeVTB.mono_gen {K : Prop} {U : List (Option Lifetime)} {Δ : 
         exact .ifThenElseTrue hv hτ hin
           ((Pin.mono_sharedStrict hD hΓΓ' hw.2.2 hc.toPin).toPinB_of_ne (fun _ h => by cases h) _)
       case inr =>
-        -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way
-        -- weakening: `BC.ExtSubtype.mono_gen` carries a step binding `X` to `⟨Γ', X, ∅⟩` only
-        -- when `ρ ∉ X` (`ModeOk`), which pins do not record. A step may bind `ρ`
-        -- (ExtSubtype-Cons-Adt) while a nested `cross(Γ, m, β)` = `shared-strict` becomes
-        -- `shared-exists(ρ)` in `Γ'`, whose `-Exists` steps need `ρ ∉ X`. Missing: the pin
-        -- `pin(ext(Γ'), ∅, m, τ_c, τ'_c)`.
-        exact .ifThenElseTrue hv hτ hin sorry
+        exact .ifThenElseTrue hv hτ hin (PinB.mono_shared hD hΓΓ'
+          (BC.ExtSubtypeMode.isShared_sharedExists _) (hc.toPin.wf_bwd hD hw.2.2) hc)
   | ifThenElseFalse hv hτ hc hs ih =>
       rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
       have hin := ih hsh hΓΓ' hnew hmU hw.2.2
@@ -306,10 +318,8 @@ theorem SharedSubtypeVTB.mono_gen {K : Prop} {U : List (Option Lifetime)} {Δ : 
         exact .ifThenElseFalse hv hτ
           ((Pin.mono_sharedStrict hD hΓΓ' hw.2.1 hc.toPin).toPinB_of_ne (fun _ h => by cases h) _) hin
       case inr =>
-        -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way
-        -- weakening (see SharedSubtype-IfThenElse-True): `ModeOk` (`ρ ∉ X` for every step)
-        -- is not recorded by pins. Missing: the pin `pin(ext(Γ'), ∅, m, τ_c, τ'_c)`.
-        exact .ifThenElseFalse hv hτ sorry hin
+        exact .ifThenElseFalse hv hτ (PinB.mono_shared hD hΓΓ'
+          (BC.ExtSubtypeMode.isShared_sharedExists _) (hc.toPin.wf_bwd hD hw.2.1) hc) hin
   | var hv hτ hcontains => exact .var hv hτ hcontains
   | fnPtr hv hτ hs => exact .fnPtr hv hτ (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | tuple hv hτ hlen _ ih =>
@@ -366,22 +376,18 @@ theorem SharedSubtypeVTB.mono_gen {K : Prop} {U : List (Option Lifetime)} {Δ : 
       exact .cyclicMutBorrow hv hτ (hΓΓ'.lftLe hα)
         (hpromise.mono_ext hD hΓΓ' hw.2.1) (hsh.strict_eq ▸ hcur)
   | cyclicMutBorrowExists hv hτ hm hα hc hcurrent =>
-      -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way weakening:
-      -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when
-      -- `ρ ∉ X` (`ModeOk`), which pins do not record (a stronger context may turn a `cross`
-      -- result into `shared-exists(ρ)`). Missing: the pin
-      -- `pin(ext(Γ'), ∅, m, &mut α τ_p,0 τ_c,0, &mut β τ'_p τ'_c)`.
-      exact .cyclicMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc sorry
+      rw [hτ] at hw
+      exact .cyclicMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
+        (PinB.mono_shared hD hΓΓ' hsh (hcurrent.toPin.wf_bwd hD hw) hcurrent)
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
       have hcur := Pin.mono_sharedStrict hD hΓΓ' hw.2.2.1 (hsh.strict_eq ▸ hcurrent)
       exact .deadMutBorrow hv hτ (hΓΓ'.lftLe hα)
         (hpromise.mono_ext hD hΓΓ' hw.2.1) (hsh.strict_eq ▸ hcur)
   | deadMutBorrowExists hv hτ hm hα hc hcurrent =>
-      -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way weakening
-      -- (see SharedSubtype-CyclicMutableBorrow-Exists): `ModeOk` is not recorded by pins.
-      -- Missing: the pin `pin(ext(Γ'), ∅, m, &mut α τ_p,0 τ_c,0, &mut β τ'_p τ'_c)`.
-      exact .deadMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc sorry
+      rw [hτ] at hw
+      exact .deadMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
+        (PinB.mono_shared hD hΓΓ' hsh (hcurrent.toPin.wf_bwd hD hw) hcurrent)
   | shrBorrow hv hτ hα hshared =>
       rw [hτ] at hw
       exact .shrBorrow hv hτ (hΓΓ'.lftLe hα) (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
@@ -403,11 +409,8 @@ theorem SharedSubtypeVTB.mono_gen {K : Prop} {U : List (Option Lifetime)} {Δ : 
   | @cyclicMutLoan U₀ Γ₀ m₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
       rcases hsh with rfl | ⟨ρ, rfl⟩
       · exact .cyclicMutLoan hv hmem (Pin.mono_sharedStrict hD hΓΓ' hw hshared)
-      · -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan uses the pinned relation; as in
-        -- `SharedSubtypeVT.mono`, a pin in `shared-exists(ρ)` under the one-way weakening
-        -- needs `ModeOk` for each step, which pins do not record. Missing:
-        -- `pin(ext(Γ'), ∅, shared-exists(ρ), &mut_loan β τ_view, τ)`.
-        exact .cyclicMutLoan (β := β) hv hmem sorry
+      · exact .cyclicMutLoan (β := β) hv hmem
+          (Pin.mono_shared hD hΓΓ' (BC.ExtSubtypeMode.isShared_sharedExists _) hw hshared)
   | fakeMutLoan hv hτ hα hi _ =>
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
       exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (hi.mono_sharedStrict hD hΓΓ' hw.1 hsh.strict_eq)
@@ -439,11 +442,9 @@ theorem SharedSubtypeVTB.mono_gen {K : Prop} {U : List (Option Lifetime)} {Δ : 
       exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hf.mono_ext hD hΓΓ' hw.2.1)
         (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw.2.2.1))
   | cyclicResBorrowExists hv ht hm hb hmem hf hc =>
-      -- TODO(exadt-w1): SharedSubtype-CyclicReservedBorrow-Exists now has a pinned premise in
-      -- `m = shared-exists(ρ)`; as for SharedSubtype-CyclicMutableBorrow-Exists, carrying a
-      -- step binding `X` to `⟨Γ', X, ∅⟩` by `BC.ExtSubtype.mono_gen` needs `ρ ∉ X`, which pins
-      -- do not record. Missing: `pin(ext(Γ'), ∅, m, &β₀ mut (τ_f,0 | τ_view), τ)`.
-      exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf sorry
+      rw [ht] at hw
+      exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf
+        (PinB.mono_shared hD hΓΓ' hsh (hc.toPin.wf_bwd hD hw) hc)
   | activatedResBorrow hv ht hi ih =>
       rw [ht, BC.Value.WellFormed.resBorrow_iff] at hw
       exact .activatedResBorrow hv ht (ih hsh hΓΓ' hnew hmU (BC.Value.WellFormed.mutBorrow_iff.mpr
