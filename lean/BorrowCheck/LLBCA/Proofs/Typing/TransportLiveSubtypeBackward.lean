@@ -1859,12 +1859,32 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
           rcases resLoan_chain_aux n τs Xs hsteps' α β τ_p τ_c τ_f h0 with
             ⟨α', β', p', c', f', hlast, hα', hf'⟩ | ⟨i, hleft⟩
           case inr =>
-            -- TODO(exadt-w4): Key′ at a binding HasType-Tail at an activated reserved loan whose
-            -- chain (typing chain, then the step) leaves the reserved-loan shape (e.g.
-            -- ExtSubtype-ReservedLoan-Activate to a mutable loan, or a wrapping step inside the
-            -- typing chain): Subtype-ActivatedReservedLoan needs a reserved-loan target, and
-            -- the target reached otherwise needs ActivatedReservedLoan-Left or a rebuilt wrapper.
-            sorry
+            by_cases hbot : ∃ τ_b, τ' = .bot τ_b
+            case pos =>
+              -- the chain ends at a bottom type: Subtype-Bot, the loan forgotten through its
+              -- typing (`typedForgettable₀`) from the forgettability of its type, read back
+              -- from the bottom type along the step
+              obtain ⟨τ_b, rfl⟩ := hbot
+              have hwτ₁ : BC.Value.WellFormed D Δ.toBC τ₁ := by
+                have h := htSelf.toHasType hex hdist
+                rw [hctx] at h
+                exact h.wf_fwd hD (hwf.weak hD).toBCWF
+              have hforget₁ : BC.ExtForgettable D Δ.toBC (.ext Γ) none Αx false τ₁ :=
+                BC.ExtForgettable.of_extSubtype hD hwτ₁ hstep.toExtSubtype
+                  (fun β hβ => Or.inr (Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)) (.bot rfl)
+              exact transportTyped_botTarget hD htSelf hctx hex hwf hvalid hstep
+                (typedForgettable₀ hD htSelf hctx hex hwf hdist hhidΓ hforget₁) hdist
+            case neg =>
+              -- TODO(exadt-w4): Key′ at a binding HasType-Tail at an activated reserved loan
+              -- whose chain (typing chain, then the step) leaves the reserved-loan shape and
+              -- does not end at a bottom type (closed above), e.g. by
+              -- ExtSubtype-ReservedLoan-Activate inside the typing chain: the target is reached
+              -- only through ActivatedReservedLoan-Left (a ghost of the payload at the loan's
+              -- own future, whose further transport needs the payload's image disjoint from its
+              -- hidden lists, the Exact residual's fact) with the activation's forgettability
+              -- premise for the original borrow part in one context binding part of `ηs` (the
+              -- typing chain may change that part over several binding steps).
+              sorry
           case inl =>
             rw [hn] at hlast
             subst hlast
