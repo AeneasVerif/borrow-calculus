@@ -15,9 +15,10 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
     {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ (Env.consAnon v Ω') := by
-  have hhid := h.hiddenAdt_subset hs.2
-  obtain ⟨hs, hΩ⟩ := hs
-  refine ⟨⟨?_, h.closed_preserves hs.1 hs.2⟩, hhid⟩
+  have hhid := h.hiddenAdt_subset hs.2.1
+  have hdist := hs.2.2.of_le h.hiddenAdtM_le
+  obtain ⟨hs, hΩ, hd⟩ := hs
+  refine ⟨⟨?_, h.closed_preserves hs.1 hs.2⟩, hhid, hdist⟩
   cases h with
   | op hrv hop =>
       exact (hop.weak_preserves hs).1.1
@@ -66,7 +67,8 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
   | new hrv hop hv =>
       subst hv
-      exact (ExecutionState.box ⟨(hop.weak_preserves hs).1, hop.hiddenAdt_subset hΩ⟩).1.1
+      exact (ExecutionState.box ⟨(hop.weak_preserves hs).1, hop.hiddenAdt_subset hΩ,
+        hd.of_le hop.hiddenAdtM_le⟩).1.1
   | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
       hwτ _ _ _ hv hΩ =>
       subst hv hΩ
@@ -83,7 +85,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 /-- Extending the context with constraints whose longer lifetimes are hidden keeps the
     execution state: it kills nothing, keeps the hidden lifetimes, and only adds constraints. -/
-private theorem ExecutionState.extendC_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem ExecutionState.extendC_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {C : Finset BC.LftConstraint} {Ω : Env}
     (hΓ' : Γ'.IsExtendC Γ C) (hC : ∀ c ∈ C, c.longer ∈ Γ.hidden)
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ' Ω := by
@@ -110,9 +112,9 @@ private theorem ExecutionState.extendC_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
       show α ∈ Γ'.toLftCtx.frozen
       rw [hctx, hfrozen]
       exact hα
-  refine ⟨⟨hs.1.1.mono hle, hs.1.2⟩, ?_⟩
+  refine ⟨⟨hs.1.1.mono hle, hs.1.2⟩, ?_, hs.2.2⟩
   rw [hhid]
-  exact hs.2
+  exact hs.2.1
 
 /-- The constraints recorded by a shared borrow of a value read in `Ω` have hidden longer
     lifetimes. -/
@@ -132,7 +134,7 @@ private theorem ExecutionState.shcClose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ'
     {Ω : Env} {π : Path} {β : Lifetime} {v v_a : Value}
     (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hr : EnvRead Ω π v_a)
     (h : Γ'.IsShcClose Γ Ω β v_a) : ExecutionState D Δ Γ' (Env.consAnon v Ω) := by
-  have hΩ : Ω.hiddenAdt ⊆ Γ.hidden := (Env.hiddenAdt_consAnon_subset.mp hs.2).2
+  have hΩ : Ω.hiddenAdt ⊆ Γ.hidden := (Env.hiddenAdt_consAnon_subset.mp hs.2.1).2
   refine (LftCtx.IsShcClose.induction (fun Γ₁ => ExecutionState D Δ Γ₁ (Env.consAnon v Ω))
     ?hlong ?hstep hs h).1
   case hlong =>
@@ -176,9 +178,12 @@ theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
     ExecutionState D Δ Γ (Ω'.pushAnon old) := by
-  obtain ⟨hv, hΩ⟩ := Env.hiddenAdt_consAnon_subset.mp hs.2
-  exact ⟨EnvWrite.weak_store hs.1 hp hc hw, Env.hiddenAdt_pushAnon_subset.mpr
-    ⟨hp.read_at_output.hiddenAdt_subset_of hΩ, hw.hiddenAdt_subset hΩ hv⟩⟩
+  obtain ⟨hv, hΩ⟩ := Env.hiddenAdt_consAnon_subset.mp hs.2.1
+  have hM := hw.hiddenAdtM_add hp.read_at_output
+  refine ⟨EnvWrite.weak_store hs.1 hp hc hw, Env.hiddenAdt_pushAnon_subset.mpr
+    ⟨hp.read_at_output.hiddenAdt_subset_of hΩ, hw.hiddenAdt_subset hΩ hv⟩, hs.2.2.of_le ?_⟩
+  rw [Env.hiddenAdtM_pushAnon, Env.hiddenAdtM_consAnon, add_comm, hM]
+  exact le_of_eq (add_comm _ _)
 
 theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Value}

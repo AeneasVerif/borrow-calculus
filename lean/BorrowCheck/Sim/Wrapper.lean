@@ -142,7 +142,10 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
   have hhidL : wrapperLLBCAEnv.hiddenAdt ⊆ (LLBCA.LftCtx.ofBC BC.LftCtx.empty).hidden := by
     intro x hx
     simp [wrapperLLBCAEnv, LLBCA.Env.hiddenAdt, LLBCA.Env.bindings, LLBCA.Value.hiddenAdt] at hx
-  obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL hhidL henvL hevalA
+  have hdistL : wrapperLLBCAEnv.HiddenListsDistinct :=
+    LLBCA.Env.HiddenListsDistinct.of_nodup (by
+      simp [wrapperLLBCAEnv, LLBCA.Env.hiddenAdtM, LLBCA.Env.bindings, LLBCA.Value.hiddenAdtM])
+  obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL hhidL hdistL henvL hevalA
   rw [wrapperStmt_subst] at hevalL
   obtain ⟨o_l, hevalP, hrel⟩ := PL.Sim.EvalStmt.simulation (wrapper_pl_inv hD) hevalL
   refine ⟨o_l, hevalP, ?_⟩

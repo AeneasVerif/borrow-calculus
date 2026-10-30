@@ -4,6 +4,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement.StatementCases
 public import BorrowCheck.LLBC.Proofs.Sim.Code.Rvalues
 public import BorrowCheck.LLBC.Proofs.Sim.Code.Program
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansion
+public import BorrowCheck.LLBC.Proofs.Sim.Statement.InstExists
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.CodeStatementCases
@@ -254,7 +255,8 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
   have hstate : ExecutionState D Δ Γ (Ω.expandFn symbol c) :=
     ⟨⟨SymbolicExpansion.env_weakWellFormed hs.1.1 _ _,
       SymbolicExpansion.env_closedCycles hs.1.2 _ _⟩,
-      (Env.hiddenAdt_expandFn_subset symbol c Ω).trans hs.2⟩
+      (Env.hiddenAdt_expandFn_subset symbol c Ω).trans hs.2.1,
+      hs.2.2.of_le (le_of_eq (Env.hiddenAdtM_expandFn symbol c Ω))⟩
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hstate Ω_l hExpanded
   have hp_lit : LLBC.Place Ω_l p .immut (.lit (.bool c)) π_l := by
     simpa only [Capa.toLLBC] using hp_l
@@ -262,11 +264,13 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
 
 theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
+    {π : Path} {Γ_l : LftCtx} {Ω₁ Ω' : Env} {b : BC.Block}
+    {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs) π)
-    (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
-    (ih : BlockCodeSimulation D Δ Γ Ω' n b o) :
+    (hb : branches[c]? = some b) (hinst : InstExists Γ Ω π Γ_l Ω₁)
+    (hr : RawRefine D Δ Γ_l Ω₁ Ω')
+    (ih : BlockCodeSimulation D Δ Γ_l Ω' n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
   intro sl hcode hs Ω_l hEnv
@@ -278,7 +282,8 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
     simpa only [Call.substCtorBranches_eq_map, Program.eraseCtorBranches_eq_map, BC.PartialMap.map_map] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
   obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.match_toLLBC hEnv
-  obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs hEnv
+  obtain ⟨hs₁, hEnv₁⟩ := hinst.execution_transfer hs hEnv
+  obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs₁ hEnv₁
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
   exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg hr_l), ho, hout⟩
 
