@@ -7300,7 +7300,7 @@
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $sigma \(alpha\) = beta quad #jlftEq($#lxctximplicit($Gamma$)$, $alpha$, $beta$)$, $alpha in.not #lxctximplicit($Gamma$)."frozen"$, $forall alpha', alpha' != alpha arrow.r.double sigma \(alpha'\) = alpha'$, $#lsubsteq($sigma$, $Gamma$, $Gamma'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $sigma \(alpha\) = beta quad #jlftEq($#lxctximplicit($Gamma$)$, $alpha$, $beta$)$, $alpha in.not #lxctximplicit($Gamma$)."frozen" quad alpha in.not #lhidden($Gamma$)$, $forall alpha', alpha' != alpha arrow.r.double sigma \(alpha'\) = alpha'$, $#lsubsteq($sigma$, $Gamma$, $Gamma'$)$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
     $ #nrule(

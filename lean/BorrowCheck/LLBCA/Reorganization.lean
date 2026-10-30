@@ -1015,14 +1015,16 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes`: `σ`
-     collapses the single non-frozen lifetime `α` onto `β` and fixes every
-     other lifetime, `Γ ⊢ α = β` keeping the collapse sound. The resulting
-     context `σ(Γ)` is stated with the relation `LftCtx.IsSubst`, the operation
-     not being total on well-formed LLBC^α lifetime contexts. -/
+     collapses the single non-frozen, non-hidden lifetime `α` onto `β` and fixes
+     every other lifetime, `Γ ⊢ α = β` keeping the collapse sound. A hidden `α` is
+     excluded: collapsing it could merge the hidden lists of two ADT values. The
+     resulting context `σ(Γ)` is stated with the relation `LftCtx.IsSubst`, the
+     operation not being total on well-formed LLBC^α lifetime contexts. -/
   | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {α β : Lifetime},
       (hmap : σ α = β) →
       (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
+      α ∉ Γ.hidden →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
       LftCtx.IsSubst σ Γ Γ' →
       Ω' = Env.substLifetimes σ Ω →
