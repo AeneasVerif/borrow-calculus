@@ -78,26 +78,18 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)))
-  have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-      current.toBC (p_b :: ts_b) :=
-    ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
-      sorry),
-      hwBorrow.2.2.2.2.1⟩
   have hvalid : ∀ t ∈ p_b :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2.2 t ht
-  obtain ⟨returned, hs, ht, hw, hl, hclean, hret⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hclean, -, hret⟩ := transportTypedSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
-    hcurWfA rfl hlLoan.2.2.2.2.1 hvalid hseq
-      (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hrCurrent)
+    hcurWfA hlLoan.2.2.2.2.1 hvalid (hcurrent.mono_alpha (Finset.empty_subset _))
+      hwBorrow.2.2.2.2.1
+      (fun σ hσ => hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow σ
+        (List.mem_cons_of_mem _ hσ))
+      (hinv.hiddenInv.hiddenDistinct.read hrCurrent)
       (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hrCurrent a ha))
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   let loanNew := if res then

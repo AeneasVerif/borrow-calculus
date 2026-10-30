@@ -338,26 +338,18 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)))
-  have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
-      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-      current.toBC (p_b :: ts_b) :=
-    ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
-      sorry),
-      hwBorrow.2.2.2.2.1⟩
-  obtain ⟨returned, hs, ht, hw, hl, hc, hret⟩ := transportNoHardSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hc, hret⟩ := transportTypedSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
-    hcurWfA hnh rfl hlLoan.2.2.2.2.1
+    hcurWfA hlLoan.2.2.2.2.1
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact hlBorrow.2.2.2.2.1
-      · exact hlBorrow.2.2.2.2.2.2.2 τ hτ) hseq
-      (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hrCurrent)
+      · exact hlBorrow.2.2.2.2.2.2.2 τ hτ)
+      (hcurrent.mono_alpha (Finset.empty_subset _)) hwBorrow.2.2.2.2.1
+      (fun σ hσ => hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow σ
+        (List.mem_cons_of_mem _ hσ))
+      (hinv.hiddenInv.hiddenDistinct.read hrCurrent)
       (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hrCurrent a ha))
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   obtain ⟨Ω₁, hwL⟩ := hloan.write_exists
