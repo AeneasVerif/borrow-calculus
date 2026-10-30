@@ -662,8 +662,7 @@ theorem SharedSubtypeVT.source_constructor_pullback
   -- TODO(exadt-w3): the shared core of the value bounds its views only by EXTENDED
   -- subtyping in a pinned context (`SharedSubtypeVT.toSharedCore`), while
   -- `BC.SourceConstructorRefines.pullback` is stated for PLAIN shared subtyping; needs
-  -- the extended source-constructor pullback (as `BC.ExtSubtype.constructor_pullback`,
-  -- ConstructorPullback) in the pinned context of the shared core.
+  -- the extended source-constructor pullback in the pinned context of the shared core.
   sorry
 
 end BorrowCheck.LLBCA

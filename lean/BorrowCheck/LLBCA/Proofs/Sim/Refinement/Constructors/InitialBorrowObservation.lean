@@ -127,9 +127,8 @@ private theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live_aux
   | cyclicMutLoan he hmem hs =>
       subst he
       -- TODO(exadt-w3): the retained futures of a cyclic mutable loan are related to the
-      -- two observations by extended subtyping in the mode `m`
-      -- (`cml_constructor_base`), while SharedSubtype-CyclicMutableLoan through
-      -- ExtSubtype-MutableLoan-Dead-Left needs the future below the mutable-borrow view in
+      -- two observations by extended subtyping in the mode `m`, while
+      -- SharedSubtype-CyclicMutableLoan through ExtSubtype-MutableLoan-Dead-Left needs the future below the mutable-borrow view in
       -- `strict(m)`; needs the extended counterpart of `SharedSubtype.resBorrow_to_mutBorrow`
       -- (`InitialBorrowView`) and a mode-lowering argument.
       sorry

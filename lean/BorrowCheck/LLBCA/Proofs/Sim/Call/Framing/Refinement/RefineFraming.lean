@@ -204,7 +204,7 @@ theorem refinePlace_frameTransport
     -- (1) `shared_access_preparation_supported` (moded wrapper views in `shared-exists(α₀)`,
     -- extended `sbToSl` link) is itself pending (its own TODO); (2) `finish_constructor_frameTransport`
     -- needs a plain `BC.SharedSubtype η τ'` for the prepared initial view, while
-    -- `SharedSubtypeVT.shrBorrow_components` now only gives an `ExtSubtype` in the view mode,
+    -- the components of a shared-borrow view are only related by `ExtSubtype` in the view mode,
     -- and no conversion of extended shared subtyping to plain shared subtyping exists.
     -- For a constructor with existential lifetimes, additionally (3)
     -- `Access.write_constructor_refinement` and the shared-borrow clause of `CyclicRepr`
