@@ -906,12 +906,17 @@ private theorem transportTyped (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh : Lf
     intro Γ Λ τ' _ _ hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
     subst hτ
     have hnhτ : Disjoint v.toBC.lifetimes v.hiddenAdt := by
-      -- TODO(exadt-w4): residual of Key′ (Session 48 A): `key` needs the image of an
-      -- Exact leaf free of the leaf's own hidden lists. Only the target side is known;
-      -- below a binding-free Tail removing a hidden lifetime the image names, the
-      -- facts `key` consumes (the nested Left targets of the RL / ARL / ARB nodes of
-      -- the leaf vs. `hidden_adt` of their contents) are not given by any invariant.
-      sorry
+      by_cases hτ' : τ' = v.toBC
+      case pos =>
+        rw [← hτ']
+        exact hnhτ'
+      case neg =>
+        -- TODO(exadt-w4): residual of Key′ (Session 48 A): `key` needs the image of an
+        -- Exact leaf free of the leaf's own hidden lists. Only the target side is known;
+        -- below a binding-free Tail removing a hidden lifetime the image names, the
+        -- facts `key` consumes (the nested Left targets of the RL / ARL / ARB nodes of
+        -- the leaf vs. `hidden_adt` of their contents) are not given by any invariant.
+        sorry
     exact hkey hΛ rfl hwf hvalid hallτ' hstep hsize hk hnhτ hnhτ' hdist hhidΓ
   case tail Y₂ v τ₀ τ₁ ht₀ hch _ _ _ _ _ _ ih =>
     intro Γ Λ τ' hctx hex hΛ hwf hvalid hallτ' hstep hsize hk hnhτ' hdist hhidΓ
