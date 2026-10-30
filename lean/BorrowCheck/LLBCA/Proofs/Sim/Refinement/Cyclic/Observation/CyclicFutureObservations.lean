@@ -43,6 +43,31 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (by rw [BC.ExtLftCtx.seal_ext]; exact BC.SharedSubtype.toExt hstrict hs)
   exact .cyclicMutLoan rfl hm' (Pin.cons hstep hview)
 
+/-- `cyclic_future_observation` for the bounded views. -/
+theorem cyclic_future_observationB {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)}
+    {Γ : LftCtx}
+    {m : BC.ExtSubtypeMode} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {β : Option Lifetime}
+    {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value} (hm : m.IsShared)
+    (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
+    (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
+    (hmem : τ_view ∈ τ_f :: τs)
+    (hview : Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ) :
+    SharedSubtypeVTB D Δ U Γ m (.cyclicMutLoan vis ℓ Α_c α τ'_f (τs' ++ xs)) τ := by
+  obtain ⟨σ, hmσ, hs⟩ := lower_member (.cons hbase hseq) hmem
+  have hm' : σ ∈ τ'_f :: (τs' ++ xs) := by
+    rcases List.mem_cons.mp hmσ with rfl | hmσ
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (List.mem_append_left _ hmσ)
+  have hstrict : m.strict.IsShared := by
+    rw [hm.strict_eq]
+    exact Or.inl rfl
+  have hstep : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β σ) (.mutLoan β τ_view) :=
+    .mutLoan rfl rfl (BC.LftLe.refl rfl)
+      ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+      (by rw [BC.ExtLftCtx.seal_ext]; exact BC.SharedSubtype.toExt hstrict hs)
+  exact .cyclicMutLoan rfl hm' (Pin.cons hstep hview)
+
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :
     subtypeSequence D Δ (.ext Γ) Α τ (List.replicate n τ) := by

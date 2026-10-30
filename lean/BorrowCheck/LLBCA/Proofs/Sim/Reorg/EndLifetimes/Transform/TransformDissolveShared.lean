@@ -674,7 +674,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         EnvRead Ω₂ π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-          Value.BoundAt Ω₂ U v_l' ∧
+          Value.BoundAtLoan Ω₂ U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
@@ -696,14 +696,15 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
           (Multiset.nodup_of_le (hloan'.append (.shrLoan rfl rfl (.base rfl rfl))).hiddenAdtM_le
             hnodup₂)
           hvf (hval.read hrootLoan)
-        exact hshared.transport hαU hU.boundsVisible (fun hle hs => hresult.satBelow_rev hle hs)
+        exact hshared.transport hαU hU.toBoundAt.boundsVisible
+          (fun hle hs => hresult.satBelow_rev hle hs)
           (fun hle hs => Value.SatBelowBound.rev_of_satBelow
             (fun ht => hresult.satBelow_rev hle ht) hs)
           (fun hm hle _ hsat' hview => hresult.sharedView hm hle hsat' hview)
     | inner _ _ hsteps' =>
-        exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩ hαU hU.boundsVisible
+        exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩ hαU hU.toBoundAt.boundsVisible
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
-      Value.BoundAt Ω₂ (x :: U) v_l' := by
+      Value.BoundAtLoan Ω₂ (x :: U) (.shrLoan vis_t ℓ γ v_l') := by
     -- TODO(exadt-w1): the bounds of a shared loan's content along the dissolution of a cyclic
     -- pair: `Value.BoundAt Ω U v_l` relocated to `Ω₂` (the bounding shared loan, of a lifetime
     -- above `α₀` hence usable, is kept with a larger lifetime `x`, `sharedLoanTarget`, and the

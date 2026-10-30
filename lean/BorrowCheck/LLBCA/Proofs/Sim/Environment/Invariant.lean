@@ -199,15 +199,18 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
       Lean-only: the view is bounded (`SharedSubtypeVTB U`): its SharedSubtype-Lower nodes
       are bounded by the lifetime of an enclosing shared loan and the initial lifetimes crossed
-      in between (`Value.BoundAt Ω U v_l`), all of which outlive `α₀`; the saturation is also
-      required below those bounds (`Value.SatBelowBound`). -/
+      in between, all of which outlive `α₀`; the logical read from the enclosing loan ends at
+      the loan itself (`Value.BoundAtLoan Ω U (SL(ℓ, β, v_l))`, positional, so that it can be
+      transported along environment changes); the saturation is also required below those
+      bounds (`Value.SatBelowBound`). -/
   sbToSl : ∀ {π_b : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-        ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧ Value.BoundAt Ω U v_l ∧
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧
+          Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l) ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
   symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}

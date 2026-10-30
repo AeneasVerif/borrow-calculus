@@ -43,8 +43,9 @@ def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     lifetime is below the initial lifetime of the borrow and whose value is a
     shared subtype of the initial type of the borrow, up to saturation, with
     SharedSubtype-Lower nodes bounded by the lifetimes `U` (the lifetime of an enclosing
-    shared loan and the initial lifetimes crossed in between, `Value.BoundAt`), all of which
-    outlive the initial lifetime of the borrow.
+    shared loan and the initial lifetimes crossed in between, along a logical read ending at the
+    matching loan itself, `Value.BoundAtLoan`), all of which outlive the initial lifetime of the
+    borrow.
 
     Proof-side auxiliary: no reference rule uses it. -/
 def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -56,7 +57,8 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧ Value.BoundAt Ω U v_l ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
+        Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l) ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀
 
 end BorrowCheck.LLBCA

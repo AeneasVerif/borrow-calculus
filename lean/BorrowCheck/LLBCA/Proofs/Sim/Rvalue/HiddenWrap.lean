@@ -750,6 +750,32 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     intro p hp
     rw [Env.bindings_update _ _ _ hget] at hp
     exact List.mem_or_eq_of_mem_set hp
+  have hLU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead (Ω.update i out) π v → EnvRead (Ω.update i out) π' v' →
+      v.loanId = some ℓ → v'.loanId = some ℓ → π' = π := by
+    intro π π' ℓ v v' hr hr' hv hv'
+    have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
+        w.loanId = some ℓ →
+        (ρ = ⟨i, P⟩ ∧ ℓ = ℓ') ∨
+        ∃ π₀ w₀, Env.NestedPath i P π₀ ρ ∧ EnvRead Ω π₀ w₀ ∧ w₀.loanId = some ℓ := by
+      intro ρ w hr hw
+      rcases Env.hwrap_origin hl hcur hwrite hr with
+        ⟨hρ, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, rfl | ⟨S, hS, -, hwS⟩⟩
+      · simp only [Value.loanId, Option.some.injEq] at hw
+        exact .inl ⟨hρ, hw.symm⟩
+      · exact .inr ⟨π₀, w, hπ, hr₀, hw⟩
+      · exact .inr ⟨π₀, w₀, hπ, hr₀, (hwS.hwrap_loanId hS).symm.trans hw⟩
+    have hnot : ∀ {π₀ : Path} {w₀ : Value}, EnvRead Ω π₀ w₀ → w₀.loanId = some ℓ' →
+        False := fun hr₀ hw₀ => hfresh (hr₀.loanSet_subset (Value.hwrap_loanId_mem hw₀))
+    rcases hside hr hv with ⟨rfl, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, hw₀⟩
+    · rcases hside hr' hv' with ⟨rfl, -⟩ | ⟨π₀', w₀', -, hr₀', hw₀'⟩
+      · rfl
+      · exact (hnot hr₀' hw₀').elim
+    · rcases hside hr' hv' with ⟨-, rfl⟩ | ⟨π₀', w₀', hπ', hr₀', hw₀'⟩
+      · exact (hnot hr₀ hw₀).elim
+      · have he := hwf.loanUnique hr₀ hr₀' hw₀ hw₀'
+        subst he
+        exact hπ'.functional hπ
   refine
     { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
@@ -782,7 +808,7 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         rcases hrel with rfl | ⟨S', hrS', hwS'⟩
         · exact hty
         · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty
-      loanUnique := ?_
+      loanUnique := hLU
       borrowUnique := ?_
       sbToSl := ?_
       symbolicAgreement := ?_
@@ -852,29 +878,6 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       hsub⟩
   · intro π π' ℓ v v' hr hr' hv hv'
     have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
-        w.loanId = some ℓ →
-        (ρ = ⟨i, P⟩ ∧ ℓ = ℓ') ∨
-        ∃ π₀ w₀, Env.NestedPath i P π₀ ρ ∧ EnvRead Ω π₀ w₀ ∧ w₀.loanId = some ℓ := by
-      intro ρ w hr hw
-      rcases Env.hwrap_origin hl hcur hwrite hr with
-        ⟨hρ, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, rfl | ⟨S, hS, -, hwS⟩⟩
-      · simp only [Value.loanId, Option.some.injEq] at hw
-        exact .inl ⟨hρ, hw.symm⟩
-      · exact .inr ⟨π₀, w, hπ, hr₀, hw⟩
-      · exact .inr ⟨π₀, w₀, hπ, hr₀, (hwS.hwrap_loanId hS).symm.trans hw⟩
-    have hnot : ∀ {π₀ : Path} {w₀ : Value}, EnvRead Ω π₀ w₀ → w₀.loanId = some ℓ' →
-        False := fun hr₀ hw₀ => hfresh (hr₀.loanSet_subset (Value.hwrap_loanId_mem hw₀))
-    rcases hside hr hv with ⟨rfl, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, hw₀⟩
-    · rcases hside hr' hv' with ⟨rfl, -⟩ | ⟨π₀', w₀', -, hr₀', hw₀'⟩
-      · rfl
-      · exact (hnot hr₀' hw₀').elim
-    · rcases hside hr' hv' with ⟨-, rfl⟩ | ⟨π₀', w₀', hπ', hr₀', hw₀'⟩
-      · exact (hnot hr₀ hw₀).elim
-      · have he := hwf.loanUnique hr₀ hr₀' hw₀ hw₀'
-        subst he
-        exact hπ'.functional hπ
-  · intro π π' ℓ v v' hr hr' hv hv'
-    have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
         w.mutBorrowId = some ℓ →
         ∃ π₀ w₀, Env.NestedPath i P π₀ ρ ∧ EnvRead Ω π₀ w₀ ∧
           w₀.mutBorrowId = some ℓ := by
@@ -892,16 +895,13 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   · intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_l, vis, β, v_l, hl', hle, U, hαU, -⟩ := hwf.sbToSl hr₀
-    obtain ⟨ρ, c', hl'', -⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hl'
-    refine ⟨ρ, vis, β, c', hl'', hle, U, hαU, ?_⟩
-    -- TODO(exadt-w1): the bounded view and its bounds along a hidden wrap. The view: unchanged,
-    -- or (the wrap below the loan) `SharedSubtypeVT.hwrap` and `Value.SatBelow.of_hwrap`
-    -- restated on `SharedSubtypeVTB U` / `Value.SatBelowBound`, used through
-    -- `SharedSubtypeVTB.UpToSat.map` as for the VT view before the bounded switch. The bounds:
-    -- `Value.BoundAt` relocated along the wrap (`Env.hwrap_shrLoan_forward` for the bounding
-    -- loan; the logical read crosses the new hidden ADT wrapper, which adds no path condition).
-    sorry
+    obtain ⟨π_l, vis, β, v_l, hl', hle, U, hαU, hU, hss⟩ := hwf.sbToSl hr₀
+    obtain ⟨ρ, c', hl'', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hl'
+    refine ⟨ρ, vis, β, c', hl'', hle, U, hαU, hU.hwrap hl hcur hwrite hLU hl'', ?_⟩
+    rcases hc' with rfl | ⟨S, hrS, hwS⟩
+    · exact hss
+    · exact hss.map (fun _ hs => hs.of_hwrap hrS hwS) (fun _ hs => hs.of_hwrap hrS hwS)
+        (fun _ _ h => h.hwrap hrS hwS)
   · intro π π' s vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)

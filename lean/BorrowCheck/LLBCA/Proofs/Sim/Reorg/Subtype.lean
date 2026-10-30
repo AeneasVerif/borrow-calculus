@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SubtypeStepsPreservation
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeHiddenSeg
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 
 @[expose] public section
 
@@ -1464,6 +1465,28 @@ private theorem BindingRetargets.reservedRecordsRel {Δ : TyVarCtx} {Γ : LftCtx
         | succ i => exact ih i
   exact key h
 
+/-- `BindingRetargets.reservedRecordsRel`, the retained contents related by subtyping steps in
+    the context of the retargeting. -/
+private theorem BindingRetargets.reservedRecordsRelAt {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings) :
+    Env.ReservedRecordsRelR (Value.ContentRelAt D Δ (.ext Γ)) D Δ Γ Ω Ω' := by
+  have key : ∀ {xs ys : List (Binder × Value)},
+      List.Forall₂ (BindingRetargets D Δ Γ Ω) xs ys → ∀ i : Nat,
+      Option.Rel (Value.ReservedRecordsR (Value.ContentRelAt D Δ (.ext Γ)) D Δ Γ)
+        (xs[i]?.map Prod.snd) (ys[i]?.map Prod.snd) := by
+    intro xs ys hs
+    induction hs with
+    | nil => intro i; simp only [List.getElem?_nil, Option.map_none]; exact .none
+    | cons hh ht ih =>
+        intro i
+        cases i with
+        | zero =>
+            exact .some (Subtype.reservedRecordsR (fun hs => .single ⟨_, _, hs⟩)
+              (fun _ => .refl) (fun h h' => h.trans h') hh.2.2.1)
+        | succ i => exact ih i
+  exact key h
+
 private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ true)
@@ -1823,6 +1846,40 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
         EnvRead.base htargetLook htarget, hc, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
+/-- `BindingRetargets.envRead_cyclicMutBorrow_target`, the retained contents related by subtyping
+    steps in the context of the retargeting. -/
+private theorem BindingRetargets.envRead_cyclicMutBorrow_targetAt {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
+      Ω.bindings Ω'.bindings)
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ (π' : Path) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+      Value.ContentRelAt D Δ (.ext Γ) v_c v'_c ∧
+      π'.pos = π.pos ∧
+      PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs ∧
+      PathElems.branches π'.projs = PathElems.branches π.projs := by
+  cases hread with
+  | @base source hlook hinner =>
+      obtain ⟨sourceBinding, hsourceGet, hsourceValue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      obtain ⟨targetBinding, htargetGet, hrel⟩ :=
+        BindingRetargets.getElem?_source h hsourceGet
+      have htargetLook :
+          Ω'.lookup π.pos = some targetBinding.2 := by
+        unfold Env.lookup
+        rw [htargetGet]
+        rfl
+      unfold BindingRetargets at hrel
+      rw [hsourceValue] at hrel
+      obtain ⟨Q', β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, htarget, hc, htrace⟩ :=
+        hrel.2.2.1.cyclicLinksAt.borrowTarget hinner
+      exact ⟨⟨π.pos, Q'⟩, β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c,
+        EnvRead.base htargetLook htarget, hc, rfl, htrace,
+        PathElems.branches_eq_of_borrowTrace_eq htrace⟩
+
 private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2049,11 +2106,99 @@ private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
   exact ⟨out', π', hout,
     .trans hsteps₀ hsteps₁⟩
 
+/-- Subtyping steps in a fixed context keep the segments ending at a key. -/
+private theorem Value.ContentRelAt.segTargets {Δ : TyVarCtx} {Γx : BC.ExtLftCtx} {a b : Value}
+    (ℓk : LoanId) (h : Value.ContentRelAt D Δ Γx a b) : Value.SegTargets Γx.ctx ℓk a b := by
+  induction h with
+  | refl => exact Value.SegTargets.refl
+  | tail _ hs ih =>
+      obtain ⟨Α, Λ, hs⟩ := hs
+      exact ih.trans (hs.segTargets ℓk)
+
+private theorem SubtypeSteps.segTargets {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (ℓk : LoanId) (h : SubtypeSteps D Δ Γ a b) :
+    Value.SegTargets (BC.ExtLftCtx.ext Γ).ctx ℓk a b := by
+  induction h with
+  | refl => exact Value.SegTargets.refl
+  | step hs => exact hs.segTargets ℓk
+  | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
+
+/-- **The positional bounds along a retargeting.** The bounding shared loan, of a lifetime above
+    a live lifetime, is retargeted to a shared loan of `Ω'` of a larger lifetime `x`; the logical
+    read from it to our loan transports segment by segment (`Value.SegTargets`, the jumps through
+    the retargeted cyclic pairs in the same context), and ends at a shared loan with our loan's
+    identifier, which is the image of our loan by uniqueness. -/
+private theorem RetargetedBindings.boundAtLoan {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    {Λ : Finset LoanId} (hbindings : RetargetedBindings D Δ Γ Ω Λ Ω.bindings Ω'.bindings)
+    (hslUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
+      {α α' : Option Lifetime} {v v' : Value},
+      EnvRead Ω' π (.shrLoan vis ℓ α v) →
+      EnvRead Ω' π' (.shrLoan vis' ℓ α' v') → π' = π)
+    {α₀ : Lifetime} (hα₀ : BC.LftLive Γ α₀) {U : List (Option Lifetime)}
+    (hαU : ∀ u ∈ U, BC.LftLe Γ (some α₀) u)
+    {vis vis' : Bool} {ℓ : LoanId} {β γ : Option Lifetime} {v_l v_l' : Value} {π_l' : Path}
+    (hβ : BC.LftLe Γ (some α₀) β)
+    (hloan' : EnvRead Ω' π_l' (.shrLoan vis' ℓ γ v_l'))
+    (hU : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l)) :
+    ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
+      Value.BoundAtLoan Ω' (x :: U) (.shrLoan vis' ℓ γ v_l') := by
+  have hpointwise := hbindings.forall₂
+  obtain ⟨π_o, vis_o, ℓ_o, ρ_o, w, hro, hρo, hlog⟩ := hU
+  obtain ⟨π_o', vis_o', x, w', hro', -, -, hρx, hsteps_o⟩ :=
+    hbindings.envRead_sharedLoan_target hro ⟨α₀, hα₀, hαU ρ_o hρo⟩
+  refine ⟨x, ρ_o, hρo, hρx, π_o', vis_o', ℓ_o, x, w', hro', List.mem_cons_self, ?_⟩
+  intro Γ'' ρ hρ
+  have hρU : ∀ u ∈ U, BC.LftLe Γ'' (some ρ) u := fun u hu => hρ u (List.mem_cons_of_mem _ hu)
+  have hfin : ∀ {vis₁ : Bool} {α₁ : Option Lifetime} {c₁ : Value},
+      HiddenLogicalRead Γ'' Ω' ρ (.shrLoan vis_o' ℓ_o x w') (.shrLoan vis₁ ℓ α₁ c₁) →
+      HiddenLogicalRead Γ'' Ω' ρ (.shrLoan vis_o' ℓ_o x w') (.shrLoan vis' ℓ γ v_l') := by
+    intro vis₁ α₁ c₁ hy
+    obtain ⟨π', hπ'⟩ := hy.envRead hro'
+    have hπ : π' = π_l' := hslUnique hloan' hπ'
+    subst hπ
+    rw [EnvRead.det hπ' hloan'] at hy
+    exact hy
+  rcases (hlog Γ'' ρ hρU).of_shrLoan with heq | hlog'
+  · cases heq
+    exact hfin (.read (Read.base rfl rfl) ShcPath.nil)
+  · have hnd : ¬ BC.LftDead (BC.ExtLftCtx.ext Γ).ctx β := fun hd =>
+      BC.LftDead.some_iff.mp (hd.leDead hβ) hα₀
+    obtain ⟨y, hy, hky⟩ := hlog'.transportE id (Value.SegTargets (BC.ExtLftCtx.ext Γ).ctx ℓ)
+      (Value.SegKey (BC.ExtLftCtx.ext Γ).ctx ℓ)
+      (fun w => Value.SegKey (BC.ExtLftCtx.ext Γ).ctx ℓ w w)
+      (fun _ h => h)
+      (fun {v v' w P} hR hr hP hE => by
+        obtain ⟨P', w', hr', hk', hc⟩ := hR.read hr hE
+        exact ⟨P', w', hr', hc Γ'' ρ hP, hk'⟩)
+      (fun {vis ℓ Α α τ_f τs w'} hR => by
+        obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := hR
+        exact ⟨vis', Α', α', τ_f', τs', rfl⟩)
+      (fun {π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c} hb => by
+        obtain ⟨π', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hc, -⟩ :=
+          BindingRetargets.envRead_cyclicMutBorrow_targetAt hpointwise hb
+        exact ⟨π', _, β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hc.segTargets _⟩)
+      (fun {ℓ Α β₀ β τ_f_0 τ_f τ_p τs w'} hR => by
+        obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := hR
+        exact ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩)
+      (fun {π vis ℓ Α β₀ β τ_f τs v_c} hl => by
+        obtain ⟨π', vis₁, β₁, ts₁, c₁, hl', hcs, -, -⟩ :=
+          (BindingRetargets.reservedRecordsRelAt hpointwise).cyclicResLoan_target hl
+        exact ⟨π', vis₁, _, β₁, _, ts₁, c₁, hl', hcs.segTargets _⟩)
+      ⟨_, _, _, _, _, rfl⟩ ⟨_, _, _, _, _, _, rfl⟩
+      ⟨rfl, hnd, _, _, _, rfl, BC.LftLe.refl rfl⟩ (hsteps_o.segTargets ℓ)
+    obtain ⟨-, -, vis₁, α₁, c₁, rfl, -⟩ := hky
+    exact hfin (HiddenLogicalRead.step (e := .loan) rfl
+      (fun _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hy)
+
 private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead : Bool}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
-      Ω.bindings Ω'.bindings) :
+      Ω.bindings Ω'.bindings)
+    (hslUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
+      {α α' : Option Lifetime} {v v' : Value},
+      EnvRead Ω' π (.shrLoan vis ℓ α v) →
+      EnvRead Ω' π' (.shrLoan vis' ℓ α' v') → π' = π) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -2064,7 +2209,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-          Value.BoundAt Ω' U v_l' ∧
+          Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   have hpointwise :
@@ -2088,16 +2233,9 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hwf_l := hwf.wellTyped_of_envRead hrootLoan
   have hshared' : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
-    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l hαU hU.boundsVisible
-  obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
-      Value.BoundAt Ω' (x :: U) v_l' := by
-    -- TODO(exadt-w1): relocation of the bounds along Reorg-Subtype: the bounding shared loan of
-    -- `Value.BoundAt Ω U v_l` is retargeted to a shared loan of `Ω'` whose lifetime `x` is
-    -- above its old one (`envRead_sharedLoan_target`), and the logical read from its content
-    -- to `v_l` transports to one to `v_l'` (`HiddenLogicalRead.transport` along the
-    -- retargeting; the same missing transport as the `hidden_constraints_valid` preservation
-    -- by Reorg-Subtype below).
-    sorry
+    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l hαU hU.toBoundAt.boundsVisible
+  obtain ⟨x, u₀, hu₀, hx, hU'⟩ :=
+    hbindings.boundAtLoan hslUnique hallBorrow.1 hαU hα₀β hloan' hU
   exact ⟨π_l', visL', γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
     lftLe_bounds_cons hαU hu₀ hx,
     hU', hshared'.addBound hu₀ hx⟩
@@ -2773,7 +2911,7 @@ theorem RetargetedBindings.wellFormedAndLive_of_kept (hD : D.WellFormed) {Δ : T
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise
-    sbToSl := hbindings.sbToSl hD hwf
+    sbToSl := hbindings.sbToSl hD hwf (hbindings.envSharedLoanUnique hwf)
     symbolicAgreement := fun hr hr' => by
       obtain ⟨π₀, vis₀, lv₀, hr₀, he₀⟩ := BindingRetargets.symbolicOrigin hpointwise hr
       obtain ⟨π₁, vis₁, lv₁, hr₁, he₁⟩ := BindingRetargets.symbolicOrigin hpointwise hr'

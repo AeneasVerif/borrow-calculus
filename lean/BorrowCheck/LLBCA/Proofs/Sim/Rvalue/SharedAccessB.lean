@@ -40,7 +40,8 @@ def Env.SbToSlB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop
     EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-      ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧ Value.BoundAt Ω U v_l ∧
+      ∃ U : List (Option Lifetime), (∀ u ∈ U, LftLe Γ (some α₀) u) ∧
+        Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l) ∧
         SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l τ₀
 
 /-- A dead lifetime is saturated below. -/
@@ -105,9 +106,10 @@ theorem SharedSubtypeVTB.UpToSat.atLoanSat {U : List (Option Lifetime)} {D : BC.
     (h : SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ)
     (hw : BC.Value.WellFormed D Δ.toBC τ) (hsatL : Env.LoansHiddenSat Γ Ω)
     (hl : EnvRead Ω π_l (.shrLoan vis ℓ β v)) (hα : LftLe Γ (some α₀) β)
-    (hb : Value.BoundAt Ω U v) :
+    (hb : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v)) :
     SharedSubtypeVTB D Δ U Γ (.sharedExists (some α₀)) v τ ∧ Value.SatBelowModes Γ ∅ U v :=
-  ⟨h.atLoan hw hsatL hl hα hb, (hb.shcProvU hsatL).satBelowModes hb.boundsVisible⟩
+  ⟨h.atLoan hw hsatL hl hα hb.toBoundAt,
+    (hb.toBoundAt.shcProvU hsatL).satBelowModes hb.toBoundAt.boundsVisible⟩
 
 theorem SharedSubtypeVTSatB.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ .sharedStrict v τ) :
@@ -477,8 +479,9 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           injection hv with e₁ e₂
           simp only [BC.LftVar.monadLift_eq_some_free] at e₁
           subst e₁; subst e₂
-          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, Ul, hαU, hboundL, hprefixRelU⟩ :=
+          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, Ul, hαU, hboundL₀, hprefixRelU⟩ :=
             hsb hread
+          have hboundL := hboundL₀.toBoundAt
           have hvisL : Value.BoundsVisible Γs Ul := hboundL.boundsVisible
           obtain ⟨_, hwfb⟩ := hwf.wellFormed_of_envRead hread
           have hprefixRel := hprefixRelU.here hwfb.2.2.1

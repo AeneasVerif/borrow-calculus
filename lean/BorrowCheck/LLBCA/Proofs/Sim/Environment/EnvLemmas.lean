@@ -36,9 +36,9 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : PathElems} {r : Va
   · intro h
     exact .base rfl h
 
-/-- The bounds of a bounded view are kept by pushing an anonymous binding. -/
-theorem Value.BoundAt.consAnon {Ω : Env} {U : List (Option Lifetime)} {v : Value} (v0 : Value)
-    (h : Value.BoundAt Ω U v) : Value.BoundAt (Env.consAnon v0 Ω) U v :=
+/-- The positional bounds are kept by pushing an anonymous binding. -/
+theorem Value.BoundAtLoan.consAnon {Ω : Env} {U : List (Option Lifetime)} {v : Value}
+    (v0 : Value) (h : Value.BoundAtLoan Ω U v) : Value.BoundAtLoan (Env.consAnon v0 Ω) U v :=
   h.relocateAll fun {π _} hr => ⟨⟨π.pos + 1, π.projs⟩, consAnon_envRead_succ.mpr hr⟩
 
 theorem PlaceEval.mapEnv {Γ : LftCtx} {Ω Ω' : Env} (f : Path → Path)

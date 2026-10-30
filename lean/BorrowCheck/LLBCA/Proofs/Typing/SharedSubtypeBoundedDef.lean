@@ -464,6 +464,20 @@ def Value.BoundAt (Ω : Env) (U : List (Option Lifetime)) (v : Value) : Prop :=
     ∀ (Γ : BC.LftCtx) (ρ : Lifetime), (∀ u ∈ U, LftLe Γ (some ρ) u) →
       HiddenLogicalRead Γ Ω ρ w v
 
+/-- Lean-only: the positional form of `Value.BoundAt`, recorded by the invariant for the shared
+    loan `l` of a shared borrow: `l` lies below a shared loan of `Ω` whose lifetime is a bound of
+    `U`, along a logical read which starts at that bounding *loan* and ends at the loan `l`
+    itself (not at a value equal to its content; the read is empty when `l` is the bounding
+    loan), whose path conditions hold for every lifetime bounded by `U` in every context. Since
+    shared loan identifiers are unique, a transport of the read along an environment change lands
+    at the image of `l`. `Value.BoundAtLoan.toBoundAt` recovers `Value.BoundAt` for the content
+    of `l`. Proof-only. -/
+def Value.BoundAtLoan (Ω : Env) (U : List (Option Lifetime)) (l : Value) : Prop :=
+  ∃ (π_o : Path) (vis : Bool) (ℓ : LoanId) (ρ_o : Option Lifetime) (w : Value),
+    EnvRead Ω π_o (.shrLoan vis ℓ ρ_o w) ∧ ρ_o ∈ U ∧
+    ∀ (Γ : BC.LftCtx) (ρ : Lifetime), (∀ u ∈ U, LftLe Γ (some ρ) u) →
+      HiddenLogicalRead Γ Ω ρ (.shrLoan vis ℓ ρ_o w) l
+
 /-- Lean-only: the bounded shared view `v ⊑ τ` in the mode `m` holds *up to the saturation of
     the hidden constraints*: in every context `Γ'` extending `Γ` only by orderings of a lifetime
     which is not hidden below a hidden one, in which the hidden constraints justified inside `v`

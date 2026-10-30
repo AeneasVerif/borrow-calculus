@@ -276,21 +276,21 @@ end Inversions
 
 section SharedSubtype
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {cur : Value} {ℓ' : LoanId}
-  {βw : Option Lifetime}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)} {cur : Value}
+  {ℓ' : LoanId} {βw : Option Lifetime}
 
 private theorem hwrap_toBC {v v' : Value} {S : PathElems}
     (hr : Read v S cur) (hw : Write v S (.shrLoan false ℓ' βw cur) v') :
     v'.toBC = v.toBC :=
   hw.toBC_congr hr (by simp only [Value.toBC])
 
-private theorem SharedSubtypeVT.hwrap_combine {Γ : LftCtx} {m : BC.ExtSubtypeMode} {c : Value}
+private theorem SharedSubtypeVTB.hwrap_combine {Γ : LftCtx} {m : BC.ExtSubtypeMode} {c : Value}
     {τ : BC.Value}
-    (hc : SharedSubtypeVT D Δ Γ m c τ)
+    (hc : SharedSubtypeVTB D Δ U Γ m c τ)
     (ih : ∀ {S : PathElems} {c' : Value}, S ≠ [] → Read c S cur →
-      Write c S (.shrLoan false ℓ' βw cur) c' → SharedSubtypeVT D Δ Γ m c' τ)
+      Write c S (.shrLoan false ℓ' βw cur) c' → SharedSubtypeVTB D Δ U Γ m c' τ)
     {S : PathElems} {c' : Value} (hr : Read c S cur)
-    (hw : Write c S (.shrLoan false ℓ' βw cur) c') : SharedSubtypeVT D Δ Γ m c' τ := by
+    (hw : Write c S (.shrLoan false ℓ' βw cur) c') : SharedSubtypeVTB D Δ U Γ m c' τ := by
   by_cases hS : S = []
   · subst hS
     cases hw with
@@ -303,11 +303,11 @@ private theorem SharedSubtypeVT.hwrap_combine {Γ : LftCtx} {m : BC.ExtSubtypeMo
   · exact ih hS hr hw
 
 set_option maxHeartbeats 400000 in
-private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+private theorem SharedSubtypeVTB.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
     {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ m v τ) :
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     ∀ {S : PathElems} {v' : Value}, S ≠ [] → Read v S cur →
-      Write v S (.shrLoan false ℓ' βw cur) v' → SharedSubtypeVT D Δ Γ m v' τ := by
+      Write v S (.shrLoan false ℓ' βw cur) v' → SharedSubtypeVTB D Δ U Γ m v' τ := by
   induction h with
   | lit hv =>
       intro S v' hS hr hw
@@ -548,7 +548,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
           exact .resLoan hout hge hle hcompat (hwrap_combine hin ih (hr.after_child rfl) hi)
             hmem hsub
       | _ => simp_all
-  | resLoanExists hv hm hμ hge hle hcompat hin hmem hsub ih =>
+  | resLoanExists hv hm hμ hμU hge hle hcompat hin hmem hsub ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -556,7 +556,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
       | resLoan hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .resLoanExists hout hm hμ hge hle hcompat
+          exact .resLoanExists hout hm hμ hμU hge hle hcompat
             (hwrap_combine hin ih (hr.after_child rfl) hi) hmem hsub
       | _ => simp_all
   | cyclicResLoan hv hle hmem hsub =>
@@ -611,7 +611,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
           subst hp
           exact .box hout hτ (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
-  | @tuple Γ m v τ vs τs hv hτ hlen hall ih =>
+  | @tuple U Γ m v τ vs τs hv hτ hlen hall ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -677,9 +677,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
   | resBorrowRightExists hτ hm _ hs ih =>
       intro S v' hS hr hw
       exact .resBorrowRightExists hτ hm (ih hS hr hw) hs
-  | lower hm hle _ ih =>
+  | lower hm hle hU _ ih =>
       intro S v' hS hr hw
-      exact .lower hm hle (ih hS hr hw)
+      exact .lower hm hle hU (ih hS hr hw)
   | adt hv hτ hD hlenα hlenτ hcompτ hn hηs hηρ hf hlen hall ih =>
       intro S v' hS hr hw
       subst hv
@@ -778,12 +778,12 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
           exact .ifThenElseFalse hout hτ hpin (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
 
-/-- Shared subtyping is insensitive to a hidden shared loan wrapped anywhere
+/-- Bounded shared subtyping is insensitive to a hidden shared loan wrapped anywhere
     inside the value. -/
-theorem SharedSubtypeVT.hwrap {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v' : Value}
+theorem SharedSubtypeVTB.hwrap {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v v' : Value}
     {τ : BC.Value}
-    {S : PathElems} (h : SharedSubtypeVT D Δ Γ m v τ) (hr : Read v S cur)
-    (hw : Write v S (.shrLoan false ℓ' βw cur) v') : SharedSubtypeVT D Δ Γ m v' τ :=
+    {S : PathElems} (h : SharedSubtypeVTB D Δ U Γ m v τ) (hr : Read v S cur)
+    (hw : Write v S (.shrLoan false ℓ' βw cur) v') : SharedSubtypeVTB D Δ U Γ m v' τ :=
   hwrap_combine h (fun hS hr hw => h.hwrap_aux hS hr hw) hr hw
 
 end SharedSubtype

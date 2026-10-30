@@ -180,6 +180,105 @@ theorem Values.reservedRecords_relR {R : Value → Value → Prop}
           exact ReservedRecords.relR_append (ReservedRecords.relR_prefix (h 0 (by simp)) (.field offset))
             (ih (by simpa using hlen) (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi)) (offset + 1))
 
+/-- `Subtype.reservedRecords` for any relation `R` of the retained contents containing the
+    subtyping steps in the context of the subtyping (e.g. the steps in that context only). -/
+theorem Subtype.reservedRecordsR {R : Value → Value → Prop} {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} (hR : ∀ {Α Λ a b}, Subtype D Δ Γ Α Λ a b → R a b)
+    (hrefl : ∀ v, R v v) (htrans : ∀ {a b c}, R a b → R b c → R a c)
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
+    (h : Subtype D Δ Γ Α Λ v w) : Value.ReservedRecordsR R D Δ Γ.ctx v w := by
+  unfold Value.ReservedRecordsR
+  apply Subtype.rec (t := h)
+    (motive := fun _ _ v w _ =>
+      List.Forall₂ (ReservedRecord.RelR R D Δ Γ.ctx) v.reservedRecords w.reservedRecords)
+  case refl => intros; subst_vars; exact Value.ReservedRecordsR.refl hrefl _
+  case transRule =>
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    exact Value.ReservedRecordsR.trans htrans ih₀ ih₁
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros; subst_vars; exact .nil
+  case ifThenElse =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix
+    assumption
+  case resLoan =>
+    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih
+    subst hs; subst ht
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hp, .none, rfl⟩
+      (ReservedRecords.relR_prefix ih .loan)
+  case resBorrow =>
+    intro Α Λ source target res res' ℓ a₀ α α' b₀ β β' p f₀ f f' ts ts' hs ht ha hb hpre hseq hf
+        hres
+    subst hs; subst ht
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hf, .none, rfl⟩ .nil
+  case cyclicResLoan =>
+    intro Α Λ source target c c' vis vis' ℓ Α_c b₀ β β' f ts ts' hs ht hb hpre hseq hd hsub _ ih
+    subst hs; subst ht
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.refl_ext _, .some (hR hsub), rfl⟩
+      (ReservedRecords.relR_prefix ih .loan)
+  case cyclicResBorrow =>
+    intro Α Λ source target ℓ Α_c b₀ β β' f₀ f f' p ts ts' hs ht hb hpre hf hseq
+    subst hs; subst ht
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hf, .none, rfl⟩ .nil
+  case mutBorrow =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix
+    assumption
+  case cyclicMutBorrow =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix
+    assumption
+  case deadMutBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | shrBorrow | botBotEmpty
+  | fnPtr =>
+    intros; subst_vars; exact .nil
+  case virtualMutLoan | fakeMutLoan | shrLoan | activatedResLoan | activatedResBorrow | ghost
+  | activatedResLoanLeft =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix
+    assumption
+  case box =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix
+    assumption
+  case tuple | adt =>
+    intros; subst_vars
+    apply Values.reservedRecords_relR
+    · assumption
+    · assumption
+  case bot =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix_right (e := .bot) (he := rfl)
+    assumption
+  case botBotValue =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix
+    assumption
+  case virtualMutLoanRight | fakeMutLoanRight | shrLoanRight =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix_right (e := .loan) (he := rfl)
+    assumption
+  case activatedResLoanRight | activatedResBorrowRight =>
+    intros; subst_vars
+    exact ReservedRecords.relR_prefix_right (Value.ReservedRecordsR.refl hrefl _) (e := .loan) rfl
+  case fakeMutLoanDeadLeft | shrLoanDeadLeft | activatedResBorrowLeft =>
+    intros; subst_vars
+    apply ReservedRecords.relR_prefix_left (e := .loan) (he := rfl)
+    assumption
+  case virtualMutLoanDeadLeft =>
+    intro Α Λ source target c a₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
+    subst hs
+    have hchain : ∀ i (hi : i ≤ (f :: ts).length),
+        List.Forall₂ (ReservedRecord.RelR R D Δ Γ.ctx)
+          (vl[0]'(by omega)).reservedRecords (vl[i]'(by omega)).reservedRecords := by
+      intro i hi'
+      induction i with
+      | zero => exact Value.ReservedRecordsR.refl hrefl _
+      | succ i ih' => exact Value.ReservedRecordsR.trans htrans (ih' (by omega)) (ih i (by omega))
+    have he := hchain (f :: ts).length le_rfl
+    rw [hfirst, hlast] at he
+    exact ReservedRecords.relR_prefix_left he (e := .loan) rfl
+
 def Env.ReservedRecordsRelR (R : Value → Value → Prop)
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∀ i, Option.Rel (Value.ReservedRecordsR R D Δ Γ) (Ω.lookup i) (Ω'.lookup i)

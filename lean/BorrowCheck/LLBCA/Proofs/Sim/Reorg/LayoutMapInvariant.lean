@@ -769,6 +769,43 @@ private theorem HiddenPathConds.layoutMap {φ : Lifetime → Lifetime} {Γ : BC.
     obtain ⟨τ_p', v_c', τ_f', τs', rfl, -⟩ := Value.layoutMap_eq_resLoan hw₀
     exact hrl P₁ P₂ res ℓ' α₀ α τ_p' v_c' vis' β₀ β τ_f' τs' hP hb₀
 
+/-- A logical read is mapped by `L_φ`. -/
+theorem HiddenLogicalRead.layoutMap (φ : Lifetime → Lifetime) {Γ : BC.LftCtx} {Ω : Env}
+    {«λ» : Lifetime} {a r : Value} (h : HiddenLogicalRead Γ Ω «λ» a r) :
+    HiddenLogicalRead Γ (Ω.layoutMap φ) «λ» (a.layoutMap φ) (r.layoutMap φ) := by
+  obtain ⟨x, hx, rfl⟩ := h.transport id (fun a a' => a' = a.layoutMap φ)
+    (fun a a' => a' = a.layoutMap φ) (fun _ h => h)
+    (fun {a a' r P} hR hread hP => by
+      subst hR
+      exact ⟨P, _, Read.layoutMap φ P hread, HiddenPathConds.layoutMap hP, rfl⟩)
+    (fun {vis ℓ Α α τ_f τs w'} hR => by
+      subst hR
+      simp only [Value.layoutMap]
+      exact ⟨_, _, _, _, _, rfl⟩)
+    (fun {π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c} hb => by
+      have h := EnvRead.layoutMap φ hb
+      simp only [Value.layoutMap] at h
+      exact ⟨π, _, _, _, _, _, _, _, h, rfl⟩)
+    (fun {ℓ Α β₀ β τ_f_0 τ_f τ_p τs w'} hR => by
+      subst hR
+      simp only [Value.layoutMap]
+      exact ⟨_, _, _, _, _, _, rfl⟩)
+    (fun {π vis ℓ Α β₀ β τ_f τs v_c} hl => by
+      have h := EnvRead.layoutMap φ hl
+      simp only [Value.layoutMap] at h
+      exact ⟨π, _, _, _, _, _, _, h, rfl⟩)
+    rfl
+  exact hx
+
+/-- The positional bounds are mapped by `L_φ` (shared loans keep their lifetimes). -/
+theorem Value.BoundAtLoan.layoutMap (φ : Lifetime → Lifetime) {Ω : Env}
+    {U : List (Option Lifetime)} {l : Value} (h : Value.BoundAtLoan Ω U l) :
+    Value.BoundAtLoan (Ω.layoutMap φ) U (l.layoutMap φ) := by
+  obtain ⟨π_o, vis, ℓ, ρ_o, w, hr, hρo, hlog⟩ := h
+  refine ⟨π_o, vis, ℓ, ρ_o, w.layoutMap φ, ?_, hρo, fun Γ ρ hρ => ?_⟩
+  · simpa only [Value.layoutMap] using EnvRead.layoutMap φ hr
+  · simpa only [Value.layoutMap] using (hlog Γ ρ hρ).layoutMap φ
+
 variable {D : BC.DeclCtx}
 
 /-- **The structural conjuncts of the simulation invariant along `L_φ`**: given the core
@@ -822,28 +859,7 @@ theorem Env.SimInvariant.layoutMap_of_core {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
       hhcv c hc
     have hr' : EnvRead (Ω.layoutMap φ) π_l (.shrLoan vis ℓ ρ (v_l.layoutMap φ)) := by
       simpa only [Value.layoutMap] using EnvRead.layoutMap φ hr
-    obtain ⟨x, hx, rfl⟩ := hlog.transport id (fun a a' => a' = a.layoutMap φ)
-      (fun a a' => a' = a.layoutMap φ) (fun _ h => h)
-      (fun {a a' r P} hR hread hP => by
-        subst hR
-        exact ⟨P, _, Read.layoutMap φ P hread, HiddenPathConds.layoutMap hP, rfl⟩)
-      (fun {vis ℓ Α α τ_f τs w'} hR => by
-        subst hR
-        simp only [Value.layoutMap]
-        exact ⟨_, _, _, _, _, rfl⟩)
-      (fun {π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c} hb => by
-        have h := EnvRead.layoutMap φ hb
-        simp only [Value.layoutMap] at h
-        exact ⟨π, _, _, _, _, _, _, _, h, rfl⟩)
-      (fun {ℓ Α β₀ β τ_f_0 τ_f τ_p τs w'} hR => by
-        subst hR
-        simp only [Value.layoutMap]
-        exact ⟨_, _, _, _, _, _, rfl⟩)
-      (fun {π vis ℓ Α β₀ β τ_f τs v_c} hl => by
-        have h := EnvRead.layoutMap φ hl
-        simp only [Value.layoutMap] at h
-        exact ⟨π, _, _, _, _, _, _, h, rfl⟩)
-      rfl
+    have hx := hlog.layoutMap φ
     exact ⟨π_l, vis, ℓ, ρ, v_l.layoutMap φ, _, hr', hle,
       ⟨T, n, cons, αs?, _, vs.map (Value.layoutMap φ), ηs, by simp only [Value.layoutMap]; exact rfl,
         hη⟩, hx⟩

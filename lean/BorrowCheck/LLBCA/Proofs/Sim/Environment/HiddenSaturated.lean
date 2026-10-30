@@ -42,15 +42,6 @@ def Env.SharedLoansIn (Ω' Ω : Env) : Prop :=
     EnvRead Ω' π (.shrLoan vis ℓ ρ v_l) → ∃ π', EnvRead Ω π' (.shrLoan vis ℓ ρ v_l)) ∧
   Env.JumpsIn Ω' Ω
 
-/-- What lies logically below a value of `Ω` is a value of `Ω`. -/
-theorem HiddenLogicalRead.envRead {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w : Value}
-    {π : Path} (hv : EnvRead Ω π v) (h : HiddenLogicalRead Γ Ω «λ» v w) :
-    ∃ π', EnvRead Ω π' w := by
-  induction h generalizing π with
-  | read hr _ => exact ⟨_, hv.append hr⟩
-  | cml _ _ hb _ ih => exact ih (hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)))
-  | crb _ _ hl _ _ ih => exact ih (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
-
 theorem hiddenConstraintsValid_iff {Γ : LftCtx} {Ω : Env} :
     HiddenConstraintsValid Γ Ω ↔ ∀ c ∈ Γ.hconstraints, HiddenConstraintJustified Γ Ω c :=
   Iff.rfl

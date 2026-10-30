@@ -1076,7 +1076,7 @@ theorem Env.resolveReserved_sbToSl
       ∃ π_l vis α value,
         EnvRead Ω₂ π_l (.shrLoan vis k α value) ∧ BC.LftLe Γ (some a₀) α ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some a₀) u) ∧
-          Value.BoundAt Ω₂ U value ∧
+          Value.BoundAtLoan Ω₂ U (.shrLoan vis k α value) ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some a₀)) value initial := by
   intro πb k a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
@@ -1096,7 +1096,7 @@ theorem Env.resolveReserved_sbToSl
        the resolved content is missing. -/
     exact sorry
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
-      Value.BoundAt Ω₂ (x :: U) value' := by
+      Value.BoundAtLoan Ω₂ (x :: U) (.shrLoan vis' k a' value') := by
     -- TODO(exadt-w1): the bounds of a shared loan's content along the reserved-loan resolution:
     -- `Value.BoundAt Ω U value₀` relocated to `Ω₂` (the bounding shared loan is kept with a
     -- larger lifetime `x`, `resolve_sharedLoan_target`, and the logical read is transported
@@ -1105,7 +1105,7 @@ theorem Env.resolveReserved_sbToSl
   exact ⟨x :: U, lftLe_bounds_cons hαU hu₀ hx, hU',
     (hresolved.subtypeSteps hrel hwf.declsWf
       (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot) hαU
-      hU₀.boundsVisible).addBound hu₀ hx⟩
+      hU₀.toBoundAt.boundsVisible).addBound hu₀ hx⟩
 
 end
 

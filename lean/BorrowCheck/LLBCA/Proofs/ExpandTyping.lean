@@ -12,6 +12,7 @@ public import BorrowCheck.BC.Proofs.ExtExpand
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
 
 @[expose] public section
 
@@ -1520,16 +1521,17 @@ private theorem closed_of_mem_cons {τ_f τ : BC.Value} {τs : List BC.Value}
 
 /-- Simplification of LLBCα-to-BC shared subtyping: every BC simplification
     step relates closed types (the source value is well formed). -/
-private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem SharedSubtypeVTB.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
-    (s : SymbolId) (c : Bool) {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ m v τ) :
+    (s : SymbolId) (c : Bool) {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool} {Γv : LftCtx},
       v.WellFormed D Δ Γwf Αwf allowDead → τ.WellFormedL D Δ.toBC → τ.Closed →
       v.AllValidLifetimes Γv → v.GuardsAgree s c →
-      SharedSubtypeVT D Δ Γ m (v.expandFn s c) (τ.expandFn s c) := by
-  /- TODO: migration to the mode-indexed `SharedSubtypeVT` not finished (wave-3 stop
+      SharedSubtypeVTB D Δ U Γ m (v.expandFn s c) (τ.expandFn s c) := by
+  /- TODO: migration to the mode-indexed bounded `SharedSubtypeVTB` not finished (wave-3 stop
      point, see `reports/exadt-proof-progress.md`). The proof before the
      existential-ADT feature (git `HEAD` of this file) inducts on `h`; its BC premises
      now are extended subtypings in `ext(Γ)` at the modes `m`, `strict(m)`,
@@ -1537,17 +1539,18 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
      and the `-Exists`/`-View` rules need the same treatment (TODO(exadt-w3)). -/
   sorry
 
-/-- **Simplification preserves LLBCα-to-BC shared subtyping** from well-formed
+/-- **Simplification preserves bounded LLBCα-to-BC shared subtyping** from well-formed
     values with valid lifetimes whose conditionals on the guard select the
     simplified branch. -/
-theorem SharedSubtypeVT.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+theorem SharedSubtypeVTB.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
-    (s : SymbolId) (c : Bool) {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ m v τ) {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
+    (s : SymbolId) (c : Bool) {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {Γv : LftCtx} (hw : v.WellFormed D Δ Γwf Αwf allowDead) (hτ : τ.WellFormedL D Δ.toBC)
     (hav : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
-    SharedSubtypeVT D Δ Γ m (v.expandFn s c) (τ.expandFn s c) :=
-  SharedSubtypeVT.expand_closed hD hsym s c h hw hτ (h.closed hD hw) hav hg
+    SharedSubtypeVTB D Δ U Γ m (v.expandFn s c) (τ.expandFn s c) :=
+  SharedSubtypeVTB.expand_closed hD hsym s c h hw hτ (h.toVT.closed hD hw) hav hg
 
 end BorrowCheck.LLBCA
 

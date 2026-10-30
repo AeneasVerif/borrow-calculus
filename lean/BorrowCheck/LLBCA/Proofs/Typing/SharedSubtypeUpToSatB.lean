@@ -129,13 +129,6 @@ theorem Value.BoundAt.admissible {Γ : LftCtx} {Ω : Env} {U : List (Option Life
   obtain ⟨π_o, vis, ℓ, ρ_o, w, hl, hρo, hlog⟩ := h
   exact ⟨π_o, vis, ℓ, ρ_o, w, hl, hρU ρ_o hρo, hlog Γ ρ hρU⟩
 
-/-- The content of a shared loan is below it, bounded by its lifetime. -/
-theorem Value.BoundAt.loan {Ω : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {ρ_l : Option Lifetime} {v : Value} (hl : EnvRead Ω π_l (.shrLoan vis ℓ ρ_l v)) :
-    Value.BoundAt Ω [ρ_l] v :=
-  ⟨π_l, vis, ℓ, ρ_l, v, hl, List.mem_singleton_self _,
-    fun _ _ _ => .read (Read.base rfl rfl) ShcPath.nil⟩
-
 /-! ### Bounded views up to saturation -/
 
 /-- A bounded view holds up to saturation (`SharedSubtypeVTB.mono`). -/

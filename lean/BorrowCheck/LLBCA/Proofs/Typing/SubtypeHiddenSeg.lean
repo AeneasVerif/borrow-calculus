@@ -47,6 +47,81 @@ theorem Value.HiddenKey.trans {a b c : Value} (hab : Value.HiddenKey a b)
   | fnPtr | ifThenElse =>
       exact hab.elim
 
+/-- Lean-only: `Value.HiddenKey`, extended by the shared loan of identifier `ℓk` whose lifetime is
+    not dead in `Γk`, related to its images under subtyping, which keep the identifier and only
+    grow the lifetime (Subtype-SharedLoan; Subtype-SharedLoan-Dead-Left drops only loans of a
+    dead lifetime). Used to transport a logical read ending at a given shared loan. -/
+def Value.SegKey (Γk : BC.LftCtx) (ℓk : LoanId) : Value → Value → Prop
+  | .shrLoan _ ℓ α _, w => ℓ = ℓk ∧ ¬ BC.LftDead Γk α ∧
+      ∃ vis' α' c', w = .shrLoan vis' ℓ α' c' ∧ BC.LftLe Γk α α'
+  | v, w => Value.HiddenKey v w
+
+theorem Value.SegKey.trans {Γk : BC.LftCtx} {ℓk : LoanId} {a b c : Value}
+    (hab : Value.SegKey Γk ℓk a b) (hbc : Value.SegKey Γk ℓk b c) : Value.SegKey Γk ℓk a c := by
+  cases a with
+  | adt T n cons αs? τs vs ηs =>
+      obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := hab
+      exact hbc
+  | cyclicMutLoan vis ℓ Α α τ_f τs =>
+      obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := hab
+      exact hbc
+  | cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs =>
+      obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := hab
+      exact hbc
+  | shrLoan vis ℓ α v =>
+      obtain ⟨hℓ, hnd, vis', α', c', rfl, hle⟩ := hab
+      obtain ⟨-, -, vis'', α'', c'', rfl, hle'⟩ := hbc
+      exact ⟨hℓ, hnd, vis'', α'', c'', rfl, hle.trans hle'⟩
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan
+  | cyclicMutBorrow | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | resLoan | activatedResLoan | ghost | cyclicResLoan | box | bot
+  | fnPtr | ifThenElse =>
+      exact hab.elim
+
+/-- The image of a key is a key. -/
+theorem Value.SegKey.image {Γk : BC.LftCtx} {ℓk : LoanId} {a b : Value}
+    (hab : Value.SegKey Γk ℓk a b) : Value.SegKey Γk ℓk b b := by
+  cases a with
+  | adt T n cons αs? τs vs ηs =>
+      obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := hab
+      exact ⟨T', n', cons', αs'?, τs', vs', rfl⟩
+  | cyclicMutLoan vis ℓ Α α τ_f τs =>
+      obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := hab
+      exact ⟨vis', Α', α', τ_f', τs', rfl⟩
+  | cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs =>
+      obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := hab
+      exact ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩
+  | shrLoan vis ℓ α v =>
+      obtain ⟨hℓ, hnd, vis', α', c', rfl, hle⟩ := hab
+      exact ⟨hℓ, fun hd => hnd (hd.leDead hle), vis', α', c', rfl, BC.LftLe.refl rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan
+  | cyclicMutBorrow | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | resLoan | activatedResLoan | ghost | cyclicResLoan | box | bot
+  | fnPtr | ifThenElse =>
+      exact hab.elim
+
+/-- A hidden key is a key. -/
+theorem Value.SegKey.of_hiddenKey {Γk : BC.LftCtx} {ℓk : LoanId} {a b : Value}
+    (h : Value.HiddenKey a b) : Value.SegKey Γk ℓk a b := by
+  cases a with
+  | adt | cyclicMutLoan | cyclicResBorrow => exact h
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan
+  | cyclicMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | resLoan | activatedResLoan | ghost | cyclicResLoan | box | bot
+  | fnPtr | ifThenElse =>
+      exact h.elim
+
+/-- The image of a hidden key is related by `Value.HiddenKey`. -/
+theorem Value.SegKey.toHiddenKey {Γk : BC.LftCtx} {ℓk : LoanId} {a b : Value}
+    (hk : Value.HiddenKey a a) (h : Value.SegKey Γk ℓk a b) : Value.HiddenKey a b := by
+  cases a with
+  | adt | cyclicMutLoan | cyclicResBorrow => exact h
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan
+  | cyclicMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | resLoan | activatedResLoan | ghost | cyclicResLoan | box | bot
+  | fnPtr | ifThenElse =>
+      exact hk.elim
+
 /-- The path condition at the head of a read path: `λ` below the initial lifetime of `v` when
     `v` is a mutable borrow entered by `deref` or a reserved loan entered by `loan`. -/
 def HiddenHeadCond (Γ : BC.LftCtx) («λ» : Lifetime) (v : Value) (e : PathElem) : Prop :=
@@ -113,15 +188,39 @@ theorem trans {v₀ v₁ v₂ : Value} (h₀₁ : Value.HiddenSegTargets v₀ v�
   obtain ⟨P₂, w₂, hr₂, hk₂, hc₂⟩ := h₁₂.read hr₁ hk₁₁
   exact ⟨P₂, w₂, hr₂, hk₁.trans hk₂, fun Γ lam h => hc₂ Γ lam (hc₁ Γ lam h)⟩
 
+end Value.HiddenSegTargets
+
+/-- Lean-only: `Value.SegTargets Γk ℓk` for the keys `Value.SegKey Γk ℓk` (the hidden keys and
+    the shared loan `ℓk` while its lifetime is not dead in `Γk`). -/
+structure Value.SegTargets (Γk : BC.LftCtx) (ℓk : LoanId) (source target : Value) : Prop where
+  read : ∀ {P : PathElems} {w : Value}, Read source P w → Value.SegKey Γk ℓk w w →
+    ∃ P' w', Read target P' w' ∧ Value.SegKey Γk ℓk w w' ∧
+      ∀ (Γ : BC.LftCtx) («λ» : Lifetime), ShcPath Γ «λ» source P → ShcPath Γ «λ» target P'
+
+namespace Value.SegTargets
+
+theorem refl {Γk : BC.LftCtx} {ℓk : LoanId} {v : Value} : Value.SegTargets Γk ℓk v v :=
+  ⟨fun {P} {w} hr hk => ⟨P, w, hr, hk, fun _ _ h => h⟩⟩
+
+theorem trans {Γk : BC.LftCtx} {ℓk : LoanId} {v₀ v₁ v₂ : Value}
+    (h₀₁ : Value.SegTargets Γk ℓk v₀ v₁)
+    (h₁₂ : Value.SegTargets Γk ℓk v₁ v₂) : Value.SegTargets Γk ℓk v₀ v₂ := by
+  constructor
+  intro P w hr hk
+  obtain ⟨P₁, w₁, hr₁, hk₁, hc₁⟩ := h₀₁.read hr hk
+  have hk₁₁ := hk₁.image
+  obtain ⟨P₂, w₂, hr₂, hk₂, hc₂⟩ := h₁₂.read hr₁ hk₁₁
+  exact ⟨P₂, w₂, hr₂, hk₁.trans hk₂, fun Γ lam h => hc₂ Γ lam (hc₁ Γ lam h)⟩
+
 /-- The structural case: the root keeps its key, and every child of `source` has a child of
     `target` at the same projection, whose head condition follows from the source's. -/
-theorem children {source target : Value}
-    (hroot : Value.HiddenKey source source → Value.HiddenKey source target)
+theorem children {Γk : BC.LftCtx} {ℓk : LoanId} {source target : Value}
+    (hroot : Value.SegKey Γk ℓk source source → Value.SegKey Γk ℓk source target)
     (hchild : ∀ e c, source.childAt e = some c →
-      ∃ c', target.childAt e = some c' ∧ Value.HiddenSegTargets c c' ∧
+      ∃ c', target.childAt e = some c' ∧ Value.SegTargets Γk ℓk c c' ∧
         ∀ (Γ : BC.LftCtx) («λ» : Lifetime),
           HiddenHeadCond Γ «λ» source e → HiddenHeadCond Γ «λ» target e) :
-    Value.HiddenSegTargets source target := by
+    Value.SegTargets Γk ℓk source target := by
   constructor
   intro P w hr hk
   cases P with
@@ -140,12 +239,12 @@ theorem children {source target : Value}
 
 /-- A wrapper of `source` removed by subtyping (the Dead-Left rules): its only child is entered
     by `loan`, and it is neither a reserved loan nor a key. -/
-theorem dropLeft {source child target : Value}
-    (hk : ¬ Value.HiddenKey source source)
+theorem dropLeft {Γk : BC.LftCtx} {ℓk : LoanId} {source child target : Value}
+    (hk : ¬ Value.SegKey Γk ℓk source source)
     (hc : source.childAt .loan = some child)
     (honly : ∀ e c, source.childAt e = some c → e = .loan)
-    (h : Value.HiddenSegTargets child target) :
-    Value.HiddenSegTargets source target := by
+    (h : Value.SegTargets Γk ℓk child target) :
+    Value.SegTargets Γk ℓk source target := by
   constructor
   intro P w hr hkw
   cases P with
@@ -164,18 +263,19 @@ theorem dropLeft {source child target : Value}
 
 /-- A wrapper added around the target by subtyping (Subtype-Bot, the Right rules), with no
     head condition. -/
-theorem addRight {source child target : Value} {e : PathElem}
+theorem addRight {Γk : BC.LftCtx} {ℓk : LoanId} {source child target : Value}
+    {e : PathElem}
     (hc : target.childAt e = some child)
     (hhead : ∀ (Γ : BC.LftCtx) («λ» : Lifetime), HiddenHeadCond Γ «λ» target e)
-    (h : Value.HiddenSegTargets source child) :
-    Value.HiddenSegTargets source target := by
+    (h : Value.SegTargets Γk ℓk source child) :
+    Value.SegTargets Γk ℓk source target := by
   constructor
   intro P w hr hkw
   obtain ⟨P', w', hr', hk', hcond⟩ := h.read hr hkw
   exact ⟨e :: P', w', Read.cons_iff.mpr ⟨child, hc, hr'⟩, hk',
     fun Γ lam hP => ShcPath.step hc (hhead Γ lam).1 (hhead Γ lam).2 (hcond Γ lam hP)⟩
 
-end Value.HiddenSegTargets
+end Value.SegTargets
 
 
 theorem HiddenHeadCond.of_elem {Γ : BC.LftCtx} {«λ» : Lifetime} {v : Value} {e : PathElem}
@@ -183,14 +283,15 @@ theorem HiddenHeadCond.of_elem {Γ : BC.LftCtx} {«λ» : Lifetime} {v : Value} 
   ⟨fun _ _ _ _ _ _ he _ => (hd he).elim, fun _ _ _ _ _ _ _ _ _ _ _ he _ => (hl he).elim⟩
 
 /-- Componentwise case (tuples, ADT values): the children are the fields. -/
-theorem Value.HiddenSegTargets.fields {source target : Value} {vs vs' : List Value}
-    (hroot : Value.HiddenKey source source → Value.HiddenKey source target)
+theorem Value.SegTargets.fields {Γk : BC.LftCtx} {ℓk : LoanId} {source target : Value}
+    {vs vs' : List Value}
+    (hroot : Value.SegKey Γk ℓk source source → Value.SegKey Γk ℓk source target)
     (hsrc : ∀ e c, source.childAt e = some c → ∃ i, e = .field i ∧ vs[i]? = some c)
     (htgt : ∀ i, target.childAt (.field i) = vs'[i]?)
     (hlen : vs.length = vs'.length)
-    (h : ∀ i (hi : i < vs.length), Value.HiddenSegTargets vs[i] vs'[i]) :
-    Value.HiddenSegTargets source target := by
-  refine Value.HiddenSegTargets.children hroot ?_
+    (h : ∀ i (hi : i < vs.length), Value.SegTargets Γk ℓk vs[i] vs'[i]) :
+    Value.SegTargets Γk ℓk source target := by
+  refine Value.SegTargets.children hroot ?_
   intro e c hc
   obtain ⟨i, rfl, hi⟩ := hsrc e c hc
   obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hi
@@ -199,25 +300,26 @@ theorem Value.HiddenSegTargets.fields {source target : Value} {vs vs' : List Val
   exact List.getElem?_eq_getElem _
 
 /-- Single-child case: the only child of `source` is at `e₀`, and `target` has a child there. -/
-theorem Value.HiddenSegTargets.child {source target c c' : Value} (e₀ : PathElem)
-    (hroot : ¬ Value.HiddenKey source source)
+theorem Value.SegTargets.child {Γk : BC.LftCtx} {ℓk : LoanId} {source target c c' : Value}
+    (e₀ : PathElem)
+    (hroot : ¬ Value.SegKey Γk ℓk source source)
     (hsrc : ∀ e c₁, source.childAt e = some c₁ → e = e₀ ∧ c₁ = c)
     (htgt : target.childAt e₀ = some c')
     (hhead : ∀ (Γ : BC.LftCtx) («λ» : Lifetime),
       HiddenHeadCond Γ «λ» source e₀ → HiddenHeadCond Γ «λ» target e₀)
-    (h : Value.HiddenSegTargets c c') :
-    Value.HiddenSegTargets source target := by
-  refine Value.HiddenSegTargets.children (fun hk => (hroot hk).elim) ?_
+    (h : Value.SegTargets Γk ℓk c c') :
+    Value.SegTargets Γk ℓk source target := by
+  refine Value.SegTargets.children (fun hk => (hroot hk).elim) ?_
   intro e c₁ hc
   obtain ⟨rfl, rfl⟩ := hsrc e c₁ hc
   exact ⟨c', htgt, h, hhead⟩
 
 /-- Leaf case: `source` has no child. -/
-theorem Value.HiddenSegTargets.leaf {source target : Value}
-    (hroot : Value.HiddenKey source source → Value.HiddenKey source target)
+theorem Value.SegTargets.leaf {Γk : BC.LftCtx} {ℓk : LoanId} {source target : Value}
+    (hroot : Value.SegKey Γk ℓk source source → Value.SegKey Γk ℓk source target)
     (hsrc : ∀ e c, source.childAt e = some c → False) :
-    Value.HiddenSegTargets source target :=
-  Value.HiddenSegTargets.children hroot fun e c hc => (hsrc e c hc).elim
+    Value.SegTargets Γk ℓk source target :=
+  Value.SegTargets.children hroot fun e c hc => (hsrc e c hc).elim
 
 theorem HiddenHeadCond.mutBorrow {Γ : BC.LftCtx} {«λ» : Lifetime} {ℓ : LoanId} {α₀ : Lifetime}
     {α β : Option Lifetime} {τ_p_0 τ_p τ'_p : BC.Value} {v_c v'_c : Value} {e : PathElem}
@@ -244,76 +346,77 @@ theorem HiddenHeadCond.resLoan {Γ : BC.LftCtx} {«λ» : Lifetime} {res res' vi
     obtain ⟨-, rfl, rfl, -⟩ := hv
     exact h.2 res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs he rfl
 
-/-- **LLBCα subtyping keeps the segments of the logical reads** of
-    `hidden_constraints_valid` (in any extended lifetime context). -/
-theorem Subtype.hiddenSegTargets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype D Δ Γx Α Λ v v') : Value.HiddenSegTargets v v' := by
+/-- **LLBCα subtyping keeps the segments of the logical reads** ending at a key
+    (`Value.SegKey`: those of `hidden_constraints_valid`, and the shared loan `ℓk` while its
+    lifetime is not dead in the context of the subtyping). -/
+theorem Subtype.segTargets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (ℓk : LoanId)
+    (hsub : Subtype D Δ Γx Α Λ v v') : Value.SegTargets Γx.ctx ℓk v v' := by
   induction hsub with
   | refl heq =>
       subst heq
-      exact Value.HiddenSegTargets.refl
+      exact Value.SegTargets.refl
   | transRule _ _ ih₀₁ ih₁₂ => exact ih₀₁.trans ih₁₂
   | literalValue =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | mutBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.child .deref (fun h => by cases h) ?_ rfl (fun _ _ h => h.mutBorrow) ‹_›
+      refine Value.SegTargets.child .deref (fun h => by cases h) ?_ rfl (fun _ _ h => h.mutBorrow) ‹_›
       intro e c hc
       cases e with
       | deref => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | deadMutBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | cyclicMutBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.child .cycle (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .cycle (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | cycle => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc
   | shrBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | deadShrBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | mutLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | cyclicMutLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun _ => by exact ⟨_, _, _, _, _, rfl⟩) ?_
+      refine Value.SegTargets.leaf (fun _ => by exact ⟨_, _, _, _, _, rfl⟩) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | virtualMutLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | fakeMutLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -321,163 +424,166 @@ theorem Subtype.hiddenSegTargets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtL
   | virtualMutLoanDeadLeft =>
       rename_i v v' v_inner α₀ α τ_f τ_s vl hv _ hlen h0 hn _ _ ih
       subst hv
-      have hchain : ∀ k (hk : k < vl.length), Value.HiddenSegTargets vl[0] vl[k] := by
+      have hchain : ∀ k (hk : k < vl.length), Value.SegTargets Γx.ctx ℓk vl[0] vl[k] := by
         intro k
         induction k with
-        | zero => exact fun _ => Value.HiddenSegTargets.refl
+        | zero => exact fun _ => Value.SegTargets.refl
         | succ k ihk =>
             intro hk
-            exact Value.HiddenSegTargets.trans (ihk (by omega)) (ih k (by omega))
-      have hall : Value.HiddenSegTargets vl[0] vl[(τ_f :: τ_s).length] :=
+            exact Value.SegTargets.trans (ihk (by omega)) (ih k (by omega))
+      have hall : Value.SegTargets Γx.ctx ℓk vl[0] vl[(τ_f :: τ_s).length] :=
         hchain _ (by omega)
       rw [h0, hn] at hall
-      refine Value.HiddenSegTargets.dropLeft (fun h => by cases h) rfl ?_ hall
+      refine Value.SegTargets.dropLeft (fun h => by cases h) rfl ?_ hall
       intro e c hc
       cases e with
       | loan => rfl
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | fakeMutLoanDeadLeft =>
       subst_vars
-      refine Value.HiddenSegTargets.dropLeft (fun h => by cases h) rfl ?_ ‹_›
+      refine Value.SegTargets.dropLeft (fun h => by cases h) rfl ?_ ‹_›
       intro e c hc
       cases e with
       | loan => rfl
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | shrLoan =>
-      subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+  | shrLoan hv hv' hle _ _ _ ih =>
+      subst hv hv'
+      refine Value.SegTargets.children (fun h => ⟨h.1, h.2.1, _, _, _, rfl, hle⟩) ?_
       intro e c hc
       cases e with
-      | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
+      | loan =>
+          cases hc
+          exact ⟨_, rfl, ih, fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
+            (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | resBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | cyclicResBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun _ => by exact ⟨_, _, _, _, _, _, rfl⟩) ?_
+      refine Value.SegTargets.leaf (fun _ => by exact ⟨_, _, _, _, _, _, rfl⟩) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | activatedResBorrow =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | activatedResBorrowLeft =>
       subst_vars
-      refine Value.HiddenSegTargets.dropLeft (fun h => by cases h) rfl ?_ ‹_›
+      refine Value.SegTargets.dropLeft (fun h => by cases h) rfl ?_ ‹_›
       intro e c hc
       cases e with
       | loan => rfl
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | activatedResBorrowRight =>
       subst_vars
-      exact Value.HiddenSegTargets.addRight (e := .loan) rfl
+      exact Value.SegTargets.addRight (e := .loan) rfl
         (fun _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
-          (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) Value.HiddenSegTargets.refl
+          (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) Value.SegTargets.refl
   | resLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ h => h.resLoan) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ h => h.resLoan) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | cyclicResLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | activatedResLoan =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | activatedResLoanLeft =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | activatedResLoanRight =>
       subst_vars
-      exact Value.HiddenSegTargets.addRight (e := .loan) rfl
+      exact Value.SegTargets.addRight (e := .loan) rfl
         (fun _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
-          (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) Value.HiddenSegTargets.refl
+          (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) Value.SegTargets.refl
   | ghost =>
       subst_vars
-      refine Value.HiddenSegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .loan (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | box =>
       subst_vars
-      refine Value.HiddenSegTargets.child .deref (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .deref (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | deref => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | fnPtr =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | bot =>
       subst_vars
-      exact Value.HiddenSegTargets.addRight (e := .bot) rfl
+      exact Value.SegTargets.addRight (e := .bot) rfl
         (fun _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
   | botBotEmpty =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | botBotValue =>
       subst_vars
-      refine Value.HiddenSegTargets.child .bot (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .bot (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | bot => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | shrLoanDeadLeft =>
-      subst_vars
-      refine Value.HiddenSegTargets.dropLeft (fun h => by cases h) rfl ?_ ‹_›
+  | shrLoanDeadLeft hv hdead _ ih =>
+      subst hv
+      refine Value.SegTargets.dropLeft (fun h => h.2.1 hdead) rfl ?_ ih
       intro e c hc
       cases e with
       | loan => rfl
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | virtualMutLoanRight =>
       subst_vars
-      exact Value.HiddenSegTargets.addRight (e := .loan) rfl
+      exact Value.SegTargets.addRight (e := .loan) rfl
         (fun _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
   | fakeMutLoanRight =>
       subst_vars
-      exact Value.HiddenSegTargets.addRight (e := .loan) rfl
+      exact Value.SegTargets.addRight (e := .loan) rfl
         (fun _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
   | shrLoanRight =>
       subst_vars
-      exact Value.HiddenSegTargets.addRight (e := .loan) rfl
+      exact Value.SegTargets.addRight (e := .loan) rfl
         (fun _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
   | tuple =>
       rename_i vs vs' hs ht hlen _ ih
       subst hs ht
-      refine Value.HiddenSegTargets.fields (vs := vs) (vs' := vs') (fun h => by cases h) ?_
+      refine Value.SegTargets.fields (vs := vs) (vs' := vs') (fun h => by cases h) ?_
         (fun _ => rfl) hlen ih
       intro e c hc
       cases e with
@@ -486,7 +592,7 @@ theorem Subtype.hiddenSegTargets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtL
   | adt =>
       rename_i T n cons cons' αs? αs'? τs τs' vs vs' ηs hs ht _ _ _ _ _ hlen _ _ ih
       subst hs ht
-      refine Value.HiddenSegTargets.fields (vs := vs) (vs' := vs')
+      refine Value.SegTargets.fields (vs := vs) (vs' := vs')
         (fun _ => ⟨T, n, cons', αs'?, τs', vs', rfl⟩) ?_ (fun _ => rfl) hlen ih
       intro e c hc
       cases e with
@@ -494,24 +600,39 @@ theorem Subtype.hiddenSegTargets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtL
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
   | symbolicElim =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | symbolicSubtype =>
       subst_vars
-      refine Value.HiddenSegTargets.leaf (fun h => by cases h) ?_
+      refine Value.SegTargets.leaf (fun h => by cases h) ?_
       intro e c hc
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | ifThenElse =>
       subst_vars
-      refine Value.HiddenSegTargets.child .ifThenElse (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
+      refine Value.SegTargets.child .ifThenElse (fun h => by cases h) ?_ rfl (fun _ _ _ => HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) ‹_›
       intro e c hc
       cases e with
       | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
       | var | deref | loan | bot | cycle | field => simp [Value.childAt] at hc
 
+
+/-- The segments ending at a hidden key. -/
+theorem Value.SegTargets.toHidden {Γk : BC.LftCtx} {ℓk : LoanId} {source target : Value}
+    (h : Value.SegTargets Γk ℓk source target) : Value.HiddenSegTargets source target := by
+  constructor
+  intro P w hr hk
+  obtain ⟨P', w', hr', hk', hc⟩ := h.read hr (Value.SegKey.of_hiddenKey hk)
+  exact ⟨P', w', hr', hk'.toHiddenKey hk, hc⟩
+
+/-- **LLBCα subtyping keeps the segments of the logical reads** of
+    `hidden_constraints_valid` (in any extended lifetime context). -/
+theorem Subtype.hiddenSegTargets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γx Α Λ v v') : Value.HiddenSegTargets v v' :=
+  (hsub.segTargets ⟨0⟩).toHidden
 end BorrowCheck.LLBCA
 
 end

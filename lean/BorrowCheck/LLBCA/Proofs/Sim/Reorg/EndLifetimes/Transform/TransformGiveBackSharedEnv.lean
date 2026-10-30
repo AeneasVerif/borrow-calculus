@@ -633,7 +633,7 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-          Value.BoundAt Ω' U v_l' ∧
+          Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow⟩ := hSharedBorrow hborrow'
@@ -643,9 +643,9 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
     ⟨α₀, hlive hborrow hborrow', hα₀β⟩
   obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, htr⟩ :=
     hSharedLoan hloan husable
-  have hup' := htr.upToSat hαU hU.boundsVisible hup
+  have hup' := htr.upToSat hαU hU.toBoundAt.boundsVisible hup
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
-      Value.BoundAt Ω' (x :: U) v_l' := by
+      Value.BoundAtLoan Ω' (x :: U) (.shrLoan vis' ℓ γ v_l') := by
     -- TODO(exadt-w1): the bounds of a shared loan's content along a shared transform
     -- (give-back below a live shared loan): `Value.BoundAt Ω U v_l` relocated to `Ω'` (the
     -- bounding shared loan, of a lifetime above `α₀` hence usable, is kept with a larger
@@ -672,7 +672,7 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
         ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
-          Value.BoundAt Ω' U v_l' ∧
+          Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hr
   apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget ?_ hwf hlive hr

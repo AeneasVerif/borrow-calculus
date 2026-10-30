@@ -8,6 +8,89 @@ public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA
 
+/-- A logical read transports along a current-view refinement, to a related value. -/
+theorem HiddenLogicalRead.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω') {«λ» : Lifetime} {a a' r : Value}
+    (h : HiddenLogicalRead Γ Ω «λ» a r) (ha : CurrentViews D Γ_s a a') :
+    ∃ r', HiddenLogicalRead Γ Ω' «λ» a' r' ∧ CurrentViews D Γ_s r r' := by
+  have hseg : ∀ {a a' r : Value} {P : PathElems}, CurrentViews D Γ_s a a' → Read a P r →
+      HiddenPathConds Γ «λ» a P →
+      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ «λ» a' P' ∧ CurrentViews D Γ_s r r' := by
+    intro a a' r P hR hread hP
+    obtain ⟨hmb, hrl⟩ := hP
+    obtain ⟨u, hu, hrel_u⟩ := hR.read hread
+    refine ⟨P, u, hu, ⟨?_, ?_⟩, hrel_u⟩
+    case refine_1 =>
+      intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
+      obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
+      exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
+    case refine_2 =>
+      intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
+      have he := hrel_b.symm.invert
+      rw [he] at hb₀
+      exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
+  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
+      CurrentViews D Γ_s (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' :=
+    fun {vis _ Α α τ_f τs _} hR => ⟨vis, Α, α, τ_f, τs, hR.invert⟩
+  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
+        CurrentViews D Γ_s v_c v_c' := by
+    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    obtain ⟨w, hw, hrel⟩ := henv.read hb
+    have he : w = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c := hrel.invert
+    subst he
+    exact ⟨π, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hw, CurrentViews.refl v_c⟩
+  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      CurrentViews D Γ_s (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' :=
+    fun {_ Α _ β τ_f_0 τ_f τ_p τs _} hR => ⟨Α, β, τ_f_0, τ_f, τ_p, τs, hR.invert⟩
+  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
+        CurrentViews D Γ_s v_c v_c' := by
+    intro π vis ℓ Α β₀ β τ_f τs v_c hl
+    obtain ⟨w, hw, hrel⟩ := henv.read hl
+    have he : w = .cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c := hrel.invert
+    subst he
+    exact ⟨π, vis, Α, β, τ_f, τs, v_c, hw, CurrentViews.refl v_c⟩
+  exact h.transport id (CurrentViews D Γ_s) (CurrentViews D Γ_s) (fun _ h => h) hseg hcml hcmb
+    hcrb hcrl ha
+
+/-- The positional bounds of a shared loan are kept by a current-view refinement, at the loan
+    read at the same place. -/
+theorem Value.BoundAtLoan.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    (henv : Env.CurrentViews D Γ_s Ω Ω')
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.loanId = some ℓ → v'.loanId = some ℓ → π' = π)
+    {U : List (Option Lifetime)} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
+    {c d : Value} (hl : EnvRead Ω π_l (.shrLoan vis ℓ β c))
+    (hl' : EnvRead Ω' π_l (.shrLoan vis ℓ β d))
+    (h : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β c)) :
+    Value.BoundAtLoan Ω' U (.shrLoan vis ℓ β d) := by
+  obtain ⟨π_o, vis_o, ℓ_o, ρ_o, w, hr, hρo, hlog⟩ := h
+  obtain ⟨o', hr', hrel⟩ := henv.read hr
+  obtain ⟨w', rfl, -⟩ := hrel.invert
+  refine ⟨π_o, vis_o, ℓ_o, ρ_o, w', hr', hρo, fun Γ ρ hρ => ?_⟩
+  obtain ⟨x, hx, hRx⟩ := (hlog Γ ρ hρ).currentViews henv hrel
+  obtain ⟨d', rfl, -⟩ := hRx.invert
+  obtain ⟨π', hπ'⟩ := hx.envRead hr'
+  obtain ⟨y, hy, hRy⟩ := henv.read_back hπ'
+  obtain ⟨y', rfl, -⟩ := hRy.symm.invert
+  have hπ : π' = π_l := huniq hl hy rfl rfl
+  subst hπ
+  rw [EnvRead.det hπ' hl'] at hx
+  exact hx
+
 /-- Current refinement preserves global linkage from checked output bindings.
     Cyclic retained values are equal, so their ordinary typing contracts are
     reused unchanged, rather than inferred from compatible BC views. -/
@@ -136,18 +219,16 @@ theorem Env.CurrentViews.wellFormed
     cases hb with
     | base hlook hr =>
         obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-        obtain ⟨π_l, vis, β, c, hl, hle, U, hαU, -⟩ := hsb (b, _) hmem hr
+        obtain ⟨π_l, vis, β, c, hl, hle, U, hαU, hU, ht⟩ := hsb (b, _) hmem hr
         obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-        obtain ⟨d, rfl, -⟩ := hloan.invert
-        refine ⟨π_l, vis, β, d, hl', hle, U, hαU, ?_⟩
-        -- TODO(exadt-w1): the bounded view and its bounds along a current-view refinement. The
-        -- view: the value transport of `Value.CurrentView` (`.satBelow`, `.sharedSubtype`)
-        -- restated on `SharedSubtypeVTB U` (with the reverse transport of
-        -- `Value.SatBelowBound`), used through `SharedSubtypeVTB.UpToSat.map` as for the VT
-        -- view before the bounded switch. The bounds: `Value.BoundAt Ω U c` relocated to `Ω'`
-        -- (the bounding shared loan and the logical read to `c` are kept, in the refined
-        -- values, by the current-view relation).
-        sorry
+        obtain ⟨d, rfl, hd⟩ := hloan.invert
+        have hwout₀ := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf
+          (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
+        have hwout₁ := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
+          (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
+        exact ⟨π_l, vis, β, d, hl', hle, U, hαU, hU.currentViews hΩ hwf.loanUnique hl hl',
+          ht.map (fun _ hs => hd.satBelow hs) (fun _ hs => hd.satBelowBound hs)
+            (fun _ _ h => hd.sharedSubtype hwf.declsWf hwout₀ hwout₁ h)⟩
 
 theorem Env.CurrentViews.closedCycles
     {D : BC.DeclCtx} {Γ_s : LftCtx} {Ω Ω' : Env}
@@ -336,61 +417,9 @@ theorem HiddenConstraintsValid.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} 
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
   obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  have hseg : ∀ {a a' r : Value} {P : PathElems}, CurrentViews D Γ_s a a' → Read a P r →
-      HiddenPathConds Γ c.shorter a P →
-      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ c.shorter a' P' ∧ CurrentViews D Γ_s r r' := by
-    intro a a' r P hR hread hP
-    obtain ⟨hmb, hrl⟩ := hP
-    obtain ⟨u, hu, hrel_u⟩ := hR.read hread
-    refine ⟨P, u, hu, ⟨?_, ?_⟩, hrel_u⟩
-    case refine_1 =>
-      intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
-      obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
-      exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
-    case refine_2 =>
-      intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
-      have he := hrel_b.symm.invert
-      rw [he] at hb₀
-      exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
-  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
-      CurrentViews D Γ_s (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
-      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' :=
-    fun {vis _ Α α τ_f τs _} hR => ⟨vis, Α, α, τ_f, τs, hR.invert⟩
-  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
-      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
-        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
-        CurrentViews D Γ_s v_c v_c' := by
-    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
-    obtain ⟨w, hw, hrel⟩ := henv.read hb
-    have he : w = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c := hrel.invert
-    subst he
-    exact ⟨π, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hw, CurrentViews.refl v_c⟩
-  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
-      CurrentViews D Γ_s (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
-      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' :=
-    fun {_ Α _ β τ_f_0 τ_f τ_p τs _} hR => ⟨Α, β, τ_f_0, τ_f, τ_p, τs, hR.invert⟩
-  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
-      ∃ π' vis' Α' β' τ_f' τs' v_c',
-        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
-        CurrentViews D Γ_s v_c v_c' := by
-    intro π vis ℓ Α β₀ β τ_f τs v_c hl
-    obtain ⟨w, hw, hrel⟩ := henv.read hl
-    have he : w = .cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c := hrel.invert
-    subst he
-    exact ⟨π, vis, Α, β, τ_f, τs, v_c, hw, CurrentViews.refl v_c⟩
   obtain ⟨w, hw, hrel⟩ := henv.read hr
   obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
-  obtain ⟨x, hx, hRx⟩ := hlog.transport id (CurrentViews D Γ_s) (CurrentViews D Γ_s)
-    (fun _ h => h) hseg hcml hcmb
-    hcrb hcrl hrel_l
+  obtain ⟨x, hx, hRx⟩ := hlog.currentViews henv hrel_l
   obtain ⟨ws, rfl, -⟩ := hRx.adt
   exact ⟨π_l, vis, ℓ, ρ, w_l, _, hw, hle, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, hx⟩
 

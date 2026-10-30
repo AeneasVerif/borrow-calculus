@@ -1616,18 +1616,93 @@ theorem Value.ShcEdges.expandFn {s : SymbolId} {c : Bool} {a r : Value} {P : Pat
       subst hxy
       exact hE Q e' R' y rfl hry (Value.shcOpaque_of_expandFn hy hx)
 
-/-- The hidden constraints justified inside a value are those justified inside its
-    simplification. -/
-theorem Value.SatBelow.of_expandFn {Γ' : LftCtx} {H : Finset Lifetime}
-    {m : BC.ExtSubtypeMode} {s : SymbolId} {c : Bool} {v : Value}
-    (h : Value.SatBelow Γ' H m (v.expandFn s c)) : Value.SatBelow Γ' H m v := by
-  intro α₀ ρ hm hρ hle lam η P hlam hadt hP hE
+/-- The hidden constraints justified inside a value below a lifetime are those justified inside
+    its simplification. -/
+theorem Value.PlainSatBelow.of_expandFn {Γ' : LftCtx} {ρ : Lifetime} {s : SymbolId} {c : Bool}
+    {v : Value} (h : Value.PlainSatBelow Γ' ρ (v.expandFn s c)) : Value.PlainSatBelow Γ' ρ v := by
+  intro lam η P hlam hadt hP hE
   obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
   have hr' := hr.expandFn (s := s) (c := c)
   simp only [Value.expandFn] at hr'
-  exact h α₀ ρ hm hρ hle lam η _ hlam ⟨_, _, _, _, _, _, _, hr', hη⟩
+  exact h lam η _ hlam ⟨_, _, _, _, _, _, _, hr', hη⟩
     (HiddenPathConds.expandFn hr hP (fun _ _ _ _ he => nomatch he))
     (Value.ShcEdges.expandFn hr hE (fun _ _ _ _ he => nomatch he))
+
+/-- `Value.PlainSatBelow.of_expandFn` below the mode. -/
+theorem Value.SatBelow.of_expandFn {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {s : SymbolId} {c : Bool} {v : Value}
+    (h : Value.SatBelow Γ' H m (v.expandFn s c)) : Value.SatBelow Γ' H m v :=
+  fun α₀ ρ hm hρ hle => (h α₀ ρ hm hρ hle).of_expandFn
+
+/-- `Value.PlainSatBelow.of_expandFn` below the bounds. -/
+theorem Value.SatBelowBound.of_expandFn {Γ' : LftCtx} {H : Finset Lifetime}
+    {U : List (Option Lifetime)} {s : SymbolId} {c : Bool} {v : Value}
+    (h : Value.SatBelowBound Γ' H U (v.expandFn s c)) : Value.SatBelowBound Γ' H U v :=
+  fun ρ hρ hρU => (h ρ hρ hρU).of_expandFn
+
+/-- A logical read transports along the simplification, when it does not end at a conditional on
+    the guard. -/
+theorem HiddenLogicalRead.expandFn {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {s : SymbolId}
+    {c : Bool} {a r : Value} (h : HiddenLogicalRead Γ Ω «λ» a r)
+    (hr : ∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ) :
+    HiddenLogicalRead Γ (Ω.expandFn s c) «λ» (a.expandFn s c) (r.expandFn s c) := by
+  have hseg : ∀ {a a' r : Value} {P : PathElems}, a' = a.expandFn s c → Read a P r →
+      HiddenPathConds Γ «λ» a P → (∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ) →
+      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ «λ» a' P' ∧ r' = r.expandFn s c := by
+    intro a a' r P hR hrv hP hend
+    subst hR
+    exact ⟨Value.trProjs s a P, _, hrv.expandFn, HiddenPathConds.expandFn hrv hP hend, rfl⟩
+  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
+      w' = (Value.cyclicMutLoan vis ℓ Α α τ_f τs).expandFn s c →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' := by
+    intro vis ℓ Α α τ_f τs w' hR
+    subst hR
+    simp only [Value.expandFn]
+    exact ⟨_, _, _, _, _, rfl⟩
+  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead (Ω.expandFn s c) π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
+        v_c' = v_c.expandFn s c := by
+    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    have h := hb.expandFn (s := s) (c := c)
+    simp only [Value.expandFn] at h
+    exact ⟨_, _, _, _, _, _, _, _, h, rfl⟩
+  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      w' = (Value.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs).expandFn s c →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' := by
+    intro ℓ Α β₀ β τ_f_0 τ_f τ_p τs w' hR
+    subst hR
+    simp only [Value.expandFn]
+    exact ⟨_, _, _, _, _, _, rfl⟩
+  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead (Ω.expandFn s c) π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
+        v_c' = v_c.expandFn s c := by
+    intro π vis ℓ Α β₀ β τ_f τs v_c hl
+    have h := hl.expandFn (s := s) (c := c)
+    simp only [Value.expandFn] at h
+    exact ⟨_, _, _, _, _, _, _, h, rfl⟩
+  obtain ⟨x, hx, rfl⟩ := h.transportE id (fun a a' => a' = a.expandFn s c)
+    (fun a a' => a' = a.expandFn s c) (fun r => ∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ)
+    (fun _ h => h) hseg hcml hcmb hcrb hcrl (fun _ _ _ _ he => by cases he)
+    (fun _ _ _ _ he => by cases he) hr rfl
+  exact hx
+
+/-- The positional bounds of a value which is not a conditional on the guard are kept by the
+    simplification. -/
+theorem Value.BoundAtLoan.expandFn {Ω : Env} {s : SymbolId} {c : Bool}
+    {U : List (Option Lifetime)} {l : Value} (hl : ∀ b w τ_i_0 τ, l ≠ .ifThenElse s b w τ_i_0 τ)
+    (h : Value.BoundAtLoan Ω U l) : Value.BoundAtLoan (Ω.expandFn s c) U (l.expandFn s c) := by
+  obtain ⟨π_o, vis, ℓ, ρ_o, w, hr, hρo, hlog⟩ := h
+  refine ⟨Env.trPath s Ω π_o, vis, ℓ, ρ_o, w.expandFn s c, ?_, hρo, fun Γ ρ hρ => ?_⟩
+  · simpa only [Value.expandFn] using hr.expandFn (s := s) (c := c)
+  · simpa only [Value.expandFn] using (hlog Γ ρ hρ).expandFn (s := s) (c := c) hl
 
 theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) {Γv : LftCtx}
@@ -1789,17 +1864,17 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
   · intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.expand_eq_shrBorrow hx.symm hy
-    obtain ⟨π_l, vis, β, v_l, hrl, hle, U, hαU, -⟩ := hwf.sbToSl hry
-    refine ⟨Env.trPath s Ω π_l, vis, β, v_l.expandFn s c, ?_, hle, U, hαU, ?_⟩
+    obtain ⟨π_l, vis, β, v_l, hrl, hle, U, hαU, hU, hvt⟩ := hwf.sbToSl hry
+    have hwsb := hrd hry
+    simp only [Value.WellFormed] at hwsb
+    have hstart : EnvRead Ω (π_l ++ [PathElem.loan]) v_l := hrl.step rfl
+    refine ⟨Env.trPath s Ω π_l, vis, β, v_l.expandFn s c, ?_, hle, U, hαU, ?_, ?_⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-    · -- TODO(exadt-w1): the bounded view and its bounds along the expansion of a symbolic
-      -- guard. The view: `SharedSubtypeVT.expandFn` (`Proofs/ExpandTyping.lean`) restated on
-      -- `SharedSubtypeVTB U`, used as for the VT view before the bounded switch
-      -- (`Value.SatBelow.of_expandFn`, then `expandFn` with the well-formedness, the valid
-      -- lifetimes and the guard agreement of the loan's content). The bounds:
-      -- `Value.BoundAt` relocated along the expansion (`EnvRead.expandFn`; the logical read
-      -- from the bounding loan's content is kept by `Value.expandFn`).
-      sorry
+    · simpa only [Value.expandFn] using
+        hU.expandFn (s := s) (c := c) (fun _ _ _ _ he => by cases he)
+    · intro hwτ Γ' hle' hnew hs hsU
+      exact (hvt hwsb.2.2.1 Γ' hle' hnew hs.of_expandFn hsU.of_expandFn).expandFn hD hsym s c
+        (hrd hstart) hwsb.2.2.1.toL (hvr hstart) (hg.read hstart)
   · intro π π' s' vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, y, hry, hx, hy, -⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', hx', hy', -⟩ := EnvRead.of_expand hr'
@@ -2187,52 +2262,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [Env.consAnonList_nil]
     intro co hco
     obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hrl, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := hhc co hco
-    have hseg : ∀ {a a' r : Value} {P : PathElems}, a' = a.expandFn s c → Read a P r →
-        HiddenPathConds Γ co.shorter a P → (∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ) →
-        ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ co.shorter a' P' ∧ r' = r.expandFn s c := by
-      intro a a' r P hR hrv hP hend
-      subst hR
-      exact ⟨Value.trProjs s a P, _, hrv.expandFn, HiddenPathConds.expandFn hrv hP hend, rfl⟩
-    have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
-        {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
-        w' = (Value.cyclicMutLoan vis ℓ Α α τ_f τs).expandFn s c →
-        ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' := by
-      intro vis ℓ Α α τ_f τs w' hR
-      subst hR
-      simp only [Value.expandFn]
-      exact ⟨_, _, _, _, _, rfl⟩
-    have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
-        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
-        ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
-          EnvRead (Ω.expandFn s c) π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
-          v_c' = v_c.expandFn s c := by
-      intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
-      have h := hb.expandFn (s := s) (c := c)
-      simp only [Value.expandFn] at h
-      exact ⟨_, _, _, _, _, _, _, _, h, rfl⟩
-    have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-        {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
-        w' = (Value.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs).expandFn s c →
-        ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' := by
-      intro ℓ Α β₀ β τ_f_0 τ_f τ_p τs w' hR
-      subst hR
-      simp only [Value.expandFn]
-      exact ⟨_, _, _, _, _, _, rfl⟩
-    have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
-        {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
-        EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
-        ∃ π' vis' Α' β' τ_f' τs' v_c',
-          EnvRead (Ω.expandFn s c) π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
-          v_c' = v_c.expandFn s c := by
-      intro π vis ℓ Α β₀ β τ_f τs v_c hl
-      have h := hl.expandFn (s := s) (c := c)
-      simp only [Value.expandFn] at h
-      exact ⟨_, _, _, _, _, _, _, h, rfl⟩
-    obtain ⟨x, hx, rfl⟩ := hlog.transportE id (fun a a' => a' = a.expandFn s c)
-      (fun a a' => a' = a.expandFn s c) (fun r => ∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ)
-      (fun _ h => h) hseg hcml hcmb hcrb hcrl (fun _ _ _ _ he => by cases he)
-      (fun _ _ _ _ he => by cases he) (fun _ _ _ _ he => by cases he) rfl
+    have hx := hlog.expandFn (s := s) (c := c) (fun _ _ _ _ he => by cases he)
     refine ⟨Env.trPath s Ω π_l, vis, ℓ, ρ, v_l.expandFn s c, _, ?_, hle,
       ⟨T, n, cons, αs?, _, _, ηs, by simp only [Value.expandFn]; rfl, hη⟩, hx⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)

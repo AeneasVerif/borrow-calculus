@@ -574,13 +574,14 @@ theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
       rw [List.getElem?_set_ne (Ne.symm hji)] at hj
       exact hnamed x w (List.mem_of_getElem? hj)
 
-/-- **The wrap preserves `hidden_constraints_valid`** (hidden or visible loan): the justifying shared loan, the
-    ADT value below it and the mutable borrows / reserved loans on the way are found at the
-    related paths with the same lifetimes (the inserted hidden loan is neither). -/
-theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid Γ Ω) :
-    HiddenConstraintsValid Γ (Ω.update i out) := by
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
+/-- A logical read transports along the wrap: from a start equal to the source value or the
+    source value wrapped below it, to an end equal to the old end or the old end wrapped strictly
+    below its root. -/
+theorem HiddenLogicalRead.hwrap {Γ : BC.LftCtx} {«λ» : Lifetime} {a a' r : Value}
+    (h : HiddenLogicalRead Γ Ω «λ» a r)
+    (hR : a' = a ∨ ∃ S, Read a S cur ∧ Write a S (.shrLoan vw ℓ' βw cur) a') :
+    ∃ r', HiddenLogicalRead Γ (Ω.update i out) «λ» a' r' ∧
+      (r' = r ∨ ∃ S, S ≠ [] ∧ Read r S cur ∧ Write r S (.shrLoan vw ℓ' βw cur) r') := by
   -- At the start of a segment, the value of the result is the source value, or the source value
   -- wrapped below `S` (possibly at its root); at the end of a segment, strictly below the root.
   let Rs : Value → Value → Prop := fun a a' =>
@@ -588,8 +589,8 @@ theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid �
   let Re : Value → Value → Prop := fun a a' =>
     a' = a ∨ ∃ S, S ≠ [] ∧ Read a S cur ∧ Write a S (.shrLoan vw ℓ' βw cur) a'
   have hseg : ∀ {a a' r : Value} {Pc : PathElems}, Rs a a' → Read a Pc r →
-      HiddenPathConds Γ c.shorter a Pc →
-      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ c.shorter a' P' ∧ Re r r' := by
+      HiddenPathConds Γ «λ» a Pc →
+      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ «λ» a' P' ∧ Re r r' := by
     intro a a' r Pc hR hread hP
     obtain ⟨hmb, hrl⟩ := hP
     rcases hR with rfl | ⟨S, hS, hW⟩
@@ -673,8 +674,17 @@ theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid �
     case inr =>
       obtain ⟨c', rfl, hrel⟩ := hw.hwrap_cyclicResLoan_source hrS hS
       exact ⟨ρ', vis, Α, β, τ_f, τs, c', hr', .inr hrel⟩
+  exact h.transport id Rs Re (fun _ h => h) hseg hcml hcmb hcrb hcrl hR
+
+/-- **The wrap preserves `hidden_constraints_valid`** (hidden or visible loan): the justifying shared loan, the
+    ADT value below it and the mutable borrows / reserved loans on the way are found at the
+    related paths with the same lifetimes (the inserted hidden loan is neither). -/
+theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid Γ Ω) :
+    HiddenConstraintsValid Γ (Ω.update i out) := by
+  intro c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
   obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
-  obtain ⟨x, hx, hRx⟩ := hlog.transport id Rs Re (fun _ h => h) hseg hcml hcmb hcrb hcrl hc'
+  obtain ⟨x, hx, hRx⟩ := hlog.hwrap hl hcur hwrite hc'
   have hadt : ∃ vs', x = .adt T n cons αs? τs vs' ηs := by
     rcases hRx with rfl | ⟨S', hS', -, hW'⟩
     case inl => exact ⟨vs, rfl⟩
@@ -688,6 +698,42 @@ theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid �
       | _ => simp only [reduceCtorEq] at *
   obtain ⟨vs', rfl⟩ := hadt
   exact ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, hx⟩
+
+/-- **The positional bounds survive the wrap**: the bounding shared loan is found at the related
+    path, and the logical read from it transports along the wrap to the shared loan of the
+    result with the same identifier, which is the image of the old one. -/
+theorem Value.BoundAtLoan.hwrap {U : List (Option Lifetime)} {ρ : Path} {vis : Bool}
+    {ℓ : LoanId} {β : Option Lifetime} {v_l c' : Value}
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead (Ω.update i out) π v → EnvRead (Ω.update i out) π' v' →
+      v.loanId = some ℓ → v'.loanId = some ℓ → π' = π)
+    (hl' : EnvRead (Ω.update i out) ρ (.shrLoan vis ℓ β c'))
+    (h : Value.BoundAtLoan Ω U (.shrLoan vis ℓ β v_l)) :
+    Value.BoundAtLoan (Ω.update i out) U (.shrLoan vis ℓ β c') := by
+  obtain ⟨π_o, vis_o, ℓ_o, ρ_o, w, hr, hρo, hlog⟩ := h
+  obtain ⟨ρ_o', w', hr', hw'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
+  refine ⟨ρ_o', vis_o, ℓ_o, ρ_o, w', hr', hρo, fun Γ ρ' hρ' => ?_⟩
+  have hfin : ∀ {x : Value}, HiddenLogicalRead Γ (Ω.update i out) ρ'
+      (.shrLoan vis_o ℓ_o ρ_o w') x → x.loanId = some ℓ →
+      HiddenLogicalRead Γ (Ω.update i out) ρ' (.shrLoan vis_o ℓ_o ρ_o w')
+        (.shrLoan vis ℓ β c') := by
+    intro x hx hid
+    obtain ⟨π', hπ'⟩ := hx.envRead hr'
+    have hπ : ρ = π' := huniq hπ' hl' hid rfl
+    subst hπ
+    rw [EnvRead.det hπ' hl'] at hx
+    exact hx
+  rcases (hlog Γ ρ' hρ').of_shrLoan with heq | hlog'
+  · cases heq
+    exact hfin (.read (Read.base rfl rfl) ShcPath.nil) rfl
+  · obtain ⟨x, hx, hRx⟩ := hlog'.hwrap hl hcur hwrite hw'
+    have hid : x.loanId = some ℓ := by
+      rcases hRx with rfl | ⟨S, hS, hrS, hW⟩
+      · rfl
+      · obtain ⟨S', c'', rfl, -, -⟩ := hW.hwrap_shrLoan_source hrS hS
+        rfl
+    exact hfin (HiddenLogicalRead.step (e := .loan) rfl (fun _ _ _ _ _ _ he _ => by cases he)
+      (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hx) hid
 
 end HwOuterWalk
 
