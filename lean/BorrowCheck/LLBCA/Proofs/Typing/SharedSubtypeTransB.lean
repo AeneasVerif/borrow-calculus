@@ -16,6 +16,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
 public import BorrowCheck.BC.Proofs.ExtLowerHead
+public import BorrowCheck.LLBCA.Proofs.Typing.PinRebind
 
 @[expose] public section
 
@@ -2226,19 +2227,44 @@ theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {
                   (hp₀.wf_compat hD hw0.2.1).symm
                   (hc₀.liftStrict _ (hok.1.cross_isShared _ _)
                     (Value.SatBelowMode.shc (Value.SatBelowMode.crossMutBorrow hmv hα hshc.1))) hstep
-            | cyclicMutBorrow hβ hα hp₀ hpin =>
-                /- TODO(exadt-w1): ExtSubtype-MutableBorrow-Exists after
-                   SharedSubtype-CyclicMutableBorrow: the pinned whole-borrow view of
-                   SharedSubtype-CyclicMutableBorrow-Exists is built by lifting each step
-                   `τ_i ≤ τ_(i+1)` (binding `X_i`) of the pinned current view to
-                   `&α^? mut (τ_(p,0) | τ_i) ≤ &α^? mut (τ_(p,0) | τ_(i+1))` by
-                   ExtSubtype-MutableBorrow-Exists, which needs `α^? ∉ X_i` (not forbidden);
-                   pins do not record it (same gap as `Chain.mutBorrowExists_lift`). -/
-                sorry
-            | deadMutBorrow hβ hα hp₀ hpin =>
-                -- TODO(exadt-w1): as for SharedSubtype-CyclicMutableBorrow: lifting the pinned
-                -- current view to the whole borrow needs `α^? ∉ X_i` for each step.
-                sorry
+            | @cyclicMutBorrow _ _ α _ τ_p_0 _ _ _ _ τ_c _ _ hβ hα hp₀ hpin =>
+                /- SharedSubtype-CyclicMutableBorrow-Exists: the pinned current view (in
+                   `shared-strict`) is lifted under `&α^? mut (τ_(p,0) | ·)` by
+                   ExtSubtype-MutableBorrow-Exists, its steps binding `α^?` being rebound
+                   (`Pin.mutBorrowExists_lift_strict`), then followed by the step to the type of
+                   the view and the step itself. -/
+                rw [BC.LftVar.monadLift_inj] at hβ
+                subst hβ
+                have hw0 := BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)
+                rw [hok.1.strict_eq] at hp₀ hpin
+                have hcp := hp₀.wf_compat hD hw0.2.1
+                have hlift := Pin.mutBorrowExists_lift_strict hD (α := α) (τ_p := τ_p_0)
+                  (M := PinB.StepMode U (.ext Γ.toLftCtx) mv) (by rw [hmv]; exact Or.inl rfl)
+                  (hpin.wf_bwd hD hw0.2.2.1) hpin
+                exact .cyclicMutBorrowExists rfl rfl hmv (BC.LftLe.trans hge' hα)
+                  (hcp.symm.trans hpc) (PinB.snoc hD (BC.Value.WellFormed.mutBorrow_iff.mpr
+                    ⟨hcp.symm.trans hw0.1, hp₀.wf_fwd hD hw0.2.1, hw0.2.2.1,
+                      by rw [BC.LftVar.monadLift_eq_ofOpt]; exact BC.LftVar.LC_ofOpt [] α⟩) hlift
+                    (BC.ExtSubtype.trans_ext (BC.ExtSubtype.mutBorrowExists rfl rfl hmv hα
+                      ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+                      hcp.symm (BC.ExtSubtype.refl_ext _)) hstep))
+            | @deadMutBorrow α _ τ_p_0 _ _ _ _ _ _ _ hβ hα hp₀ hpin =>
+                -- as for SharedSubtype-CyclicMutableBorrow
+                rw [BC.LftVar.monadLift_inj] at hβ
+                subst hβ
+                have hw0 := BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)
+                rw [hok.1.strict_eq] at hp₀ hpin
+                have hcp := hp₀.wf_compat hD hw0.2.1
+                have hlift := Pin.mutBorrowExists_lift_strict hD (α := α) (τ_p := τ_p_0)
+                  (M := PinB.StepMode U (.ext Γ.toLftCtx) mv) (by rw [hmv]; exact Or.inl rfl)
+                  (hpin.wf_bwd hD hw0.2.2.1) hpin
+                exact .deadMutBorrowExists rfl rfl hmv (BC.LftLe.trans hge' hα)
+                  (hcp.symm.trans hpc) (PinB.snoc hD (BC.Value.WellFormed.mutBorrow_iff.mpr
+                    ⟨hcp.symm.trans hw0.1, hp₀.wf_fwd hD hw0.2.1, hw0.2.2.1,
+                      by rw [BC.LftVar.monadLift_eq_ofOpt]; exact BC.LftVar.LC_ofOpt [] α⟩) hlift
+                    (BC.ExtSubtype.trans_ext (BC.ExtSubtype.mutBorrowExists rfl rfl hmv hα
+                      ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+                      hcp.symm (BC.ExtSubtype.refl_ext _)) hstep))
             | cyclicResBorrow hβ hb hmem hf hc₀ =>
                 /- SharedSubtype-CyclicReservedBorrow-Exists: its whole-borrow premise is the
                    ExtSubtype-MutableBorrow step built from the two `shared-strict` premises,
