@@ -3463,6 +3463,9 @@ satisfies $#pshcclosed($Gamma_n$, $Omega$)$ and entails every constraint of
 $#pshc($Gamma_n$, $#msharedexists($beta$)$, $v$)$.
 We write $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Omega'$)$ for
 $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
+Rv-FnPtr checks the instantiation in $Gamma_0 = sigma(Gamma)$, where the bijective renaming $sigma$ moves the
+hidden lifetimes that clash with $#ov($beta$)$ (BC only chooses $#ov($beta$)$ fresh for $#tobc($Gamma$)$); $sigma$ is
+confined to the premises: the output context and $Omega$ are unchanged.
 
 #[
   #show figure: set block(breakable: true)
@@ -3560,11 +3563,15 @@ $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
       $#dlookup($cal(D)$, $f$) = f_d
         quad #ov($kappa_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($kappa_i$)$) union #plfts($#ov($tau_j$)$)$)$,
+      $sigma : #kw("Lifetime") arrow #kw("Lifetime") thin #kw("bijective")
+        quad forall lambda. thin (lambda in #lhidden($Gamma$) or lambda in.not Gamma) or sigma(lambda) = lambda$,
+      $forall lambda in #plfts($#ov($kappa_i$)$) union #plfts($#ov($tau_j$)$). thin sigma(lambda) = lambda
+        quad Gamma_0 = sigma(Gamma)$,
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma_0$) union #plfts($#ov($kappa_i$)$) union #plfts($#ov($tau_j$)$)$)$,
       $tau_"fn" = #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#topen($#ov($beta$)$, $#ov($kappa_i$)$)$, $#ov($tau_j$)$)
         = #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$)$,
-      $forall i, thin #jlftlive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $kappa_i$)$)
-        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C$)$)$,
+      $forall i, thin #jlftlive($#laddlivev($Gamma_0$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $kappa_i$)$)
+        quad Gamma' = #lextend($Gamma_0$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C$)$)$,
       $forall j, thin #jalllive($Gamma$, $tau_j$)
         quad forall j, thin #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
