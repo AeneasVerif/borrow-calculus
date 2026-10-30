@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedFutureView
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
+public import BorrowCheck.LLBCA.Proofs.Typing.DeadLoanRaise
 
 @[expose] public section
 
@@ -787,6 +788,301 @@ theorem Forgettable.resLoan_cyclicActivation {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   | false => exact hcl
   | true => exact .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) hext hcl
 
+/-- The loan premises of a forgettable reserved loan in a context reached by the growth
+    write-backs (`LeafCtx`), with a binding budget of hidden lifetimes, at its own lifetime
+    `β_l` and at the lifetime `β_l.getD β₀` of the loan its activation creates. When `β_l = ∅`,
+    `β₀ ≤ ∅` is dead, hence neither hidden (`Γ.hiddenLive`), consumed nor bound, and the
+    `chain_forget` of `&β₀ mut L` comes from that of `&∅ mut L` along the chain
+    (`chainForget.deadLoanRaise_mutLoan`). -/
+theorem ForgettableU.resLoan_leafLoanPremises {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y U : Multiset Lifetime} {inside res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
+    (hL : LeafCtx Γ.toLftCtx Γ.hidden Γ') (hU : U.toFinset ⊆ Γ.hidden)
+    (hβ : BC.LftLe Γ.toLftCtx (some β₀) β_l) (hwL : (latestFuture f_l ts_l).WellFormed D Δ.toBC)
+    (hf : ForgettableU D Δ Γ' μ Α Y U inside
+      (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)) :
+    chainForget D Δ Γ' μ Α U inside (.mutLoan β_l (latestFuture f_l ts_l)) ∧
+    chainForget D Δ Γ' μ Α U inside
+      (.mutLoan (some (β_l.getD β₀)) (latestFuture f_l ts_l)) := by
+  have hext : chainForget D Δ Γ' μ Α U inside (.mutLoan β_l (latestFuture f_l ts_l)) := by
+    cases hf with
+    | resLoan hv _ _ _ _ _ hbc =>
+        obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.resLoan.inj hv
+        exact hbc
+    | var hv | lit hv | mutLoan hv | deadMutBorrow hv | cyclicMutLoan hv | cyclicMutBorrow hv
+    | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
+    | resBorrow hv | activatedResBorrow hv | cyclicResBorrow hv
+    | activatedResLoan hv | cyclicResLoan hv | box hv | bot hv | fnPtr hv | tuple hv
+    | mutBorrow hv | adt hv | ifThenElse hv | ghost hv => cases hv
+  refine ⟨hext, ?_⟩
+  cases β_l with
+  | some b => exact hext
+  | none =>
+      have hd : BC.LftDead Γ.toLftCtx (some β₀) := BC.LftDead.leDead .empty hβ
+      have hnh : β₀ ∉ Γ.hidden := by
+        intro hh
+        cases hd with
+        | mem hn => exact hn (Γ.hiddenLive hh)
+      refine hext.deadLoanRaise_mutLoan hD (hL.2.1.lftDead hd) (fun hm => ?_)
+        (fun hm => hnh (hU (Multiset.mem_toFinset.mpr hm))) hwL
+      simp only [BC.ExtLftCtx.forbidden, hL.1, Finset.empty_union] at hm
+      exact hnh (hL.2.2 hm)
+
+/-- A lifetime dead in `Γ` is not forbidden in a context reached by the growth write-backs
+    (`LeafCtx`), which consumes only hidden lifetimes. -/
+theorem LeafCtx.notForbidden_of_dead {Γ : LftCtx} {Γ' : BC.ExtLftCtx}
+    (hL : LeafCtx Γ.toLftCtx Γ.hidden Γ') {α : Option Lifetime}
+    (hd : BC.LftDead Γ.toLftCtx α) : Γ'.NotForbidden α := by
+  intro a ha hm
+  subst ha
+  simp only [BC.ExtLftCtx.forbidden, hL.1, Finset.empty_union] at hm
+  cases hd with
+  | mem hn => exact hn (Γ.hiddenLive (hL.2.2 hm))
+
+/-- **The leaf obligations of a reserved loan replaced at its activation** by a value `new` with
+    the same image (ReorgEnd-ReservedBorrow-Activate / -Cyclic): HasType-Exact / -Tail / -Bot as
+    in `HasTypeY.leaf_of_step_le` (the leaf step is reflexivity); HasType-ReservedLoan (`res`)
+    becomes HasType-Tail over HasType-Exact of `new` along the chain of the loan's typing
+    (`HasTypeY.toChain_hidden`), whose binders lie in the binding budget and in `hidden(old)`,
+    which `new` may bind. The hidden lifetimes `new` does not own are funded by its growth. -/
+theorem Value.EndWriteLeaf.of_resLoan {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
+    {p_l f_l : BC.Value} {ts_l : List BC.Value} {current new : Value}
+    (hwf : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WeakWellFormed D Δ)
+    (hle : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf ≤ new.hiddenOf)
+    (hoH : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf.toFinset ⊆
+      Γ.hidden)
+    (htoBC : new.toBC = (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC)
+    (hown : new.hiddenOf - (new.own : Multiset Lifetime) ≤
+      (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf -
+        ((Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).own : Multiset Lifetime) +
+        (new.hiddenOf - (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf))
+    (hbind : res = true → ∃ ηs, new.Bindable ηs ∧
+      (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf ≤ ηs ∧
+      new.hiddenOf - (new.own : Multiset Lifetime) ≤
+        new.hiddenOf - (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf)
+    (hF : ∀ {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ.toLftCtx Γ.hidden Γ' →
+      U.toFinset ⊆ Γ.hidden →
+      ForgettableU D Δ Γ' μ Α Y U inside
+        (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l) →
+      ForgettableU D Δ Γ' μ Α (Y + (new.hiddenOf -
+        (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf)) U inside new) :
+    Value.EndWriteLeaf D Δ Γ (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l) new := by
+  set old : Value := .resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l with hold
+  have hS : new.hiddenOf = old.hiddenOf + (new.hiddenOf - old.hiddenOf) :=
+    (add_tsub_cancel_of_le hle).symm
+  have hleafStep : ∀ {Γ' : BC.ExtLftCtx} {Α : BC.LftSet}, LeafCtx Γ.toLftCtx Γ.hidden Γ' →
+      Γ'.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ' Α .regular new.toBC old.toBC ∧ Γ'.NoForbidden new.toBC :=
+    fun _ hnf => ⟨.refl htoBC rfl hnf, htoBC ▸ hnf⟩
+  refine ⟨fun {Γ'} {Α} {Y} {U} {τ} hL hYH hUH hUY h => ?_, hF⟩
+  generalize hv : old = w at h
+  induction h with
+  | exact htgt hY hnf =>
+    subst hv htgt
+    exact HasTypeY.leaf_exact_le hown hleafStep hL hY hnf
+  | tail _ hch hY hU hU₁ hbind' hcons hnf ih =>
+    subst hv
+    exact HasTypeY.leaf_tail_le hYH hUH (fun h₁ h₂ => ih hL h₁ h₂ hU₁ rfl) hch hY hU hU₁
+      (fun hne => by
+        obtain ⟨ηs, hb, _⟩ := hbind' hne
+        cases hb with
+        | deadMutBorrow h =>
+          rw [hold] at h
+          cases h
+        | activatedResLoan h =>
+          rw [hold] at h
+          cases h) hcons hnf
+  | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
+    subst hv htgt
+    exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hYh hc hch hxf
+      hcompat hf hct hnf
+  | @resLoan Γ'' Α' Y' U' Y_c U_c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hsrc htgt ha hb hnf' hp hf'
+      hnp hnp' hnl hnf'' hYc hUc hUcY hdisj hcont _ =>
+    subst hv htgt
+    have hres : res = true := by
+      rw [hold] at hsrc
+      simp only [Value.resLoan.injEq] at hsrc
+      exact hsrc.1
+    have hRL : HasTypeY D Δ Γ'' Α' Y' U' old _ :=
+      .resLoan hsrc rfl ha hb hnf' hp hf' hnp hnp' hnl hnf'' hYc hUc hUcY hdisj hcont
+    obtain ⟨W, hWU, hWH, hc, hvo, hτ⟩ := hRL.toChain_hidden hL.1
+    obtain ⟨ηs, hbη, hηs, hownS⟩ := hbind hres
+    have hWU' : W ≤ U' := hWU.trans (Multiset.filter_le _ _)
+    refine .tail (Y₁ := new.hiddenOf - (new.own : Multiset Lifetime)) (U₁ := 0) (Y₂ := W)
+      (.exact rfl le_rfl (htoBC ▸ hvo)) (htoBC ▸ hc) ?_ ?_ (Multiset.zero_le _)
+      (fun _ => ⟨ηs, hbη, by rw [zero_add]; exact hWH.trans hηs⟩) ?_ hτ
+    · rw [add_comm]
+      exact add_le_add (hWU'.trans hUY) hownS
+    · rw [zero_add]
+      exact hWU'
+    · exact Finset.subset_empty.mp (fun γ hγ => absurd (Finset.mem_inter.mp hγ).2
+        (Multiset.mem_filter.mp (Multiset.mem_of_le hWU
+          (Multiset.mem_toFinset.mp (Finset.mem_inter.mp hγ).1))).2)
+  | tuple hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | cons hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | fold hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | mutBorrow hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | cyclicMutBorrow hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | shrLoanHidden hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | ghost hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | box hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | ifThenElseTrue hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+  | ifThenElseFalse hsrc =>
+    subst hv
+    rw [hold] at hsrc
+    cases hsrc
+
+/-- The forgettability half of the leaf of ReorgEnd-ReservedBorrow-Activate's loan write, in a
+    context reached by the growth write-backs (`LeafCtx`): Forgettable-ReservedLoan gives the
+    activated loan's forgettability (`ForgettableU.resLoan_leafLoanPremises`; the reserved
+    loan's lifetime `α_l ≤ α₀` is dead, hence not forbidden). -/
+theorem ForgettableU.resLoan_activation_leaf {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y U : Multiset Lifetime} {inside res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
+    (hL : LeafCtx Γ.toLftCtx Γ.hidden Γ') (hU : U.toFinset ⊆ Γ.hidden)
+    (hαl : BC.LftDead Γ.toLftCtx α_l) (hβ : BC.LftLe Γ.toLftCtx (some β₀) β_l)
+    (hwL : (latestFuture f_l ts_l).WellFormed D Δ.toBC)
+    (hf : ForgettableU D Δ Γ' μ Α Y U inside
+      (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)) :
+    ForgettableU D Δ Γ' μ Α Y U inside
+      (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) := by
+  obtain ⟨hext, hbeta⟩ := ForgettableU.resLoan_leafLoanPremises hD hL hU hβ hwL hf
+  have hml : ForgettableU D Δ Γ' μ Α Y U inside (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) := by
+    have hm : ForgettableU D Δ Γ' μ Α Y U inside
+        (.mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l) := .mutLoan rfl hbeta
+    unfold Value.activationMutLoan Value.reservedFutureView
+    split
+    · exact .fakeMutLoan rfl (.inr .empty) hm
+    · exact hm
+  cases res with
+  | false => exact .ghost rfl hml
+  | true => exact .activatedResLoan rfl (hL.notForbidden_of_dead hαl) hext hml
+
+/-- The forgettability half of the leaf of ReorgEnd-ReservedBorrow-Cyclic's loan write, in a
+    context reached by the growth write-backs (`LeafCtx`), as
+    `ForgettableU.resLoan_activation_leaf`. -/
+theorem ForgettableU.resLoan_cyclicActivation_leaf {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y U : Multiset Lifetime} {inside res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value} {Α_c : BC.LftSet}
+    {current cut : Value}
+    (hL : LeafCtx Γ.toLftCtx Γ.hidden Γ') (hU : U.toFinset ⊆ Γ.hidden)
+    (hαl : BC.LftDead Γ.toLftCtx α_l) (hβ : BC.LftLe Γ.toLftCtx (some β₀) β_l)
+    (hwL : (latestFuture f_l ts_l).WellFormed D Δ.toBC)
+    (hf : ForgettableU D Δ Γ' μ Α Y U inside
+      (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)) :
+    ForgettableU D Δ Γ' μ Α Y U inside
+      (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
+      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
+  obtain ⟨hext, hbeta⟩ := ForgettableU.resLoan_leafLoanPremises hD hL hU hβ hwL hf
+  have hcl : ForgettableU D Δ Γ' μ Α Y U inside
+      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
+    have hc : ForgettableU D Δ Γ' μ Α Y U inside
+        (.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut) :=
+      .cyclicResLoan rfl hbeta
+    unfold Value.activationCyclicResLoan Value.reservedFutureView
+    split
+    · exact .fakeMutLoan rfl (.inr .empty) hc
+    · exact hc
+  cases res with
+  | false => exact hcl
+  | true => exact .activatedResLoan rfl (hL.notForbidden_of_dead hαl) hext hcl
+
+/-- **The leaf obligations of ReorgEnd-ReservedBorrow-Activate's loan write**
+    (`Value.EndWriteLeaf.of_resLoan`): the activated loan has the image of the reserved loan,
+    owns the hidden lifetimes of its content (so that it needs no funding and may bind them),
+    and is forgettable where the reserved loan is (`ForgettableU.resLoan_activation_leaf`). -/
+theorem Value.EndWriteLeaf.resLoan_activation {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
+    {current : Value}
+    (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
+    (hd : BC.LftDead Γ.toLftCtx (some α₀))
+    (hoH : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf.toFinset ⊆
+      Γ.hidden) :
+    Value.EndWriteLeaf D Δ Γ (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
+      (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) := by
+  have hparts := hw
+  obtain ⟨hα, hβ, -, -, -, -, -, -, -, -, hwf, hwts⟩ := hparts
+  have hαl : BC.LftDead Γ.toLftCtx α_l := .leDead hd hα
+  have hwL : (latestFuture f_l ts_l).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.latestFuture hwf hwts
+  have hold : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf =
+      current.hiddenOf := by
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+  have hown0 : (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).hiddenOf -
+      ((if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).own :
+        Multiset Lifetime) = 0 := by
+    rw [Value.resLoan_activation_hiddenOf]
+    ext x
+    cases res with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Value.own, Multiset.coe_toList,
+          Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
+    | true =>
+        simp only [↓reduceIte, Value.own, Multiset.coe_toList, Multiset.count_sub, Nat.sub_self,
+          Multiset.count_zero]
+  refine Value.EndWriteLeaf.of_resLoan hD (hw.weak hD) Value.resLoan_activation_hiddenGrows.le hoH
+    ?_ ?_ ?_ (fun hL hU hf =>
+      (ForgettableU.resLoan_activation_leaf hD hL hU hαl hβ hwL hf).mono_budget
+        (Multiset.le_add_right _ _) le_rfl)
+  · cases res with
+    | false =>
+        cases vis with
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC,
+            Value.activationMutLoan_toBC]
+        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC,
+            Value.activationMutLoan_toBC]
+    | true => simp only [↓reduceIte, Value.toBC]
+  · rw [hown0]
+    exact Multiset.zero_le _
+  · intro hres
+    subst hres
+    refine ⟨current.hiddenOf.toList, .activatedResLoan rfl, ?_, ?_⟩
+    · rw [hold, Multiset.coe_toList]
+    · rw [hown0]
+      exact Multiset.zero_le _
+
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ : Env} {Ω'_r : BC.Env}
@@ -827,19 +1123,8 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
           simp only [↓reduceIte, Value.hiddenAdt, Value.activationMutLoan,
             Value.reservedFutureView, apply_ite Value.hiddenAdt, ite_self]))
     (hinv.hiddenOf_live hhid)
-    (by
-      /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Activate's loan write,
-         in a context `Γ'` with `LeafCtx` (binding nothing, weakening `kill(Γ, Α)`, consuming
-         hidden lifetimes): a positional typing of `RL(res, ℓ, α₀, α_l, τ_p, v, vis, β₀, β_l, τ_f,
-         τ⃗)` (HasType-ReservedLoan typing `v` when `res`, or HasType-Exact / -Tail / -Bot) gives
-         one of the activated loan (`ARL(α_l, τ_p, toBC(v), β_l, …, hidden(v))` or the ghost
-         `GH(…, hidden(v))`, HasType-Exact owning `hidden(v)`), along the image equality; and
-         Forgettable-ReservedLoan gives the activated loan's forgettability
-         (`Forgettable.resLoan_activation` in `ext(kill(Γ, Α))`).
-         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
-         complete: the restored value's forgettability is to come from a `chain_forget` of its image
-         through them. -/
-      sorry)
+    (Value.EndWriteLeaf.resLoan_activation hinv.wellFormed.declsWf hwL hdead
+      (hinv.read_hiddenOf_live hhid hloan))
     (EnvRead.growAlong_of_distinct hloan hwLoan hinv.hiddenInv.hiddenDistinct
       (by
         cases res with
@@ -1106,6 +1391,93 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
             exact .mutLoanSame rfl rfl (.refl rfl)
 
+/-- **The leaf obligations of ReorgEnd-ReservedBorrow-Cyclic's loan write**
+    (`Value.EndWriteLeaf.of_resLoan`): the written value has the image of the reserved loan (the
+    cut content has the image of the current one); the activated loan owns the hidden lifetimes
+    of the current content and the cut content is funded by the growth; the written value is
+    forgettable where the reserved loan is (`ForgettableU.resLoan_cyclicActivation_leaf`). -/
+theorem Value.EndWriteLeaf.resLoan_cyclicActivation {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
+    {Α_c : BC.LftSet} {current cut : Value}
+    (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
+    (hd : BC.LftDead Γ.toLftCtx (some α₀))
+    (hoH : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf.toFinset ⊆
+      Γ.hidden)
+    (hto : cut.toBC = current.toBC) (hcut : current.hiddenOf ≤ cut.hiddenOf) :
+    Value.EndWriteLeaf D Δ Γ (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
+      (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
+      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
+  have hparts := hw
+  obtain ⟨hα, hβ, -, -, -, -, -, -, -, -, hwf, hwts⟩ := hparts
+  have hαl : BC.LftDead Γ.toLftCtx α_l := .leDead hd hα
+  have hwL : (latestFuture f_l ts_l).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.latestFuture hwf hwts
+  have hold : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).hiddenOf =
+      current.hiddenOf := by
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+  have hownOld : ((Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).own :
+      Multiset Lifetime) = 0 := by
+    simp only [Value.own, Multiset.coe_nil]
+  have hcl : (Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).hiddenOf =
+      cut.hiddenOf ∧
+      ((Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).own : Multiset Lifetime) =
+        0 := by
+    unfold Value.activationCyclicResLoan Value.reservedFutureView
+    split
+    · simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, Multiset.coe_nil,
+        and_self]
+    · simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own, Multiset.coe_nil,
+        and_self]
+  have hcount := Multiset.le_iff_count.mp hcut
+  refine Value.EndWriteLeaf.of_resLoan hD (hw.weak hD) ?_ hoH ?_ ?_ ?_ (fun hL hU hf =>
+      (ForgettableU.resLoan_cyclicActivation_leaf hD hL hU hαl hβ hwL hf).mono_budget
+        (Multiset.le_add_right _ _) le_rfl)
+  · rw [hold]
+    cases res with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, hcl.1]
+        exact hcut
+    | true =>
+        simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained,
+          Multiset.coe_toList]
+        simp only [Value.hiddenOf] at hcl
+        rw [← add_assoc, hcl.1]
+        exact Multiset.le_add_left _ _
+  · cases res with
+    | false =>
+        cases vis with
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC,
+            Value.activationCyclicResLoan_toBC]
+        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC,
+            Value.activationCyclicResLoan_toBC]
+    | true => simp only [↓reduceIte, Value.toBC, hto]
+  · rw [hold, hownOld]
+    cases res with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, hcl.1, hcl.2]
+        exact Multiset.le_iff_count.mpr fun x => by
+          have := hcount x
+          simp only [Multiset.count_sub, Multiset.count_add, Multiset.count_zero]
+          omega
+    | true =>
+        simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own,
+          Multiset.coe_toList]
+        simp only [Value.hiddenOf] at hcl
+        rw [← add_assoc, hcl.1]
+        exact Multiset.le_iff_count.mpr fun x => by
+          simp only [Multiset.count_sub, Multiset.count_add, Multiset.count_zero]
+          omega
+  · intro hres
+    subst hres
+    refine ⟨current.hiddenOf.toList, .activatedResLoan rfl, ?_, ?_⟩
+    · rw [hold, Multiset.coe_toList]
+    · simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained, Value.own,
+        Multiset.coe_toList]
+      simp only [Value.hiddenOf] at hcl
+      rw [← add_assoc, hcl.1]
+
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
@@ -1179,18 +1551,8 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
             Value.reservedFutureView, apply_ite Value.hiddenAdt, ite_self]
           exact hadtCut))
     (hinv.hiddenOf_live hhid)
-    (by
-      /- TODO(exadt-w3): the leaf obligations of ReorgEnd-ReservedBorrow-Cyclic's loan write, in
-         a context `Γ'` with `LeafCtx`: a positional typing of the reserved loan
-         `RL(res, ℓ, α₀, α_l, τ_p, v, vis, β₀, β_l, τ_f, τ⃗)` gives one of the written value
-         (`ARL(…, CRL(…, v'), hidden(v))` or `CRL(…, v')`, `v'` the current value with the
-         borrow made cyclic, same image) at the funding raised by the growth; and
-         Forgettable-ReservedLoan gives the written value's forgettability (`hforgetNew` in
-         `ext(kill(Γ, Α))`).
-         Deferred until w4's `HasTypeY.forgetA` / `ChainTransportW` (TransportHasTypeForget.lean) is
-         complete: the restored value's forgettability is to come from a `chain_forget` of its image
-         through them. -/
-      sorry)
+    (Value.EndWriteLeaf.resLoan_cyclicActivation hinv.wellFormed.declsWf hwLoan hdead
+      (hinv.read_hiddenOf_live hhid hloan) hto hhidCut.le)
     (EnvRead.growAlong_of_distinct hloan hwrite hinv.hiddenInv.hiddenDistinct
       (by
         cases res with
