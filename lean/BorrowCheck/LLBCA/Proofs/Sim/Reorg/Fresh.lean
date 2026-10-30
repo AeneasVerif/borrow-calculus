@@ -19,6 +19,7 @@ public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtAddLive
 public import BorrowCheck.LLBCA.Proofs.Typing.EndPadding
+public import BorrowCheck.LLBCA.Proofs.Typing.FoldEndStep
 
 @[expose] public section
 
@@ -1968,14 +1969,85 @@ private theorem HasTypeY.addLive {Δ : TyVarCtx} (hD : D.WellFormed) {α : Lifet
       (.cons rfl rfl hlenτ₂ hcompτ₂ rfl (fun k _ => .refl rfl)) hwX.closed hwY.closed hwX.toL
       hwY.toL Α .regular hX (by rw [BC.ExtLftCtx.NoForbidden, hlt]; exact hnfY) hnfY
     exact HasTypeY.tail_ext hnew hUY hstep.1 hnfY
-  | fold =>
-    intro _ _ _ _ _ _ _ _ _ _ _
-    -- TODO(exadt-w3): HasType-Fold across `addLive α`, at an ending `T⟨α⃗'_e⟩⟨τ⃗'_e⟩` of the
-    -- folded target. The fields are typed at `σ(field_k)` and the induction hypothesis only
-    -- types them at endings of these; missing: the fields' typings at the field types of the
-    -- ended arguments (`T_d.fieldTypes n α⃗'_e τ⃗'_e η⃗`), or a retyping of the folded value at
-    -- `T⟨α⃗'⟩⟨τ⃗'⟩` in `addLive(Γ, α)` followed by the ending step (as for HasType-Cons).
-    sorry
+  | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hs ht hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU hall ih =>
+    intro hfr hX hC hYα hUY hΑ hww h₀ hhv hal τ_e hend
+    subst hs ht hσ
+    have hwbc := Value.WeakWellFormed.toBCWF hww hD
+    have horig : HasTypeY D Δ Γ Α Y U (.adt T n true αs? τs υs ηs)
+        (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
+      .fold rfl rfl hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd rfl hlenυ hlenY hsum
+        hfund hlenU hsumU hUs hdisjU hall
+    have hwT := (horig.toChain hX).wf_fwd hD hwbc
+    have hwτ' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ.toBC :=
+      fun j hj => (BC.Value.WellFormed.adt_iff.mp hwT).2.1 _ (List.getElem_mem hj)
+    have halvs : Values.AllValidLifetimes Γ₀ υs := by
+      cases αs? with
+      | none => exact hal.1
+      | some _ => exact hal.2.2.1
+    have hendT := hend
+    obtain ⟨τs'_e, rfl, hlenτe, hends⟩ := hend.adt_inv
+    have hlsum : lftBudgetSum Us ≤ U := (Multiset.le_add_left _ _).trans hsumU
+    refine .fold rfl rfl hd hn (by simpa [BC.endLftArgs_eq_map] using hlenα) (hlenτ.trans hlenτe)
+      (fun j hj => BC.Compat.trans (hcompat j hj)
+        (((hends j (by omega)).wellFormedL_compat hD (hwτ' j (by omega)).closed).2
+          (hwτ' j (by omega)).toL))
+      hlenη hnodup hcs
+      (fun i hi => by
+        simp only [BC.endLftArgs_eq_map, List.getElem_map]
+        exact EndPad.notForbidden_endLft (hnfα i (by simpa [BC.endLftArgs_eq_map] using hi)))
+      (fun j hj => (hnfτ j (by omega)).of_subset fun _ hx =>
+        EndPad.bcEnd_lifetimes_subset hD (hends j (by omega)) (hwτ' j (by omega)) hx)
+      (EndPad.inter_eq_empty_of_subset hηd (Finset.union_subset_union
+        (EndPad.optLftSet_subset fun a ha => by
+          simp only [BC.endLftArgs_eq_map, List.mem_map] at ha
+          obtain ⟨x, hx, hxa⟩ := ha
+          rw [EndPad.endLft_eq_some hxa] at hx
+          exact hx)
+        (fun γ hγ => by
+          obtain ⟨τ, hτ, hγτ⟩ := mem_tyLftsUnion.mp hγ
+          obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+          exact mem_tyLftsUnion.mpr ⟨_, List.getElem_mem (by omega),
+            EndPad.bcEnd_lifetimes_subset hD (hends j (by omega)) (hwτ' j (by omega)) hγτ⟩)))
+      rfl hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU (fun k hk hk' hk'' hk''' => ?_)
+    have hkf : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length := by
+      simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+      exact hk'
+    have hchild := hall k hk hkf hk'' hk'''
+    have hwf : (T_d.fieldTypes n αs' τs' (ηs.map some))[k].WellFormed D Δ.toBC :=
+      BC.TypeDecl.fieldTypes_wellFormed hD hd hwT k hkf
+    have hnfk := hchild.noForbidden_target
+    obtain ⟨_, τe, hτe, hstep, -, hnfρ⟩ := EndPad.fold_field_step hD
+      (Γ := Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) (Ξ := Γ.ctx)
+      (fun _ hx => hx) Α hd hwT hlenτe hends k hkf hnfk
+    have hCk : α ∉ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)).consumed := by
+      simp only [BC.ExtLftCtx.withConsumed, Finset.mem_union, Multiset.mem_toFinset, not_or]
+      refine ⟨hC, fun hm => ?_⟩
+      have hsumα : (lftBudgetSum Us).count α = 0 := mcount_zero (hlsum.trans hUY) hYα
+      have := Multiset.count_pos.mpr (Multiset.mem_of_le (lftBudgetSumExcept_le_sum _ k) hm)
+      omega
+    have hres := ih k hk hkf hk'' hk''' hfr hX hCk
+      (mcount_zero ((lftBudgetSum_ge hk'').trans ((Multiset.le_add_left _ _).trans hsum)) hYα)
+      (hUs k hk''' hk'') hΑ (Values.WeakWellFormed.get hww.2.1 (List.getElem?_eq_getElem hk))
+      (fun hx => by
+        apply h₀
+        simp only [Value.toBC, BC.Value.lifetimes]
+        exact BC.Values.mem_lifetimes_of_mem (List.mem_map_of_mem (List.getElem_mem hk)) hx)
+      (fun hx => hhv (Value.mem_hiddenOf_of_childAt (u := .adt _ _ _ _ _ _ _) (e := .field k)
+        (List.getElem?_eq_getElem hk) hx)) (Values.AllValidLifetimes.get halvs k hk) hτe
+    have hρα : α ∉ (T_d.fieldTypes n (BC.endLftArgs Γ.ctx αs') τs'_e (ηs.map some))[k].lifetimes :=
+      BC.Value.not_mem_fieldTypes_lifetimes rfl (bcEnd_not_mem_fresh hD hfr hendT hwT)
+        (fun γ hγ he => by
+          obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
+          cases he
+          exact hhv (Value.mem_hiddenOf_adt_own hη)) k hk'
+    exact .tail (Y₂ := 0) hres
+      (Chain.addLiveExt (Γ := Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset))
+        hD hfr hX (by simp) hCk hΑ (hτe.wf_fwd hD hwf)
+        (bcEnd_not_mem_fresh hD hfr hτe hwf) hρα
+        (hnfk.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hτe hwf hx) hnfρ
+        (Chain.of_ext hstep))
+      (by simp) (by simp) (hUs k hk''' hk'') (by simp) (by simp) hnfρ
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c a β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hs ht hge hnfαβ
       hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc_c hnfc hchild ih =>
     intro hfr hX hC hYα hUY hΑ hww h₀ hhv hal τ_e hend
