@@ -1788,27 +1788,46 @@ private theorem Value.EndableEvidence.of_hasType (hD : D.WellFormed) {Δ : TyVar
   exact .source rfl
     (BCValueEndableSource_mono hD hwfv.toBC hsub' hsource hl)
 
+/-- The evidence at a value is either LLBCα forgettability (in a context strengthening
+    `ext(Γ.killSet Alpha)` and binding and consuming nothing) or a plain endable source of
+    its BC image. -/
+private theorem Value.EndableEvidence.forgettable_or_source {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet} {v : Value}
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
+    (hl : v.AllValidLifetimes Γ) (he : v.EndableEvidence D Δ Γ Alpha) :
+    (∃ (Γe : BC.ExtLftCtx) (μ : Option Lifetime) (Α' : BC.LftSet) (Y : Multiset Lifetime)
+        (inside : Bool), Γe.exists = ∅ ∧ Γe.consumed = ∅ ∧
+        BC.Ctx.Le (Γ.killSet Alpha) Γe.ctx ∧ Forgettable D Δ Γe μ Α' Y inside v) ∨
+      BCValueEndableSource D Δ Γ Alpha v.toBC := by
+  cases he with
+  | endable hv hend =>
+      subst hv
+      exact .inr (BCValueEndableSource_of_endable (hend.toBC hw)
+        (toBC_allLive (hw.weak hD) hl rfl))
+  | forgettable hv hX hC hle hf =>
+      subst hv
+      exact .inl ⟨_, _, _, _, _, hX, hC, hle, hf⟩
+  | source hv hs =>
+      subst hv
+      exact .inr hs
+
 private theorem Value.EndableEvidence.toSource {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
     (hl : v.AllValidLifetimes Γ) (he : v.EndableEvidence D Δ Γ Alpha) :
     BCValueEndableSource D Δ Γ Alpha v.toBC := by
-  cases he with
-  | endable hv hend =>
-      subst hv
-      exact BCValueEndableSource_of_endable (hend.toBC hw) (toBC_allLive (hw.weak hD) hl rfl)
-  | forgettable hv _ _ _ hf =>
-      subst hv
-      -- TODO(exadt-w3): the evidence is LLBCα forgettability, whose BC image is
-      -- *extended* forgettability (`hf.toBC hw`), while `BCValueEndableSource` (and the
-      -- reference `endable_source`) needs plain BC forgettability; extended does not imply
-      -- plain (reports/exadt-snapshot-typing.md §1.3). The plain fact must come from BC's
-      -- Reorg-EndLifetimes endability premise on `toBC(Ω)` (restate
-      -- `Value.EndableEvidence.forgettable` accordingly).
-      exact BCValueEndableSource_of_forgettable (Α := ∅) (inside := false) sorry
-  | source hv hs =>
-      subst hv
-      exact hs
+  rcases he.forgettable_or_source hD hw hl with ⟨_, _, _, _, _, -, -, -, -⟩ | hs
+  · -- TODO(exadt-w3): the evidence is LLBCα forgettability, whose BC image is
+    -- *extended* forgettability, while `BCValueEndableSource` (and the
+    -- reference `endable_source`) needs plain BC forgettability; extended does not imply
+    -- plain (reports/exadt-snapshot-typing.md §1.3). Only the heads reach this branch
+    -- (`read_endableEvidence` carries forgettable evidence by inverting it). Below a
+    -- mutable borrow `MB(…, β, …)` the evidence is at `μ^? = β` (Forgettable-MutableBorrow),
+    -- and below a folded ADT value with hidden list `η⃗` in `Γ ∪ {μ^? ≤ η⃗}`
+    -- (Forgettable-Adt), while `endable_source` asks for `μ^? = ∅` in `⟨Γ, X, ∅⟩`
+    -- (reports/exadt-par-w3.md, Session 54).
+    exact BCValueEndableSource_of_forgettable (Α := ∅) (inside := false) sorry
+  · exact hs
 
 private def EndableTargetShape
     (ℓ : LoanId) (target : Value) : Prop :=
@@ -1905,8 +1924,12 @@ evidence through its stored current type:
 
 * at a pending mutable borrow, `Value.Endable` yields `v_c.Endable` directly;
 * at a cyclic mutable borrow, whose retained value is invisible to BC, the
-  stored current type `τ_c` carries the evidence and `Value.WellFormed` types
-  the retained value at it.
+  stored current type `τ_c` carries endable evidence and `Value.WellFormed` types
+  the retained value at it, while forgettable evidence is carried to the retained
+  value directly.
+
+Forgettable evidence is always carried by inverting LLBCα forgettability at the
+read value, never through `Value.EndableEvidence.toSource`.
 
 Correspondingly `BCValueChildSources`' mutable-borrow clause is the plain
 `BCValueEndableSource τ_c`, with no `∨ Γ' ⊢ τ_c ≤ τ_p` escape hatch. -/
@@ -1926,12 +1949,19 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
   induction hread generalizing π Α with
   | @ifThenElse source current target s b τ_i_0 τ P Q hv hP hi ih =>
       subst hv; subst hP
-      have hsource := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
+      have henv' := henv.append (.ifThenElse rfl rfl (.base rfl rfl))
+      rcases hevidence.forgettable_or_source hinv.wellFormed.declsWf hwf hvalid with
+        ⟨Γe, μ, Α', Y, inside, hX, hC, hle, hforget⟩ | hsource
+      · cases hforget with
+        | ifThenElse htarget hinner _ =>
+            injection htarget
+            subst_vars
+            exact ih henv' hwf.1 hvalid.1 (.forgettable rfl hX hC hle hinner)
+        | _ => simp only [reduceCtorEq] at *
       have hchildren := BCValueEndableSource_childSources
         hinv.wellFormed.declsWf hwf.toBC (by simpa only [Value.toBC, BC.Value.Closed] using
             (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hsource
-      refine ih (henv.append (.ifThenElse rfl rfl (.base rfl rfl)))
-        hwf.1 hvalid.1 (.source rfl ?_)
+      refine ih henv' hwf.1 hvalid.1 (.source rfl ?_)
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BCValueChildSources] at hchildren
@@ -1946,7 +1976,14 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       cases res with
       | false => exact .forgettable rfl rfl rfl (BC.Ctx.Le.refl _) ((hwf.2.2.2.2.2.2.2.1 rfl).2.2)
       | true =>
-          have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
+          rcases hevidence.forgettable_or_source hinv.wellFormed.declsWf hwf hvalid with
+            ⟨Γe, μ, Α', Y, inside, hX, hC, hle, hforget⟩ | hs
+          · cases hforget with
+            | resLoan htarget _ _ _ _ hinner _ =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hX hC hle hinner
+            | _ => simp only [reduceCtorEq] at *
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC (by simpa
               only [Value.toBC, BC.Value.Closed] using (hwf.weak
               hinv.wellFormed.declsWf).toBC_closed) hs
@@ -1960,7 +1997,14 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
   | @activatedResLoan source result current α β p c f P Q _ hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResLoan rfl rfl (.base rfl rfl))
-      have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
+      rcases hevidence.forgettable_or_source hinv.wellFormed.declsWf hwf hvalid with
+        ⟨Γe, μ, Α', Y, inside, hX, hC, hle, hforget⟩ | hs
+      · cases hforget with
+        | activatedResLoan htarget _ _ hinner =>
+            injection htarget
+            subst_vars
+            exact ih henv' hwf.2.2.1 hvalid.2.2.1 (.forgettable rfl hX hC hle hinner)
+        | _ => simp only [reduceCtorEq] at *
       have hm := BC.Value.WellFormed.resLoan_iff.mp hwf.2.1
       have hbc : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
           (.mutLoan β f) (.resLoan α p c β f) :=
@@ -1972,7 +2016,14 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
   | @activatedResBorrow source result current α β p f P Q hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResBorrow rfl rfl (.base rfl rfl))
-      have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
+      rcases hevidence.forgettable_or_source hinv.wellFormed.declsWf hwf hvalid with
+        ⟨Γe, μ, Α', Y, inside, hX, hC, hle, hforget⟩ | hs
+      · cases hforget with
+        | activatedResBorrow htarget _ hinner =>
+            injection htarget
+            subst_vars
+            exact ih henv' hwf.2.1 hvalid.2.2.1 (.forgettable rfl hX hC hle hinner)
+        | _ => simp only [reduceCtorEq] at *
       have hbc : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
           (.mutBorrow β f p) (.resBorrow α p β f) :=
         .transRule (.resBorrowRight (α := none) rfl rfl)
@@ -2078,40 +2129,44 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       hvalue hP hinner ih =>
       /- `Read-CyclicMutableBorrow`: BC does not see the retained value, but the
          borrow *stores* its current type `σ_c`, `Value.WellFormed` types the
-         retained value at it, and each of the three forms of evidence at the
-         borrow yields an endable source for `σ_c` — endability because
-         `Value.Endable`'s clause is BC's own on the projection, whose recursion
-         into the current type is unconditional; forgettability because
-         `Forgettable-CyclicMutableBorrow` states its obligation directly on
-         `σ_c`; and an endable source because BC's projection is
-         `mut_borrow β σ_p σ_c`. -/
+         retained value at it. Endability yields an endable source for `σ_c`
+         (`Value.Endable`'s clause is BC's own on the projection, whose recursion
+         into the current type is unconditional), and so does an endable source
+         (BC's projection is `mut_borrow β σ_p σ_c`); forgettability is carried to
+         the retained value directly. -/
       subst_vars
       have henv' := henv.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      have hcurrentSource : BCValueEndableSource D Δ Γ Alpha σ_c := by
+      /- Forgettable evidence is carried to the retained value itself: the last premise of
+         Forgettable-CyclicMutableBorrow is LLBCα forgettability of `v_c` (at `μ^? = α`, in
+         the same context), so no endable source of `σ_c` is needed. -/
+      have hcurrentSource : (∃ (Γe : BC.ExtLftCtx) (μ : Option Lifetime) (Α' : BC.LftSet)
+            (Y : Multiset Lifetime), Γe.exists = ∅ ∧ Γe.consumed = ∅ ∧
+            BC.Ctx.Le (Γ.killSet Alpha) Γe.ctx ∧ Forgettable D Δ Γe μ Α' Y true v_c) ∨
+          BCValueEndableSource D Δ Γ Alpha σ_c := by
         cases hevidence with
         | endable heq hend =>
             subst_vars
             simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at hend
-            exact Or.inl ⟨∅, σ_c, .refl rfl, (BC.Value.Endable_mutBorrow.mp hend).2,
-              hvalid.2.2.2.2.2.1⟩
-        | forgettable heq _ _ _ hforget =>
+            exact .inr (Or.inl ⟨∅, σ_c, .refl rfl, (BC.Value.Endable_mutBorrow.mp hend).2,
+              hvalid.2.2.2.2.2.1⟩)
+        | forgettable heq hX hC hle hforget =>
             subst_vars
             cases hforget with
-            | cyclicMutBorrow htarget hsub hforgetInner =>
-                -- TODO(exadt-w3): Forgettable-CyclicMutableBorrow now states extended
-                -- forgettability of `σ_c` in `ext(Γ)` extended by the bindable hidden
-                -- lifetimes of the retained value, at `μ^? = α`; `BCValueEndableSource`
-                -- needs PLAIN forgettability in `Γ.killSet Alpha`.
-                exact sorry
+            | cyclicMutBorrow htarget _ _ _ hforgetInner =>
+                injection htarget
+                subst_vars
+                exact .inl ⟨_, _, _, _, hX, hC, hle, hforgetInner⟩
             | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
-            exact BCValueEndableSource_mutBorrow_current
+            exact .inr (BCValueEndableSource_mutBorrow_current
               hinv.wellFormed.declsWf
               (by simpa only [Value.toBC] using hwf.toBC)
               (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-              (by simpa [Value.toBC] using hsource)
+              (by simpa [Value.toBC] using hsource))
+      rcases hcurrentSource with ⟨Γe, μ, Α', Y, hX, hC, hle, hforgetInner⟩ | hcurrentSource
+      · exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2 (.forgettable rfl hX hC hle hforgetInner)
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
           hwf.2.2.2.1 (hwf.2.2.1.mono_alpha (Finset.empty_subset _))
