@@ -44,7 +44,7 @@ theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.OuterFramesFrozen Γ (Ω.update i v') := by
   by_cases hi : i < Ω.curFrame.bindings.length
   · exact hf.update_of_lt hi
-  · obtain ⟨b, old, hget, hwf, hal, hmb, hsb, hforget, hfrozen⟩ := h
+  · obtain ⟨b, old, hget, hwf, hal, hmb, hsb, hforget, hfrozen, -⟩ := h
     exact hf.update hlook (fun _ => hfrozen (Nat.le_of_not_gt hi))
 
 /-- A checked root replacement supplies local guards for every output binding;
@@ -58,7 +58,7 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
       p.2.WellFormed D Δ Γ ∅ false ∧ p.2.AllValidLifetimes Γ ∧
       p.2.MutBorrowLinked D Δ Γ Ω ∧ p.2.SharedBorrowLinked D Δ Γ Ω ∧
       (p.1 = .anon → Forgettable₀ D Δ (.ext Γ) ∅ false p.2) := by
-  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen⟩ := h
+  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, -⟩ := h
   intro p hp
   rw [Env.bindings_update Ω i v' hget] at hp
   rcases List.mem_or_eq_of_mem_set hp with hp | rfl
@@ -89,7 +89,7 @@ theorem DirectRefine.physical_preserves
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
   have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
-  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen⟩ := hcheck
+  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, -⟩ := hcheck
   have hlookOld : Ω.lookup i = some old := by
     simp only [Env.lookup, hget, Option.map_some]
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
@@ -700,11 +700,10 @@ theorem DirectRefine.current_preserves
       intro a ha
       exact hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget) a (Multiset.mem_toFinset.mp ha)
     · intro x hx
-      -- TODO(exadt-w3): the BC image of a refined named root mentions no hidden lifetime.
-      -- Approved: the `CheckBinding` conjunct `b = .named x → lifetimes(toBC(v')) ∩ Γ.hidden
-      -- = ∅`, not added yet: its producers (`CyclicBaseRefinement` ×2, `CyclicSnapshotChecks`,
-      -- `EnvWrite.physicalRefine`) must derive it from the BC-chosen types they write.
-      exact sorry
+      obtain ⟨b', old', hget', -, -, -, -, -, -, hnamed⟩ := hcheck
+      rw [hget] at hget'
+      cases hget'
+      exact hnamed x hx
   · have hhcv : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
     simpa only [Env.consAnonList_nil] using hhcv.currentViews henv
@@ -773,11 +772,10 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
       intro a ha
       exact hhw.hiddenOf_hidden_of_mem (List.mem_of_getElem? hget) a (Multiset.mem_toFinset.mp ha)
     · intro x hx
-      -- TODO(exadt-w3): the BC image of a refined named root mentions no hidden lifetime.
-      -- Approved: the `CheckBinding` conjunct `b = .named x → lifetimes(toBC(v')) ∩ Γ.hidden
-      -- = ∅`, not added yet: its producers (`CyclicBaseRefinement` ×2, `CyclicSnapshotChecks`,
-      -- `EnvWrite.physicalRefine`) must derive it from the BC-chosen types they write.
-      exact sorry
+      obtain ⟨b', old', hget', -, -, -, -, -, -, hnamed⟩ := hcheck
+      rw [hget] at hget'
+      cases hget'
+      exact hnamed x hx
   · have hhcv : HiddenConstraintsValid Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
     simpa only [Env.consAnonList_nil] using hhcv.cyclicRepr henv
@@ -882,12 +880,19 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine .step (.physical hlook hs
         (Write.cyclicContentsKept_of_writeRead (hread root hlook) hw hkeepNew) ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_⟩
+      refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, ?_⟩
       · intro hAnon
         rw [hnamed] at hAnon
         cases hAnon
       · intro houter
         exact (Nat.not_le_of_gt hlt houter).elim
+      · intro x hx
+        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for the named root `out` (the root
+        -- with `new` written at `π.projs`). The root's image is hidden-free (`hidden_wf`), so this
+        -- needs `lifetimes(toBC(new)) ∩ Γ.hidden = ∅`, which `EnvWrite.physicalRefine` does not
+        -- take: its callers (`ViewUpdate`, `RefineFraming`) choose `new` from BC types and must
+        -- supply it.
+        exact sorry
 
 end BorrowCheck.LLBCA
 

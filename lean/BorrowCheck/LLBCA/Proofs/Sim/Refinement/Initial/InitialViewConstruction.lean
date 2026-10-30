@@ -230,7 +230,7 @@ theorem EnvWrite.initialRefine
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hlink
       refine .step (.initial hlook hr hsub hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_⟩
       · intro hAnon
         exact hrel.forgettable_root (hinv.core.anonDroppable hmem hAnon)
       · intro houter
@@ -244,6 +244,12 @@ theorem EnvWrite.initialRefine
         exact Value.AllValidLifetimes.write hf hw.eraseHidden.eraseCyclicSets
           (hnewlive _ (Value.AllValidLifetimes.read (Γ := LftCtx.ofBC Γ.frozenOrHidden) hf
             hr.eraseHidden.eraseCyclicSets))
+      · intro x hx
+        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for a named root: `out` is the root
+        -- with the shared borrow's initial view replaced by `τ'₀`; the root's image is hidden-free
+        -- (`hidden_wf`), so this needs `lifetimes(τ'₀) ∩ Γ.hidden = ∅` (the new initial view,
+        -- chosen from BC types by the caller).
+        exact sorry
 
 end BorrowCheck.LLBCA
 

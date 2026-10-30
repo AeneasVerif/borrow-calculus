@@ -120,7 +120,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases false ∅) := by
     refine ⟨b, v, hget, hw, hsv,
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
-      hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
+      hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_, ?_⟩
     · intro hAnon
       exact hr.forgettable_lower hΩ.declsWf
         (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw
@@ -131,6 +131,12 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
       exact Value.cyclicSnapshot_frozenLifetimes false hΩ.declsWf (hv.weak hΩ.declsWf) hf hb hp
+    · intro x hx
+      -- TODO(exadt-w3): `lifetimes(toBC(v.cyclicSnapshot bases false ∅)) ∩ Γ.hidden = ∅` for a
+      -- named root: the snapshot stores the BC types `bases ℓ` (images of retained contents) in the
+      -- cyclic values; the root's image is hidden-free (`hidden_wf`), so this needs the stored
+      -- `bases` to mention no hidden lifetime.
+      exact sorry
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
   have hpairs' := v.cyclicSnapshot_pairs false hΩ.declsWf hv hb hp hpairs
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases false ∅)

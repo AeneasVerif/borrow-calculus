@@ -177,13 +177,19 @@ theorem EnvWrite.currentRefine
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hsbnew
       refine .step (.current hlook hs hnonempty hinitial hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
         rw [hn] at hAnon
         cases hAnon
       · intro houter
         exact (Nat.not_le_of_gt (Env.lt_curFrame_length_of_findVarPos hfind) houter).elim
+      · intro x hx
+        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for the named root: `out` is the
+        -- root with the shared borrow's current view replaced by `τ'`; the root's image is hidden-
+        -- free (`hidden_wf`), so this needs `lifetimes(τ') ∩ Γ.hidden = ∅` (the new current view,
+        -- chosen from BC types by the caller).
+        exact sorry
 
 /-- Complete the selected shared constructor write once its existing initial
     view has been prepared. The exact BC access/write supplies the current
