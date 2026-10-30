@@ -246,41 +246,6 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl, U, fun u hu => hΓ.lftLe (hαU u hu), hU,
       SharedSubtypeVTB.UpToSat.ext hs hΓ (fun _ _ h => Or.inl (hΓ'.lftLe h)) hhid⟩
 
-/-- Restore the full held invariant without discarding the selected result
-or any original-context frozen obligation. The provenance inputs must be
-established by the selected realization, not inferred from an arbitrary body. -/
-theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {held : List Value} {Ω : Env}
-    (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ) (hhid : Γ'.hidden = Γ.hidden)
-    (hty : TyVarCtx.WellFormed D Δ Γ')
-    (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
-      ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ')
-    (houter : Env.OuterFramesFrozen Γ' Ω)
-    (h : Env.SimInvariant D Δ Γ held Ω) :
-    Env.SimInvariant D Δ Γ' held Ω := by
-  refine ⟨⟨wellFormedAndLive_restore hΓ hΓ' hhid hty hvars
-    h.core.wellFormedAndLive,
-    Env.AnonDroppable.mono hΓ hΓ'
-      h.core.anonDroppable, houter⟩, h.closedCycles,
-    h.borrowDepAcyclic, ?_, ?_, ?_, h.shcClosed.congr (fun _ _ => ⟨hΓ.lftLe, hΓ'.lftLe⟩) hhid⟩
-  · exact h.hiddenWf.mono hhid
-  · -- TODO(exadt-w3): `hidden_constraints_valid(Γ', Ω)` at the restored context. Missing:
-    -- (a) re-justification after the body: the hidden constraints of the restored context
-    -- (syntactic filter `Γ'.hconstraints`, not determined by the orderings `Γ` and `Γ'`
-    -- share) must be justified by the shared loans and ADT values of the post-body `Ω`,
-    -- while `h.hiddenConstraintsValid` justifies only those of the body context `Γ`;
-    -- (b) dead shorter endpoints: a constraint `λ ≤ η` of `Γ'` with `λ` dead in `Γ` is
-    -- derivable in `Γ` (`Lft-Dead-Le`) without any justifying loan or ADT value, so
-    -- `Ctx.Le` both ways does not transport the justification. Planned fix (not done here):
-    -- restore `Γ_r = with_hidden(Γ, Γ_b)` instead of `Γ` (ReturnFraming TODO), whose
-    -- hidden constraints are the body's.
-    exact sorry
-  · refine h.cyclicSetsCovered.mono hΓ hhid (fun _ hd => hΓ'.lftDead hd) ?_
-    intro α hα
-    by_contra hn
-    cases hΓ'.2 α hn with
-    | mem hm => exact hm hα
-
 /-- Original caller well-formedness supplies frozen provenance for every
 opaque payload, including payloads inside a held argument. -/
 theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -307,42 +272,6 @@ theorem var_payload_frozenValue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
   have hw := hi.core.wellFormedAndLive
   simp only [Env.consAnonList_nil] at hw
   exact var_payload_frozen_of_wf (hw.bindingsWf q hq) hr hw.declsWf
-
-/-- Return-context inclusion gives the semantic order needed by restoration,
-but deliberately makes no false assertion about frozen-set inclusion. The body
-context also derives the constraints of the caller (`hcon`), so the two contexts
-derive the same orderings. -/
-theorem return_context_transport {Γ_b Γ : LftCtx} (h : Γ_b.Le Γ.freeze)
-    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer)) :
-    BC.Ctx.Le Γ_b Γ ∧ BC.Ctx.Le Γ Γ_b := by
-  have hl : ∀ α, BC.LftLive Γ_b α ↔ BC.LftLive Γ α :=
-    fun α => lftCtx_le_live_iff h.1 α
-  have hback : BC.Ctx.Le Γ.freeze Γ :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
-  refine ⟨⟨?_, ?_⟩, hcon, ?_⟩
-  · intro c hc
-    have he := h.1.2.2 (some c.shorter) (some c.longer) (.assum hc)
-    exact hback.lftLe he
-  · intro α hn
-    exact .mem (fun ha => hn ((hl α).mpr ha))
-  · intro α hn
-    exact .mem (fun ha => hn ((hl α).mp ha))
-
-/-- Once a selected body retains opaque-payload and outer-frame provenance,
-return restores the original caller context while keeping arbitrary held
-values and their counted dependency graph unchanged. -/
-theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
-    {held : List Value} {Ω : Env}
-    (hΓ : Γ_b.Le Γ.freeze)
-    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
-    (hty : TyVarCtx.WellFormed D Δ Γ)
-    (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
-      ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ)
-    (houter : Env.OuterFramesFrozen Γ Ω)
-    (h : Env.SimInvariant D Δ Γ_b held Ω) :
-    Env.SimInvariant D Δ Γ held Ω := by
-  obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hΓ.2.symm hty hvars houter h
 
 end BorrowCheck.LLBCA.Call
 

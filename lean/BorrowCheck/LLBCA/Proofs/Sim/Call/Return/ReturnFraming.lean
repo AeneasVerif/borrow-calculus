@@ -37,42 +37,6 @@ theorem popFrame_var_frozen_held {Γ₀ : BC.LftCtx} {held : List Value} {Ω : E
   rw [← hval] at hr
   exact hvars q hq hr
 
-/-- The constructed caller transport supplies the exact popped image and
-original older-frame validity. Restore the unchanged full caller invariant
-while retaining every held result and its already-counted dependency graph. -/
-theorem restore_call_return_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ_b : LftCtx}
-    {held : List Value} {saved Ω_r : Env}
-    (hΓ : Γ_b.Le Γ.freeze)
-    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hty : TyVarCtx.WellFormed D Δ Γ)
-    (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hframe : FrameTransport saved Ω_r.outFrames)
-    (houter : Env.OuterFramesFrozen Γ saved)
-    (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable₀ D Δ (.ext Γ_b) ∅ false p.2) :
-    Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
-      Ω_r.popFrame.toBC = saved.toBC ∧
-      FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
-      (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hi := popFrame_invariant_held hinv hd
-  have hv := popFrame_var_frozen_held hvars
-  have hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.FrozenValue Γ := by
-    intro b hb P name w hr
-    exact Value.Frozen.mono (fun _ h => Finset.mem_union_left _ (hf h)) (hv b hb hr)
-  have ho : Env.OuterFramesFrozen Γ Ω_r.popFrame := by
-    unfold Env.OuterFramesFrozen
-    rw [popFrame_outFrames]
-    exact hframe.outerFramesFrozen houter
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho hi
-  refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
-  rw [popFrame_outFrames]
-  exact hframe.outFrames
-
 /-- `with_hidden(Γ, Γ_b)` exists, and BC sees the caller context `toBC(Γ)` in it, when the
     callee kept every lifetime BC sees in the caller frozen (so none of them became
     hidden). -/
@@ -135,9 +99,120 @@ theorem LftCtx.withHidden_exists {Γ Γ_b : LftCtx}
       have hv := Γ.toBC.liveValid c h
       exact Finset.mem_filter.mpr ⟨Finset.mem_union_left _ h, hnh _ hv.1, hnh _ hv.2⟩
 
-/-- The return restoration of `restore_call_return_framed` when the callee changed the
-    hidden lifetimes: the caller continues in `with_hidden(Γ, Γ_b)`, in which BC sees
-    `toBC(Γ)`. -/
+/-- An ordering of `toBC(Γ)` from a lifetime live in `toBC(Γ)` holds in `with_hidden(Γ, Γ')`,
+    which keeps the constraints of `toBC(Γ)`. -/
+theorem LftCtx.IsWithHidden.lftLe_of_toBC {Γ Γ' Γ_r : LftCtx} (hr : Γ_r.IsWithHidden Γ Γ')
+    {x z : Option BC.Lifetime} (h : BC.LftLe Γ.toBC x z) (hx : ¬ BC.LftDead Γ.toBC x) :
+    BC.LftLe Γ_r x z := by
+  obtain ⟨-, -, hcon, -⟩ := hr
+  induction h with
+  | refl he => exact .refl he
+  | assum hc =>
+      refine .assum ?_
+      rw [hcon]
+      exact Finset.mem_union_left _ hc
+  | trans h₁ _ ih₁ ih₂ => exact .trans (ih₁ hx) (ih₂ (fun hd => hx (hd.leDead h₁)))
+  | deadLe hd => exact absurd hd hx
+
+/-- Type-variable well-formedness survives the return to `with_hidden(Γ, Γ')`: the frozen
+    lifetimes are those of `Γ`, and an ordering of `Γ` between frozen lifetimes (which are not
+    hidden) only uses constraints of `toBC(Γ)`, which `with_hidden(Γ, Γ')` keeps. -/
+theorem _root_.BorrowCheck.LLBCA.TyVarCtx.WellFormed.withHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_r : LftCtx}
+    (hty : TyVarCtx.WellFormed D Δ Γ) (hr : Γ_r.IsWithHidden Γ Γ') :
+    TyVarCtx.WellFormed D Δ Γ_r := by
+  have hfr : Γ_r.frozen = Γ.frozen := hr.2.1
+  have hnh : ∀ {α}, α ∈ Γ.frozen → α ∉ Γ.hidden := fun hα hh => by
+    have hm := Finset.mem_inter.mpr ⟨hh, hα⟩
+    rw [Γ.hiddenFrozen] at hm
+    exact Finset.notMem_empty _ hm
+  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ_r.frozenOnly := by
+    constructor
+    · intro c hc
+      obtain ⟨hs, hl, hle⟩ := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+      have hsl : c.shorter ∈ Γ.live := Γ.frozenLive hs
+      have hbc := LftLe.toBC_of_not_hidden hle hsl (hnh hs)
+        (fun z hz => by cases hz; exact hnh hl)
+      refine BC.LftLe.assum (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+        ⟨by rw [hfr]; exact hs, by rw [hfr]; exact hl, LftCtx.IsWithHidden.lftLe_of_toBC hr hbc ?_⟩)
+      intro hd
+      cases hd with
+      | mem hn => exact hn (Finset.mem_sdiff.mpr ⟨hsl, hnh hs⟩)
+    · intro γ hnot
+      refine BC.LftDead.mem (fun h => hnot ?_)
+      change γ ∈ Γ_r.frozen at h
+      change γ ∈ Γ.frozen
+      rwa [hfr] at h
+  exact hty.withLifetimes
+    (fun h => BC.Value.AllFrozen.mono (Γ := Γ.toLftCtx) (Γ' := Γ_r.toLftCtx)
+      (fun _ hγ => by rw [hfr]; exact hγ) (hty.frozen h))
+    (fun hc => by
+      obtain ⟨τ, hl, hf⟩ := hty.forget hc
+      exact ⟨τ, hl, hf.mono hfrozenCtx⟩)
+
+/-- The body context `Γ_b` at the return and `with_hidden(Γ, Γ_b)` are mutual weakenings when
+    the callee returns in a context included in `freeze(toBC(Γ))` (`hΓ`) which keeps every
+    lifetime BC sees in the caller frozen (`hfr`) and derives the caller constraints (`hcon`):
+    both have the live lifetimes `toBC(Γ).live ∪ Γ_b.hidden`, the constraints of `Γ_b` between
+    lifetimes which are not hidden are derivable in `toBC(Γ)`, and its hidden constraints are
+    kept. -/
+theorem LftCtx.IsWithHidden.ctxLe {Γ Γ_b Γ_r : LftCtx} (hr : Γ_r.IsWithHidden Γ Γ_b)
+    (hΓ : Γ_b.toBC.Le Γ.toBC.freeze)
+    (hfr : Γ.toBC.live ⊆ Γ_b.frozen)
+    (hcon : ∀ c ∈ Γ.toBC.constraints, BC.LftLe Γ_b.toBC (some c.shorter) (some c.longer)) :
+    BC.Ctx.Le Γ_b Γ_r ∧ BC.Ctx.Le Γ_r Γ_b := by
+  have hL : Γ_r.live = (Γ.live \ Γ.hidden) ∪ Γ_b.hidden := hr.1
+  have hC : Γ_r.constraints = Γ.toBC.constraints ∪
+      Γ_b.hconstraints.filter (fun c => c.shorter ∈ (Γ.live \ Γ.hidden) ∪ Γ_b.hidden) :=
+    hr.2.2.1
+  have hnhF : ∀ α ∈ Γ.toBC.live, α ∉ Γ_b.hidden := by
+    intro α hα hh
+    have hm := Finset.mem_inter.mpr ⟨hh, hfr hα⟩
+    rw [Γ_b.hiddenFrozen] at hm
+    exact Finset.notMem_empty _ hm
+  have hvis : ∀ x ∈ Γ_b.live, x ∉ Γ_b.hidden → x ∈ Γ.toBC.live :=
+    fun x hx hh => hΓ.1 x (Finset.mem_sdiff.mpr ⟨hx, hh⟩)
+  have hliveR : ∀ x, x ∈ Γ_r.live ↔ x ∈ Γ_b.live := by
+    intro x
+    rw [hL]
+    constructor
+    · intro hx
+      rcases Finset.mem_union.mp hx with hx | hx
+      · exact Γ_b.frozenLive (hfr hx)
+      · exact Γ_b.hiddenLive hx
+    · intro hx
+      by_cases hh : x ∈ Γ_b.hidden
+      · exact Finset.mem_union_right _ hh
+      · exact Finset.mem_union_left _ (hvis x hx hh)
+  have hback : BC.Ctx.Le Γ.toBC.freeze Γ.toBC :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  refine ⟨⟨fun c hc => ?_, fun x hx => .mem (fun hl => hx ((hliveR x).mp hl))⟩,
+    ⟨fun c hc => ?_, fun x hx => .mem (fun hl => hx ((hliveR x).mpr hl))⟩⟩
+  · by_cases hlh : c.longer ∈ Γ_b.hidden
+    case pos =>
+      refine .assum ?_
+      rw [hC]
+      refine Finset.mem_union_right _ (Finset.mem_filter.mpr
+        ⟨Finset.mem_filter.mpr ⟨hc, hlh⟩, ?_⟩)
+      rw [← hL]
+      exact (hliveR _).mpr (Γ_b.liveValid c hc).1
+    case neg =>
+      have hsh : c.shorter ∉ Γ_b.hidden := fun hs => hlh (Γ_b.hiddenConstraints c hc hs)
+      have hbc : BC.LftLe Γ_b.toBC (some c.shorter) (some c.longer) :=
+        .assum (Finset.mem_filter.mpr ⟨hc, hsh, hlh⟩)
+      have hsv : c.shorter ∈ Γ.toBC.live := hvis _ (Γ_b.liveValid c hc).1 hsh
+      refine LftCtx.IsWithHidden.lftLe_of_toBC hr
+        (hback.lftLe (hΓ.2.2 _ _ hbc)) (fun hd => ?_)
+      cases hd with
+      | mem hn => exact hn hsv
+  · rw [hC] at hc
+    rcases Finset.mem_union.mp hc with hc | hc
+    case inl =>
+      exact LftLe.of_toBC_not_hidden (hnhF _ (Γ.toBC.liveValid c hc).1) (hcon c hc)
+    case inr =>
+      exact .assum (Finset.mem_filter.mp (Finset.mem_filter.mp hc).1).1
+
+/-- The return restoration: the callee may have changed the hidden lifetimes, so the caller
+    continues in `with_hidden(Γ, Γ_b)`, in which BC sees `toBC(Γ)`. -/
 theorem restore_call_return_withHidden
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ_b : LftCtx}
     {held : List Value} {saved Ω_r : Env}
@@ -162,16 +237,51 @@ theorem restore_call_return_withHidden
   have hi := popFrame_invariant_held hinv hd
   have hv := popFrame_var_frozen_held hvars
   have hi' : Env.SimInvariant D Δ Γ_r held Ω_r.popFrame := by
-    -- TODO(exadt-w3): `return_restore_held` for `Γ_r = with_hidden(Γ, Γ_b)` instead of `Γ`:
-    -- from the invariant `hi` at `Γ_b`, with `toBC(Γ_b) ≤ freeze(toBC(Γ))` (`hΓ`), the
-    -- caller constraints derivable in `toBC(Γ_b)` (`hcon`), `hty`, the frozen payloads
-    -- (`hvars`, `hf`) and the frozen outer frames (`houter`, `hframe`). The hidden lifetimes
-    -- of `Γ_r` are those of `Γ_b` with their hidden constraints (`hidden_wf`,
-    -- `hidden_constraints_valid` carry over: the restored caller bindings mention no hidden
-    -- lifetime of `Γ_b` outside the values it handed back, and the hidden constraints whose
-    -- shorter lifetime is still live are kept); on non-hidden lifetimes `Γ_r` and `Γ_b`
-    -- agree up to the frozen-set restoration of `return_restore_held`.
-    sorry
+    -- `Γ_b` and `Γ_r` are mutual weakenings with the same hidden lifetimes, and the hidden
+    -- constraints of `Γ_r` are hidden constraints of `Γ_b`.
+    have hH : Γ_r.hidden = Γ_b.hidden := hr.2.2.2
+    have hfrR : Γ_r.frozen = Γ.frozen := hr.2.1
+    obtain ⟨hc, hc'⟩ := LftCtx.IsWithHidden.ctxLe hr hΓ hfr hcon
+    have hvars' : ∀ p ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
+        Read p.2 P (.var name w) → w.FrozenValue Γ_r := by
+      intro p hp P name w hrd
+      have h := hv p hp hrd
+      rw [← hH] at h
+      exact h.payloadBase_frozenValue (by rw [hfrR]; exact hf)
+    have houter' : Env.OuterFramesFrozen Γ_r Ω_r.popFrame := by
+      unfold Env.OuterFramesFrozen
+      rw [popFrame_outFrames]
+      have hft : HFrameTransport Γ.hidden Γ_r.hidden saved Ω_r.outFrames := by
+        rw [hH]
+        exact hframe
+      exact hft.outerFramesFrozen (by rw [hfrR]) houter
+    refine ⟨⟨wellFormedAndLive_restore hc hc' hH (hty.withHidden hr) hvars'
+        hi.core.wellFormedAndLive,
+      Env.AnonDroppable.mono hc hc' hi.core.anonDroppable, houter'⟩, hi.closedCycles,
+      hi.borrowDepAcyclic, hi.hiddenWf.mono hH, ?_, ?_,
+      hi.shcClosed.congr (fun _ _ => ⟨hc.lftLe, hc'.lftLe⟩) hH⟩
+    · intro c hcm
+      obtain ⟨hcR, hlong⟩ := Finset.mem_filter.mp hcm
+      rw [hH] at hlong
+      have hcb : c ∈ Γ_b.hconstraints := by
+        have hC : Γ_r.constraints = Γ.toBC.constraints ∪
+            Γ_b.hconstraints.filter
+              (fun c => c.shorter ∈ (Γ.live \ Γ.hidden) ∪ Γ_b.hidden) := hr.2.2.1
+        rw [hC] at hcR
+        rcases Finset.mem_union.mp hcR with hcR | hcR
+        case inl =>
+          have hm := Finset.mem_inter.mpr ⟨hlong, hfr (Γ.toBC.liveValid c hcR).2⟩
+          rw [Γ_b.hiddenFrozen] at hm
+          exact absurd hm (Finset.notMem_empty _)
+        case inr => exact (Finset.mem_filter.mp hcR).1
+      obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hrd, hle', hadt, hlog⟩ :=
+        hi.hiddenConstraintsValid c hcb
+      exact ⟨π_l, vis, ℓ, ρ, v_l, v, hrd, hc.lftLe hle', hadt, hlog.mono hc⟩
+    · refine hi.cyclicSetsCovered.mono hc hH (fun _ hd => hc'.lftDead hd) ?_
+      intro α hα
+      by_contra hn
+      cases hc'.2 α hn with
+      | mem hm => exact hm hα
   refine ⟨Γ_r, hr, hrBC, hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_,
     payloads_frozen_hidden_mono hr.2.2.2.symm.subset hv⟩
   rw [popFrame_outFrames]
