@@ -127,153 +127,23 @@ theorem Env.ReorgInvariant.cyclicResLoan_retargetHidden {Δ : TyVarCtx}
       (hinv.hiddenInv.hiddenSub
         ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenOf_subset haS))
 
-/-- **W3** — the backward transport feeding `ReorgEnd-CyclicMutableBorrow`.
-
-    The dichotomy is stated with the loan's path first
-    (`Path.Disjoint π_l π_b`), matching `restore_mutBorrow` and
-    `EnvRead.cyclicMutLoan_disjoint_or_inside`; note that the rule itself wants
-    the other orientation, `Path.Disjoint π_b π_l`.
-
-    The fields after `v_f` are `RestoredSequenceAt`'s, spelled out so the
-    frozen one can name `v_f`: **when the loan's place lies outside the current
-    frame the restored value is frozen.** That is what the *outer frames are
-    frozen* invariant needs of the value the rule writes at `π_l`
-    (`doc/Proofs/llbca.typ`, § Environments), and it is obtained by running the
-    very same transport with split validity
-    (`transportSubtypeSequenceBackwardFrozen`): visible lifetimes are checked
-    in `Γ.frozenOnly`, hidden shared-loan lifetimes in `Γ`. Every visible
-    lifetime of the value it builds is either retained from a visible position
-    of the source or read off a target type. Both are frozen here — the source
-    `v_c` (up to hidden shared loans) because `Env.CyclicPairsSameFrame` puts the
-    partner borrow outside the current frame too, and the targets `τ_f :: τs`
-    because they are the loan's own future views. -/
-theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
-    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω π_b
-      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ π_l vis α_l τ_f τs,
-      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) ∧
-      (Path.Disjoint π_l π_b ∨
-        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
-      ∃ v_f : Value,
-        subtypedValSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
-          Ω.loanSet v_c (τ_f :: τs) v_f ∧
-        v_f.toBC = latestFuture τ_f τs ∧
-        v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true ∧
-        v_f.AllValidLifetimes Γ ∧
-        (∀ Α : Finset Lifetime,
-          (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
-          v_f.hardCount Α ≤ v_c.hardCount Α) ∧
-        SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c v_f ∧
-        (¬ π_l.pos < Ω.curFrame.bindings.length →
-          Value.FrozenLifetimes Γ v_f) ∧
-        v_f.retained = v_c.retained := by
-  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
-    hinv.wellFormed.cmbToCml hborrow
-  have hdisj :
-      Path.Disjoint π_l π_b ∨
-        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l :=
-    EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
-  /- The loan's future sequence and the borrow's retained value are read at two
-     *independent* existential indices (`Value.WellFormed.read` cannot pin
-     either). They are reconciled here without a join: the cyclic-mutable-borrow
-     clause states its payload's well-formedness at `∅` — the payload sits
-     behind a borrow indirection — so it lifts to the loan's index by
-     `of_empty_alpha`, and `cmbToCml`'s typing is likewise at `∅`. -/
-  have hwfLoan :=
-    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
-  obtain ⟨_, hwfBorrow⟩ :=
-    hinv.wellFormed.wellFormed_read hborrow
-  have hseq :
-      subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
-        v_c.toBC (τ_f :: τs) :=
-    ⟨(by
-      -- TODO(exadt-w3): the head step `v_c.toBC ≤ τ_f` of the restored sequence. The
-      -- pairing clause no longer types the retained value at the loan's base future type
-      -- (only `HasType v_c τ_c` at the borrow's current type, and `Compat τ_c τ_f`); the
-      -- head step must come from BC's end-time endability check of the dead borrow
-      -- (current below future, `hinv.bcEnd`), and the typing is extended (it may bind
-      -- hidden lifetimes of the value), while `subtypeSequence` starts in `ext(Γ)`.
-      sorry), hwfLoan.2.2.1⟩
-  have hvalueWf :
-      v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    hwfBorrow.2.2.2.1.change_alpha_core
-      (hinv.cyclicMutBorrow_retargetHidden hborrow hloan)
-  have hvalueValid :=
-    (hinv.allValid.read hborrow).2.2.2.2.2.2
-  have hroot :=
-    hborrow.append
-      (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-  have hloanValid :=
-    hinv.allValid.read hloan
-  obtain ⟨v_f, hsequence, hto_f, hwf_f,
-      hvalidOut, hclean_f, hfrozen_f, hret_f⟩ :=
-    transportSubtypeSequenceBackwardFrozen
-      (P := ¬ π_l.pos < Ω.curFrame.bindings.length)
-      hinv.wellFormed.declsWf
-      (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
-      Finset.Subset.rfl hroot.loanSet_subset
-      hvalueWf rfl
-      hvalueValid
-      (by
-        intro t ht
-        rcases List.mem_cons.mp ht with rfl | ht
-        · exact hloanValid.2.2.1
-        · exact hloanValid.2.2.2 t ht)
-      (fun hcur => by
-        /- Outside the current frame. The partner borrow is outside it too
-           (`Env.CyclicPairsSameFrame`), so both the retained value and the
-           loan's future views are frozen (up to hidden shared loans). -/
-        have hborrowOut : ¬ π_b.pos < Ω.curFrame.bindings.length :=
-          fun hb => hcur ((hinv.cyclicPairsSameFrame.1 hloan hborrow).mpr hb)
-        have hborrowFrozen :
-            Value.FrozenLifetimes Γ
-              (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) :=
-          Env.frozenLifetimes_of_envRead_not_curFrame
-            hinv.outerFrozen hborrow hborrowOut
-        have hloanFrozen :
-            Value.FrozenLifetimes Γ
-              (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
-          Env.frozenLifetimes_of_envRead_not_curFrame
-            hinv.outerFrozen hloan hcur
-        refine ⟨hborrowFrozen.2.2.2.2.2.2, ?_⟩
-        intro t ht
-        rcases List.mem_cons.mp ht with rfl | ht
-        · exact hloanFrozen.2.2.1
-        · exact hloanFrozen.2.2.2 t ht)
-      hseq
-      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan) (hinv.hiddenInv.hiddenDistinct.read hroot)
-      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
-  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
-    v_f, hsequence, by simpa [latestFuture] using hto_f,
-    hwf_f, hvalidOut, hclean_f,
-    subtypedValSequence.links
-      hinv.wellFormed.declsWf hvalueWf hsequence, hfrozen_f, hret_f⟩
-
-/-- The index-existential form of
-    `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
-theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
-    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω π_b
-      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ π_l vis α_l τ_f τs,
-      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) ∧
-      (Path.Disjoint π_l π_b ∨
-        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
-      RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
-  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, v_f, hsequence,
-      hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, _, hret_f⟩ :=
-    hinv.restore_cyclicMutBorrow_at hhid hborrow
-  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _,
-    v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hret_f⟩
+/-- The retained value of a cyclic mutable borrow is typed at the base future type of its
+    cyclic mutable loan (`Env.WellFormed.cmbContent`, the loan being unique). -/
+private theorem Env.ReorgInvariant.cyclicMutBorrow_content {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b π_l : Path} {ℓ : LoanId} {β α : Option Lifetime} {vis : Bool}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
+    HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_f := by
+  obtain ⟨π_l', vis', α', τ_f', τs', hloan', hty⟩ := hinv.wellFormed.cmbContent hborrow
+  have hπ : π_l' = π_l := hinv.wellFormed.cmlUnique hloan hloan'
+  subst hπ
+  have hv := hloan'.det hloan
+  injection hv with _ _ _ _ hτf _
+  subst hτf
+  exact hty
 
 /-- `transportSubtypeSequenceBackwardFrozen`, also keeping that the transported value has
     only cyclic nodes of the source (`Value.cyclicSet`, from `transportSubtypeBackwardCoreH`).
@@ -368,6 +238,144 @@ private theorem transportTypedSequenceBackwardFrozenKept {Δ : TyVarCtx}
       hvalid hallτs ht hseq hfree hdist hhidΓ
     exact ⟨v', hs, he, hw, hv, hc, fun h => absurd h hP, hr, hcyc⟩
 
+/-- **W3** — the backward transport feeding `ReorgEnd-CyclicMutableBorrow`.
+
+    The dichotomy is stated with the loan's path first
+    (`Path.Disjoint π_l π_b`), matching `restore_mutBorrow` and
+    `EnvRead.cyclicMutLoan_disjoint_or_inside`; note that the rule itself wants
+    the other orientation, `Path.Disjoint π_b π_l`.
+
+    The fields after `v_f` are `RestoredSequenceAt`'s, spelled out so the
+    frozen one can name `v_f`: **when the loan's place lies outside the current
+    frame the restored value is frozen.** That is what the *outer frames are
+    frozen* invariant needs of the value the rule writes at `π_l`
+    (`doc/Proofs/llbca.typ`, § Environments), and it is obtained by running the
+    very same transport with split validity
+    (`transportSubtypeSequenceBackwardFrozen`): visible lifetimes are checked
+    in `Γ.frozenOnly`, hidden shared-loan lifetimes in `Γ`. Every visible
+    lifetime of the value it builds is either retained from a visible position
+    of the source or read off a target type. Both are frozen here — the source
+    `v_c` (up to hidden shared loans) because `Env.CyclicPairsSameFrame` puts the
+    partner borrow outside the current frame too, and the targets `τ_f :: τs`
+    because they are the loan's own future views. -/
+theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
+    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) ∧
+      (Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
+      ∃ v_f : Value,
+        subtypedValSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
+          Ω.loanSet v_c (τ_f :: τs) v_f ∧
+        v_f.toBC = latestFuture τ_f τs ∧
+        v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true ∧
+        v_f.AllValidLifetimes Γ ∧
+        (∀ Α : Finset Lifetime,
+          (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
+          v_f.hardCount Α ≤ v_c.hardCount Α) ∧
+        SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c v_f ∧
+        (¬ π_l.pos < Ω.curFrame.bindings.length →
+          Value.FrozenLifetimes Γ v_f) ∧
+        v_f.retained = v_c.retained := by
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, -⟩ :=
+    hinv.wellFormed.cmbToCml hborrow
+  have hdisj :
+      Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l :=
+    EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
+  /- The loan's future sequence and the borrow's retained value are read at two
+     *independent* existential indices (`Value.WellFormed.read` cannot pin
+     either). They are reconciled here without a join: the cyclic-mutable-borrow
+     clause states its payload's well-formedness at `∅` — the payload sits
+     behind a borrow indirection — so it lifts to the loan's index by
+     `of_empty_alpha`, and `cmbToCml`'s typing is likewise at `∅`. -/
+  have hwfLoan :=
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
+  obtain ⟨_, hwfBorrow⟩ :=
+    hinv.wellFormed.wellFormed_read hborrow
+  have hcontent := hinv.cyclicMutBorrow_content hborrow hloan
+  have hvalueWf :
+      v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
+    hwfBorrow.2.2.2.1.change_alpha_core
+      (hinv.cyclicMutBorrow_retargetHidden hborrow hloan)
+  have hroot :=
+    hborrow.append
+      (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
+  have hloanValid :=
+    hinv.allValid.read hloan
+  obtain ⟨v_f, hsequence, hto_f, hwf_f,
+      hvalidOut, hclean_f, hfrozen_f, hret_f, -⟩ :=
+    transportTypedSequenceBackwardFrozenKept
+      (P := ¬ π_l.pos < Ω.curFrame.bindings.length)
+      hinv.wellFormed.declsWf
+      (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+      Finset.Subset.rfl hroot.loanSet_subset
+      hvalueWf
+      (hinv.allValid.read hborrow).2.2.2.2.2.2
+      (by
+        intro t ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hloanValid.2.2.1
+        · exact hloanValid.2.2.2 t ht)
+      (fun hcur => by
+        /- Outside the current frame. The partner borrow is outside it too
+           (`Env.CyclicPairsSameFrame`), so both the retained value and the
+           loan's future views are frozen (up to hidden shared loans). -/
+        have hborrowOut : ¬ π_b.pos < Ω.curFrame.bindings.length :=
+          fun hb => hcur ((hinv.cyclicPairsSameFrame.1 hloan hborrow).mpr hb)
+        have hborrowFrozen :
+            Value.FrozenLifetimes Γ
+              (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) :=
+          Env.frozenLifetimes_of_envRead_not_curFrame
+            hinv.outerFrozen hborrow hborrowOut
+        have hloanFrozen :
+            Value.FrozenLifetimes Γ
+              (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
+          Env.frozenLifetimes_of_envRead_not_curFrame
+            hinv.outerFrozen hloan hcur
+        refine ⟨hborrowFrozen.2.2.2.2.2.2, ?_⟩
+        intro t ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hloanFrozen.2.2.1
+        · exact hloanFrozen.2.2.2 t ht)
+      (hcontent.mono_alpha (Finset.empty_subset _)) hwfLoan.2.2.1
+      (fun σ hσ => hinv.hiddenInv.transportFree.2.2.1 hborrow hloan σ
+        (List.mem_cons_of_mem _ hσ))
+      (hinv.hiddenInv.hiddenDistinct.read hroot)
+      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
+  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
+    v_f, hsequence, by simpa [latestFuture] using hto_f,
+    hwf_f, hvalidOut, hclean_f,
+    subtypedValSequence.links
+      hinv.wellFormed.declsWf hvalueWf hsequence, hfrozen_f, hret_f⟩
+
+/-- The index-existential form of
+    `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
+theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
+    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) ∧
+      (Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
+      RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, v_f, hsequence,
+      hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, _, hret_f⟩ :=
+    hinv.restore_cyclicMutBorrow_at hhid hborrow
+  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _,
+    v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hret_f⟩
+
 /-- A cyclic reservation returns the owner's retained current through the
     borrow's promise sequence, at the borrow's replay index
     `filterLe (some β₀)` of its position's index. This does not assert that
@@ -429,17 +437,14 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr, hcyc⟩
 
-/-- The cyclic-dissolution caller supplies no-hard support for the retained
-    current. It permits independent original/frozen validity without using
-    the unrestricted ending-transport admission. -/
+/-- `Env.ReorgInvariant.restore_cyclicMutBorrow_at`, for the cyclic-dissolution caller. -/
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (hnh : v_c.NoHardPendingIn (Γ.killSet Alpha)) :
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     ∃ π_l vis α_l τ_f τs,
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) ∧
       (Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
@@ -454,50 +459,8 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
           v_f.hardCount Α ≤ v_c.hardCount Α) ∧
         SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c v_f ∧
         (¬ π_l.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ v_f) ∧
-        v_f.retained = v_c.retained := by
-  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
-    hinv.wellFormed.cmbToCml hborrow
-  have hdisj := EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
-  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
-  obtain ⟨_, hwBorrow⟩ := hinv.wellFormed.wellFormed_read hborrow
-  have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    hwBorrow.2.2.2.1.change_alpha_core
-      (hinv.cyclicMutBorrow_retargetHidden hborrow hloan)
-  have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
-      v_c.toBC (τ_f :: τs) := ⟨(by
-      -- TODO(exadt-w3): the head step `v_c.toBC ≤ τ_f` of the restored sequence, as in
-      -- `restore_cyclicMutBorrow_at` above: from BC's end-time endability check (the pairing
-      -- clause only gives `Compat τ_c τ_f`), with the extended-typing head issue.
-      sorry), hwLoan.2.2.1⟩
-  have hroot := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-  have hlLoan := hinv.allValid.read hloan
-  obtain ⟨out, hs, ht, hw, hl, hc, hf, hr⟩ := transportNoHardSubtypeSequenceBackwardFrozen
-    (P := ¬ π_l.pos < Ω.curFrame.bindings.length)
-    hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
-    Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
-    (hinv.allValid.read hborrow).2.2.2.2.2.2
-    (by
-      intro τ hτ
-      rcases List.mem_cons.mp hτ with rfl | hτ
-      · exact hlLoan.2.2.1
-      · exact hlLoan.2.2.2 τ hτ)
-    (fun hcur => by
-      have hborrowOut : ¬ π_b.pos < Ω.curFrame.bindings.length :=
-        fun hb => hcur ((hinv.cyclicPairsSameFrame.1 hloan hborrow).mpr hb)
-      have hfBorrow := Env.frozenLifetimes_of_envRead_not_curFrame
-        hinv.outerFrozen hborrow hborrowOut
-      have hfLoan := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hcur
-      refine ⟨hfBorrow.2.2.2.2.2.2, ?_⟩
-      intro τ hτ
-      rcases List.mem_cons.mp hτ with rfl | hτ
-      · exact hfLoan.2.2.1
-      · exact hfLoan.2.2.2 τ hτ)
-    hseq
-      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan) (hinv.hiddenInv.hiddenDistinct.read hroot)
-      (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
-  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
-    by simpa [latestFuture] using ht, hw, hl, hc,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
+        v_f.retained = v_c.retained :=
+  hinv.restore_cyclicMutBorrow_at hhid hborrow
 
 /-- Return a no-hard cyclic reservation current through its exact promise
     sequence, retaining the original outer-frame lifetime support. -/
