@@ -381,11 +381,16 @@ $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, if:
 
 The hidden constraints are *valid* in $Gamma$ and $Omega$, written
 $#phcvalid($Gamma$, $Omega$)$, if for every $(lambda <= eta) in #lhconstraints($Gamma$)$, there
-are $pi_l$, $#kw("vis")$, $ell$, $rho$, $v_l$, $n$, $P_0, ..., P_n$ and $v$ such that:
-- $#jread($Omega$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $rho$, $v_l$)$)$ with $Gamma tack.r lambda <= rho$,
-  $eta$ belongs to the hidden list of the ADT value $v$, and $v$ lies logically below the shared loan:
-  $#jreadty($v_0$, $P_0$, $w_1$)$, ..., $#jreadty($v_(n-1)$, $P_(n-1)$, $w_n$)$ and
-  $#jreadty($v_n$, $P_n$, $v$)$ with $v_0 = v_l$, where each $w_i$ is a jump as in
+are $v_0$, $n$, $P_0, ..., P_n$ and $v$ such that $eta$ belongs to the hidden list of the ADT
+value $v$, $v_0$ is either
+- the content of a shared loan: $#jread($Omega$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $rho$, $v_0$)$)$
+  with $Gamma tack.r lambda <= rho$, or
+- a forgotten value: $\_ |-> v_0$ is an anonymous binding of $Omega$, or
+  $#jread($Omega$, $pi$, $#avbot($v_0$, $tau$)$)$,
+
+and $v$ lies logically below $v_0$:
+- $#jreadty($v_0$, $P_0$, $w_1$)$, ..., $#jreadty($v_(n-1)$, $P_(n-1)$, $w_n$)$ and
+  $#jreadty($v_n$, $P_n$, $v$)$, where each $w_i$ is a jump as in
   PlaceProj-CyclicMutableLoan and PlaceProj-CyclicReservedBorrow: either
   $w_i = #avcml($\_$, $ell_i$, $\_$, $\_$, $\_$, $\_$)$ and
   $#jread($Omega$, $\_$, $#avcmb($ell_i$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $v_i$)$)$, or
@@ -398,6 +403,11 @@ are $pi_l$, $#kw("vis")$, $ell$, $rho$, $v_l$, $n$, $P_0, ..., P_n$ and $v$ such
   $#avmb($ell'$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$ dereferenced by one of the $P_i$, and for
   every reserved loan $#avrl($#kw("res")$, $ell'$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
     $#kw("vis")'$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$ entered by one of the $P_i$.
+
+A forgotten value witnesses the assumption $alpha^? <= eta$ that Forgettable-Adt makes below a
+mutable borrow $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$ or a reserved loan
+with current lifetime $alpha^?$ (BC cannot reveal $eta$ in a forgotten value); the path condition
+then requires $alpha^? <= alpha_0$.
 
 The hidden constraints are *closed* in $Gamma$ and $Omega$, written $#pshcclosed($Gamma$, $Omega$)$,
 if for every shared borrow $#jread($Omega$, $pi_b$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$
