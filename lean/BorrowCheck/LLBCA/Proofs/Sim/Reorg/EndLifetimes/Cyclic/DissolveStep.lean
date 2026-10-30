@@ -423,11 +423,10 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   obtain ⟨π_l, π_b, vis₀, ℓ, Α₀, α₀, β, σ_f, τ_p_0, τ_p, τ_c_0, τ_c, σs, v_c,
       hloan₀, hborrow, _htype, hdisjRule⟩ :=
     Env.brokenCycle_disjoint hwf hbroken
-  have hcurrentNoHard := hhard.read hborrow
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
       v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
       hfrozen_r, hretEq_r⟩ :=
-    hinv.restore_cyclicMutBorrow_at_noHard hhid hborrow hcurrentNoHard
+    hinv.restore_cyclicMutBorrow_at_noHard hhid hborrow
   /- The partner loan the no-hard restorer finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
   have hloanPath : π_l' = π_l := hwf.cmlUnique hloan₀ hloan
