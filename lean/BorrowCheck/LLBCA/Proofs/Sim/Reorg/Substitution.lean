@@ -6440,11 +6440,22 @@ theorem Env.SimInvariant.substLifetimes_gen {Δ : TyVarCtx}
       obtain ⟨y, hy, hyσ⟩ := Finset.mem_image.mp hlong
       rw [hhid _ y hy hyσ.symm]
       exact hy
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := hinv.hiddenConstraintsValid c₀ (Finset.mem_filter.mpr ⟨hc₀, hlong₀⟩)
-    have hr' : EnvRead (Ω.substLifetimes σ) π_l (.shrLoan vis ℓ (ρ.map σ) (v_l.substLifetimes σ)) := by
-      have h := EnvRead.substLifetimes σ (Ω := Ω) hr
-      simp only [Value.substLifetimes] at h
-      exact h
+    obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ :=
+      hinv.hiddenConstraintsValid c₀ (Finset.mem_filter.mpr ⟨hc₀, hlong₀⟩)
+    have hroot' : HiddenRoot Γ' (Ω.substLifetimes σ) (σ c₀.shorter) (v_l.substLifetimes σ) := by
+      cases hroot with
+      | sharedLoan hr hle =>
+          have h := EnvRead.substLifetimes σ (Ω := Ω) hr
+          simp only [Value.substLifetimes] at h
+          exact .sharedLoan h (hle' hle)
+      | anon hm =>
+          refine .anon ?_
+          rw [Env.bindings_substLifetimes]
+          exact List.mem_map.mpr ⟨_, hm, rfl⟩
+      | bot hr =>
+          have h := EnvRead.substLifetimes σ (Ω := Ω) hr
+          simp only [Value.substLifetimes] at h
+          exact .bot h
     have hseg : ∀ {a a' r : Value} {P : PathElems}, a' = a.substLifetimes σ → Read a P r →
         HiddenPathConds Γ c₀.shorter a P →
         ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ' (σ c₀.shorter) a' P' ∧
@@ -6517,10 +6528,10 @@ theorem Env.SimInvariant.substLifetimes_gen {Δ : TyVarCtx}
     obtain ⟨x, hx, rfl⟩ := hlog.transport σ (fun a a' => a' = a.substLifetimes σ)
       (fun a a' => a' = a.substLifetimes σ)
       (fun _ h => hle' h) hseg hcml hcmb hcrb hcrl rfl
-    exact ⟨π_l, vis, ℓ, ρ.map σ, v_l.substLifetimes σ, _, hr', hle' hle,
+    exact ⟨v_l.substLifetimes σ, _,
       ⟨T, n, cons, αs?.map (fun αs => αs.map (fun α => α.map σ)),
         τs.map (BC.Value.substLifetimes σ), vs.map (Value.substLifetimes σ), ηs.map σ,
-        by simp only [Value.substLifetimes], List.mem_map_of_mem hη⟩, hx⟩
+        by simp only [Value.substLifetimes], List.mem_map_of_mem hη⟩, hroot', hx⟩
   · -- `cyclic_sets_covered`: a cyclic pair of `σ(Ω)` is the image of one of `Ω` (its two
     -- members store the same set by `Env.ClosedCycles` and the uniqueness of the loan and
     -- borrow identifiers), its anchor walk renames with it

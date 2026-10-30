@@ -274,9 +274,8 @@ theorem restore_call_return_withHidden
           rw [Γ_b.hiddenFrozen] at hm
           exact absurd hm (Finset.notMem_empty _)
         case inr => exact (Finset.mem_filter.mp hcR).1
-      obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hrd, hle', hadt, hlog⟩ :=
-        hi.hiddenConstraintsValid c hcb
-      exact ⟨π_l, vis, ℓ, ρ, v_l, v, hrd, hc.lftLe hle', hadt, hlog.mono hc⟩
+      obtain ⟨v_l, v, hadt, hroot, hlog⟩ := hi.hiddenConstraintsValid c hcb
+      exact ⟨v_l, v, hadt, hroot.mono hc.lftLe, hlog.mono hc⟩
     · refine hi.cyclicSetsCovered.mono hc hH (fun _ hd => hc'.lftDead hd) ?_
       intro α hα
       by_contra hn

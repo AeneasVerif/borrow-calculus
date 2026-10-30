@@ -234,10 +234,26 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact Or.inr hΩ)
   · rw [Env.consAnonList_nil]
     intro c hc
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ :=
-      hinv.hiddenConstraintsValid c hc
-    exact ⟨_, vis, ℓ, ρ, v_l, w, hfwd hr, hΓ.lftLe hle, hadt,
+    obtain ⟨v_l, w, hadt, hroot, hlog⟩ := hinv.hiddenConstraintsValid c hc
+    refine ⟨v_l, w, hadt, ?_,
       (hlog.mono hΓ).of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
+    cases hroot with
+    | sharedLoan hr hle => exact .sharedLoan (hfwd hr) (hΓ.lftLe hle)
+    | bot hr => exact .bot (hfwd hr)
+    | anon hm =>
+        have hm' : ((.anon : BC.Binder), v_l) ∈ args.map (fun v => ((.anon : BC.Binder), v)) ∨
+            ((.anon : BC.Binder), v_l) ∈ Ω.bindings := by
+          simpa only [source, Env.bindings_consAnonList, List.mem_append] using hm
+        rcases hm' with harg | hΩ
+        swap
+        · refine .anon ?_
+          simp [target, Env.pushCallFrame, Env.bindings]
+          right
+          simpa [Env.bindings] using hΩ
+        -- TODO(exadt-w3): a forgotten root (7e3b11d9) at an argument temporary: Eval-Call
+        -- turns it into a named input binding, so no root is left; the invariant must
+        -- exclude a constraint whose only root is a temporary.
+        exact sorry
 
 end BorrowCheck.LLBCA.Call
 

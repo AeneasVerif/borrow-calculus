@@ -710,8 +710,28 @@ theorem HiddenLogicalRead.hwrap {Γ : BC.LftCtx} {«λ» : Lifetime} {a a' r : V
 theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ (Ω.update i out) := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
+  obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h c hc
+  obtain ⟨c', hroot', hc'⟩ : ∃ c', HiddenRoot Γ (Ω.update i out) c.shorter c' ∧
+      (c' = v_l ∨ ∃ S, Read v_l S cur ∧ Write v_l S (.shrLoan vw ℓ' βw cur) c') := by
+    cases hroot with
+    | sharedLoan hr hle =>
+        obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
+        exact ⟨c', .sharedLoan hr' hle, hc'⟩
+    | anon hm =>
+        rcases Env.mem_bindings_update_of_mem (v := out) hl hm with hm' | ⟨rfl, hm'⟩
+        · exact ⟨v_l, .anon hm', .inl rfl⟩
+        · exact ⟨out, .anon hm', .inr ⟨P, hcur, hwrite⟩⟩
+    | bot hr =>
+        obtain ⟨ρ, w', -, hr', hw'⟩ := Env.hwrap_forward hl hcur hwrite hr
+        rcases hw' with rfl | ⟨S, hS, hrS, hwS⟩
+        · exact ⟨v_l, .bot hr', .inl rfl⟩
+        · cases hwS with
+          | base hS' _ => exact (hS hS').elim
+          | bot hv hp hout hi =>
+              cases hv
+              subst hp hout
+              exact ⟨_, .bot hr', .inr ⟨_, hrS.after_child rfl, hi⟩⟩
+          | _ => simp_all
   obtain ⟨x, hx, hRx⟩ := hlog.hwrap hl hcur hwrite hc'
   have hadt : ∃ vs', x = .adt T n cons αs? τs vs' ηs := by
     rcases hRx with rfl | ⟨S', hS', -, hW'⟩
@@ -725,7 +745,7 @@ theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid �
       | base h1 _ => exact (hS' h1).elim
       | _ => simp only [reduceCtorEq] at *
   obtain ⟨vs', rfl⟩ := hadt
-  exact ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, hx⟩
+  exact ⟨c', _, ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, hroot', hx⟩
 
 /-- **The positional bounds survive the wrap**: the bounding shared loan is found at the related
     path, and the logical read from it transports along the wrap to the shared loan of the

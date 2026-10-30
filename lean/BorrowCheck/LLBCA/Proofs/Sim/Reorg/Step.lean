@@ -258,9 +258,9 @@ private theorem Env.SimInvariant.hcv_addConstraint {Δ : TyVarCtx}
   have hctx := BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨α, β⟩
     (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ :=
+  obtain ⟨v_l, v, hadt, hroot, hlog⟩ :=
     hinv.hiddenConstraintsValid c (LftCtx.addConstraint_hconstraints hα hβ hc)
-  exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle, hadt, hlog.mono hctx⟩
+  exact ⟨v_l, v, hadt, hroot.mono hctx.lftLe, hlog.mono hctx⟩
 
 /-- Adding a constraint between live lifetimes which are not hidden preserves the
     simulation invariant when `shc_closed` holds in the extended context: it only adds
@@ -1876,9 +1876,8 @@ theorem Env.SimInvariant.equiv_of_toBC {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : B
       rcases Finset.mem_union.mp hmem with hmem | hmem
       · exact absurd hlonger (hbcFree c hmem).2
       · exact (Finset.mem_filter.mp hmem).1
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle', hadt, hlog⟩ :=
-      hinv.hiddenConstraintsValid c hc₀
-    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle', hadt, hlog.mono hctx⟩
+    obtain ⟨v_l, v, hadt, hroot, hlog⟩ := hinv.hiddenConstraintsValid c hc₀
+    exact ⟨v_l, v, hadt, hroot.mono hctx.lftLe, hlog.mono hctx⟩
   have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
     intro γ hdead
     cases γ with

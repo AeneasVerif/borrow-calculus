@@ -2449,20 +2449,50 @@ theorem ShcClosed.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     Value.sharedHiddenConstraints_eraseCyclicSets] at hc
   exact h π_b ℓ α₀ τ₀ α τ π_l vis ρ u hb' hh hl' c hc
 
+/-- The bindings of an environment with erased cyclic sets. -/
+private theorem Env.bindings_eraseCyclicSets' (Ω : Env) :
+    Ω.eraseCyclicSets.bindings = Ω.bindings.map (fun p => (p.1, p.2.eraseCyclicSets)) := by
+  obtain ⟨es⟩ := Ω
+  simp only [Env.eraseCyclicSets, Env.bindings]
+  induction es with
+  | nil => rfl
+  | cons e es ih =>
+      cases e with
+      | binding b v => simp only [List.map_cons, List.filterMap_cons, ih]
+      | frame => simp only [List.map_cons, List.filterMap_cons, ih]
+
 /-- `hidden_constraints_valid` only depends on the environment up to its stored
     cyclic sets. -/
 theorem HiddenConstraintsValid.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     (h : HiddenConstraintsValid Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq
-  simp only [Value.eraseCyclicSets] at he
-  obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets he.symm
-  obtain ⟨x, hx, hRx⟩ := hlog.of_cyclicSetsEq heq hu.symm
+  obtain ⟨v₀, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h c hc
+  obtain ⟨u, hroot', hu⟩ : ∃ u, HiddenRoot Γ Ω' c.shorter u ∧
+      v₀.eraseCyclicSets = u.eraseCyclicSets := by
+    cases hroot with
+    | sharedLoan hr hle =>
+        obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq
+        simp only [Value.eraseCyclicSets] at he
+        obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets he.symm
+        exact ⟨u, .sharedLoan hw hle, hu.symm⟩
+    | bot hr =>
+        obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq
+        simp only [Value.eraseCyclicSets] at he
+        obtain ⟨u, rfl, hu⟩ := Value.eq_bot_of_eraseCyclicSets he.symm
+        exact ⟨u, .bot hw, hu.symm⟩
+    | anon hm =>
+        have hm' : ((.anon : Binder), v₀.eraseCyclicSets) ∈ Ω'.eraseCyclicSets.bindings := by
+          rw [← heq, Env.bindings_eraseCyclicSets']
+          exact List.mem_map.mpr ⟨_, hm, rfl⟩
+        rw [Env.bindings_eraseCyclicSets'] at hm'
+        obtain ⟨⟨b, u⟩, hmu, he⟩ := List.mem_map.mp hm'
+        obtain ⟨rfl, hu⟩ := Prod.mk.inj he
+        exact ⟨u, .anon hmu, hu.symm⟩
+  obtain ⟨x, hx, hRx⟩ := hlog.of_cyclicSetsEq heq hu
   simp only [Value.eraseCyclicSets] at hRx
   obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets hRx.symm
-  exact ⟨π_l, vis, ℓ, ρ, u, _, hw, hle, ⟨T, n, cons, αs?, τs, us, ηs, rfl, hη⟩, hx⟩
+  exact ⟨u, _, ⟨T, n, cons, αs?, τs, us, ηs, rfl, hη⟩, hroot', hx⟩
 
 /-! ### Transporting `OuterSharedLoans` walks along an enlargement -/
 

@@ -802,10 +802,26 @@ theorem HiddenConstraintsValid.swap {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q 
     (hw : EnvWrite Ω π w Ω')
     (h : HiddenConstraintsValid Γ (Env.consAnon w Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon u Ω') := by
-  refine h.of_reads (fun hr => EnvWrite.swap_fwd (fun x => ∃ vis ℓ ρ v_l, x = .shrLoan vis ℓ ρ v_l)
-    hl hmr hu (fun S x hr ⟨vis, ℓ, ρ, v_l, hx⟩ => by subst hx; exact hQ S vis ℓ ρ v_l hr)
-    (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx) hw hr
-    ⟨_, _, _, _, rfl⟩) ⟨fun hr => ?_, fun hr => ?_⟩
+  refine h.of_roots (fun _ _ hroot _ => ?_) ⟨fun hr => ?_, fun hr => ?_⟩
+  · cases hroot with
+    | sharedLoan hr hle =>
+        obtain ⟨π', hr'⟩ := EnvWrite.swap_fwd
+          (fun x => ∃ vis ℓ ρ v_l, x = .shrLoan vis ℓ ρ v_l)
+          hl hmr hu (fun S x hr ⟨vis, ℓ, ρ, v_l, hx⟩ => by subst hx; exact hQ S vis ℓ ρ v_l hr)
+          (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx)
+          hw hr ⟨_, _, _, _, rfl⟩
+        exact .sharedLoan hr' hle
+    | anon _ =>
+        -- TODO(exadt-w3): a forgotten root (7e3b11d9) across a move into a mutable place: the
+        -- head temporary `w` stops being anonymous once written at `π`, and an anonymous binding
+        -- of `Ω` changes if `π` lies in it; needs that no constraint's only root is the
+        -- temporary (coordinator note (a)) and that a BC place starts at a named binding.
+        sorry
+    | bot _ =>
+        -- TODO(exadt-w3): a bottom root (7e3b11d9) across a move into a mutable place: needs
+        -- that the bottoms of the overwritten value are moved with it and that the mutable
+        -- read enters no bottom (PlaceProj-Enter-VirtualBottom).
+        sorry
   · exact EnvWrite.swap_fwd (fun x => ∃ ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
         x = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)
       hl hmr hu (fun S x hr ⟨ℓ, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hx⟩ => by
@@ -896,11 +912,25 @@ theorem HiddenConstraintsValid.writeMut {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     (hw : EnvWrite Ω π w Ω')
     (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
-  refine h.of_reads (fun hr => EnvWrite.writeMut_fwd
-    (fun x => ∃ vis ℓ ρ v_l, x = .shrLoan vis ℓ ρ v_l)
-    hl hmr (fun S x hr ⟨vis, ℓ, ρ, v_l, hx⟩ => by subst hx; exact hshr S vis ℓ ρ v_l hr)
-    (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx) hw hr
-    ⟨_, _, _, _, rfl⟩) ⟨fun hr => ?_, fun hr => ?_⟩
+  refine h.of_roots (fun _ _ hroot _ => ?_) ⟨fun hr => ?_, fun hr => ?_⟩
+  · cases hroot with
+    | sharedLoan hr hle =>
+        obtain ⟨π', hr'⟩ := EnvWrite.writeMut_fwd
+          (fun x => ∃ vis ℓ ρ v_l, x = .shrLoan vis ℓ ρ v_l)
+          hl hmr (fun S x hr ⟨vis, ℓ, ρ, v_l, hx⟩ => by subst hx; exact hshr S vis ℓ ρ v_l hr)
+          (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx)
+          hw hr ⟨_, _, _, _, rfl⟩
+        exact .sharedLoan hr' hle
+    | anon _ =>
+        -- TODO(exadt-w3): a forgotten root (7e3b11d9) across a write at a mutable place: an
+        -- anonymous binding of `Ω` changes if `π` lies in it; needs that a BC place starts at a
+        -- named binding.
+        sorry
+    | bot _ =>
+        -- TODO(exadt-w3): a bottom root (7e3b11d9) across a write at a mutable place: needs the
+        -- bottoms of the overwritten value read in the new one and that the mutable read
+        -- enters no bottom (PlaceProj-Enter-VirtualBottom).
+        sorry
   · exact EnvWrite.writeMut_fwd (fun x => ∃ ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
         x = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)
       hl hmr (fun S x hr ⟨ℓ, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hx⟩ => by

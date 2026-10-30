@@ -45,9 +45,8 @@ theorem loop_entry_realization
       exact .leDead .empty (hle.1.2.2 _ _ (.deadLe (.mem hn)))
   have hhcv : HiddenConstraintsValid Γ_f (Ω.withCurFrame bs) := by
     intro c hcm
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle', hadt, hlog⟩ :=
-      hi.hiddenConstraintsValid c (hhc hcm)
-    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hc.lftLe hle', hadt, hlog.mono hc⟩
+    obtain ⟨v_l, v, hadt, hroot, hlog⟩ := hi.hiddenConstraintsValid c (hhc hcm)
+    exact ⟨v_l, v, hadt, hroot.mono hc.lftLe, hlog.mono hc⟩
   -- Saturate the loop context with the justified hidden constraints, which gives `shc_closed`.
   obtain ⟨Γ_f', -, hext, hhcv', hsat⟩ :=
     LftCtx.exists_hiddenSaturated (D := D) (Δ := Δ) hhcv

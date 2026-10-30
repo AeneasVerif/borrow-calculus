@@ -2629,7 +2629,11 @@ theorem Env.SimInvariant.unghost_head {Δ : TyVarCtx} {Γ : LftCtx} {held : List
   · exact HiddenConstraintsValid.consAnon _ (HiddenConstraintsValid.of_consAnon
       (fun P vis ℓ ρ w hr => (hreadv hr).2 vis ℓ ρ w rfl)
       (fun _ _ _ _ _ _ _ _ _ hr => (hreadv hr).1 True.intro)
-      (fun _ _ _ _ _ _ _ _ _ hr => (hreadv hr).1 True.intro) hhcv)
+      (fun _ _ _ _ _ _ _ _ _ hr => (hreadv hr).1 True.intro)
+      (fun _ _ hr => by
+        rcases Read.of_unghost_scalar hs hr with ⟨w, ηs, rfl⟩ | rfl
+        · exact id
+        · exact hs.not_hiddenRootHead) hhcv)
   · exact CyclicSetsCovered.consAnon hcyc
       (CyclicSetsCovered.of_consAnon (fun P r hr => (hreadv hr).1) hcsc)
   · refine ShcClosed.consAnon ?_ ?_ (ShcClosed.of_consAnon hshc)

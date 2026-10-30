@@ -214,11 +214,37 @@ private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : E
     (hiddenOf_of_values_eq hv).symm ▸ hsub⟩,
     fun x w hm => hnamedH x w (hnamed x w hm)⟩
 
-/-- `hidden_constraints_valid` depends only on the values of the environment. -/
+/-- `hidden_constraints_valid` depends only on the values and the anonymous bindings of the
+    environment. -/
 private theorem hiddenConstraintsValid_of_values_eq {Γ : LftCtx} {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
+    (hanon : ∀ {w : Value}, (.anon, w) ∈ Ω.bindings → (.anon, w) ∈ Ω'.bindings)
     (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' :=
-  HiddenConstraintsValid.of_allReads (fun {π _} hr => ⟨π, (read_of_values_eq hv).mpr hr⟩) h
+  HiddenConstraintsValid.of_allReads (fun {π _} hr => ⟨π, (read_of_values_eq hv).mpr hr⟩) hanon h
+
+/-- Popping a frame keeps the anonymous bindings. -/
+private theorem popFrame_anon (Ω : Env) :
+    ∀ w, (.anon, w) ∈ Ω.bindings → (.anon, w) ∈ Ω.popFrame.bindings := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil =>
+          intro w hm
+          simp [Env.bindings] at hm
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              intro w hm
+              simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using hm
+          | binding b v =>
+              intro w hm
+              simp only [Env.bindings, List.filterMap_cons, List.mem_cons] at hm
+              simp only [Env.popFrame, Env.popFrameElems, Env.bindings, List.filterMap_cons,
+                List.mem_cons]
+              rcases hm with he | hm
+              · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+                exact Or.inl rfl
+              · exact Or.inr (ih w hm)
 
 /-- Popping a frame anonymizes the current frame, so its named bindings were
     already named bindings. -/
@@ -276,7 +302,11 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · exact Or.inr (popFrame_named Ω x w hm)
   refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw, hiddenWf_of_values_eq hv hnamed h.hiddenWf,
-    hiddenConstraintsValid_of_values_eq hv h.hiddenConstraintsValid,
+    hiddenConstraintsValid_of_values_eq hv (fun hm => by
+      simp only [Env.bindings_consAnonList, List.mem_append] at hm ⊢
+      rcases hm with hm | hm
+      · exact Or.inl hm
+      · exact Or.inr (popFrame_anon Ω _ hm)) h.hiddenConstraintsValid,
     h.cyclicSetsCovered.of_envRead_iff (read_of_values_eq hv),
     h.shcClosed.of_read_imp (fun hr => ⟨_, (read_of_values_eq hv).mp hr⟩)⟩
   intro p hp

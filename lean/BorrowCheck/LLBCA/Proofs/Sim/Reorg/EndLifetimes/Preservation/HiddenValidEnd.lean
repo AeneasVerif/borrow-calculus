@@ -50,8 +50,8 @@ theorem HiddenConstraintsValid.killSet {Γ : LftCtx} {Α : Finset BC.Lifetime} {
     refine Finset.mem_filter.mpr ⟨?_, (Finset.mem_inter.mp hlong).1⟩
     simp only [LftCtx.killSet, BC.LftCtx.killSet, Finset.mem_filter] at hcc
     exact hcc.1
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ := h c hc'
-  exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle.killSet_mono Α, hadt,
+  obtain ⟨v_l, v, hadt, hroot, hlog⟩ := h c hc'
+  exact ⟨v_l, v, hadt, hroot.map_le (fun _ hle => hle.killSet_mono Α),
     hlog.map_le (fun _ hx => hx.killSet_mono Α)⟩
 
 /-! ### Related heads -/
@@ -128,8 +128,16 @@ theorem HiddenConstraintsValid.of_hcvPositions {Γ : LftCtx} {Ω Ω' : Env}
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
   have hlive := LftCtx.hconstraints_shorter_live hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
-    h c hc
+  obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h c hc
+  obtain ⟨π_l, vis, ℓ, ρ, hr, hle⟩ : ∃ π_l vis ℓ ρ, EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) ∧
+      BC.LftLe Γ (some c.shorter) ρ := by
+    cases hroot with
+    | sharedLoan hr hle => exact ⟨_, _, _, _, hr, hle⟩
+    | anon _ | bot _ =>
+        -- TODO(exadt-w3): a forgotten root (7e3b11d9) along a change keeping the positions and the heads:
+        -- the anonymous bindings and the bottoms holding a value keep related images in `Ω'`,
+        -- which `Env.HcvPositions` does not track yet.
+        exact sorry
   let R : Value → Value → Prop := fun a a' => ∃ π, EnvRead Ω π a ∧ EnvRead Ω' π a'
   have hRhead : ∀ {a a' : Value}, R a a' → HcvHead.Rel Γ a.hcvHead a'.hcvHead := by
     intro a a' ⟨π, ha, ha'⟩
@@ -216,7 +224,7 @@ theorem HiddenConstraintsValid.of_hcvPositions {Γ : LftCtx} {Ω Ω' : Env}
       hR₀
     have he := (hRhead hRx).eq_of_left (fun _ h => by cases h)
     obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := Value.hcvHead_eq_adt he.symm
-    exact ⟨π_l, vis', ℓ', ρ, v'_l, _, hy, hle, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, hx⟩
+    exact ⟨v'_l, _, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, .sharedLoan hy hle, hx⟩
 
 /-! ### Changes re-indexing the positions -/
 
@@ -325,8 +333,16 @@ theorem HiddenConstraintsValid.of_hcvMap {Γ : LftCtx} {Ω Ω' : Env} {f : Path 
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
   have hlive := LftCtx.hconstraints_shorter_live hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
-    h c hc
+  obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := h c hc
+  obtain ⟨π_l, vis, ℓ, ρ, hr, hle⟩ : ∃ π_l vis ℓ ρ, EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) ∧
+      BC.LftLe Γ (some c.shorter) ρ := by
+    cases hroot with
+    | sharedLoan hr hle => exact ⟨_, _, _, _, hr, hle⟩
+    | anon _ | bot _ =>
+        -- TODO(exadt-w3): a forgotten root (7e3b11d9) along a change re-indexing the positions:
+        -- the anonymous bindings and the bottoms holding a value keep related images in `Ω'`,
+        -- which `Env.HcvMap` does not track yet.
+        exact sorry
   let R : Value → Value → Prop := fun a a' =>
     ∃ q, EnvRead Ω q a ∧ (¬ Bad q → EnvRead Ω' (f q) a')
   -- a segment read in `Ω` below an unblocked position is read at the image position
@@ -472,8 +488,7 @@ theorem HiddenConstraintsValid.of_hcvMap {Γ : LftCtx} {Ω Ω' : Env} {f : Path 
       (.inr (.inl ⟨_, rfl⟩)) (.inr (.inr ⟨_, _, rfl⟩)) (.inl ⟨ηs, rfl⟩) hR₀
     have he := (hRhead hRx (.inl ⟨ηs, rfl⟩)).eq_of_left (fun _ h => by cases h)
     obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := Value.hcvHead_eq_adt he.symm
-    exact ⟨f π_l, vis', ℓ', ρ, v'_l, _, hy, hle, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩,
-      hx⟩
+    exact ⟨v'_l, _, ⟨T', n', cons', αs'?, τs', vs', ηs, rfl, hη⟩, .sharedLoan hy hle, hx⟩
 
 /-! ### Instances -/
 

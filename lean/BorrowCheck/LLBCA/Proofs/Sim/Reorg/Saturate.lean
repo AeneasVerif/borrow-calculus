@@ -74,10 +74,12 @@ theorem LftCtx.addHiddenConstraint_step {Γ : LftCtx} {Ω : Env} {c : BC.LftCons
     obtain ⟨hmem, hlong⟩ := Finset.mem_filter.mp hc'
     simp only [LftCtx.addConstraint, BC.LftCtx.addConstraint] at hmem
     rcases Finset.mem_insert.mp hmem with rfl | hmem'
-    case inl => exact hj.mono hle
+    case inl =>
+      obtain ⟨v₀, v, hadt, hroot, hlog⟩ := (hj.mono hle).valid
+      exact ⟨v₀, v, hadt, hroot, hlog⟩
     case inr =>
-      have hj' : HiddenConstraintJustified Γ Ω c' := hhcv c' (Finset.mem_filter.mpr ⟨hmem', hlong⟩)
-      exact hj'.mono hle
+      obtain ⟨v₀, v, hadt, hroot, hlog⟩ := hhcv c' (Finset.mem_filter.mpr ⟨hmem', hlong⟩)
+      exact ⟨v₀, v, hadt, hroot.mono hle.lftLe, hlog.mono hle⟩
 
 /-- **Saturation of the hidden constraints**: from a context whose hidden constraints are valid,
     finitely many Reorg-AddHiddenConstraint steps (keeping the environment) reach a saturated

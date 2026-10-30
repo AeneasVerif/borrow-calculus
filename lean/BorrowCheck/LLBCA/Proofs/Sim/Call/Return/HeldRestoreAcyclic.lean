@@ -84,9 +84,19 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact BorrowCheck.LLBCA.HiddenWf.swap_binder (b := .anon) (fun _ _ => Or.inr hvh) hi.hiddenWf
   case refine_3 =>
     intro c hc
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ := hi.hiddenConstraintsValid c hc
-    exact ⟨_, vis, ℓ, ρ, v_l, w, hfwd hr, hle, hadt,
-      hlog.of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
+    obtain ⟨v_l, w, hadt, hroot, hlog⟩ := hi.hiddenConstraintsValid c hc
+    refine ⟨v_l, w, hadt, ?_, hlog.of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
+    cases hroot with
+    | sharedLoan hr hle => exact .sharedLoan (hfwd hr) hle
+    | bot hr => exact .bot (hfwd hr)
+    | anon hm =>
+        rw [Env.consAnonList, Env.consAnonList_nil] at hm
+        rcases List.mem_cons.mp hm with he | hm
+        · -- TODO(exadt-w3): a forgotten root (7e3b11d9) at the held call result: it becomes
+          -- the named binding `x`, so no root is left; the invariant must exclude a constraint
+          -- whose only root is a temporary.
+          exact sorry
+        · exact .anon (List.mem_cons_of_mem _ hm)
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm
   rcases List.mem_cons.mp hm with heq | hm

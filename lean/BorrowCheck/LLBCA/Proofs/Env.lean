@@ -118,6 +118,24 @@ theorem Env.bindings_update (Ω : Env) (i : Nat) (v : Value) {b : Binder}
                     List.getElem?_cons_succ] at h
                   simpa [Env.updateElems] using ih i h
 
+/-- A binding of `Ω` is a binding of `Ω.update i v`, unless it is the one at position `i`,
+    whose binder is kept with the new value. -/
+theorem Env.mem_bindings_update_of_mem {Ω : Env} {i : Nat} {v w : Value} {b : Binder}
+    {v₀ : Value}
+    (hl : Ω.lookup i = some w) (hm : (b, v₀) ∈ Ω.bindings) :
+    (b, v₀) ∈ (Ω.update i v).bindings ∨ (v₀ = w ∧ (b, v) ∈ (Ω.update i v).bindings) := by
+  unfold Env.lookup at hl
+  obtain ⟨⟨b', w'⟩, hp, rfl⟩ := Option.map_eq_some_iff.mp hl
+  rw [Env.bindings_update Ω i v hp]
+  obtain ⟨j, hj, hget⟩ := List.getElem_of_mem hm
+  by_cases hji : j = i
+  · subst hji
+    rw [List.getElem?_eq_getElem hj, hget, Option.some.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
+    exact .inr ⟨rfl, List.mem_iff_getElem.mpr ⟨j, by simpa using hj, List.getElem_set_self ..⟩⟩
+  · exact .inl (List.mem_iff_getElem.mpr ⟨j, by simpa using hj, by
+      rw [List.getElem_set_ne (Ne.symm hji)]; exact hget⟩)
+
 /-- The bindings of the current frame are a prefix of the environment's bindings:
     `Env.curFrame` keeps a prefix of `Env.elems`. This is what makes a position
     produced by `Env.findVarPos` — which searches the current frame only — a valid

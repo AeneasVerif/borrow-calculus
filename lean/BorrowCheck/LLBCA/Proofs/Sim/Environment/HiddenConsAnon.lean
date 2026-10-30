@@ -42,28 +42,42 @@ theorem Env.hiddenOf_toFinset_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).hiddenOf.toFinset = v.hiddenOf.toFinset ∪ Ω.hiddenOf.toFinset := by
   rw [Env.hiddenOf_consAnon, Multiset.toFinset_add]
 
-/-- The hidden constraints stay justified in an environment holding the shared loans and the
-    jump targets of `Ω` (with their contents). -/
+/-- The hidden constraints stay justified in an environment holding the roots (`hroot`, which
+    may use that the root reads a `Value.HiddenRootHead`) and the jump targets of `Ω`. -/
+theorem HiddenConstraintsValid.of_roots {Γ : LftCtx} {Ω Ω' : Env}
+    (hroot : ∀ («λ» : Lifetime) (v₀ : Value), HiddenRoot Γ Ω «λ» v₀ →
+      (∃ P r, Read v₀ P r ∧ r.HiddenRootHead) → HiddenRoot Γ Ω' «λ» v₀)
+    (hj : Env.JumpsIn Ω Ω') (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
+  intro c hc
+  obtain ⟨v₀, w, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hr, hlog⟩ := h c hc
+  exact ⟨v₀, _, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot _ _ hr (hlog.first trivial),
+    hlog.of_jumpsIn hj⟩
+
+/-- The hidden constraints stay justified in an environment holding the shared loans, the
+    bottoms and the jump targets of `Ω` (with their contents) and its anonymous bindings. -/
 theorem HiddenConstraintsValid.of_reads {Γ : LftCtx} {Ω Ω' : Env}
     (hsl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {ρ : Option Lifetime} {v_l : Value},
       EnvRead Ω π (.shrLoan vis ℓ ρ v_l) → ∃ π', EnvRead Ω' π' (.shrLoan vis ℓ ρ v_l))
-    (hj : Env.JumpsIn Ω Ω') (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ := h c hc
-  obtain ⟨π', hr'⟩ := hsl hr
-  exact ⟨π', vis, ℓ, ρ, v_l, w, hr', hle, hadt, hlog.of_jumpsIn hj⟩
+    (hanon : ∀ {v₀ : Value}, (.anon, v₀) ∈ Ω.bindings → (.anon, v₀) ∈ Ω'.bindings)
+    (hbot : ∀ {π : Path} {v₀ : Value} {τ : BC.Value},
+      EnvRead Ω π (.bot (some v₀) τ) → ∃ π', EnvRead Ω' π' (.bot (some v₀) τ))
+    (hj : Env.JumpsIn Ω Ω') (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' :=
+  h.of_roots (fun _ _ hr _ => hr.of_reads hsl hanon hbot) hj
 
-/-- The hidden constraints stay justified in an environment holding every value of `Ω`. -/
+/-- The hidden constraints stay justified in an environment holding every value and every
+    anonymous binding of `Ω`. -/
 theorem HiddenConstraintsValid.of_allReads {Γ : LftCtx} {Ω Ω' : Env}
     (hall : ∀ {π : Path} {w : Value}, EnvRead Ω π w → ∃ π', EnvRead Ω' π' w)
+    (hanon : ∀ {v₀ : Value}, (.anon, v₀) ∈ Ω.bindings → (.anon, v₀) ∈ Ω'.bindings)
     (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' :=
-  h.of_reads (fun hr => hall hr) ⟨fun hr => hall hr, fun hr => hall hr⟩
+  h.of_reads (fun hr => hall hr) hanon (fun hr => hall hr) ⟨fun hr => hall hr, fun hr => hall hr⟩
 
 /-- Pushing an anonymous value keeps every hidden constraint justified: the
-    justifying shared loan and jump targets are still read, one position further. -/
+    justifying roots and jump targets are still read, one position further. -/
 theorem HiddenConstraintsValid.consAnon {Γ : LftCtx} {Ω : Env} (v : Value)
     (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ (Env.consAnon v Ω) :=
   h.of_allReads (fun {π _} hr => ⟨⟨π.pos + 1, π.projs⟩, consAnon_envRead_succ.mpr hr⟩)
+    (fun hm => by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm)
 
 /-- `hidden_wf` transfers to a weaker lifetime context with the same hidden lifetimes and
     more live lifetimes. -/
@@ -136,20 +150,34 @@ theorem HiddenWf.of_consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Valu
     rw [Env.bindings_consAnon]
     exact List.mem_cons_of_mem _ hm
 
-/-- Popping an anonymous value containing no shared loan and no jump target keeps every
-    hidden constraint justified. -/
+/-- Popping an anonymous value containing no shared loan, no jump target and no
+    `Value.HiddenRootHead` keeps every hidden constraint justified: no root lies in it. -/
 theorem HiddenConstraintsValid.of_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (hno : ∀ P vis ℓ ρ w, ¬ Read v P (.shrLoan vis ℓ ρ w))
     (hnb : ∀ P ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w,
       ¬ Read v P (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w))
     (hnr : ∀ P vis ℓ Α β₀ β τ_f τs w, ¬ Read v P (.cyclicResLoan vis ℓ Α β₀ β τ_f τs w))
+    (hnh : ∀ P r, Read v P r → ¬ r.HiddenRootHead)
     (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) : HiddenConstraintsValid Γ Ω := by
-  refine h.of_reads ?_ ⟨?_, ?_⟩
-  · intro π vis ℓ ρ v_l hr
-    obtain ⟨i, P_l⟩ := π
-    cases i with
-    | zero => exact absurd (consAnon_envRead_zero.mp hr) (hno _ _ _ _ _)
-    | succ i => exact ⟨⟨i, P_l⟩, consAnon_envRead_succ.mp hr⟩
+  refine h.of_roots (fun _ v₀ hr hhead => ?_) ⟨?_, ?_⟩
+  · cases hr with
+    | @sharedLoan π vis ℓ ρ hr hle =>
+        obtain ⟨i, P_l⟩ := π
+        cases i with
+        | zero => exact absurd (consAnon_envRead_zero.mp hr) (hno _ _ _ _ _)
+        | succ i => exact .sharedLoan (consAnon_envRead_succ.mp hr) hle
+    | anon hm =>
+        rw [Env.bindings_consAnon] at hm
+        rcases List.mem_cons.mp hm with he | hm
+        · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+          obtain ⟨P, r, hr, hh⟩ := hhead
+          exact absurd hh (hnh P r hr)
+        · exact .anon hm
+    | @bot π τ hr =>
+        obtain ⟨i, P_l⟩ := π
+        cases i with
+        | zero => exact absurd trivial (hnh _ _ (consAnon_envRead_zero.mp hr))
+        | succ i => exact .bot (consAnon_envRead_succ.mp hr)
   · intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w hr
     obtain ⟨i, P_l⟩ := π
     cases i with
@@ -178,6 +206,17 @@ theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal} {P : PathElem
   | fieldAdt he0 _ _ _ => simp at he0
   | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
+
+/-- A literal reads no `Value.HiddenRootHead`. -/
+theorem Read.lit_not_hiddenRootHead {q : Option (SymbolId × Bool)} {lv : Literal} :
+    ∀ P r, Read (.lit q lv) P r → ¬ r.HiddenRootHead := by
+  intro P r hr hh
+  rw [Read.lit_eq hr] at hh
+  exact hh
+
+/-- A scalar is not the head of a forgotten root's first segment. -/
+theorem Value.IsScalar.not_hiddenRootHead {s : Value} (hs : s.IsScalar) : ¬ s.HiddenRootHead := by
+  cases s <;> first | exact hs.elim | exact id
 
 /-- A literal contains no ADT value. -/
 theorem Read.lit_not_adt {q : Option (SymbolId × Bool)} {lv : Literal} :
@@ -408,19 +447,29 @@ theorem HiddenWf.replace_head {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Binder} {v 
     ((HiddenWf.of_consAnon (v := v) (HiddenWf.swap_binder (b' := .anon)
       (fun _ he => by cases he) h)).consAnon (Ω := ⟨es⟩) hadt (by rw [hhid]; simp))
 
-/-- Replacing a head binding holding no shared loan by any binding keeps every hidden
-    constraint justified. -/
+/-- Replacing a head binding holding no shared loan, no jump target and no
+    `Value.HiddenRootHead` by any binding keeps every hidden constraint justified. -/
 theorem HiddenConstraintsValid.replace_head {Γ : LftCtx} {b b' : Binder} {v v' : Value}
     {es : List EnvElem} (hno : ∀ P vis ℓ ρ w, ¬ Read v P (.shrLoan vis ℓ ρ w))
     (hnb : ∀ P ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w,
       ¬ Read v P (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w))
     (hnr : ∀ P vis ℓ Α β₀ β τ_f τs w, ¬ Read v P (.cyclicResLoan vis ℓ Α β₀ β τ_f τs w))
+    (hnh : ∀ P r, Read v P r → ¬ r.HiddenRootHead)
     (h : HiddenConstraintsValid Γ ⟨.binding b v :: es⟩) :
     HiddenConstraintsValid Γ ⟨.binding b' v' :: es⟩ := by
-  have h₁ : HiddenConstraintsValid Γ (Env.consAnon v ⟨es⟩) :=
-    h.of_allReads (fun {π _} hr => ⟨π, envRead_head_iff.mp hr⟩)
-  have h₂ := (HiddenConstraintsValid.of_consAnon hno hnb hnr h₁).consAnon v'
-  exact h₂.of_allReads (fun {π _} hr => ⟨π, envRead_head_iff.mpr hr⟩)
+  have h₁ : HiddenConstraintsValid Γ (Env.consAnon v ⟨es⟩) := by
+    refine h.of_allReads (fun {π _} hr => ⟨π, envRead_head_iff.mp hr⟩) (fun hm => ?_)
+    rw [bindings_head] at hm
+    rw [Env.bindings_consAnon]
+    rcases List.mem_cons.mp hm with he | hm
+    · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+      exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ hm
+  have h₂ := HiddenConstraintsValid.of_consAnon hno hnb hnr hnh h₁
+  refine h₂.of_allReads (fun {π _} hr => ⟨⟨π.pos + 1, π.projs⟩, ?_⟩) (fun hm => ?_)
+  · exact envRead_head_iff.mpr (consAnon_envRead_succ.mpr hr)
+  · rw [bindings_head]
+    exact List.mem_cons_of_mem _ hm
 
 /-- Boxing the head anonymous value keeps `cyclic_sets_covered`: its pairs and anchor walks
     move one `deref` deeper. -/
@@ -512,17 +561,48 @@ theorem HiddenWf.consAnon_box {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Val
     · exact hnamed x w (by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm)
 
 /-- Boxing the head anonymous value keeps every hidden constraint justified: a justifying
-    shared loan read in the head is read one `deref` deeper. -/
+    shared loan or bottom read in the head is read one `deref` deeper, and a constraint rooted at
+    the head is rooted at its box, the logical read starting with a `deref`. -/
 theorem HiddenConstraintsValid.consAnon_box {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon (.box v) Ω) := by
-  refine h.of_allReads (fun {π w} hr => ?_)
-  obtain ⟨pos, P_l⟩ := π
-  cases pos with
-  | zero =>
-      exact ⟨⟨0, .deref :: P_l⟩,
-        consAnon_envRead_zero.mpr (Read.derefBox rfl rfl (consAnon_envRead_zero.mp hr))⟩
-  | succ i => exact ⟨⟨i + 1, P_l⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)⟩
+  have hall : ∀ {π : Path} {w : Value}, EnvRead (Env.consAnon v Ω) π w →
+      ∃ π', EnvRead (Env.consAnon (.box v) Ω) π' w := by
+    intro π w hr
+    obtain ⟨pos, P_l⟩ := π
+    cases pos with
+    | zero =>
+        exact ⟨⟨0, .deref :: P_l⟩,
+          consAnon_envRead_zero.mpr (Read.derefBox rfl rfl (consAnon_envRead_zero.mp hr))⟩
+    | succ i => exact ⟨⟨i + 1, P_l⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)⟩
+  have hj : Env.JumpsIn (Env.consAnon v Ω) (Env.consAnon (.box v) Ω) :=
+    ⟨fun hr => hall hr, fun hr => hall hr⟩
+  intro c hc
+  obtain ⟨v₀, w, hadt, hr, hlog⟩ := h c hc
+  have hlog' := hlog.of_jumpsIn hj
+  cases hr with
+  | sharedLoan hr hle =>
+      obtain ⟨π', hr'⟩ := hall hr
+      exact ⟨v₀, w, hadt, .sharedLoan hr' hle, hlog'⟩
+  | bot hr =>
+      obtain ⟨π', hr'⟩ := hall hr
+      exact ⟨v₀, w, hadt, .bot hr', hlog'⟩
+  | anon hm =>
+      rw [Env.bindings_consAnon] at hm
+      rcases List.mem_cons.mp hm with he | hm
+      · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+        refine ⟨.box v₀, w, hadt, .anon (by rw [Env.bindings_consAnon]; exact List.mem_cons_self ..),
+          HiddenLogicalRead.step (e := .deref) rfl ?_ ?_ ?_ ?_ hlog'⟩
+        · intro _ _ _ _ _ _ _ _ he
+          cases he
+        · intro _ _ _ _ _ _ _ _ he
+          cases he
+        · intro _ _ _ _ _ _ _ he
+          cases he
+        · intro _ _ _ _ _ _ _ _ _ _ _ he
+          cases he
+      · exact ⟨v₀, w, hadt, .anon (by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ hm),
+          hlog'⟩
 
 /-- A literal contains no cyclic value. -/
 theorem Read.lit_not_cyclic {q : Option (SymbolId × Bool)} {lv : Literal} :

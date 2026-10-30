@@ -29,7 +29,9 @@ def HiddenConstraintJustified (Γ : LftCtx) (Ω : Env) (c : BC.LftConstraint) : 
     HiddenLogicalRead Γ Ω c.shorter v_l v
 
 /-- Lean-only: `Γ` is *saturated* for `Ω`: it entails every hidden constraint `λ ≤ η` with
-    `λ` visible to BC and `η` hidden that is justified as in `hidden_constraints_valid`. -/
+    `λ` visible to BC and `η` hidden that is justified by a shared loan as in
+    `hidden_constraints_valid` (`HiddenConstraintJustified`; the constraints rooted at forgotten
+    values are recorded when the values are forgotten, not by saturation). -/
 def HiddenSaturated (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ c : BC.LftConstraint, BC.LftLive Γ.toBC c.shorter → c.longer ∈ Γ.hidden →
     HiddenConstraintJustified Γ Ω c → BC.LftLe Γ (some c.shorter) (some c.longer)
@@ -42,9 +44,15 @@ def Env.SharedLoansIn (Ω' Ω : Env) : Prop :=
     EnvRead Ω' π (.shrLoan vis ℓ ρ v_l) → ∃ π', EnvRead Ω π' (.shrLoan vis ℓ ρ v_l)) ∧
   Env.JumpsIn Ω' Ω
 
-theorem hiddenConstraintsValid_iff {Γ : LftCtx} {Ω : Env} :
-    HiddenConstraintsValid Γ Ω ↔ ∀ c ∈ Γ.hconstraints, HiddenConstraintJustified Γ Ω c :=
-  Iff.rfl
+/-- A constraint justified by a shared loan is justified as in `hidden_constraints_valid`, with
+    the shared loan as its root. -/
+theorem HiddenConstraintJustified.valid {Γ : LftCtx} {Ω : Env} {c : BC.LftConstraint}
+    (h : HiddenConstraintJustified Γ Ω c) :
+    ∃ (v₀ : Value) (v : Value),
+      (∃ T n cons αs? τs vs ηs, v = .adt T n cons αs? τs vs ηs ∧ c.longer ∈ ηs) ∧
+      HiddenRoot Γ Ω c.shorter v₀ ∧ HiddenLogicalRead Γ Ω c.shorter v₀ v := by
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hl, hρ, hadt, hr⟩ := h
+  exact ⟨v_l, v, hadt, .sharedLoan hl hρ, hr⟩
 
 theorem HiddenConstraintJustified.mono {Γ Γ' : LftCtx} {Ω : Env} {c : BC.LftConstraint}
     (hle : BC.Ctx.Le Γ Γ') (h : HiddenConstraintJustified Γ Ω c) : HiddenConstraintJustified Γ' Ω c := by

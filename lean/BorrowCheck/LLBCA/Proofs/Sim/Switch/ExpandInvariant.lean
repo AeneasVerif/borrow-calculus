@@ -2272,11 +2272,19 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
     rw [Env.consAnonList_nil]
     intro co hco
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hrl, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := hhc co hco
+    obtain ⟨v₀, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := hhc co hco
     have hx := hlog.expandFn (s := s) (c := c) (fun _ _ _ _ he => by cases he)
-    refine ⟨Env.trPath s Ω π_l, vis, ℓ, ρ, v_l.expandFn s c, _, ?_, hle,
-      ⟨T, n, cons, αs?, _, _, ηs, by simp only [Value.expandFn]; rfl, hη⟩, hx⟩
-    simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
+    refine ⟨v₀.expandFn s c, _,
+      ⟨T, n, cons, αs?, _, _, ηs, by simp only [Value.expandFn]; rfl, hη⟩, ?_, hx⟩
+    cases hroot with
+    | sharedLoan hrl hle =>
+        exact .sharedLoan (by simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)) hle
+    | anon hm =>
+        refine .anon ?_
+        rw [Env.expand_bindings]
+        exact List.mem_map.mpr ⟨_, hm, rfl⟩
+    | bot hrb =>
+        exact .bot (by simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c))
   · have hcsc : CyclicSetsCovered Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
     rw [Env.consAnonList_nil]

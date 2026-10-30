@@ -863,16 +863,22 @@ theorem Env.SimInvariant.layoutMap_of_core {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
       obtain ⟨rfl, rfl⟩ := he
       rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
       exact hw5 x w₀ hmem₀
-  · -- `hidden_constraints_valid`: the justifying shared loan and logical read are mapped.
+  · -- `hidden_constraints_valid`: the root and logical read are mapped.
     intro c hc
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ :=
-      hhcv c hc
-    have hr' : EnvRead (Ω.layoutMap φ) π_l (.shrLoan vis ℓ ρ (v_l.layoutMap φ)) := by
-      simpa only [Value.layoutMap] using EnvRead.layoutMap φ hr
+    obtain ⟨v_l, v, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hroot, hlog⟩ := hhcv c hc
+    have hroot' : HiddenRoot Γ (Ω.layoutMap φ) c.shorter (v_l.layoutMap φ) := by
+      cases hroot with
+      | sharedLoan hr hle =>
+          exact .sharedLoan (by simpa only [Value.layoutMap] using EnvRead.layoutMap φ hr) hle
+      | anon hm =>
+          refine .anon ?_
+          rw [Env.bindings_layoutMap]
+          exact List.mem_map.mpr ⟨_, hm, rfl⟩
+      | bot hr => exact .bot (by simpa only [Value.layoutMap] using EnvRead.layoutMap φ hr)
     have hx := hlog.layoutMap φ
-    exact ⟨π_l, vis, ℓ, ρ, v_l.layoutMap φ, _, hr', hle,
+    exact ⟨v_l.layoutMap φ, _,
       ⟨T, n, cons, αs?, _, vs.map (Value.layoutMap φ), ηs, by simp only [Value.layoutMap]; exact rfl,
-        hη⟩, hx⟩
+        hη⟩, hroot', hx⟩
   · -- `cyclic_sets_covered`: the cyclic pairs of `L_φ(Ω)` are the images of those of `Ω`, with
     -- the same sets, and so are their anchor walks.
     refine ⟨fun π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl => ?_,

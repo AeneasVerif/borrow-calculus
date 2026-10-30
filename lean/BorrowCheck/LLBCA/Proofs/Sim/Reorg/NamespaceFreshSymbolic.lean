@@ -283,7 +283,8 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact HiddenConstraintsValid.replace_head
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
       (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
-      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.hiddenConstraintsValid
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr) Read.lit_not_hiddenRootHead
+      hinv.hiddenConstraintsValid
   · exact CyclicSetsCovered.replace_head Read.lit_not_cyclic Read.lit_not_cyclic
       hinv.cyclicSetsCovered
   · exact ShcClosed.replace_head (fun _ _ _ _ _ _ hr => by cases Read.lit_eq hr)

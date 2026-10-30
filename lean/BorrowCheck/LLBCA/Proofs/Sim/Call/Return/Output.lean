@@ -264,9 +264,19 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · have hh : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
       simpa [Env.consAnonList] using HiddenWf.moveOut hr (.base rfl rfl) hwr hh
     · intro c hc
-      obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ := hinv.hiddenConstraintsValid c hc
-      exact ⟨_, vis, ℓ, ρ, v_l, w, hfwd hr, hle, hadt,
-        hlog.of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
+      obtain ⟨v_l, w, hadt, hroot, hlog⟩ := hinv.hiddenConstraintsValid c hc
+      refine ⟨v_l, w, hadt, ?_, hlog.of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
+      cases hroot with
+      | sharedLoan hr hle => exact .sharedLoan (hfwd hr) hle
+      | bot hr => exact .bot (hfwd hr)
+      | anon hm =>
+          rw [Env.consAnonList_nil] at hm
+          refine .anon ?_
+          show _ ∈ (Env.consAnon out _).bindings
+          rw [Env.bindings_consAnon]
+          rcases Env.mem_bindings_update_of_mem (v := .bot none τ) hlook hm with hm' | ⟨rfl, -⟩
+          · exact List.mem_cons_of_mem _ hm'
+          · exact List.mem_cons_self ..
     · have hcsc : CyclicSetsCovered Γ Ω := by
         simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
       have hcsc' : CyclicSetsCovered Γ (Env.consAnon out (Ω.update i (.bot none τ))) := by
