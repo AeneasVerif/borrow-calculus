@@ -5397,24 +5397,11 @@
       $#jsharedtypem($D$, $Delta$, $Gamma$, $m$, $v$, $tau'$)$,
       $#jsharedtypem($D$, $Delta$, $Gamma$, $m$, $v$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
-  )
-  #v(1.4em)
-  #align(center, $ #nrule(
-      name: [SharedSubtype-MutableLoan-Right-Exists],
-      $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $tau_(1)$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $tau_(1)$, $#tmutl($alpha^?$, $tau'$)$)$,
-      $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
-    ) $)
-  #v(1.4em)
-  #align(center, $ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Right-Exists],
-      $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $tau_(1)$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $tau_(1)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
-      $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
-    ) $)
-  #v(1.4em)
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
+    $ #nrule(
+      name: [SharedSubtype-Exists-Subsume],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $tau_(1)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($rho^?$)$, $tau_(1)$, $tau'$)$),
+      $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $tau'$)$,
+    ) $,
     $ #nrule(
       name: [SharedSubtype-Lower],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $rho'^?$, $rho^?$)$, $#jsharedtypem($D$, $Delta$, $Gamma$, $#msharedexists($rho^?$)$, $v$, $tau$)$),
