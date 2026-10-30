@@ -1050,14 +1050,58 @@ private theorem transportTyped_mutLoanRight (hD : D.WellFormed) {Δ : TyVarCtx}
   case some =>
     by_cases hlv : BC.LftLive Γ α
     case pos =>
-      have _hforgetV₀ : Forgettable₀ D Δ (.ext Γ) Α true v :=
+      have hforgetV₀ : Forgettable₀ D Δ (.ext Γ) Α true v :=
         typedForgettable₀ hD ht hctx hex hwf hdist hhidΓ hforget
-      -- TODO(exadt-w4): Key′ at Subtype-MutableLoan-Right with a live lifetime: the
-      -- VirtualMutableLoan-Right step needs `has_type(kill(Γ, α), Α, v, τ'')`, i.e. the typing
-      -- of `v` at `τ₁` moved from `Γ` into `kill(Γ, α)` and composed with the step; no
-      -- monotonicity of HasType along `Ctx.Le Γ (kill(Γ, α))` is available (only between
-      -- equivalent contexts, `HasType.mono`).
-      sorry
+      by_cases hαH : α ∉ Γ.hidden
+      case pos =>
+        -- VirtualMutableLoan-Right over `v` itself: its typing at `τ₁` moved from `Γ` into
+        -- `kill(Γ, α)` (no hidden lifetime of `v` is below the non-hidden `α`, so the kill gives
+        -- them no new upper bound) and composed with the step `τ₁ ≤ τ''` there
+        have hR : ExtConeLe v.hiddenOf.toFinset (.ext Γ.toLftCtx)
+            (.ext (BC.LftCtx.kill Γ.toLftCtx (some α))) :=
+          ⟨rfl, rfl, rfl, BC.Ctx.Le.kill_self Γ.toLftCtx (some α),
+            BC.ExtLftCtx.Cone.kill_of_notBelow fun x hx hle => absurd hle
+              (LftCtx.not_le_of_hidden (hhidΓ x (Multiset.mem_toFinset.mp hx)) fun y hy => by
+                cases hy
+                exact hαH)⟩
+        have htk : HasType D Δ (BC.LftCtx.kill Γ.toLftCtx (some α)) Α v τ₁ :=
+          HasTypeY.mono_cone hD hty hR (LLBCA.LftSet.Retarget.refl' _) le_rfl
+            (fun x hx => Multiset.mem_toFinset.mpr hx) (fun x hx => Multiset.mem_toFinset.mpr hx)
+            ⟨_, _, _, hwf⟩
+        have htk' : HasType D Δ (Γ.kill (some α)) Α v τ'' := by
+          rw [LftCtx.kill_toLftCtx]
+          exact htk.trans_ext hinner.toExtSubtype
+        have hwfτ'' : τ''.WellFormed D Δ.toBC := hinner.toExtSubtype.wf_fwd hD hwfτ₁
+        exact ⟨.virtualMutLoan α α v _ [],
+          .virtualMutLoanRight rfl rfl hlv (.refl rfl) hforgetV₀
+            (HasType.kill_ctx (Γ₀ := Γ.toLftCtx) htk') trivial,
+          (by simp only [Value.toBC, latestFuture]; rfl),
+          ⟨hwf, BC.LftLe.refl rfl, htk', trivial, hforgetV₀, hwfτ'', by simp⟩,
+          by
+            simp only [Value.liveTransportWork, bcValueWork,
+              bcListWork, List.length_nil,
+              BC.Value.mutLoan.sizeOf_spec,
+              Option.some.sizeOf_spec, BC.LftVar.free.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_some]
+            omega,
+          ⟨(by have h := hallτ'; avl_simp at h; exact h.1),
+              (by have h := hallτ'; avl_simp at h; exact h.1),
+            hvalid, (by have h := hallτ'; avl_simp at h; exact h.2), by simp⟩,
+          fun Alpha hdead => by
+            have hαnot : α ∉ Alpha := fun hα => (hdead α hα).not_live hlv
+            simp [Value.hardCount, hαnot],
+          Nat.le_of_eq (by simp only [Value.resTrueCount]),
+          by simp only [Value.hiddenAdt, subset_refl],
+          by simp only [Value.cyclicSet, subset_refl],
+          by simp only [Value.retained]⟩
+      case neg =>
+        -- TODO(exadt-w4): Key′ at Subtype-MutableLoan-Right with a live HIDDEN lifetime `α`
+        -- (closed above when `α` is not hidden): the VirtualMutableLoan-Right step needs
+        -- `has_type(kill(Γ, α), Α, v, τ'')`, the typing of `v` at `τ₁` moved from `Γ` into
+        -- `kill(Γ, α)`, which kills the hidden lifetimes of `v` below `α` and so gives them new
+        -- upper bounds (`ConeOn hidden(v) Γ kill(Γ, α)` fails). Missing: that the loan lifetime
+        -- of a BC step on an image is not hidden (or no hidden lifetime of `v` is below it).
+        sorry
     case neg =>
       have hdead : BC.LftDead Γ (some α) := .mem hlv
       exact transportTyped_mutLoanSame ihn ht hctx hex hΛ hwf hvalid hallτ'
