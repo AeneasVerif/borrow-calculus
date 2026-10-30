@@ -119,6 +119,100 @@ theorem Read.shrBorrow_eq {ℓ : LoanId} {α₀ : Lifetime}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
 
+/-- A BC write adds no lifetime but those of the written type (outside the layout
+    annotations). -/
+theorem BC.Write.lifetimes_subset {τ n τ' : BC.Value} {Pi : BC.PathElems}
+    (h : BC.Write τ Pi n τ') : τ'.lifetimes ⊆ τ.lifetimes ∪ n.lifetimes := by
+  induction h with
+  | base _ hout => subst hout; exact Finset.subset_union_right
+  | derefBox hv _ hout _ ih =>
+      subst hv hout
+      simpa only [BC.Value.lifetimes] using ih
+  | derefMutBorrow hv _ hout _ ih =>
+      subst hv hout
+      simp only [BC.Value.lifetimes]
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl hx))
+      · exact Or.inl (Or.inl (Or.inr hx))
+      · rcases Finset.mem_union.mp (ih hx) with h | h
+        · exact Or.inl (Or.inr h)
+        · exact Or.inr h
+  | mutLoan hv _ hout _ ih | derefShrBorrow hv _ hout _ ih | shrLoan hv _ hout _ ih =>
+      subst hv hout
+      simp only [BC.Value.lifetimes]
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with hx | hx
+      · exact Or.inl (Or.inl hx)
+      · rcases Finset.mem_union.mp (ih hx) with h | h
+        · exact Or.inl (Or.inr h)
+        · exact Or.inr h
+  | resLoan hv _ hout _ ih =>
+      subst hv hout
+      simp only [BC.Value.lifetimes]
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (((hx | hx) | hx) | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hx))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx))))
+      · rcases Finset.mem_union.mp (ih hx) with h | h
+        · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+        · exact Or.inr h
+      · exact Or.inl (Or.inl (Or.inr hx))
+      · exact Or.inl (Or.inr hx)
+  | fieldTuple hv hget _ hout _ ih =>
+      subst hv hout
+      simp only [BC.Value.lifetimes]
+      intro x hx
+      rcases (BC.Values.mem_foldl_lifetimes_iff.mp hx).resolve_left (Finset.notMem_empty x)
+        with ⟨υ, hυ, hxυ⟩
+      rcases List.mem_or_eq_of_mem_set hυ with hυ | rfl
+      · exact Finset.mem_union_left _ (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨υ, hυ, hxυ⟩))
+      · rcases Finset.mem_union.mp (ih hxυ) with h | h
+        · exact Finset.mem_union_left _ (BC.Values.mem_foldl_lifetimes_iff.mpr
+            (Or.inr ⟨_, List.mem_of_getElem? hget, h⟩))
+        · exact Finset.mem_union_right _ h
+  | fieldCons hv hget _ hout _ ih =>
+      subst hv hout
+      simp only [BC.Value.lifetimes]
+      intro x hx
+      rcases (BC.Values.mem_foldl_lifetimes_iff.mp hx).resolve_left (Finset.notMem_empty x)
+        with ⟨υ, hυ, hxυ⟩
+      rcases List.mem_or_eq_of_mem_set hυ with hυ | rfl
+      · exact Finset.mem_union_left _ (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨υ, hυ, hxυ⟩))
+      · rcases Finset.mem_union.mp (ih hxυ) with h | h
+        · exact Finset.mem_union_left _ (BC.Values.mem_foldl_lifetimes_iff.mpr
+            (Or.inr ⟨_, List.mem_of_getElem? hget, h⟩))
+        · exact Finset.mem_union_right _ h
+
+/-- The constructor view written over an ADT type reached by a BC access mentions only
+    lifetimes of the accessed type (outside the layout annotations). -/
+theorem BC.Write.constructor_lifetimes_subset {Γ : BC.LftCtx} {τ τ' : BC.Value}
+    {Q : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl}
+    {c : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hacc : BC.Access Γ τ Q k (.adt T (αs.map BC.LftVar.ofOpt) τs) Pi)
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ') :
+    τ'.lifetimes ⊆ τ.lifetimes := by
+  intro x hx
+  rcases Finset.mem_union.mp (BC.Write.lifetimes_subset hwr hx) with h | h
+  · exact h
+  · apply BC.Access.lifetimes_subset hacc
+    simp only [BC.Value.lifetimes] at h
+    rcases (BC.Values.mem_foldl_lifetimes_iff.mp h).resolve_left (Finset.notMem_empty x)
+      with ⟨υ, hυ, hxυ⟩
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hυ
+    rcases BC.TypeDecl.mem_lifetimes_fieldTypes hj hxυ with ha | hg | ⟨v, hv, hxv⟩
+    · simp only [BC.Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
+        List.mem_map]
+      refine Or.inl ⟨_, ⟨some x, ha, rfl⟩, ?_⟩
+      simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]
+    · simp at hg
+    · simp only [BC.Value.lifetimes]
+      exact Finset.mem_union_right _
+        (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩))
+
 /-- Once preparation has made the existing initial view support the desired
     current view, the actual current write is a checked refinement. The new
     binding's guards are constructed from source linkage and the strict spine. -/
@@ -135,7 +229,8 @@ theorem EnvWrite.currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') (hhw : HiddenWf D Γ Ω) :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') (hhw : HiddenWf D Γ Ω)
+    (hτ' : τ'.lifetimes ⊆ τ.lifetimes) :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
@@ -177,6 +272,11 @@ theorem EnvWrite.currentRefine
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hsbnew
       refine .step (.current hlook hs hnonempty hinitial hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+      have hr : Read root π.projs (.shrBorrow ℓ α₀ τ₀ α τ) := by
+        cases hborrow with
+        | base hlook' hr =>
+            have heq := Option.some.inj (hlook'.symm.trans hlook)
+            simpa only [heq] using hr
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
@@ -185,17 +285,20 @@ theorem EnvWrite.currentRefine
       · intro houter
         exact (Nat.not_le_of_gt (Env.lt_curFrame_length_of_findVarPos hfind) houter).elim
       · intro x hx
-        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for the named root: `out` is the
-        -- root with the shared borrow's current view replaced by `τ'`; the root's image is hidden-
-        -- free (`hidden_wf`), so this needs `lifetimes(τ') ∩ Γ.hidden = ∅` (the new current view,
-        -- chosen from BC types by the caller).
-        exact sorry
-      · have hr : Read root π.projs (.shrBorrow ℓ α₀ τ₀ α τ) := by
-          cases hborrow with
-          | base hlook' hr =>
-              have heq := Option.some.inj (hlook'.symm.trans hlook)
-              simpa only [heq] using hr
-        intro a ha
+        have himg : (Value.shrBorrow ℓ α₀ τ₀ α τ').toBC.lifetimes ⊆
+            (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC.lifetimes ∪ ∅ := by
+          rw [Finset.union_empty]
+          simp only [Value.toBC, BC.Value.lifetimes]
+          exact Finset.union_subset_union (subset_refl _) hτ'
+        have h := hw.toBC_lifetimes_subset_union hr himg
+        rw [Finset.union_empty] at h
+        have hroot := hhw.named x root (hx ▸ hmem)
+        exact Finset.eq_empty_iff_forall_notMem.mpr fun z hz => by
+          have hz' : z ∈ root.toBC.lifetimes ∩ Γ.hidden :=
+            Finset.mem_inter.mpr ⟨h (Finset.mem_inter.mp hz).1, (Finset.mem_inter.mp hz).2⟩
+          rw [hroot] at hz'
+          exact Finset.notMem_empty z hz'
+      · intro a ha
         rw [Multiset.mem_toFinset, hw.retained_congr hr (by simp only [Value.retained])] at ha
         exact hhw.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
 
@@ -234,6 +337,7 @@ theorem EnvWrite.current_constructor_refines
       (by simpa only [List.length_map] using hlenα.symm) hex hwr hal.2.2.2 hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
+    (BC.Write.constructor_lifetimes_subset hacc hwr)
   exact ⟨href, href.preserves hinv⟩
 
 end BorrowCheck.LLBCA

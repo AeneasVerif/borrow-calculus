@@ -237,7 +237,8 @@ theorem EnvWrite.visible_currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') (hhw : HiddenWf D Γ Ω) :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') (hhw : HiddenWf D Γ Ω)
+    (hτ' : τ'.lifetimes ⊆ τ.lifetimes) :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
@@ -291,11 +292,19 @@ theorem EnvWrite.visible_currentRefine
       · intro houter
         exact (Nat.not_le_of_gt (Env.lt_curFrame_length_of_findVarPos hfind) houter).elim
       · intro x hx
-        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for the named root: `out` is the
-        -- root with a shared borrow's current view replaced inside a cyclic content (`CyclicRepr`);
-        -- the root's image is hidden-free (`hidden_wf`), so this needs the new current view (chosen
-        -- from BC types by the caller) to mention no hidden lifetime.
-        exact sorry
+        have himg : (Value.shrBorrow ℓ α₀ τ₀ α τ').toBC.lifetimes ⊆
+            (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC.lifetimes ∪ ∅ := by
+          rw [Finset.union_empty]
+          simp only [Value.toBC, BC.Value.lifetimes]
+          exact Finset.union_subset_union (subset_refl _) hτ'
+        have h := hw.toBC_lifetimes_subset_union hs.read himg
+        rw [Finset.union_empty] at h
+        have hroot := hhw.named x root (hx ▸ hmem)
+        exact Finset.eq_empty_iff_forall_notMem.mpr fun z hz => by
+          have hz' : z ∈ root.toBC.lifetimes ∩ Γ.hidden :=
+            Finset.mem_inter.mpr ⟨h (Finset.mem_inter.mp hz).1, (Finset.mem_inter.mp hz).2⟩
+          rw [hroot] at hz'
+          exact Finset.notMem_empty z hz'
       · intro a ha
         rw [Multiset.mem_toFinset, hrel.retained_eq] at ha
         exact hhw.hiddenOf_hidden_of_mem hmem a (Multiset.mem_add.mpr (Or.inr ha))
@@ -331,6 +340,7 @@ theorem EnvWrite.visible_current_constructor_refines
       hborrowWf.2.2.2
   have href := hwrite.visible_currentRefine hwf hinv.closedCycles hfind hborrow hspine
     hprepared hcurrent hlive (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
+    (BC.Write.constructor_lifetimes_subset hacc hwr)
   exact ⟨href, href.preserves hinv⟩
 
 /-- Install the original selected current write after supported preparation.
