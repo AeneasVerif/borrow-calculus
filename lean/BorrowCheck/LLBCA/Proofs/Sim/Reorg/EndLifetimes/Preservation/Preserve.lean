@@ -1045,8 +1045,9 @@ theorem Value.EndWriteLeaf.of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
     hidden lifetimes of its content (ReorgEnd-MutableBorrow-Kill): HasType-Exact / -Tail / -Bot
     as in `HasTypeY.leaf_of_step_le`; HasType-MutableBorrow becomes HasType-Tail over
     HasType-Exact of the dead borrow (which owns all its hidden lifetimes), along the leaf step
-    followed by the chain of the borrow's typing (`HasTypeY.toChain_avoid`, funded by the
-    content's binding budget); a dead borrow of lifetime `∅` is forgettable. -/
+    followed by the chain of the borrow's typing (`HasTypeY.toChain_hidden`, funded by its
+    binders, which lie in the content's binding budget and in `hidden(v) ≤ η⃗`, so that the
+    dead borrow may bind them); a dead borrow of lifetime `∅` is forgettable. -/
 theorem Value.EndWriteLeaf.mutBorrow_deadMutBorrow {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value} {ηs : List Lifetime}
@@ -1105,14 +1106,28 @@ theorem Value.EndWriteLeaf.mutBorrow_deadMutBorrow {D : BC.DeclCtx} (hD : D.Well
     subst hv htgt
     exact HasTypeY.leaf_bot_le hD hwf hS hoH hleafStep hF hL hYH hUH hY hYh hc hch hxf
       hcompat hf hct hnf
-  | mutBorrow =>
-    -- TODO(exadt-w3): MB → DMB under own-list typing (Q2). HasType-Tail binds at the dead
-    -- borrow only within its retained list `η⃗` (`bindable`), but the chain of the borrow's
-    -- typing is funded by the content's binding budget `U_c`, which may hold ancestor surplus
-    -- outside `η⃗`. Missing: L1, a `toChain_hidden` variant of `HasTypeY.toChain_avoid` (the
-    -- binders of a typing lie in the hidden lifetimes of its value), so that the chain is
-    -- funded by `hidden(v) ≤ η⃗` (`hle`).
-    sorry
+  | @mutBorrow Γ'' Α' Y' U' Y_c U_c _ _ _ _ _ β _ _ τ'_p τ'_c _ hsrc htgt hge hnf' hp hnfp
+      hnfp' hYc hUc hUcY hdisj hcont _ =>
+    subst hv htgt
+    have hMB : HasTypeY D Δ Γ'' Α' Y_c U_c old (.mutBorrow β τ'_p τ'_c) :=
+      .mutBorrow hsrc rfl hge hnf' hp hnfp hnfp' le_rfl le_rfl hUcY hdisj hcont
+    obtain ⟨W, hWU, hWH, hc, hvo, hτ⟩ := hMB.toChain_hidden hL.1
+    obtain ⟨hst, hnfn⟩ := hleafStep (Α := Α') hL hvo
+    have hWUc : W ≤ U_c := hWU.trans (Multiset.filter_le _ _)
+    have hWη : W ≤ (ηs : Multiset Lifetime) := by
+      refine (hWH.trans hle).trans (le_of_eq ?_)
+      simp only [hnew, Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
+        zero_add]
+    refine .tail (Y₁ := 0) (U₁ := 0) (Y₂ := W) (.exact rfl (by rw [hown0]) hnfn)
+      (Chain.cons hst hc) ?_ ?_ le_rfl
+      (fun _ => ⟨ηs, .deadMutBorrow rfl, by rw [zero_add]; exact hWη⟩) ?_ hτ
+    · rw [zero_add]
+      exact ((hWUc.trans hUcY).trans hYc).trans (Multiset.le_add_right _ _)
+    · rw [zero_add]
+      exact hWUc.trans hUc
+    · exact Finset.subset_empty.mp (fun γ hγ => absurd (Finset.mem_inter.mp hγ).2
+        (Multiset.mem_filter.mp (Multiset.mem_of_le hWU
+          (Multiset.mem_toFinset.mp (Finset.mem_inter.mp hγ).1))).2)
   | tuple hsrc =>
     subst hv
     rw [hold] at hsrc

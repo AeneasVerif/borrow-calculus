@@ -818,7 +818,8 @@ private theorem Value.EndWriteLeaf.cmbCreate {Δ : TyVarCtx} {Γ : LftCtx} (hD :
     (hwML : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) w)
     (hα' : α'_l = some α_l ∨ α'_l = none)
     (hdead : BC.LftDead Γ α) (hdead₀ : BC.LftDead Γ (some α₀))
-    (hwf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WeakWellFormed D Δ) :
+    (hwf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WeakWellFormed D Δ)
+    (hdist : v.HiddenDistinct) :
     Value.EndWriteLeaf D Δ Γ (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
       (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) := by
   have hadtW : w.hiddenAdt = v.hiddenAdt := hwML.hiddenAdt_congr hrML (by simp [Value.hiddenAdt])
@@ -846,7 +847,8 @@ private theorem Value.EndWriteLeaf.cmbCreate {Δ : TyVarCtx} {Γ : LftCtx} (hD :
     fun hΓ' hd hd₀ hf => ForgettableU.cmbCreate hD hlw hrML hwML hα' hΓ' hd hd₀ hf
   refine ⟨fun hL _ _ ht => ?_, fun hL hf => ?_⟩
   · rw [hS, add_zero]
-    exact HasTypeY.cmbCreate_leaf hD hwf hhid hstepC hforget hL.1
+    exact HasTypeY.cmbCreate_leaf hD hwf hhid hstepC hforget hdist
+      (fun ht => HasType.cmlCreate_write_back hD hα' hwf.2.1 ht hrML hwML) hL.1
       (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) ht
   · rw [hS, add_zero]
     exact hforget hL.1 (BC.Ctx.Le.lftDead hL.2.1 hdead) (BC.Ctx.Le.lftDead hL.2.1 hdead₀) hf
@@ -882,11 +884,11 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
     (hdataOuter : EndWriteData D Δ Γ Alpha
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
       (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) true)
-    (hα' : α'_l = some α_l ∨ α'_l = none) (hτc : τ_c = v'_c.toBC) :
+    (hα' : α'_l = some α_l ∨ α'_l = none) (hτc : τ_c = v'_c.toBC) (hdist : v.HiddenDistinct) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ true ∧
       Ω₁.NoHardShrBorrow (Γ.killSet Alpha) :=
   Env.cyclicPairCreated hwf hnosb hbindings hborrow hloan
-    hfixed hcore hfuture hwriteInner hwrite hdataInner hdataOuter hα' hτc rfl
+    hfixed hcore hfuture hwriteInner hwrite hdataInner hdataOuter hα' hτc rfl hdist
 
 private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -1237,7 +1239,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             exact Or.inr h))
         (hinv.hiddenOf_live hhid)
         (Value.EndWriteLeaf.cmbCreate hD hreadInner hwriteInner hα'opt hαPending hα₀
-          (hborrowWf.weak hD))
+          (hborrowWf.weak hD)
+          ((hinv.hiddenInv.hiddenDistinct.read hborrow).read
+            (.derefMutBorrow rfl rfl (.base rfl rfl))))
         (EnvRead.growAlong_of_congr hborrow
           (by
             simp only [Value.hiddenAdt]
@@ -1344,6 +1348,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             simp only [Value.Frozen] at hfrozen
             exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim), hcmbSub⟩
         hα'opt rfl
+        ((hinv.hiddenInv.hiddenDistinct.read hborrow).read (.derefMutBorrow rfl rfl (.base rfl rfl)))
     exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
       ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,

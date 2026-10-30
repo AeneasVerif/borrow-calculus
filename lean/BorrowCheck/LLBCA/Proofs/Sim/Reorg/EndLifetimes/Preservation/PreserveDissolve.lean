@@ -222,9 +222,15 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (by
         -- TODO(exadt-w3): CMB → DMB under own-list typing (Q2). A cyclic mutable borrow now has
         -- a structural rule (HasType-CyclicMutableBorrow), so `Value.EndWriteLeaf.of_step` does
-        -- not apply; needed: a dedicated leaf as `Value.EndWriteLeaf.mutBorrow_deadMutBorrow`,
-        -- turning HasType-CyclicMutableBorrow into HasType-Tail over HasType-Exact of the dead
-        -- borrow along its chain, funded by `Y₂ ⊆ hidden(v_c) ≤ ηr₁`.
+        -- not apply. A dedicated leaf (HasType-Tail over HasType-Exact of the dead borrow along
+        -- the chain, binding `Y₂ ⊆ hidden(v_c) ≤ ηr₁`) needs `Y₂ ⊆ Y + S` (HasType-Tail:
+        -- `Y₁ ⊎ Y₂ ⊆ Y`), but HasType-CyclicMutableBorrow charges `Y₂` to the binding budget
+        -- `U` only, never to the funding budget `Y`: a CMB typed at `Y = ∅` inside the content
+        -- of a mutable borrow (HasType-MutableBorrow only asks `Y_c ⊆ Y`) makes the leaf
+        -- statement `Value.EndWriteLeaf` false. Missing: either the premise `Y₂ ⊆ Y` in
+        -- HasType-CyclicMutableBorrow (rule change, owner decision), or a write-back that
+        -- re-funds the typing along the path (`HasTypeY.refund`, so that `hidden(old) ⊆ Y` at
+        -- the leaf; needs `HiddenDistinct` threaded through `HasTypeY.write_back_grow`).
         sorry)
       (hinv.read_hiddenOf_live hhid hborrow) hborrowOrigin hnewBC_b
       (fun _ _ => .deadMutBorrow rfl (fun _ h => by cases h))
