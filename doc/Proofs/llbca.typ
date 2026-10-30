@@ -377,47 +377,7 @@ $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, if:
   $x |-> w$ of $Omega$, in every frame,
   $#plftsnl($#tobc($w$)$) inter #lhidden($Gamma$) = emptyset$ (in particular, they may occur in
   anonymous bindings, in the fields of folded ADT values, in initial lifetimes and pinned
-  views, and in layout annotations);
-- the lifetimes of the reserved borrows are hidden only together with their initial reservation
-  lifetime: for every reserved borrow
-  $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$
-  of $Omega$ (in every frame, in named and anonymous bindings):
-  - $Gamma tack.r alpha_0 <= alpha$, and $alpha in #lhidden($Gamma$) arrow.r.double alpha = alpha_0$;
-  - $beta^? in #lhidden($Gamma$) arrow.r.double beta^? = alpha_0$, and
-    $Gamma tack.r #ldead($beta^?$)$ or $Gamma tack.r alpha_0 <= beta^?$ or
-    $exists gamma in #tobc($Gamma$).#kw("live"). thin gamma != beta^? and Gamma tack.r alpha_0 <= gamma and Gamma tack.r beta^? <= gamma$
-  (so Reorg-Subtype-Exists cannot hide $alpha$ or $beta^?$ without hiding $alpha_0$). This conjunct is preserved by the
-  steps the simulation takes, not by every #llbca step: Reorg-Subtype moving $alpha$ or $beta^?$ to a hidden lifetime
-  other than $alpha_0$ (in an anonymous binding or at a typed hidden position), or Rv-ReservedBorrow with a hidden
-  $beta != alpha$, would break it.
-- every view stored for a content respects the previous conjunct, since the ReorgEnd rules and the
-  `-Left` subtyping rules restore these contents along their views: for every content $v_c$ and view $tau_v$ such that
-  - $#jread($Omega$, $\_$, $#avvml($\_$, $\_$, $v_c$, $tau_f$, $tau_s$)$)$ and
-    $tau_v in tau_f :: tau_s$;
-  - $#jread($Omega$, $\_$, $#avml($\_$, $ell$, $\_$, $\_$, $tau_f$, $tau_s$)$)$,
-    $#jread($Omega$, $\_$, $#avmb($ell$, $\_$, $\_$, $\_$, $\_$, $v_c$)$)$ and
-    $tau_v in tau_f :: tau_s$;
-  - $#jread($Omega$, $\_$, $#avcml($\_$, $ell$, $\_$, $\_$, $tau_f$, $tau_s$)$)$,
-    $#jread($Omega$, $\_$, $#avcmb($ell$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $v_c$)$)$ and
-    $tau_v in tau_f :: tau_s$;
-  - $#jread($Omega$, $\_$, $#avrl($\_$, $ell$, $\_$, $\_$, $\_$, $v_c$, $\_$, $\_$, $\_$, $tau_f$, $tau_s$)$)$ and either
-    $tau_v in tau_f :: tau_s$, or $#jread($Omega$, $\_$, $#avrb($\_$, $ell$, $\_$, $\_$, $tau_p$, $tau'_s$, $\_$, $\_$, $\_$, $\_$)$)$
-    and $tau_v in tau_p :: tau'_s$;
-  - $#jread($Omega$, $\_$, $#avcrl($\_$, $ell$, $\_$, $\_$, $\_$, $tau_f$, $tau_s$, $v_c$)$)$ and either
-    $tau_v in tau_f :: tau_s$, or $#jread($Omega$, $\_$, $#avcrb($ell$, $\_$, $\_$, $\_$, $\_$, $\_$, $tau_p$, $tau'_s$)$)$
-    and $tau_v in tau_p :: tau'_s$;
-  - $#jread($Omega$, $\_$, $#avarb($\_$, $tau_p$, $beta^?$, $tau_f$, $v_c$)$)$ and
-    $tau_v = #tmutb($beta^?$, $tau_f$, $tau_p$)$;
-  and for all paths $Pi_v$ and $Pi_t$ that are equal once their $#ploan$ and $#pif$ steps are removed, with
-  $#jreadty($v_c$, $Pi_v$, $#avrb($\_$, $\_$, $alpha_0$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$)$)$ and
-  $#jreadty($tau_v$, $Pi_t$, $tau_r$)$ (BC's type read, where $#pcycle$ also enters the current type of a mutable
-  borrow type and $#pif$ either branch of a conditional type):
-  - if $tau_r = #tresb($alpha'$, $\_$, $beta'^?$, $\_$)$, then $alpha_0$, $alpha'$ and $beta'^?$ satisfy the previous
-    conjunct (in place of $alpha_0$, $alpha$ and $beta^?$);
-  - if $tau_r = #tmutb($beta'^?$, $\_$, $\_$)$, then $alpha_0$ and $beta'^?$ satisfy the second item of the previous
-    conjunct (in place of $alpha_0$ and $beta^?$).
-  Like the previous conjunct, this one is preserved only by the steps the simulation takes (the views are BC types,
-  related to the content's reserved borrows by Subtype-ReservedBorrow when they are appended).
+  views, and in layout annotations).
 
 The hidden constraints are *valid* in $Gamma$ and $Omega$, written
 $#phcvalid($Gamma$, $Omega$)$, if for every $(lambda <= eta) in #lhconstraints($Gamma$)$, there
