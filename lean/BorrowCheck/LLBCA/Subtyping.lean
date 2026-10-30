@@ -171,21 +171,33 @@ def Chain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Y : LftMultiset)
     ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
       (τs i.castSucc) (τs i.succ)
 
-/-- The pinned relation `pin(𝒟, Δ, Γ, Α, m, τ_a, τ_b)`: the reflexive-transitive closure
-    of the extended subtyping steps `𝒟, Δ, Γ[exists := Γ.exists ∪ X], Α, m' ⊢^∃ τ ≤ τ'`,
-    for any set `X` (unrestricted binding: pinned views are type-level links through which
-    no value is typed) and any mode `m'` that is `m` or, when `m = shared-exists(ρ^?)`, is
-    `shared-exists(μ^?)` with `Γ ⊢ ρ^? ≤ μ^?` (a pinned step may have been taken through a
-    longer view, as in SharedSubtype-Lower). As for `Chain`, the Lean writes `ext(Γ)`
-    explicitly. -/
+/-- The pinned relation `pin(𝒟, Δ, Γ, Α, m, τ_a, τ_b)`: for some lifetimes `f_i` not in
+    `Γ`, `τ_a` and `τ_b` and some `κ_i ∈ Γ.live`, `τ_a` and `τ_b` are related by the
+    reflexive-transitive closure of the extended subtyping steps
+    `𝒟, Δ, Γ'[exists := Γ.exists ∪ X], Α, m' ⊢^∃ τ ≤ τ'` in
+    `Γ' = (Γ ∪ {f⃗}) ∪ {f_i ≤ κ_i, κ_i ≤ f_i | i}`, for any set `X` (unrestricted binding:
+    pinned views are type-level links through which no value is typed; the aliases `f_i` let
+    a step bind a lifetime equal to one it cannot bind, e.g. after Reorg-CollapseLifetimes)
+    and any mode `m'` that is `m` or, when `m = shared-exists(ρ^?)`, is `shared-exists(μ^?)`
+    with `Γ ⊢ ρ^? ≤ μ^?` (a pinned step may have been taken through a longer view, as in
+    SharedSubtype-Lower). As for `Chain`, the Lean writes `ext(Γ)` explicitly. The Lean
+    gives the aliases as two lists `fs` and `κs` of the same length, pairs them with
+    `List.zip`, and writes `Γ ∪ {f⃗}` as `Γ ∪ {f⃗, []}`. -/
 @[typst "ppin" [true, true, true, true, true, true, true]]
 def Pin (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
     (m : BC.ExtSubtypeMode) (τ_a τ_b : BC.Value) : Prop :=
-  Relation.ReflTransGen
-    (fun τ τ' => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode),
-      (m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ) ∧
-      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m' τ τ')
-    τ_a τ_b
+  ∃ (fs κs : List Lifetime), fs.length = κs.length ∧
+    (∀ f ∈ fs, f ∉ Γ.lifetimes ∪ τ_a.allLifetimes ∪ τ_b.allLifetimes) ∧
+    (∀ κ ∈ κs, κ ∈ Γ.ctx.live) ∧
+    Relation.ReflTransGen
+      (fun τ τ' => ∃ (X : Finset Lifetime) (m' : BC.ExtSubtypeMode),
+        (m' = m ∨ ∃ ρ μ, m = .sharedExists ρ ∧ m' = .sharedExists μ ∧ LftLe Γ.ctx ρ μ) ∧
+        BC.ExtSubtype D Δ.toBC
+          (((Γ.extend fs []).extendC
+              ((fs.zip κs).flatMap fun p => [⟨some p.1, some p.2⟩, ⟨some p.2, some p.1⟩])).withExists
+            (Γ.exists ∪ X))
+          Α m' τ τ')
+      τ_a τ_b
 
 /-- `own(v)`: the hidden lifetimes held by the root of `v` (`doc/Proofs/llbca.typ`, § Basic):
     the hidden list of a constructor application, the retained list of a DMB, an ARL or a GH
