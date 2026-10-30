@@ -229,18 +229,34 @@ inductive HiddenLogicalRead (Γ : BC.LftCtx) (Ω : Env) («λ» : Lifetime) : Va
       BC.LftLe Γ (some «λ») (some β_i) →
       HiddenLogicalRead Γ Ω «λ» v_i v → HiddenLogicalRead Γ Ω «λ» v₀ v
 
+/-- The roots of `hidden_constraints_valid(Γ, Ω)` for a constraint of shorter lifetime `λ`
+    (`doc/Proofs/llbca.typ`, § Lifetime contexts): `v₀` is the content of a shared loan `ρ` of
+    `Ω` with `Γ ⊢ λ ≤ ρ`, or a forgotten value — the value of an anonymous binding of `Ω`, or
+    the content of a bottom `⊥(v₀, τ)` of `Ω`. Lean-only encoding: one constructor per
+    alternative of the reference. -/
+inductive HiddenRoot (Γ : BC.LftCtx) (Ω : Env) («λ» : Lifetime) (v₀ : Value) : Prop where
+  /-- The content of a shared loan `ρ` with `Γ ⊢ λ ≤ ρ`. -/
+  | sharedLoan {π_l : Path} {vis : Bool} {ℓ : LoanId} {ρ : Option Lifetime} :
+      EnvRead Ω π_l (.shrLoan vis ℓ ρ v₀) → BC.LftLe Γ (some «λ») ρ → HiddenRoot Γ Ω «λ» v₀
+  /-- A forgotten value: an anonymous binding `_ ↦ v₀` of `Ω`. -/
+  | anon : (.anon, v₀) ∈ Ω.bindings → HiddenRoot Γ Ω «λ» v₀
+  /-- A forgotten value: the content of a bottom `⊥(v₀, τ)` of `Ω`. -/
+  | bot {π : Path} {τ : BC.Value} : EnvRead Ω π (.bot (some v₀) τ) → HiddenRoot Γ Ω «λ» v₀
+
 /-- `hidden_constraints_valid(Γ, Ω)`: every hidden constraint `λ ≤ η` of `Γ` is
-    justified by a shared loan `ρ` of `Ω` with `Γ ⊢ λ ≤ ρ`, below which lies logically
-    (`HiddenLogicalRead`: segmented paths with the path conditions, jumping from a cyclic
-    mutable loan or a cyclic reserved borrow to the content of its partner) an ADT value
-    whose hidden list contains `η` (`doc/Proofs/llbca.typ`, § Lifetime contexts). -/
+    justified by a root `v₀` (`HiddenRoot`: the content of a shared loan `ρ` of `Ω` with
+    `Γ ⊢ λ ≤ ρ`, or a forgotten value — an anonymous binding or the content of a bottom), below
+    which lies logically (`HiddenLogicalRead`: segmented paths with the path conditions,
+    jumping from a cyclic mutable loan or a cyclic reserved borrow to the content of its
+    partner) an ADT value whose hidden list contains `η` (`doc/Proofs/llbca.typ`, § Lifetime
+    contexts). -/
 @[typst "phcvalid" [true, true] false]
 def HiddenConstraintsValid (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ c ∈ Γ.hconstraints,
-    ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (ρ : Option Lifetime) (v_l : Value) (v : Value),
-      EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) ∧ BC.LftLe Γ (some c.shorter) ρ ∧
+    ∃ (v₀ : Value) (v : Value),
       (∃ T n cons αs? τs vs ηs, v = .adt T n cons αs? τs vs ηs ∧ c.longer ∈ ηs) ∧
-      HiddenLogicalRead Γ Ω c.shorter v_l v
+      HiddenRoot Γ Ω c.shorter v₀ ∧
+      HiddenLogicalRead Γ Ω c.shorter v₀ v
 
 /-- `cyclic_sets_covered(Γ, Ω)`: the sets `Α_c` of the cyclic pairs are covered by
     lifetimes BC sees (`doc/Proofs/llbca.typ`, § Lifetime contexts): every cyclic pair has
