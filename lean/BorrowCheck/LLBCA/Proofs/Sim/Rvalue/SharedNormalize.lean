@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessB
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnghostHead
 public import BorrowCheck.LLBCA.Proofs.Typing.ViewSatLoans
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSpineInversion
 
 @[expose] public section
 
@@ -147,6 +148,50 @@ private theorem usableMutLoan_not_liveShrBorrow {Δ : TyVarCtx} {Γ : LftCtx}
   · cases hσ
   · cases hσ
 
+/-- The source of a chain of ExtSubtype-SharedBorrow steps ending at a shared borrow is a shared
+    borrow. -/
+private theorem shrCoreChain_source {Δ : TyVarCtx} {Γ : LftCtx} {a b : BC.Value}
+    (h : BC.ShrCoreChain D Δ.toBC Γ a b) :
+    ∀ {β : Option Lifetime} {σ : BC.Value}, b = .shrBorrow β σ →
+      ∃ (α : Option Lifetime) (σ' : BC.Value), a = .shrBorrow α σ' := by
+  induction h with
+  | refl =>
+      intro β σ hb
+      exact ⟨β, σ, hb⟩
+  | tail _ hs ih =>
+      intro β σ _
+      obtain ⟨α₁, β₁, τ₁, τ₁', hb₁, -, -, -⟩ := hs
+      exact ih hb₁
+
+/-- A bounded view at the content of a shared-borrow core is carried along a chain of
+    ExtSubtype-SharedBorrow steps: each step lowers the view to the step's target lifetime
+    (bounded by the bounds) and composes it with the content step (SharedSubtype-Lower then
+    SharedSubtype-Exists-Subsume). -/
+private theorem shrCoreChain_view {Δ : TyVarCtx} {Γ : LftCtx} {U : List (Option Lifetime)}
+    {w : Value} {a b : BC.Value} (h : BC.ShrCoreChain D Δ.toBC Γ a b) :
+    ∀ {α : Option Lifetime} {σ : BC.Value}, a = .shrBorrow α σ →
+      SharedSubtypeVTB D Δ U Γ (.sharedExists α) w σ → (∀ u ∈ U, BC.LftLe Γ α u) →
+      ∀ {β : Option Lifetime} {σ' : BC.Value}, b = .shrBorrow β σ' →
+        SharedSubtypeVTB D Δ U Γ (.sharedExists β) w σ' ∧ ∀ u ∈ U, BC.LftLe Γ β u := by
+  induction h with
+  | refl =>
+      intro α σ ha hv hU β σ' hb
+      rw [ha] at hb
+      injection hb with hαβ hσ
+      rw [BC.LftVar.monadLift_inj] at hαβ
+      subst hαβ hσ
+      exact ⟨hv, hU⟩
+  | tail _ hs ih =>
+      intro α σ ha hv hU β σ' hb
+      obtain ⟨α₁, β₁, τ₁, τ₁', hb₁, hc, hge, hst⟩ := hs
+      obtain ⟨hv₁, hU₁⟩ := ih ha hv hU hb₁
+      rw [hb] at hc
+      injection hc with hββ hσ
+      rw [BC.LftVar.monadLift_inj] at hββ
+      subst hββ hσ
+      exact ⟨.existsSubsume rfl (.lower rfl hge hU₁ hv₁) hst,
+        fun u hu => BC.LftLe.trans hge (hU₁ u hu)⟩
+
 /-- The measure is `|Ω.loanSet| - |V|`, as in the auxiliary induction behind
     `placeEval_shared_subtype` (see `Proofs/Sim/Rvalue/SharedAccess.lean`);
     this judgement has no BC access to shrink, so it is the *only* component.
@@ -154,16 +199,16 @@ private theorem usableMutLoan_not_liveShrBorrow {Δ : TyVarCtx} {Γ : LftCtx}
     and `Env.BorrowDepAcyclic` forbids revisiting one. -/
 private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
     ∀ (n : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId} {p : BC.Place}
-      {m : BC.ExtSubtypeMode} {v : Value} {π : Path} {β : Lifetime} {τ : BC.Value}
+      {m : BC.ExtSubtypeMode} {v : Value} {π : Path} {β : Lifetime} {τ τt : BC.Value}
       {U : List (Option Lifetime)},
     Env.WellFormedAndLive D Δ Γ Ω → Env.LoansHiddenSat Γ Ω →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ n →
     ExtModeLive Γ m →
     Place Γ Ω p .immut v π →
-    SharedSubtypeVTB D Δ U Γ m v (.shrBorrow β τ) → Value.ShcProv Γ Ω m v →
+    SharedSubtypeVTB D Δ U Γ m v τt → Value.ShcProv Γ Ω m v →
     Value.BoundsVisible Γ U → Value.ShcProvU Γ Ω U v →
     Value.AllValidLifetimes Γ v → BC.LftLive Γ β →
-    Env.ZeroReach Ω V v →
+    Env.ZeroReach Ω V v → τt.ShrSpine Γ → τt.shrCore = BC.Value.shrBorrow β τ →
     ∃ ℓ α₀ τ₀ α τ_b π_b ρ_b π_l vis γ v_l,
       Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ_b) π_b ∧
       BC.LftGe Γ (some α₀) (some β) ∧
@@ -176,74 +221,58 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   intro n
   induction n using Nat.strong_induction_on with
   | h n decrV =>
-  intro Γ Ω V p m v π β τ U hwf hsatL hacyc hVsub hVcard hmd hpl hrel hprov hvis hprovU hal hβlive hzr
-  generalize htarget : BC.Value.shrBorrow β τ = target at hrel
-  induction hrel generalizing p π with
-  | resLoan hv ha hb hp hc hm hs ih =>
+  intro Γ Ω V p m v π β τ τt U hwf hsatL hacyc hVsub hVcard hmd hpl hrel hprov hvis hprovU hal
+    hβlive hzr hsp hcore
+  induction hrel generalizing p π β τ with
+  | resLoan hv _ hb _ _ _ hs _ =>
       subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
-      rw [← htarget] at hs
-      have hroot := ExtReservedRoot.resLoan hmd hnotDead hs
-      simp only [ExtReservedRoot] at hroot
-      exact (hroot.not_live hβlive).elim
-  | resLoanExists hv hmρ _ _ ha hb hp hc hm hs ih =>
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hd
+      exact ((hd.1.leDead hb).not_live hal.2.2.1).elim
+  | resLoanExists _ hmρ _ _ _ hb _ _ _ hs _ =>
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hd
+      exact (hmd.2 _ hmρ (hd.1.leDead hb)).elim
+  | resBorrow _ _ _ _ _ hs | resBorrowExists _ _ _ _ _ _ hs =>
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp [BC.Value.ShrSpine] at hd
+  | cyclicResLoan hv hb _ hs =>
       subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hb)
-      rw [← htarget] at hs
-      have hroot := ExtReservedRoot.resLoan hmd hnotDead hs
-      simp only [ExtReservedRoot] at hroot
-      exact (hroot.not_live hβlive).elim
-  | resBorrow hv ha hb hm hf hs =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => (BC.LftDead.leDead hd ha).not_live hal.1
-      rw [← htarget] at hs
-      have hroot := ExtReservedRoot.resBorrow (current := .tuple []) hmd hnotDead hs
-      simp only [ExtReservedRoot] at hroot
-      exact (hroot.not_live hβlive).elim
-  | resBorrowExists hv hmρ ha hb hm hc hs =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd ha)
-      rw [← htarget] at hs
-      have hroot := ExtReservedRoot.resBorrow (current := .tuple []) hmd hnotDead hs
-      simp only [ExtReservedRoot] at hroot
-      exact (hroot.not_live hβlive).elim
-  | cyclicResLoan hv hb hm hs =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
-      rw [← htarget] at hs
-      exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hs hβlive).elim
-  | cyclicResLoanExists hv hmρ hb hm hs =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hb)
-      rw [← htarget] at hs
-      exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hs hβlive).elim
-  | cyclicResBorrow hv ht hb hm hf hc | cyclicResBorrowExists hv ht hmρ hb hm hc hs
-  | activatedResLoan hv ht hd hp hc hl ih | activatedResBorrow hv ht hb ih =>
-      have he := htarget.trans ht
-      cases he
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hd
+      exact ((hd.1.leDead hb).not_live hal.1).elim
+  | cyclicResLoanExists _ hmρ hb _ hs =>
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hd
+      exact (hmd.2 _ hmρ (hd.1.leDead hb)).elim
+  | cyclicResBorrow _ ht | cyclicResBorrowExists _ ht | activatedResBorrow _ ht =>
+      subst ht
+      simp [BC.Value.ShrSpine] at hsp
+  | activatedResLoan hv ht _ _ _ _ ih =>
+      subst hv ht
+      exact ih hwf hsatL hmd hpl.enter_output_activatedResLoan
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
+        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hsp hcore
   | activatedResLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_activatedResLoan
         (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
-        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hsp hcore
   | activatedResBorrowSkip hv hi ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_activatedResBorrow
         (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
-        (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+        (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hsp hcore
   | @shrBorrow _ _ m₀ _ _ ℓ α₀ τ₀ α targetα τ_b τ' hv hτ hge hinner =>
-      subst hv
-      injection (htarget.trans hτ) with hβ
+      subst hv hτ
+      simp only [BC.Value.shrCore] at hcore
+      injection hcore with hβ
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hβ
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
@@ -263,38 +292,39 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal hβlive
-        (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) hsp hcore
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_sharedLoan
         (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
-        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) hsp hcore
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_virtualMutLoan
         (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2.2.1 hβlive
-        (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) hsp hcore
   | fakeMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_fakeMutLoan
         (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
-        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) hsp hcore
   | ghost hv hinner ih =>
       subst hv
       exact ih hwf hsatL hmd hpl.enter_output_ghost
         (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
           (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal hβlive
-        (hzr.elem (Read.ghost rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.ghost rfl rfl (Read.base rfl rfl)) rfl) hsp hcore
   | deadShrBorrow hv hτ hge hshared =>
-      subst hv
-      injection (htarget.trans hτ) with hβ
+      subst hv hτ
+      simp only [BC.Value.shrCore] at hcore
+      injection hcore with hβ
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hβ
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
@@ -303,34 +333,20 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         hsourceWf.deadShrBorrow_lifetime_eq_none hal
       subst hnone
       exact (hge.not_le_none hβlive).elim
-  | mutLoan hv hle hmem hshared =>
+  | mutLoan hv hle _ hs | virtualMutLoan hv hle _ hs =>
       subst hv
-      have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
-      rw [← htarget] at hshared
-      exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hshared hβlive).elim
-  | mutLoanExists hv hmρ hle hmem hshared =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hle)
-      rw [← htarget] at hshared
-      exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hshared hβlive).elim
-  | virtualMutLoan hv hle hmem hshared =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
-      rw [← htarget] at hshared
-      exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hshared hβlive).elim
-  | virtualMutLoanExists hv hmρ hle hmem hshared =>
-      subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hle)
-      rw [← htarget] at hshared
-      exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hshared hβlive).elim
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hd
+      exact (not_dead_of_live_le hal.1 hle hd.1).elim
+  | mutLoanExists _ hmρ hle _ hs | virtualMutLoanExists _ hmρ hle _ hs =>
+      have hd := (hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp).1
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hd
+      exact (hmd.2 _ hmρ (hd.1.leDead hle)).elim
   | @cyclicMutLoan Uc Γc m₀ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- Of the shapes that can present a cyclic mutable loan as `shrBorrow (some β) τ`,
          only `MutableLoan-Dead-Left` is possible; it forces the
          `PlaceProj-CyclicMutableLoan` jump. -/
       subst hv
-      rw [← htarget] at hshared
       -- TODO(exadt-w3): SharedSubtype-CyclicMutableLoan now relates the view through the
       -- pinned relation `pn` (reference 30384077). Missing: the head inversion of a `Pin` at a
       -- mutable-loan source (`BC.ExtSubtype.mutLoan_source_inv` along pinned steps, whose
@@ -339,17 +355,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       have hsharedE := (sorry : ∀ {a b : BC.Value}, Pin D Δ (.ext Γc) ∅ m₀ a b →
         BC.ExtSubtype D Δ.toBC (.ext Γc) ∅ m₀ a b) hshared
       clear hshared
-      rcases hsharedE.mutLoan_source_inv hmd with
-        ⟨_, _, hσ, _⟩ | ⟨_, _, hσ, _⟩ | ⟨_, hσ⟩ |
-        ⟨_, _, _, hσ, _⟩ | ⟨_, _, hσ, hdeadb⟩ | ⟨hdeadβ, hsub⟩ |
-        ⟨_, _, _, _, _, hσ, _⟩ | ⟨_, _, _, _, hσ, _⟩
-      · cases hσ
-      · cases hσ
-      · cases hσ
-      · cases hσ
-      · injection hσ with hα hτ
-        subst hα
-        exact absurd hβlive hdeadb.not_live
+      have hsub : BC.ExtSubtype D Δ.toBC (.ext Γc) ∅ m₀ τ_view _ :=
+        BC.ExtSubtype.trans_ext
+          (BC.SharedSubtype.toExt hmd.1 (.sharedMutLoanRight rfl rfl rfl (.refl rfl))) hsharedE
       · /- `MutableLoan-Dead-Left`: the loan is transparent at the BC level, so the
            `PlaceProj-CyclicMutableLoan` jump is forced with nothing consumed on the
            BC side. `Env.ZeroReach` plus `Env.BorrowDepAcyclic` pay for it: `ℓ`
@@ -386,30 +394,56 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
           hwf hsatL hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
           (le_refl _) hmd (hpl.enter_output_cyclicMutLoan hborrow)
           hrelC hprovC hvis hprovUC halC hβlive
-          (Env.ZeroReach.jump hzr hborrow rfl hloanId)
-      · cases hσ
-      · cases hσ
-  | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih
-  | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
-      cases htarget.trans ht
-  | fnPtr hv ht => cases htarget.trans ht
-  | mutBorrow hv ht | mutBorrowExists hv ht | cyclicMutBorrow hv ht
-  | cyclicMutBorrowExists hv ht | deadMutBorrow hv ht | deadMutBorrowExists hv ht
-  | fakeMutLoan hv ht | fakeMutLoanExists hv ht | shrLoan hv ht | box hv ht | tuple hv ht
-  | botBot hv ht | adt hv ht | adtView hv ht | cons hv ht | lit hv ht | var hv ht =>
-      cases htarget.trans ht
-  | mutLoanRight ht | shrLoanRight ht
-  | resBorrowRight ht
-  | resLoanDeadRight ht | bot ht =>
-      cases htarget.trans ht
-  | existsSubsume =>
-      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ &β τ` in
-         `shared-exists(ρ^?)`. Needs the statement generalised to a view followed by a BC chain
-         (modes decreasing outwards through the SharedSubtype-Lower nodes) and the head
-         inversion of that chain (`ExtSubtype.shrBorrow_target_chain`): the source is a shared
-         borrow below loans whose mutable and reserved loans are dead, related by
-         ExtSubtype-SharedBorrow steps. -/
-      sorry
+          (Env.ZeroReach.jump hzr hborrow rfl hloanId) hsp hcore
+  | symbolicElim _ ht | symbolicSubtype _ ht | ifThenElseTrue _ ht | ifThenElseFalse _ ht
+  | fnPtr _ ht | mutBorrow _ ht | mutBorrowExists _ ht | cyclicMutBorrow _ ht
+  | cyclicMutBorrowExists _ ht | deadMutBorrow _ ht | deadMutBorrowExists _ ht | box _ ht
+  | tuple _ ht | botBot _ ht | adt _ ht | adtView _ ht | cons _ ht | lit _ ht | var _ ht =>
+      subst ht
+      simp [BC.Value.ShrSpine] at hsp
+  | resBorrowRight ht _ | bot ht _ =>
+      subst ht
+      simp [BC.Value.ShrSpine] at hsp
+  | fakeMutLoan hv ht _ _ ih =>
+      subst hv ht
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hsp
+      exact ih hwf hsatL hmd.strict hpl.enter_output_fakeMutLoan
+        (by rw [hmd.1.strict_eq]; exact Value.ShcProv.sharedStrict) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
+        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) hsp.2 hcore
+  | fakeMutLoanExists hv ht _ _ _ ih =>
+      subst hv ht
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hsp
+      exact ih hwf hsatL (ExtModeLive.sharedStrict _) hpl.enter_output_fakeMutLoan
+        Value.ShcProv.sharedStrict hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
+        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) hsp.2 hcore
+  | shrLoan hv ht _ ih =>
+      subst hv ht
+      exact ih hwf hsatL hmd hpl.enter_output_sharedLoan
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hal.2 hβlive
+        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) hsp hcore
+  | mutLoanRight ht _ ih =>
+      subst ht
+      simp only [BC.Value.ShrSpine, BC.LftVar.toFree?_monadLift] at hsp
+      rw [LftCtx.kill_eq_of_dead hsp.1] at ih
+      exact ih hwf hsatL (ExtModeLive.sharedStrict _) hpl Value.ShcProv.sharedStrict hvis hprovU
+        hal hβlive hzr hsp.2 hcore
+  | shrLoanRight ht _ ih | resLoanDeadRight ht _ _ _ _ ih =>
+      subst ht
+      exact ih hwf hsatL hmd hpl hprov hvis hprovU hal hβlive hzr hsp hcore
+  | existsSubsume _ _ hs ih =>
+      obtain ⟨hsp₁, hc⟩ := hs.shrCore_chain ⟨rfl, rfl⟩ hmd.2 hmd.1.ne_fnptr hsp
+      obtain ⟨β₁, τ₁, h₁⟩ := shrCoreChain_source (β := some β) hc hcore
+      have hge₁ := hc.lftGe (β := some β) h₁ hcore
+      obtain ⟨b₁, rfl, hb₁⟩ := BC.LftLe.live_right hge₁ β rfl hβlive
+      obtain ⟨ℓ, α₀, τ₀, α, τ_b, π_b, ρ_b, π_l, vis, γ, v_l, hpe, hα₀, hread_b, hEl, hγ, U', hU',
+        hbound, hview⟩ := ih hwf hsatL hmd hpl hprov hvis hprovU hal hb₁ hzr hsp₁ h₁
+      obtain ⟨hview', hU''⟩ := shrCoreChain_view (β := some β) hc h₁ hview hU' hcore
+      exact ⟨ℓ, α₀, τ₀, α, τ_b, π_b, ρ_b, π_l, vis, γ, v_l, hpe, BC.LftLe.trans hge₁ hα₀,
+        hread_b, hEl, BC.LftLe.trans hge₁ hγ, U', hU'', hbound, hview'⟩
   | lower hmρ hle hU hinner ih =>
       /- The inner view is in `shared-exists(ρ)` with `ρ` below the bounds: its mode is live
          (above the live outer one) and its provenance is the saturation below the bounds. -/
@@ -417,7 +451,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
           cases h
           exact hmd.2 _ hmρ (BC.LftDead.leDead hd hle)⟩
-      exact ih hwf hsatL hmdρ hpl (hprovU.prov hvis hU) hvis hprovU hal hβlive hzr htarget
+      exact ih hwf hsatL hmdρ hpl (hprovU.prov hvis hU) hvis hprovU hal hβlive hzr hsp hcore
 
 theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {m : BC.ExtSubtypeMode} {v : Value} {π : Path} {β : Lifetime}
@@ -441,6 +475,7 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         SharedSubtypeVTB D Δ U Γ (.sharedExists (some β)) v_l τ :=
   Place.normalize_sharedBorrow_aux Ω.loanSet.card (V := ∅) hwf hsatL hacyc
     (Finset.empty_subset _) (by simp) hmd hpl hrel hprov hvis hprovU hal hβlive Env.ZeroReach.empty
+    trivial rfl
 
 /-! ### Op-Copy reads below the ghost holders
 
