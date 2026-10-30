@@ -1037,7 +1037,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | addHiddenConstraint hlive hη hΓ hhcv hΩ =>
       subst Ω'
       exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
-  | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
+  | collapseLifetimes hmap heq hnot hαh hfixed hΓ hΩ =>
       rename_i σ α β
       subst Ω'
       exact ⟨Ω_l, .refl rfl, hEnv.substLifetimes hm σ, hm.substLifetimes σ⟩
@@ -1456,7 +1456,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hle : Γ.toLftCtx.Le (Γ.toLftCtx.addConstraint ⟨«λ», η⟩ hlv hη') :=
         ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
       exact ⟨hs.1.mono hle, hs.2⟩
-  | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
+  | collapseLifetimes hmap heq hnot hαh hfixed hΓ hΩ =>
       rename_i σ α β
       rw [hΓ.1]; subst hΩ
       have hfixes : ∀ γ ∈ Γ.frozen, σ γ = γ := by

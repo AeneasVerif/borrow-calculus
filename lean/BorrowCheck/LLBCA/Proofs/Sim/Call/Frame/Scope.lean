@@ -239,7 +239,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | freshLifetime hf _ hg he => exact congrArg envScope he
   | addConstraint ha hb hg he => exact congrArg envScope he
   | addHiddenConstraint hl hη hg hv he => exact congrArg envScope he
-  | collapseLifetimes hm he hf hfix hg hs =>
+  | collapseLifetimes hm he hf hαh hfix hg hs =>
       rw [hs]
       exact scope_substLifetimes _ _
   | substLifetimes hi hf hg hs =>

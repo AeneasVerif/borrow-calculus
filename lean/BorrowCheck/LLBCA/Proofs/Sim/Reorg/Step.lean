@@ -2027,7 +2027,7 @@ theorem collapse_sim_visible {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hsub := LftCtx.isSubst_substFixHidden ρ Γ hH hR hF
   have heq' := LftEq.of_toBC_not_hidden hαh hβh heq
   refine ⟨Γ.substFixHidden ρ hH hR hF, LftCtx.toBC_substFixHidden ρ Γ hH hR hF, rfl, ?_,
-    Reorg.single (DirectReorg.collapseLifetimes hmap heq' hfrozen hfix hsub rfl),
+    Reorg.single (DirectReorg.collapseLifetimes hmap heq' hfrozen hαh hfix hsub rfl),
     Env.SimInvariant.collapse hmap heq' hfrozen hfix hαh hβh hsub hinv⟩
   ext x
   change x ∈ Γ.frozen.image ρ ↔ x ∈ Γ.frozen
