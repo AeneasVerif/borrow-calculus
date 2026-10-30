@@ -145,6 +145,8 @@
 // The union `⋃_k U_k` of the binding budgets of the fields (HasType-Fold), written inline in
 // the reference.
 #let pmunion(ys) = $union.big #ys$
+// `⋃_j lifetimes_nl(τ_j)` over a list of BC types (`tyLftsUnion`).
+#let plftsnlunion(ts) = $union.big #helpers.plftsnl(ts)$
 // `bindable(v) = η⃗`: the Lean states the partial function `bindable` as a relation
 // (`Value.Bindable v η⃗`), defined only at a dead mutable borrow or an activated reserved loan.
 #let pbindableeq(v, etas) = $#helpers.pbindable(v) = #etas$

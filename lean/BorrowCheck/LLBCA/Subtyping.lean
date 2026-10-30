@@ -148,6 +148,12 @@ def lftBudgetSumExcept (Ys : List (Multiset Lifetime)) (i : Nat) : Multiset Life
 def lftBudgetUnion (Us : List (Multiset Lifetime)) : Finset Lifetime :=
   Us.foldr (fun U X => U.toFinset ∪ X) ∅
 
+/-- The union `⋃_j lifetimes_nl(τ_j)` of the lifetimes of a list of BC types (the type
+    arguments of the target of HasType-Fold and of the folding branch of Subtype-Adt). -/
+@[typst "plftsnlunion" [true] false]
+def tyLftsUnion (τs : List BC.Value) : Finset Lifetime :=
+  τs.foldr (fun τ X => τ.lifetimes ∪ X) ∅
+
 /-- Extended subtyping chain `chain(𝒟, Δ, Γ, Y, Α, m, τ_a, τ_b)`: a chain
     `τ_a = τ₀ ≤ τ₁ ≤ … ≤ τₙ = τ_b` of extended subtyping steps in mode `m`, step `i` in
     `Γ[exists := Γ.exists ∪ X_i]`, which together bind each lifetime at most as many times as
@@ -1191,6 +1197,7 @@ inductive HasTypeY :
       ηs.toFinset ∩ Γ.consumed = ∅ →
       (∀ i (hi : i < αs'.length), Γ.NotForbidden αs'[i]) →
       (∀ j (hj : j < τs'.length), Γ.NoForbidden τs'[j]) →
+      ηs.toFinset ∩ (optLftSet αs' ∪ tyLftsUnion τs') = ∅ →
       T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
       υs.length = (T_d.ctor n).fields.length →
       (hlenY : Ys.length = υs.length) →
@@ -1237,6 +1244,7 @@ inductive HasTypeY :
       Y₂ ≤ v_c.hiddenOf →
       Y₂ ≤ U →
       Y₂.toFinset ∩ Γ.consumed = ∅ →
+      Y₂.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ →
       Chain D Δ Γ Y₂ ∅ .regular τ_c τ'_c →
       Γ.NoForbidden τ'_c →
       HasTypeY D Δ (.ext Γ.ctx) ∅ v_c.hiddenOf v_c.hiddenOf v_c τ'_c →
@@ -1386,12 +1394,14 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
   /-- Subtype-CyclicMutableBorrow -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c v'_c : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c v'_c : Value} {Y : Multiset Lifetime},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       v' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
       LftGe Γ.ctx α β →
       BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p →
-      Chain D Δ Γ v_c.hiddenOf ∅ .regular τ_c τ'_c →
+      Chain D Δ Γ Y ∅ .regular τ_c τ'_c →
+      Y ≤ v_c.hiddenOf →
+      Y.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ →
       Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
       HasType D Δ Γ.ctx ∅ v'_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
@@ -1728,6 +1738,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         ηs.length = (T_d.ctorExists n).length ∧
+        ηs.toFinset ∩ (optLftSet αs' ∪ tyLftsUnion τs') = ∅ ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             HasType D Δ Γ.ctx Α vs'[k] τf[k]) →
