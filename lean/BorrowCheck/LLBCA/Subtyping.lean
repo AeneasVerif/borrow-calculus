@@ -142,6 +142,12 @@ def lftBudgetSum (Ys : List (Multiset Lifetime)) : Multiset Lifetime :=
 def lftBudgetSumExcept (Ys : List (Multiset Lifetime)) (i : Nat) : Multiset Lifetime :=
   (Ys.eraseIdx i).sum
 
+/-- The union `⋃_k U_k` of a list of finite multisets of lifetimes used as sets (the binding
+    budgets of the fields of HasType-Fold, `HasTypeY`). -/
+@[typst "pmunion" [true] false]
+def lftBudgetUnion (Us : List (Multiset Lifetime)) : Finset Lifetime :=
+  Us.foldr (fun U X => U.toFinset ∪ X) ∅
+
 /-- Extended subtyping chain `chain(𝒟, Δ, Γ, Y, Α, m, τ_a, τ_b)`: a chain
     `τ_a = τ₀ ≤ τ₁ ≤ … ≤ τₙ = τ_b` of extended subtyping steps in mode `m`, step `i` in
     `Γ[exists := Γ.exists ∪ X_i]`, which together bind each lifetime at most as many times as
@@ -1063,16 +1069,46 @@ abbrev Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Op
     (Α : BC.LftSet) (Y : Multiset Lifetime) (inside : Bool) (v : Value) : Prop :=
   ForgettableU D Δ Γ μ Α Y Y inside v
 
+/-- `𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥ ::= 𝒟, Δ, Γ, ∅, Α, hidden(v) ⊢_inside v ≤ ⊥`: forgettability
+    of an LLBC^α value without an enclosing mutable borrow being forgotten, its chains
+    binding the value's own hidden lifetimes. -/
+@[typst "jforgetv" [true, true, true, true, true, true], typstFold]
+abbrev Forgettable₀ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
+    (inside : Bool) (v : Value) : Prop :=
+  Forgettable D Δ Γ none Α v.hiddenOf inside v
+
+/-- `bindable(v)` (`doc/Proofs/llbca.typ`, § Basic): the list that HasType-Tail may bind at
+    `v`, defined only at a dead mutable borrow or an activated reserved loan (whose image does
+    not depend on the values it contains), where it is the list that `v` holds.
+    `Value.Bindable v ηs` states that `bindable(v)` is defined and is `ηs`: one constructor per
+    reference equation, and none at the other values, where `bindable(v)` is undefined. -/
+@[rules "Lists that HasType-Tail may bind", "Bindable",
+  typst "pbindableeq" [true, true] false]
+inductive Value.Bindable (v : Value) (ηs : List Lifetime) : Prop where
+  | deadMutBorrow : ∀ {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
+      Value.Bindable v ηs
+  | activatedResLoan : ∀ {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v_l : Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
+      Value.Bindable v ηs
+
 /-- Positional typing of an LLBC^α value as a BC type, `𝒟, Δ, Γ, Α, Y, U ⊢ v ≤ τ`
     (`doc/Proofs/llbca.typ`, § Basic): `Γ` is an extended lifetime context, the multiset `Y`
     is the budget funding the hidden lifetimes of `v`, and the multiset `U ⊆ Y` is the binding
     budget, the lifetimes the derivation may bind. A part of the value binds only lifetimes
-    hidden in its own subtree or left unused by its ancestors, never those of a sibling:
-    HasType-Tail binds lifetimes of the binding budget by a chain, HasType-Bot by a chain
-    followed by forgettability (checked with nothing consumed), and tuples and constructor applications split and fund the
+    hidden in its own subtree or left unused by its ancestors, never those of a sibling. A
+    typing binds a lifetime only where LLBC^α subtyping can bind it on the value itself:
+    HasType-Fold folds a constructor application with its own hidden list, in order;
+    HasType-Tail binds lifetimes of the binding budget by a chain only at a dead mutable
+    borrow or an activated reserved loan, from the list it holds (`Value.Bindable`);
+    HasType-CyclicMutableBorrow relates the current type of a cyclic mutable borrow to the
+    type of its content; and HasType-Bot binds by a chain followed by forgettability, both
+    within the hidden lifetimes of the value (forgettability is checked with nothing
+    consumed). Tuples and constructor applications split and fund the
     budgets as in Forgettable-Tuple and Forgettable-Adt, and, unlike them, each component
     sees the binding budgets allotted to its siblings as consumed (a
-    multiset used as a set stands for its support, `Multiset.toFinset`). The Lean budgets are
+    multiset used as a set stands for its support, `Multiset.toFinset`); the fields of a
+    constructor application see its list as consumed unless HasType-Fold binds it. The Lean budgets are
     finite multisets (`Multiset Lifetime`) so that this consumed set is a finite set; the root
     budgets `hidden(v)` of `HasType` are finite. -/
 @[rules "Positional typing of LLBCα values", "HasType",
@@ -1095,6 +1131,7 @@ inductive HasTypeY :
       Y₁ + Y₂ ≤ Y →
       U₁ + Y₂ ≤ U →
       U₁ ≤ Y₁ →
+      (Y₂ ≠ ∅ → ∃ ηs, Value.Bindable v ηs ∧ U₁ + Y₂ ≤ (ηs : Multiset Lifetime)) →
       Y₂.toFinset ∩ Γ.consumed = ∅ →
       Γ.NoForbidden τ' →
       HasTypeY D Δ Γ Α Y U v τ'
@@ -1132,8 +1169,41 @@ inductive HasTypeY :
       (∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k]) →
       (∀ k (hk : k < υs.length) (hk' : k < τs'.length) (hk'' : k < Ys.length)
           (hk''' : k < Us.length),
-        HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) Α
+        HasTypeY D Δ
+          (Γ.withConsumed (Γ.consumed ∪ ηs.toFinset ∪ (lftBudgetSumExcept Us k).toFinset)) Α
           Ys[k] Us[k] υs[k] τs'[k]) →
+      HasTypeY D Δ Γ Α Y U source target
+  /-- HasType-Fold -/
+  | fold : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {source : Value} {target : BC.Value} {T : String}
+      {T_d : BC.TypeDecl} {n : Nat} {αs? : Option (List (Option Lifetime))}
+      {αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {τf : List BC.Value} {Ys Us : List (Multiset Lifetime)},
+      source = .adt T n true αs? τs υs ηs →
+      target = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      n < T_d.constructors.length →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      ηs.length = (T_d.ctorExists n).length →
+      ηs.Nodup →
+      ηs.toFinset ∩ Γ.consumed = ∅ →
+      (∀ i (hi : i < αs'.length), Γ.NotForbidden αs'[i]) →
+      (∀ j (hj : j < τs'.length), Γ.NoForbidden τs'[j]) →
+      T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
+      υs.length = (T_d.ctor n).fields.length →
+      (hlenY : Ys.length = υs.length) →
+      (ηs : Multiset Lifetime) + lftBudgetSum Ys ≤ Y →
+      (∀ k (hk : k < υs.length) (hk' : k < Ys.length), υs[k].hiddenOf ≤ Ys[k]) →
+      (hlenU : Us.length = υs.length) →
+      (ηs : Multiset Lifetime) + lftBudgetSum Us ≤ U →
+      (∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k]) →
+      ηs.toFinset ∩ lftBudgetUnion Us = ∅ →
+      (∀ k (hk : k < υs.length) (hk' : k < τf.length) (hk'' : k < Ys.length)
+          (hk''' : k < Us.length),
+        HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) Α
+          Ys[k] Us[k] υs[k] τf[k]) →
       HasTypeY D Δ Γ Α Y U source target
   /-- HasType-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
@@ -1150,6 +1220,26 @@ inductive HasTypeY :
       U_c ≤ Y_c →
       U_c.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ →
       HasTypeY D Δ Γ (BC.LftSet.filterLe Γ.ctx α Α) Y_c U_c v_c τ'_c →
+      HasTypeY D Δ Γ Α Y U source target
+  /-- HasType-CyclicMutableBorrow. The content premise is the reference's
+      `has_type(𝒟, Δ, Γ, ∅, v_c, τ'_c)` written out, as `HasType` is defined from
+      `HasTypeY`. -/
+  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+      {Y U Y₂ : Multiset Lifetime} {source : Value} {target : BC.Value} {ℓ : LoanId}
+      {Α_c : BC.LftSet} {α β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value}
+      {v_c : Value},
+      source = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      target = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ.ctx α β →
+      Γ.NotForbidden α ∧ Γ.NotForbidden β →
+      BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p →
+      Γ.NoForbidden τ_p → Γ.NoForbidden τ'_p →
+      Y₂ ≤ v_c.hiddenOf →
+      Y₂ ≤ U →
+      Y₂.toFinset ∩ Γ.consumed = ∅ →
+      Chain D Δ Γ Y₂ ∅ .regular τ_c τ'_c →
+      Γ.NoForbidden τ'_c →
+      HasTypeY D Δ (.ext Γ.ctx) ∅ v_c.hiddenOf v_c.hiddenOf v_c τ'_c →
       HasTypeY D Δ Γ Α Y U source target
   /-- HasType-ReservedLoan -/
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
@@ -1196,11 +1286,12 @@ inductive HasTypeY :
       {Y U Y₁ : Multiset Lifetime} {v : Value} {target τ_b τ' : BC.Value} {X : Finset Lifetime},
       target = .bot τ_b →
       Y₁ + X.val ≤ U →
+      Y₁ + X.val ≤ v.hiddenOf →
       (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ Γ Y₁ Α .regular v.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      ForgettableU D Δ (BC.ExtLftCtx.ext Γ.ctx) none Α Y U false v →
+      Forgettable₀ D Δ (BC.ExtLftCtx.ext Γ.ctx) Α false v →
       CompatType D v τ_b →
       Γ.NoForbidden v.toBC →
       HasTypeY D Δ Γ Α Y U v target
@@ -1300,7 +1391,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       v' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
       LftGe Γ.ctx α β →
       BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p →
-      BC.ExtSubtype D Δ.toBC Γ ∅ .regular τ_c τ'_c →
+      Chain D Δ Γ v_c.hiddenOf ∅ .regular τ_c τ'_c →
       Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
       HasType D Δ Γ.ctx ∅ v'_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
@@ -1674,13 +1765,6 @@ def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α
         (∃ Γ' : BC.LftCtx, v'.AllValidLifetimes Γ') ∧
         subtypedValSequence D Δ Γ Α (Λ ∪ v.loanSet) v' τ_seq v_f
 
-/-- `𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥ ::= 𝒟, Δ, Γ, ∅, Α, hidden(v) ⊢_inside v ≤ ⊥`: forgettability
-    of an LLBC^α value without an enclosing mutable borrow being forgotten, its chains
-    binding the value's own hidden lifetimes. -/
-@[typst "jforgetv" [true, true, true, true, true, true], typstFold]
-abbrev Forgettable₀ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
-    (inside : Bool) (v : Value) : Prop :=
-  Forgettable D Δ Γ none Α v.hiddenOf inside v
 
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Subtype.refl
@@ -1756,12 +1840,16 @@ attribute [docRule "Exact"] HasTypeY.exact
 attribute [docRule "Tail"] HasTypeY.tail
 attribute [docRule "Tuple"] HasTypeY.tuple
 attribute [docRule "Cons"] HasTypeY.cons
+attribute [docRule "Fold"] HasTypeY.fold
 attribute [docRule "MutableBorrow"] HasTypeY.mutBorrow
+attribute [docRule "CyclicMutableBorrow"] HasTypeY.cyclicMutBorrow
 attribute [docRule "ReservedLoan"] HasTypeY.resLoan
 attribute [docRule "SharedLoan-Hidden"] HasTypeY.shrLoanHidden
 attribute [docRule "Ghost"] HasTypeY.ghost
 attribute [docRule "Box"] HasTypeY.box
 attribute [docRule "Bot"] HasTypeY.bot
+attribute [docRule "DeadMutableBorrow"] Value.Bindable.deadMutBorrow
+attribute [docRule "ActivatedReservedLoan"] Value.Bindable.activatedResLoan
 attribute [docRule "IfThenElse-True"] HasTypeY.ifThenElseTrue
 attribute [docRule "IfThenElse-False"] HasTypeY.ifThenElseFalse
 attribute [docRule "Literal"] SharedSubtypeVT.lit
