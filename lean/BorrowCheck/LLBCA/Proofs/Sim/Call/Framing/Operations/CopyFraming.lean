@@ -173,7 +173,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hw : Env.WellFormedAndLive D Δ Γ Ω)
-    (hc : Ω.ClosedCycles) (ha : Ω.BorrowDepAcyclic)
+    (hc : Ω.ClosedCycles) (ha : Ω.BorrowDepAcyclic) (hsatL : Env.LoansHiddenSat Γ Ω)
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hr : EnvRead Ω ρ v) (hm : ExtModeLive Γ m)
@@ -196,7 +196,8 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     wellFormedAndLive_restore hforward hback rfl
       (tyVars_copyContext hf hcs hty) hvarsΞ hw
   obtain ⟨out, hcopied, hto, hout⟩ :=
-    Value.sharedCopy hw.declsWf ⟨hm.1, fun ρ he hd => hm.2 ρ he (hback.lftDead hd)⟩ hwΞ hc ha hr
+    Value.sharedCopy hw.declsWf ⟨hm.1, fun ρ he hd => hm.2 ρ he (hback.lftDead hd)⟩ hwΞ hc ha
+      (hsatL.equiv hforward hback rfl) hr
       (hwΞ.allLive_of_envRead hr)
       (hrel.equiv hforward hback)
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
@@ -243,7 +244,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨v, π', ρ, hp, hrel, hr, hal, hng⟩ := shared_place_peelGhost hp₀ hrel₀ hr₀ hal₀
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
-    shared_copy_framed hf hcs hty hw hc ha hvars hr hm hrel halτ hcopy
+    shared_copy_framed hf hcs hty hw hc ha (hsat.loansHiddenSat hhwf.2.1.2.2) hvars hr hm hrel
+      halτ hcopy
   have hhwfOut : HiddenWf D Γ (Env.consAnon out (Env.consAnonList held Ω)) :=
     HiddenWf.consAnon hcopied.noAdt
       (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2))

@@ -112,6 +112,24 @@ theorem Env.SharedLoansIn.consAnon {v : Value} (Ω : Env)
     | zero => exact absurd (consAnon_envRead_zero.mp hrd) (hr _ _ _ _ _ _ _ _ _)
     | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hrd⟩
 
+/-- Pushing values that hold no shared loan and no jump target reads no new shared loan and no
+    new jump target. -/
+theorem Env.SharedLoansIn.consAnonList {vs : List Value} (Ω : Env)
+    (h : ∀ v ∈ vs, (∀ P vis ℓ ρ v_l, ¬ Read v P (.shrLoan vis ℓ ρ v_l)) ∧
+      (∀ P ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+        ¬ Read v P (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)) ∧
+      (∀ P vis ℓ Α β₀ β τ_f τs v_c, ¬ Read v P (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c))) :
+    Env.SharedLoansIn (Env.consAnonList vs Ω) Ω := by
+  induction vs with
+  | nil =>
+      rw [Env.consAnonList_nil]
+      exact Env.SharedLoansIn.refl Ω
+  | cons v vs ih =>
+      rw [Env.consAnonList_cons]
+      obtain ⟨h₁, h₂, h₃⟩ := h v List.mem_cons_self
+      exact (Env.SharedLoansIn.consAnon _ h₁ h₂ h₃).trans
+        (ih fun w hw => h w (List.mem_cons_of_mem _ hw))
+
 /-- A write strictly below a cyclic mutable borrow or a cyclic reserved loan leaves its
     constructor and its other components. -/
 theorem Write.out_jump_of_cons {old new out : Value} {e : PathElem} {S : PathElems}
@@ -310,6 +328,23 @@ theorem ShcClosed.of_saturated {Γ : LftCtx} {Ω : Env}
       ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read hr hP⟩
   case neg =>
     exact BC.LftLe.deadLe (BC.LftDead.mem hlive)
+
+/-- The saturation of the contents of the shared loans is kept by an environment change whose
+    shared loans and jump targets are those of `Ω`. -/
+theorem Env.LoansHiddenSat.of_sharedLoansIn {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.LoansHiddenSat Γ Ω) (hin : Env.SharedLoansIn Ω' Ω) : Env.LoansHiddenSat Γ Ω' := by
+  intro π_l vis ℓ ρ_ℓ v_l ρ hl hρ hρh lam η w hlam hlog hadt
+  obtain ⟨π', hl'⟩ := hin.1 hl
+  exact h hl' hρ hρh lam η w hlam (hlog.of_jumpsIn hin.2) hadt
+
+/-- The saturation of the contents of the shared loans only depends on the orderings and the
+    hidden lifetimes of the context. -/
+theorem Env.LoansHiddenSat.equiv {Γ Γ' : LftCtx} {Ω : Env} (h : Env.LoansHiddenSat Γ Ω)
+    (hle : BC.Ctx.Le Γ Γ') (hle' : BC.Ctx.Le Γ' Γ) (hH : Γ'.hidden = Γ.hidden) :
+    Env.LoansHiddenSat Γ' Ω := by
+  intro π_l vis ℓ ρ_ℓ v_l ρ hl hρ hρh lam η w hlam hlog hadt
+  rw [hH] at hρh
+  exact hle.lftLe (h hl (hle'.lftLe hρ) hρh lam η w (hle'.lftLe hlam) (hlog.mono hle') hadt)
 
 /-- **The contents of the shared loans of a saturated environment are saturated** below every
     lifetime `ρ` which is not hidden and is below the loan's lifetime: a constraint `λ ≤ η`

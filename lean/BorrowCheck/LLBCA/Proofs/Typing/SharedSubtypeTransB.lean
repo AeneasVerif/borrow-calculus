@@ -130,12 +130,13 @@ private theorem ModeOk.view {mx mv : BC.ExtSubtypeMode} (h : ModeOk mx mv)
     the view is in a `shared-exists` mode, those recorded below every mode bounded by `U`
     (`Value.SatBelowModes`, used at a SharedSubtype-Lower node), and the lifetimes stored in
     `v` are live (`Value.AllValidLifetimes`, used to lower the BC premise of a loan rule at a
-    SharedSubtype-Lower node). The last two conjuncts are not required in `shared-strict`,
-    where no SharedSubtype-Lower node occurs. -/
+    SharedSubtype-Lower node) or `∅ ∈ U` (the SharedSubtype-Lower nodes are then in dead modes,
+    where the BC premise of a loan rule lowers without liveness). The last two conjuncts are not
+    required in `shared-strict`, where no SharedSubtype-Lower node occurs. -/
 private def ShcOkB (Γ : LftCtx) (U : List (Option Lifetime)) (m : BC.ExtSubtypeMode)
     (v : Value) : Prop :=
   Value.SatBelowMode Γ ∅ m v ∧ (∀ ρ, m = .sharedExists ρ → Value.SatBelowModes Γ ∅ U v) ∧
-    ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v
+    ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v ∨ none ∈ U
 
 /-- Discharges `Value.AllValidLifetimes Γ v → Value.AllValidLifetimes Γ w` for a value `v`
     wrapping `w`. -/
@@ -171,7 +172,7 @@ private theorem ShcOkB.sub {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.Ex
     (hal : Value.AllValidLifetimes Γ v → Value.AllValidLifetimes Γ w := by avl_child) :
     ShcOkB Γ U m w :=
   ⟨Value.SatBelowMode.sub (fun _ => hsub _) h.1, fun ρ hm => (h.2.1 ρ hm).sub (fun _ => hsub _),
-    fun ρ hm => hal (h.2.2 ρ hm)⟩
+    fun ρ hm => (h.2.2 ρ hm).imp_left hal⟩
 
 private theorem ShcOkB.child {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode}
     {v w : Value}
@@ -182,7 +183,7 @@ private theorem ShcOkB.child {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.
     ShcOkB Γ U m w :=
   ⟨Value.SatBelowMode.child (fun _ => heq _ (fun h => by cases h)) h.1,
     fun ρ hm => (h.2.1 ρ hm).sub (fun _ => (heq _ (fun h => by cases h)).symm.subset),
-    fun ρ hm => hal (h.2.2 ρ hm)⟩
+    fun ρ hm => (h.2.2 ρ hm).imp_left hal⟩
 
 /-- The recorded constraints of `v` in its own mode. -/
 private theorem ShcOkB.shc {Γ : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode}
@@ -208,7 +209,7 @@ private inductive VTIB0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : List
   | absorb {v : Value} {τ : BC.Value} :
       (∀ {τ' : BC.Value}, BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ τ' →
         SharedSubtypeVTB D Δ U Γ m v τ') →
-      (∀ {ρ ρ' : Option Lifetime} {τ' : BC.Value}, Value.AllValidLifetimes Γ v →
+      (∀ {ρ ρ' : Option Lifetime} {τ' : BC.Value}, Value.AllValidLifetimes Γ v ∨ none ∈ U →
         D.WellFormed → BC.Value.WellFormed D Δ.toBC τ →
         m = .sharedExists ρ → LftLe Γ ρ' ρ → (∀ u ∈ U, LftLe Γ ρ u) →
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') τ τ' →
@@ -517,6 +518,27 @@ private theorem lowerResBorrowLive {Δ : TyVarCtx} {Γ : LftCtx} {ρ ρ' α β :
   · exact Or.inl hd
   · exact Or.inr (lowerHead hD (hs.wf_bwd hD hτ) (Or.inr ⟨_, _, _, _, rfl, Or.inr hd⟩) hle hs)
 
+/-- A mode bounded by a list of bounds containing `∅` is dead. -/
+private theorem deadOfNone {Γ : LftCtx} {U : List (Option Lifetime)} {ρ : Option Lifetime}
+    (hU : ∀ u ∈ U, LftLe Γ ρ u) (hnone : none ∈ U) : LftDead Γ ρ :=
+  BC.LftDead.empty.leDead (hU none hnone)
+
+/-- `lowerHead` for a mutable loan in a dead mode. -/
+private theorem lowerDeadMode {Δ : TyVarCtx} {Γ : LftCtx} {ρ ρ' β : Option Lifetime}
+    {X τ : BC.Value} (hD : D.WellFormed) (hτ : BC.Value.WellFormed D Δ.toBC τ)
+    (hle : LftLe Γ ρ' ρ) (hρ : LftDead Γ ρ)
+    (hs : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ) (.mutLoan β X) τ) :
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') (.mutLoan β X) τ :=
+  lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl (.deadLe hρ)⟩) hle hs
+
+/-- `lowerHead` for a reserved borrow in a dead mode. -/
+private theorem lowerDeadModeRB {Δ : TyVarCtx} {Γ : LftCtx} {ρ ρ' α β : Option Lifetime}
+    {p f τ : BC.Value} (hD : D.WellFormed) (hτ : BC.Value.WellFormed D Δ.toBC τ)
+    (hle : LftLe Γ ρ' ρ) (hρ : LftDead Γ ρ)
+    (hs : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ) (.resBorrow α p β f) τ) :
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ') (.resBorrow α p β f) τ :=
+  lowerHead hD (hs.wf_bwd hD hτ) (Or.inr ⟨_, _, _, _, rfl, Or.inl (.deadLe hρ)⟩) hle hs
+
 /-- Classification of a bounded shared-typing derivation (see `VTIB`). -/
 private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVarCtx}
     {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
@@ -538,13 +560,16 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
   | deadShrBorrow hv ht hα hs => subst hv ht; exact .base <| .deadShrBorrow rfl hα hs
   | mutLoan hv hα hmem hs =>
       exact .base <| .absorb (fun hstep => .mutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hal hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle hU hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · -- The initial lifetime `α₀ ≤ β` of the loan is live.
-            subst hv
-            simp only [Value.AllValidLifetimes] at hal
-            exact absurd hal.1 (hd.leDead hα).not_live
+          · rcases hal with hal | hnone
+            · -- The initial lifetime `α₀ ≤ β` of the loan is live.
+              subst hv
+              simp only [Value.AllValidLifetimes] at hal
+              exact absurd hal.1 (hd.leDead hα).not_live
+            · exact .mutLoan hv hα hmem
+                (BC.ExtSubtype.trans_ext (lowerDeadMode hD hτ hle (deadOfNone hU hnone) hs) hstep)
           · exact .mutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | mutLoanExists hv hm hα hmem hs =>
       subst hm
@@ -555,13 +580,16 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hα⟩) hle hs) hstep))
   | virtualMutLoan hv hα hmem hs =>
       exact .base <| .absorb (fun hstep => .virtualMutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hal hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle hU hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · -- The initial lifetime `α₀ ≤ β` of the loan is live.
-            subst hv
-            simp only [Value.AllValidLifetimes] at hal
-            exact absurd hal.1 (hd.leDead hα).not_live
+          · rcases hal with hal | hnone
+            · -- The initial lifetime `α₀ ≤ β` of the loan is live.
+              subst hv
+              simp only [Value.AllValidLifetimes] at hal
+              exact absurd hal.1 (hd.leDead hα).not_live
+            · exact .virtualMutLoan hv hα hmem
+                (BC.ExtSubtype.trans_ext (lowerDeadMode hD hτ hle (deadOfNone hU hnone) hs) hstep)
           · exact .virtualMutLoan hv hα hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | virtualMutLoanExists hv hm hα hmem hs =>
       subst hm
@@ -573,13 +601,9 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
             (BC.ExtSubtype.trans_ext (lowerHead hD (hs.wf_bwd hD hτ) (Or.inl ⟨_, _, rfl, Or.inl hα⟩) hle hs) hstep))
   | cyclicMutLoan hv hmem hs =>
       exact .base <| .absorb (fun hstep => .cyclicMutLoan hv hmem (hs.snoc hstep))
-        (fun hal hD hτ hm' hle _ hstep => by
+        (fun _ _ _ hm' hle _ hstep => by
           subst hm'
-          /- TODO(exadt-w1): absorb lowering for SharedSubtype-CyclicMutableLoan. Since reference
-             30384077 its premise is the pinned relation `pn`, whose steps may be taken in longer
-             shared-exists modes: this case should now close by concatenating pins
-             (`Pin.lowerExists` then `Pin.snoc` with `hstep`). -/
-          sorry)
+          exact .cyclicMutLoan hv hmem ((Pin.lowerExists hle hs).snoc hstep))
   | fakeMutLoan hv ht hα hi => subst hv ht; exact .base <| .fakeMutLoan rfl hα hi
   | fakeMutLoanExists hv ht hm hα hi => subst hv ht; exact .base <| .fakeMutLoanExists rfl hm hα hi
   | virtualMutLoanSkip hv hi =>
@@ -595,13 +619,16 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
   | shrLoan hv ht hi => subst hv ht; exact .base <| .shrLoan rfl hi
   | resBorrow hv ha hb hmem hf hs =>
       exact .base <| .absorb (fun hstep => .resBorrow hv ha hb hmem hf (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hal hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle hU hstep => by
           subst hm'
           rcases lowerResBorrowLive hD hτ hle hs with hd | hs'
-          · -- The initial lifetime `α₀ ≤ α'` of the reserved borrow is live.
-            subst hv
-            simp only [Value.AllValidLifetimes] at hal
-            exact absurd hal.1 (hd.leDead ha).not_live
+          · rcases hal with hal | hnone
+            · -- The initial lifetime `α₀ ≤ α'` of the reserved borrow is live.
+              subst hv
+              simp only [Value.AllValidLifetimes] at hal
+              exact absurd hal.1 (hd.leDead ha).not_live
+            · exact .resBorrow hv ha hb hmem hf
+                (BC.ExtSubtype.trans_ext (lowerDeadModeRB hD hτ hle (deadOfNone hU hnone) hs) hstep)
           · exact .resBorrow hv ha hb hmem hf (BC.ExtSubtype.trans_ext hs' hstep))
   | resBorrowExists hv hm ha hb hmem hf hs =>
       subst hm
@@ -649,13 +676,16 @@ private theorem SharedSubtypeVTB.toVTIB {U : List (Option Lifetime)} {Δ : TyVar
           sorry)
   | cyclicResLoan hv hb hmem hs =>
       exact .base <| .absorb (fun hstep => .cyclicResLoan hv hb hmem (BC.ExtSubtype.trans_ext hs hstep))
-        (fun hal hD hτ hm' hle _ hstep => by
+        (fun hal hD hτ hm' hle hU hstep => by
           subst hm'
           rcases lowerMutLoanLive hD hτ hle hs with hd | hs'
-          · -- The initial lifetime `β₀ ≤ β'` of the loan is live.
-            subst hv
-            simp only [Value.AllValidLifetimes] at hal
-            exact absurd hal.1 (hd.leDead hb).not_live
+          · rcases hal with hal | hnone
+            · -- The initial lifetime `β₀ ≤ β'` of the loan is live.
+              subst hv
+              simp only [Value.AllValidLifetimes] at hal
+              exact absurd hal.1 (hd.leDead hb).not_live
+            · exact .cyclicResLoan hv hb hmem
+                (BC.ExtSubtype.trans_ext (lowerDeadMode hD hτ hle (deadOfNone hU hnone) hs) hstep)
           · exact .cyclicResLoan hv hb hmem (BC.ExtSubtype.trans_ext hs' hstep))
   | cyclicResLoanExists hv hm hb hmem hs =>
       subst hm
@@ -727,7 +757,7 @@ private theorem VTIB0.push {Δ : TyVarCtx} {Γ : LftCtx} {U : List (Option Lifet
     {ρ ρ' : Option Lifetime} {mv : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hwτ : BC.Value.WellFormed D Δ.toBC τ)
     (hτ : PushShape τ) (hm : mv = .sharedExists ρ') (hle : LftLe Γ ρ' ρ)
-    (hU : ∀ u ∈ U, LftLe Γ ρ u) (hal : Value.AllValidLifetimes Γ v)
+    (hU : ∀ u ∈ U, LftLe Γ ρ u) (hal : Value.AllValidLifetimes Γ v ∨ none ∈ U)
     (h : VTIB0 D Δ Γ U (.sharedExists ρ) v τ) :
     VTIB0 D Δ Γ U mv v τ := by
   subst hm
@@ -1141,7 +1171,7 @@ private theorem Value.WellFormed.adt_hidden_nil {Δ : TyVarCtx} {Γ : LftCtx} {�
 
 /-- Bounded shared subtyping from well-formed LLBCα values composes with BC extended
     subtyping in `ext(Γ)`, in every shared mode (the bounded copy of `SharedSubtypeVT.trans`). -/
-theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ Γwf : LftCtx}
+theorem SharedSubtypeVTB.trans_or {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     {Αwf Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {allowDead : Bool} {v : Value} {τ τ' : BC.Value}
     (hm : m.IsShared)
@@ -1149,7 +1179,7 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
     (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
     (hsat : Value.SatBelowMode Γ ∅ m v)
     (hsatU : Value.SatBelowModes Γ ∅ U v)
-    (hal : ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v)
+    (hal : ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v ∨ none ∈ U)
     (h : SharedSubtypeVTB D Δ U Γ m v τ)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α m τ τ') :
     SharedSubtypeVTB D Δ U Γ m v τ' := by
@@ -2431,3 +2461,35 @@ theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ 
                   (ShcOkB.sub (fun _ => Value.sharedHiddenConstraints_adt_subset k hk) hshc (avlAdtGet k hk)) (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf h' (BC.Ctx.Le.refl _) ⟨hm, Or.inl rfl⟩
     ⟨hsat, fun _ _ => hsatU, hal⟩ h
+
+/-- **Composition of a bounded view with a BC step** (`SharedSubtypeVTB.trans_or`) for a value
+    whose lifetimes are live while the view is in a `shared-exists` mode. -/
+theorem SharedSubtypeVTB.trans {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ Γwf : LftCtx}
+    {Αwf Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {allowDead : Bool} {v : Value} {τ τ' : BC.Value}
+    (hm : m.IsShared)
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
+    (hsat : Value.SatBelowMode Γ ∅ m v)
+    (hsatU : Value.SatBelowModes Γ ∅ U v)
+    (hal : ∀ ρ, m = .sharedExists ρ → Value.AllValidLifetimes Γ v)
+    (h : SharedSubtypeVTB D Δ U Γ m v τ)
+    (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α m τ τ') :
+    SharedSubtypeVTB D Δ U Γ m v τ' :=
+  SharedSubtypeVTB.trans_or hm hD hwf hsat hsatU (fun ρ hρ => Or.inl (hal ρ hρ)) h h'
+
+/-- The hidden constraints recorded below a dead mode hold: their shorter lifetimes are below
+    the mode, hence dead. -/
+theorem Value.SatBelowMode.of_dead {Γ : LftCtx} {H : Finset Lifetime} {ρ : Option Lifetime}
+    {v : Value} (hρ : LftDead Γ ρ) : Value.SatBelowMode Γ H (.sharedExists ρ) v := by
+  intro r hr lam _ hlam c hc
+  cases hr
+  obtain ⟨ρ', hm, hle, -⟩ := Value.sharedHiddenConstraints_witness v _ c hc
+  cases hm
+  exact .deadLe ((hρ.leDead hlam).leDead hle)
+
+/-- The hidden constraints recorded below the modes bounded by a list containing `∅` hold. -/
+theorem Value.SatBelowModes.of_none {Γ : LftCtx} {H : Finset Lifetime}
+    {U : List (Option Lifetime)} {v : Value} (hnone : none ∈ U) :
+    Value.SatBelowModes Γ H U v :=
+  fun _ hρ _ => Value.SatBelowMode.of_dead (BC.LftDead.empty.leDead (hρ none hnone))
