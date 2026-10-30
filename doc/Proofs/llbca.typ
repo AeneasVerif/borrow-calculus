@@ -1378,6 +1378,7 @@ $
         quad {#ov($eta_l$)} inter #cs($Gamma$) = emptyset$,
       $forall i. thin alpha'^?_i in.not #lforbidden($Gamma$)
         quad forall j. thin #pnoforbidden($Gamma$, $tau'_j$)$,
+      ${#ov($eta_l$)} inter ({#ov($alpha'^?_i$)} union union.big_j #plftsnl($tau'_j$)) = emptyset$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j,
         #dconsexistsat($T_d$, $n$, $l$) |-> eta_l}$,
@@ -1416,7 +1417,8 @@ $
         quad #pnoforbidden($Gamma$, $tau_p$) quad #pnoforbidden($Gamma$, $tau'_p$)$,
       $Y_2 subset.eq #phiddenof($v_c$)
         quad Y_2 subset.eq U
-        quad Y_2 inter #cs($Gamma$) = emptyset$,
+        quad Y_2 inter #cs($Gamma$) = emptyset
+        quad Y_2 inter ({alpha^?, beta^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$)) = emptyset$,
       $#ch($Gamma$, $Y_2$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)
         quad #pnoforbidden($Gamma$, $tau'_c$)$,
       $#phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau'_c$)$,
@@ -2247,7 +2249,9 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-CyclicMutableBorrow],
       $Gamma tack.r alpha^? >= beta^?
         quad #xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
-        quad #ch($Gamma$, $#phiddenof($v_c$)$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)$,
+        quad #ch($Gamma$, $Y$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)$,
+      $Y subset.eq #phiddenof($v_c$)
+        quad Y inter ({alpha^?, beta^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$)) = emptyset$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$,
           $Lambda union {ell}$, $v_c$, $v'_c$)
         quad #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_c$)$,
@@ -2587,6 +2591,7 @@ value is composed with BC shared subtyping, which needs closed types).
        quad #ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
        and n < #dfield($T_d$, "constructors").#kw("length") and \
        quad #ov($eta_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length") and \
+       quad {#ov($eta_l$)} inter ({#ov($alpha'^?_i$)} union union.big_j #plftsnl($tau'_j$)) = emptyset and \
        quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
          #dat($T_d$, "typeVars", $j$) |-> tau'_j,
          #dconsexistsat($T_d$, $n$, $l$) |-> eta_l} thin #kw("in") \
