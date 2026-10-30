@@ -1165,17 +1165,13 @@ else {
 
 === Invariant join (Polonius legacy) <sec-example-invariant-join>
 
-The following comes from the official rustc test suite and is supported by Polonius
+The following is adapted from the official rustc test suite
+(#link("https://github.com/rust-lang/rust/blob/48ebae9cef6fdb1af495e692a0811634f308e447/tests/ui/nll/polonius/flow-sensitive-invariance.rs")[`tests/ui/nll/polonius/flow-sensitive-invariance.rs`]) and is supported by Polonius
 legacy (but not by NLL nor Polonius next).
 
 ```rust
-use std::cell::Cell;
-
-struct Invariant<'a>(Cell<&'a ()>);
-
-fn create<'a>() -> Invariant<'a> {
-    Invariant(Cell::new(&()))
-}
+struct Invariant<'a>; // invariant in 'a
+fn create<'a>() -> Invariant<'a>;
 
 fn choose<'a, 'b>(choice: bool) -> Result<Invariant<'a>, Invariant<'b>> {
     let value = create();
