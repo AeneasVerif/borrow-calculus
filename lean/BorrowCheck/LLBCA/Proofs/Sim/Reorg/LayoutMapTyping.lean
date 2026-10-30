@@ -529,7 +529,9 @@ private theorem Value.Bindable.layoutMap (φ : Lifetime → Lifetime) {v : Value
 
 /-- **Positional typing along `L_φ`**: a well-formed value typed at a closed structurally
     well-formed type, in a context binding nothing, has its image typed at the image of the
-    type. -/
+    type. HasType-Fold: each field, typed at the image of its field type, steps to the field
+    type of the mapped type arguments, which is layout equivalent to it
+    (`TypeDecl.fieldTypes_layoutEquivalent_of_args`, `ExtSubtype.of_layout`). -/
 theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (h : HasTypeY D Δ Γ Α Y U v τ) :
@@ -594,13 +596,89 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
         simp only [List.getElem_map]
         exact ih k hk₀ hk₁ hk'' hk''' hD (hwf_υs.get k hk₀) (hw.2.2 _ (List.getElem_mem hk₁))
           (hc.2 _ (List.getElem_mem hk₁)) hE
-  | fold =>
-      intro _ _ _ _ _ _ _
-      -- TODO(exadt-w3): HasType-Fold along `L_φ`: the image of the folded target
-      -- `L_φ(T⟨α⃗'⟩⟨τ⃗'⟩)` must again be the folded type of the images of the fields; missing:
-      -- `L_φ` commuting with `T_d.fieldTypes` (the field types of the mapped arguments are the
-      -- images of the field types, up to layout equivalence and a binding-free retyping step).
-      sorry
+  | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU hall ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hsrc htgt hσ
+      have hwT := hw
+      obtain ⟨⟨T_d', hd', hlenα', hlenτ'⟩, hwτ'⟩ := BC.Value.WellFormedL.adt_iff.mp hw
+      obtain rfl := hd.unique hd'
+      simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hc
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, hwf_υs, -⟩ := hwf
+      have hcτ' : ∀ τ ∈ τs', τ.Closed := hc.2
+      have hwτ'm : ∀ τ ∈ τs'.map (BCL φ), τ.WellFormedL D Δ.toBC := by
+        intro τ hτ
+        obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ
+        exact BC.wfL_lm' φ hD (hwτ' σ hσ) (hcτ' σ hσ)
+      have hcτ'm : ∀ τ ∈ τs'.map (BCL φ), τ.Closed := by
+        intro τ hτ
+        obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ
+        exact BCValue.closed_layoutMap φ (hcτ' σ hσ)
+      have hwT₁ : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) (τs'.map (BCL φ))).WellFormedL
+          D Δ.toBC :=
+        BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα', by simpa using hlenτ'⟩, hwτ'm⟩
+      simp only [Value.layoutMap, BCValue.layoutMap, ↓reduceIte]
+      refine .fold rfl rfl hd hn hlenα (by simpa using hlenτ) (fun j hj => ?_) hlenη hnodup hcs
+        hnfα (fun j hj => ?_) ?_ rfl (by simpa using hlenυ) (by simpa using hlenY) hsum
+        (fun k hk hk' => ?_) (by simpa using hlenU) hsumU hUs hdisjU
+        (fun k hk hk' hk'' hk''' => ?_)
+      · have hj' : j < τs'.length := by simpa [hlenτ] using hj
+        have hwj := hwτ' _ (List.getElem_mem hj')
+        have hcj := hcτ' _ (List.getElem_mem hj')
+        simp only [List.getElem_map]
+        exact ((hcompat j (by simpa using hj)).substLifetimes φ).trans
+          ((BC.Compat.self_substLifetimes φ hD hwj hcj).symm.trans
+            (BC.Compat.self_layoutMap φ hD hwj hcj))
+      · simp only [List.getElem_map]
+        exact (hnfτ j (by simpa using hj)).layoutMap φ
+      · have hu : ∀ l : List BC.Value, tyLftsUnion (l.map (BCL φ)) = tyLftsUnion l := by
+          intro l
+          induction l with
+          | nil => rfl
+          | cons σ σs ihσ =>
+            simp only [tyLftsUnion, List.map_cons, List.foldr_cons] at ihσ ⊢
+            rw [BCValue.lifetimes_layoutMap, ihσ]
+        rw [hu]
+        exact hηd
+      · simp only [List.getElem_map, Value.hiddenOf_layoutMap]
+        exact hfund k (by simpa using hk) hk'
+      · have hk₀ : k < υs.length := by simpa using hk
+        have hkf : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length := by
+          simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+          exact hk'
+        have hwk := BC.TypeDecl.fieldTypes_wellFormedL (n := n) (γs := ηs.map some) hD hd hwT k
+          hkf (BC.Values.LC_iff.mpr hc.2)
+        have hck := BC.TypeDecl.fieldTypes_getElem_closed hD hd (BC.Values.LC_iff.mpr hc.2) k hkf
+        have hwk₁ := BC.TypeDecl.fieldTypes_wellFormedL (n := n) (γs := ηs.map some) hD hd hwT₁ k
+          hk' (BC.Values.LC_iff.mpr hcτ'm)
+        have hck₁ := BC.TypeDecl.fieldTypes_getElem_closed hD hd (BC.Values.LC_iff.mpr hcτ'm) k
+          hk'
+        have hres := ih k hk₀ hkf hk'' hk''' hD (hwf_υs.get k hk₀) hwk hck hE
+        have hnfk := (hall k hk₀ hkf hk'' hk''').noForbidden_target
+        have hl : BC.Value.LayoutEquivalent D (BCL φ (T_d.fieldTypes n αs' τs' (ηs.map some))[k])
+            (T_d.fieldTypes n αs' (τs'.map (BCL φ)) (ηs.map some))[k] :=
+          (BCValue.layoutEquivalent_layoutMap hD _ φ hwk hck).symm.trans
+            (TypeDecl.fieldTypes_layoutEquivalent_of_args hD hd n αs' (ηs.map some) hlenτ'
+              (by simpa using hlenτ') hwτ' hcτ' hwτ'm hcτ'm (fun i hi hi' => by
+                simp only [List.getElem_map]
+                exact BCValue.layoutEquivalent_layoutMap hD _ φ (hwτ' _ (List.getElem_mem hi))
+                  (hcτ' _ (List.getElem_mem hi))) k hkf hk')
+        have hnfb : (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)).NoForbidden
+            (T_d.fieldTypes n αs' (τs'.map (BCL φ)) (ηs.map some))[k] :=
+          hnfk.of_subset fun _ hx => BC.TypeDecl.fieldTypes_lifetimes_mono rfl
+            (fun _ _ _ => Or.inl rfl)
+            ⟨by simp, fun j _ _ => by
+              simp only [List.getElem_map, BCValue.lifetimes_layoutMap]
+              exact subset_rfl⟩
+            k hk' hkf hx
+        have hstep := (BC.ExtSubtype.of_layout hD hl (BCValue.closed_layoutMap φ hck) hck₁
+          (BC.wfL_lm' φ hD hwk hck) hwk₁
+          (Γ := Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) Α .regular hE
+          (hnfk.layoutMap φ) hnfb).1
+        simp only [List.getElem_map]
+        exact .tail (Y₂ := 0) hres (Chain.of_ext hstep) (by simp) (by simp) (hUs k hk''' hk'')
+          (by simp) (by simp) hnfb
   | @cyclicMutBorrow Γ Α Y U Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hs ht
       hge hnf hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc_c hnfc _ ih =>
       intro hD _ _ hwf hw hc hE
