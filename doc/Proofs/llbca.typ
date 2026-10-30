@@ -1262,8 +1262,8 @@ $
     and forall i. thin #xs($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X_i$)$, $Alpha$, $m$, $tau_(i-1)$, $tau_i$).
 $
 
-The *pinned* relation $#pn($Gamma$, $Alpha$, $m$, $tau_a$, $tau_b$)$ holds if, for some lifetimes $f_i$ not in
-$Gamma$, $tau_a$ and $tau_b$ and some $kappa_i in Gamma.#kw("live")$, $tau_a$ and $tau_b$ are related by the
+The *pinned* relation $#pn($Gamma$, $Alpha$, $m$, $tau_a$, $tau_b$)$ holds if, for some pairwise distinct lifetimes $f_i$ not in
+$Gamma$, $tau_a$ and $tau_b$ and some $kappa_i in Gamma.#kw("live")$ (not necessarily distinct), $tau_a$ and $tau_b$ are related by the
 reflexive-transitive closure of the steps
 $#xs($#lxwith($Gamma'$, "exists", $#ex($Gamma$) union X$)$, $Alpha$, $m'$, $tau$, $tau'$)$ in
 $Gamma' = #lextendc($Gamma union {#ov($f_i$)}$, ${f_i <= kappa_i, kappa_i <= f_i | i}$)$, for any set
