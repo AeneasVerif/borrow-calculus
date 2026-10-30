@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.BC.Proofs.LftMapTransport
+public import BorrowCheck.BC.Proofs.ExtModeLower
 
 @[expose] public section
 
@@ -604,15 +605,34 @@ theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx
         exact ⟨hbc.wf_fwd hD ih.1, ih.2.trans (rawExists_toStepM hΘ (Or.inl rfl)
           (mutBorrowExists_lift_raw hD hγΘ ih.1 hbc))⟩
       case inr =>
-        -- TODO(exadt-w1): a pinned step in a longer mode `shared-exists(μ)` (`r ≤ μ`, where
-        -- `shared-exists(r) = cross(shared-exists(ρ), γ)`) cannot be lifted under `&γ mut`
-        -- by ExtSubtype-MutableBorrow-Exists: with `γ` dead, every outer mode
-        -- `shared-exists(ρ')` (`ρ ≤ ρ'`) crosses `γ` into `shared-exists(min(ρ', γ))`, which
-        -- is not `μ` when `μ ≰ γ`; when `μ ≤ γ` the step must still be moved to an equivalent
-        -- dead mode (`ExtSubtype.mono_gen_rp`, renaming a bound `γ` as in
-        -- `Pin.mutBorrowExists_lift_step`). Needs a mode-shortening lemma for extended
-        -- subtyping under a dead borrow, or pins of shared cores whose steps stay in mode.
-        sorry
+        -- a pinned step in a longer mode `shared-exists(μ)` (`r ≤ μ`, where
+        -- `shared-exists(r) = cross(shared-exists(ρ), γ)`): `r` is dead (`γ` is, and `r` is
+        -- `γ` or below it), so the step is lowered to `shared-exists(r)`
+        -- (`ExtSubtype.lower_dead`) and lifted as in the case above
+        have hrΘ : BC.ExtSubtypeMode.cross Θ (.sharedExists ρ) γ = .sharedExists r := by
+          rw [hcross]
+          exact hr
+        have hrdead : BC.LftDead Θ r := by
+          have hr' := hrΘ
+          simp only [BC.ExtSubtypeMode.cross] at hr'
+          split_ifs at hr' with h₁ h₂
+          · cases hr'
+            exact Pin.dead_of_le_dead h₁ hγΘ
+          · cases hr'
+            exact hγΘ
+        by_cases hrX : BC.ExtLftCtx.NotForbidden ⟨Θ, X, ∅⟩ r
+        case pos =>
+          have hlow := hbc.lower_dead (Or.inr ⟨μ, rfl⟩) hrdead hrX
+          rw [← hrΘ] at hlow
+          exact ⟨hlow.wf_fwd hD ih.1, ih.2.trans (rawExists_toStepM hΘ (Or.inl rfl)
+            (mutBorrowExists_lift_raw hD hγΘ ih.1 hlow))⟩
+        case neg =>
+          -- TODO(exadt-w4): the pinned step in the longer mode binds the dead crossing
+          -- lifetime `r` (`shared-exists(r) = cross(shared-exists(ρ), γ)`), so it cannot be
+          -- lowered to `shared-exists(r)` in its own context (the `-Exists` rules ask the mode
+          -- lifetime not to be forbidden); needs the step renamed to bind a fresh lifetime
+          -- first, as in `mutBorrowExists_lift_raw`.
+          sorry
   refine ⟨fs, κs, ⟨hA.1, hA.2.1, fun f hf => ?_, hA.2.2.2⟩,
     Relation.ReflTransGen.head ⟨∅, _, Or.inl rfl, by rw [Pin.ext_ctx, ← hΘ]; exact hfirst⟩
       (key τ_c hc).2⟩
