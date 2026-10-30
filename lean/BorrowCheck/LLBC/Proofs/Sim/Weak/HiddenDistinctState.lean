@@ -450,10 +450,15 @@ theorem DirectReorg.hiddenListsDistinct {D : BC.DeclCtx} {Δ : TyVarCtx}
       case pos =>
         /- TODO(exadt-w3): Reorg-CollapseLifetimes may collapse a lifetime `α` of a hidden
            list onto a distinct lifetime `β` of a hidden list when `Γ ⊢ α = β`, merging two
-           hidden lists. Excluding it needs a Lean-only invariant on the lifetime context: no
-           two distinct hidden lifetimes are equal in `Γ` (e.g. a rank on the hidden
-           lifetimes strictly decreasing along every non-reflexive constraint whose shorter
-           end is hidden, which Reorg-Subtype-Exists and with_hidden preserve). -/
+           hidden lists. No Lean-only context invariant excludes it: Rv-SharedBorrow-Fresh
+           accepts a hidden `β` (`Γ ⊢ β`), so with ADT values `A` hiding `[η]` and `B` hiding
+           `[θ]`, borrowing `A` at `β = θ` and `B` at `β = η` records `θ ≤ η` and `η ≤ θ`
+           (`shc_close`, valid through the new shared loans). After collapsing `η` onto `θ`,
+           InstExists-Reveal of `A` (`θ ↦ γ`) leaves `γ ∉ hidden(Γ_l)` in the list of `B`, so
+           `ExecutionState` fails after Eval-Match whatever distinctness is recorded. Needs a
+           rule decision: Reorg-CollapseLifetimes with `α ∉ hidden(Γ)` (BC never collapses a
+           hidden lifetime), or Rv-SharedBorrow-* with `β ∉ hidden(Γ)` together with a
+           Lean-only invariant that no two distinct hidden lifetimes are equal in `Γ`. -/
         sorry
   | substLifetimes hinj hfixes hΓ hΩ' =>
       subst hΩ'

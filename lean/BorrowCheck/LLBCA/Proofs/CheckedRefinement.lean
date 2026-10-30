@@ -26,7 +26,10 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     v'.MutBorrowLinked D Δ Γ Ω ∧
     v'.SharedBorrowLinked D Δ Γ Ω ∧
     (b = .anon → Forgettable₀ D Δ (.ext Γ) ∅ false v') ∧
-    (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ)
+    (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ) ∧
+    /- Lean-only: a named root keeps a BC image free of hidden lifetimes (the named-binding
+       clause of `hidden_wf`). -/
+    (∀ x, b = .named x → v'.toBC.lifetimes ∩ Γ.hidden = ∅)
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/

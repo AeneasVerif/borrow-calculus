@@ -209,7 +209,7 @@ theorem EnvWrite.refine_cyclicBase
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
-          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
+          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_, ?_⟩
         · intro hAnon
           exact Forgettable.of_hiddenOf_eq (w := root)
             (hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot
@@ -222,6 +222,13 @@ theorem EnvWrite.refine_cyclicBase
           have hfr := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
           exact hfr.write hwrite.eraseHidden.eraseCyclicSets
             (hall _ (hfr.read hread.eraseHidden.eraseCyclicSets))
+        · intro x hx
+          -- TODO(exadt-w3): `lifetimes(toBC(target)) ∩ Γ.hidden = ∅` for a named root:
+          -- `target` is the root with a cyclic base refined (`CyclicRepr`, whose stored BC
+          -- types may change by BC subtyping); the root's image is hidden-free (`hidden_wf`),
+          -- so this needs the new stored types (chosen from BC types by the caller) to mention
+          -- no hidden lifetime.
+          exact sorry
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
@@ -385,7 +392,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
-          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
+          hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_, ?_⟩
         · intro hAnon
           exact hwrite.rebase_cyclicBase_forgettable_root hread hs
             (hinv.core.anonDroppable hmem hAnon) (hroot.weak hwf.declsWf) ⟨rfl, rfl⟩
@@ -394,6 +401,13 @@ theorem EnvWrite.rebase_cyclicBase_from_current
             rw [Env.outFrames_bindings]
             rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
           exact hallE _ (hinv.core.outerFrozen _ (List.mem_of_getElem? houtget))
+        · intro x hx
+          -- TODO(exadt-w3): `lifetimes(toBC(target)) ∩ Γ.hidden = ∅` for a named root:
+          -- `target` is the root with a cyclic base refined (`CyclicRepr`, whose stored BC
+          -- types may change by BC subtyping); the root's image is hidden-free (`hidden_wf`),
+          -- so this needs the new stored types (chosen from BC types by the caller) to mention
+          -- no hidden lifetime.
+          exact sorry
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
