@@ -96,11 +96,12 @@ theorem HiddenPathConds.restrict {Γ₁ Γ₂ : BC.LftCtx} {lam₁ lam₂ : Life
     (hmono : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γ₁ (some lam₁) (some y) →
       BC.LftLe Γ₂ (some lam₂) (some y))
     (h : HiddenPathConds Γ₁ lam₁ v P) : HiddenPathConds Γ₂ lam₂ v P :=
-  ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr =>
-      hmono _ (hv.append hr).mutBorrow_mem_lifetimesNL (h.1 P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr),
+  ⟨h.1, h.2.1, fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr =>
+      hmono _ (hv.append hr).mutBorrow_mem_lifetimesNL
+        (h.2.2.1 P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hr),
     fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hr =>
       hmono _ (hv.append hr).resLoan_mem_lifetimesNL
-        (h.2 P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hr)⟩
+        (h.2.2.2 P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hr)⟩
 
 /-- A logical read starting at a value of `Ω` only depends on the orderings from its shorter
     lifetime to the lifetimes of `Ω`. -/
@@ -262,7 +263,9 @@ theorem Value.BoundAtLoan.relocateLive {Ω Ω' : Env} {Γk : BC.LftCtx} {α₀ :
   · obtain ⟨vis₂, α₂, c₂, hy⟩ :=
       htr hconds (hro.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hRw hlog'
     exact hfin (HiddenLogicalRead.step (e := .loan) rfl
-      (fun _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hy)
+      (fun _ _ _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ hv => by cases hv)
+      (fun _ _ _ _ _ _ he _ => by cases he)
+      (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hy)
 
 end BorrowCheck.LLBCA
 

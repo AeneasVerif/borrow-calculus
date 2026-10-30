@@ -757,14 +757,24 @@ theorem BCValue.lifetimes_layoutMap (φ : Lifetime → Lifetime) :
 private theorem HiddenPathConds.layoutMap {φ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     {«λ» : Lifetime} {v : Value} {P : PathElems} (h : HiddenPathConds Γ «λ» v P) :
     HiddenPathConds Γ «λ» (v.layoutMap φ) P := by
-  obtain ⟨hmb, hrl⟩ := h
-  refine ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb => ?_,
+  obtain ⟨hcmb, hcrl, hmb, hrl⟩ := h
+  refine ⟨fun P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hP hb => ?_,
+    fun P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs v_c hP hb => ?_,
+    fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb => ?_,
     fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb => ?_⟩
   case refine_1 =>
     obtain ⟨w₀, hb₀, hw₀⟩ := Read.layoutMap_inv φ P₁ hb
+    obtain ⟨τ_p_0', τ_p', τ_c_0', τ_c', v_c', rfl, -⟩ := Value.layoutMap_eq_cyclicMutBorrow hw₀
+    exact hcmb P₁ P₂ ℓ' Α_c α τ_p_0' τ_p' τ_c_0' τ_c' v_c' hP hb₀
+  case refine_2 =>
+    obtain ⟨w₀, hb₀, hw₀⟩ := Read.layoutMap_inv φ P₁ hb
+    obtain ⟨τ_f', τs', v_c', rfl, -⟩ := Value.layoutMap_eq_cyclicResLoan hw₀
+    exact hcrl P₁ P₂ vis' ℓ' Α_c β₀ β τ_f' τs' v_c' hP hb₀
+  case refine_3 =>
+    obtain ⟨w₀, hb₀, hw₀⟩ := Read.layoutMap_inv φ P₁ hb
     obtain ⟨τ_p_0', τ_p', v_c', rfl, -⟩ := Value.layoutMap_eq_mutBorrow hw₀
     exact hmb P₁ P₂ ℓ' α₀ α τ_p_0' τ_p' v_c' hP hb₀
-  case refine_2 =>
+  case refine_4 =>
     obtain ⟨w₀, hb₀, hw₀⟩ := Read.layoutMap_inv φ P₁ hb
     obtain ⟨τ_p', v_c', τ_f', τs', rfl, -⟩ := Value.layoutMap_eq_resLoan hw₀
     exact hrl P₁ P₂ res ℓ' α₀ α τ_p' v_c' vis' β₀ β τ_f' τs' hP hb₀

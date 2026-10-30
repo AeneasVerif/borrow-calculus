@@ -2188,7 +2188,9 @@ private theorem RetargetedBindings.boundAtLoan {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       ⟨rfl, hnd, _, _, _, rfl, BC.LftLe.refl rfl⟩ (hsteps_o.segTargets ℓ)
     obtain ⟨-, -, vis₁, α₁, c₁, rfl, -⟩ := hky
     exact hfin (HiddenLogicalRead.step (e := .loan) rfl
-      (fun _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hy)
+      (fun _ _ _ _ _ _ _ _ he _ => by cases he) (fun _ _ _ _ _ _ _ _ _ hv => by cases hv)
+      (fun _ _ _ _ _ _ he _ => by cases he)
+      (fun _ _ _ _ _ _ _ _ _ _ _ _ hv => by cases hv) hy)
 
 private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead : Bool}

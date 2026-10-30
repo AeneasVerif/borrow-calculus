@@ -8,10 +8,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.LLBCA
 
-/-- The provenance of the mode is inherited along a one-step read that crosses no mutable
-    borrow and no reserved loan. -/
+/-- The provenance of the mode is inherited along a one-step read that enters no cyclic mutable
+    borrow and no cyclic reserved loan, and crosses no mutable borrow and no reserved loan. -/
 theorem Value.ShcProv.ofRead1 {Γ : LftCtx} {Ω : Env} {m : BC.ExtSubtypeMode} {v w : Value}
     {e : PathElem} (hr : Read v [e] w)
+    (hcmb : ∀ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c, e = .cycle →
+      v ≠ .cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
+    (hcrl : ∀ vis' ℓ' Α_c β₀ β τ_f τs v_c, e = .loan →
+      v ≠ .cyclicResLoan vis' ℓ' Α_c β₀ β τ_f τs v_c)
     (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
     (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
       v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
@@ -19,7 +23,7 @@ theorem Value.ShcProv.ofRead1 {Γ : LftCtx} {Ω : Env} {m : BC.ExtSubtypeMode} {
   obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
   have hcw : w = c := hrc.det (.base rfl rfl)
   subst hcw
-  exact h.child hc hmb hrl
+  exact h.child hc hcmb hcrl hmb hrl
 
 
 

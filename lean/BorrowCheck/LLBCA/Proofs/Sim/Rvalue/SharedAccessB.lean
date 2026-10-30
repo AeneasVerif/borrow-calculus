@@ -72,14 +72,19 @@ theorem Value.ShcProvU.prov {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)
   cases hm
   exact h r (hvis r hρ) hρ
 
-/-- A component reached without crossing a mutable borrow or a reserved loan. -/
+/-- A component reached without entering a cyclic mutable borrow or a cyclic reserved loan,
+    and without crossing a mutable borrow or a reserved loan. -/
 theorem Value.ShcProvU.child {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)} {v w : Value}
     {e : PathElem} (hc : v.childAt e = some w)
+    (hcmb : ∀ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c, e = .cycle →
+      v ≠ .cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
+    (hcrl : ∀ vis' ℓ' Α_c β₀ β τ_f τs v_c, e = .loan →
+      v ≠ .cyclicResLoan vis' ℓ' Α_c β₀ β τ_f τs v_c)
     (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
     (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
       v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
     (h : Value.ShcProvU Γ Ω U v) : Value.ShcProvU Γ Ω U w :=
-  fun ρ hρ hρU => (h ρ hρ hρU).child hc hmb hrl
+  fun ρ hρ hρU => (h ρ hρ hρU).child hc hcmb hcrl hmb hrl
 
 /-- The content of the cyclic mutable borrow of a cyclic mutable loan. -/
 theorem Value.ShcProvU.cml_content {Γ : LftCtx} {Ω : Env} {U : List (Option Lifetime)}
@@ -277,8 +282,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
         hal.2.2.1 halσ (hread.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hmd
-            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hi
       exact ⟨va, π', .enterActivatedResLoan rfl he, ht, hl⟩
   | ghost hv hi ih =>
@@ -286,8 +291,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
         hal halσ (hread.append (.ghost rfl rfl (.base rfl rfl)))
         (hzr.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hmd
-            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hi
       exact ⟨va, π', .enterGhost rfl he, ht, hl⟩
   | activatedResBorrowSkip hv hi ih =>
@@ -295,8 +300,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
       obtain ⟨va, π', he, ht, hl⟩ := ih hwf hsb hsatL _ hσ₀ (pre ++ [PathElem.loan]) _
         hal.2.2.1 halσ (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hmd
-            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hi
       exact ⟨va, π', .enterActivatedResBorrow rfl he, ht, hl⟩
   | activatedResLoan hv ht hd hp hc hl ih =>
@@ -403,8 +408,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap vs[tupleIndex]
               ⟨_, _, hmd, hcomponents tupleIndex hiValue,
-                hprov.child (e := .field tupleIndex) (by exact List.getElem?_eq_getElem hiValue)
-                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .field tupleIndex) (by exact List.getElem?_eq_getElem hiValue)
+                hprov.child (e := .field tupleIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
+                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .field tupleIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
                   (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩
               _ rfl targetTypes[tupleIndex] rfl
               (pre ++ [PathElem.field tupleIndex]) _
@@ -540,7 +545,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_inner ⟨_, _, hmd, hinner,
-                hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩ _ rfl τ' rfl
+                hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩ _ rfl τ' rfl
               (pre ++ [PathElem.loan]) _
               hal.2 halσ.unfoldStep.2
               (hread.append
@@ -570,8 +575,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hsb hsatL hacyc hVempty hCardEmpty hacc_inner hcap v_inner ⟨_, _, hmd, hinner,
-                hprov.child (e := .deref) rfl (fun _ _ _ _ _ _ _ => by simp)
-                  (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he), hvis, hprovU.child (e := .deref) rfl (fun _ _ _ _ _ _ _ => by simp)
+                hprov.child (e := .deref) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ => by simp)
+                  (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he), hvis, hprovU.child (e := .deref) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ => by simp)
                   (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he)⟩ _ rfl τ' rfl
               (pre ++ [PathElem.deref]) _
               hal halσ.unfoldStep
@@ -590,8 +595,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           (hread.append
             (Read.bot rfl rfl (Read.base rfl rfl)))
           (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) hmd
-            (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .bot) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
       exact ⟨v_a, π', PlaceEval.enterVirtualBottom rfl hpe, hrel, hal_a⟩
   | shrLoanLeft hv hinner ih =>
@@ -602,8 +607,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           (hread.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) hmd
-            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
       have hk' : k' ≠ .mut := by
         intro hk
@@ -622,8 +627,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
           (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl)
           hmd
-            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
       have hallow' : k' = .immut ∨ ∃ δ, k' = .deref δ := by
         cases hcap with
@@ -1017,8 +1022,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
           (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl)
           hmd
-            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
-            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+            (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hvis (hprovU.child (e := .loan) rfl (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ he => nomatch he)
             (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) hacc hinner
       exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
@@ -1059,8 +1064,8 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap vs[fieldIndex]
               ⟨_, _, hmd, hcomponents fieldIndex hiValue,
-                hprov.child (e := .field fieldIndex) (by exact List.getElem?_eq_getElem hiValue)
-                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .field fieldIndex) (by exact List.getElem?_eq_getElem hiValue)
+                hprov.child (e := .field fieldIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
+                  (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp), hvis, hprovU.child (e := .field fieldIndex) (by exact List.getElem?_eq_getElem hiValue) (fun _ _ _ _ _ _ _ _ => by simp) (fun _ _ _ _ _ _ _ _ => by simp)
                   (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)⟩
               _ rfl fieldValues[fieldIndex] rfl
               (pre ++ [PathElem.field fieldIndex]) _

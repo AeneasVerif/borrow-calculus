@@ -64,10 +64,38 @@ theorem Value.PlainSatBelow.of_hwrap {Γ' : LftCtx} {ρ : Lifetime} {v v' : Valu
     case inl => exact ⟨vs, rfl⟩
     case inr => exact hW'.hwrap_adt_source hS'
   obtain ⟨vs', rfl⟩ := hadt'
-  obtain ⟨hmb, hrl⟩ := hP
+  obtain ⟨hcmb, hcrl, hmb, hrl⟩ := hP
   refine h lam η R hlam ⟨T, n, cons, αs?, τs, vs', ηs, hreadR, hη⟩
-    ⟨?_, ?_⟩ ?_
+    ⟨?_, ?_, ?_, ?_⟩ ?_
   case refine_1 =>
+    intro P₁ P₂ ℓ'' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hPe hb
+    rcases Write.hwrap_origin hcur hwrite hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+    case inl => cases hx
+    case inr =>
+      have hb₀' : ∃ v_c₀, Read v Q₁ (.cyclicMutBorrow ℓ'' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c₀) := by
+        rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+        case inl => exact ⟨v_c, hb₀⟩
+        case inr =>
+          obtain ⟨c₀, rfl⟩ := hW'.hwrap_cyclicMutBorrow_target_eq hS'
+          exact ⟨c₀, hb₀⟩
+      obtain ⟨v_c₀, hb₀⟩ := hb₀'
+      obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hPe
+      exact hcmb Q₁ P₂' ℓ'' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c₀ hP' hb₀
+  case refine_2 =>
+    intro P₁ P₂ vis' ℓ'' Α_c β₀ β τ_f τs' v_c hPe hb
+    rcases Write.hwrap_origin hcur hwrite hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+    case inl => cases hx
+    case inr =>
+      have hb₀' : ∃ v_c₀, Read v Q₁ (.cyclicResLoan vis' ℓ'' Α_c β₀ β τ_f τs' v_c₀) := by
+        rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+        case inl => exact ⟨v_c, hb₀⟩
+        case inr =>
+          obtain ⟨c₀, rfl⟩ := hW'.hwrap_cyclicResLoan_target_eq hS'
+          exact ⟨c₀, hb₀⟩
+      obtain ⟨v_c₀, hb₀⟩ := hb₀'
+      obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hPe
+      exact hcrl Q₁ P₂' vis' ℓ'' Α_c β₀ β τ_f τs' v_c₀ hP' hb₀
+  case refine_3 =>
     intro P₁ P₂ ℓ'' α₀' α τ_p_0 τ_p v_c hPe hb
     rcases Write.hwrap_origin hcur hwrite hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
     case inl => cases hx
@@ -81,7 +109,7 @@ theorem Value.PlainSatBelow.of_hwrap {Γ' : LftCtx} {ρ : Lifetime} {v v' : Valu
       obtain ⟨v_c₀, hb₀⟩ := hb₀'
       obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hPe
       exact hmb Q₁ P₂' ℓ'' α₀' α τ_p_0 τ_p v_c₀ hP' hb₀
-  case refine_2 =>
+  case refine_4 =>
     intro P₁ P₂ res ℓ'' α₀' α τ_p v_c vis' β₀ β τ_f τs' hPe hb
     rcases Write.hwrap_origin hcur hwrite hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
     case inl => cases hx
@@ -95,7 +123,7 @@ theorem Value.PlainSatBelow.of_hwrap {Γ' : LftCtx} {ρ : Lifetime} {v v' : Valu
       obtain ⟨v_c₀, hb₀⟩ := hb₀'
       obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hPe
       exact hrl Q₁ P₂' res ℓ'' α₀' α τ_p v_c₀ vis' β₀ β τ_f τs' hP' hb₀
-  case refine_3 =>
+  case refine_5 =>
     intro P₁ e P₂ x hPe hx hop
     rcases Write.hwrap_origin hcur hwrite hx with ⟨-, rfl⟩ | ⟨Q₁, w₀, hQ₁, hx₀, hrel⟩
     case inl => exact (hop : False).elim
