@@ -430,8 +430,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     (hsourceWf :
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target).WellFormed D Δ Γ Α true)
-    (hseg : Value.SegLive Γ source target) :
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source)
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) := {
@@ -442,7 +441,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
   sharedView := Value.SharedTransform.cyclicMutBorrow_sharedView (Γ := Γ) ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
   shcRev := Value.ShcRev.of_empty
     (fun _ _ => Value.sharedHiddenConstraints_cyclicMutBorrow _ _ _ _ _ _ _)
-  segLive := hseg.cyclicMutBorrow
+  segLive := .of_cyclicMutBorrow
 }
 
 private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
@@ -1545,14 +1544,12 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
         hreadInner hlocal).mutBorrow hD ℓ α₀ α τ_p_0 τ_p
           hsourceWf htargetWf
   | @cyclicMutBorrow source new target v_c v'_c ℓ A β τ_p_0 τ_p τ_c_0 τ_c
-      P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hread hlocal
+      P Q hsource hP htarget hinner =>
+      intro hsourceWf htargetWf _ _
       subst source
       subst target
-      subst P
       exact Value.SharedTransform.cyclicMutBorrow ℓ A β τ_p_0 τ_p τ_c_0 τ_c
         hsourceWf htargetWf
-        (ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 (hread.after_child rfl) hlocal).segLive
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
       intro hsourceWf htargetWf hread hlocal

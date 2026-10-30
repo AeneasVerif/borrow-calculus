@@ -117,7 +117,7 @@ theorem children {source target : Value}
       refine ⟨e :: Q', w', Read.cons_iff.mpr ⟨c', hc', hr'⟩, hk', ?_⟩
       intro Γ lam h
       have hh := hhead Γ lam (ShcPath.head h)
-      exact ShcPath.step hc' hh.1 hh.2 (hcond Γ lam (ShcPath.tail hc h))
+      exact ShcPath.step hc' hh.1 hh.2.1 hh.2.2.1 hh.2.2.2 (hcond Γ lam (ShcPath.tail hc h))
 
 /-- A value which is no key and none of whose children a segment with live path conditions may
     enter (a leaf which is no key, a mutable borrow or a reserved loan of dead initial
@@ -145,7 +145,7 @@ theorem of_deadMutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime
   refine of_noLive (fun ℓk hk _ => hk.elim) ?_
   intro e c hc β hβ hh
   cases e with
-  | deref => exact not_le_dead hβ hdead (hh.1 ℓ α₀ α τ_p_0 τ_p v_c rfl rfl)
+  | deref => exact not_le_dead hβ hdead (hh.2.2.1 ℓ α₀ α τ_p_0 τ_p v_c rfl rfl)
   | var | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
 /-- A reserved loan of dead initial lifetime: a segment with live path conditions does not enter
@@ -158,7 +158,7 @@ theorem of_deadResLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
   intro e c hc γ hγ hh
   cases e with
   | loan =>
-      exact not_le_dead hγ hdead (hh.2 res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl rfl)
+      exact not_le_dead hγ hdead (hh.2.2.2 res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs rfl rfl)
   | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
 /-- Single-child case: the only child of `source` is at `e₀`, `source` is no key, and `target`
@@ -177,16 +177,24 @@ theorem child {source target c c' : Value} (e₀ : PathElem)
   exact ⟨c', htgt, h, hhead⟩
 
 /-- A wrapper with a single child at `e₀` which is no key, around a child at `e₀` of a target
-    which is neither a mutable borrow nor a reserved loan (no head condition). -/
+    which has no head condition there. -/
 theorem wrap {source target c c' : Value} (e₀ : PathElem)
     (hroot : ∀ ℓk, ¬ Value.SegKey Γk ℓk source source)
     (hsrc : ∀ e c₁, source.childAt e = some c₁ → e = e₀ ∧ c₁ = c)
     (htgt : target.childAt e₀ = some c')
-    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, target ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
-    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs,
-      target ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
+    (hhead : ∀ (Γ : BC.LftCtx) («λ» : Lifetime), HiddenHeadCond Γ «λ» target e₀)
     (h : Value.SegLive Γk c c') : Value.SegLive Γk source target :=
-  child e₀ hroot hsrc htgt (fun _ _ _ => HiddenHeadCond.of_ne hmb hrl) h
+  child e₀ hroot hsrc htgt (fun Γ lam _ => hhead Γ lam) h
+
+/-- No head condition at a value which is neither a cyclic mutable borrow, a cyclic reserved
+    loan, a mutable borrow nor a reserved loan. -/
+private theorem noHead {Γ : BC.LftCtx} {«λ» : Lifetime} {v : Value} {e : PathElem}
+    (hcmb : ∀ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c, v ≠ .cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
+    (hcrl : ∀ vis' ℓ' Α_c β₀ β τ_f τs v_c, v ≠ .cyclicResLoan vis' ℓ' Α_c β₀ β τ_f τs v_c)
+    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
+    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs,
+      v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs) : HiddenHeadCond Γ «λ» v e :=
+  HiddenHeadCond.of_ne hcmb hcrl hmb hrl
 
 /-- Lift through a mutable borrow (same identifier and initial lifetime). -/
 theorem mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
@@ -211,7 +219,8 @@ theorem shrLoan {vis vis' : Bool} {ℓ : LoanId} {α α' : Option Lifetime} {v v
     | loan =>
         cases hc
         exact ⟨v', rfl, h, fun _ _ _ =>
-          HiddenHeadCond.of_ne (fun _ _ _ _ _ _ h => by cases h)
+          HiddenHeadCond.of_ne (fun _ _ _ _ _ _ _ _ h => by cases h)
+            (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
             (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)⟩
     | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
@@ -238,13 +247,13 @@ theorem fieldsSet {source target c c' : Value} {vs : List Value} {i : Nat}
         simp [hi]
       · rw [dif_pos rfl]
         exact h
-      · exact fun _ _ _ => HiddenHeadCond.of_elem (by simp) (by simp)
+      · exact fun _ _ _ => HiddenHeadCond.of_elem (by simp) (by simp) (by simp)
     · refine ⟨?_, ?_, ?_⟩
       · rw [htgt j, dif_neg hji, List.getElem?_set_ne (fun heq => hji heq.symm)]
         exact hj
       · rw [dif_neg hji]
         exact .refl
-      · exact fun _ _ _ => HiddenHeadCond.of_elem (by simp) (by simp)
+      · exact fun _ _ _ => HiddenHeadCond.of_elem (by simp) (by simp) (by simp)
 
 theorem tupleSet {vs : List Value} {i : Nat} {c c' : Value} (hlookup : vs[i]? = some c)
     (h : Value.SegLive Γk c c') : Value.SegLive Γk (.tuple vs) (.tuple (vs.set i c')) := by
@@ -265,18 +274,11 @@ theorem adtSet {T : String} {n? : Nat} {cons : Bool} {αs : Option (List (Option
   | field j => exact ⟨j, rfl, hx⟩
   | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hx
 
-/-- No head condition at a value which is neither a mutable borrow nor a reserved loan. -/
-private theorem noHead {Γ : BC.LftCtx} {«λ» : Lifetime} {v : Value} {e : PathElem}
-    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
-    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs,
-      v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs) : HiddenHeadCond Γ «λ» v e :=
-  HiddenHeadCond.of_ne hmb hrl
-
 theorem box {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.box v) (.box v') := by
-  refine child .deref (fun _ hk => by cases hk) ?_ rfl
-    (fun _ _ _ => noHead (fun _ _ _ _ _ _ h => by cases h)
-      (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
+  refine wrap .deref (fun _ hk => by cases hk) ?_ rfl
+    (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | deref => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -288,8 +290,8 @@ theorem toFakeMutLoan {source v v' : Value} {β : Option Lifetime}
     (hroot : ∀ ℓk, ¬ Value.SegKey Γk ℓk source source)
     (hsrc : ∀ e c₁, source.childAt e = some c₁ → e = .loan ∧ c₁ = v)
     (h : Value.SegLive Γk v v') : Value.SegLive Γk source (.fakeMutLoan β v') :=
-  wrap .loan hroot hsrc rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  wrap .loan hroot hsrc rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
 
 theorem fakeMutLoan {β β' : Option Lifetime} {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.fakeMutLoan β v) (.fakeMutLoan β' v') := by
@@ -311,8 +313,8 @@ theorem virtualToFake {α₀ α : Lifetime} {β : Option Lifetime} {τ_f : BC.Va
 theorem virtualMutLoan {α₀ α α₀' α' : Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value} {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.virtualMutLoan α₀ α v τ_f τs) (.virtualMutLoan α₀' α' v' τ'_f τs') := by
-  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -320,8 +322,8 @@ theorem virtualMutLoan {α₀ α α₀' α' : Lifetime} {τ_f τ'_f : BC.Value}
 
 theorem ghost {ηs ηs' : List Lifetime} {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.ghost v ηs) (.ghost v' ηs') := by
-  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -329,8 +331,8 @@ theorem ghost {ηs ηs' : List Lifetime} {v v' : Value} (h : Value.SegLive Γk v
 
 theorem botSome {τ τ' : BC.Value} {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.bot (some v) τ) (.bot (some v') τ') := by
-  refine wrap .bot (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .bot (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | bot => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -338,30 +340,28 @@ theorem botSome {τ τ' : BC.Value} {v v' : Value} (h : Value.SegLive Γk v v') 
 
 theorem var {x x' : String} {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.var x v) (.var x' v') := by
-  refine wrap .var (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .var (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | var => exact ⟨rfl, (Option.some.inj hc).symm⟩
   | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
-theorem cyclicMutBorrow {ℓ ℓ' : LoanId} {Α Α' : BC.LftSet} {α α' : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v v' : Value}
-    (h : Value.SegLive Γk v v') :
-    Value.SegLive Γk (.cyclicMutBorrow ℓ Α α τ_p_0 τ_p τ_c_0 τ_c v)
-      (.cyclicMutBorrow ℓ' Α' α' τ'_p_0 τ'_p τ'_c_0 τ'_c v') := by
-  refine wrap .cycle (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
-  intro e c hc
+/-- A cyclic mutable borrow can be replaced by any value: a logical read reaches its content
+    only through the jump from its cyclic mutable loan (no Read-CyclicMutableBorrow). -/
+theorem of_cyclicMutBorrow {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v target : Value} :
+    Value.SegLive Γk (.cyclicMutBorrow ℓ Α α τ_p_0 τ_p τ_c_0 τ_c v) target := by
+  refine of_noLive (fun _ hk _ => by cases hk) (fun e c hc γ _ hh => ?_)
   cases e with
-  | cycle => exact ⟨rfl, (Option.some.inj hc).symm⟩
+  | cycle => exact hh.1 ℓ Α α τ_p_0 τ_p τ_c_0 τ_c v rfl rfl
   | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc
 
 theorem ifThenElse {s s' : SymbolId} {b b' : Bool} {τ_i_0 τ τ'_i_0 τ' : BC.Value}
     {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.ifThenElse s b v τ_i_0 τ) (.ifThenElse s' b' v' τ'_i_0 τ') := by
-  refine wrap .ifThenElse (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .ifThenElse (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -378,24 +378,12 @@ theorem resLoan {res res' vis vis' : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetim
   | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
   | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
-theorem cyclicResLoan {vis vis' : Bool} {ℓ ℓ' : LoanId} {Α Α' : BC.LftSet}
-    {β₀ β β₀' β' : Lifetime} {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value} {v v' : Value}
-    (h : Value.SegLive Γk v v') :
-    Value.SegLive Γk (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v)
-      (.cyclicResLoan vis' ℓ' Α' β₀' β' τ'_f τs' v') := by
-  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
-  intro e c hc
-  cases e with
-  | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
-  | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
-
 theorem activatedResLoan {α α' β β' : Option Lifetime} {τ_p τ_c τ_f τ'_p τ'_c τ'_f : BC.Value}
     {ηs ηs' : List Lifetime} {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.activatedResLoan α τ_p τ_c β τ_f v ηs)
       (.activatedResLoan α' τ'_p τ'_c β' τ'_f v' ηs') := by
-  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -404,8 +392,8 @@ theorem activatedResLoan {α α' β β' : Option Lifetime} {τ_p τ_c τ_f τ'_p
 theorem activatedResBorrow {α α' β β' : Option Lifetime} {τ_p τ_f τ'_p τ'_f : BC.Value}
     {v v' : Value} (h : Value.SegLive Γk v v') :
     Value.SegLive Γk (.activatedResBorrow α τ_p β τ_f v) (.activatedResBorrow α' τ'_p β' τ'_f v') := by
-  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ _ _ _ _ h => by cases h)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) h
+  refine wrap .loan (fun _ hk => by cases hk) ?_ rfl (fun _ _ => noHead (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h)) h
   intro e c hc
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -442,7 +430,7 @@ theorem fields {source target : Value} {vs vs' : List Value}
   intro e x hx _
   obtain ⟨j, rfl, hj⟩ := hsrc e x hx
   obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hj
-  refine ⟨vs'[j]'(hlen ▸ hlt), ?_, h j hlt, fun _ _ _ => HiddenHeadCond.of_elem (by simp) (by simp)⟩
+  refine ⟨vs'[j]'(hlen ▸ hlt), ?_, h j hlt, fun _ _ _ => HiddenHeadCond.of_elem (by simp) (by simp) (by simp)⟩
   rw [htgt j]
   exact List.getElem?_eq_getElem _
 
@@ -487,11 +475,7 @@ theorem of_cyclicResLoan {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β 
     Value.SegLive Γk (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v) target := by
   refine of_noLive (fun _ hk _ => by cases hk) (fun e c hc α _ hh => ?_)
   cases e with
-  | loan =>
-      -- TODO(exadt-w1): the conjunct of `HiddenPathConds` excluding Read-CyclicReservedLoan
-      -- (reference 56fef1bc, being mirrored by w3) makes the head condition of `loan` at a
-      -- cyclic reserved loan false.
-      sorry
+  | loan => exact hh.2.1 vis ℓ Α β₀ β τ_f τs v rfl rfl
   | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
 theorem of_resBorrow {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}

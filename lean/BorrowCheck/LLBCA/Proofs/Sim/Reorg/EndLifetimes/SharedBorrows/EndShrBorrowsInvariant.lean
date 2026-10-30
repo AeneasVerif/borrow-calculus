@@ -723,7 +723,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         exact ⟨htargetWf,
           .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
           Value.SharedTransform.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
-            hwf.to_allowDead htargetWf.to_allowDead hcurrent.shared.segLive⟩
+            hwf.to_allowDead htargetWf.to_allowDead⟩
     | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
         have hcurrent := ih (sizeOf current) (by
           simp at hsize ⊢

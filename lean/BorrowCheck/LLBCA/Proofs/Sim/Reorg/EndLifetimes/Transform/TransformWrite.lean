@@ -1681,7 +1681,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
       Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hm hview
     shcRev := Value.ShcRev.of_empty
       (fun _ _ => Value.sharedHiddenConstraints_cyclicMutBorrow _ _ _ _ _ _ _)
-    segLive := h.segLive.cyclicMutBorrow
+    segLive := .of_cyclicMutBorrow
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
