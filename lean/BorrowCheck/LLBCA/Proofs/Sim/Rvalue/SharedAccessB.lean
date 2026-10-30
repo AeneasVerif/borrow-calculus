@@ -156,6 +156,45 @@ private theorem bc_valid_getB {Γ : BC.LftCtx}
       | zero => exact h.unfoldStep.1
       | succ i => exact ih h.unfoldStep.2 i (by simpa using hi)
 
+/-- The content of a mutable borrow at the content of a mutable-borrow target of a bounded
+    view, live target lifetime: `SharedSubtypeVTB.mutBorrow_content`, with the saturation below
+    `α₀` and the bounds (the dereference keeps the path condition `λ ≤ α₀`). -/
+private theorem mutBorrow_deref_satB {Γ : LftCtx} {Ω : Env} {π : Path} {md : BC.ExtSubtypeMode}
+    {U : List (Option Lifetime)} {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
+    {p₀ p τ'_p τ'_c : BC.Value} {v_c : Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α p₀ p v_c))
+    (hmd : ExtModeLive Γ md)
+    (hrel : SharedSubtypeVTB D Δ U Γ md (.mutBorrow ℓ α₀ α p₀ p v_c) (.mutBorrow β τ'_p τ'_c))
+    (hvis : Value.BoundsVisible Γ U) (hprovU : Value.ShcProvU Γ Ω U (.mutBorrow ℓ α₀ α p₀ p v_c))
+    (hmb : ExtModeBelowBounds Γ md U) (hβ : ¬ BC.LftDead Γ β) :
+    LftLe Γ β (some α₀) ∧ SharedSubtypeVTSatB D Δ Γ Ω v_c τ'_c := by
+  obtain ⟨_, hvW⟩ := hwf.wellFormed_of_envRead hread
+  have hsatc : ∀ {r : Lifetime}, r ∉ Γ.hidden → (∀ u ∈ some α₀ :: U, LftLe Γ (some r) u) →
+      Value.HiddenSatBelow Γ Ω r v_c := fun hr hrU =>
+    (hprovU _ hr (fun u hu => hrU u (List.mem_cons_of_mem _ hu))).cross (e := .deref)
+      rfl (fun _ _ _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ he => nomatch he)
+      (fun _ _ _ _ _ _ _ h => by cases h; rfl) (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he)
+      (.refl rfl) (hrU _ List.mem_cons_self)
+  have hprovUc : Value.ShcProvU Γ Ω (some α₀ :: U) v_c := fun _ hr hrU => hsatc hr hrU
+  have hvisc : Value.BoundsVisible Γ (some α₀ :: U) := hvis.cons _
+  have H : MutBorrowContentHypsB D Δ U Γ α₀ v_c :=
+    ⟨hwf.declsWf, ⟨_, _, _, hvW.2.2.2.1⟩, hprovUc.satBelowModes hvisc⟩
+  obtain ⟨hβα, M, hM, hvc⟩ := hrel.mutBorrow_content H hmd.1 hmd.2 hmb hβ
+  refine ⟨hβα, ?_⟩
+  rcases hM with rfl | ⟨x, rfl, hxα, hxU, hxl⟩
+  · exact ⟨_, _, ExtModeLive.sharedStrict Γ, hvc, Value.ShcProv.sharedStrict, hvisc,
+      hprovUc, fun _ h => by cases h⟩
+  · have hxc : ∀ u ∈ some α₀ :: U, LftLe Γ x u := by
+      intro u hu
+      rcases List.mem_cons.mp hu with rfl | hu
+      · exact hxα
+      · exact hxU u hu
+    refine ⟨_, _, ⟨BC.ExtSubtypeMode.isShared_sharedExists x, fun _ h => by
+        cases h; exact hxl⟩, hvc, ?_, hvisc, hprovUc, fun _ h => by cases h; exact hxc⟩
+    intro r hr
+    cases hr
+    exact hsatc (hvisc r hxc) hxc
+
 set_option maxHeartbeats 3000000 in
 /-- The lexicographic measure is `(n, |Ω.loanSet| - |V|)`: `n` is the BC access
     fuel, and `V` is the set of cyclic mutable loans already jumped through by
@@ -1251,47 +1290,10 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           injection hv with e₁ e₂ e₃
           simp only [BC.LftVar.monadLift_eq_some_free] at e₁
           subst e₁; subst e₂; subst e₃; subst hP; subst hPi
-          obtain ⟨_, hvW⟩ := hwf.wellFormed_of_envRead hread
-          -- the content is saturated below every `y ≤ ρ`, `y ≤ α₀`, and below the bounds
-          have hprovc : ∀ y, LftLe Γc y ρ_m → LftLe Γc y (some α₀) →
-              Value.ShcProv Γc Ω (.sharedExists y) v_c := by
-            intro y hyρ hyα r hr
-            cases hr
-            cases ρ_m with
-            | none => exact .of_dead ((BC.LftDead.empty).leDead hyρ)
-            | some ρ₀ =>
-                exact (hprov ρ₀ hmρ).cross (e := .deref) rfl (fun _ _ _ _ _ _ _ _ he => nomatch he)
-                  (fun _ _ _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ h => by cases h; rfl)
-                  (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he) hyρ hyα
-          have hprovUc : Value.ShcProvU Γc Ω (some α₀ :: Uc) v_c := by
-            intro r hr hrU
-            exact (hprovU r hr (fun u hu => hrU u (List.mem_cons_of_mem _ hu))).cross (e := .deref)
-              rfl (fun _ _ _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ he => nomatch he)
-              (fun _ _ _ _ _ _ _ h => by cases h; rfl) (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he)
-              (.refl rfl) (hrU _ List.mem_cons_self)
-          have hvisc : Value.BoundsVisible Γc (some α₀ :: Uc) := hvis.cons _
-          have H : MutBorrowContentHypsB D Δ (some α₀ :: Uc) Γc ρ_m α₀ v_c :=
-            ⟨hwf.declsWf, ⟨_, _, _, hvW.2.2.2.1⟩, hprovUc.satBelowModes hvisc,
-              fun y hyρ hyα => (hprovc y hyρ hyα).satBelowMode,
-              fun u hu => by
-                rcases List.mem_cons.mp hu with rfl | hu
-                · exact .inl (.refl rfl)
-                · exact .inr (hmb _ hmρ u hu)⟩
-          obtain ⟨M, hM, hvc⟩ := SharedSubtypeVTB.mutBorrowExists_content H (hmd.2 _ hmρ)
-            (fun hd => hd.not_live (LftCtx.live_of_toBC_live
-              (BC.LftLiveOptV_free.mp (by simpa using halσ.unfoldStep.1)))) hγ
-            (by rw [hmρ] at hcur; exact hcur) (by rw [hmρ] at hb; exact hb)
-          have hrelC : SharedSubtypeVTSatB D Δ Γc Ω v_c τ'_c := by
-            rcases hM with rfl | ⟨x, rfl, hxα, hxρ, hxl⟩
-            · exact ⟨_, _, ExtModeLive.sharedStrict Γc, hvc, Value.ShcProv.sharedStrict, hvisc,
-                hprovUc, fun _ h => by cases h⟩
-            · refine ⟨_, _, ⟨BC.ExtSubtypeMode.isShared_sharedExists x, fun _ h => by
-                  cases h; exact hxl⟩, hvc, hprovc x hxρ hxα, hvisc, hprovUc, ?_⟩
-              intro _ h u hu
-              cases h
-              rcases List.mem_cons.mp hu with rfl | hu
-              · exact hxα
-              · exact LftLe.trans hxρ (hmb _ hmρ u hu)
+          have hrelC : SharedSubtypeVTSatB D Δ Γc Ω v_c τ'_c :=
+            (mutBorrow_deref_satB hwf hread hmd hwhole hvis hprovU hmb
+              (fun hd => hd.not_live (LftCtx.live_of_toBC_live
+                (BC.LftLiveOptV_free.mp (by simpa using halσ.unfoldStep.1))))).2
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hsb hsatL hacyc hVempty hCardEmpty hinner hcap v_c hrelC _ rfl τ'_c rfl
@@ -1334,7 +1336,7 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
           -- `cross(Γ, m, β'^?)`) composed with the view of the cyclic reserved loan.
           sorry
       | _ => simp only [reduceCtorEq] at *
-  | existsSubsume hmρ hinner hb ih =>
+  | @existsSubsume _ _ _ vS _ _ _ hmρ hinner hb ih =>
       subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -1358,6 +1360,44 @@ private theorem placeEval_shared_subtype_auxB {Δ : TyVarCtx} :
             hwf hsb hsatL hacyc hVempty hCardEmpty haccInner hcap _ ⟨_, _, hmd, hinner', hprov, hvis, hprovU, hmb⟩
             P₀ rfl targetInner rfl pre ρ
             hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
+      | derefMutBorrow hv hP hPi hallow hinnerAcc =>
+          subst hv; subst hP; subst hPi
+          by_cases hmbv : ∃ ℓ α₀ α p₀ p c, vS = .mutBorrow ℓ α₀ α p₀ p c
+          · obtain ⟨ℓ, α₀, α', p₀, p, v_c, rfl⟩ := hmbv
+            obtain ⟨hβα, hrelC⟩ :=
+              mutBorrow_deref_satB (β := some _) hwf hread hmd hwhole hvis hprovU hmb
+                (fun hd => hd.not_live (LftCtx.live_of_toBC_live
+                  (BC.LftLiveOptV_free.mp (by simpa using halσ.unfoldStep.1))))
+            obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+              decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+                hwf hsb hsatL hacyc hVempty hCardEmpty hinnerAcc hcap v_c hrelC _ rfl _ rfl
+                (pre ++ [PathElem.deref]) _
+                hal.2.2.2.2 halσ.unfoldStep.2.2
+                (hread.append
+                  (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+                Env.ZeroReach.empty
+            cases hcap with
+            | immut hk hk' =>
+                subst k; subst k'
+                exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl
+                  (Or.inr (Or.inl rfl)) hpe, hrel, hal_a⟩
+            | deref γ' hk hk' =>
+                subst k; subst k'
+                rcases hallow with h | h | h | ⟨γ'', hk, hleγ⟩
+                · contradiction
+                · contradiction
+                · contradiction
+                · injection hk with e
+                  subst e
+                  exact ⟨v_a, π',
+                    PlaceEval.derefMutBorrowDerefCapa rfl rfl rfl
+                      (BC.LftLe.trans hleγ hβα) hpe,
+                    hrel, hal_a⟩
+          · /- TODO(exadt-w4): SharedSubtype-Exists-Subsume at a mutable-borrow dereference for a
+               value which is not a mutable borrow (cyclic mutable borrow, cyclic reserved borrow,
+               values below loans, …): needs the spine content of those heads (the mutable-borrow
+               head is `SharedSubtypeVTB.mutBorrow_spine_content`). -/
+            sorry
       | _ =>
           /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ σ` in
              `shared-exists(ρ^?)`, BC access entering `σ` by a dereference, a projection or a
