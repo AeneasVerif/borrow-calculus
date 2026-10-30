@@ -105,7 +105,7 @@ theorem ReservedDescriptor.RelR.of_steps_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {
           refine ⟨rfl, h.2.1, ?_, rfl⟩
           cases hc with
           | none => exact .none
-          | some hs => exact .some (Value.ContentRel.compatTransport hs hD (hw rfl))
+          | some hs => exact .some (Value.ContentRel.compatTransport hs.toContentRel hD (hw rfl))
 
 /-- A value read in an environment whose bindings are weakly well formed is weakly well
     formed. -/

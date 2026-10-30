@@ -51,7 +51,7 @@ theorem SequenceLinks.cyclicResLoanTarget
     {f : BC.Value} {ts : List BC.Value} {current : Value}
     (hr : Read source P (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
     ∃ Q vis' β' ts' current', Read target Q (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' current') ∧
-      ContentSteps D Δ current current' := by
+      ContentSteps D Δ Γ current current' := by
   obtain ⟨Q, out, d, hout, hd, hrel, htrace⟩ :=
     Value.reservedRecords_target h.reservedRecords hr rfl
   have hk : d.key = (2, ℓ, [β₀], f, Α_c) := hrel.1.symm

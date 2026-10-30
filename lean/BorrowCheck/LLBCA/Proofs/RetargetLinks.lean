@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Typing.LoanWrapper
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 
 @[expose] public section
 
@@ -4339,6 +4340,18 @@ theorem Value.ContentRelAt.toContentRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | tail _ hs ih =>
       obtain ⟨Α, Λ, hs⟩ := hs
       exact ih.tail ⟨Γ, Α, Λ, hs⟩
+
+/-- The context-indexed content steps of the reserved records are the content relation in
+    `ext(Γ)`. -/
+theorem ContentSteps.toContentRelAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : Value.ContentRelAt D Δ (.ext Γ) a b := h
+
+theorem Value.ContentRelAt.toContentSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} (h : Value.ContentRelAt D Δ (.ext Γ) a b) : ContentSteps D Δ Γ a b := h
+
+theorem ContentSteps.toContentRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
+    (h : ContentSteps D Δ Γ a b) : Value.ContentRel D Δ a b :=
+  h.toContentRelAt.toContentRel
 
 /-- Retained values related by content subtyping steps: the target is weakly well formed and
     its BC view is compatible with the source's (`Subtype.weak_compat` at each step). -/

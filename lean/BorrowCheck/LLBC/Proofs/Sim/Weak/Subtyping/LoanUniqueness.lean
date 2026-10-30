@@ -151,8 +151,11 @@ private theorem loan_read_loanSet {Ω : Env} {π : Path} {v : Value} {ℓ : Loan
     (hr : EnvRead Ω π v) (hid : v.loanId = some ℓ) : ℓ ∈ Ω.loanSet :=
   hr.loanSet_subset (Value.loanId_mem_loanSet hid)
 
+/-- The reserved records across an environment subtyping, the retained contents related by
+    subtyping steps in its (possibly non-`ext`) context. -/
 theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ.ctx Ω Ω' := by
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
+    Env.ReservedRecordsRelR (Value.ContentRelAt D Δ Γ) D Δ Γ.ctx Ω Ω' := by
   intro i
   cases hl : Ω.lookup i with
   | none =>
@@ -165,7 +168,8 @@ theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | some v =>
       obtain ⟨v', Λ, hv', hΛ, hs⟩ := h.lookup_source hl
       rw [hv']
-      exact .some hs.reservedRecords
+      exact .some (Subtype.reservedRecordsR (fun hs => .single ⟨_, _, hs⟩) (fun _ => .refl)
+        (fun h h' => h.trans h') hs)
 
 def loanKind : Value → Nat
   | .mutLoan .. => 1
@@ -200,9 +204,9 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
   · obtain ⟨ρ, vis₀, β', ts₀, c₀, hs, -, hpos, ht⟩ := h.reservedRecordsRel.cyclicResLoan_origin hr
     exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
 
-theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env}
-    (hs : Ω.WeakWellFormed D Δ Γ₀) (hrecords : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+theorem Env.WeakWellFormed.loanUnique_of_origins {R : Value → Value → Prop} {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Ω.WeakWellFormed D Δ Γ₀) (hrecords : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     (hshared : ∀ {π π' vis vis' ℓ α β v v'}, EnvRead Ω' π (.shrLoan vis ℓ α v) →
       EnvRead Ω' π' (.shrLoan vis' ℓ β v') → π' = π)
     (horigin : ∀ {π ℓ v}, EnvRead Ω' π v → v.loanId = some ℓ →
