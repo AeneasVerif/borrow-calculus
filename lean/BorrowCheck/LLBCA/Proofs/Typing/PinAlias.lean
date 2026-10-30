@@ -486,7 +486,7 @@ theorem Pin.AliasRel.rename_away {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
   obtain ⟨fs, κs, hA, hc⟩ := h
   have hfs : ∀ f ∈ fs, f ∉ Γ₀.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes := by
     intro f hf
-    have := hA.2.1 f hf
+    have := hA.2.2.1 f hf
     rwa [BC.ExtLftCtx.lifetimes_ext] at this
   obtain ⟨ρ, hfix, hmove⟩ := BC.exists_swap_away fs.toFinset
     (Γ₀.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes ∪ κs.toFinset) S (by
@@ -496,13 +496,14 @@ theorem Pin.AliasRel.rename_away {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
       rcases hm with hm | hm
       · exact hfs f hf (by simpa only [Finset.mem_union] using hm)
       · exact hfs f hf (Finset.mem_union_left _ (Finset.mem_union_left _
-          (Pin.live_lifetimes Γ₀ (hA.2.2 f hm)))))
+          (Pin.live_lifetimes Γ₀ (hA.2.2.2 f hm)))))
   have hfixΓ : ∀ x ∈ Γ₀.lifetimes, ρ x = x := fun x hx => hfix x (by simp [hx])
   have hfixκ : ∀ κ ∈ κs, ρ κ = κ := fun κ hκ => hfix κ (by simp [hκ])
   have hc' := Pin.StepsM.rename ρ hM hfixΓ hfixκ (by simp [BC.LftSet.lifetimes]) hc
   rw [BC.Value.substLifetimes_eq_self (fun x hx => hfix x (by simp [hx])),
     BC.Value.substLifetimes_eq_self (fun x hx => hfix x (by simp [hx]))] at hc'
-  refine ⟨fs.map ρ, κs, ⟨by rw [List.length_map]; exact hA.1, fun f hf hm => ?_, hA.2.2⟩,
+  refine ⟨fs.map ρ, κs, ⟨by rw [List.length_map]; exact hA.1, hA.2.1.map ρ.injective,
+    fun f hf hm => ?_, hA.2.2.2⟩,
     fun f hf => ?_, hc'⟩
   · obtain ⟨f₀, hf₀, rfl⟩ := List.mem_map.mp hf
     refine (hmove f₀ (List.mem_toFinset.mpr hf₀)).2 ?_
@@ -654,7 +655,7 @@ theorem Pin.AliasRel.snoc (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
   obtain ⟨fs, κs, hA, hS, hc⟩ := h.rename_away hM (c.allLifetimes ∪ m.lifetimes)
   have hfs : ∀ f ∈ fs, f ∉ Γ₀.lifetimes ∧ f ∉ a.allLifetimes ∧ f ∉ b.allLifetimes := by
     intro f hf
-    have := hA.2.1 f hf
+    have := hA.2.2.1 f hf
     rw [BC.ExtLftCtx.lifetimes_ext] at this
     simp only [Finset.mem_union, not_or] at this
     exact ⟨this.1.1, this.1.2, this.2⟩
@@ -665,7 +666,7 @@ theorem Pin.AliasRel.snoc (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
       exact ⟨(hfs f hf).1, Finset.notMem_empty _, (hfs f hf).2.2, hSf.1,
         Pin.mode_avoid hSf.2, fun _ h => absurd h (Finset.notMem_empty _)⟩)
     (Pin.ext_eq Γ₀ ▸ h')
-  refine ⟨fs, κs, ⟨hA.1, fun f hf => ?_, hA.2.2⟩,
+  refine ⟨fs, κs, ⟨hA.1, hA.2.1, fun f hf => ?_, hA.2.2.2⟩,
     hc.tail ⟨∅, m, hm, by rw [Pin.ext_ctx]; exact hstep⟩⟩
   have hSf := hS f hf
   simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union, not_or] at hSf ⊢
@@ -680,7 +681,7 @@ theorem Pin.AliasRel.cons (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
   obtain ⟨fs, κs, hA, hS, hc⟩ := h.rename_away hM (a.allLifetimes ∪ m.lifetimes)
   have hfs : ∀ f ∈ fs, f ∉ Γ₀.lifetimes ∧ f ∉ b.allLifetimes ∧ f ∉ c.allLifetimes := by
     intro f hf
-    have := hA.2.1 f hf
+    have := hA.2.2.1 f hf
     rw [BC.ExtLftCtx.lifetimes_ext] at this
     simp only [Finset.mem_union, not_or] at this
     exact ⟨this.1.1, this.1.2, this.2⟩
@@ -691,7 +692,7 @@ theorem Pin.AliasRel.cons (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
       exact ⟨(hfs f hf).1, Finset.notMem_empty _, hSf.1, (hfs f hf).2.1,
         Pin.mode_avoid hSf.2, fun _ h => absurd h (Finset.notMem_empty _)⟩)
     (Pin.ext_eq Γ₀ ▸ h')
-  refine ⟨fs, κs, ⟨hA.1, fun f hf => ?_, hA.2.2⟩,
+  refine ⟨fs, κs, ⟨hA.1, hA.2.1, fun f hf => ?_, hA.2.2.2⟩,
     Relation.ReflTransGen.head ⟨∅, m, hm, by rw [Pin.ext_ctx]; exact hstep⟩ hc⟩
   have hSf := hS f hf
   simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union, not_or] at hSf ⊢
@@ -738,7 +739,7 @@ theorem Pin.append_chain_mono (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ Γ₀' 
   obtain ⟨fs, κs, hA, hS, hc⟩ := Pin.rename_away h₁ S
   have hfs : ∀ f ∈ fs, f ∉ Γ₀'.lifetimes ∧ f ∉ a.allLifetimes := by
     intro f hf
-    have := hA.2.1 f hf
+    have := hA.2.2.1 f hf
     rw [BC.ExtLftCtx.lifetimes_ext] at this
     simp only [Finset.mem_union, not_or] at this
     exact ⟨this.1.1, this.1.2⟩
@@ -762,7 +763,7 @@ theorem Pin.append_chain_mono (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ Γ₀' 
           fun _ h => absurd h (Finset.notMem_empty _)⟩) hmono
       exact ⟨hwb', ih.2.tail ⟨Xs i, .sharedStrict, Or.inl rfl, by rw [Pin.ext_ctx]; exact hlift⟩⟩
   rw [← hn]
-  refine Pin.intro ⟨hA.1, fun f hf => ?_, hA.2.2⟩ (hall _).2
+  refine Pin.intro ⟨hA.1, hA.2.1, fun f hf => ?_, hA.2.2.2⟩ (hall _).2
   simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union, not_or]
   exact ⟨⟨(hfs f hf).1, (hfs f hf).2⟩, fun hm => hS f hf (hτS _ f hm)⟩
 

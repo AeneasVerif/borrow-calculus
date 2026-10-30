@@ -5,12 +5,12 @@
   The simulation of BC's `Reorg-CollapseLifetimes` (`Reorg/Step.lean`) first renames the hidden
   lifetimes among the two collapsed ones away (`Reorg-RenameHidden`), so the LLBCα collapse
   never identifies a hidden lifetime: the hidden lifetimes, and with them the hidden lists of
-  the folded ADT values, are fixed by the collapse.
+  the folded ADT values, are fixed by the collapse. The invariant is then carried by
+  `Env.SimInvariant.substLifetimes_gen`; the pinned views by `Pin.collapse_sharedStrict`.
 -/
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExtSubstCompat
 
 @[expose] public section
 
@@ -25,23 +25,24 @@ theorem Env.SimInvariant.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
     (hfixed : ∀ α' ≠ α, σ α' = α') (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden)
     (hΓ' : LftCtx.IsSubst σ Γ Γ') (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] (Ω.substLifetimes σ) := by
-  -- TODO(exadt-w3): the pinned views (`pin` conjuncts of the DMB, CMB and ITE clauses of
-  -- `well_formed`) are carried by aliases (91d1d0b1, proposal P1): rename the collapsed
-  -- lifetime to a fresh alias of the other one along the whole chain, weaken into the
-  -- collapsed context (`mono_gen`, shared-strict), and reconnect the endpoints by
-  -- `ExtSubtype.of_mapOpt_equiv` (plan in `reports/exadt-par-w2.md`, Session 41; not yet
-  -- written; `Pin.mono_sharedStrict` still needs pairwise distinct aliases). The other parts
-  -- are the collapse counterpart of
-  -- `Env.SimInvariant.substLifetimes` with `Function.Injective σ` replaced by the collapse
-  -- data. Extended subtyping in every mode is `BC.ExtSubtype.substCompat_ext` and
-  -- `BC.ExtForgettable.substCompat_ext` (`ExtSubstCompat.lean`, cofinite by `hfixed`). Still
-  -- to transport: `Value.WellFormed.fnPtr_substLifetimes`, `has_type` and LLBCα
-  -- forgettability (TODO for the injective case too), and the shared views. For
-  -- `hidden_wf` and `hidden_constraints_valid`, `σ` fixes the hidden lifetimes and maps no
-  -- other lifetime onto one. For `cyclic_sets_covered`, both members of a cyclic pair store
-  -- the same `Α_c`/`β₀` by `Env.ClosedCycles` and the uniqueness of the cyclic borrow
-  -- identifiers.
-  sorry
+  /- `Env.SimInvariant.substLifetimes_gen` for the collapse: no lifetime is identified with a
+     hidden one, since `α` and `β` are not hidden and `σ` fixes every other lifetime. -/
+  refine Env.SimInvariant.substLifetimes_gen σ (Or.inr ⟨α, hfixed, hmap ▸ heq⟩) ?_
+    (LftSubstCompat.of_collapse hmap heq hfixed) ?_ hΓ' hinv
+  case refine_1 =>
+    intro x y hy hxy
+    have hyα : y ≠ α := fun he => hαh (he ▸ hy)
+    rw [hfixed y hyα] at hxy
+    by_cases hx : x = α
+    case pos =>
+      subst hx
+      rw [hmap] at hxy
+      exact absurd (hxy ▸ hy) hβh
+    case neg =>
+      rwa [hfixed x hx] at hxy
+  case refine_2 =>
+    intro a ha
+    exact hfixed a (fun he => hfrozen (he ▸ ha))
 
 end BorrowCheck.LLBCA
 

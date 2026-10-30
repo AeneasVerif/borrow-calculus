@@ -473,16 +473,16 @@ def Pin.Step (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.ExtLftCtx) (Α : BC.L
   Pin.StepM D Δ Γ Γ' Α (Pin.StepMode Γ m) τ τ'
 
 /-- The conditions on the aliases `fs` of `κs` of a pinned relation over `Γ`, apart from the
-    endpoints: as many aliases as aliased lifetimes, aliases not in `Γ`, aliased lifetimes
-    live. -/
+    endpoints: as many aliases as aliased lifetimes, pairwise distinct aliases not in `Γ`,
+    aliased lifetimes live. -/
 def Pin.AliasesCtx (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) : Prop :=
-  fs.length = κs.length ∧ (∀ f ∈ fs, f ∉ Γ.lifetimes) ∧ ∀ κ ∈ κs, κ ∈ Γ.ctx.live
+  fs.length = κs.length ∧ fs.Nodup ∧ (∀ f ∈ fs, f ∉ Γ.lifetimes) ∧ ∀ κ ∈ κs, κ ∈ Γ.ctx.live
 
 /-- The conditions on the aliases `fs` of `κs` of a pinned relation from `a` to `b` over
     `Γ` (as in `Pin`). -/
 def Pin.Aliases (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) (a b : BC.Value) : Prop :=
-  fs.length = κs.length ∧ (∀ f ∈ fs, f ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) ∧
-    ∀ κ ∈ κs, κ ∈ Γ.ctx.live
+  fs.length = κs.length ∧ fs.Nodup ∧
+    (∀ f ∈ fs, f ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) ∧ ∀ κ ∈ κs, κ ∈ Γ.ctx.live
 
 /-- The chains of steps in modes satisfying `M`, in the context of some aliases chosen once
     for the whole chain (as in `Pin`). -/
@@ -496,8 +496,8 @@ theorem Pin.iff {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.Ext
     {a b : BC.Value} :
     Pin D Δ Γ Α m a b ↔ ∃ fs κs, Pin.Aliases Γ fs κs a b ∧
       Relation.ReflTransGen (Pin.Step D Δ Γ (Pin.aliasCtx Γ fs κs) Α m) a b :=
-  ⟨fun ⟨fs, κs, h₁, h₂, h₃, h₄⟩ => ⟨fs, κs, ⟨h₁, h₂, h₃⟩, h₄⟩,
-    fun ⟨fs, κs, ⟨h₁, h₂, h₃⟩, h₄⟩ => ⟨fs, κs, h₁, h₂, h₃, h₄⟩⟩
+  ⟨fun ⟨fs, κs, h₁, h₀, h₂, h₃, h₄⟩ => ⟨fs, κs, ⟨h₁, h₀, h₂, h₃⟩, h₄⟩,
+    fun ⟨fs, κs, ⟨h₁, h₀, h₂, h₃⟩, h₄⟩ => ⟨fs, κs, h₁, h₀, h₂, h₃, h₄⟩⟩
 
 /-- Introduction of a pinned relation from aliases and a chain of steps. -/
 theorem Pin.intro {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode}
@@ -508,10 +508,12 @@ theorem Pin.intro {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.E
 
 theorem Pin.Aliases.toCtx {Γ : BC.ExtLftCtx} {fs κs : List Lifetime} {a b : BC.Value}
     (h : Pin.Aliases Γ fs κs a b) : Pin.AliasesCtx Γ fs κs :=
-  ⟨h.1, fun f hf hm => h.2.1 f hf (Finset.mem_union_left _ (Finset.mem_union_left _ hm)), h.2.2⟩
+  ⟨h.1, h.2.1, fun f hf hm => h.2.2.1 f hf (Finset.mem_union_left _ (Finset.mem_union_left _ hm)),
+    h.2.2.2⟩
 
 theorem Pin.Aliases.nil (Γ : BC.ExtLftCtx) (a b : BC.Value) : Pin.Aliases Γ [] [] a b :=
-  ⟨rfl, fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩
+  ⟨rfl, List.nodup_nil, fun _ h => absurd h List.not_mem_nil,
+    fun _ h => absurd h List.not_mem_nil⟩
 
 theorem Pin.aliasCtx_ctx (Γ : BC.ExtLftCtx) (fs κs : List Lifetime) :
     (Pin.aliasCtx Γ fs κs).ctx = Pin.aliasLft Γ.ctx fs κs := rfl
@@ -752,7 +754,7 @@ theorem Pin.lifetimes_live (Γ₀ : BC.LftCtx) {x : Lifetime} (hx : x ∈ Γ₀.
 theorem Pin.Aliases.equiv {Γ Γ' : BC.ExtLftCtx} (hE : Γ.Equiv Γ') {fs κs : List Lifetime}
     {a b : BC.Value} (h : Pin.Aliases Γ fs κs a b) : Pin.Aliases Γ' fs κs a b := by
   have hlive := Pin.live_eq_of_le hE.1 hE.2.1
-  refine ⟨h.1, fun f hf hm => h.2.1 f hf ?_, fun κ hκ => hlive ▸ h.2.2 κ hκ⟩
+  refine ⟨h.1, h.2.1, fun f hf hm => h.2.2.1 f hf ?_, fun κ hκ => hlive ▸ h.2.2.2 κ hκ⟩
   simp only [BC.ExtLftCtx.lifetimes, Finset.mem_union] at hm ⊢
   rcases hm with ((hm | hm) | hm) | hm
   · exact Or.inl (Or.inl (Or.inl (Finset.mem_union_left _ (Finset.mem_union_left _
@@ -772,7 +774,7 @@ theorem Pin.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Α : BC.LftSet}
       refine BC.ExtLftCtx.Equiv.withExists ?_ _
       refine BC.ExtLftCtx.Equiv.extendC (BC.ExtLftCtx.Equiv.extend hE ?_ []) _
       intro f hf hl
-      exact hΓ.2.1 f hf (by
+      exact hΓ.2.2.1 f hf (by
         simp only [BC.ExtLftCtx.lifetimes, BC.LftCtx.lifetimes, Finset.mem_union]
         exact Or.inl (Or.inl (Or.inl hl))))
 

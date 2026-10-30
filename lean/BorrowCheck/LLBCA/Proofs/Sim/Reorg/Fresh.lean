@@ -2410,10 +2410,10 @@ private theorem pinned_addLive {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifetime}
   obtain ⟨fs, κs, hA, hS, hc⟩ := Pin.rename_away h {α}
   have hfsα : α ∉ fs := fun hm => hS α hm (Finset.mem_singleton_self α)
   obtain ⟨Θ, hΘ⟩ : ∃ Θ, Θ = Pin.aliasLft Γ.toLftCtx fs κs := ⟨_, rfl⟩
-  have hΘfresh : Θ.fresh α := hΘ ▸ Pin.aliasLft_fresh hA.2.2 hfsα hfresh
+  have hΘfresh : Θ.fresh α := hΘ ▸ Pin.aliasLft_fresh hA.2.2.2 hfsα hfresh
   have hΘ' : Θ.addLive α = Pin.aliasLft (Γ.addLive α).toLftCtx fs κs := by
     rw [hΘ]
-    exact Pin.aliasLft_addLive hA.2.2
+    exact Pin.aliasLft_addLive hA.2.2.2
   have hctxΘ : ∀ X, (Pin.aliasCtx (.ext Γ) fs κs).withExists
       ((BC.ExtLftCtx.ext Γ.toLftCtx).exists ∪ X) =
       (BC.ExtLftCtx.ext Θ).withExists ((BC.ExtLftCtx.ext Θ).exists ∪ X) := by
@@ -2481,10 +2481,11 @@ private theorem pinned_addLive {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifetime}
     ⟨∅, m, .self, by
       rw [hctxΘ']
       exact (Chain.empty_ctx _).symm ▸ hb hα₁ (BC.ExtLftCtx.noForbidden_ext _ _)⟩
-  refine Pin.intro ⟨hA.1, fun f hf hm => ?_, fun κ hκ => Finset.mem_insert_of_mem (hA.2.2 κ hκ)⟩
+  refine Pin.intro ⟨hA.1, hA.2.1, fun f hf hm => ?_,
+    fun κ hκ => Finset.mem_insert_of_mem (hA.2.2.2 κ hκ)⟩
     (Relation.ReflTransGen.head hfirst ((hall _).tail hlast))
   have hfα : f ≠ α := fun he => hfsα (he ▸ hf)
-  refine hA.2.1 f hf ?_
+  refine hA.2.2.1 f hf ?_
   simp only [BC.ExtLftCtx.lifetimes_ext, Finset.mem_union] at hm ⊢
   rcases hm with (hm | hm) | hm
   · refine Or.inl (Or.inl ?_)

@@ -100,8 +100,8 @@ theorem Pin.layoutMap (hD : D.WellFormed) {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     Pin D Δ (.ext Γ₀) ∅ m (BCL φ τ) (BCL φ τ') := by
   obtain ⟨fs, κs, hA, hS, hc'⟩ :=
     Pin.rename_away h ((BCL φ τ).allLifetimes ∪ (BCL φ τ').allLifetimes)
-  refine Pin.intro ⟨hA.1, fun f hf hm => ?_, hA.2.2⟩ ?_
-  · have h1 := hA.2.1 f hf
+  refine Pin.intro ⟨hA.1, hA.2.1, fun f hf hm => ?_, hA.2.2.2⟩ ?_
+  · have h1 := hA.2.2.1 f hf
     have h2 := hS f hf
     simp only [Finset.mem_union, not_or] at h1 h2 hm
     rcases hm with (hm | hm) | hm

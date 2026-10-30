@@ -545,7 +545,7 @@ theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx
       f ∉ τ_c.allLifetimes ∧ f ∉ τ_p_0.allLifetimes ∧ f ∉ τ_p.allLifetimes ∧
       γ ≠ some f ∧ ρ ≠ some f := by
     intro f hf
-    have h1 := hA.2.1 f hf
+    have h1 := hA.2.2.1 f hf
     have h2 := hS f hf
     rw [BC.ExtLftCtx.lifetimes_ext] at h1
     simp only [Finset.mem_union, Option.mem_toFinset, not_or] at h1 h2
@@ -554,7 +554,7 @@ theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx
   obtain ⟨Θ, hΘ⟩ : ∃ Θ, Θ = Pin.aliasLft Γ.toLftCtx fs κs := ⟨_, rfl⟩
   have hlive : ∀ x, x ∈ Θ.live ↔ x ∈ Γ.toLftCtx.live ∨ x ∈ fs := by
     intro x
-    rw [hΘ, Pin.aliasLft_live (Γ₀ := Γ.toLftCtx) (fs := fs) hA.2.2, Finset.mem_union,
+    rw [hΘ, Pin.aliasLft_live (Γ₀ := Γ.toLftCtx) (fs := fs) hA.2.2.2, Finset.mem_union,
       List.mem_toFinset]
   have hdeadIff : ∀ o : Option Lifetime, (∀ f ∈ fs, o ≠ some f) →
       (BC.LftDead Θ o ↔ BC.LftDead Γ.toLftCtx o) := by
@@ -613,7 +613,7 @@ theorem Chain.mutBorrowExists_liftB {U : List (Option Lifetime)} {D : BC.DeclCtx
         -- `Pin.mutBorrowExists_lift_step`). Needs a mode-shortening lemma for extended
         -- subtyping under a dead borrow, or pins of shared cores whose steps stay in mode.
         sorry
-  refine ⟨fs, κs, ⟨hA.1, fun f hf => ?_, hA.2.2⟩,
+  refine ⟨fs, κs, ⟨hA.1, hA.2.1, fun f hf => ?_, hA.2.2.2⟩,
     Relation.ReflTransGen.head ⟨∅, _, Or.inl rfl, by rw [Pin.ext_ctx, ← hΘ]; exact hfirst⟩
       (key τ_c hc).2⟩
   obtain ⟨hΓf, hc0, hcf, hp0, hp, hγf, -⟩ := hfs f hf

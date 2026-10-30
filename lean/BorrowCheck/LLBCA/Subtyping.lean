@@ -171,8 +171,9 @@ def Chain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Y : LftMultiset)
     ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
       (τs i.castSucc) (τs i.succ)
 
-/-- The pinned relation `pin(𝒟, Δ, Γ, Α, m, τ_a, τ_b)`: for some lifetimes `f_i` not in
-    `Γ`, `τ_a` and `τ_b` and some `κ_i ∈ Γ.live`, `τ_a` and `τ_b` are related by the
+/-- The pinned relation `pin(𝒟, Δ, Γ, Α, m, τ_a, τ_b)`: for some pairwise distinct lifetimes
+    `f_i` not in `Γ`, `τ_a` and `τ_b` and some `κ_i ∈ Γ.live` (not necessarily distinct),
+    `τ_a` and `τ_b` are related by the
     reflexive-transitive closure of the extended subtyping steps
     `𝒟, Δ, Γ'[exists := Γ.exists ∪ X], Α, m' ⊢^∃ τ ≤ τ'` in
     `Γ' = (Γ ∪ {f⃗}) ∪ {f_i ≤ κ_i, κ_i ≤ f_i | i}`, for any set `X` (unrestricted binding:
@@ -186,7 +187,7 @@ def Chain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Y : LftMultiset)
 @[typst "ppin" [true, true, true, true, true, true, true]]
 def Pin (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (Α : BC.LftSet)
     (m : BC.ExtSubtypeMode) (τ_a τ_b : BC.Value) : Prop :=
-  ∃ (fs κs : List Lifetime), fs.length = κs.length ∧
+  ∃ (fs κs : List Lifetime), fs.length = κs.length ∧ fs.Nodup ∧
     (∀ f ∈ fs, f ∉ Γ.lifetimes ∪ τ_a.allLifetimes ∪ τ_b.allLifetimes) ∧
     (∀ κ ∈ κs, κ ∈ Γ.ctx.live) ∧
     Relation.ReflTransGen
