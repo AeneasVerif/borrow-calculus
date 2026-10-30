@@ -895,6 +895,75 @@ private theorem cons_budget_binders {n : Nat} {Ys : Nat → Multiset Lifetime}
   rw [Multiset.count_add, cons_count_finset_val] at h₂
   omega
 
+/-- **The `chain_forget` decomposition at a wrapped constructor application or folded ADT
+    (budget split)**: a `chain_forget` of `a` in `ext(Γ₀)`, where `a` relates to the fields
+    `ρ⃗` by `ConsSpine`, gives one of each field, as `chainForget.cons_inv`. -/
+theorem chainForget.spine_inv (hD : D.WellFormed) {T : String} {c : Nat} {a : BC.Value}
+    {ρs : List BC.Value} (hR : ConsSpine D T c a ρs)
+    {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {inside : Bool}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside a)
+    (hw : a.WellFormed D Δ.toBC)
+    (hlive : ∀ γ ∈ Y, ¬ BC.LftDead Γ₀ (some γ))
+    (hΑY : ∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Y) :
+    ∃ (γs : List Lifetime) (Ys : List (Multiset Lifetime)), Ys.length = ρs.length ∧
+      (γs : Multiset Lifetime) + lftBudgetSum Ys ≤ Y ∧ γs.Nodup ∧
+      (γs ≠ [] → ¬ BC.LftDead Γ₀ μ ∧
+        ∃ T_d, D.HasTypeDecl T T_d ∧ γs.length = (T_d.ctorExists c).length) ∧
+      ((∀ i (hi : i < ρs.length) (hi' : i < Ys.length),
+          chainForgetExt D Δ Γ₀ (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs)) μ Α Ys[i]
+            inside ρs[i]) ∨
+        γs = [] ∧ ∀ i (hi : i < ρs.length) (hi' : i < Ys.length),
+          chainForget D Δ (.ext Γ₀) none Α Ys[i] inside ρs[i]) := by
+  obtain ⟨Y₁, X, τ', hle, _, hc, hxf⟩ := h
+  have hY₁ : Y₁ ≤ Y := le_trans (Multiset.le_add_right _ _) hle
+  have hlive₁ : ∀ γ, 0 < (LftMultiset.ofMultiset Y₁).count γ → ¬ BC.LftDead Γ₀ (some γ) :=
+    fun γ hγ => hlive γ (Multiset.mem_of_le hY₁ (Multiset.count_pos.mp hγ))
+  have hΑY₁ : ∀ γ ∈ Α, ∀ a, γ = some a → ¬ 0 < (LftMultiset.ofMultiset Y₁).count a :=
+    fun γ hγ a ha hpos => hΑY γ hγ a ha (Multiset.mem_of_le hY₁ (Multiset.count_pos.mp hpos))
+  rw [extCtx_withExists] at hxf
+  obtain ⟨Ys, hres⟩ := ConsSpine.chain hD hc hw hlive₁ hΑY₁ hR
+  rcases hres with ⟨ρs', hR', hlen, hb, hcs⟩ | ⟨Xs, hb, hst⟩
+  case inl =>
+    obtain ⟨γs, Zs, hZs, hγX, hnd, hγZ, hγT, hx⟩ := hR'.xf hD rfl (hc.wf_fwd hD hw) hxf
+    refine ⟨γs, List.ofFn (fun i : Fin ρs.length => Ys i + (Zs i).val), by simp,
+      cons_budget_binders hnd (fun γ => ?_) hle, hnd, hγT, Or.inl fun i hi hi' => ?_⟩
+    · rw [Finset.sum_add_distrib]
+      have h₁ := hb γ
+      have h₂ : ∑ i ∈ Finset.range ρs.length, (if γ ∈ Zs i then 1 else 0) ≤
+          if γ ∈ X then 1 else 0 := hZs.sum_le γ ρs.length
+      change _ ≤ Y₁.count γ at h₁
+      by_cases hγ : γ ∈ γs
+      case pos =>
+        have h₀ : ∑ i ∈ Finset.range ρs.length, (if γ ∈ Zs i then 1 else 0) = 0 :=
+          Finset.sum_eq_zero fun i _ => if_neg (hγZ i γ hγ)
+        rw [if_pos hγ, if_pos (hγX γ hγ)]
+        omega
+      case neg =>
+        rw [if_neg hγ]
+        omega
+    · have hi'' : i < ρs'.length := by omega
+      simp only [List.getElem_ofFn]
+      exact ⟨Ys i, Zs i, ρs'[i], le_rfl, hcs i hi hi'', hx i hi''⟩
+  case inr =>
+    refine ⟨[], List.ofFn (fun i : Fin ρs.length => Ys i + (Xs i).val), by simp, ?_,
+      List.nodup_nil, by simp, Or.inr ⟨rfl, fun i hi hi' => ?_⟩⟩
+    · rw [Multiset.coe_nil, zero_add]
+      exact cons_budget (fun γ => (hb γ).trans (Nat.le_add_right _ _)) hle
+    obtain ⟨ρ', hc', X', hX', j, hx, hB⟩ := hst i hi
+    have hx' : BC.ExtForgettable D Δ.toBC ⟨Γ₀, X', ∅⟩ none Α inside ρ' := by
+      cases inside with
+      | true => exact xf_true_of hx
+      | false =>
+        rcases hB with rfl | hB
+        case inl => exact hx
+        case inr => exact absurd hB (hxf.not_falseBlock rfl)
+    simp only [List.getElem_ofFn]
+    refine ⟨Ys i, X', ρ', Multiset.add_le_add_left (Finset.val_le_iff.mpr hX'),
+      by simp [BC.ExtLftCtx.ext], hc', ?_⟩
+    rw [extCtx_withExists]
+    exact hx'
+
 /-- **The `chain_forget` decomposition at a constructor application (budget split)**: a
     `chain_forget` of `cons T c τ⃗₀ σ⃗` in `ext(Γ₀)` gives one of each field, at the same
     `inside`, with budgets `Y⃗` summing, with the existential lifetimes `γ⃗` the constructor
@@ -919,54 +988,41 @@ theorem chainForget.cons_inv (hD : D.WellFormed) {T : String} {c : Nat} {τs₀ 
             inside τs[i]) ∨
         γs = [] ∧ ∀ i (hi : i < τs.length) (hi' : i < Ys.length),
           chainForget D Δ (.ext Γ₀) none Α Ys[i] inside τs[i]) := by
-  obtain ⟨Y₁, X, τ', hle, _, hc, hxf⟩ := h
-  have hY₁ : Y₁ ≤ Y := le_trans (Multiset.le_add_right _ _) hle
-  have hlive₁ : ∀ γ, 0 < (LftMultiset.ofMultiset Y₁).count γ → ¬ BC.LftDead Γ₀ (some γ) :=
-    fun γ hγ => hlive γ (Multiset.mem_of_le hY₁ (Multiset.count_pos.mp hγ))
-  have hΑY₁ : ∀ γ ∈ Α, ∀ a, γ = some a → ¬ 0 < (LftMultiset.ofMultiset Y₁).count a :=
-    fun γ hγ a ha hpos => hΑY γ hγ a ha (Multiset.mem_of_le hY₁ (Multiset.count_pos.mp hpos))
-  rw [extCtx_withExists] at hxf
-  obtain ⟨Ys, hres⟩ := ConsSpine.chain hD hc hw hlive₁ hΑY₁ (.cons rfl)
-  rcases hres with ⟨ρs', hR, hlen, hb, hcs⟩ | ⟨Xs, hb, hst⟩
-  case inl =>
-    obtain ⟨γs, Zs, hZs, hγX, hnd, hγZ, hγT, hx⟩ := hR.xf hD rfl (hc.wf_fwd hD hw) hxf
-    refine ⟨γs, List.ofFn (fun i : Fin τs.length => Ys i + (Zs i).val), by simp,
-      cons_budget_binders hnd (fun γ => ?_) hle, hnd, hγT, Or.inl fun i hi hi' => ?_⟩
-    · rw [Finset.sum_add_distrib]
-      have h₁ := hb γ
-      have h₂ : ∑ i ∈ Finset.range τs.length, (if γ ∈ Zs i then 1 else 0) ≤
-          if γ ∈ X then 1 else 0 := hZs.sum_le γ τs.length
-      change _ ≤ Y₁.count γ at h₁
-      by_cases hγ : γ ∈ γs
-      case pos =>
-        have h₀ : ∑ i ∈ Finset.range τs.length, (if γ ∈ Zs i then 1 else 0) = 0 :=
-          Finset.sum_eq_zero fun i _ => if_neg (hγZ i γ hγ)
-        rw [if_pos hγ, if_pos (hγX γ hγ)]
-        omega
-      case neg =>
-        rw [if_neg hγ]
-        omega
-    · have hi'' : i < ρs'.length := by omega
-      simp only [List.getElem_ofFn]
-      exact ⟨Ys i, Zs i, ρs'[i], le_rfl, hcs i hi hi'', hx i hi''⟩
+  exact chainForget.spine_inv hD (.cons rfl) h hw hlive hΑY
+
+/-- `chainForget.spine_inv` without residual: the stop branch moved from `μ^? = ∅` to `μ^?` by
+    `chainForget.none_mu` (no lifetime of the budget below `μ^?`), binding no existential
+    lifetime of the constructor. -/
+theorem chainForget.spine_inv_mu (hD : D.WellFormed) {T : String} {c : Nat} {a : BC.Value}
+    {ρs : List BC.Value} (hR : ConsSpine D T c a ρs)
+    {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside a)
+    (hwa : a.WellFormed D Δ.toBC)
+    (hlive : ∀ γ ∈ Y, ¬ BC.LftDead Γ₀ (some γ))
+    (hΑY : ∀ γ ∈ Α, ∀ a, γ = some a → a ∉ Y)
+    (hw : ∀ τ ∈ ρs, τ.WellFormed D Δ.toBC) (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) μ) :
+    ∃ (γs : List Lifetime) (Ys : List (Multiset Lifetime)), Ys.length = ρs.length ∧
+      (γs : Multiset Lifetime) + lftBudgetSum Ys ≤ Y ∧ γs.Nodup ∧
+      (γs ≠ [] → ¬ BC.LftDead Γ₀ μ ∧
+        ∃ T_d, D.HasTypeDecl T T_d ∧ γs.length = (T_d.ctorExists c).length) ∧
+      ∀ i (hi : i < ρs.length) (hi' : i < Ys.length),
+        chainForgetExt D Δ Γ₀ (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs)) μ Α Ys[i]
+          inside ρs[i] := by
+  obtain ⟨γs, Ys, hlen, hsum, hnd, hγT, hres⟩ := h.spine_inv hD hR hwa hlive hΑY
+  refine ⟨γs, Ys, hlen, hsum, hnd, hγT, ?_⟩
+  rcases hres with hres | ⟨rfl, hres⟩
+  case inl => exact hres
   case inr =>
-    refine ⟨[], List.ofFn (fun i : Fin τs.length => Ys i + (Xs i).val), by simp, ?_,
-      List.nodup_nil, by simp, Or.inr ⟨rfl, fun i hi hi' => ?_⟩⟩
-    · rw [Multiset.coe_nil, zero_add]
-      exact cons_budget (fun γ => (hb γ).trans (Nat.le_add_right _ _)) hle
-    obtain ⟨ρ', hc', X', hX', j, hx, hB⟩ := hst i hi
-    have hx' : BC.ExtForgettable D Δ.toBC ⟨Γ₀, X', ∅⟩ none Α inside ρ' := by
-      cases inside with
-      | true => exact xf_true_of hx
-      | false =>
-        rcases hB with rfl | hB
-        case inl => exact hx
-        case inr => exact absurd hB (hxf.not_falseBlock rfl)
-    simp only [List.getElem_ofFn]
-    refine ⟨Ys i, X', ρ', Multiset.add_le_add_left (Finset.val_le_iff.mpr hX'),
-      by simp [BC.ExtLftCtx.ext], hc', ?_⟩
-    rw [extCtx_withExists]
-    exact hx'
+    intro i hi hi'
+    have hYi : Ys[i] ≤ Y := by
+      refine le_trans ?_ hsum
+      refine le_trans ?_ (Multiset.le_add_left _ _)
+      unfold lftBudgetSum
+      exact cons_le_sum (List.getElem_mem hi')
+    rw [BC.LftCtx.extend_leEach_nil]
+    exact ((hres i hi hi').none_mu hD (hw _ (List.getElem_mem hi))
+      (fun x hx => hnb x (Multiset.mem_of_le hYi hx))).toExt'
 
 /-- `chainForget.cons_inv` without residual: the stop branch moved from `μ^? = ∅` to `μ^?` by
     `chainForget.none_mu` (no lifetime of the budget below `μ^?`), binding no existential
@@ -985,21 +1041,8 @@ theorem chainForget.cons_inv_mu (hD : D.WellFormed) {T : String} {c : Nat}
         ∃ T_d, D.HasTypeDecl T T_d ∧ γs.length = (T_d.ctorExists c).length) ∧
       ∀ i (hi : i < τs.length) (hi' : i < Ys.length),
         chainForgetExt D Δ Γ₀ (Γ₀.extend [] (BC.LftOptConstraint.leEach μ γs)) μ Α Ys[i]
-          inside τs[i] := by
-  obtain ⟨γs, Ys, hlen, hsum, hnd, hγT, hres⟩ := h.cons_inv hD hwc hlive hΑY
-  refine ⟨γs, Ys, hlen, hsum, hnd, hγT, ?_⟩
-  rcases hres with hres | ⟨rfl, hres⟩
-  case inl => exact hres
-  case inr =>
-    intro i hi hi'
-    have hYi : Ys[i] ≤ Y := by
-      refine le_trans ?_ hsum
-      refine le_trans ?_ (Multiset.le_add_left _ _)
-      unfold lftBudgetSum
-      exact cons_le_sum (List.getElem_mem hi')
-    rw [BC.LftCtx.extend_leEach_nil]
-    exact ((hres i hi hi').none_mu hD (hw _ (List.getElem_mem hi))
-      (fun x hx => hnb x (Multiset.mem_of_le hYi hx))).toExt'
+          inside τs[i] :=
+  h.spine_inv_mu hD (.cons rfl) hwc hlive hΑY hw hnb
 
 end ChainLevel
 

@@ -841,7 +841,7 @@ private theorem SimpleEndPair.endWriteLeaf {D : BC.DeclCtx} (hD : D.WellFormed) 
     rw [hsame]
     ext x
     simp only [Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
-  refine ⟨fun hL hYH hUH ht => ?_, fun hL hf => ?_⟩
+  refine ⟨fun hL hYH hUH _ ht => ?_, fun hL hf => ?_⟩
   · rw [hz]
     exact HasTypeY.simpleEnd hD hpair hwf hsame hoH
       (fun hL' hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC hL' hnf) hL hYH hUH ht

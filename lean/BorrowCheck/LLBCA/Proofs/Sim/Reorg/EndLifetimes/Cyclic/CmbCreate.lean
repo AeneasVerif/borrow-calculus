@@ -304,7 +304,7 @@ theorem HasType.cmbCreate_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
         (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 w.toBC w) :=
     fun hΓ' hd hd₀ hf => ForgettableU.cmbCreate hD hlw hrML hwML hα' hΓ' hd hd₀ hf
   refine HasType.write_back_grow_of_step_nf (S := 0) hD
-    (fun hL _ _ ht => by
+    (fun hL _ _ _ ht => by
       rw [add_zero]
       exact HasTypeY.cmbCreate_leaf hD (hwf.read hr) hhid hstepC hforget hdist
         (fun ht => HasType.cmlCreate_write_back hD hα' (hwf.read hr).2.1 ht hrML hwML) hL.1

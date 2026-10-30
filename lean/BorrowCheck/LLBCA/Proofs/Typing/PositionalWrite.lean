@@ -2583,15 +2583,16 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Ok : Value → PathElems → Prop} {o
     transport below the root. -/
 private theorem HasTypeY.write_back_grow_leafOr
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → HasTypeY D Δ Γ Α Y U old τ →
+      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → U ≤ Y →
+        HasTypeY D Δ Γ Α Y U old τ →
         HasTypeY D Δ Γ Α (Y + S) U new τ)
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {c : Value} {τ : BC.Value}
     (hc : HasTypeY D Δ Γ Α Y U c τ) (hΓ : Γ.exists = ∅) (hle : BC.Ctx.Le Γ₀ Γ.ctx)
     (hΓK : Γ.consumed ⊆ K)
-    (hYK : Y.toFinset ⊆ K) (hUK : U.toFinset ⊆ K) (hVK : c.hiddenOf.toFinset ⊆ K)
+    (hYK : Y.toFinset ⊆ K) (hUK : U.toFinset ⊆ K) (hUY : U ≤ Y) (hVK : c.hiddenOf.toFinset ⊆ K)
     (ih : ∀ {Q : PathElems} {out : Value}, Γ.exists = ∅ → BC.Ctx.Le Γ₀ Γ.ctx →
       Γ.consumed ⊆ K → Y.toFinset ⊆ K →
-      U.toFinset ⊆ K → c.hiddenOf.toFinset ⊆ K → Ok c Q → Read c Q old →
+      U.toFinset ⊆ K → U ≤ Y → c.hiddenOf.toFinset ⊆ K → Ok c Q → Read c Q old →
       Write c Q new out → Q ≠ [] → HasTypeY D Δ Γ Α (Y + S) U out τ)
     {Q : PathElems} {out : Value} (hok : Ok c Q) (hr : Read c Q old)
     (hw : Write c Q new out) : HasTypeY D Δ Γ Α (Y + S) U out τ := by
@@ -2599,8 +2600,8 @@ private theorem HasTypeY.write_back_grow_leafOr
   · have h1 : old = c := hr.det (.base rfl rfl)
     have h2 : out = new := hw.det (.base rfl rfl)
     subst h1 h2
-    exact hleaf ⟨hΓ, hle, hΓK⟩ hYK hUK hc
-  · exact ih hΓ hle hΓK hYK hUK hVK hok hr hw (List.cons_ne_nil _ _)
+    exact hleaf ⟨hΓ, hle, hΓK⟩ hYK hUK hUY hc
+  · exact ih hΓ hle hΓK hYK hUK hUY hVK hok hr hw (List.cons_ne_nil _ _)
 
 /-- The funding of the written component after the growth. -/
 private theorem fund_set_grow {vs : List Value} {Ys : List (Multiset Lifetime)} {i : Nat}
@@ -2633,7 +2634,8 @@ private theorem uses_set_grow {Us Ys : List (Multiset Lifetime)} {i : Nat}
 
 private theorem HasTypeY.write_back_grow_aux
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → HasTypeY D Δ Γ Α Y U old τ →
+      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → U ≤ Y →
+        HasTypeY D Δ Γ Α Y U old τ →
         HasTypeY D Δ Γ Α (Y + S) U new τ)
     (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
       u.childAt e = some c → Ok c Q)
@@ -2658,11 +2660,11 @@ private theorem HasTypeY.write_back_grow_aux
     (h : HasTypeY D Δ Γ Α Y U v τ) :
     ∀ {P : PathElems} {out : Value}, Γ.exists = ∅ → BC.Ctx.Le Γ₀ Γ.ctx → Γ.consumed ⊆ K →
       Y.toFinset ⊆ K →
-      U.toFinset ⊆ K → v.hiddenOf.toFinset ⊆ K → Ok v P → Read v P old → Write v P new out →
-      P ≠ [] → HasTypeY D Δ Γ Α (Y + S) U out τ := by
+      U.toFinset ⊆ K → U ≤ Y → v.hiddenOf.toFinset ⊆ K → Ok v P → Read v P old →
+      Write v P new out → P ≠ [] → HasTypeY D Δ Γ Α (Y + S) U out τ := by
   induction h with
   | @exact _ _ Yn _ _ _ htgt hY hnf =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK _ hVK hok hr hw hP
     subst htgt
     obtain ⟨hst, hnf'⟩ := hstep hok hr hw hP ⟨hΓ, hle, hΓK⟩ hnf
     have hY' : out.hiddenOf - (out.own : Multiset Lifetime) ≤ Yn + S := by
@@ -2670,16 +2672,16 @@ private theorem HasTypeY.write_back_grow_aux
     exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
       (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) (by simp) hnf
   | tail _ hch hY hU hU₁ hbind hcons hnf ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     refine .tail (ih hΓ hle hΓK (subset_of_le_budget ((Multiset.le_add_right _ _).trans hY) hYK)
-      (subset_of_le_budget ((Multiset.le_add_right _ _).trans hU) hUK) hVK hok hr hw hP)
+      (subset_of_le_budget ((Multiset.le_add_right _ _).trans hU) hUK) hU₁ hVK hok hr hw hP)
       hch ?_ hU (hU₁.trans (Multiset.le_add_right _ _)) (fun hne => ?_) hcons hnf
     · rw [add_right_comm]
       exact add_le_add_left hY S
     · obtain ⟨ηs, hb, hle⟩ := hbind hne
       exact ⟨ηs, hw.bindable_of_ne hP hb, hle⟩
   | @tuple Γ Α Y U _ _ vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs hcomp ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨i, c, c', rfl, hc, rfl, hwc⟩ := Write.inv_tuple hw
@@ -2701,15 +2703,16 @@ private theorem HasTypeY.write_back_grow_aux
         (Finset.union_subset hΓK (budgetExcept_subset hsumU hUK i))
         (subset_of_le_budget ((lftBudgetSum_ge hiY).trans hsum) hYK)
         (subset_of_le_budget ((lftBudgetSum_ge hiU).trans hsumU) hUK)
+        (hUs i hiU hiY)
         (Value.hiddenOf_toFinset_child_sub hch hVK)
-        (fun hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ' =>
-          ih i hi hj' hiY hiU hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ')
+        (fun hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hQ' =>
+          ih i hi hj' hiY hiU hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hQ')
         hokc hrc hwc
     · simp only [List.getElem_set_ne hji]
       exact hcomp j (by simpa using hj) hj' (by simpa using hj'') hj'''
   | @cons Γ Α Y U _ _ T n αs? τs υs ηs τs' Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs
       hcomp ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨i, c, c', rfl, hc, rfl, hwc⟩ := Write.inv_adt hw
@@ -2732,15 +2735,16 @@ private theorem HasTypeY.write_back_grow_aux
           (budgetExcept_subset hsumU hUK i))
         (subset_of_le_budget ((lftBudgetSum_ge hiY).trans hsum) hYK)
         (subset_of_le_budget ((lftBudgetSum_ge hiU).trans hsumU) hUK)
+        (hUs i hiU hiY)
         (Value.hiddenOf_toFinset_child_sub hch hVK)
-        (fun hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ' =>
-          ih i hi hj' hiY hiU hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ')
+        (fun hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hQ' =>
+          ih i hi hj' hiY hiU hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hQ')
         hokc hrc hwc
     · simp only [List.getElem_set_ne hji]
       exact hcomp j (by simpa using hj) hj' (by simpa using hj'') hj'''
   | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
       hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU hcomp ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨i, c, c', rfl, hc, rfl, hwc⟩ := Write.inv_adt hw
@@ -2765,15 +2769,16 @@ private theorem HasTypeY.write_back_grow_aux
         (Finset.union_subset hΓK (budgetExcept_subset hsumU' hUK i))
         (subset_of_le_budget ((lftBudgetSum_ge hiY).trans hsum') hYK)
         (subset_of_le_budget ((lftBudgetSum_ge hiU).trans hsumU') hUK)
+        (hUs i hiU hiY)
         (Value.hiddenOf_toFinset_child_sub hch hVK)
-        (fun hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ' =>
-          ih i hi hj' hiY hiU hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hQ')
+        (fun hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hQ' =>
+          ih i hi hj' hiY hiU hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hQ')
         hokc hrc hwc
     · simp only [List.getElem_set_ne hji]
       exact hcomp j (by simpa using hj) hj' (by simpa using hj'') hj'''
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
       hnfp' hY₂ hY₂U hcs hY₂d hch' hnfc_c hnfc hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_cyclicMutBorrow hw
@@ -2787,10 +2792,10 @@ private theorem HasTypeY.write_back_grow_aux
       (hY₂.trans (by rw [hhid]; exact Multiset.le_add_right _ _)) hY₂U hcs hY₂d hch' hnfc_c hnfc ?_
     rw [hhid]
     exact (HasTypeY.write_back_grow_leafOr hleaf hcont rfl hle (by simp [BC.ExtLftCtx.ext]) hVc
-      hVc hVc ih hokc hrc hwc).mono_budget le_rfl (Multiset.le_add_right _ _)
+      hVc le_rfl hVc ih hokc hrc hwc).mono_budget le_rfl (Multiset.le_add_right _ _)
   | @mutBorrow _ _ _ _ _ _ _ _ ℓ α₀ α _ τ_p_0 τ_p _ _ v_c hsrc htgt hge hnf hp hnfp hnfp' hYc hUc
       hUcY hdisj hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_mutBorrow hw
@@ -2798,11 +2803,11 @@ private theorem HasTypeY.write_back_grow_aux
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' (add_le_add_left hYc S) hUc
       (hUcY.trans (Multiset.le_add_right _ _)) hdisj
       (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK (subset_of_le_budget hYc hYK)
-        (subset_of_le_budget hUc hUK) (Value.hiddenOf_toFinset_child_sub hch hVK) ih
+        (subset_of_le_budget hUc hUK) hUcY (Value.hiddenOf_toFinset_child_sub hch hVK) ih
         (hstepOk hok hch) (hr.after_child hch) hwc)
   | @resLoan _ _ _ _ _ _ _ _ ℓ α₀ β₀ α _ β _ vis τ_p _ _ τ_f _ τ_s v_c hsrc htgt hge hlft hnf hp hf
       hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_resLoan hw
@@ -2811,41 +2816,41 @@ private theorem HasTypeY.write_back_grow_aux
     exact .resLoan rfl htgt hge hlft hnf hp hf hnfp hnfp' hnff hnff' (add_le_add_left hYc S) hUc
       (hUcY.trans (Multiset.le_add_right _ _)) hdisj
       (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK (subset_of_le_budget hYc hYK)
-        (subset_of_le_budget hUc hUK) (Value.hiddenOf_toFinset_child_sub hch hVK) ih
+        (subset_of_le_budget hUc hUK) hUcY (Value.hiddenOf_toFinset_child_sub hch hVK) ih
         (hstepOk hok hch) (hr.after_child hch) hwc)
   | @shrLoanHidden _ _ _ _ _ v_c _ ℓ α hsrc hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_shrLoan hw
     have hch : (Value.shrLoan false ℓ α v_c).childAt .loan = some v_c := rfl
     exact .shrLoanHidden rfl
-      (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK hYK hUK
+      (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK hYK hUK hUY
         (Value.hiddenOf_toFinset_child_sub hch hVK) ih (hstepOk hok hch) (hr.after_child hch) hwc)
   | @ghost _ _ _ _ _ v_c _ ηs hsrc hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_ghost hw
     have hch : (Value.ghost v_c ηs).childAt .loan = some v_c := rfl
     exact .ghost rfl
-      (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK hYK hUK
+      (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK hYK hUK hUY
         (Value.hiddenOf_toFinset_child_sub hch hVK) ih (hstepOk hok hch) (hr.after_child hch) hwc)
   | @box _ _ _ _ _ v_c _ _ hsrc htgt hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_box hw
     have hch : (Value.box v_c).childAt .deref = some v_c := rfl
     exact .box rfl htgt
-      (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK hYK hUK
+      (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK hYK hUK hUY
         (Value.hiddenOf_toFinset_child_sub hch hVK) ih (hstepOk hok hch) (hr.after_child hch) hwc)
   | bot htgt hY hYh hc hch hxf hcompat hf hct hnf =>
-    intro P out hΓ hle hΓK hYK hUK _ hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK _ _ hok hr hw hP
     subst htgt
     exact hbot hok hr hw hP ⟨hΓ, hle, hΓK⟩ hYK hUK hY hYh hc hch hxf hcompat hf hct hnf
   | @ifThenElseTrue _ _ _ _ _ _ _ v_c _ τ_i_0 τ _ s hsrc htgt hYv hUv hUvY hdisj hnf hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_ifThenElse hw
@@ -2853,10 +2858,10 @@ private theorem HasTypeY.write_back_grow_aux
     exact .ifThenElseTrue rfl htgt (add_le_add_left hYv S) hUv
       (hUvY.trans (Multiset.le_add_right _ _)) hdisj hnf
       (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK (subset_of_le_budget hYv hYK)
-        (subset_of_le_budget hUv hUK) (Value.hiddenOf_toFinset_child_sub hch hVK) ih
+        (subset_of_le_budget hUv hUK) hUvY (Value.hiddenOf_toFinset_child_sub hch hVK) ih
         (hstepOk hok hch) (hr.after_child hch) hwc)
   | @ifThenElseFalse _ _ _ _ _ _ _ v_c _ τ_i_0 τ _ s hsrc htgt hYv hUv hUvY hdisj hnf hcont ih =>
-    intro P out hΓ hle hΓK hYK hUK hVK hok hr hw hP
+    intro P out hΓ hle hΓK hYK hUK hUY hVK hok hr hw hP
     subst hsrc
     obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
     obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_ifThenElse hw
@@ -2864,7 +2869,7 @@ private theorem HasTypeY.write_back_grow_aux
     exact .ifThenElseFalse rfl htgt (add_le_add_left hYv S) hUv
       (hUvY.trans (Multiset.le_add_right _ _)) hdisj hnf
       (HasTypeY.write_back_grow_leafOr hleaf hcont hΓ hle hΓK (subset_of_le_budget hYv hYK)
-        (subset_of_le_budget hUv hUK) (Value.hiddenOf_toFinset_child_sub hch hVK) ih
+        (subset_of_le_budget hUv hUK) hUvY (Value.hiddenOf_toFinset_child_sub hch hVK) ih
         (hstepOk hok hch) (hr.after_child hch) hwc)
 
 /-- **Positional write-back with growing hidden lifetimes** (P3, the replacement of W-GROW).
@@ -2875,7 +2880,8 @@ private theorem HasTypeY.write_back_grow_aux
     the binding budgets of the others, which are unchanged. -/
 theorem HasTypeY.write_back_grow
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value},
-      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → HasTypeY D Δ Γ Α Y U old τ →
+      LeafCtx Γ₀ K Γ → Y.toFinset ⊆ K → U.toFinset ⊆ K → U ≤ Y →
+        HasTypeY D Δ Γ Α Y U old τ →
         HasTypeY D Δ Γ Α (Y + S) U new τ)
     (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
       u.childAt e = some c → Ok c Q)
@@ -2898,14 +2904,14 @@ theorem HasTypeY.write_back_grow
       HasTypeY D Δ Γ Α (Y + S) U u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (h : HasTypeY D Δ Γ Α Y U v τ) (hΓ : Γ.exists = ∅) (hle : BC.Ctx.Le Γ₀ Γ.ctx)
-    (hΓK : Γ.consumed ⊆ K) (hYK : Y.toFinset ⊆ K) (hUK : U.toFinset ⊆ K)
+    (hΓK : Γ.consumed ⊆ K) (hYK : Y.toFinset ⊆ K) (hUK : U.toFinset ⊆ K) (hUY : U ≤ Y)
     (hVK : v.hiddenOf.toFinset ⊆ K) {P : PathElems} {out : Value}
     (hok : Ok v P) (hr : Read v P old) (hw : Write v P new out) :
     HasTypeY D Δ Γ Α (Y + S) U out τ :=
-  HasTypeY.write_back_grow_leafOr hleaf h hΓ hle hΓK hYK hUK hVK
-    (fun hΓ' hle' hΓK' hYK' hUK' hVK' hok' hr' hw' hP' =>
-      HasTypeY.write_back_grow_aux hleaf hstepOk hgrow hstep hbot h hΓ' hle' hΓK' hYK' hUK' hVK'
-        hok' hr' hw' hP')
+  HasTypeY.write_back_grow_leafOr hleaf h hΓ hle hΓK hYK hUK hUY hVK
+    (fun hΓ' hle' hΓK' hYK' hUK' hUY' hVK' hok' hr' hw' hP' =>
+      HasTypeY.write_back_grow_aux hleaf hstepOk hgrow hstep hbot h hΓ' hle' hΓK' hYK' hUK' hUY'
+        hVK' hok' hr' hw' hP')
     hok hr hw
 
 /-- The growth hypothesis of `ForgettableU.write_back_grow` at the child on the path. -/
@@ -3516,7 +3522,8 @@ theorem HasType.write_back_grow_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
     {τ : BC.Value}
     (hleaf : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} {Y U : Multiset Lifetime} {τ' : BC.Value},
       LeafCtx Γ v.hiddenOf.toFinset Γ' → Y.toFinset ⊆ v.hiddenOf.toFinset →
-        U.toFinset ⊆ v.hiddenOf.toFinset → HasTypeY D Δ Γ' Α' Y U old τ' →
+        U.toFinset ⊆ v.hiddenOf.toFinset → U ≤ Y →
+        HasTypeY D Δ Γ' Α' Y U old τ' →
         HasTypeY D Δ Γ' Α' (Y + S) U new τ')
     (hleafStep : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, LeafCtx Γ v.hiddenOf.toFinset Γ' →
       Γ'.NoForbidden old.toBC →
@@ -3549,7 +3556,8 @@ theorem HasType.write_back_grow_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
       (fun hok hr' hw' _ hΓ _ _ hY hYh hc hch hxf hcompat hf hct hnf =>
         HasTypeY.bot_write_back_grow hD hleafStep hleafForget hok.1 hr' hw' hok.2.2.2 hok.2.2.1
           hok.2.1 hΓ.1 hΓ.2.1 hΓ.2.2 hY hYh hc hch hxf hcompat hf hct hnf)
-      h rfl (BC.Ctx.Le.refl _) (by simp [BC.ExtLftCtx.ext]) subset_rfl subset_rfl subset_rfl
+      h rfl (BC.Ctx.Le.refl _) (by simp [BC.ExtLftCtx.ext]) subset_rfl subset_rfl le_rfl
+      subset_rfl
       ⟨hwf, subset_rfl, hpath, hgrow⟩
       hr hw
   unfold HasType
@@ -3608,7 +3616,8 @@ theorem HasType.write_back_grow_of_step_nf {D : BC.DeclCtx} (hD : D.WellFormed) 
     {τ : BC.Value}
     (hleaf : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet} {Y U : Multiset Lifetime} {τ' : BC.Value},
       LeafCtx Γ v.hiddenOf.toFinset Γ' → Y.toFinset ⊆ v.hiddenOf.toFinset →
-        U.toFinset ⊆ v.hiddenOf.toFinset → HasTypeY D Δ Γ' Α' Y U old τ' →
+        U.toFinset ⊆ v.hiddenOf.toFinset → U ≤ Y →
+        HasTypeY D Δ Γ' Α' Y U old τ' →
         HasTypeY D Δ Γ' Α' (Y + S) U new τ')
     (hleafStep : ∀ {Γ' : BC.ExtLftCtx} {Α' : BC.LftSet}, LeafCtx Γ v.hiddenOf.toFinset Γ' →
       Γ'.NoForbidden old.toBC →
@@ -3637,7 +3646,8 @@ theorem HasType.write_back_grow_of_step_nf {D : BC.DeclCtx} (hD : D.WellFormed) 
       (fun hok hr' hw' _ hΓ _ _ hY hYh hc hch hxf hcompat hf hct hnf =>
         HasTypeY.bot_write_back_grow_nf hD hleafStep hleafForget hok.1 hr' hw' hok.2.2 hok.2.1
           hΓ.1 hΓ.2.1 hΓ.2.2 hY hYh hc hch hxf hcompat hf hct hnf)
-      h rfl (BC.Ctx.Le.refl _) (by simp [BC.ExtLftCtx.ext]) subset_rfl subset_rfl subset_rfl
+      h rfl (BC.Ctx.Le.refl _) (by simp [BC.ExtLftCtx.ext]) subset_rfl subset_rfl le_rfl
+      subset_rfl
       ⟨hwf, subset_rfl, hgrow⟩
       hr hw
   unfold HasType
