@@ -126,9 +126,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     apply Subtype.mutBorrow rfl rfl hα hp
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case cyclicMutBorrow =>
-    intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hw hα hp hc hsub htype ih
+    intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc vc' Yc hv hw hα hp hc hYc hYcd hsub htype ih
     subst v; subst w
-    refine Subtype.cyclicMutBorrow rfl rfl hα hp hc ?_ htype
+    refine Subtype.cyclicMutBorrow rfl rfl hα hp hc hYc hYcd ?_ htype
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case deadMutBorrow =>
     intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hw hα hp hc

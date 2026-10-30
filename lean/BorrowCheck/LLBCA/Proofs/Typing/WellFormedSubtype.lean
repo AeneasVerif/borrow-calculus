@@ -319,8 +319,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     /- Subtype-CyclicMutableBorrow mirrors Subtype-DeadMutableBorrow: the
        promise moves contravariantly, the current type covariantly, and the
        retained value is subtyped and typed at the new current type. -/
-    intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hv hv' hα hpromise hcurrent hcontent htype ih hΓx Αw hret hwf
+    intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Y
+      hv hv' hα hpromise hcurrent _ _ hcontent htype ih hΓx Αw hret hwf
     clear hΓx
     rw [BC.ExtLftCtx.seal_ext] at hpromise
     subst v
@@ -645,7 +645,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.ofShapeRec hwfτfk.toL (hwfτf' k hk').toL (hwfτfk.closed _)
           ((hwfτf' k hk').closed _)
           (BC.Values.shape_map_getElem hshapesf k hkf hk'))
-    · obtain ⟨T_d', lfts, he, hd', _, _, hη, hhas⟩ := hfieldTypes hconsFalse
+    · obtain ⟨T_d', lfts, he, hd', _, _, hη, _, hhas⟩ := hfieldTypes hconsFalse
       obtain rfl := hd.unique hd'
       refine ⟨⟨lfts, he⟩, hη, fun k hk hk' => ?_⟩
       subst αs'

@@ -601,14 +601,29 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
       -- `L_φ` commuting with `T_d.fieldTypes` (the field types of the mapped arguments are the
       -- images of the field types, up to layout equivalence and a binding-free retyping step).
       sorry
-  | cyclicMutBorrow =>
-      intro _ _ _ _ _ _ _
-      -- TODO(exadt-w3): HasType-CyclicMutableBorrow along `L_φ` (not attempted; fallout of the
-      -- new rule). Expected as the HasType-MutableBorrow case: the content typing in `ext(Γ.ctx)`
-      -- by the induction hypothesis (the content is well formed), the chain `τ_c → τ'_c` by
-      -- `Chain.layoutMap` (as for HasType-Tail), the promised types by the sealed step, and the
-      -- well-formedness of the target from `HasTypeY.toChain`.
-      sorry
+  | @cyclicMutBorrow Γ Α Y U Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hs ht
+      hge hnf hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc _ ih =>
+      intro hD _ _ hwf hw hc hE
+      subst hs ht
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, -, hwf_c, -, hwf_τc, -⟩ := hwf
+      simp only [BC.Value.WellFormedL.mutBorrow_iff] at hw
+      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hc
+      have hYc' : ∀ γ, (Y₂ : LftMultiset).count γ ≠ 0 → γ ∉ Γ.consumed := fun γ hγ hγC =>
+        Finset.notMem_empty γ (hcs ▸ Finset.mem_inter.mpr
+          ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
+      simp only [Value.layoutMap, BCValue.layoutMap]
+      refine .cyclicMutBorrow rfl rfl hge hnf
+        (BC.ExtSubtype.layoutMapRec hD φ hsub hw.2.1 hc.2.1 (BC.ExtLftCtx.disj_seal Γ))
+        (hnfp.layoutMap φ) (hnfp'.layoutMap φ) (by rw [Value.hiddenOf_layoutMap]; exact hY₂)
+        hY₂U hcs ?_
+        (hch.layoutMap hD φ hwf_τc.toL (BC.Value.WellFormed.closed _ hwf_τc)
+          (by rw [hE]; exact Finset.empty_inter _) hYc')
+        (hnfc.layoutMap φ) ?_
+      · rw [BCValue.lifetimes_layoutMap, BCValue.lifetimes_layoutMap]
+        exact hdisj
+      · rw [Value.hiddenOf_layoutMap]
+        exact ih hD hwf_c hw.2.2 hc.2.2 rfl
   | @mutBorrow Γ Α Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hs ht hge hnf
       hsub hnfp hnfp' hYc hUc hUY hdisj hf ih =>
       intro hD _ _ hwf hw hc hE

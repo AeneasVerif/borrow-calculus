@@ -1196,8 +1196,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (BC.LftLe.deadLe (BC.LftDead.leDead hαd hge)) hcompat
             (Pin.cons (deadLower_step hαd) hview)
     case cyclicMutBorrow =>
-      intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c hv hv'
-        hα hpromise hcurrent hcontent htype ih hΓx Αw hret hwf Γ' m τ hP hH hm hc
+      intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Yc hv hv'
+        hα hpromise hcurrent hYc hYcd hcontent htype ih hΓx Αw hret hwf Γ' m τ hP hH hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | cyclicMutBorrow hτ hαB hpromiseS hsharedC =>

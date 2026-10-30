@@ -799,14 +799,14 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
         (hg.child (e := .field k)
           (by simp [Value.childAt, List.getElem?_eq_getElem (show k < vs.length by omega)])
           (by simp [Value.childAt, List.getElem?_eq_getElem hk])))
-  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund
       hlenU hsumU hUs hdisjU _ ih =>
     intro v' he hg
     subst hsrc
     obtain ⟨us, rfl, hus⟩ :=
       Value.eq_adt_of_eraseCyclicSets (by simpa only [Value.eraseCyclicSets] using he)
     obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
-    exact .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ (by omega)
+    exact .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ (by omega)
       (by omega) hsum
       (fun k hk hk' => by
         rw [Value.hiddenOf_eq_of_eraseCyclicSets (hget k hk (by omega))]
@@ -817,7 +817,7 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
           (by simp [Value.childAt, List.getElem?_eq_getElem (show k < υs.length by omega)])
           (by simp [Value.childAt, List.getElem?_eq_getElem hk])))
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
     intro v' he hg
     subst hsrc
     obtain ⟨Α', w', rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets (w := v_c.eraseCyclicSets)
@@ -825,7 +825,7 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
     have hw' : w'.eraseCyclicSets = v_c.eraseCyclicSets := by
       simpa only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq, true_and] using he
     have hh := Value.hiddenOf_eq_of_eraseCyclicSets hw'
-    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hh]; exact hY₂) hY₂U hcs hch
+    refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hh]; exact hY₂) hY₂U hcs hY₂d hch
       hnfc ?_
     rw [hh]
     exact ih w' hw' (hg.child (e := .cycle) rfl rfl)

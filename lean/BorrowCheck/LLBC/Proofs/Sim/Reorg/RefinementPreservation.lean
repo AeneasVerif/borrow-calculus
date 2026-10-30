@@ -264,7 +264,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hl hs hp ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ Α_c α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hv' hl hp hc hsub htype ih h
+    intro Α Λ v v' ℓ Α_c α β tp₀ tp tc₀ tc tp' tc' vc vc' _ hv hv' hl hp hc _ _ hsub htype ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case deadMutBorrow =>
     intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hv' hl hp hc h

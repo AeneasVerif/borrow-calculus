@@ -672,14 +672,14 @@ private theorem HasTypeY.forgetA_step (hD : D.WellFormed) (n : Nat)
     -- HasType-Cons case.
     sorry
   | @cyclicMutBorrow Γe Αt Y U Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc
-      htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hty _ =>
+      htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hty _ =>
     -- the whole value at its image (`ChainTransportW`), the typing being a chain from the image
     intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hYH hside hdist hUY
       hSH hc _
     subst hsrc htgt
     have hfull : Chain D Δ Γe U Αt .regular
         (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).toBC (.mutBorrow β τ'_p τ'_c) :=
-      (HasTypeY.cyclicMutBorrow (Y := Y) rfl rfl hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc
+      (HasTypeY.cyclicMutBorrow (Y := Y) rfl rfl hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc
         hty).toChain hx
     have hU : ∀ γ ∈ U, γ ∈ Γ.hidden := fun γ hγ => hYH γ (Multiset.mem_of_le hUY hγ)
     have hc' := chainForget.prepend ((hfull.toExt hctx hx).change_alpha_core hrett

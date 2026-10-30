@@ -173,7 +173,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨⟨hcc.symm.trans (hw.1.trans hpc), hc', hwp, hpc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ Α_c α β p₀ p c₀ c p' c' inner inner' hv hv' ha hp hc hsub htype ih hw
+    intro Α Λ v v' ℓ Α_c α β p₀ p c₀ c p' c' inner inner' Y hv hv' ha hp hc _ _ hsub htype ih hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.2.2.1
     have hpc := (hp.wf_compat hD hwp).symm

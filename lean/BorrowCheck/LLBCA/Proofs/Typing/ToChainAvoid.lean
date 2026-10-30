@@ -155,16 +155,68 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     refine ⟨?_, ?_, noForbidden_cons hres.2.2⟩
     · simpa only [Value.toBC] using hres.1
     · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
-  | fold =>
+  | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY _ _ hlenU hsumU _ _ _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    let p : Multiset Lifetime → Multiset Lifetime := fun U => U.filter (fun γ => γ ∉ Γ.consumed)
+    have hlenf : τf.length = υs.length := by
+      rw [← hσ, hlenυ]
+      exact fieldTypes_length
+    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α)
+      (Y := lftBudgetSum (Us.map p)) (BC.Value.cons T n τs)
+      (fun _ _ _ _ _ _ hk hctx hex hcons hch hsib =>
+        Chain.cons_one hΓ hk hctx hex hcons hch hsib)
+      hΓ (υs.map Value.toBC) τf (Us.map p) (by simp [hlenf]) (by simp [hlenU]) le_rfl
+      (fun i hi => by
+        have hi' : i < υs.length := by simpa using hi
+        have hiU : i < Us.length := by omega
+        obtain ⟨hc, hv, hτ⟩ := ih i hi' (by omega) (by omega) (by omega) hΓ
+        have hsub : (Γ.consumed ∪ (lftBudgetSumExcept (Us.map p) i).toFinset) ⊆
+            (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset) :=
+          Finset.union_subset_union (subset_refl _)
+            (Multiset.toFinset_subset.mpr (Multiset.subset_of_le
+              (lftBudgetSumExcept_map_filter_le _ Us i)))
+        have hF : (Γ.withConsumed (Γ.consumed ∪
+              (lftBudgetSumExcept (Us.map p) i).toFinset)).forbidden ⊆
+            (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).forbidden := by
+          simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed]
+          exact Finset.union_subset_union (subset_refl _) hsub
+        refine ⟨?_, ?_, ?_⟩
+        · simp only [List.getElem_map]
+          refine ((Chain.drop_consumed (Γ' := Γ.withConsumed (Γ.consumed ∪
+            (lftBudgetSumExcept (Us.map p) i).toFinset)) hc rfl rfl hsub)).mono_budget
+            (fun γ => ?_)
+          simp only [LftMultiset.count_ofMultiset]
+          exact Multiset.count_le_of_le γ
+            (filter_le_filter_of_le Finset.subset_union_left le_rfl)
+        · simpa only [List.getElem_map] using BC.ExtLftCtx.noForbidden_mono hF hv
+        · exact BC.ExtLftCtx.noForbidden_mono hF hτ)
+    have hstep := ExtSubtype.fold_step (D := D) (Δ := Δ) (Α := Α) hΓ hd hn hlenα hlenτ hcompat
+      hlenη hnodup hnfα hnfτ hηd hσ hres.2.2
+    have hbud : (ηs : Multiset Lifetime) + lftBudgetSum (Us.map p) ≤ p U := by
+      rw [lftBudgetSum_map_filter]
+      have hη : p (ηs : Multiset Lifetime) = ηs := filter_eq_self_of_disj (by simpa using hcs)
+      rw [← hη, ← Multiset.filter_add]
+      exact Multiset.filter_le_filter _ hsumU
+    refine ⟨?_, ?_, BC.ExtLftCtx.noForbidden_adt hnfα hnfτ⟩
+    · simpa only [Value.toBC] using hres.1.snoc_bind hstep (fun γ => fold_budget hnodup hbud γ)
+    · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
+  | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
+      hp hnfp hnfp' _ hY₂U hcs hdisj hch hnfc _ _ =>
     intro _
-    -- TODO(exadt-w3): as in `HasTypeY.toChain_aux`, HasType-Fold lacks the premise that its
-    -- target avoids the folded list (`{η⃗} ∩ ({α'^?_i} ∪ lifetimes(τ'_j)) = ∅`).
-    sorry
-  | cyclicMutBorrow =>
-    intro _
-    -- TODO(exadt-w3): as in `HasTypeY.toChain_aux`, HasType-CyclicMutableBorrow lacks the
-    -- premise `Y₂ ∩ ({α^?, β^?} ∪ lifetimes(τ_p) ∪ lifetimes(τ'_p)) = ∅`.
-    sorry
+    subst hsrc htgt
+    obtain ⟨hc, hlast, hτ⟩ := Chain.cyclicMutBorrow_lift (D := D) (Α := Α) hge hnf hp hnfp hnfp'
+      hdisj hch hnfc
+    refine ⟨?_, ?_, hτ⟩
+    · have hY : Y₂ ≤ U.filter (fun γ => γ ∉ Γ.consumed) := by
+        rw [← filter_eq_self_of_disj hcs]
+        exact Multiset.filter_le_filter _ hY₂U
+      simpa only [Value.toBC] using
+        (hc.snoc hlast).mono_budget (LftMultiset.count_le_of_le hY)
+    · -- TODO(exadt-w3): as in `HasTypeY.toChain_aux`: `no_forbidden(Γ, τ_c)` is not stated by
+      -- HasType-CyclicMutableBorrow (rule change, owner decision).
+      sorry
   | @mutBorrow Γ Α Y U Y_c U_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       _ hUc _ hdisj _ ih =>
     intro hΓ

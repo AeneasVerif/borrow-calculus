@@ -840,25 +840,25 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
         exact hfund k (by omega) hk')
       (by omega) hsumU hUs
       (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k (by omega) hk))
-  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund
       hlenU hsumU hUs hdisjU _ ih =>
     intro w h
     subst hsrc
     obtain ⟨ws, rfl, hws⟩ := h.invert
     obtain ⟨hlen', hget⟩ := InitialViewsList.get_rel hws
-    exact .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ (by omega)
+    exact .fold rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ (by omega)
       (by omega) hsum
       (fun k hk hk' => by
         rw [(hget k (by omega) hk).hiddenOf_eq]
         exact hfund k (by omega) hk')
       (by omega) hsumU hUs hdisjU
       (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k (by omega) hk))
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
     intro w h
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
     refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hd.hiddenOf_eq]; exact hY₂)
-      hY₂U hcs hch hnfc ?_
+      hY₂U hcs hY₂d hch hnfc ?_
     rw [hd.hiddenOf_eq]
     exact ih d hd
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>

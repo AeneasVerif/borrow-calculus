@@ -73,9 +73,9 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact .deadMutBorrow rfl rfl (by assumption) (by assumption)
       (by assumption)
   case cyclicMutBorrow =>
-    intro Α Λ' v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c hv hv' hge hp hc _ hty
-      ih Λ hΛ
-    exact .cyclicMutBorrow hv hv' hge hp hc
+    intro Α Λ' v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c Y hv hv' hge hp hc hY hYd
+      _ hty ih Λ hΛ
+    exact .cyclicMutBorrow hv hv' hge hp hc hY hYd
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hty
   case cyclicMutLoan =>
     intros

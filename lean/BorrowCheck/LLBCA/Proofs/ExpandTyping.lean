@@ -867,7 +867,7 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     -- for ExtSubtype-Cons-Adt), plus `Compat` of the simplified arguments.
     sorry
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
-      hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+      hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
     intro hΓ hw hv hg
     subst hsrc htgt
     obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .cycle) rfl hw hv hg
@@ -880,9 +880,12 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     refine .cyclicMutBorrow (by simp only [Value.expandFn]; rfl) (by simp only [BC.Value.expandFn])
       hge hnf (hp.expandRec hD s c hτ'p hc' (seal_exists_inter_consumed Γ))
       (noForbidden_expandFn s c hnfp) (noForbidden_expandFn s c hnfp')
-      (by rw [Value.hiddenOf_expandFn]; exact hY₂) hY₂U hcs
+      (by rw [Value.hiddenOf_expandFn]; exact hY₂) hY₂U hcs ?_
       (hch.expandRec hD s c hτc.toL hτc.closed (chain_disjoint_of_empty hΓ hcs))
       (noForbidden_expandFn s c hnfc) hcont
+    refine BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hY₂d ?_
+    exact Finset.union_subset_union (Finset.union_subset_union subset_rfl
+      (BC.Value.lifetimes_expandFn_subset s c τ_p)) (BC.Value.lifetimes_expandFn_subset s c τ'_p)
   | @mutBorrow Γ Α Y U Y_c U_c _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       hYc hUc hUcY hdisj _ ih =>
     intro hΓ hw hv hg

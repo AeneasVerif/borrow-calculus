@@ -439,23 +439,23 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
   | @fold Γ _ Y U _ _ T T_d n αs αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
-      hlenη hnodup hcs hnfα hnfτ hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU _ ih =>
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU _ ih =>
     subst hsrc
     have hsv : (Value.adt T n true αs τs υs ηs).strictView =
         .adt T n true αs τs (υs.map Value.strictView) ηs := by
       simp only [Value.strictView, strictView_list_map]
-    refine .fold hsv htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ
+    refine .fold hsv htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ
       (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
       (by simpa using hlenU) hsumU hUs hdisjU (fun i hi hi' hi'' hi''' => ?_)
     · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hch hnfc hcont _ =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont _ =>
     subst hsrc
     have hsv : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).strictView =
         .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c := by
       simp only [Value.strictView]
-    exact .cyclicMutBorrow hsv htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hcont
+    exact .cyclicMutBorrow hsv htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih
@@ -764,7 +764,15 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               | none => simp [hc] at hshape
               | some as =>
                   obtain ⟨-, hηs, -⟩ := (hfield _ rfl).2.2 hc
-                  refine ⟨Td, as, rfl, hd, hα as rfl, htag, hηs, ?_⟩
+                  refine ⟨Td, as, rfl, hd, hα as rfl, htag, hηs, ?_, ?_⟩
+                  · -- TODO(exadt-w3): the folding branch of Subtype-Adt now requires
+                    -- `{η⃗} ∩ ({α⃗'} ∪ ⋃_j lifetimes_nl(τ'_j)) = ∅` (6c6e320f) for every folded
+                    -- target, here the strict view of an already folded source; the
+                    -- well-formedness of a folded ADT value does not state this disjointness
+                    -- (e.g. `S<'a> { ∃'e. f : &'a u32 }` folded as `S<η>` with hidden list `[η]`
+                    -- is well formed). Missing: the disjointness as part of the well-formedness of
+                    -- folded ADT values (invariant change, owner decision).
+                    sorry
                   intro fields he i hi' hif
                   simpa only [strictView_list_map, List.getElem_map, BC.ExtLftCtx.ext_ctx] using
                     (((hfield fields he).2.2 hc).2.2 i

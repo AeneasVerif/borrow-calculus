@@ -1709,18 +1709,18 @@ theorem HasTypeY.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Α : BC.LftSet}
       ih k hk hk' hk'' hk''' (by
         simpa only [Finset.union_assoc] using BC.ExtLftCtx.Equiv.withConsumed_union hE
           (ηs.toFinset ∪ (lftBudgetSumExcept Us k).toFinset)))
-  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlenυ hlenY hsumY
+  | fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsumY
       hfund hlenU hsumU hUY hdisjU _ ih =>
     exact .fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup
       (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2)
-      (fun i hi => hE.notForbidden (hnfα i hi)) (fun j hj => hE.noForbidden (hnfτ j hj)) hσ
+      (fun i hi => hE.notForbidden (hnfα i hi)) (fun j hj => hE.noForbidden (hnfτ j hj)) hηd hσ
       hlenυ hlenY hsumY hfund hlenU hsumU hUY hdisjU (fun k hk hk' hk'' hk''' =>
         ih k hk hk' hk'' hk''' (BC.ExtLftCtx.Equiv.withConsumed_union hE _))
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc _ ih =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
     exact .cyclicMutBorrow hsrc htgt (hE.lftLe hge)
       ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2⟩
       (BC.ExtSubtype.equiv_all.1 hp _ hE.sealed) (hE.noForbidden hnfp) (hE.noForbidden hnfp')
-      hY₂ hY₂U (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2) (hch.equiv hE)
+      hY₂ hY₂U (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2) hY₂d (hch.equiv hE)
       (hE.noForbidden hnfc) (ih hE.ext_ctx)
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     refine .mutBorrow hsrc htgt (hE.lftLe hge) ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2⟩
@@ -2264,12 +2264,12 @@ theorem HasTypeY.retarget_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
     exact Finset.union_subset (Finset.union_subset hC hηS) (fun γ hγ => hsumUS γ
       (Multiset.mem_of_le (lftBudgetSumExcept_le_sum Us k) (Multiset.mem_toFinset.mp hγ)))
   | @fold Γ _ Y U _ _ _ _ _ _ _ _ _ _ _ _ Ys Us hsrc htgt hd hn hlenα hlenτ hcompat hlenη
-      hnodup hcs hnfα hnfτ hσ hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU _ ih =>
+      hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU _ ih =>
     intro _ Α' S hΓ hYS hC hV hΑ
     have hsumS : ∀ γ ∈ lftBudgetSum Ys, γ ∈ S := fun γ hγ =>
       hYS γ (Multiset.mem_of_le hsum (Multiset.mem_add.mpr (Or.inr hγ)))
     have hsumUS := mem_of_le_cover (lftBudgetSum_le_of_le (hlenU.trans hlenY.symm) hUs) hsumS
-    refine .fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hσ hlenυ hlenY
+    refine .fold hsrc htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY
       hsum hfund hlenU hsumU hUs hdisjU (fun k hk hk' hk'' hk''' =>
       ih k hk hk' hk'' hk''' (hUs k hk''' hk'') hΓ
       (fun γ hγ => hsumS γ (Multiset.mem_of_le (lftBudgetSum_ge hk'') hγ)) ?_
@@ -2277,9 +2277,9 @@ theorem HasTypeY.retarget_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
         (Multiset.mem_of_le (hfund k hk hk'') hγ))) hΑ)
     exact Finset.union_subset hC (fun γ hγ => hsumUS γ (Multiset.mem_of_le
       (lftBudgetSumExcept_le_sum Us k) (Multiset.mem_toFinset.mp hγ)))
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hty _ =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hty _ =>
     intro _ _ _ _ _ _ _ _
-    exact .cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hch hnfc hty
+    exact .cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hty
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     intro _ Α' S hΓ hYS hC hV hΑ
     exact .mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj
