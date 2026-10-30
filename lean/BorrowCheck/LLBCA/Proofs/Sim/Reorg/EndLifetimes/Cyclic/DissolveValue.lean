@@ -2311,12 +2311,72 @@ theorem HasTypeY.dissolveAt {Γ : LftCtx} (hD : D.WellFormed)
         (fun hr => hu (.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr))
         (hΓx.withConsumedCtx _) hdi
         (fun hr hw' hΓ' hd' hf => hbotF (.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr) hw' hΓ' hd' hf)
-  | fold =>
-    intro _ _ _ _ _
-    -- TODO(exadt-w3): HasType-Fold across the dissolve (not attempted; fallout of the new rule).
-    -- Expected as the HasType-Cons case, with the folded list `η⃗` in the funding and binding
-    -- budgets (`η⃗ ⊎ ⊎_k Y_k ⊆ Y`) and the fields' consumed sets without `η⃗`.
-    sorry
+  | @fold Γn Αn Yn Un _ _ T T_d n αs? αs' σs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ
+      hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ hlen hlenY hsum hfund hlenU hsumU hUs hdisjU
+      hcomp ih =>
+    intro hwf hu hΓx hdist hbotF
+    subst hsrc
+    obtain ⟨Α_w, hwfc⟩ := hwf
+    have hdist' : (Value.adt T n true αs? σs (υs.map (Value.dissolveAt ℓ₀ v_f)) ηs).HiddenDistinct := by
+      simpa only [Value.dissolveAt, Values.dissolveAt_eq_map] using hdist
+    have hg : ∀ w ∈ υs, w.hiddenOf ≤ (Value.dissolveAt ℓ₀ v_f w).hiddenOf :=
+      fun w _ => (Value.HiddenGrows.dissolveAt ℓ₀ v_f w).le
+    have hlenZ : (List.zipWith (fun Y v => Y + ((Value.dissolveAt ℓ₀ v_f v).hiddenOf -
+        v.hiddenOf)) Ys υs).length = (υs.map (Value.dissolveAt ℓ₀ v_f)).length := by
+      simp [hlenY]
+    have hZ : ∀ i (hiY : i < Ys.length) (hiv : i < υs.length)
+        (hiZ : i < (List.zipWith (fun Y v => Y + ((Value.dissolveAt ℓ₀ v_f v).hiddenOf -
+          v.hiddenOf)) Ys υs).length),
+        (List.zipWith (fun Y v => Y + ((Value.dissolveAt ℓ₀ v_f v).hiddenOf - v.hiddenOf))
+          Ys υs)[i] = Ys[i] + ((Value.dissolveAt ℓ₀ v_f υs[i]).hiddenOf - υs[i].hiddenOf) :=
+      fun i _ _ _ => List.getElem_zipWith ..
+    have hsumZ : (ηs : Multiset Lifetime) + lftBudgetSum (List.zipWith (fun Y v => Y +
+        ((Value.dissolveAt ℓ₀ v_f v).hiddenOf - v.hiddenOf)) Ys υs) ≤
+        Yn + Value.dissolveGrowth ℓ₀ v_f (.adt T n true αs? σs υs ηs) := by
+      have hsumEq := dissolve_shiftZip_sum ℓ₀ v_f Ys υs hlenY hg
+      have hle := Value.hiddenOf_adt_le T n true αs? σs υs ηs
+      have htw := hdist'.hiddenOf_adt
+      rw [List.map_map] at htw
+      refine Multiset.le_iff_count.mpr fun γ => ?_
+      have h1 := congrArg (Multiset.count γ) hsumEq
+      have h2 := Multiset.count_le_of_le γ hle
+      have h3 := congrArg (Multiset.count γ) htw
+      have h4 := Multiset.count_le_of_le γ hsum
+      simp only [Multiset.count_add, lftBudgetSum] at h1 h2 h4 ⊢
+      simp only [Value.dissolveGrowth, Multiset.count_sub, Value.dissolveAt,
+        Values.dissolveAt_eq_map, Function.comp_def, Multiset.count_add] at h3 ⊢
+      omega
+    simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
+    refine .fold (Us := Us) rfl htgt hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd hσ
+      (by simpa using hlen) hlenZ hsumZ ?_ (by simp [hlenU]) hsumU ?_ hdisjU ?_
+    · intro i hi hi'
+      have hiv : i < υs.length := by simpa using hi
+      have hiY : i < Ys.length := by omega
+      rw [hZ i hiY hiv hi', List.getElem_map]
+      have hf := hfund i hiv hiY
+      have hgi := hg υs[i] (List.getElem_mem hiv)
+      refine Multiset.le_iff_count.mpr fun γ => ?_
+      have h1 := Multiset.count_le_of_le γ hf
+      have h2 := Multiset.count_le_of_le γ hgi
+      simp only [Multiset.count_add, Multiset.count_sub]
+      omega
+    · intro i hi hi'
+      have hiY : i < Ys.length := by omega
+      have hiv : i < υs.length := by omega
+      rw [hZ i hiY hiv hi']
+      exact (hUs i hi hiY).trans (Multiset.le_add_right _ _)
+    · intro i hi hi' hi'' hiU
+      have hiv : i < υs.length := by simpa using hi
+      have hiY : i < Ys.length := by omega
+      rw [hZ i hiY hiv hi'', List.getElem_map]
+      have hdi : (Value.dissolveAt ℓ₀ v_f υs[i]).HiddenDistinct := by
+        have h := hdist'.read (.fieldAdt rfl
+          (List.getElem?_eq_getElem (by simpa using hiv)) rfl (.base rfl rfl))
+        simpa only [List.getElem_map] using h
+      exact ih i hiv (by simpa using hi') hiY hiU ⟨Α_w, Values.WellFormed.get hwfc.2.1 i hiv⟩
+        (fun hr => hu (.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr))
+        (hΓx.withConsumedCtx _) hdi
+        (fun hr hw' hΓ' hd' hf => hbotF (.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr) hw' hΓ' hd' hf)
   | cyclicMutBorrow =>
     intro _ _ _ _ _
     -- TODO(exadt-w3): HasType-CyclicMutableBorrow across the dissolve (not attempted). The
