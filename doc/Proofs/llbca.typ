@@ -4373,7 +4373,7 @@ $
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
       $#lsubst($sigma$, $alpha$) = beta quad Gamma tack.r alpha = beta$,
-      $alpha in.not Gamma.#kw("frozen")
+      $alpha in.not Gamma.#kw("frozen") quad alpha in.not #lhidden($Gamma$)
         quad forall alpha' != alpha, thin #lsubst($sigma$, $alpha'$) = alpha'$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
