@@ -1262,9 +1262,13 @@ $
     and forall i. thin #xs($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X_i$)$, $Alpha$, $m$, $tau_(i-1)$, $tau_i$).
 $
 
-The *pinned* relation $#pn($Gamma$, $Alpha$, $m$, $tau_a$, $tau_b$)$ is the reflexive-transitive closure of
-the steps $#xs($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $Alpha$, $m'$, $tau$, $tau'$)$, for any set
-$X$ (unrestricted binding: pinned views are type-level links through which no value is typed) and any mode $m'$
+The *pinned* relation $#pn($Gamma$, $Alpha$, $m$, $tau_a$, $tau_b$)$ holds if, for some lifetimes $f_i$ not in
+$Gamma$, $tau_a$ and $tau_b$ and some $kappa_i in Gamma.#kw("live")$, $tau_a$ and $tau_b$ are related by the
+reflexive-transitive closure of the steps
+$#xs($#lxwith($Gamma'$, "exists", $#ex($Gamma$) union X$)$, $Alpha$, $m'$, $tau$, $tau'$)$ in
+$Gamma' = #lextendc($Gamma union {#ov($f_i$)}$, ${f_i <= kappa_i, kappa_i <= f_i | i}$)$, for any set
+$X$ (unrestricted binding: pinned views are type-level links through which no value is typed; the aliases $f_i$
+let a step bind a lifetime equal to one it cannot bind, e.g. after Reorg-CollapseLifetimes) and any mode $m'$
 that is $m$ or, when $m = #msharedexists($rho^?$)$, is $#msharedexists($mu^?$)$ with $Gamma tack.r rho^? <= mu^?$
 (a pinned step may have been taken through a longer view, as in SharedSubtype-Lower).
 

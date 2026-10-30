@@ -853,12 +853,12 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
         exact hfund k (by omega) hk')
       (by omega) hsumU hUs hdisjU
       (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k (by omega) hk))
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc _ ih =>
     intro w h
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
     refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hd.hiddenOf_eq]; exact hY₂)
-      hY₂U hcs hY₂d hch hnfc ?_
+      hY₂U hcs hY₂d hch hnfc_c hnfc ?_
     rw [hd.hiddenOf_eq]
     exact ih d hd
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>

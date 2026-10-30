@@ -1545,7 +1545,7 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
     · simpa only [Value.toBC] using hres.1.snoc_bind hstep (fun γ => fold_budget hnodup hsumU γ)
     · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
-      hp hnfp hnfp' _ hY₂U _ hdisj hch hnfc _ _ =>
+      hp hnfp hnfp' _ hY₂U _ hdisj hch hnfc_c hnfc _ _ =>
     intro _
     subst hsrc htgt
     obtain ⟨hc, hlast, hτ⟩ := Chain.cyclicMutBorrow_lift (D := D) (Α := Α) hge hnf hp hnfp hnfp'
@@ -1553,15 +1553,7 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
     refine ⟨?_, ?_, hτ⟩
     · simpa only [Value.toBC] using
         (hc.snoc hlast).mono_budget (LftMultiset.count_le_of_le hY₂U)
-    · -- TODO(exadt-w3): `no_forbidden(Γ, toBC(v))` at a cyclic mutable borrow needs
-      -- `no_forbidden(Γ, τ_c)`, which HasType-CyclicMutableBorrow does not state (it checks
-      -- `τ_p`, `τ'_p`, `τ'_c` only) and the chain `τ_c → τ'_c` does not give (a chain says
-      -- nothing about its source). Needed by HasType-Tuple / -Cons, whose siblings stay at
-      -- their image while a field binds its budget (consumed in the sibling's context): with
-      -- `τ_c` mentioning a sibling's budget lifetime, the sibling's ExtSubtype-Tuple / -Cons
-      -- step finds the CMB's image forbidden. Missing: the premise `no_forbidden(Γ, τ_c)` in
-      -- HasType-CyclicMutableBorrow (rule change, owner decision).
-      sorry
+    · simpa only [Value.toBC] using noForbidden_mutBorrow hnf.1 hnfp hnfc_c
   | @mutBorrow Γ Α Y U Y_c U_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       _ hUc _ hdisj _ ih =>
     intro hΓ

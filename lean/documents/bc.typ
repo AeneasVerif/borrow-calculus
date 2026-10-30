@@ -5060,7 +5060,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [HasType-CyclicMutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad Y_(2) subset.eq #phiddenof($v_(c)$) quad Y_(2) subset.eq U quad Y_(2) inter Gamma."consumed" = emptyset$, $Y_(2) inter (#fsetunion($#fsetunion(${alpha^?, beta^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)) = emptyset quad #pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$) quad #pnoforbidden($Gamma$, $tau'_(c)$)$, $#phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v_(c)$, $tau'_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad Y_(2) subset.eq #phiddenof($v_(c)$) quad Y_(2) subset.eq U quad Y_(2) inter Gamma."consumed" = emptyset$, $Y_(2) inter (#fsetunion($#fsetunion(${alpha^?, beta^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)) = emptyset quad #pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$) quad #pnoforbidden($Gamma$, $tau_(c)$)$, $#pnoforbidden($Gamma$, $tau'_(c)$) quad #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v_(c)$, $tau'_(c)$)$),
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
@@ -5725,7 +5725,7 @@
   & quad and #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) \
   & quad and n < #kw("len")\(T_(d)."constructors"\) \
   & quad and #kw("len")\(eta s\) = #kw("len")\(#dconsexists($T_(d)$, $n$)\) \
-  & quad and {eta s} inter (#fsetunion(${#ov($alpha'^?$)}$, $#plftsnlunion($tau s'$)$)) = emptyset \
+  & quad and ("cons" arrow.r.double {eta s} inter (#fsetunion(${#ov($alpha'^?$)}$, $#plftsnlunion($tau s'$)$)) = emptyset) \
   & quad and (forall tau f, #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$, $eta s$) = tau f arrow.r.double forall k < #kw("len")\("vs"'\), k < #kw("len")\(tau f\) arrow.r.double #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $Α$, $"vs"'_(k)$, $tau f_(k)$))$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$, $eta s$)$, $(#avadt($T$, $n$, $"cons"'$, $#ov($alpha'^?$)^?$, $tau s'$, $"vs"'$, $eta s$))$)$,
     ) $))

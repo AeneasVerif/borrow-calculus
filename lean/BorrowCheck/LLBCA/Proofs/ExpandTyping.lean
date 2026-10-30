@@ -13,6 +13,8 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
+public import BorrowCheck.BC.Proofs.SubstDeclMono
+public import BorrowCheck.LLBCA.Proofs.Typing.EndPadding
 
 @[expose] public section
 
@@ -857,17 +859,85 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     · have hk₀ : k < υs.length := by simpa using hk
       have hk₁ : k < τs'.length := by simpa using hk'
       simpa using ih k hk₀ hk₁ hk'' hk''' hΓ (hch k hk₀).1 (hch k hk₀).2.1 (hch k hk₀).2.2
-  | fold =>
-    intro _ _ _ _
-    -- TODO(exadt-w3): HasType-Fold under simplification. The fields are typed at
-    -- `(σ field_k).expandFn s c` by the induction hypothesis, but the simplified target needs
-    -- them at `T_d.fieldTypes n α⃗' (τ⃗'.map (expandFn s c)) η⃗`, a layout-equivalent type
-    -- (`BC.ExpandRel.fieldTypes`); missing: a binding-free retyping step between
-    -- layout-equivalent field types in the field contexts (as `BC.ExtSubtype.expandRec` does
-    -- for ExtSubtype-Cons-Adt), plus `Compat` of the simplified arguments.
-    sorry
+  | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
+      hlenη hnodup hcs hnfα hnfτ hηd hσ hlenυ hlenY hsum hfund hlenU hsumU hUs hdisjU hall ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt hσ
+    have horig : HasTypeY D Δ Γ Α Y U (.adt T n true αs? τs υs ηs)
+        (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
+      .fold rfl rfl hd hn hlenα hlenτ hcompat hlenη hnodup hcs hnfα hnfτ hηd rfl hlenυ hlenY hsum
+        hfund hlenU hsumU hUs hdisjU hall
+    have hwT := (horig.toChain hΓ).wf_fwd hD (Value.WeakWellFormed.toBCWF hw hD)
+    have hwτ' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ.toBC :=
+      fun j hj => (BC.Value.WellFormed.adt_iff.mp hwT).2.1 _ (List.getElem_mem hj)
+    have hch : ∀ k (hk : k < υs.length), υs[k].WeakWellFormed D Δ ∧
+        υs[k].AllValidLifetimes Γv ∧ υs[k].GuardsAgree s c := fun k hk =>
+      Value.expand_child (e := .field k) (by simp [Value.childAt, hk]) hw hv hg
+    refine .fold (υs := υs.map (Value.expandFn s c)) (τs' := τs'.map (BC.Value.expandFn s c))
+      (by simp only [Value.expandFn, if_true]; rfl) (by simp only [BC.Value.expandFn]) hd hn hlenα
+      (by simpa using hlenτ)
+      (fun j hj => by
+        simp only [List.getElem_map]
+        exact BC.Compat.trans (hcompat j hj) (BC.ExpandRel.compat_self (Γ := Γ) (gs := s) (gb := c)
+          (BC.ExpandRel.self _) (hwτ' j (by omega)).toL (hwτ' j (by omega)).closed hD))
+      hlenη hnodup hcs hnfα
+      (fun j hj => by
+        simp only [List.getElem_map]
+        exact noForbidden_expandFn s c (hnfτ j (by simpa using hj)))
+      (Finset.subset_empty.mp (hηd ▸ Finset.inter_subset_inter_left
+        (Finset.union_subset_union subset_rfl (fun γ hγ => by
+          obtain ⟨τ, hτ, hγτ⟩ := mem_tyLftsUnion.mp hγ
+          obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ
+          exact mem_tyLftsUnion.mpr ⟨σ, hσ, BC.Value.lifetimes_expandFn_subset s c σ hγτ⟩))))
+      rfl (by simpa using hlenυ) (by simpa using hlenY) hsum (fun k hk hk' => ?_)
+      (by simpa using hlenU) hsumU hUs hdisjU (fun k hk hk' hk'' hk''' => ?_)
+    · simpa [Value.hiddenOf_expandFn] using hfund k (by simpa using hk) hk'
+    have hk₀ : k < υs.length := by simpa using hk
+    have hkf : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length := by
+      simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+      exact hk'
+    have hchild := hall k hk₀ hkf hk'' hk'''
+    have hres := ih k hk₀ hkf hk'' hk''' hΓ (hch k hk₀).1 (hch k hk₀).2.1 (hch k hk₀).2.2
+    have hwf := BC.TypeDecl.fieldTypes_wellFormed (n := n) (γs := ηs.map some) hD hd hwT k hkf
+    have hrel := BC.ExpandRel.fieldTypes (Γ := Γ) (gs := s) (gb := c) hD hd hn hwT.toL
+      (fun τ hτ => by
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        exact (hwτ' j hj).closed)
+      (τs₁ := τs'.map (BC.Value.expandFn s c)) (by simp)
+      (fun j hj _ => by simpa using BC.ExpandRel.self _)
+      (fun τ hτ => by
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        exact hnfτ j hj) (Γk := Γ) subset_rfl
+      (fun a ha => by
+        obtain ⟨i, hi, hia⟩ := List.getElem_of_mem ha
+        exact hnfα i hi a hia)
+      (fun a ha => by
+        obtain ⟨η, hη, he⟩ := List.mem_map.mp ha
+        cases he
+        simp only [BC.ExtLftCtx.forbidden, hΓ, Finset.empty_union]
+        intro hc
+        have hm : a ∈ ηs.toFinset ∩ Γ.consumed :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hη, hc⟩
+        rw [hcs] at hm
+        exact Finset.notMem_empty _ hm) k hkf hk'
+    have hca := BC.Value.ClosedIn.expandFn s c hwf.closed
+    have hwa := BC.Value.WellFormedL.expandFn' s c hD hwf.toL hwf.closed
+    have hnfk := hchild.noForbidden_target
+    have hnfb : (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)).NoForbidden
+        (T_d.fieldTypes n αs' (τs'.map (BC.Value.expandFn s c)) (ηs.map some))[k] :=
+      hnfk.of_subset fun _ hx => BC.TypeDecl.fieldTypes_lifetimes_mono rfl
+        (fun _ _ _ => Or.inl rfl)
+        ⟨by simp, fun j _ _ => by
+          simpa only [List.getElem_map] using BC.Value.lifetimes_expandFn_subset s c _⟩
+        k hk' hkf hx
+    have hstep := (BC.ExtSubtype.of_layout hD hrel.layout hca (hrel.closed hca) hwa
+      (hrel.wf hwa) (Γ := Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) Α
+      .regular hΓ (noForbidden_expandFn s c hnfk) hnfb).1
+    simp only [List.getElem_map]
+    exact .tail (Y₂ := 0) hres (Chain.of_ext hstep) (by simp) (by simp) (hUs k hk''' hk'')
+      (by simp) (by simp) hnfb
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
-      hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
+      hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc _ ih =>
     intro hΓ hw hv hg
     subst hsrc htgt
     obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .cycle) rfl hw hv hg
@@ -882,7 +952,7 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       (noForbidden_expandFn s c hnfp) (noForbidden_expandFn s c hnfp')
       (by rw [Value.hiddenOf_expandFn]; exact hY₂) hY₂U hcs ?_
       (hch.expandRec hD s c hτc.toL hτc.closed (chain_disjoint_of_empty hΓ hcs))
-      (noForbidden_expandFn s c hnfc) hcont
+      (noForbidden_expandFn s c hnfc_c) (noForbidden_expandFn s c hnfc) hcont
     refine BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hY₂d ?_
     exact Finset.union_subset_union (Finset.union_subset_union subset_rfl
       (BC.Value.lifetimes_expandFn_subset s c τ_p)) (BC.Value.lifetimes_expandFn_subset s c τ'_p)

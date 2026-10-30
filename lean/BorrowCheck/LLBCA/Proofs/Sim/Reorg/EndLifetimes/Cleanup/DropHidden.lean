@@ -746,12 +746,12 @@ theorem HasTypeY.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
     · simpa [Value.hiddenOf_dropDeadHidden] using hfund i (by simpa using hi) hi'
     · simpa using ih i (by simpa using hi) hi' hi'' hi'''
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont _ =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hcont _ =>
     subst hsrc
     have hdd : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).dropDeadHidden =
         .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c := by
       simp only [Value.dropDeadHidden]
-    exact .cyclicMutBorrow hdd htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hcont
+    exact .cyclicMutBorrow hdd htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hcont
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
     exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih
@@ -1036,12 +1036,8 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} :
             simp only [Option.getD_some] at hfields
             have hlenη := ((hfields _ rfl).2.2 trivial).2.1
             refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, hlenη, ?_, ?_⟩
-            · -- TODO(exadt-w3): the folding branch of Subtype-Adt needs
-              -- `{η⃗} ∩ ({α⃗'} ∪ ⋃_j lifetimes_nl(τ'_j)) = ∅` (6c6e320f) at this already folded value
-              -- (same `α⃗'`, `τ⃗'`, `η⃗`); the well-formedness of folded ADT values does not state it (see
-              -- `Value.strictify`). Missing: that disjointness in the well-formedness of folded ADT
-              -- values (invariant change, owner decision).
-              sorry
+            · intro h
+              cases h
             intro τf hτf k hk hk'
             obtain ⟨_, _, htyped⟩ := hfields τf hτf
             have hk₀ : k < vs.length := by simpa using hk

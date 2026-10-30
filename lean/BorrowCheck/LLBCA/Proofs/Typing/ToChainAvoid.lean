@@ -203,7 +203,7 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     · simpa only [Value.toBC] using hres.1.snoc_bind hstep (fun γ => fold_budget hnodup hbud γ)
     · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
   | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
-      hp hnfp hnfp' _ hY₂U hcs hdisj hch hnfc _ _ =>
+      hp hnfp hnfp' _ hY₂U hcs hdisj hch hnfc_c hnfc _ _ =>
     intro _
     subst hsrc htgt
     obtain ⟨hc, hlast, hτ⟩ := Chain.cyclicMutBorrow_lift (D := D) (Α := Α) hge hnf hp hnfp hnfp'
@@ -214,9 +214,7 @@ theorem HasTypeY.toChain_avoid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
         exact Multiset.filter_le_filter _ hY₂U
       simpa only [Value.toBC] using
         (hc.snoc hlast).mono_budget (LftMultiset.count_le_of_le hY)
-    · -- TODO(exadt-w3): as in `HasTypeY.toChain_aux`: `no_forbidden(Γ, τ_c)` is not stated by
-      -- HasType-CyclicMutableBorrow (rule change, owner decision).
-      sorry
+    · simpa only [Value.toBC] using noForbidden_mutBorrow hnf.1 hnfp hnfc_c
   | @mutBorrow Γ Α Y U Y_c U_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       _ hUc _ hdisj _ ih =>
     intro hΓ

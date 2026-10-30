@@ -708,7 +708,7 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
     | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
     | shrLoan hold | mutBorrowKeep hold | cyclicMutBorrowKeep hold | fakeMutLoan hold
     | cyclicMutLoan hold => cases hold
-  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc hc =>
+  | cyclicMutBorrow hsrc htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hc =>
     subst hv hsrc htgt
     cases hpair with
     | cyclicMutBorrowKeep hold hnew hd =>
@@ -727,7 +727,7 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
             cases hax
           · exact Or.inl (Or.inl ⟨a, Or.inr ha, hax⟩)
           · exact Or.inl (Or.inr hx)
-          · exact Or.inr hx)) hch hnfc hc
+          · exact Or.inr hx)) hch hnfc_c hnfc hc
     | resLoanKeep hold | resBorrowKeep hold | cyclicResBorrowKeep hold | activatedResLoan hold
     | activatedResBorrow hold | deadMutBorrow hold | deadShrBorrow hold | shrBorrowKeep hold
     | shrLoan hold | mutBorrowKeep hold | fakeMutLoan hold | cyclicMutLoan hold => cases hold
