@@ -84,7 +84,7 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     by_contra hout
     have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hr hout
     exact hinv.frozenOrHidden_not_dead hhid hd hfrozen.1
-  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v,
+  rcases hinv.envRead_endableTargetFact hhid hr hcur (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v,
       rfl⟩) with
     ⟨α'₀, α', τ'_p_0, τ'_p, current', heq, htype⟩ | ⟨vis', α'₀, α', τ'_f, τs', heq, -⟩
   · injection heq

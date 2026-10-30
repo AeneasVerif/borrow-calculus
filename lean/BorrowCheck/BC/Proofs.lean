@@ -46,6 +46,7 @@ public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
 public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.BC.Proofs.EndableExists
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.BC.Proofs.Symbols
