@@ -79,6 +79,27 @@ theorem Pin.ext_layout (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact Relation.ReflTransGen.head ⟨∅, m, Or.inl rfl, h₁⟩
     (Relation.ReflTransGen.tail h ⟨∅, m, Or.inl rfl, h₂⟩)
 
+/-- **A bounded pin in `ext(Γ)` between layout-equivalent endpoints.** -/
+theorem PinB.ext_layout (hD : D.WellFormed) {U : List (Option Lifetime)} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx}
+    {m : BC.ExtSubtypeMode} {a b a' b' : BC.Value} (h : PinB U D Δ (.ext Γ) ∅ m a b)
+    (ha : BC.Value.LayoutEquivalent D a' a) (hb : BC.Value.LayoutEquivalent D b' b)
+    (hwa : a.WellFormedL D Δ.toBC) (hca : a.Closed) (hwa' : a'.WellFormedL D Δ.toBC)
+    (hca' : a'.Closed) (hwb' : b'.WellFormedL D Δ.toBC) (hcb' : b'.Closed) :
+    PinB U D Δ (.ext Γ) ∅ m a' b' := by
+  have hX : ((BC.ExtLftCtx.ext Γ).withExists ((BC.ExtLftCtx.ext Γ).exists ∪ ∅)).exists = ∅ := by
+    simp [BC.ExtLftCtx.withExists, BC.ExtLftCtx.ext]
+  have hnf : ∀ τ : BC.Value,
+      ((BC.ExtLftCtx.ext Γ).withExists ((BC.ExtLftCtx.ext Γ).exists ∪ ∅)).NoForbidden τ :=
+    fun τ => by
+      simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext,
+        BC.ExtLftCtx.withExists]
+  have hwb := (Pin.end_wellFormedL_closed hD h.toPin hwa hca)
+  have h₁ := (BC.ExtSubtype.of_layout hD ha hca' hca hwa' hwa ∅ m hX (hnf _) (hnf _)).1
+  have h₂ := (BC.ExtSubtype.of_layout hD hb hcb' hwb.2 hwb' hwb.1 ∅ m hX (hnf _) (hnf _)).2
+  exact Relation.ReflTransGen.head ⟨∅, m, Or.inl rfl, h₁⟩
+    (Relation.ReflTransGen.tail h ⟨∅, m, Or.inl rfl, h₂⟩)
+
 /-- The image of a closed structurally well-formed type is layout equivalent to it. -/
 theorem BCValue.layoutMap_le (hD : D.WellFormed) (φ : Lifetime → Lifetime) {Δ : BC.TyVarCtx}
     {τ : BC.Value} (hw : τ.WellFormedL D Δ) (hc : τ.Closed) :
@@ -142,6 +163,14 @@ theorem Pin.start_wellFormedL_closed (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : B
       obtain ⟨hw', hc'⟩ := BC.ExtSubtype.left_wf hD hst hw hc
       exact ih hw' hc'
 
+/-- The start of a bounded pin to a closed structurally well-formed type is closed and
+    structurally well formed. -/
+theorem PinB.start_wellFormedL_closed (hD : D.WellFormed) {U : List (Option Lifetime)}
+    {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ τ' : BC.Value}
+    (h : PinB U D Δ Γ Α m τ τ') :
+    τ'.WellFormedL D Δ.toBC → τ'.Closed → τ.WellFormedL D Δ.toBC ∧ τ.Closed :=
+  Pin.start_wellFormedL_closed hD h.toPin
+
 /-- An extended subtyping in `ext(Γ)` from a closed structurally well-formed type `X` to a
     closed structurally well-formed `Y` gives one from `L_φ(X)` to every closed structurally
     well-formed type layout equivalent to `Y`. -/
@@ -198,15 +227,16 @@ private theorem cl_mb_mk {α : Option BC.LftVar} {p c : BC.Value} (hα : BC.LftV
 private theorem cl_ml_mk {α : Option BC.LftVar} {τ : BC.Value} (hα : BC.LftVar.ClosedIn [] α)
     (hτ : τ.Closed) : (BC.Value.mutLoan α τ).Closed := ⟨hα, hτ⟩
 
-/-- **Shared views along `L_φ`**, at every closed structurally well-formed target layout
+/-- **Bounded shared views along `L_φ`**, at every closed structurally well-formed target layout
     equivalent to the original one. -/
-theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Lifetime)
-    {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ m v τ) :
+theorem SharedSubtypeVTB.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Lifetime)
+    {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    {τ : BC.Value}
+    (h : SharedSubtypeVTB D Δ U Γ m v τ) :
     ∀ {Γ₀ : LftCtx} {Α₀ : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ₀ Α₀ ad →
       τ.WellFormedL D Δ.toBC → τ.Closed →
       ∀ τ₁, BC.Value.LayoutEquivalent D τ₁ τ → τ₁.WellFormedL D Δ.toBC → τ₁.Closed →
-        SharedSubtypeVT D Δ Γ m (v.layoutMap φ) τ₁ := by
+        SharedSubtypeVTB D Δ U Γ m (v.layoutMap φ) τ₁ := by
   induction h with
   | lit hv hτ hs =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hle hw₁ hc₁
@@ -272,7 +302,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       obtain ⟨-, -, -, -, hwp, -, hpp, -, -⟩ := hwf
       have hc0 := (hpp.closed_iff hD).mp hwp.closed
       have hw0 := (hpp.wellFormedL_iff hD hwp.closed).mp hwp.toL
-      obtain ⟨hwS, hcS⟩ := Pin.start_wellFormedL_closed hD hpin hwτ hcτ
+      obtain ⟨hwS, hcS⟩ := PinB.start_wellFormedL_closed hD hpin hwτ hcτ
       obtain ⟨hlS, hwlS, hclS⟩ := lm_facts hD φ hwS hcS
       have hwτ' := BC.Value.WellFormedL.mutBorrow_iff.mp hwτ
       have hw₁' := BC.Value.WellFormedL.mutBorrow_iff.mp hw₁
@@ -281,7 +311,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       exact .cyclicMutBorrowExists rfl rfl hm hge
         ((BC.Compat.self_layoutMap φ hD hw0 hc0).symm.trans (hcomp.trans
           (layoutEquivalent_compatL hp hw₁'.2.1 (cl_mb hc₁).1 hwτ'.2.1 (cl_mb hcτ).1).symm))
-        (Pin.ext_layout hD hpin hlS hL hwS hcS hwlS hclS hw₁ hc₁)
+        (PinB.ext_layout hD hpin hlS hL hwS hcS hwlS hclS hw₁ hc₁)
   | deadMutBorrow hv hτ hge hs hpin =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
@@ -305,7 +335,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       obtain ⟨-, -, hwp, -, hpp, -, -⟩ := hwf
       have hc0 := (hpp.closed_iff hD).mp hwp.closed
       have hw0 := (hpp.wellFormedL_iff hD hwp.closed).mp hwp.toL
-      obtain ⟨hwS, hcS⟩ := Pin.start_wellFormedL_closed hD hpin hwτ hcτ
+      obtain ⟨hwS, hcS⟩ := PinB.start_wellFormedL_closed hD hpin hwτ hcτ
       obtain ⟨hlS, hwlS, hclS⟩ := lm_facts hD φ hwS hcS
       have hwτ' := BC.Value.WellFormedL.mutBorrow_iff.mp hwτ
       have hw₁' := BC.Value.WellFormedL.mutBorrow_iff.mp hw₁
@@ -314,7 +344,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       exact .deadMutBorrowExists rfl rfl hm hge
         ((BC.Compat.self_layoutMap φ hD hw0 hc0).symm.trans (hcomp.trans
           (layoutEquivalent_compatL hp hw₁'.2.1 (cl_mb hc₁).1 hwτ'.2.1 (cl_mb hcτ).1).symm))
-        (Pin.ext_layout hD hpin hlS hL hwS hcS hwlS hclS hw₁ hc₁)
+        (PinB.ext_layout hD hpin hlS hL hwS hcS hwlS hclS hw₁ hc₁)
   | shrBorrow hv hτ hge hs =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
@@ -451,14 +481,14 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have hw0 := (hff.wellFormedL_iff hD hwf_f.closed).mp hwf_f.toL
       have hwτ' := BC.Value.WellFormedL.mutBorrow_iff.mp hwτ
       have hw₁' := BC.Value.WellFormedL.mutBorrow_iff.mp hw₁
-      obtain ⟨hwS, hcS⟩ := Pin.start_wellFormedL_closed hD hs hwτ hcτ
+      obtain ⟨hwS, hcS⟩ := PinB.start_wellFormedL_closed hD hs hwτ hcτ
       obtain ⟨hlS, hwlS, hclS⟩ := lm_facts hD φ hwS hcS
       simp only [BCValue.layoutMap] at hlS hwlS hclS
       simp only [Value.layoutMap]
       exact .cyclicResBorrowExists rfl rfl hm hge (view_facts φ hmem)
         ((BC.Compat.self_layoutMap φ hD hw0 hc0).symm.trans (hcomp.trans
           (layoutEquivalent_compatL hf hw₁'.2.1 (cl_mb hc₁).1 hwτ'.2.1 (cl_mb hcτ).1).symm))
-        (Pin.ext_layout hD hs hlS hL hwS hcS hwlS hclS hw₁ hc₁)
+        (PinB.ext_layout hD hs hlS hL hwS hcS hwlS hclS hw₁ hc₁)
   | activatedResBorrow hv hτ hvb ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
@@ -509,7 +539,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
         ((BC.Compat.self_layoutMap φ hD hwp.toL hwp.closed).symm.trans (hcomp.trans
           (BC.Compat.self_layoutMap φ hD hwX'.2.2.1 hcX'.1)))
         (ih hwvc hwX'.2.2.2.1 hcX'.2.1 _ hlc hwlc hclc) (view_facts φ hmem) h'
-  | resLoanExists hv hm hμ hge hle hcomp hvc hmem hs ih =>
+  | resLoanExists hv hm hμ hμU hge hle hcomp hvc hmem hs ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv
       obtain ⟨-, -, -, hwvc, -, -, -, -, -, hwp, -, -⟩ := hwf
@@ -520,7 +550,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have h' := ext_sandL hD φ hs hwτ hcτ hL hw₁ hc₁
       simp only [BCValue.layoutMap] at h'
       simp only [Value.layoutMap]
-      exact .resLoanExists rfl hm hμ hge hle
+      exact .resLoanExists rfl hm hμ hμU hge hle
         ((BC.Compat.self_layoutMap φ hD hwp.toL hwp.closed).symm.trans (hcomp.trans
           (BC.Compat.self_layoutMap φ hD hwX'.2.2.1 hcX'.1)))
         (ih hwvc hwX'.2.2.2.1 hcX'.2.1 _ hlc hwlc hclc) (view_facts φ hmem) h'
@@ -590,7 +620,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       simp only [Value.layoutMap]
       exact .box rfl rfl (ih hwf (BC.Value.WellFormedL.box_iff.mp hwτ) hcτ x hx
         (BC.Value.WellFormedL.box_iff.mp hw₁) hc₁)
-  | @tuple _ _ _ _ vs τs hv hτ hlen hall ih =>
+  | @tuple _ _ _ _ _ vs τs hv hτ hlen hall ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
       obtain ⟨τs₁, rfl, hlen₁, hle⟩ := BC.Value.LayoutEquivalent.inv_tuple hL
@@ -611,7 +641,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       obtain ⟨a, b, rfl⟩ := BC.Value.LayoutEquivalent.inv_fnPtr hL
       simp only [Value.layoutMap]
       exact .fnPtr rfl rfl (ext_sandL hD φ hs hwτ hcτ hL hw₁ hc₁)
-  | @botBot _ _ _ _ v_inner τ₀ τ_b hv hτ hcomp =>
+  | @botBot _ _ _ _ _ v_inner τ₀ τ_b hv hτ hcomp =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
       obtain ⟨b₁, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_bot hL
@@ -671,9 +701,9 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       obtain ⟨hwX, hcX⟩ := BC.ExtSubtype.left_wf hD hs hwτ hcτ
       exact .resBorrowRightExists rfl hm (ih hwf hwX hcX _ (.refl rfl) hwX hcX)
         (BC.ExtSubtype.ext_layout hD hs (.refl rfl) hL hwX hcX hwX hcX hw₁ hc₁)
-  | lower hm hle hvi ih =>
+  | lower hm hle hU hvi ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
-      exact .lower hm hle (ih hwf hwτ hcτ τ₁ hL hw₁ hc₁)
+      exact .lower hm hle hU (ih hwf hwτ hcτ τ₁ hL hw₁ hc₁)
   | symbolicElim hv hτ hs ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
@@ -696,7 +726,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have hw₁' := BC.Value.WellFormedL.ifThenElse_iff.mp hw₁
       simp only [Value.layoutMap]
       exact .ifThenElseTrue rfl rfl (ih hwv hwτ'.2.1 (cl_ite hcτ).1 a₁ ha hw₁'.2.1 (cl_ite hc₁).1)
-        (Pin.ext_layout hD hp hl0 hb hw0.toL hw0.closed hwl0 hcl0 hw₁'.2.2 (cl_ite hc₁).2)
+        (PinB.ext_layout hD hp hl0 hb hw0.toL hw0.closed hwl0 hcl0 hw₁'.2.2 (cl_ite hc₁).2)
   | ifThenElseFalse hv hτ hp hi ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
@@ -707,9 +737,9 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have hw₁' := BC.Value.WellFormedL.ifThenElse_iff.mp hw₁
       simp only [Value.layoutMap]
       exact .ifThenElseFalse rfl rfl
-        (Pin.ext_layout hD hp hl0 ha hw0.toL hw0.closed hwl0 hcl0 hw₁'.2.1 (cl_ite hc₁).1)
+        (PinB.ext_layout hD hp hl0 ha hw0.toL hw0.closed hwl0 hcl0 hw₁'.2.1 (cl_ite hc₁).1)
         (ih hwv hwτ'.2.2 (cl_ite hcτ).2 b₁ hb hw₁'.2.2 (cl_ite hc₁).2)
-  | @adt Γc mc _ _ T T_d n cons αs? τs αs' τs' τf vs ηs hv hτ hd hαlen hlenτ hcomp hn hηlen hge
+  | @adt Uc Γc mc _ _ T T_d n cons αs? τs αs' τs' τf vs ηs hv hτ hd hαlen hlenτ hcomp hn hηlen hge
       hτf hlen hfields ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ hτf
@@ -722,7 +752,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have hc₁s := BC.Values.LC_iff.mp hc₁.2
       have key : ∀ (σs : List BC.Value) (hσ : σs.length = τs.length),
           (∀ j (hj : j < σs.length), BC.Compat D σs[j] (τs[j]'(hσ ▸ hj))) →
-          SharedSubtypeVT D Δ Γc mc (.adt T n cons αs? σs (vs.map (Value.layoutMap φ)) ηs)
+          SharedSubtypeVTB D Δ Uc Γc mc (.adt T n cons αs? σs (vs.map (Value.layoutMap φ)) ηs)
             (.adt T (αs'.map BC.LftVar.ofOpt) τs₁) := by
         intro σs hσ hσc
         refine .adt rfl rfl hd hαlen (by omega) (fun j hj => (hσc j hj).trans ((hcomp j _).trans
@@ -756,7 +786,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
             simp only [List.getElem_map]
             have hwj := hwτs _ (List.getElem_mem (by simpa using hj))
             exact (BC.Compat.self_layoutMap φ hD hwj.toL hwj.closed).symm
-  | @adtView Γc mc _ _ ρ T T_d n cons αs? τs αs' τs' τf vs ηs hv hτ hm hd hαlen hlenτ hcomp hn
+  | @adtView Uc Γc mc _ _ ρ T T_d n cons αs? τs αs' τs' τf vs ηs hv hτ hm hd hαlen hlenτ hcomp hn
       hτf hlen hfields ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ hτf
@@ -769,7 +799,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have hc₁s := BC.Values.LC_iff.mp hc₁.2
       have key : ∀ (σs : List BC.Value) (hσ : σs.length = τs.length),
           (∀ j (hj : j < σs.length), BC.Compat D σs[j] (τs[j]'(hσ ▸ hj))) →
-          SharedSubtypeVT D Δ Γc mc (.adt T n cons αs? σs (vs.map (Value.layoutMap φ)) ηs)
+          SharedSubtypeVTB D Δ Uc Γc mc (.adt T n cons αs? σs (vs.map (Value.layoutMap φ)) ηs)
             (.adt T (αs'.map BC.LftVar.ofOpt) τs₁) := by
         intro σs hσ hσc
         refine .adtView rfl rfl hm hd hαlen (by omega) (fun j hj => (hσc j hj).trans
@@ -803,7 +833,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
             simp only [List.getElem_map]
             have hwj := hwτs _ (List.getElem_mem (by simpa using hj))
             exact (BC.Compat.self_layoutMap φ hD hwj.toL hwj.closed).symm
-  | @cons Γc mc _ _ T n cons αs? τs τs' vs ηs μs hv hτ hlenτ hcomp hlen hfields ih =>
+  | @cons Uc Γc mc _ _ T n cons αs? τs τs' vs ηs μs hv hτ hlenτ hcomp hlen hfields ih =>
       intro Γ₀ Α₀ ad hwf hwτ hcτ τ₁ hL hw₁ hc₁
       subst hv hτ
       obtain ⟨ts₁, μs₁, rfl, ⟨hlt₁, hct₁⟩, hlen₁, hle⟩ := BC.Value.LayoutEquivalent.inv_cons hL
@@ -814,7 +844,7 @@ theorem SharedSubtypeVT.layoutMapRel (hD : D.WellFormed) (φ : Lifetime → Life
       have hc₁μs := BC.Values.LC_iff.mp hc₁.2
       have key : ∀ (σs : List BC.Value) (hσ : σs.length = τs.length),
           (∀ j (hj : j < σs.length), BC.Compat D σs[j] (τs[j]'(hσ ▸ hj))) →
-          SharedSubtypeVT D Δ Γc mc (.adt T n cons αs? σs (vs.map (Value.layoutMap φ)) ηs)
+          SharedSubtypeVTB D Δ Uc Γc mc (.adt T n cons αs? σs (vs.map (Value.layoutMap φ)) ηs)
             (.cons T n ts₁ μs₁) := by
         intro σs hσ hσc
         refine .cons rfl rfl (by omega) (fun j hj => (hσc j hj).trans ((hcomp j _).trans

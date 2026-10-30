@@ -1869,17 +1869,19 @@ private theorem Value.shcOpaque_of_layoutMap (φ : Lifetime → Lifetime) (v : V
       | some w => simp [Value.layoutMap, Value.ShcOpaque] at h
   | _ => simp [Value.layoutMap, Value.ShcOpaque] at h ⊢
 
-/-- The shared views of the shared borrows along `L_φ`. -/
-theorem SharedSubtypeVT.UpToSat.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
-    {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) {Α₀ : BC.LftSet} {ad : Bool}
+/-- The bounded shared views of the shared borrows along `L_φ`. -/
+theorem SharedSubtypeVTB.UpToSat.layoutMap (hD : D.WellFormed) (φ : Lifetime → Lifetime)
+    {U : List (Option Lifetime)} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    {τ : BC.Value} (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) {Α₀ : BC.LftSet} {ad : Bool}
     (hwf : v.WellFormed D Δ Γ Α₀ ad) (hτ : τ.WellFormed D Δ.toBC) :
-    SharedSubtypeVT.UpToSat D Δ Γ m (v.layoutMap φ) (BCL φ τ) := by
-  intro _ Γ' hle hnew hsat
-  have hsat₀ : Value.SatBelow Γ' Γ.hidden m v := by
-    refine Value.SatBelow.of_reads (u := v.layoutMap φ) (fun {P _ _ _ _ _ _ _} hr => ?_)
-      (fun {P _ _ _ _ _ _} hr => ?_) (fun {P _ _ _ _ _ _ _ _ _ _ _} hr => ?_)
-      (fun {P _} hr hop => ?_) hsat
+    SharedSubtypeVTB.UpToSat U D Δ Γ m (v.layoutMap φ) (BCL φ τ) := by
+  intro _ Γ' hle hnew hsat hsatU
+  have hplain : ∀ {ρ : Lifetime}, Value.PlainSatBelow Γ' ρ (v.layoutMap φ) →
+      Value.PlainSatBelow Γ' ρ v := by
+    intro ρ hs
+    refine Value.PlainSatBelow.of_reads (u := v.layoutMap φ)
+      (fun {P _ _ _ _ _ _ _} hr => ?_) (fun {P _ _ _ _ _ _} hr => ?_)
+      (fun {P _ _ _ _ _ _ _ _ _ _ _} hr => ?_) (fun {P _} hr hop => ?_) hs
     · have hr' := Read.layoutMap φ P hr
       simp only [Value.layoutMap] at hr'
       exact ⟨_, _, _, _, _, _, hr'⟩
@@ -1891,7 +1893,11 @@ theorem SharedSubtypeVT.UpToSat.layoutMap (hD : D.WellFormed) (φ : Lifetime →
       exact ⟨_, _, _, _, _, _, _, _, _, _, hr₀⟩
     · obtain ⟨w₀, hr₀, rfl⟩ := Read.layoutMap_inv φ P hr
       exact ⟨w₀, hr₀, Value.shcOpaque_of_layoutMap φ w₀ hop⟩
-  exact SharedSubtypeVT.layoutMapRel hD φ (h hτ Γ' hle hnew hsat₀) hwf hτ.toL hτ.closed _
+  have hsat₀ : Value.SatBelow Γ' Γ.hidden m v :=
+    fun α₀ ρ hm hρ hle' => hplain (hsat α₀ ρ hm hρ hle')
+  have hsatU₀ : Value.SatBelowBound Γ' Γ.hidden U v :=
+    fun ρ hρ hρU => hplain (hsatU ρ hρ hρU)
+  exact SharedSubtypeVTB.layoutMapRel hD φ (h hτ Γ' hle hnew hsat₀ hsatU₀) hwf hτ.toL hτ.closed _
     (BCValue.layoutMap_le hD φ hτ.toL hτ.closed) (BC.wfL_lm' φ hD hτ.toL hτ.closed)
     (BCValue.closed_layoutMap φ hτ.closed)
 
@@ -2047,17 +2053,13 @@ theorem Env.WellFormed.layoutMap {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
     obtain ⟨τ₀', τ', rfl, rfl, rfl⟩ := Value.layoutMap_eq_shrBorrow he
     obtain ⟨_, hwb⟩ := h.read_wf hr₀
-    obtain ⟨π_l, vis, β, v_l, hrl, hle, U, hαU, -⟩ := h.sbToSl hr₀
+    obtain ⟨π_l, vis, β, v_l, hrl, hle, U, hαU, hU, hup⟩ := h.sbToSl hr₀
     have hrl' := hmap hrl
     simp only [Value.layoutMap] at hrl'
-    refine ⟨π_l, vis, β, _, hrl', hle, U, hαU, ?_⟩
-    -- TODO(exadt-w1): the bounded view and its bounds along the layout map `L_φ`. The view:
-    -- `SharedSubtypeVT.layoutMapRel` (its only use, through `SharedSubtypeVT.UpToSat.layoutMap`)
-    -- restated on `SharedSubtypeVTB U` (with `PinB` for the pinned premises), and
-    -- `Value.SatBelowBound` pulled back along `L_φ` as `Value.SatBelow` is in
-    -- `SharedSubtypeVT.UpToSat.layoutMap`. The bounds: `Value.BoundAt` relocated along `L_φ`
-    -- (`hmap`; shared loans keep their lifetimes, the logical read is mapped by `Read.layoutMap`).
-    sorry
+    obtain ⟨_, hwl⟩ := h.read_wf (hrl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+    refine ⟨π_l, vis, β, _, hrl', hle, U, hαU, ?_,
+      hup.layoutMap hD φ hwl hwb.2.2.1⟩
+    simpa only [Value.layoutMap] using hU.layoutMap φ
   case symbolicAgreement =>
     intro π π' s vis vis' v_lit v'_lit hr hr'
     obtain ⟨v₀, hr₀, he⟩ := EnvRead.layoutMap_inv φ hr
