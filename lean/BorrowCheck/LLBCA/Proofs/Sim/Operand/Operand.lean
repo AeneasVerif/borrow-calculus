@@ -486,7 +486,8 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
           simpa [Env.consAnonList] using
             HiddenConstraintsValid.moveOut hlr (hmut.consAnonList (held := held) _ hlr)
               (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩)
-              (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwl hhcv
+              (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwl
+              (Env.binder_ne_anon_of_findVarPos (Place.findVarPos_of_closed hpl hclosed)) hhcv
     · cases place_envRead hpl with
       | base hlr hrd =>
           simpa [Env.consAnonList] using

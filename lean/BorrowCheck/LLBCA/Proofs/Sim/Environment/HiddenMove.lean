@@ -786,6 +786,34 @@ theorem EnvWrite.swap_fwd {Ω Ω' : Env} {π : Path} {Q : PathElems} {root old u
         · exact ⟨⟨j + 1, R⟩, consAnon_envRead_succ.mpr
             ((hw.read_disjoint ⟨hpre, hpre'⟩).mpr hr₁)⟩
 
+/-- A binding position resolved by `Env.findVarPos` is not anonymous. -/
+theorem Env.binder_ne_anon_of_findVarPos {Ω : Env} {x : String} {i : Nat}
+    (hfind : Ω.findVarPos x = some i) :
+    ∀ {b : Binder} {w : Value}, Ω.bindings[i]? = some (b, w) → b ≠ .anon := by
+  intro b w hget hb
+  have := Env.binder_of_findVarPos hfind hget
+  rw [hb] at this
+  cases this
+
+/-- Updating a binding which is not anonymous keeps every anonymous binding. -/
+theorem Env.anon_mem_update {Ω : Env} {i : Nat} {v v₀ : Value}
+    (hnamed : ∀ {b : Binder} {w : Value}, Ω.bindings[i]? = some (b, w) → b ≠ .anon)
+    (hm : (.anon, v₀) ∈ Ω.bindings) : (.anon, v₀) ∈ (Ω.update i v).bindings := by
+  cases hget : Ω.bindings[i]? with
+  | none => rwa [Env.bindings_update_of_none Ω i v hget]
+  | some p =>
+      obtain ⟨b, w⟩ := p
+      rw [Env.bindings_update Ω i v hget]
+      obtain ⟨j, hj, hjget⟩ := List.getElem_of_mem hm
+      have hji : j ≠ i := by
+        rintro rfl
+        have h' : Ω.bindings[j]? = some (.anon, v₀) := by
+          rw [List.getElem?_eq_getElem hj, hjget]
+        rw [hget] at h'
+        exact hnamed hget (Prod.mk.inj (Option.some.inj h')).1
+      exact List.mem_iff_getElem.mpr ⟨j, by simpa using hj, by
+        rw [List.getElem_set_ne (Ne.symm hji)]; exact hjget⟩
+
 /-- **Moving a value out of a mutable place keeps `hidden_constraints_valid`.** The value `w`
     of the head anonymous binding is written at `π` (reached by a mutable read, which crosses
     no shared loan), and the subvalue `u` at `Q` below the overwritten value, which contains all
@@ -800,9 +828,12 @@ theorem HiddenConstraintsValid.swap {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q 
     (hQr : ∀ S vis ℓ Α β₀ β τ_f τs v_c,
       Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) → ∃ S', S = Q ++ S')
     (hw : EnvWrite Ω π w Ω')
+    (hnamed : ∀ {b : Binder} {x : Value}, Ω.bindings[π.pos]? = some (b, x) → b ≠ .anon)
+    (hhead : ∀ «λ» : Lifetime, (∃ P r, Read w P r ∧ r.HiddenRootHead) →
+      HiddenRoot Γ (Env.consAnon u Ω') «λ» w)
     (h : HiddenConstraintsValid Γ (Env.consAnon w Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon u Ω') := by
-  refine h.of_roots (fun _ _ hroot _ => ?_) ⟨fun hr => ?_, fun hr => ?_⟩
+  refine h.of_roots (fun _ _ hroot hrh => ?_) ⟨fun hr => ?_, fun hr => ?_⟩
   · cases hroot with
     | sharedLoan hr hle =>
         obtain ⟨π', hr'⟩ := EnvWrite.swap_fwd
@@ -811,12 +842,15 @@ theorem HiddenConstraintsValid.swap {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q 
           (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx)
           hw hr ⟨_, _, _, _, rfl⟩
         exact .sharedLoan hr' hle
-    | anon _ =>
-        -- TODO(exadt-w3): a forgotten root (7e3b11d9) across a move into a mutable place: the
-        -- head temporary `w` stops being anonymous once written at `π`, and an anonymous binding
-        -- of `Ω` changes if `π` lies in it; needs that no constraint's only root is the
-        -- temporary (coordinator note (a)) and that a BC place starts at a named binding.
-        sorry
+    | anon hm =>
+        rw [Env.bindings_consAnon] at hm
+        rcases List.mem_cons.mp hm with he | hm
+        · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+          exact hhead _ hrh
+        · refine .anon ?_
+          rw [Env.bindings_consAnon]
+          cases hw with
+          | base _ _ he => subst he; exact List.mem_cons_of_mem _ (Env.anon_mem_update hnamed hm)
     | bot _ =>
         -- TODO(exadt-w3): a bottom root (7e3b11d9) across a move into a mutable place: needs
         -- that the bottoms of the overwritten value are moved with it and that the mutable
@@ -837,6 +871,26 @@ theorem HiddenConstraintsValid.swap {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q 
         (hmr.not_jump_above hAS hS hr).2 vis ℓ Α β₀ β τ_f τs v_c hx) hw hr
       ⟨_, _, _, _, _, _, _, _, rfl⟩
 
+/-- `HiddenConstraintsValid.swap` for a written value `w` that is an arbitrary temporary. -/
+theorem HiddenConstraintsValid.swapTemp {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q : PathElems}
+    {root old u w : Value}
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old) (hu : Read old Q u)
+    (hQ : ∀ S vis ℓ ρ v_l, Read old S (.shrLoan vis ℓ ρ v_l) → ∃ S', S = Q ++ S')
+    (hQb : ∀ S ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+      Read old S (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) → ∃ S', S = Q ++ S')
+    (hQr : ∀ S vis ℓ Α β₀ β τ_f τs v_c,
+      Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) → ∃ S', S = Q ++ S')
+    (hw : EnvWrite Ω π w Ω')
+    (hnamed : ∀ {b : Binder} {x : Value}, Ω.bindings[π.pos]? = some (b, x) → b ≠ .anon)
+    (h : HiddenConstraintsValid Γ (Env.consAnon w Ω)) :
+    HiddenConstraintsValid Γ (Env.consAnon u Ω') :=
+  h.swap hl hmr hu hQ hQb hQr hw hnamed (fun _ _ =>
+    -- TODO(exadt-w3): a forgotten root (7e3b11d9) at the head temporary `w`, which stops being
+    -- anonymous once written at `π`; needs that no constraint's only root is the temporary
+    -- (`HiddenConstraintsValidHeld`, approved Lean-only device, from the operand/rvalue
+    -- simulations).
+    sorry)
+
 /-- `hidden_constraints_valid` after moving a value out of a mutable place (Op-Move, Eval-Free):
     an empty bottom is written at `π` and the subvalue `u` at `Q` below the moved value, which
     contains all its shared loans, is pushed. -/
@@ -849,9 +903,17 @@ theorem HiddenConstraintsValid.moveOut {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
     (hQr : ∀ S vis ℓ Α β₀ β τ_f τs v_c,
       Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) → ∃ S', S = Q ++ S')
     (hw : EnvWrite Ω π (.bot none τ) Ω')
+    (hnamed : ∀ {b : Binder} {x : Value}, Ω.bindings[π.pos]? = some (b, x) → b ≠ .anon)
     (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ (Env.consAnon u Ω') :=
-  HiddenConstraintsValid.swap hl hmr hu hQ hQb hQr hw (h.consAnon _)
+  HiddenConstraintsValid.swap hl hmr hu hQ hQb hQr hw hnamed
+    (fun _ ⟨P, r, hr, hh⟩ => by
+      cases P with
+      | nil => rw [hr.det (.base rfl rfl)] at hh; exact hh.elim
+      | cons e P =>
+          obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+          cases e <;> simp [Value.childAt] at hc)
+    (h.consAnon _)
 
 /-- Forwarding the values of a shape `X` through a write at a mutable place: those of the
     overwritten value are read in the new value, and no value of shape `X` lies strictly above
@@ -910,6 +972,7 @@ theorem HiddenConstraintsValid.writeMut {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     (hshrR : ∀ S vis ℓ Α β₀ β τ_f τs v_c, Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
       ∃ S', Read w S' (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c))
     (hw : EnvWrite Ω π w Ω')
+    (hnamed : ∀ {b : Binder} {x : Value}, Ω.bindings[π.pos]? = some (b, x) → b ≠ .anon)
     (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
   refine h.of_roots (fun _ _ hroot _ => ?_) ⟨fun hr => ?_, fun hr => ?_⟩
@@ -921,11 +984,9 @@ theorem HiddenConstraintsValid.writeMut {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
           (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx)
           hw hr ⟨_, _, _, _, rfl⟩
         exact .sharedLoan hr' hle
-    | anon _ =>
-        -- TODO(exadt-w3): a forgotten root (7e3b11d9) across a write at a mutable place: an
-        -- anonymous binding of `Ω` changes if `π` lies in it; needs that a BC place starts at a
-        -- named binding.
-        sorry
+    | anon hm =>
+        cases hw with
+        | base _ _ he => subst he; exact .anon (Env.anon_mem_update hnamed hm)
     | bot _ =>
         -- TODO(exadt-w3): a bottom root (7e3b11d9) across a write at a mutable place: needs the
         -- bottoms of the overwritten value read in the new one and that the mutable read

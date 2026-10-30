@@ -760,7 +760,9 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact HiddenConstraintsValid.writeMut hl (hm _ hl)
             (fun S vis ℓ ρ v_l hS => ⟨.ifThenElse :: S, Read.cons_iff.mpr ⟨v, rfl, hS⟩⟩)
             (fun S _ _ _ _ _ _ _ _ hS => ⟨.ifThenElse :: S, Read.cons_iff.mpr ⟨v, rfl, hS⟩⟩)
-            (fun S _ _ _ _ _ _ _ _ hS => ⟨.ifThenElse :: S, Read.cons_iff.mpr ⟨v, rfl, hS⟩⟩) hw hcv₀
+            (fun S _ _ _ _ _ _ _ _ hS => ⟨.ifThenElse :: S, Read.cons_iff.mpr ⟨v, rfl, hS⟩⟩) hw
+            (Env.binder_ne_anon_of_findVarPos (Place.findVarPos_of_closed hp hinv.closedCycles))
+            hcv₀
     simpa only [Env.consAnonList_nil] using hcv₁
   · have hcc₀ : CyclicSetsCovered Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered

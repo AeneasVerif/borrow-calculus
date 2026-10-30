@@ -124,9 +124,10 @@ theorem store_held_result
                   hclosedOut, hacyc, ?_, ?_, ?_, ?_⟩
                 · exact HiddenWf.swap (Q := []) (EnvRead.base hlook hread.toRead) (.base rfl rfl)
                     hwrite hvh hinv.hiddenWf
-                · exact HiddenConstraintsValid.swap (Q := []) hlook hread (.base rfl rfl)
+                · exact HiddenConstraintsValid.swapTemp (Q := []) hlook hread (.base rfl rfl)
                     (fun S _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)
-                    (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwrite hinv.hiddenConstraintsValid
+                    (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwrite
+                    (Env.binder_ne_anon_of_findVarPos hfind) hinv.hiddenConstraintsValid
                 · exact CyclicSetsCovered.swap hlook hread hwrite hinv.cyclicSetsCovered
                 · exact ShcClosed.swap hlook hread (fun R _ _ _ _ _ hr => ⟨R, hr⟩)
                     (fun R _ _ _ _ hr => ⟨R, hr⟩) hwrite hinv.shcClosed

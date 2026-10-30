@@ -745,7 +745,12 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         simpa [Env.consAnonList, target] using
           (HiddenConstraintsValid.swap (Q := []) hl (hmut _ hl) (.base rfl rfl)
             (fun S _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)
-            (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwrite (hcv₀.consAnon _)).consAnon_mutBorrow
+            (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwrite
+            (Env.binder_ne_anon_of_findVarPos (Place.findVarPos_of_closed hpl hclosed))
+            (fun _ ⟨P, r, hr, hh⟩ => by
+              rw [Read.leaf_eq (fun e => by cases e <;> rfl) hr] at hh
+              exact hh.elim)
+            (hcv₀.consAnon _)).consAnon_mutBorrow
   · have hcc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hccΩ
     cases hpl.read_at_output with
     | base hl hr =>
@@ -911,7 +916,8 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
             (fun S _ _ _ _ hS => ⟨.loan :: S, Read.cons_iff.mpr ⟨current, rfl, hS⟩⟩)
             (fun S _ _ _ _ _ _ _ _ hS => ⟨.loan :: S, Read.cons_iff.mpr ⟨current, rfl, hS⟩⟩)
             (fun S _ _ _ _ _ _ _ _ hS => ⟨.loan :: S, Read.cons_iff.mpr ⟨current, rfl, hS⟩⟩)
-            hwrite hcv₀).consAnon target
+            hwrite (Env.binder_ne_anon_of_findVarPos (Place.findVarPos_of_closed hpl hclosed))
+            hcv₀).consAnon target
   · have hcc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hccΩ
     have hsh : WwShape Γ current loan [.loan] := by
       refine .wrap (fun e c hc => ?_) rfl
