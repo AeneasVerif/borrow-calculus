@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeBounded
+public import BorrowCheck.LLBCA.Proofs.Typing.PinTrans
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.BC.Proofs.SubtypingRename
