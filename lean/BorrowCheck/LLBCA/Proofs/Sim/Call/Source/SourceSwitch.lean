@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ScalarPlace
 
 @[expose] public section
 
@@ -29,128 +30,9 @@ theorem normalize_literal_place
     (hal : v.AllValidLifetimes Γ) :
     ∃ q lv π_v, PlaceEval Γ Ω pre root P k (.lit q lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
-  have halτ : BC.Value.AllValidLifetimes Γ (BC.Value.lit ty) := by
-    simp
-  generalize htarget : BC.Value.lit ty = target at hrel halτ
-  induction hrel generalizing pre ρ root P k π with
-  | lit hv ht hs =>
-      subst hv
-      cases htarget.trans ht
-      subst ht
-      exact ⟨none, _, π, hpl, literal_hasType_of_view hs.literal_view⟩
-  | symbolicElim hv ht hs ih =>
-      subst hv
-      cases htarget.trans ht
-      subst ht
-      exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
-  | botEnter hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget halτ
-  | shrLoanLeft hv hi ih =>
-      subst hv
-      have hnotMut : k ≠ .mut := by
-        rcases hcap with rfl | ⟨γ, rfl⟩
-        · decide
-        · simp
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget halτ
-  | virtualMutLoanSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget halτ
-  | fakeMutLoanSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget halτ
-  | activatedResLoanSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget halτ
-  | activatedResBorrowSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget halτ
-  | ghost hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterGhost rfl (.base rfl rfl))) hal htarget halτ
-  | lower hmρ hle hi ih =>
-      exact ih hwf ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
-          cases h
-          exact hm.2 _ hmρ (BC.LftDead.leDead hd hle)⟩ hcap hroot hpl hal htarget halτ
-  | resLoan hv ha hb hp hc hmem hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resLoan hm
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy halτ
-        (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | resLoanExists hv hmρ _ ha hb hp hc hmem hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resLoan hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hb)) hs).copy halτ
-        (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrow hv ha hb hmem hf hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resBorrow (current := .tuple []) hm
-        (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy halτ
-        (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrowExists hv hmρ ha hb hmem hc hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resBorrow (current := .tuple []) hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd ha)) hs).copy halτ
-        (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | cyclicResLoan hv hb hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs halτ
-        (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | cyclicResLoanExists hv hmρ hb hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hb)) hs halτ
-        (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | mutLoan hv hle hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (not_dead_of_live_le hal.1 hle) hs halτ (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | mutLoanExists hv hmρ hle hmem hs | virtualMutLoanExists hv hmρ hle hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hle)) hs halτ (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | virtualMutLoan hv hle hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (not_dead_of_live_le hal.1 hle) hs halτ (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | cyclicMutLoan hv hmem hs =>
-      subst hv
-      subst htarget
-      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hm.2 hs halτ
-        (copyable_of_copy (BC.Copy.lit (Δ := Δ.toBC) rfl rfl))).elim
-  | existsSubsume =>
-      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
-         `shared-exists(ρ^?)`, `τ` a literal or symbolic type. Needs the statement generalised
-         to a view followed by a BC chain (modes decreasing outwards through the
-         SharedSubtype-Lower nodes) and the head inversion of that chain at a literal or
-         symbolic type (loans above it), with mode liveness (`ExtModeLive`). -/
-      sorry
-  | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
-  | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | fakeMutLoan
-  | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot | mutLoanRight
-    | shrLoanRight | activatedResLoan
-  | activatedResBorrow | cyclicResBorrow
-  | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | fnPtr =>
-      simp_all only [reduceCtorEq]
+  obtain ⟨q, lv, π_v, hp, hadm, -⟩ := normalize_scalar_place (S := none) hwf hclosed hacyc hm
+    hcap hroot hpl hrel hal trivial rfl
+  exact ⟨q, lv, π_v, hp, literal_hasType_of_view hadm⟩
 
 theorem source_literalPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
@@ -281,121 +163,10 @@ theorem normalize_symbolic_place
     (hal : v.AllValidLifetimes Γ) :
     ∃ vis lv π_v, PlaceEval Γ Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
-  have halτ : BC.Value.AllValidLifetimes Γ (BC.Value.symbolic s ty) := by
-    simp
-  generalize htarget : BC.Value.symbolic s ty = target at hrel halτ
-  induction hrel generalizing pre ρ root P k π with
-  | symbolicSubtype hv ht hs =>
-      subst hv
-      cases htarget.trans ht
-      exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
-  | botEnter hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget halτ
-  | shrLoanLeft hv hi ih =>
-      subst hv
-      have hnotMut : k ≠ .mut := by
-        rcases hcap with rfl | ⟨γ, rfl⟩
-        · decide
-        · simp
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget halτ
-  | virtualMutLoanSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget halτ
-  | fakeMutLoanSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget halτ
-  | activatedResLoanSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget halτ
-  | activatedResBorrowSkip hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget halτ
-  | ghost hv hi ih =>
-      subst hv
-      exact ih hwf hm hcap hroot
-        (hpl.then_empty (.enterGhost rfl (.base rfl rfl))) hal htarget halτ
-  | lower hmρ hle hi ih =>
-      exact ih hwf ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
-          cases h
-          exact hm.2 _ hmρ (BC.LftDead.leDead hd hle)⟩ hcap hroot hpl hal htarget halτ
-  | resLoan hv ha hb hp hc hmem hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resLoan hm
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy halτ
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | resLoanExists hv hmρ _ ha hb hp hc hmem hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resLoan hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hb)) hs).copy halτ
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrow hv ha hb hmem hf hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resBorrow (current := .tuple []) hm
-        (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy halτ
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrowExists hv hmρ ha hb hmem hc hs =>
-      subst hv
-      subst htarget
-      exact ((ExtReservedRoot.resBorrow (current := .tuple []) hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd ha)) hs).copy halτ
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | cyclicResLoan hv hb hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs halτ
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | cyclicResLoanExists hv hmρ hb hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hb)) hs halτ
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | mutLoan hv hle hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (not_dead_of_live_le hal.1 hle) hs halτ (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | mutLoanExists hv hmρ hle hmem hs | virtualMutLoanExists hv hmρ hle hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (fun hd => hm.2 _ hmρ (BC.LftDead.leDead hd hle)) hs halτ (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | virtualMutLoan hv hle hmem hs =>
-      subst hv
-      subst htarget
-      exact (BC.ExtSubtype.usableMutLoan_not_copy hm
-        (not_dead_of_live_le hal.1 hle) hs halτ (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | cyclicMutLoan hv hmem hs =>
-      subst hv
-      subst htarget
-      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hm.2 hs halτ
-        (copyable_of_copy (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl))).elim
-  | existsSubsume =>
-      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
-         `shared-exists(ρ^?)`, `τ` a literal or symbolic type. Needs the statement generalised
-         to a view followed by a BC chain (modes decreasing outwards through the
-         SharedSubtype-Lower nodes) and the head inversion of that chain at a literal or
-         symbolic type (loans above it), with mode liveness (`ExtModeLive`). -/
-      sorry
-  | lit | symbolicElim | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow
-  | cyclicMutBorrowExists | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow
-  | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot
-  | mutLoanRight | shrLoanRight | activatedResLoan | activatedResBorrow
-  | cyclicResBorrow | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight
-  | ifThenElseTrue | ifThenElseFalse | fnPtr =>
-      simp_all only [reduceCtorEq]
+  obtain ⟨q, lv, π_v, hp, hadm, htag⟩ := normalize_scalar_place (S := some s) hwf hclosed hacyc
+    hm hcap hroot hpl hrel hal trivial (Or.inr rfl)
+  obtain ⟨vis, rfl⟩ := htag s rfl
+  exact ⟨vis, lv, π_v, hp, literal_hasType_of_view hadm⟩
 
 /-- `source_symbolicPlace`, additionally exposing the physical tag of the
     observed Boolean literal: it is the guard's preimage `s_r`. -/

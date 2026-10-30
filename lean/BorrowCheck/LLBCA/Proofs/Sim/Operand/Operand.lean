@@ -11,6 +11,7 @@ public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.BC.Proofs.ExtCopyErase
 public import BorrowCheck.BC.Proofs.ScalarView
 public import BorrowCheck.BC.Proofs.ExtScalarView
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedScalarInversion
 public import BorrowCheck.BC.Proofs.ExtFnPtrShared
 public import BorrowCheck.BC.Proofs.SymbolsAccess
 public import BorrowCheck.BC.Proofs.SymbolsCompat
@@ -3604,41 +3605,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
 private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {lv : Literal} {ty : BC.Literal.Ty}
     (h : SharedSubtypeVT D Δ Γ m (.lit none lv) (.lit ty)) :
-    ty = .val lv.lit ∨ ty = lv.lit.ty := by
-  generalize hv₀ : Value.lit none lv = v at h
-  generalize ht₀ : BC.Value.lit ty = τ at h
-  induction h with
-  | lit hv ht hs =>
-      subst hv₀ ht₀
-      cases hv
-      cases ht
-      exact hs.literal_view
-  | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
-  | shrBorrow hv | deadShrBorrow hv
-  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
-  | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resLoan hv | resBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | activatedResLoanSkip hv | activatedResBorrowSkip hv | shrLoan hv | box hv
-  | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | fnPtr hv | mutBorrowExists hv | cyclicMutBorrowExists hv | deadMutBorrowExists hv
-  | mutLoanExists hv | virtualMutLoanExists hv | fakeMutLoanExists hv | resBorrowExists hv
-  | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv | ghost hv =>
-      subst hv₀
-      cases hv
-  | bot ht | mutLoanRight ht | shrLoanRight ht
-  | resLoanDeadRight ht | resBorrowRight ht =>
-      subst ht₀
-      cases ht
-  | existsSubsume =>
-      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: the literal is seen at `τ₁` with
-         `τ₁ ≤ ty` in `shared-exists(ρ^?)`. Needs the statement generalised to a view followed
-         by a BC chain (modes decreasing outwards through the SharedSubtype-Lower nodes) and the
-         head inversion of that chain at a literal (loans above a literal, ExtSubtype-Literal),
-         with mode liveness (`ExtModeLive`). -/
-      sorry
-  | lower _ _ _ ih => exact ih hv₀ ht₀
-
+    ty = .val lv.lit ∨ ty = lv.lit.ty :=
+  h.litNone_scalarAdmits
 
 private theorem Value.ExactCopyResult.ifThenElse
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ρ : Path}

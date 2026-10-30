@@ -585,14 +585,14 @@ private theorem Pin.copyableD_live {Δ : TyVarCtx} {Δ₀ : BC.TyVarCtx} {Γ : B
         cases hρ
         exact hm ρ₀ hm₀ (Pin.dead_of_le_dead hle (hback _ hd))
 
-/-- The shared view of a cyclic mutable loan is never `BC.Copyable`.
+/-- The shared view of a cyclic mutable loan is never relaxed-copyable (`BC.Value.CopyableD`).
 
     This is the `Value.sharedCopy` obligation, arriving through
     `SharedSubtype-CyclicMutableLoan`, whose premise is a pinned relation
     from `mut_loan β τ_view`. `Pin.copyableD_live` transports `CopyableD` across it
     (in `shared-exists(ρ^?)`, for a lifetime `ρ^?` which is not dead), and the
     `mut_loan` clause of `BC.Value.CopyableD` hands back the view itself. -/
-theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem sharedView_not_copyableD {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {β : Option Lifetime}
     {τ_f τ τ_view : BC.Value} {τs : List BC.Value}
@@ -603,13 +603,10 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hmem : τ_view ∈ τ_f :: τs)
     {m : BC.ExtSubtypeMode} (hmlive : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
     (hshared : Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
-    (halτ : BC.Value.AllValidLifetimes Γ τ)
-    (hcopyable : BC.Copyable Δ.toBC τ) : False := by
+    (hcpD : τ.CopyableD Γ Δ.toBC) : False := by
   have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
       BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
-  have hcpD : τ.CopyableD Γ Δ.toBC :=
-    copyableD_of_copyable_live halτ hcopyable
   have hviewD : τ_view.CopyableD Γ Δ.toBC :=
     (Pin.copyableD_live hshared hmlive hcpD).2
   obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, -, -⟩ :=
@@ -629,6 +626,26 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       (hwf.toWellFormed.cmbContent_hasType hread hborrow)
       (hsubτ.copyableD (fun _ => nofun) hkill hviewD)
   exact absurd (hacyc (BorrowDep.loan hborrow rfl hinside rfl)) (by simp [hzero])
+
+/-- The shared view of a cyclic mutable loan is never `BC.Copyable`. -/
+theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {ρ : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {β : Option Lifetime}
+    {τ_f τ τ_view : BC.Value} {τs : List BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hread : EnvRead Ω ρ (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
+    (hmem : τ_view ∈ τ_f :: τs)
+    {m : BC.ExtSubtypeMode} (hmlive : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
+    (hshared : Pin D Δ (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
+    (halτ : BC.Value.AllValidLifetimes Γ τ)
+    (hcopyable : BC.Copyable Δ.toBC τ) : False := by
+  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
+      BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
+    fun _ hd => BC.LftCtx.kill_eq_of_dead hd
+  exact sharedView_not_copyableD hwf hclosed hacyc hread hmem hmlive hshared
+    (copyableD_of_copyable_live halτ hcopyable)
 
 /-- The hidden-loan alternatives of the `ToBC` inversions, refuted together at a
     node whose BC view is copyable: a hidden concrete mutable loan by the
