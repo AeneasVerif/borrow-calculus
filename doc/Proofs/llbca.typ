@@ -391,7 +391,9 @@ are $pi_l$, $#kw("vis")$, $ell$, $rho$, $v_l$, $n$, $P_0, ..., P_n$ and $v$ such
   $#jread($Omega$, $\_$, $#avcmb($ell_i$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $v_i$)$)$, or
   $w_i = #avcrb($ell_i$, $\_$, $beta_i$, $\_$, $\_$, $\_$, $\_$, $\_$)$,
   $#jread($Omega$, $\_$, $#avcrl($\_$, $ell_i$, $\_$, $beta_i$, $\_$, $\_$, $\_$, $v_i$)$)$ and
-  $Gamma tack.r lambda <= beta_i$ ($n >= 0$; the $P_i$ may enter other shared loans);
+  $Gamma tack.r lambda <= beta_i$ ($n >= 0$; the $P_i$ may enter other shared loans, but use neither
+  Read-CyclicMutableBorrow nor Read-CyclicReservedLoan: as in place evaluation, cyclic contents are reached
+  only through the jumps);
 - $Gamma tack.r lambda <= alpha_0$ for every mutable borrow
   $#avmb($ell'$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$ dereferenced by one of the $P_i$, and for
   every reserved loan $#avrl($#kw("res")$, $ell'$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
