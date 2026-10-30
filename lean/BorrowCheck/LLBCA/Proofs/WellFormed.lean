@@ -1768,15 +1768,12 @@ theorem HasType.mono_equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
     HasType D Δ Γ' Α v τ :=
   h.mono hΓΓ' hΓ'Γ
 
-/-- Typing descends along a BC subtyping step into the *source*: if `target`'s
-    BC image is below `source`'s and `source` is typed at `τ`, then so is
-    `target`. This is the shape every end-transform takes — the rewritten value
-    is a BC subtype of the value it replaces — so it is what carries
-    `Value.WellFormed`'s `HasType` conjuncts through a write. The hidden
-    lifetimes bound by the typing of `source` must be hidden in `target`. -/
-theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+/-- Typing descends along a BC subtyping step into the *source*: if `target`'s BC image is
+    below `source`'s and `source` is typed at `τ`, then so is `target`, provided the hidden
+    lifetimes bound by the typing of `source` are hidden in `target`. -/
+theorem HasType.ofSubtypeBack_at {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {source target : Value} {τ : BC.Value}
-    (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
+    (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
     (hhid : source.hiddenOf ≤ target.hiddenOf)
     (h : HasType D Δ Γ Α source τ) :
     HasType D Δ Γ Α target τ := by
@@ -1784,21 +1781,8 @@ theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   -- `source = (U::0 [γ] int, x)` and `target = (U::0 [] int, GH(x, [γ]))` (same image, same
   -- hidden lifetimes), `source` is typed at `(U, toBC(x))` by folding its first component with
   -- its own `γ`, but in `target` HasType-Tuple must fund the second component with `γ`, so the
-  -- first cannot fold. Kept (not deleted) so that its ≈56 end-write callers compile; the
-  -- intended replacement is a positional write-back lemma along the write path (the replaced
-  -- subvalue `w` becomes `w'` with `toBC(w') ≤ toBC(w)` binding nothing, `hidden(w) ⊆
-  -- hidden(w')`, at the same position), which needs the callers to provide the path.
-  sorry
-
-/-- `HasType.ofSubtypeBack` with the backward step taken at the typing's own index. -/
-theorem HasType.ofSubtypeBack_at {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {source target : Value} {τ : BC.Value}
-    (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
-    (hhid : source.hiddenOf ≤ target.hiddenOf)
-    (h : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ := by
-  -- TODO(exadt-w3): FALSE as stated for the positional typing, as `HasType.ofSubtypeBack`
-  -- (same counterexample; decision needed).
+  -- first cannot fold. Kept for its remaining callers; the end-write callers use the positional
+  -- write-back along the write path instead (`HasType.endWrite_back`).
   sorry
 
 /-- The retargeting hypothesis of `Value.WellFormed.change_alpha_core`: every lifetime of

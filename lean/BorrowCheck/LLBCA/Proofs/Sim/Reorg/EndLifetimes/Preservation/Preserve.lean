@@ -1939,9 +1939,9 @@ theorem subtypedValSequence.hiddenGrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       obtain ⟨v', hsub, _, _, hrest⟩ := h
       exact hsub.hiddenGrows.trans (ih hrest)
 
-/-- `HasType.ofSubtypeBack` with the backward subtyping step taken at the
-    *ambient* index instead of `∅`: transitivity composes at whatever index the
-    two steps share, and the descent here supplies the step at the ambient one. -/
+/-- `HasType.ofSubtypeBack_at` with the backward subtyping step taken at the
+    *ambient* index: transitivity composes at whatever index the two steps share, and the
+    descent here supplies the step at the ambient one. -/
 private theorem HasType.ofSubtypeBack_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {source target : Value}
     {τ : BC.Value}
@@ -3246,10 +3246,9 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hnewSubtype hnewOrigin hsv.2.2.2.2.2.2 hnv hgr (fun x hx hc => hfr x hx (by simpa only [Value.hiddenAdt] using hc)) hnb
           (Value.hiddenSub_child hsH (e := .cycle) rfl) hlf (growPath_child (e := .cycle) rfl hgP)
       have houtType : HasType D Δ (Γ.killSet Alpha) ∅ out τ_c :=
-        HasType.ofSubtypeBack
-          (Value.write_subtype_back hreadInner hinner hnewSubtype
-            hsourceWf.2.2.2.1.annotationsWf)
-          (hinner.hiddenGrows hreadInner hgr).le hsourceWf.2.2.1
+        HasType.endWrite_back hD hlf hnewOrigin hnb (BC.Ctx.Le.refl _)
+          (hsourceWf.2.2.2.1.weak hD) (Value.hiddenSub_child hsH (e := .cycle) rfl)
+          hsourceWf.2.2.1 hreadInner hinner (growPath_child (e := .cycle) rfl hgP)
       refine
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType, hpres.wellFormed,
             hsourceWf.2.2.2.2.1, hsourceWf.2.2.2.2.2⟩,
