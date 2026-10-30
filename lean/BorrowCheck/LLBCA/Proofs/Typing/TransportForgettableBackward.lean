@@ -597,13 +597,15 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hinH hc').mono_budget
                 (Multiset.le_add_right _ _)
           · case neg =>
-              -- TODO(exadt-w4): the CMB content is forgotten from its own stored typing above
+              -- TODO(exadt-w4): Q5 residual, state part (the chain part is empty here: `hc`
+              -- binds nothing). The CMB content is forgotten from its own stored typing above
               -- (under `TransportVisible`) when no hidden lifetime of `inner` is below a lifetime
               -- of the index `Α_c` of the cyclic pair (Q5 binder form, `BelowNone`; it holds when
               -- `Α_c` holds no hidden lifetime). Missing otherwise: `Α_c` may hold the hidden
               -- lifetime `e` of an enclosing shared loan of a folded value (session 31 Q2), and no
               -- invariant keeps the hidden lifetimes of the content (retained lists, cyclic-borrow
-              -- budgets, hidden lists) from being below `e` (Q5 residual: owner decision).
+              -- budgets, hidden lists) from being below `e` (candidate invariant I5, shape (B)
+              -- open: documented gap, owner decision).
               sorry
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hf
@@ -1197,8 +1199,15 @@ theorem transportForgettableBackward_budget_w {D : BC.DeclCtx} {Δ : TyVarCtx}
     -- of its visible shared loans not hidden, `μ^?` not hidden, no hidden lifetime of `v` below a
     -- lifetime of `Α`), which the payloads stored with an LLBCα typing need (N3, `forgetA`, in the
     -- field contexts of the folded ADTs above them). Not implied by the well-formedness: hidden
-    -- current lifetimes of mutable borrows are reachable (session 32, Cex 2). Callers that know
-    -- them use the `_vis` variant.
+    -- current lifetimes of mutable borrows are reachable (session 32, Cex 2), and no invariant
+    -- gives them (I6 refuted, `exadt-i6.md` §2: an end-write lands below `MB(c)`, `c` hidden, at
+    -- `μ^? = c`, with a hidden `x ≤ c` of the written value below the enclosing `SL(x)`). At
+    -- every caller the forgotten value is an arbitrary value (a reserved loan's content, a
+    -- restored or given-back value, the source of a BC step to `⊥` or to a live mutable loan),
+    -- never `⊥` itself, so the forgettability is not trivial there (session 51 audit). The
+    -- statement is not known to fail in that state; what fails is the proof method (moving the
+    -- stored payload typings into the descent context). Callers that know the side conditions
+    -- use the `_vis` variant.
     sorry
   exact transportForgettableBackward_budget_vis hD hwf hret hY hdist hhid hside hμ hB hto hforget
 

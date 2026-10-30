@@ -454,6 +454,55 @@ abbrev ForgetAConcl (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Γe : BC.Ext
       chainForget D Δ (.ext Γ) μ Α Z inside τ → v.hiddenOf ≤ Y + Z →
       Forgettable D Δ (.ext Γ) μ Α (Y + Z) inside v
 
+/-- The content of a cyclic mutable borrow forgotten from a typing `v_c ≤ τ` at `∅` funded by
+    its own hidden lifetimes (its stored typing, or the content premise of
+    HasType-CyclicMutableBorrow) and a `chain_forget` of `τ` at the borrow's dead lifetime `β` in
+    the index `Α_c` of the cyclic pair (`HasTypeY.forgetA` at `Z`). Proof-only. -/
+private theorem forgetA_cmbContent {Γ : LftCtx} {v_c : Value} {τ : BC.Value}
+    {β : Option Lifetime} {Α_c : BC.LftSet} {Z : Multiset Lifetime}
+    (hfa : ForgetAConcl D Δ Γ (.ext Γ) ∅ v_c.hiddenOf v_c.hiddenOf v_c τ)
+    (hA : ∀ (Γ' : LftCtx) (w : Value), sizeOf w ≤ sizeOf v_c → ChainTransportW D Δ Γ' w)
+    (hwf : v_c.WellFormed D Δ Γ Α_c true) (hβH : ∀ a, β = some a → a ∉ Γ.hidden)
+    (hHH : ∀ a ∈ v_c.hiddenOf, a ∈ Γ.hidden) (hZH : ∀ a ∈ Z, a ∈ Γ.hidden)
+    (hside : TransportSide Γ v_c) (hdist : v_c.HiddenDistinct)
+    (hc : chainForget D Δ (.ext Γ) β Α_c Z true τ) :
+    Forgettable D Δ (.ext Γ) β Α_c (v_c.hiddenOf + Z) true v_c := by
+  let S' : Finset Lifetime := (v_c.hiddenOf + Z).toFinset
+  have hSH : ∀ a ∈ S', a ∈ Γ.hidden := fun a ha => by
+    rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
+    case inl => exact hHH a ha
+    case inr => exact hZH a ha
+  -- the binder-form index condition of the content, split into its state part (the hidden
+  -- lifetimes of the content) and its chain part (the budget `Z` of the `chain_forget`)
+  by_cases hΑcS : BelowNone Γ Α_c v_c.hiddenOf.toFinset
+  case neg =>
+    -- TODO(exadt-w4): Q5 residual, state part. `HasTypeY.forgetA` at the content in the
+    -- index `Α_c` of the cyclic pair needs no hidden lifetime of the content below a
+    -- lifetime of `Α_c` (`BelowNone Γ Α_c hidden(v_c)`). It holds when `Α_c` is free of
+    -- hidden lifetimes (`BelowNone.of_not_hidden`); `Α_c` may hold the hidden lifetime `e`
+    -- of an enclosing shared loan of a folded value (session 31 Q2), and nothing keeps the
+    -- retained lists, cyclic-borrow budgets and hidden lists of the content from being
+    -- below `e` (candidate invariant I5, `exadt-budget-questions.md`; its shape (B), the
+    -- folded value inside `v_c`, is open: documented gap, owner decision).
+    sorry
+  by_cases hΑcZ : BelowNone Γ Α_c Z.toFinset
+  case neg =>
+    -- TODO(exadt-w4): Q5, chain part. The budget `Z` of the `chain_forget` must also be below
+    -- no lifetime of `Α_c`. Trivial for a binding-free chain (`Z = 0`, D-PROV P1); since
+    -- D-PROV P2(a) the typing chain of HasType-CyclicMutableBorrow is not part of `Z`, and a
+    -- binding `Z` comes only from P3 (`Forgettable.mutBorrow_of_resBorrow`) or from the
+    -- binding ARL Tail residual of D-PROV P2, both open.
+    sorry
+  have hΑc : BelowNone Γ Α_c S' := fun x hx => by
+    rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp hx) with hx | hx
+    case inl => exact hΑcS x (Multiset.mem_toFinset.mpr hx)
+    case inr => exact hΑcZ x (Multiset.mem_toFinset.mpr hx)
+  exact hfa rfl rfl hA β Α_c Α_c S' Z true true hwf
+    (.of_kept fun _ hγ => Or.inr hγ) (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
+    (fun a ha => Multiset.mem_toFinset.mpr ha)
+    (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
+    ⟨hZH, hΑcZ, hβH⟩ hΑc hHH hside hdist le_rfl hSH hc (Multiset.le_add_right _ _)
+
 /-- `HasTypeY.forgetA` for a value of size at most `n`, given it for the smaller values in every
     lifetime context (the fields of a constructor application binding its existential
     lifetimes are transported in `Γ ∪ {μ^? ≤ γ⃗}`). -/
@@ -832,29 +881,69 @@ private theorem HasTypeY.forgetA_step (hD : D.WellFormed) (n : Nat)
       rw [heq]
       exact hf'
   | @cyclicMutBorrow Γe Αt Y U Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc
-      htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hty _ =>
-    -- the whole value at its image (`ChainTransportW`), the typing being a chain from the image
+      htgt hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc hty ih =>
+    -- D-PROV P2(a): Forgettable-CyclicMutableBorrow directly, the content forgotten from the
+    -- rule's own content premise `has_type(v_c, τ'_c)` with the content part of the target's
+    -- `chain_forget` (so the typing chain `τ_c ≤* τ'_c`, which binds `Y₂`, is not prepended to
+    -- the content's chain), and that chain used only in the kill chain
+    -- `τ_c ≤* τ'_c ≤* τ'_p ≤ τ_p` (budget `Y₂ ⊎ Z`)
     intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hBS hYH hside hdist hUY
       hSH hc _
     subst hsrc htgt
-    have hfull : Chain D Δ Γe U Αt .regular
+    obtain ⟨Γc, Xc, Cc⟩ := Γe
+    simp only at hctx hx
+    subst hctx hx
+    have hαd : BC.LftDead (Γ : BC.LftCtx) α := hwf.2.1
+    have hβd : BC.LftDead (Γ : BC.LftCtx) β := hαd.leDead hge
+    have hαH : ∀ a, α = some a → a ∉ Γ.hidden := fun a ha hah =>
+      LftCtx.not_dead_of_hidden hah (ha ▸ hαd)
+    have hβH : ∀ a, β = some a → a ∉ Γ.hidden := fun a ha hah =>
+      LftCtx.not_dead_of_hidden hah (ha ▸ hβd)
+    have hfull : Chain D Δ ⟨Γ, ∅, Cc⟩ U Αt .regular
         (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).toBC (.mutBorrow β τ'_p τ'_c) :=
-      (HasTypeY.cyclicMutBorrow (Y := Y) rfl rfl hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc
-        hty).toChain hx
-    have hU : ∀ γ ∈ U, γ ∈ Γ.hidden := fun γ hγ => hYH γ (Multiset.mem_of_le hUY hγ)
-    have hc' := chainForget.prepend ((hfull.toExt hctx hx).change_alpha_core hrett
-      (fun a ha => hS a (Multiset.mem_add.mpr (Or.inl (Multiset.mem_of_le hUY ha))))) hc
-    have hown : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).hiddenOf -
-        ((Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).own : Multiset Lifetime) ≤ 0 := by
-      simp [Value.own, Value.hiddenOf, Value.hiddenAdt, Value.retained]
-    have hle : 0 + (U + Z) ≤ Y + Z := by
-      rw [zero_add]
-      exact add_le_add hUY le_rfl
-    have hf := hA Γ _ le_rfl μ Α Αw S 0 (U + Z) inside allowDead hwf hret
-      (fun a ha => hS a (Multiset.mem_of_le hle ha)) hH (fun a ha => hSH a (hH a ha))
-      (hb.add hU (hBS.of_cover fun a ha => hS a (Multiset.mem_add.mpr (Or.inl
-        (Multiset.mem_of_le hUY ha))))) (hBS.of_cover hH) hside hown hdist hc'
-    exact hf.mono_budget hle
+      (HasTypeY.cyclicMutBorrow (Y := Y) rfl rfl hge hnf hp hnfp hnfp' hY₂ hY₂U hcs hY₂d hch
+        hnfc_c hnfc hty).toChain rfl
+    have hwimg : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+      simpa only [Value.toBC] using Value.WellFormed.toBC_wf hD hwf
+    have hw : (BC.Value.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC :=
+      (hfull.toExt rfl rfl).wf_fwd hD (by simpa only [Value.toBC] using hwimg)
+    -- the kill chain
+    have hkill := chainForget.mutBorrow_kill hD hc hw (budget_hidden_kill hb.1 hβH)
+    rw [BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hβd] at hkill
+    have hchE : Chain D Δ (.ext Γ) Y₂ ∅ .regular τ_c τ'_c := hch.toExt rfl rfl
+    have hpE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p := hp.unseal
+    have hkillAll : Chain D Δ (.ext Γ) (Y₂ + Z) ∅ .regular τ_c τ_p :=
+      Chain.append hchE (hkill.snoc hpE) (fun γ => by simp [Multiset.count_add])
+    -- the content
+    have hlt : sizeOf v_c <
+        sizeOf (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) := by
+      simp only [Value.cyclicMutBorrow.sizeOf_spec]
+      omega
+    have hle : v_c.hiddenOf ≤
+        (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).hiddenOf := by
+      simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+    have hr : Read (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) [.cycle] v_c :=
+      .cyclicMutBorrow rfl rfl (.base rfl rfl)
+    have hnbα : ∀ x ∈ Z, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α :=
+      fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hαH
+    have hc₀ : chainForget D Δ (.ext Γ) β (BC.LftSet.filterLe (Γ : BC.LftCtx) β Α) Z true
+        τ'_c :=
+      chainForget.mutBorrow_content hD _ (fun _ hy => hy) hc hw
+        (fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hβH)
+    have hwc : τ'_c.WellFormed D Δ.toBC := (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
+    have hc₁ := chainForget.le_mu hD hwc hge hnbα hc₀
+    have hcc : chainForget D Δ (.ext Γ) α Α_c Z true τ'_c :=
+      hc₁.change_alpha_core (S := Z.toFinset)
+        (.of_kept fun _ hy => Or.inl (BC.LftSet.dead_of_mem_filterLe hβd hy))
+        (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+        (fun a ha => Multiset.mem_toFinset.mpr ha)
+    have hfb := forgetA_cmbContent (ih (by omega))
+      (fun Γ' w hw' => hA Γ' w (le_trans hw' hlt.le)) hwf.2.2.2.1 hαH
+      (fun γ hγ => hH γ (Multiset.mem_of_le hle hγ) |> hSH γ) hb.1 (hside.read hr)
+      (hdist.read hr) hcc
+    have hY₂Y : Y₂ ≤ Y := le_trans hY₂U hUY
+    exact .cyclicMutBorrow rfl (add_le_add hY₂Y le_rfl) (by simp [BC.ExtLftCtx.ext]) hkillAll
+      (hfb.mono_budget (add_le_add le_rfl (Multiset.le_add_left Z Y)))
   | @mutBorrow Γe Αt Y U Y_c U_c source target ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hαβ
       _ hsub _ _ hYc _ hUcY _ hty ih =>
     intro hsz hctx hx hA μ Α Αw S Z inside allowDead hwf hret hrett hS hH hb hBS hYH hside hdist hUY
@@ -1264,34 +1353,11 @@ theorem chainTransportW (hD : D.WellFormed) :
           (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inr ha)))
       have hr : Read (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) [.cycle] v_c :=
         .cyclicMutBorrow rfl rfl (.base rfl rfl)
-      have hSH : ∀ a ∈ S', a ∈ Γ.hidden := fun a ha => by
-        rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp ha) with ha | ha
-        case inl => exact hHH a (Multiset.mem_of_le hle ha)
-        case inr => exact hb.1 a ha
-      by_cases hΑc : BelowNone Γ Α_c S'
-      · case pos =>
-        have hZS : Z.toFinset ⊆ S' := fun _ ha =>
-          Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp ha)))
-        have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
-          (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) β Α_c Α_c S' Z true true hwf.2.2.2.1
-          (.of_kept fun _ hγ => Or.inr hγ) (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
-          (fun a ha => Multiset.mem_toFinset.mpr ha)
-          (fun a ha => Multiset.mem_toFinset.mpr (Multiset.mem_add.mpr (Or.inl ha)))
-          ⟨hb.1, hΑc.mono hZS, hβH⟩ hΑc (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ))
-          (hside.read hr)
-          (hdist.read hr) le_rfl hSH hc
-        exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
-          hkill ((hfb (Multiset.le_add_right _ _)).mono_budget (add_le_add le_rfl (Multiset.le_add_left Z F)))
-      · case neg =>
-        -- TODO(exadt-w4): `HasTypeY.forgetA` at the content in the index `Α_c` of the cyclic
-        -- pair needs, in binder form (Q5), no hidden lifetime of the content and no lifetime of
-        -- the chain's budget `Z` below a lifetime of `Α_c` (`BelowNone Γ Α_c S'`). It holds when
-        -- `Α_c` is free of hidden lifetimes, and for `Z` at a binding-free chain (D-PROV P1);
-        -- `Α_c` may hold a hidden `e` (an enclosing shared loan of a folded self-referential
-        -- value, session 31 Q2). Missing: that no retained list, cyclic-borrow budget or hidden
-        -- list inside the content is below such an `e` (the narrow invariant of Q5, extended to
-        -- the hidden lists, which `forgetA` here funds from the same set: owner decision).
-        sorry
+      have hfb := forgetA_cmbContent (HasTypeY.forgetA hD hwf.2.2.1)
+        (fun Γ' w hw' => ihs Γ' w (lt_of_le_of_lt hw' hlt)) hwf.2.2.2.1 hβH
+        (fun γ hγ => hHH γ (Multiset.mem_of_le hle hγ)) hb.1 (hside.read hr) (hdist.read hr) hc
+      exact .cyclicMutBorrow rfl (Multiset.le_add_left Z F) (by simp [BC.ExtLftCtx.ext])
+        hkill (hfb.mono_budget (add_le_add le_rfl (Multiset.le_add_left Z F)))
     | virtualMutLoan α₀ α inner τ_f τs =>
       intro μ Α Αw S F Z inside allowDead hwf hret hS hH hHH hb hBv hside hF hdist h
       have hle : inner.hiddenOf ≤ (Value.virtualMutLoan α₀ α inner τ_f τs).hiddenOf := by
@@ -1647,8 +1713,9 @@ theorem chainTransportW (hD : D.WellFormed) :
         · case neg =>
           -- TODO(exadt-w4): N3 at a folded ADT whose image's `chain_forget` binds (the
           -- binding-free case is closed above). Its binders come only from an enclosing
-          -- activated-reserved-loan Tail or cyclic-mutable-borrow chain (D-PROV P2) or a
-          -- reserved-borrow chain (P3): Forgettable-Adt funds the fields of a folded ADT as
+          -- activated-reserved-loan Tail (D-PROV P2 residual; the cyclic-mutable-borrow chain
+          -- is not prepended since P2(a)) or a reserved-borrow chain (P3): Forgettable-Adt
+          -- funds the fields of a folded ADT as
           -- roots (`Y_k = hidden(v_k)`), while the `ConsSpine` decomposition gives the fields
           -- `chain_forget`s binding parts of `Z` (Q6(b), `exadt-budget-questions.md`).
           sorry

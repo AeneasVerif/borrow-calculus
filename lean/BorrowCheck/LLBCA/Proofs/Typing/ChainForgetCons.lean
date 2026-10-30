@@ -555,7 +555,8 @@ theorem ConsSpine.step (hD : D.WellFormed) {T : String} {n : Nat} {Γ₀ : BC.Lf
       case neg =>
         -- TODO(exadt-w4): fold-then-unfold at a binding unfold (`γ⃗' ≠ []`, reached only by a
         -- chain whose budget is not empty: P2 binders of an enclosing activated-reserved-loan
-        -- Tail or cyclic-mutable-borrow chain, or a P3 reserved-borrow chain). The fields follow
+        -- Tail, or a P3 reserved-borrow chain; since D-PROV P2(a) the cyclic-mutable-borrow
+        -- typing chain no longer reaches a `chain_forget`). The fields follow
         -- the field types `τf(γ⃗)` of the
         -- preceding fold (ExtSubtype-Cons-Adt binding `γ⃗`), the chain continues from the field
         -- types `τf(γ⃗')` of this unfold (ExtSubtype-Adt-Struct binding `γ⃗' ≠ γ⃗`), and nothing
