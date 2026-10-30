@@ -214,7 +214,7 @@ theorem Env.activateCyclic_wellFormed
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
           · exact HasType.of_subtype (.refl (by simp only [Value.toBC]))
-    · intro Γ' m b t f' hmI hΓ hge hm hc
+    · intro U' Γ' m b t f' hmI hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (BC.ExtSubtype.refl_ext _)
   have hforgetCut : Forgettable₀ D Δ (.ext Γ) ∅ true cut := by
     cases res_b with
@@ -259,13 +259,14 @@ theorem Env.activateCyclic_wellFormed
       | true =>
           simp only [↓reduceIte, Value.sharedHiddenConstraints_activatedResLoan,
             Value.sharedHiddenConstraints_activationCyclicResLoan]
-    intro Γ' m b t hmI hΓ hle hm
-    have hbase : SharedSubtypeVT D Δ Γ' m
+    intro U' Γ' m b t hmI hΓ hle hm
+    have hbase : SharedSubtypeVTB D Δ U' Γ' m
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) (.mutLoan b t) := by
+      unfold Value.activationCyclicResLoan
       rcases hle with hle | ⟨ρ, hρ, hle⟩
-      · exact .activationCyclicResLoan hle hm
-      · unfold Value.activationCyclicResLoan
-        exact (SharedSubtypeVT.cyclicResLoanExists rfl hρ hle hm
+      · exact (SharedSubtypeVTB.cyclicResLoan rfl hle hm
+          (BC.ExtSubtype.refl_ext _)).reservedFutureView
+      · exact (SharedSubtypeVTB.cyclicResLoanExists rfl hρ hle hm
           (BC.ExtSubtype.refl_ext _)).reservedFutureView
     cases res with
     | false => exact hbase
