@@ -1243,6 +1243,109 @@ private theorem transportTyped_bot (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
     by simp only [Value.cyclicSet, subset_refl],
     by simp only [Value.retained]⟩
 
+/-- Key′ to a bottom target `⊥ τ_b` reached by any step, for a value forgettable on its own
+    (Subtype-Bot; the shape compatibility of `τ_b` with the image of `v` through the typing and
+    the step). Proof-only. -/
+private theorem transportTyped_botTarget (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh : LftCtx}
+    {Γe : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ₁ : BC.Value}
+    (ht : HasTypeY D Δ Γe Α Y U v τ₁) {Γ : LftCtx} {Λ : Finset LoanId} {τ_b : BC.Value}
+    (hctx : Γe.ctx = Γ) (hex : Γe.exists = ∅)
+    (hwf : v.WellFormed D Δ Γ Α true) (hvalid : v.AllValidLifetimesH Γ' Γh)
+    (hstep : BC.ExtSubtypeTF D Δ.toBC Γ Α τ₁ (.bot τ_b))
+    (hforgetV : Forgettable₀ D Δ (.ext Γ) Α false v) (hdist : v.HiddenDistinct) :
+    TransportKeyConcl D Δ Γ' Γh Γ Α Λ v (.bot τ_b) := by
+  have hty : HasType D Δ Γ Α v τ₁ := by
+    have h := ht.toHasType hex hdist
+    rw [hctx] at h
+    exact h
+  have hwτ₁ : BC.Value.WellFormed D Δ.toBC τ₁ := hty.wf_fwd hD (hwf.weak hD).toBCWF
+  have hwτ' : (BC.Value.bot τ_b).WellFormed D Δ.toBC := hstep.toExtSubtype.wf_fwd hD hwτ₁
+  have hc₂ : BC.Compat D τ₁ (.bot τ_b) :=
+    (hstep.toExtSubtype.wellFormedL_compat hD (BC.Value.WellFormed.closed _ hwτ₁)).2 hwτ₁.toL
+  have hcv : CompatType D v τ_b :=
+    BC.Compat.bot_right (BC.Compat.trans (hty.wf_compat hD (hwf.weak hD).toBCWF) hc₂)
+  exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl) hforgetV hcv,
+    (by simp only [Value.toBC]), ⟨hforgetV, hcv, hwf, BC.Value.WellFormed.bot_iff.mp hwτ'⟩,
+    by
+      simp only [Value.liveTransportWork, bcValueWork, BC.Value.bot.sizeOf_spec]
+      omega, hvalid,
+    fun _ _ => Nat.le_refl _, Nat.le_refl _,
+    by simp only [Value.hiddenAdt, subset_refl],
+    by simp only [Value.cyclicSet, subset_refl],
+    by simp only [Value.retained]⟩
+
+/-- Rebuilding the mutable-loan and shared-loan wrappers of a borrow spine around a transport
+    of its core (FakeMutableLoan-Right; SharedLoan-Right with a fresh loan, the core transported
+    at the index extended by the loan lifetime). Reserved-loan wrappers and reserved cores are
+    not rebuilt. Proof-only. -/
+private theorem transportTyped_wrapMutLoans {Δ : TyVarCtx} {Γ' Γh : LftCtx} {Γ : LftCtx}
+    {Α₀ : BC.LftSet} {v : Value} {β : Option Lifetime} {p c : BC.Value}
+    (core : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}, Α₀ ⊆ Α → v.loanSet ⊆ Λ →
+      BC.Value.AllValidLifetimes Γ' (.mutBorrow β p c) →
+      TransportKeyConcl D Δ Γ' Γh Γ Α Λ v (.mutBorrow β p c)) :
+    ∀ {a : BC.Value}, MutSpine a β p c → ∀ {Α : BC.LftSet} {Λ : Finset LoanId}, Α₀ ⊆ Α →
+      v.loanSet ⊆ Λ → BC.Value.AllValidLifetimes Γ' a →
+      TransportKeyConcl D Δ Γ' Γh Γ Α Λ v a := by
+  intro a h
+  induction h with
+  | mutBorrow he =>
+    intro Α Λ hΑ hΛ hall
+    rename_i core
+    subst he
+    exact core hΑ hΛ hall
+  | @mutLoan a a' p c α β he _ ih =>
+    intro Α Λ hΑ hΛ hall
+    rename_i core
+    subst he
+    have hall' := hall
+    rw [BC.Value.AllValidLifetimes_mutLoan] at hall'
+    obtain ⟨⟨γ, rfl, hγ⟩, hall₁⟩ := hall'
+    obtain ⟨v', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+      ih core hΑ hΛ hall₁
+    exact ⟨.fakeMutLoan γ v',
+      .fakeMutLoanRight rfl rfl hsubV,
+      (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']), hwf',
+      by
+        simp only [Value.liveTransportWork, bcValueWork,
+          BC.Value.mutLoan.sizeOf_spec] at hwork' ⊢
+        have := sizeOf_le_coe γ
+        omega, ⟨(by have h := hall; avl_simp at h; exact h.1), hvalid'⟩,
+      fun Alpha hdead => hclean' Alpha hdead,
+      by simpa only [Value.resTrueCount] using hrc',
+      by simpa only [Value.hiddenAdt] using hhid',
+      by simpa only [Value.cyclicSet] using hcyc',
+      by simp only [Value.retained, hret']⟩
+  | @shrLoan a a' p c α β he _ ih =>
+    intro Α Λ hΑ hΛ hall
+    rename_i core
+    subst he
+    obtain ⟨ℓ, hfresh⟩ := exists_freshLoanOutside Λ
+    obtain ⟨v', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid', hcyc', hret'⟩ :=
+      ih core (hΑ.trans (Finset.subset_insert α Α)) (hΛ.trans (Finset.subset_insert ℓ Λ))
+        (by have h := hall; avl_simp at h; exact h.2)
+    exact ⟨.shrLoan true ℓ _ v',
+      .shrLoanRight rfl rfl hfresh (fun hmem => hfresh (hΛ hmem)) (by simp) hsubV,
+      (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']), ⟨by simp, hwf'⟩,
+      by
+        simp only [Value.liveTransportWork, bcValueWork,
+          BC.Value.shrLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hwork' ⊢
+        have := sizeOf_le_coe α
+        omega, ⟨(by have h := hall; avl_simp at h; exact h.1), hvalid'⟩,
+      fun Alpha hdead => hclean' Alpha hdead,
+      by simpa only [Value.resTrueCount] using hrc',
+      by simpa only [Value.hiddenAdt] using hhid',
+      by simpa only [Value.cyclicSet] using hcyc',
+      by simp only [Value.retained, hret']⟩
+  | resBorrow he | resLoan he _ _ | resLoanCore he =>
+    intro _ _ _ _ _
+    -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose chain
+    -- keeps the borrow spine but ends under a reserved-loan wrapper, or with a
+    -- reserved-borrow / reserved-loan core, created by the typing chain itself: the wrapper
+    -- would have to be rebuilt around the dead borrow by ActivatedReservedLoan-Right (a typing
+    -- of the borrow at the loan's future), and a reserved core is not the image of a dead
+    -- mutable borrow.
+    sorry
+
 /-- Transporting the components of a tuple or of a constructor application one by one, the
     `i`-th component transported with the loans of the other source components and of the
     earlier transported components excluded (the loan sets of Subtype-Tuple and Subtype-Adt).
@@ -1690,50 +1793,52 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
           rcases mutSpine_chain_aux n τs Xs _ hcov hsteps' α τ_p τ_c hR0 hαd with
             ⟨β', p', c', hR', hβ', hcc, hp'⟩ | hstop
           case inr =>
-            -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose chain
-            -- (typing chain, then the step) stops on the borrow (ExtSubtype-Bot, or
-            -- ExtSubtype-MutableLoan-Right forgetting it): Subtype-DeadMutableBorrow needs the
-            -- target to be a mutable borrow reached by the spine; after a stop the chain may
-            -- continue (e.g. ExtSubtype-MutableLoan-Dead-Left) and is not followed.
-            sorry
+            by_cases hbot : ∃ τ_b, τ' = .bot τ_b
+            case pos =>
+              -- the chain ends at a bottom type: Subtype-Bot, a dead mutable borrow being
+              -- forgettable on its own (Forgettable-DeadMutableBorrow)
+              obtain ⟨τ_b, rfl⟩ := hbot
+              exact transportTyped_botTarget hD htSelf hctx hex hwf hvalid hstep
+                (.deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)) hdist
+            case neg =>
+              -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose chain
+              -- (typing chain, then the step) stops on the borrow (ExtSubtype-Bot, or
+              -- ExtSubtype-MutableLoan-Right forgetting it) and does not end at a bottom type
+              -- (closed above): after a stop the chain continues (e.g. under a mutable loan, then
+              -- ExtSubtype-MutableLoan-Dead-Left) and the borrow may reappear; this continuation is
+              -- not followed.
+              sorry
           case inl =>
             rw [hn] at hR'
-            cases hR' with
-            | mutBorrow he =>
-              subst he
-              have hpE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular p' τ_p := by
-                rcases hp' with rfl | hp'
-                case inl => exact BC.ExtSubtype.refl_ext p'
-                case inr => exact hp'
-              have hcη : Chain D Δ (.ext Γ) (ηs : Multiset Lifetime) ∅ .regular τ_c c' :=
-                hcc.mono_budget (fun γ => by
-                  simpa using Multiset.le_iff_count.mp hbud γ)
-              have hsubR : Subtype D Δ (.ext Γ) Αx Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
-                  (.deadMutBorrow β' τ_p_0 p' τ_c_0 c' ηs) :=
-                .deadMutBorrow rfl rfl hβ' (toExtSealE hpE) hcη
-              exact ⟨_, hsubR, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
-                hwf.subtype hD hsubR,
-                by
-                  simp only [Value.liveTransportWork, bcValueWork,
-                    BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
-                  have := sizeOf_le_coe β'
-                  omega,
-                ⟨(by have h := hallτ'; avl_simp at h; exact h.1), hvalid.2.1,
-                  (by have h := hallτ'; avl_simp at h; exact h.2.1), hvalid.2.2.2.1,
-                  (by have h := hallτ'; avl_simp at h; exact h.2.2)⟩,
-                fun _ _ => Nat.zero_le _,
-                by simp only [Value.resTrueCount, Nat.zero_le],
-                by simp only [Value.hiddenAdt, subset_refl],
-                by simp only [Value.cyclicSet, subset_refl],
-                by simp only [Value.retained]⟩
-            | resBorrow he | mutLoan he _ | resLoan he _ | shrLoan he _ | resLoanCore he =>
-              -- TODO(exadt-w4): Key′ at a binding HasType-Tail at a dead mutable borrow whose
-              -- chain keeps the borrow spine but ends wrapped in loans or as a reserved borrow /
-              -- reserved loan core, the wrapping coming from the typing chain itself (a last
-              -- step wrapping the target is handled above): the target is not a mutable borrow,
-              -- so not reached by Subtype-DeadMutableBorrow alone (the wrappers would have to be
-              -- rebuilt around the dead borrow by the Right rules of Subtype).
-              sorry
+            -- mutable-loan wrappers created by the typing chain are rebuilt around the dead
+            -- borrow (FakeMutableLoan-Right)
+            refine transportTyped_wrapMutLoans (Α₀ := Αx) (fun {Α₁ Λ₁} hΑ₁ hΛ₁ hallτc => ?_) hR'
+              (subset_refl _) hΛ hallτ'
+            have hpE : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular p' τ_p := by
+              rcases hp' with rfl | hp'
+              case inl => exact BC.ExtSubtype.refl_ext p'
+              case inr => exact hp'
+            have hcη : Chain D Δ (.ext Γ) (ηs : Multiset Lifetime) ∅ .regular τ_c c' :=
+              hcc.mono_budget (fun γ => by
+                simpa using Multiset.le_iff_count.mp hbud γ)
+            have hsubR : Subtype D Δ (.ext Γ) Α₁ Λ₁ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
+                (.deadMutBorrow β' τ_p_0 p' τ_c_0 c' ηs) :=
+              .deadMutBorrow rfl rfl hβ' (toExtSealE hpE) hcη
+            exact ⟨_, hsubR, (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
+              (hwf.mono_alpha hΑ₁).subtype hD hsubR,
+              by
+                simp only [Value.liveTransportWork, bcValueWork,
+                  BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
+                have := sizeOf_le_coe β'
+                omega,
+              ⟨(by have h := hallτc; avl_simp at h; exact h.1), hvalid.2.1,
+                (by have h := hallτc; avl_simp at h; exact h.2.1), hvalid.2.2.2.1,
+                (by have h := hallτc; avl_simp at h; exact h.2.2)⟩,
+              fun _ _ => Nat.zero_le _,
+              by simp only [Value.resTrueCount, Nat.zero_le],
+              by simp only [Value.hiddenAdt, subset_refl],
+              by simp only [Value.cyclicSet, subset_refl],
+              by simp only [Value.retained]⟩
         | activatedResLoan hv =>
           rename_i α β τ_p τ_c τ_f v_l
           subst hv
@@ -1754,12 +1859,32 @@ private theorem transportTypedStep (hD : D.WellFormed) {Δ : TyVarCtx} {Γ' Γh 
           rcases resLoan_chain_aux n τs Xs hsteps' α β τ_p τ_c τ_f h0 with
             ⟨α', β', p', c', f', hlast, hα', hf'⟩ | ⟨i, hleft⟩
           case inr =>
-            -- TODO(exadt-w4): Key′ at a binding HasType-Tail at an activated reserved loan whose
-            -- chain (typing chain, then the step) leaves the reserved-loan shape (e.g.
-            -- ExtSubtype-ReservedLoan-Activate to a mutable loan, or a wrapping step inside the
-            -- typing chain): Subtype-ActivatedReservedLoan needs a reserved-loan target, and
-            -- the target reached otherwise needs ActivatedReservedLoan-Left or a rebuilt wrapper.
-            sorry
+            by_cases hbot : ∃ τ_b, τ' = .bot τ_b
+            case pos =>
+              -- the chain ends at a bottom type: Subtype-Bot, the loan forgotten through its
+              -- typing (`typedForgettable₀`) from the forgettability of its type, read back
+              -- from the bottom type along the step
+              obtain ⟨τ_b, rfl⟩ := hbot
+              have hwτ₁ : BC.Value.WellFormed D Δ.toBC τ₁ := by
+                have h := htSelf.toHasType hex hdist
+                rw [hctx] at h
+                exact h.wf_fwd hD (hwf.weak hD).toBCWF
+              have hforget₁ : BC.ExtForgettable D Δ.toBC (.ext Γ) none Αx false τ₁ :=
+                BC.ExtForgettable.of_extSubtype hD hwτ₁ hstep.toExtSubtype
+                  (fun β hβ => Or.inr (Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)) (.bot rfl)
+              exact transportTyped_botTarget hD htSelf hctx hex hwf hvalid hstep
+                (typedForgettable₀ hD htSelf hctx hex hwf hdist hhidΓ hforget₁) hdist
+            case neg =>
+              -- TODO(exadt-w4): Key′ at a binding HasType-Tail at an activated reserved loan
+              -- whose chain (typing chain, then the step) leaves the reserved-loan shape and
+              -- does not end at a bottom type (closed above), e.g. by
+              -- ExtSubtype-ReservedLoan-Activate inside the typing chain: the target is reached
+              -- only through ActivatedReservedLoan-Left (a ghost of the payload at the loan's
+              -- own future, whose further transport needs the payload's image disjoint from its
+              -- hidden lists, the Exact residual's fact) with the activation's forgettability
+              -- premise for the original borrow part in one context binding part of `ηs` (the
+              -- typing chain may change that part over several binding steps).
+              sorry
           case inl =>
             rw [hn] at hlast
             subst hlast
