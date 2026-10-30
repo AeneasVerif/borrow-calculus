@@ -1149,8 +1149,7 @@ theorem SharedSubtypeVT.adt_constructor
          mode of the step, possibly longer than the mode of the statement (below a
          SharedSubtype-Lower node): needs a bounded view (`SharedSubtypeVTB`) with liveness and
          the saturation of the hidden constraints of `v` in the mode and below the bounds,
-         absent from this statement and its callers (`snapshot_shared_constructor_aux`,
-         `SharedSubtypeVT.adt_pullback_form`). -/
+         absent from this statement and its caller `snapshot_shared_constructor_aux`. -/
       sorry
 
 private def constructorChoice (T : String) (Td : BC.TypeDecl) (c : Nat) : BC.Value → Prop

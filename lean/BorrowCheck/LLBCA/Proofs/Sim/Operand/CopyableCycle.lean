@@ -118,7 +118,7 @@ private theorem bcValues_allValid_get {Γ : LftCtx} :
     predicates differ only on a shared borrow, where `Copyable` demands
     `some α` and `CopyableD` demands `¬ LftDead Γ α`;
     `BC.Value.AllValidLifetimes` supplies the latter. -/
-private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
+theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
     ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ → BC.Copyable Δ₀ τ →
       τ.CopyableD Γ Δ₀ := by
   intro τ hal h

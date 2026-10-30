@@ -1089,7 +1089,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             have hnew : BC.SharedSubtype D Δ.toBC bases.ctx future
                 (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) new (some (.free β)) f) := by
               -- TODO(exadt-w3): snapshot reflection (pending main-agent decision on the
-              -- snapshot typing question): `cml_constructor_base` now yields the extended
+              -- snapshot typing question): the cyclic-loan base view now yields the extended
               -- view of the loan's future in `ext(Γ)` (mode `m`), while the snapshot image is
               -- compared by PLAIN shared subtyping.
               exact sorry
