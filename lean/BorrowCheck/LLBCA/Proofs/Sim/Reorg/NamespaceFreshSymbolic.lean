@@ -784,7 +784,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | ifThenElse => simp [Value.childAt] at hc)
             (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
             (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
-            hew hcv₀
+            hew (Env.binder_ne_anon_of_findVarPos hfind) hcv₀
         simpa only [Env.consAnonList_nil] using hcv₁
       · have hcc₀ : CyclicSetsCovered Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered

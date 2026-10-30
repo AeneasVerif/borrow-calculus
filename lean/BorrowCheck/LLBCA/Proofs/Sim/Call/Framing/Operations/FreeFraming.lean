@@ -154,7 +154,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
             (.derefBox rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ h => Read.box_shrLoan_prefix h)
             (fun _ _ _ _ _ _ _ _ _ h => Read.box_prefix h (fun he => by cases he))
             (fun _ _ _ _ _ _ _ _ _ h => Read.box_prefix h (fun he => by cases he))
-            hwl hh
+            hwl (Env.binder_ne_anon_of_findVarPos (Place.findVarPos_of_closed hpl hclosed)) hh
   · have hcc : CyclicSetsCovered Γ Ω := by
       simpa [Env.consAnonList] using hinv₀.cyclicSetsCovered
     cases place_envRead hpl with
