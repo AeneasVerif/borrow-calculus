@@ -25,11 +25,13 @@ theorem Env.SimInvariant.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
     (hfixed : ∀ α' ≠ α, σ α' = α') (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden)
     (hΓ' : LftCtx.IsSubst σ Γ Γ') (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] (Ω.substLifetimes σ) := by
-  -- TODO(exadt-w3): blocked on an owner decision. The pinned views (`pin` conjuncts of the
-  -- DMB, CMB and ITE clauses of `well_formed`) do not survive a collapse of two live
-  -- lifetimes when a pin step binds the collapsed lifetime and the other one occurs outside
-  -- the folded constructor (counterexample and proposals P1/P2 in
-  -- `reports/exadt-par-w2.md`, Session 40). The other parts are the collapse counterpart of
+  -- TODO(exadt-w3): the pinned views (`pin` conjuncts of the DMB, CMB and ITE clauses of
+  -- `well_formed`) are carried by aliases (91d1d0b1, proposal P1): rename the collapsed
+  -- lifetime to a fresh alias of the other one along the whole chain, weaken into the
+  -- collapsed context (`mono_gen`, shared-strict), and reconnect the endpoints by
+  -- `ExtSubtype.of_mapOpt_equiv` (plan in `reports/exadt-par-w2.md`, Session 41; not yet
+  -- written; `Pin.mono_sharedStrict` still needs pairwise distinct aliases). The other parts
+  -- are the collapse counterpart of
   -- `Env.SimInvariant.substLifetimes` with `Function.Injective σ` replaced by the collapse
   -- data. Extended subtyping in every mode is `BC.ExtSubtype.substCompat_ext` and
   -- `BC.ExtForgettable.substCompat_ext` (`ExtSubstCompat.lean`, cofinite by `hfixed`). Still
