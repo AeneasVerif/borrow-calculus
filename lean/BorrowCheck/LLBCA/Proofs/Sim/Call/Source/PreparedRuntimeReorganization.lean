@@ -88,6 +88,9 @@ theorem runtimeSource_lifetime_step
     (hfixed : ∀ α ∈ Γc.frozen, ρ' α = α)
     {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved E.outFrames)
     (hretained : saved.substLifetimes ρ' = saved)
+    (hρ : Function.Injective ρ' ∨ ∃ α β, ρ' α = β ∧
+      BC.LftEq (liftContext Γ Ξ σ.applyLft) (some α) (some β) ∧
+      α ∉ (liftContext Γ Ξ σ.applyLft).frozen ∧ ∀ α' ≠ α, ρ' α' = α')
     (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
       ((E.toBCWithSymbols ν).substLifetimes ρ')) :
@@ -98,7 +101,7 @@ theorem runtimeSource_lifetime_step
       PreparedReorgFrameResult D Δ Γ₀ Γc E
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hΓc hν hf hv hfixed hsaved hretained hbc
+  have hfr := runtime_lifetime_framed S hi hΓc hν hf hv hfixed hsaved hretained (hΓc ▸ hρ)
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -404,6 +407,7 @@ theorem callee_runtime_direct
           (typeVariables_rename_fixed hσty hfallback hargs) hi hΓc hν hf₀ hv hb
           (fun γ hγ => hfixFrozen γ ((hfrozenΓc γ).mp hγ)) hsaved
           (collapse_lift_fixes_caller hfresh ha)
+          (Or.inr ⟨_, _, hmap', heq', hnot', hfix'⟩)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
@@ -420,7 +424,7 @@ theorem callee_runtime_direct
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hΓc hν hf₀ hv hb
-          (fun γ hγ => hfixLift γ ((hfrozenΓc γ).mp hγ)) hsaved hretained
+          (fun γ hγ => hfixLift γ ((hfrozenΓc γ).mp hγ)) hsaved hretained (Or.inl hinj')
           (.substLifetimes hinj' hfixLift rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
