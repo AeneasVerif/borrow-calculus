@@ -205,6 +205,11 @@ theorem source_match_instExists
       --   `σ(Γ)` into `γs` stays derivable in `Γ_l` follows from `hidden_constraints_valid`
       --   (its shorter end is a shared loan crossed on the way to the value) and BC's
       --   crossed-loan premise `hlive`; then `toBC(Γ_l) = toBC(Γ).extend γs C = Γc`.
+      --   Since 7e3b11d9 the root may also be a forgotten value (`HiddenRoot.anon`/`.bot`):
+      --   that case is vacuous, and needs a lemma that the ADT reached at `π_v` by a
+      --   regular-mode BC place (unique by `hidden_wf` distinctness) is not logically below an
+      --   anonymous binding or a bottom content (the place starts at a named binding, and BC
+      --   regular mode does not take PlaceProj-Enter-VirtualBottom).
       -- - `ShcClosed Γ_l E₁` / `HiddenConstraintsValid Γ_l E₁`, then `Env.SimInvariant` at `Γ_l`
       --   for `E₁ = strip_γs(write(σ_nl(E), π_v, adt … []))` (the renaming as for
       --   Reorg-RenameHidden, `hidden_wf` loses `γs` by distinctness), and the unfolding and

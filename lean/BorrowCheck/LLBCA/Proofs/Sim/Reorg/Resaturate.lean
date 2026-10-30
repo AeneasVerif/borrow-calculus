@@ -57,7 +57,7 @@ theorem HiddenConstraintsValid.resaturate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         case neg =>
           simp only [HiddenSaturated, not_forall] at hsat
           obtain ⟨c, hlive, hη, hj, hnot⟩ := hsat
-          obtain ⟨hext₂, hle₂, hhcv₂⟩ := LftCtx.addHiddenConstraint_step hlive hη hj hhcv₁
+          obtain ⟨hext₂, hle₂, hhcv₂⟩ := LftCtx.addHiddenConstraint_step hlive hη hj.rooted hhcv₁
           have hstep : DirectReorg D Δ Γ₁ Ω
               (Γ₁.addConstraint c (Finset.mem_sdiff.mp hlive).1 (Γ₁.hiddenLive hη)
                 (Finset.mem_sdiff.mp hlive).2) Ω :=
