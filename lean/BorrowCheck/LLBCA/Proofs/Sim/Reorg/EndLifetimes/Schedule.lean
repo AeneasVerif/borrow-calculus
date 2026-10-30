@@ -1991,10 +1991,14 @@ private theorem Value.EndableEvidence.toSource {D : BC.DeclCtx} {Δ : TyVarCtx}
           -- TODO(exadt-w3): forgettable evidence at a head that is not `ForgetClean`: an
           -- assumption `μ^? ≤ η` of Forgettable-Adt on the read path, or the innermost
           -- forgotten borrow `μ^?` itself, is neither dead nor entailed by `Γ.killSet Alpha`.
-          -- Needs the root saturation (`HiddenRootSaturated`, produced before Reorg-EndLifetimes
-          -- by `reorganization_step_sim`) threaded to the heads with the provenance of `μ^?`;
-          -- open design points: reserved-loan current values as roots and in-phase give-backs
-          -- (reports/exadt-implied-bounds.md, "Follow-up: RL roots and in-phase saturation").
+          -- Needs, by the origin of the evidence (reports/exadt-implied-bounds.md, "Follow-up:
+          -- RL roots and in-phase saturation"): below a forgotten root, the root saturation
+          -- (`HiddenRootSaturated`, produced before Reorg-EndLifetimes by
+          -- `reorganization_step_sim`) threaded to the heads; below a reserved loan with
+          -- `res = false`, `.source` evidence from its plain typing `has_type(Γ, ∅, v_c, τ_p)`
+          -- (F.1) instead of `Forgettable₀`; below a cyclic reserved loan, a plain typing of
+          -- the content (F.2, candidate invariant conjunct, not adopted); below a subtree
+          -- written by an in-phase give-back, the give-back's own evidence (F.4).
           exact sorry
 
 private def EndableTargetShape
