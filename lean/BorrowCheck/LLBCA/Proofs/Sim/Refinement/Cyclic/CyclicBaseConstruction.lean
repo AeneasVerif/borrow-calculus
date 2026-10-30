@@ -346,7 +346,10 @@ theorem Write.rebase_cyclicBase_forgettable
       | cyclicMutBorrow hv hY hcs ht hf =>
           cases hv
           have hr := hread.after_child rfl
-          exact .cyclicMutBorrow rfl hY hcs ht (ih hr hs hf hsw.2.2.1 hΓ rfl)
+          refine .cyclicMutBorrow rfl hY hcs ht ?_
+          rw [hw.hiddenOf_congr hr (by simp only [Value.hiddenAdt])
+            (by simp only [Value.retained])]
+          exact ih hr hs hf hsw.2.2.1 hΓ rfl
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
@@ -451,9 +454,10 @@ theorem Write.rebase_cyclicBase_forgettable
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       cases hf with
-      | adt hv hd hshape hargs hn hlen hfold hΓ' hlenY hlenU hsum hroot hUs hf =>
+      | adt hv hd hshape hargs hn hlen hfold hnil hγ hγcs hΓ' hlenY hlenU hsum hroot hUs hf =>
           cases hv
-          refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold hΓ' (by simpa using hlenY)
+          refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold hnil hγ hγcs hΓ'
+            (by simpa using hlenY)
             (by simpa using hlenU) ?_ ?_ hUs ?_
           · intro hc
             refine ⟨(hsum hc).1, (hsum hc).2.1, ?_⟩

@@ -243,9 +243,10 @@ theorem ForgettableU.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ
         Finset.notMem_empty γ (hY₁c ▸ Finset.mem_inter.mpr
           ⟨Multiset.mem_toFinset.mpr (Multiset.count_ne_zero.mp hγ), hγC⟩)
       simp only [Value.layoutMap]
-      exact .cyclicMutBorrow rfl hY₁ hY₁c
-        (hchain.layoutMap hD φ (bc_wfc hwf_τc).1 (bc_wfc hwf_τc).2 hX hYc)
-        (ih hD hwf_c hX)
+      refine .cyclicMutBorrow rfl hY₁ hY₁c
+        (hchain.layoutMap hD φ (bc_wfc hwf_τc).1 (bc_wfc hwf_τc).2 hX hYc) ?_
+      rw [Value.hiddenOf_layoutMap]
+      exact ih hD hwf_c hX
   | @virtualMutLoan Γ μ Α Y U inside v v_inner β₀ β τ_f τ_seq hv hcf hf ih =>
       intro hD _ _ hwf hX
       subst hv
@@ -415,14 +416,14 @@ theorem ForgettableU.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ
       unfold BC.ExtLftCtx.NoForbidden at hnf ⊢
       rw [Value.toBC_layoutMap, BCValue.lifetimes_layoutMap]
       exact hnf
-  | @adt Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs Γ' Ys Us hv hd hcons hlenτ hn hlenvs
-      hcf hΓ' hlenY hlenU htrue hfalse hUY hf ih =>
+  | @adt Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs γs Γ' Ys Us hv hd hcons hlenτ hn hlenvs
+      hcf hnil hγ hγcs hΓ' hlenY hlenU htrue hfalse hUY hf ih =>
       intro hD _ _ hwf hX
       subst hv hΓ'
       simp only [Value.WellFormed] at hwf
       obtain ⟨-, hwf_vs, hwf_τs⟩ := hwf
       simp only [Value.layoutMap]
-      refine .adt rfl hd hcons ?_ hn (by simpa using hlenvs) (fun hc => ?_) rfl
+      refine .adt rfl hd hcons ?_ hn (by simpa using hlenvs) (fun hc => ?_) hnil hγ hγcs rfl
         (by simpa using hlenY) (by simpa using hlenU) (fun hc => ?_) (fun hc k hk hk' => ?_)
         hUY (fun k hk hk' hk'' => ?_)
       · cases cons with
@@ -453,7 +454,8 @@ theorem ForgettableU.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ
       · have hk₀ : k < vs.length := by simpa using hk
         simp only [List.getElem_map]
         refine ih k hk₀ hk' hk'' hD (hwf_vs.get k hk₀) ?_
-        have hX' := BC.ExtLftCtx.disj_extendC hX (BC.LftOptConstraint.leEach μ ηs)
+        have hX' := BC.ExtLftCtx.disj_extendC hX
+          (BC.LftOptConstraint.leEach μ ηs ∪ BC.LftOptConstraint.leEach μ γs)
         cases cons with
         | false =>
             simp only [BC.ExtLftCtx.withConsumed, Bool.false_eq_true, ↓reduceIte,
@@ -665,7 +667,7 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
           (BC.ExtLftCtx.disj_withExists_union hX hXc))
         ((BC.Compat.self_layoutMap φ hD hw' hc').symm.trans
           (hcomp.trans (BC.Compat.self_substLifetimes φ hD hw hc)))
-        (ForgettableU.layoutMap φ hforgU hD hwf hX) ?_ ?_
+        (ForgettableU.layoutMap φ hforgU hD hwf (by simp [BC.ExtLftCtx.ext])) ?_ ?_
       · unfold CompatType at hct ⊢
         rw [Value.toBC_layoutMap]
         exact (BC.Compat.self_layoutMap φ hD hwv' hcv').symm.trans

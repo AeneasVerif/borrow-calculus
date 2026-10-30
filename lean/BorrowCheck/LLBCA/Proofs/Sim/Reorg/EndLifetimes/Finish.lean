@@ -3013,7 +3013,7 @@ private theorem ForgettableU.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftC
     intro Γ μ Α Y U inside _ _ _ _
     subst hv'
     exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
-  | cyclicMutBorrow hv hv' _ hp _ hc _ ih =>
+  | cyclicMutBorrow hv hv' _ hp _ hc hcc ih =>
     intro Γ μ Α Y U inside hΞ hf hnone hww
     subst hv hv'
     simp only [Value.noLifetimeFor] at hnone
@@ -3022,6 +3022,7 @@ private theorem ForgettableU.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftC
         cases he
         refine .cyclicMutBorrow rfl hY₁ hcons
           (Chain.endK hD hΞ hww.2.2.2.2.1 hc hp hchain) ?_
+        rw [hcc.hiddenOf_eq]
         refine (ih hΞ hin hnone.2 hww.2.2.1).change_alpha_wc (fun β hβ => ?_)
         by_cases hl : BC.LftLiveOpt Ξ β
         · refine Or.inr (Or.inl ?_)
@@ -3050,11 +3051,11 @@ private theorem ForgettableU.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftC
     subst hv hv'
     simp only [Value.noLifetimeFor] at hnone
     cases hf with
-    | adt he hd _ hlenτd hn hlenvs hfold hΓ' hlenY hlenU _ hconsF hUY hall =>
+    | adt he hd _ hlenτd hn hlenvs hfold hnil hγ hγcs hΓ' hlenY hlenU _ hconsF hUY hall =>
         cases he
         subst hΓ'
         refine .adt rfl hd (by simp) (hlenτd.trans hlenτ) hn (by rw [← hlenυ]; exact hlenvs)
-          (fun _ => ?_) rfl (hlenY.trans hlenυ) (hlenU.trans hlenυ) nofun
+          (fun _ => ?_) hnil hγ hγcs rfl (hlenY.trans hlenυ) (hlenU.trans hlenυ) nofun
           (fun _ k hk hk' => ?_) hUY (fun k hk hk' hk'' => ?_)
         · obtain ⟨αs₁, hαs₁, hlα, hcf⟩ := hfold rfl
           cases hαs₁
@@ -3079,11 +3080,11 @@ private theorem ForgettableU.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftC
     subst hv hv'
     simp only [Value.noLifetimeFor] at hnone
     cases hf with
-    | adt he hd hcons hlenτd hn hlenvs _ hΓ' hlenY hlenU hconsT _ hUY hall =>
+    | adt he hd hcons hlenτd hn hlenvs _ hnil hγ hγcs hΓ' hlenY hlenU hconsT _ hUY hall =>
         cases he
         subst hΓ'
         refine .adt rfl hd hcons (hlenτd.trans hlenτ) hn (by rw [← hlenυ]; exact hlenvs)
-          nofun rfl (hlenY.trans hlenυ) (hlenU.trans hlenυ) (fun _ => ?_) nofun hUY
+          nofun hnil hγ hγcs rfl (hlenY.trans hlenυ) (hlenU.trans hlenυ) (fun _ => ?_) nofun hUY
           (fun k hk hk' hk'' => ?_)
         · obtain ⟨hsY, hsU, hhid⟩ := hconsT rfl
           refine ⟨hsY, hsU, fun k hk hk' => ?_⟩
@@ -3284,37 +3285,6 @@ private theorem llEnd_ifThenElse_inv {Ξ : LftCtx} {s : SymbolId} {b : Bool} {v 
     exact ⟨_, _, _, ho, h, h₀, h₁⟩
   | _ => simp only [reduceCtorEq] at *
 
-/-- **Forgettability at HasType-Bot across a lifetime-ending step**, in a context binding
-    nothing whose underlying context is the ending context. Without consumed lifetimes this is
-    `ForgettableU.endK`. -/
-private theorem ForgettableU.endKBot {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx}
-    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v v' : Value}
-    (hX : Γ.exists = ∅) (hΞ : ∀ x, BC.LftDead Ξ x → BC.LftDead Γ.ctx x)
-    (hend : v.EndLifetimes D Ξ v')
-    (h : ForgettableU D Δ Γ none Α Y U false v) (hnone : v.noLifetimeFor Ξ)
-    (hww : v.WeakWellFormed D Δ) :
-    ForgettableU D Δ Γ none Α Y U false v' := by
-  by_cases hC : Γ.consumed = ∅
-  case pos =>
-    have hΓ : Γ = .ext Γ.ctx := by
-      rcases Γ with ⟨K, X, C⟩
-      simp only at hX hC
-      subst hX hC
-      rfl
-    rw [hΓ] at h ⊢
-    exact ForgettableU.endK hD hend hΞ h hnone hww
-  case neg =>
-    -- TODO(exadt-w3): HasType-Bot in a consuming context `⟨Ξ, ∅, C⟩`, `C ≠ ∅` (a component
-    -- of HasType-Tuple / -Cons sees its siblings' binding budgets as consumed).
-    -- `ForgettableU.endK` pads every chain endpoint and every `chain_forget` leaf type `L` of
-    -- the derivation by a step relating the ending of `L` to `L`
-    -- (`EndPad.extSubtype_endLifetimes_selfC`), which in `⟨Ξ, ∅, C⟩` needs `no_forbidden(C, L)`.
-    -- ForgettableU does not record it: HasType-Bot records only `no_forbidden(Γ, v.toBC)`,
-    -- and a leaf may mention lifetimes absent from `v.toBC` (the leaf `mut_loan β τ_f` of an
-    -- invisible mutable loan mentions its `β`). Missing: `no_forbidden(C, L)` for every
-    -- `chain_forget` leaf type and chain endpoint `L` of the forgettability derivation.
-    sorry
-
 /-- **Positional typing across a lifetime-ending step, in the context of the ending.**
     Induction on the typing, in contexts `⟨Ξ, ∅, C⟩` (the components of HasType-Tuple and
     HasType-Cons consume their siblings' binding budgets); `Α` and the budgets are kept (an
@@ -3502,7 +3472,7 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     exact .bot rfl hYX hcons
       (Chain.cons (EndPad.extSubtype_endLifetimes_selfC hD hΞ _ .regular hwbc hnf
         hbc).1 hch)
-      hforg (hcompat.trans hbb') (ForgettableU.endKBot hD hX hΞ hendv hforgU hnone hww)
+      hforg (hcompat.trans hbb') (ForgettableU.endK hD hendv hΞ hforgU hnone hww)
       (hvv'.symm.trans (hct.trans hbb'))
       (hnf.of_subset fun _ hx => EndPad.bcEnd_lifetimes_subset hD hbc hwbc hx)
   | @ifThenElseTrue Γ Α Y U Y_v U_v _ v _ τ_i_0 τ τ'' s hs ht hYv hUv hUvY hdisj hnfτ hchild

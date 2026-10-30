@@ -105,7 +105,7 @@ theorem ForgettableU.cmbCreate {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       (fun _ hf' => ForgettableU.cmlCreate_nf hD hlw hα' hf') hw hr hΓ hf
     have hfn := hfw.mu_dead_none hd
     rw [filterLe_dead hd₀] at hfn
-    exact hfn
+    exact hfn.mono_budget (Multiset.le_add_left _ _) (Multiset.le_add_left _ _)
   | _ => simp only [reduceCtorEq] at *
 
 private theorem mutBorrow_hiddenOf {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}

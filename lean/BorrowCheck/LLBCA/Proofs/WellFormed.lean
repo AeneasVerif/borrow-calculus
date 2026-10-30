@@ -1538,7 +1538,7 @@ theorem chainForget.to_at {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifet
 theorem HasTypeY.bot_of_at {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {Y U : Multiset Lifetime} {v : Value} {target τ_b τ' : BC.Value}
     (htgt : target = .bot τ_b) (h : chainForgetAt D Δ Γ none Α U false v.toBC τ')
-    (hcompat : BC.Compat D τ' τ_b) (hf : ForgettableU D Δ Γ none Α Y U false v)
+    (hcompat : BC.Compat D τ' τ_b) (hf : ForgettableU D Δ (.ext Γ.ctx) none Α Y U false v)
     (hct : CompatType D v τ_b) (hnf : Γ.NoForbidden v.toBC) :
     HasTypeY D Δ Γ Α Y U v target := by
   obtain ⟨Y₁, X, hY, hc, hch, hxf⟩ := h
@@ -1662,16 +1662,30 @@ theorem ForgettableU.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option 
       (hch.equiv (hE.kill _)) ((hE.kill _).noForbidden hnf) ?_
     rw [hE.filterLe_eq]
     exact ih hE
-  | adt hv hd hshape hlenτ hm hlenvs hclause hΓ₁ hlenY hlenU hconsY hnconsY hUY _ ih =>
+  | adt hv hd hshape hlenτ hm hlenvs hclause hnil hγ hγcs hΓ₁ hlenY hlenU hconsY hnconsY hUY _
+      ih =>
     subst hΓ₁
     exact .adt hv hd hshape hlenτ hm hlenvs
       (fun hc => by
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.equiv hE⟩) rfl hlenY hlenU hconsY
+        exact ⟨αs, hsome, hlenα, hforget.equiv hE⟩) hnil hγ
+      (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hγcs hE.2.2.2) rfl hlenY hlenU hconsY
       hnconsY hUY (fun k hk hk' hk'' =>
         ih k hk hk' hk'' (BC.ExtLftCtx.Equiv.withConsumed_cond (hE.extendC _) _))
   | ifThenElse hv _ hbc ih =>
     exact .ifThenElse hv (ih hE) (hbc.equiv hE)
+
+/-- Forgettability in a context binding nothing holds with nothing consumed (HasType-Bot). -/
+theorem ForgettableU.to_ext {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : ForgettableU D Δ Γ μ Α Y U inside v) (hX : Γ.exists = ∅) :
+    ForgettableU D Δ (.ext Γ.ctx) μ Α Y U inside v :=
+  h.equiv ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, hX.symm, by simp [BC.ExtLftCtx.ext]⟩
+
+/-- `ext(Γ.ctx)` of equivalent contexts are equivalent. -/
+theorem _root_.BorrowCheck.BC.ExtLftCtx.Equiv.ext_ctx {Γ Γ' : BC.ExtLftCtx} (hE : Γ.Equiv Γ') :
+    (BC.ExtLftCtx.ext Γ.ctx).Equiv (.ext Γ'.ctx) :=
+  ⟨hE.1, hE.2.1, rfl, subset_rfl⟩
 
 /-- **LLBCα positional typing is invariant under a change to an equivalent context**
     (`BC.ExtLftCtx.Equiv`): the chains and the BC premises transport by
@@ -1712,7 +1726,8 @@ theorem HasTypeY.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Α : BC.LftSet}
   | box hsrc htgt _ ih => exact .box hsrc htgt (ih hE)
   | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     have hat : chainForgetAt D Δ _ none _ _ false _ _ := ⟨_, _, hY, hc, hch, hxf⟩
-    exact HasTypeY.bot_of_at htgt (hat.equiv hE) hcompat (hf.equiv hE) hct (hE.noForbidden hnf)
+    exact HasTypeY.bot_of_at htgt (hat.equiv hE) hcompat (hf.equiv hE.ext_ctx) hct
+      (hE.noForbidden hnf)
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     exact .ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj (hE.noForbidden hnf) (ih hE)
   | ifThenElseFalse hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
@@ -1931,6 +1946,11 @@ private theorem mem_of_le_cover {S : Finset Lifetime} {m m' : Multiset Lifetime}
     (hm' : ∀ a ∈ m', a ∈ S) : ∀ a ∈ m, a ∈ S :=
   fun a ha => hm' a (Multiset.mem_of_le h ha)
 
+/-- A set covering two multisets covers their sum. -/
+private theorem mem_add_cover {S : Finset Lifetime} {m m' : Multiset Lifetime}
+    (hm : ∀ a ∈ m, a ∈ S) (hm' : ∀ a ∈ m', a ∈ S) : ∀ a ∈ m + m', a ∈ S :=
+  fun a ha => (Multiset.mem_add.mp ha).elim (hm a) (hm' a)
+
 /-- A lifetime of a sum of budgets is in one of them. -/
 private theorem exists_mem_of_mem_lftBudgetSum {Ys : List (Multiset Lifetime)} {a : Lifetime}
     (h : a ∈ lftBudgetSum Ys) : ∃ j, ∃ hj : j < Ys.length, a ∈ Ys[j] := by
@@ -1981,8 +2001,12 @@ theorem ForgettableU.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     exact .cyclicMutLoan he (hbc.change_alpha_core hΑ hS hU)
   | cyclicMutBorrow he hY₁ hcs hch _ ih =>
     intro _ hΑ hS hY hU hv
-    exact .cyclicMutBorrow he hY₁ hcs hch (ih _ (.of_kept fun _ hβ => Or.inr hβ) hS hY hU (mem_of_le_cover
-      (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+    exact .cyclicMutBorrow he hY₁ hcs hch (ih _ (.of_kept fun _ hβ => Or.inr hβ) hS
+      (mem_add_cover (mem_of_le_cover
+        (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv) hY)
+      (mem_add_cover (mem_of_le_cover
+        (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv) hU)
+      (mem_of_le_cover (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
   | virtualMutLoan he hbc _ ih =>
     intro _ hΑ hS hY hU hv
     subst he
@@ -2070,8 +2094,8 @@ theorem ForgettableU.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     intro _ hΑ hS hY hU hv
     exact .mutBorrow he hY₁ hcs hch hnf (ih _ (hΑ.filterLe _) hS hY hU (mem_of_le_cover
       (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
-  | @adt Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs Γ' Ys Us he hd hshape hlenτ hm hlenvs
-      hclause hΓ' hlenY hlenU hconsY hnconsY hUs _ ih =>
+  | @adt Γ μ Α Y U inside v T T_d n cons αs? τs vs ηs γs Γ' Ys Us he hd hshape hlenτ hm hlenvs
+      hclause hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs _ ih =>
     intro _ hΑ hS hY hU hv
     subst he
     have hle : BC.Ctx.Le Γ.ctx Γ'.ctx := by
@@ -2104,12 +2128,13 @@ theorem ForgettableU.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       intro k hk
       cases cons with
       | true =>
-        exact mem_of_le_cover (lftBudgetSum_ge hk) (mem_of_le_cover (hconsY rfl).2.1 hU)
+        exact mem_of_le_cover (lftBudgetSum_ge hk)
+          (mem_of_le_cover (le_trans (Multiset.le_add_left _ _) (hconsY rfl).2.1) hU)
       | false =>
         exact mem_of_le_cover (hUs k hk (hlenY ▸ hlenU ▸ hk))
           (hYk k (hlenU ▸ hk) (hlenY ▸ hlenU ▸ hk))
-    refine .adt rfl hd hshape hlenτ hm hlenvs (fun hc => ?_) hΓ' hlenY hlenU hconsY hnconsY hUs
-      (fun k hk hk' hk'' =>
+    refine .adt rfl hd hshape hlenτ hm hlenvs (fun hc => ?_) hnil hγ hγcs hΓ' hlenY hlenU hconsY
+      hnconsY hUs (fun k hk hk' hk'' =>
         ih k hk hk' hk'' _ (hΑ.ctxLe hle) ?_ (hYk k hk hk') (hUk k hk'') (hfield k hk))
     · obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
       exact ⟨αs, hsome, hlenα, hforget.change_alpha_core hΑ hS hU⟩
@@ -2259,7 +2284,8 @@ theorem HasTypeY.retarget_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
       exact hC hfa
     have hat : chainForgetAt D Δ Γ none _ U false _ _ := ⟨_, _, hY, hc, hch, hxf⟩
     exact HasTypeY.bot_of_at htgt (hat.change_alpha_core hΑ hS (mem_of_le_cover hUY hYS)) hcompat
-      (hf.change_alpha_core hΑ hS hYS (mem_of_le_cover hUY hYS) hV) hct hnfv
+      (hf.change_alpha_core hΑ (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hYS
+        (mem_of_le_cover hUY hYS) hV) hct hnfv
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro _ Α' S hΓ hYS hC hV hΑ
     exact .ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf
@@ -2499,7 +2525,8 @@ theorem ForgettableU.mono_budget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
   case cyclicMutBorrow =>
     intros
     rename_i hv hY₁ hcs hch _ ih Y' U' hY' hU'
-    exact .cyclicMutBorrow hv (le_trans hY₁ hU') hcs hch (ih Y' U' hY' hU')
+    exact .cyclicMutBorrow hv (le_trans hY₁ hU') hcs hch
+      (ih _ _ (add_le_add le_rfl hY') (add_le_add le_rfl hU'))
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih Y' U' hY' hU'
@@ -2552,12 +2579,12 @@ theorem ForgettableU.mono_budget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .box hv (ih Y' U' hY' hU')
   case adt =>
     intros
-    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs hk _ Y' U'
-      hY' hU'
+    rename_i hv hd hshape hlenτ hm hlenvs hclause hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs
+      hk _ Y' U' hY' hU'
     exact .adt hv hd hshape hlenτ hm hlenvs
       (fun hc => by
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.mono_budget hU'⟩) hΓ' hlenY hlenU
+        exact ⟨αs, hsome, hlenα, hforget.mono_budget hU'⟩) hnil hγ hγcs hΓ' hlenY hlenU
       (fun hc => ⟨le_trans (hconsY hc).1 hY', le_trans (hconsY hc).2.1 hU', (hconsY hc).2.2⟩)
       hnconsY hUs hk
   case bot =>

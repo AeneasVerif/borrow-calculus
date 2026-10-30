@@ -553,7 +553,9 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
           cases hf with
           | cyclicMutBorrow he hY hcs hsub hin =>
               cases he
-              exact .cyclicMutBorrow rfl hY hcs hsub (ih hw hin)
+              refine .cyclicMutBorrow rfl hY hcs hsub ?_
+              rw [hinner.hiddenOf_write hw]
+              exact ih hw hin
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   | cyclicResLoan _ _ =>
@@ -636,9 +638,9 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       cases hf with
-      | adt he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY hlenU hconsY hnconsY hUs hall =>
+      | adt he hd hcons hlenτ hn hlenvs hfold hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs hall =>
           cases he
-          refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hΓ'
+          refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hnil hγ hγcs hΓ'
             (by simpa using hlenY) (by simpa using hlenU)
             (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun j hj hj' => ?_⟩)
             (fun hc j hj hj' => ?_) hUs (fun j hj hj' hj'' => ?_)

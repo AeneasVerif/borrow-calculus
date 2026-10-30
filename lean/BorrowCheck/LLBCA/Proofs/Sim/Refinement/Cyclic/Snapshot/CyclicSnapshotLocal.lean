@@ -989,15 +989,15 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       exact .box rfl (Value.cyclicSnapshot_frozen_forgettable (v := v_in) hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .deref) rfl)) hfr hf)
-  | @adt _ _ Α_f _ _ inside v T T_d n cons αs τs vs ηs Γ' Ys Us heq hT hα hτ hc hlen hfold hΓ' hlenY
-      hlenU hsum hroot hUs hf =>
+  | @adt _ _ Α_f _ _ inside v T T_d n cons αs τs vs ηs γs Γ' Ys Us heq hT hα hτ hc hlen hfold
+      hnil hγ hγcs hΓ' hlenY hlenU hsum hroot hUs hf =>
       subst v
       subst hΓ'
       rw [Value.cyclicSnapshot] at hw ⊢
       obtain ⟨Td, hd, hshape, hrest⟩ := hw.1
       refine .adt rfl hT hshape hτ hc
         (by simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length]
-          using hlen) ?_ rfl
+          using hlen) ?_ (fun h => hnil (Bool.or_eq_false_iff.mp h).1) hγ hγcs rfl
         (by simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length]
           using hlenY)
         (by simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length]
@@ -1081,12 +1081,13 @@ theorem Value.cyclicSnapshot_frozen_forgettable
             have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
             have hfi := hf i hi₀ hi' hi''
             have hctxE : ∀ b : Bool, (((BC.ExtLftCtx.ext bases.ctx.toLftCtx).extendC
-                (BC.LftOptConstraint.leEach none ηs)).withConsumed
+                (BC.LftOptConstraint.leEach none ηs ∪ BC.LftOptConstraint.leEach none γs)).withConsumed
                   (if b then ((BC.ExtLftCtx.ext bases.ctx.toLftCtx).extendC
-                    (BC.LftOptConstraint.leEach none ηs)).consumed else ∅)) =
+                    (BC.LftOptConstraint.leEach none ηs ∪
+                      BC.LftOptConstraint.leEach none γs)).consumed else ∅)) =
                 BC.ExtLftCtx.ext bases.ctx.toLftCtx := by
               intro b
-              rw [BC.ExtLftCtx.ext_extendC_leEach_none]
+              rw [BC.ExtLftCtx.extendC_leEach_union, BC.ExtLftCtx.ext_extendC_leEach_none]
               cases b with
               | true => rfl
               | false => rfl

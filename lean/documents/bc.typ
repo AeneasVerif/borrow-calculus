@@ -5052,7 +5052,7 @@
     ) $,
     $ #nrule(
       name: [HasType-Bot],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq U$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$) quad #jforgetvyu($D$, $Delta$, $Gamma$, $emptyset$, $Α$, $Y$, $U$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq U$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$)$, $#jforgetvyu($D$, $Delta$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $Α$, $Y$, $U$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $#tbot($tau_(b)$)$)$,
     ) $,
   )
@@ -5751,7 +5751,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq U quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetvyu($D$, $Delta$, $Gamma$, $alpha^?$, $Α_(c)$, $Y$, $U$, $#lltrue$, $v_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq U quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetvyu($D$, $Delta$, $Gamma$, $alpha^?$, $Α_(c)$, $#phiddenof($v_(c)$) union.plus Y$, $#phiddenof($v_(c)$) union.plus U$, $#lltrue$, $v_(c)$)$),
       $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$)$,
     ) $)
   #v(1.4em)
@@ -5881,12 +5881,12 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #iffprop($"cons"$, $#ov($alpha^?$)^? = #pnone$) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\)$, $& not ("cons") \
   & quad arrow.r.double exists #ov($alpha^?$), #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) \
   & quad and #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) \
-  & quad and #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $#kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #kw("len")\("Us"\) = #kw("len")\("vs"\)$, $& "cons" \
+  & quad and #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $not ("cons") arrow.r.double gamma s = #nil quad gamma s != #nil arrow.r.double #kw("len")\(gamma s\) = #kw("len")\(#dconsexists($T_(d)$, $n$)\) and #kw("nodup")\(gamma s\)$, ${gamma s} inter Gamma."consumed" = emptyset quad #kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #kw("len")\("Us"\) = #kw("len")\("vs"\)$, $& "cons" \
   & quad arrow.r.double #pmsum($"Ys"$) subset.eq Y \
-  & quad and #pmsum($"Us"$) subset.eq U \
+  & quad and (gamma s union.plus #pmsum($"Us"$)) subset.eq U \
   & quad and (forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(k)$) subset.eq "Ys"_(k))$, $not ("cons") arrow.r.double forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) arrow.r.double "Ys"_(k) = #phiddenof($"vs"_(k)$)$, $forall k < #kw("len")\("Us"\), k < #kw("len")\("Ys"\) arrow.r.double "Us"_(k) subset.eq "Ys"_(k)$, $& forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) \
   & quad arrow.r.double k < #kw("len")\("Us"\) \
-  & quad arrow.r.double #jforgetvyu($D$, $Delta$, $#lxwithconsumed($#lextendc($Gamma$, $#lconstrsle($mu^?$, $eta s$)$)$, $#kw("if") thin "cons" thin #kw("then") thin #lextendc($Gamma$, $#lconstrsle($mu^?$, $eta s$)$)."consumed" thin #kw("else") thin emptyset$)$, $mu^?$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $"inside"$, $"vs"_(k)$)$),
+  & quad arrow.r.double #jforgetvyu($D$, $Delta$, $#lxwithconsumed($#lextendc($Gamma$, $#fsetunion($#lconstrsle($mu^?$, $eta s$)$, $#lconstrsle($mu^?$, $gamma s$)$)$)$, $#kw("if") thin "cons" thin #kw("then") thin #lextendc($Gamma$, $#fsetunion($#lconstrsle($mu^?$, $eta s$)$, $#lconstrsle($mu^?$, $gamma s$)$)$)."consumed" thin #kw("else") thin emptyset$)$, $mu^?$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $"inside"$, $"vs"_(k)$)$),
       $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$, $eta s$)$)$,
     ) $))
   #v(1.4em)

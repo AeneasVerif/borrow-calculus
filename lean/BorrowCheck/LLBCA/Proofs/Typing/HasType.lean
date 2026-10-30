@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.BC.Proofs.ExtSubtyping
 public import BorrowCheck.BC.Proofs.ExtEquivCtx
 public import BorrowCheck.BC.Proofs.ExtCopy
+public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import Mathlib.Algebra.BigOperators.Fin
 
 /-!
@@ -1735,6 +1736,34 @@ theorem Forgettable.tupleY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Life
     Forgettable D Δ Γ μ Α Y inside v :=
   .tuple hv hlenY hsum hfund hlenY hsum (fun _ _ _ => le_rfl) (fun i hi hi' _ => hall i hi hi')
 
+/-- Forgettable-Adt binding nothing (`γ⃗ = []`). -/
+theorem ForgettableU.adtNil {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value} {T : String}
+    {T_d : BC.TypeDecl} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {Γ' : BC.ExtLftCtx}
+    {Ys Us : List (Multiset Lifetime)}
+    (hv : v = .adt T n cons αs? τs vs ηs) (hd : D.HasTypeDecl T T_d)
+    (hshape : cons = true ↔ αs? = none) (hlenτ : T_d.typeVars.length = τs.length)
+    (hn : n < T_d.constructors.length) (hlenvs : vs.length = (T_d.ctor n).fields.length)
+    (hfold : cons = false →
+      ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
+        chainForget D Δ Γ μ Α U inside (.adt T (αs.map BC.LftVar.ofOpt) τs))
+    (hΓ' : Γ' = Γ.extendC (BC.LftOptConstraint.leEach μ ηs))
+    (hlenY : Ys.length = vs.length) (hlenU : Us.length = vs.length)
+    (hconsY : cons = true → lftBudgetSum Ys ≤ Y ∧ lftBudgetSum Us ≤ U ∧
+      ∀ k (hk : k < vs.length) (hk' : k < Ys.length), vs[k].hiddenOf ≤ Ys[k])
+    (hnconsY : cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
+      Ys[k] = vs[k].hiddenOf)
+    (hUY : ∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k])
+    (hall : ∀ k (hk : k < vs.length) (hk' : k < Ys.length) (hk'' : k < Us.length),
+      ForgettableU D Δ (Γ'.withConsumed (if cons then Γ'.consumed else ∅)) μ Α
+        Ys[k] Us[k] inside vs[k]) :
+    ForgettableU D Δ Γ μ Α Y U inside v :=
+  .adt (γs := []) hv hd hshape hlenτ hn hlenvs hfold (fun _ => rfl) (fun h => absurd rfl h)
+    (by simp) (hΓ'.trans (Γ.extendC_leEach_union_nil μ ηs).symm) hlenY hlenU
+    (fun hc => ⟨(hconsY hc).1, by simpa using (hconsY hc).2.1, (hconsY hc).2.2⟩) hnconsY hUY
+    hall
+
 /-- Forgettable-Adt at `U = Y`. -/
 theorem Forgettable.adtY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value} {T : String}
@@ -1757,7 +1786,7 @@ theorem Forgettable.adtY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifeti
       Forgettable D Δ (Γ'.withConsumed (if cons then Γ'.consumed else ∅)) μ Α
         Ys[k] inside vs[k]) :
     Forgettable D Δ Γ μ Α Y inside v :=
-  .adt hv hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenY
+  .adtNil hv hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenY
     (fun hc => ⟨(hconsY hc).1, (hconsY hc).1, (hconsY hc).2⟩) hnconsY (fun _ _ _ => le_rfl)
     (fun k hk hk' _ => hall k hk hk')
 

@@ -451,7 +451,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                   (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
                   (fun a ha => absurd ha (Multiset.notMem_zero a))
               have hfb := HasTypeY.forgetA hD hwf.2.2.1 rfl rfl
-                (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) β Α_c Α_c
+                (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) β Α_c Α_c
                 inner.hiddenOf.toFinset 0 true true hwf.2.2.2.1 (.of_kept fun _ hγ => Or.inr hγ)
                 (.of_kept fun _ hγ => absurd hγ (Finset.notMem_empty _))
                 (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
@@ -460,7 +460,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 (hdist.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))) le_rfl
                 (fun a ha => hinH a (Multiset.mem_toFinset.mp ha)) hc'
               rw [add_zero] at hfb
-              exact hfb.mono_budget (budget_of_hiddenOf_le hle hY)
+              exact hfb.mono_budget (Multiset.le_add_right _ _)
           · case neg =>
               -- TODO(exadt-w4): the CMB content is forgotten from its own stored typing above
               -- when (i) `Γ₀ = Γ`, (ii) the index `Α_c` of the cyclic pair holds no hidden
@@ -565,7 +565,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                         exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
                           hout a ha (hinS a (Multiset.mem_toFinset.mp has)), hle⟩)
                   have hfb := HasTypeY.forgetA hD htype rfl rfl
-                    (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+                    (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
                     inner.hiddenOf.toFinset 0 false allowDead hwf.1 hret' hret'
                     (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
                     (fun a ha => Multiset.mem_toFinset.mpr ha) hb hinH hside
@@ -669,7 +669,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     exact Or.inr (Or.inr ⟨δ, hδ, fun a ha has =>
                       hout a ha (hbS a (Multiset.mem_toFinset.mp has)), hle⟩)
               have hfb := HasTypeY.forgetA hD hwf.2.2 rfl rfl
-                (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+                (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
                 v_b.hiddenOf.toFinset 0 inside allowDead hwf.2.1 hret' hret'
                 (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
                 (fun a ha => Multiset.mem_toFinset.mpr ha) hb hbH hside
@@ -795,7 +795,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     exact Or.inr (Or.inr ⟨δ, hδ, fun a ha has =>
                       hout a ha (hlS a (Multiset.mem_toFinset.mp has)), hle⟩)
               have hfl := HasTypeY.forgetA hD hwf.2.2.2 rfl rfl
-                (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
+                (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ Α Αw
                 v_l.hiddenOf.toFinset 0 inside allowDead hwf.2.2.1 hret' hret'
                 (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
                 (fun a ha => Multiset.mem_toFinset.mpr ha) hb hlH hside
@@ -942,7 +942,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                             exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
                               hout a ha (hkS a (Multiset.mem_toFinset.mp has)), hle⟩)
                         have hfb := HasTypeY.forgetA hD (hty k hk hkf) rfl rfl
-                          (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
+                          (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
                           Α Αw vs[k].hiddenOf.toFinset 0 inside allowDead (hwk k hk) hret' hret'
                           (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
                           (fun a ha => Multiset.mem_toFinset.mpr ha) hb hkH hside
@@ -1003,7 +1003,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                             exact Or.inr (Or.inr ⟨γ, hγ, fun a ha has =>
                               hout a ha (hkS a (Multiset.mem_toFinset.mp has)), hle⟩)
                         have hfb := HasTypeY.forgetA hD (hty k hk hkf) rfl rfl
-                          (fun w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
+                          (fun _ w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _)) μ
                           Α Αw vs[k].hiddenOf.toFinset 0 inside allowDead (hwk k hk) hret' hret'
                           (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
                           (fun a ha => Multiset.mem_toFinset.mpr ha) hb hkH hside

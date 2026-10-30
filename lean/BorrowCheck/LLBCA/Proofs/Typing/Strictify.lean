@@ -322,10 +322,12 @@ theorem ForgettableU.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     exact .box rfl ih
   case adt =>
     intros
-    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs _ ih
+    rename_i hv hd hshape hlenτ hm hlenvs hclause hnil hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs _
+      ih
     subst hv
     simp only [Value.strictView, strictView_list_map]
-    exact .adt rfl hd hshape hlenτ hm (by simpa only [List.length_map] using hlenvs) hclause hΓ'
+    exact .adt rfl hd hshape hlenτ hm (by simpa only [List.length_map] using hlenvs) hclause hnil
+      hγ hγcs hΓ'
       (by simpa only [List.length_map] using hlenY) (by simpa only [List.length_map] using hlenU)
       (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun k hk hk' => by
         simpa only [List.getElem_map, Value.strictView_hiddenOf] using

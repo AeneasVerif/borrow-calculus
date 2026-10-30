@@ -110,6 +110,11 @@ theorem kill (h : ExtConeLe E Γ Γ') (α : Option Lifetime) :
   · show Γ'.exists ∩ _ = ∅
     rw [h.2.1, Finset.empty_inter]
 
+/-- The cone relation between the contexts with nothing bound or consumed. -/
+theorem ext_ctx (h : ExtConeLe E Γ Γ') :
+    ExtConeLe E (BC.ExtLftCtx.ext Γ.ctx) (BC.ExtLftCtx.ext Γ'.ctx) :=
+  ⟨rfl, rfl, rfl, h.2.2.2.1, h.2.2.2.2⟩
+
 theorem extendC (h : ExtConeLe E Γ Γ') {μ : Option Lifetime} {ηs : List Lifetime}
     (hηs : ∀ η ∈ ηs, η ∈ E) :
     ExtConeLe E (Γ.extendC (BC.LftOptConstraint.leEach μ ηs))
@@ -411,8 +416,9 @@ theorem ForgettableU.mono_cone_mu {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finse
       refine .cyclicMutBorrow rfl hY₁ (by rw [hR.2.2.1]; exact hcs)
         (hR.chain hD hY₁E (Multiset.not_mem_of_inter_empty hcs) (LftSet.Retarget.refl' ∅)
           hw.2.2.2.2.2.1 hch) ?_
-      exact ih hR (Or.inl rfl) (LftSet.Retarget.refl' _) hUY hY (Value.hiddenOf_child_sub (e := .cycle) rfl hvE)
-        ⟨_, _, _, hw.2.2.2.1⟩
+      have hcE := Value.hiddenOf_child_sub (e := .cycle) rfl hvE
+      exact ih hR (Or.inl rfl) (LftSet.Retarget.refl' _) (add_le_add le_rfl hUY)
+        (fun x hx => (Multiset.mem_add.mp hx).elim (hcE x) (hY x)) hcE ⟨_, _, _, hw.2.2.2.1⟩
   | virtualMutLoan hv hbc _ ih =>
       intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv
@@ -532,16 +538,28 @@ theorem ForgettableU.mono_cone_mu {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finse
           (LftSet.Retarget.refl' ∅) hwcBC hch) ((hR.kill _).noForbidden hnf) ?_
       exact ih hR (Or.inl rfl) (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
         (Value.hiddenOf_child_sub (e := .deref) rfl hvE) ⟨_, _, _, hwc⟩
-  | @adt _ _ _ _ _ _ _ _ _ _ cons _ _ _ _ _ Ys Us hv hd hshape hlenτ hm hlenvs hclause hΓ₁ hlenY
-      hlenU hconsY hnconsY hUs _ ih =>
+  | @adt Γ μ₀ _ _ _ _ _ _ _ _ cons _ _ _ ηs γs _ Ys Us hv hd hshape hlenτ hm hlenvs hclause hnil hγ
+      hγcs hΓ₁ hlenY hlenU hconsY hnconsY hUs _ ih =>
       intro Γ' Α' μ' hR hμ hA hUY hY hvE hwf
       subst hv hΓ₁
       obtain ⟨_, _, _, hw⟩ := hwf
-      have hηs : ∀ η ∈ _, η ∈ E := fun η hη => hvE η (by
+      have hηs : ∀ η ∈ ηs, η ∈ E := fun η hη => hvE η (by
         simp only [Value.hiddenOf, Value.hiddenAdt, Multiset.mem_add, Finset.mem_val,
           Finset.mem_union, List.mem_toFinset]
         exact Or.inl (Or.inr hη))
-      refine .adt rfl hd hshape hlenτ hm hlenvs (fun hc => ?_) rfl hlenY hlenU hconsY hnconsY hUs
+      have hγE : ∀ γ ∈ γs, γ ∈ E := by
+        intro γ hγ'
+        cases hcons : cons
+        case false =>
+          rw [hnil hcons] at hγ'
+          exact absurd hγ' List.not_mem_nil
+        case true =>
+          exact hY γ (Multiset.mem_of_le hUY (Multiset.mem_of_le
+            ((Multiset.le_add_right _ _).trans (hconsY hcons).2.1) (by simpa using hγ')))
+      have hηγ : ∀ η ∈ ηs ++ γs, η ∈ E := fun η h =>
+        (List.mem_append.mp h).elim (hηs η) (hγE η)
+      refine .adt rfl hd hshape hlenτ hm hlenvs (fun hc => ?_) hnil hγ
+        (by rw [hR.2.2.1]; exact hγcs) rfl hlenY hlenU hconsY hnconsY hUs
         (fun k hk hk' hk'' => ?_)
       · obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
         refine ⟨αs, hsome, hlenα, hR.chainForget_mu hD hμ (mem_of_le_mem hUY hY) hA ?_ hforget⟩
@@ -561,7 +579,9 @@ theorem ForgettableU.mono_cone_mu {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finse
           case true =>
             exact fun x hx =>
               hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hk') (hconsY hcons).1) hx)
-        obtain ⟨hR', hμ'⟩ := hμ.extendC hR hηs
+        obtain ⟨hR', hμ'⟩ := hμ.extendC hR hηγ
+        rw [← BC.ExtLftCtx.extendC_leEach_union, ← BC.ExtLftCtx.extendC_leEach_union] at hR'
+        rw [← BC.ExtLftCtx.extendC_leEach_union] at hμ'
         exact ih k hk hk' hk'' (hR'.withConsumedAdt cons) hμ'
           (LftSet.Retarget.mono' (BC.ExtLftCtx.ctxLe_extendC Γ' _) hA) (hUs k hk'' hk') hYk hvk
           ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
@@ -763,7 +783,7 @@ theorem HasTypeY.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset Lifet
           (fun x hx => hY x (hsub x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx)))))
           (fun x hx => hnc x (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx)))) hA
           (hch.wf_fwd hD hwv) hxf)
-        hcompat (ForgettableU.mono_cone hD hf hR hA hUY hY hvE ⟨_, _, _, hw⟩) hct
+        hcompat (ForgettableU.mono_cone hD hf hR.ext_ctx hA hUY hY hvE ⟨_, _, _, hw⟩) hct
         (hR.noForbidden hnf)
   | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf

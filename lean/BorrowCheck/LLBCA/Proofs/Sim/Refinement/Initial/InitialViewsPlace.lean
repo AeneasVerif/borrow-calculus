@@ -687,7 +687,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutBorrow hv hY hcs hs hin =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .cyclicMutBorrow rfl hY hcs hs (hr.forgettable hin)
+      exact .cyclicMutBorrow rfl hY hcs hs (by rw [hr.hiddenOf_eq]; exact hr.forgettable hin)
   | virtualMutLoan hv hloan hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -712,12 +712,13 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt _ _ Α _ _ inside v T T_d n cons αs τs vs ηs Γ' Ys Us hv hT hα hτ hc hlen hfold hΓ' hlenY
-      hlenU hconsY hnconsY hUs hf =>
+  | @adt _ _ Α _ _ inside v T T_d n cons αs τs vs ηs γs Γ' Ys Us hv hT hα hτ hc hlen hfold hnil
+      hγ hγcs hΓ' hlenY hlenU hconsY hnconsY hUs hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hΓ' (Ys := Ys) (Us := Us)
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hnil hγ hγcs hΓ' (Ys := Ys)
+        (Us := Us)
         (by omega) (by omega) ?_ ?_ hUs ?_
       · intro hcn
         refine ⟨(hconsY hcn).1, (hconsY hcn).2.1, fun i hi hi' => ?_⟩
