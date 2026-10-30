@@ -3130,11 +3130,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a cyclic cut (the loan's content moves
                   -- into the activated loan; the new cyclic pair's views).
                   sorry⟩) }
-        have hrb : HiddenRBOk (Γ.killSet Alpha) α₀ α_b β_b :=
-          hinv.hiddenInv.hiddenRBs _ _ _ _ _ _ _ _ _ _ _ hborrow
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
-          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hrb
-          (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
+          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, -, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow

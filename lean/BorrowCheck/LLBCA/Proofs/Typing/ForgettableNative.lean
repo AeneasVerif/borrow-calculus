@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableInside
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetResBorrow
 
 @[expose] public section
 
@@ -469,28 +470,26 @@ theorem chainForget.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact h.cons (.resBorrowRight rfl rfl hnf)
 
 /-- A reserved borrow is forgettable as the mutable borrow `&β mut τ_f latest(τ_p, τ⃗)` it
-    stands for: directly when `res = false`, through `chainForget.mutBorrow_of_resBorrow` when
-    `res = true` (the reservation lifetime `α` and `β` not forbidden). -/
+    stands for: directly when `res = false`, through `chainForget.mutBorrow_of_resBorrow_any`
+    when `res = true` (whatever the reservation lifetime `α`). -/
 theorem ForgettableU.resBorrow_mutBorrowImage {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
     {inside res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
     {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
-    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : ForgettableU D Δ Γ μ Α Y U inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     chainForget D Δ Γ μ Α U inside (.mutBorrow β τ_f (latestFuture τ_p τs)) := by
   cases res with
   | false => exact h.resBorrow_inv.2 rfl
-  | true => exact (h.resBorrow_inv.1 rfl).mutBorrow_of_resBorrow (hnf rfl)
+  | true => exact (h.resBorrow_inv.1 rfl).mutBorrow_of_resBorrow_any (α := some α)
 
 /-- `ForgettableU.resBorrow_mutBorrowImage` at `U = Y`. -/
 theorem Forgettable.resBorrow_mutBorrowImage {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
     {inside res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
     {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
-    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f (latestFuture τ_p τs)) :=
-  ForgettableU.resBorrow_mutBorrowImage hnf h
+  ForgettableU.resBorrow_mutBorrowImage h
 
 /-- A reserved borrow made cyclic (ReorgEnd-ReservedBorrow-Cyclic) keeps the
     forgettability of the mutable borrow the reserved borrow stands for. -/
@@ -498,20 +497,18 @@ theorem ForgettableU.cyclicResBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
-    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : ForgettableU D Δ Γ μ Α Y U inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     ForgettableU D Δ Γ μ Α Y U inside (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :=
-  .cyclicResBorrow rfl (h.resBorrow_mutBorrowImage hnf)
+  .cyclicResBorrow rfl h.resBorrow_mutBorrowImage
 
 /-- `ForgettableU.cyclicResBorrow_of_resBorrow` at `U = Y`. -/
 theorem Forgettable.cyclicResBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
-    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Forgettable D Δ Γ μ Α Y inside (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :=
-  ForgettableU.cyclicResBorrow_of_resBorrow hnf h
+  ForgettableU.cyclicResBorrow_of_resBorrow h
 
 /-- `chain_forget` of a reserved-borrow image from that of the mutable-borrow image it
     stands for, when the reservation lifetime `α` is dead: the chain is prefixed by
@@ -577,7 +574,6 @@ theorem Forgettable.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       (Value.mutBorrow ℓ β₀ β τ_f_0 τ_f returned).toBC := by
     rw [Value.toBC, hto]
     exact h.resBorrow_mutBorrowImage
-      (fun _ => ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩)
   have hhid : (Value.mutBorrow ℓ β₀ β τ_f_0 τ_f returned).hiddenOf = returned.hiddenOf := by
     simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
   have hdist' : (Value.mutBorrow ℓ β₀ β τ_f_0 τ_f returned).HiddenDistinct := by
@@ -593,7 +589,6 @@ theorem ForgettableU.resBorrow_makeCyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
-    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : ForgettableU D Δ Γ μ Α Y U inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     ForgettableU D Δ Γ μ Α Y U inside
       (if res then
@@ -601,23 +596,22 @@ theorem ForgettableU.resBorrow_makeCyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
           (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)
       else .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) := by
   cases res with
-  | false => exact h.cyclicResBorrow_of_resBorrow hnf
+  | false => exact h.cyclicResBorrow_of_resBorrow
   | true =>
-      exact .activatedResBorrow rfl (h.resBorrow_inv.1 rfl) (h.cyclicResBorrow_of_resBorrow hnf)
+      exact .activatedResBorrow rfl (h.resBorrow_inv.1 rfl) h.cyclicResBorrow_of_resBorrow
 
 /-- `ForgettableU.resBorrow_makeCyclic` at `U = Y`. -/
 theorem Forgettable.resBorrow_makeCyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
-    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Forgettable D Δ Γ μ Α Y inside
       (if res then
         .activatedResBorrow (some α) (latestFuture τ_p τs) β τ_f
           (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)
       else .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :=
-  ForgettableU.resBorrow_makeCyclic hnf h
+  ForgettableU.resBorrow_makeCyclic h
 
 /-- The value written over a reserved borrow by ReorgEnd-ReservedBorrow-Activate (the
     returned value under a mutable borrow, possibly under an activated reserved borrow) is
