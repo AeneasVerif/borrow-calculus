@@ -1001,19 +1001,22 @@ private theorem typedForgettable₀ (hD : D.WellFormed) {Δ : TyVarCtx}
     have h := ht.toHasType hex hdist
     rw [hctx] at h
     exact h
-  obtain ⟨hside, hbud⟩ : TransportSide Γ v ∧ HiddenBudget Γ none Α 0 := by
+  obtain ⟨hside, hBS⟩ : TransportSide Γ v ∧ BelowNone Γ Α v.hiddenOf.toFinset := by
     -- TODO(exadt-w4): `HasTypeY.forgetA` needs `TransportSide Γ v` (no mutable borrow or
     -- reserved loan of `v` has a hidden current lifetime, no visible shared loan a hidden
-    -- lifetime) and `HiddenBudget Γ none Α 0` (no hidden lifetime in `Α`); neither follows
-    -- from the well-formedness of `v`. To be revisited with the D-PROV / Q5 restatement of
-    -- `forgetA` (`exadt-budget-questions.md`, "Q3/Q5/Q6 design").
+    -- lifetime) and, in the binder form of its index side condition (Q5), no hidden lifetime
+    -- of `v` below a lifetime of `Α` (`BelowNone`; it holds when `Α` holds no hidden
+    -- lifetime); neither follows from the well-formedness of `v` (Q6(a) of
+    -- `exadt-budget-questions.md`). The budget side condition is met: the forgettability of
+    -- `τ₁` binds nothing (D-PROV P1).
     sorry
   have h := HasTypeY.forgetA hD hty rfl rfl
     (fun Γ'' w _ => chainTransportW hD (sizeOf w + 1) w (Nat.lt_succ_self _))
     none Α Α (v.hiddenOf.toFinset) 0 inside true hwf
     (.of_kept fun _ hβ => Or.inr hβ) (.of_kept fun _ hβ => Or.inr hβ)
     (fun a ha => Multiset.mem_toFinset.mpr (by simpa using ha))
-    (fun a ha => Multiset.mem_toFinset.mpr ha) hbud hhidΓ hside hdist le_rfl
+    (fun a ha => Multiset.mem_toFinset.mpr ha) (.zero fun _ h => by cases h) hBS hhidΓ hside
+    hdist le_rfl
     (fun a ha => hhidΓ a (Multiset.mem_toFinset.mp ha))
     (chainForget.of_extForgettable hforget) (by simp)
   simpa only [add_zero] using h
