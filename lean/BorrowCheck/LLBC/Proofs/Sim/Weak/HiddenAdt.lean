@@ -737,7 +737,7 @@ theorem EvalRv.hiddenAdt_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
   | new hrv hop hv =>
       subst hv
       simpa only [Value.hiddenAdt, Env.hiddenAdt_consAnon_subset] using hop.hiddenAdt_subset hΩ
-  | fnPtr hrv hf hlα hlτ hfresh hsig hτ hκ hΓ' hlive hwτ hmove hforget hsym hv hΩ' =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ hfresh hsig hτ hκ hΓ' hlive hwτ hmove hforget hsym hv hΩ' =>
       subst hv hΩ'
       exact ⟨by simp [Value.hiddenAdt], hΩ⟩
 

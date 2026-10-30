@@ -54,7 +54,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   have hD := hinv.1.declsWf
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
@@ -240,7 +240,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.LftSubstId
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessB
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
@@ -2177,7 +2178,8 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
     intro Q w w_c ℓ hread
     rw [leaf hread]
     simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
-  refine ⟨Γ, Ω, _, EvalRv.fnPtr rfl hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget
+  refine ⟨Γ, Ω, _, EvalRv.fnPtr rfl hf hlκ hlτ Function.bijective_id (fun _ => .inr rfl)
+    (fun _ _ => rfl) (LftCtx.isSubst_id Γ) hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget
     hτsym rfl rfl, rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwf', hanon, hfrozen⟩, hclosed.consAnon hcc,
       hacyc.consAnon_noMutOrCyclicBorrow hnb, ?_, ?_, ?_, ?_⟩, rfl, ?_⟩

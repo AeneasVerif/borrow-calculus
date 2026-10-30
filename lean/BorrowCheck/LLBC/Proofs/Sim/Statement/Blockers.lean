@@ -69,7 +69,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       subst hv
       exact (ExecutionState.box ⟨(hop.weak_preserves hs).1, hop.hiddenAdt_subset hΩ,
         hd.of_le hop.hiddenAdtM_le⟩).1.1
-  | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
+  | @fnPtr Γ' _ _ _ _ f f_d n κs τs _ _ βs τ_fn C τs' τ' hrv hf hlα hlτ _ _ _ _ hfresh hsig hτ hκ _ _
       hwτ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D

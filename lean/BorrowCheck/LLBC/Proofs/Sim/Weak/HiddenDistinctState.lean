@@ -616,7 +616,7 @@ theorem EvalRv.hiddenAdtM_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | new hrv hop hv =>
       subst hv
       simpa only [Value.hiddenAdtM, Env.hiddenAdtM_consAnon] using hop.hiddenAdtM_le
-  | fnPtr hrv hf hlα hlτ hfresh hsig hτ hκ hΓ' hlive hwτ hmove hforget hsym hv hΩ' =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ hfresh hsig hτ hκ hΓ' hlive hwτ hmove hforget hsym hv hΩ' =>
       subst hv hΩ'
       simp [Value.hiddenAdtM]
 
