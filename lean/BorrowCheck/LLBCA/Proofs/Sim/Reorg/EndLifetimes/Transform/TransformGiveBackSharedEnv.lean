@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedWrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenReadTransport
 
 @[expose] public section
 
@@ -608,8 +609,11 @@ def Env.AllShrBorrowFixedLive
     BC.LftLive Γ α₀
 
 /-- Shared lookup replay only needs a retained CRL target when its real
-    lifetime is live: the actual live dereference observer supplies that fact. -/
-theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
+    lifetime is live: the actual live dereference observer supplies that fact. The positional
+    bounds are relocated along the shared transforms of the contents of the shared loans, of the
+    cyclic mutable borrows (`hcmb`) and of the cyclic reserved loans (`hcrl`), the shared loans of
+    `Ω'` being unique (`hslUnique`). -/
+theorem Env.sbToSl_of_live_targets_seg {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
       UsableSharedLifetime Γ α →
@@ -617,6 +621,20 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
         BC.LftLe Γ α β ∧ Value.SharedTransform D Δ Γ inner inner')
     (hSharedBorrow : ∀ {π ℓ α₀ τ₀ β τ'}, EnvRead Ω' π (.shrBorrow ℓ α₀ τ₀ β τ') →
       ∃ π₀ α τ, EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+        Value.SegLive Γ v_c v'_c)
+    (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) →
+      ∃ π' vis' Α' β' τ'_f τs' c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ Value.SegLive Γ c c')
+    (hslUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId} {α α' : Option Lifetime}
+      {v v' : Value},
+      EnvRead Ω' π (.shrLoan vis ℓ α v) → EnvRead Ω' π' (.shrLoan vis' ℓ α' v') → π' = π)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -646,13 +664,69 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
   have hup' := htr.upToSat hαU hU.toBoundAt.boundsVisible hup
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
       Value.BoundAtLoan Ω' (x :: U) (.shrLoan vis' ℓ γ v_l') := by
-    -- TODO(exadt-w1): the bounds of a shared loan's content along a shared transform
-    -- (give-back below a live shared loan): `Value.BoundAt Ω U v_l` relocated to `Ω'` (the
-    -- bounding shared loan, of a lifetime above `α₀` hence usable, is kept with a larger
-    -- lifetime `x`, `hSharedLoan`, and the logical read is transported along the transform).
-    sorry
+    have hα₀ : BC.LftLive Γ α₀ := hlive hborrow hborrow'
+    have hβ : ¬ BC.LftDead Γ β := by
+      intro hd
+      obtain ⟨b, rfl, hb⟩ := BC.LftLe.live_of_live hα₀ hα₀β
+      cases hd with
+      | mem hn => exact hn hb
+    refine Value.BoundAtLoan.relocateSegLive hα₀ hαU ?_ hcmb hcrl hslUnique hβ hloan' hU
+    intro π_o vis_o ℓ_o ρ_o w hro hρo
+    obtain ⟨π_o', vis_o', x, w', hro', hρx, hrel⟩ := hSharedLoan hro ⟨α₀, hα₀, hαU ρ_o hρo⟩
+    exact ⟨π_o', vis_o', x, w', hro', hρx, hrel.segLive⟩
   exact ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
     lftLe_bounds_cons hαU hu₀ hx, hU', hup'.addBound hu₀ hx⟩
+
+/-- `Env.sbToSl_of_live_targets_seg` without the transports of the cyclic contents. -/
+theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
+      UsableSharedLifetime Γ α →
+      ∃ π' vis' β inner', EnvRead Ω' π' (.shrLoan vis' ℓ β inner') ∧
+        BC.LftLe Γ α β ∧ Value.SharedTransform D Δ Γ inner inner')
+    (hSharedBorrow : ∀ {π ℓ α₀ τ₀ β τ'}, EnvRead Ω' π (.shrBorrow ℓ α₀ τ₀ β τ') →
+      ∃ π₀ α τ, EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hlive : ∀ {π π' : Path} {ℓ : LoanId}
+      {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α α' : Option Lifetime} {τ τ' : BC.Value},
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
+      EnvRead Ω' π' (.shrBorrow ℓ α₀ τ₀ α' τ') →
+      BC.LftLive Γ α₀) :
+    ∀ {π_b' : Path} {ℓ : LoanId}
+      {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α' : Option Lifetime} {τ' : BC.Value},
+      EnvRead Ω' π_b'
+        (.shrBorrow ℓ α₀ τ₀ α' τ') →
+      ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
+        EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
+        BC.LftLe Γ (some α₀) β' ∧
+        ∃ U : List (Option Lifetime), (∀ u ∈ U, BC.LftLe Γ (some α₀) u) ∧
+          Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
+          SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+  have hcyc : (∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+        ∃ π' Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+          EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+          Value.SegLive Γ v_c v'_c) ∧
+      (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value} {c : Value},
+        EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs c) →
+        ∃ π' vis' Α' β' τ'_f τs' c',
+          EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' β₀ β' τ'_f τs' c') ∧ Value.SegLive Γ c c') ∧
+      (∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId} {α α' : Option Lifetime}
+        {v v' : Value},
+        EnvRead Ω' π (.shrLoan vis ℓ α v) → EnvRead Ω' π' (.shrLoan vis' ℓ α' v') → π' = π) := by
+    -- TODO(exadt-w1): the cyclic contents of the reserved activations and returns along
+    -- `Value.SegLive` (their `SequenceLinks` relate them by `Value.ContentRel`, subtyping in
+    -- arbitrary contexts, which may drop a shared loan live in `Γ`; needs the context of the
+    -- steps, as `Value.ContentRelAt`) and the uniqueness of the shared loans of `Ω'`; the
+    -- give-back (`Env.SharedTransform.sbToSl`) supplies them.
+    sorry
+  intro π_b' ℓ α₀ τ₀ α' τ' hr
+  exact Env.sbToSl_of_live_targets_seg hSharedLoan hSharedBorrow hcyc.1 hcyc.2.1 hcyc.2.2 hwf
+    hlive hr
 
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
@@ -663,7 +737,9 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       EnvRead Ω' π' (.shrBorrow ℓ α₀ τ₀ α' τ') →
-      BC.LftLive Γ α₀) :
+      BC.LftLive Γ α₀)
+    (hloanUnique' : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω' π v → EnvRead Ω' π' v' → v.loanId = some ℓ → v'.loanId = some ℓ → π' = π) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -675,10 +751,19 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
           Value.BoundAtLoan Ω' U (.shrLoan vis' ℓ β' v_l') ∧
           SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hr
-  apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget ?_ hwf hlive hr
-  intro π k a₀ initial β current hread
-  obtain ⟨π₀, α, τ, hs, hle, hsub⟩ := htransform.sharedBorrowOrigin hread
-  exact ⟨π₀, α, τ, hs⟩
+  refine Env.sbToSl_of_live_targets_seg htransform.sharedLoanTarget ?_ ?_ ?_ ?_ hwf hlive hr
+  · intro π k a₀ initial β current hread
+    obtain ⟨π₀, α, τ, hs, hle, hsub⟩ := htransform.sharedBorrowOrigin hread
+    exact ⟨π₀, α, τ, hs⟩
+  · intro π ℓ' Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    obtain ⟨π', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hrel⟩ :=
+      htransform.cyclicMutBorrowTarget hb
+    exact ⟨π', Α, β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hb', hrel.segLive⟩
+  · intro π vis ℓ' Α β₀ β τ_f τs c hl
+    obtain ⟨π', vis', β', τs', c', hl', hrel⟩ := htransform.cyclicResLoanTarget hl
+    exact ⟨π', vis', Α, β', τ_f, τs', c', hl', hrel.segLive⟩
+  · intro π π' vis vis' ℓ' α α' v v' hl hl'
+    exact hloanUnique' hl hl' rfl rfl
 
 end BorrowCheck.LLBCA
 

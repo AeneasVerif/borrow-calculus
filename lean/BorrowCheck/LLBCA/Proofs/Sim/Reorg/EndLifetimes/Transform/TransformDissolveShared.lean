@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformDissolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveValue
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenReadTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SubtypeStepsPreservation
 
 @[expose] public section
 
@@ -644,6 +646,125 @@ private theorem Env.dissolve_occ_of_read {allowDead : Bool}
   rw [hindex]
   exact hβ
 
+/-! ## 5b — reads below a dissolved value along paths with no cyclic entry -/
+
+/-- Off the `cycle` entry of a cyclic mutable borrow, the children of `dissolveAt v` are the
+    dissolved children of `v`. -/
+private theorem Value.childAt_dissolveAt {ℓ₀ : LoanId} {v_f : Value} {v c : Value}
+    {e : PathElem} (hc : v.childAt e = some c)
+    (hcmb : ∀ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c, e = .cycle →
+      v ≠ .cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) :
+    (Value.dissolveAt ℓ₀ v_f v).childAt e = some (Value.dissolveAt ℓ₀ v_f c) := by
+  cases v with
+  | cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c =>
+      cases e with
+      | cycle => exact (hcmb ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c rfl rfl).elim
+      | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc
+  | tuple vs =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          simp only [Value.dissolveAt, Value.childAt, Values.dissolveAt_eq_map,
+            List.getElem?_map, hc, Option.map_some]
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
+  | adt T n cons αs τs vs ηs =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          simp only [Value.dissolveAt, Value.childAt, Values.dissolveAt_eq_map,
+            List.getElem?_map, hc, Option.map_some]
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
+  | bot o τ =>
+      cases o with
+      | none => cases e with
+        | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | some u =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              simp [Value.dissolveAt, Value.childAt]
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | lit | fnPtr | resBorrow | cyclicResBorrow | mutLoan | deadMutBorrow | shrBorrow
+  | deadShrBorrow | cyclicMutLoan =>
+      cases e with
+      | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | resLoan | activatedResLoan | activatedResBorrow | ghost | cyclicResLoan | var | mutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | box | ifThenElse =>
+      cases e with
+      | var | deref | loan | bot | cycle | field | ifThenElse =>
+          revert hc
+          simp only [Value.childAt, Value.dissolveAt, Option.some.injEq, reduceCtorEq,
+            IsEmpty.forall_iff]
+          first
+          | done
+          | (intro heq; rw [heq])
+
+/-- The head condition of a path entering a child of `x` holds at `dissolveAt x`. -/
+private theorem HiddenHeadCond.dissolveAt {Γ : BC.LftCtx} {«λ» : Lifetime} {ℓ₀ : LoanId}
+    {v_f x c : Value} {e : PathElem} (h : HiddenHeadCond Γ «λ» x e)
+    (hc : x.childAt e = some c) :
+    HiddenHeadCond Γ «λ» (Value.dissolveAt ℓ₀ v_f x) e := by
+  cases x with
+  | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      simp only [Value.dissolveAt]
+      exact h.mutBorrow
+  | resLoan res ℓ a₀ α p v vis b₀ β f ts =>
+      simp only [Value.dissolveAt]
+      exact h.resLoan
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+      cases e with
+      | cycle => exact (h.1 ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v rfl rfl).elim
+      | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts v =>
+      cases e with
+      | loan => exact (h.2.1 vis ℓ Α_c b₀ β f ts v rfl rfl).elim
+      | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | cyclicMutLoan =>
+      cases e with
+      | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | bot o τ =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | some u =>
+          exact HiddenHeadCond.of_ne (fun _ _ _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+            (fun _ _ _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+            (fun _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+            (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+  | lit | fnPtr | resBorrow | cyclicResBorrow | mutLoan | deadMutBorrow | shrBorrow
+  | deadShrBorrow | activatedResLoan | activatedResBorrow | ghost | var | tuple
+  | virtualMutLoan | fakeMutLoan | shrLoan | box | adt | ifThenElse =>
+      exact HiddenHeadCond.of_ne (fun _ _ _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+        (fun _ _ _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+        (fun _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+        (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [Value.dissolveAt] at h)
+
+/-- A read below `v` along a path whose segment conditions hold is a read below
+    `dissolveAt v` (of the dissolved value), along which the conditions still hold. -/
+private theorem HiddenPathConds.dissolveAt {Γ : BC.LftCtx} {«λ» : Lifetime} {ℓ₀ : LoanId}
+    {v_f : Value} : ∀ {P : PathElems} {v w : Value}, Read v P w →
+      HiddenPathConds Γ «λ» v P →
+      HiddenPathConds Γ «λ» (Value.dissolveAt ℓ₀ v_f v) P ∧
+        Read (Value.dissolveAt ℓ₀ v_f v) P (Value.dissolveAt ℓ₀ v_f w) := by
+  intro P
+  induction P with
+  | nil =>
+      intro v w hr _
+      have hw := Read.det hr (.base rfl rfl)
+      subst hw
+      exact ⟨ShcPath.nil, .base rfl rfl⟩
+  | cons e Q ih =>
+      intro v w hr h
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have hh := ShcPath.head h
+      have hc' := Value.childAt_dissolveAt (ℓ₀ := ℓ₀) (v_f := v_f) hc hh.1
+      obtain ⟨hcond, hread⟩ := ih hrc (ShcPath.tail hc h)
+      have hh' := hh.dissolveAt (ℓ₀ := ℓ₀) (v_f := v_f) hc
+      exact ⟨ShcPath.step hc' hh'.1 hh'.2.1 hh'.2.2.1 hh'.2.2.2 hcond,
+        Read.cons_iff.mpr ⟨_, hc', hread⟩⟩
+
 /-! ## 6 — the deliverable: `sbToSl` for the post-dissolve environment
 
 This replaces `Env.SharedTransform.sbToSl` outright. `Env.SharedTransform` is
@@ -657,6 +778,11 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
+    {π_b₀ : Path} {β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (hborrow : EnvRead Ω π_b₀ (.cyclicMutBorrow ℓ₀ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hdisj : Path.Disjoint π_l π_b₀)
+    (hloanUnique₂ : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω₂ π v → EnvRead Ω₂ π' v' → v.loanId = some ℓ → v'.loanId = some ℓ → π' = π)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt Γ π_l) allowDead)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
     (hnodup₂ : Ω₂.hiddenAdtM.Nodup)
@@ -705,11 +831,122 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩ hαU hU.toBoundAt.boundsVisible
   obtain ⟨x, u₀, hu₀, hx, hU'⟩ : ∃ x u₀, u₀ ∈ U ∧ BC.LftLe Γ u₀ x ∧
       Value.BoundAtLoan Ω₂ (x :: U) (.shrLoan vis_t ℓ γ v_l') := by
-    -- TODO(exadt-w1): the bounds of a shared loan's content along the dissolution of a cyclic
-    -- pair: `Value.BoundAt Ω U v_l` relocated to `Ω₂` (the bounding shared loan, of a lifetime
-    -- above `α₀` hence usable, is kept with a larger lifetime `x`, `sharedLoanTarget`, and the
-    -- logical read is transported along the dissolution).
-    sorry
+    -- the contents are related positionally (`dissolveAt`), or by live segments when they hold
+    -- no part of the dissolved pair; the jump through the dissolved cyclic mutable loan becomes
+    -- the read of the restored value `v_f` at its place
+    let R : Value → Value → Prop := fun v v' => (∃ π, EnvRead Ω π v) ∧
+      (v' = Value.dissolveAt ℓ₀ v_f v ∨
+        (Value.SegLive Γ v v' ∧ ∀ {Q : PathElems} {Α_c : BC.LftSet} {vis : Bool}
+          {α : Option Lifetime} {τ'_f : BC.Value} {τ's : List BC.Value},
+          ¬ Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's)))
+    have hcorrR : ∀ {π : Path} {v v' : Value}, EnvRead Ω π v →
+        Value.DissolveCorr D Δ Γ ℓ₀ v_f v v' → R v v' := by
+      intro π v v' hv hc
+      cases hc with
+      | outer heq => exact ⟨⟨π, hv⟩, Or.inl heq⟩
+      | inner hnoL _ hsteps => exact ⟨⟨π, hv⟩, Or.inr ⟨hsteps.segLive, hnoL⟩⟩
+    have hβ : ¬ BC.LftDead Γ β := by
+      intro hd
+      obtain ⟨b, rfl, hb⟩ := BC.LftLe.live_of_live hα₀Live hα₀β
+      cases hd with
+      | mem hn => exact hn hb
+    refine Value.BoundAtLoan.relocateLive hα₀Live hαU R ?_ ?_ (fun hl hl' => hloanUnique₂ hl hl' rfl rfl) hβ hloan' hU
+    · intro π_o vis_o ℓ_o ρ_o w hro hρo
+      obtain ⟨π_o', vis_o', x, w', hro', hρx, hc⟩ :=
+        hcorr.sharedLoanTarget hro ⟨α₀, hα₀Live, hαU ρ_o hρo⟩
+      exact ⟨π_o', vis_o', x, w', hro', hρx,
+        hcorrR (hro.append (.shrLoan rfl rfl (.base rfl rfl))) hc⟩
+    · intro Γ' Γs ρ ρs π w w' vis₁ α₁ c₁ hconds _ hR hnd hlog
+      have hc₁ : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
+          BC.LftLe Γ' (some ρ) (some y) := fun y hy hle => (hconds y hy hle).1
+      have hc₂ : ∀ y ∈ Ω.lifetimesNL, BC.LftLe Γs (some ρs) (some y) →
+          BC.LftLe Γ (some α₀) (some y) := fun y hy hle => (hconds y hy hle).2
+      refine (fun htk => ?_) (hlog.transportK (Γ' := Γ') (Ω' := Ω₂) (μ := ρ) R
+        (fun _ b => ∃ vis₂ α₂ c₂, b = .shrLoan vis₂ ℓ α₂ c₂)
+        (fun a => a = .shrLoan vis₁ ℓ α₁ c₁) ?fin ?cml ?crb rfl hR)
+      · obtain ⟨w₂, hw₂, vis₂, α₂, c₂, rfl⟩ := htk
+        exact ⟨vis₂, α₂, c₂, hw₂⟩
+      case fin =>
+        intro v v' a P hRv hr hP ha
+        subst ha
+        obtain ⟨⟨πv, hv⟩, hout | ⟨hseg, -⟩⟩ := hRv
+        · subst hout
+          obtain ⟨hP', hr'⟩ := HiddenPathConds.dissolveAt (ℓ₀ := ℓ₀) (v_f := v_f) hr
+            (hP.restrict hv hc₁)
+          exact ⟨_, .read hr' hP', vis₁, α₁, Value.dissolveAt ℓ₀ v_f c₁, by
+            simp only [Value.dissolveAt]⟩
+        · obtain ⟨P', a', hr', hk', hcP⟩ := hseg.read (ℓk := ℓ) hα₀Live (hP.restrict hv hc₂) hr
+            ⟨rfl, hnd, vis₁, α₁, c₁, rfl, .refl rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq)
+          obtain ⟨-, -, vis₂, α₂, c₂, rfl, -⟩ := hk'
+          exact ⟨_, .read hr' (hcP Γ' ρ (hP.restrict hv hc₁)), vis₂, α₂, c₂, rfl⟩
+      case cml =>
+        intro v v' P vis ℓ' Α Α' α b₁ f₁ p₀₁ p₁ c₀₁ cc₁ ts₁ π_b v_c' hRv hr hP hb
+        obtain ⟨⟨πv, hv⟩, hout | ⟨hseg, hnoL⟩⟩ := hRv
+        · subst hout
+          obtain ⟨hP', hr'⟩ := HiddenPathConds.dissolveAt (ℓ₀ := ℓ₀) (v_f := v_f) hr
+            (hP.restrict hv hc₁)
+          by_cases hℓ : ℓ' = ℓ₀
+          · subst hℓ
+            -- the dissolved pair: the content is the retained value, restored at the loan
+            have hπ : π_b = π_b₀ := hwf.borrowUnique hborrow hb rfl rfl
+            subst hπ
+            have hvc := EnvRead.det hb hborrow
+            injection hvc with _ _ _ _ _ _ _ hvc
+            subst hvc
+            refine ⟨v_f, ⟨⟨π_b ++ [PathElem.cycle], hb.append
+                (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))⟩,
+              Or.inr ⟨hdata.sequence.subtypeSteps.segLive, ?_⟩⟩, ?_⟩
+            · exact fun hr₀ => Env.dissolve_retained_noLoan hwf hborrow hloan hdisj
+                (.base rfl rfl) hr₀
+            · intro x hx
+              simp only [Value.dissolveAt] at hr'
+              cases vis with
+              | false => exact HiddenLogicalRead.prepend hr' hP' hx
+              | true =>
+                  refine HiddenLogicalRead.prepend hr' hP' ?_
+                  exact HiddenLogicalRead.prepend (Q := [.loan])
+                    (Read.cons_iff.mpr ⟨v_f, rfl, .base rfl rfl⟩)
+                    (ShcPath.step rfl (fun _ _ _ _ _ _ _ _ _ h => by cases h)
+                      (fun _ _ _ _ _ _ _ _ _ h => by cases h)
+                      (fun _ _ _ _ _ _ _ h => by cases h)
+                      (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h) ShcPath.nil) hx
+          · obtain ⟨π', b₂, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hb', hcc⟩ :=
+              hcorr.cyclicMutBorrowTarget hℓ hb
+            refine ⟨v'_c, hcorrR (hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl)))
+              hcc, fun x hx => ?_⟩
+            simp only [Value.dissolveAt, if_neg hℓ] at hr'
+            exact .cml hr' hP' hb' hx
+        · have hℓ : ℓ' ≠ ℓ₀ := by
+            rintro rfl
+            exact hnoL hr
+          obtain ⟨P', a', hr', hk', hcP⟩ := hseg.read (ℓk := ℓ) hα₀Live (hP.restrict hv hc₂) hr
+            ⟨vis, Α, α, f₁, ts₁, rfl⟩ (fun _ _ _ _ _ _ _ _ heq => by cases heq)
+          obtain ⟨vis₃, Α₃, α₃, f₃, ts₃, rfl⟩ := hk'
+          obtain ⟨π', b₂, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hb', hcc⟩ :=
+            hcorr.cyclicMutBorrowTarget hℓ hb
+          exact ⟨v'_c, hcorrR (hb.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))) hcc,
+            fun x hx => .cml hr' (hcP Γ' ρ (hP.restrict hv hc₁)) hb' hx⟩
+      case crb =>
+        intro v v' P vis ℓ' Α Α' b₀ b₁ b₂ f₀ f₁ p₁ f₂ ts₁ ts₂ π_r v_c' hRv hr hP hl hβ₀
+        have hβmem := hl.cyclicResLoan_mem_lifetimesNL
+        obtain ⟨⟨πv, hv⟩, hout | ⟨hseg, -⟩⟩ := hRv
+        · subst hout
+          obtain ⟨hP', hr'⟩ := HiddenPathConds.dissolveAt (ℓ₀ := ℓ₀) (v_f := v_f) hr
+            (hP.restrict hv hc₁)
+          obtain ⟨π', vis', b₃, ts₃, current', hl', hcc⟩ := hcorr.cyclicResLoanTarget hl
+          refine ⟨current', hcorrR (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
+            hcc, fun x hx => ?_⟩
+          simp only [Value.dissolveAt] at hr'
+          exact .crb hr' hP' hl' (hc₁ _ hβmem hβ₀) hx
+        · obtain ⟨b, hb, hblive⟩ := BC.LftLe.live_of_live hα₀Live (hc₂ _ hβmem hβ₀)
+          cases hb
+          obtain ⟨P', a', hr', hk', hcP⟩ := hseg.read (ℓk := ℓ) hα₀Live (hP.restrict hv hc₂) hr
+            ⟨Α, b₂, f₀, f₁, p₁, ts₁, rfl⟩
+            (fun _ _ _ _ _ _ _ _ heq => by cases heq; exact hblive)
+          obtain ⟨Α₃, b₃, f₀₃, f₃, p₃, ts₃, rfl⟩ := hk'
+          obtain ⟨π', vis', b₄, ts₄, current', hl', hcc⟩ := hcorr.cyclicResLoanTarget hl
+          exact ⟨current', hcorrR (hl.append (Read.cyclicResLoan rfl rfl (Read.base rfl rfl)))
+            hcc, fun x hx => .crb hr' (hcP Γ' ρ (hP.restrict hv hc₁)) hl' (hc₁ _ hβmem hβ₀) hx⟩
   exact ⟨π_l', vis_t, γ, v_l', hloan', .trans hα₀β hβγ, x :: U,
     lftLe_bounds_cons hαU hu₀ hx, hU', hshared'.addBound hu₀ hx⟩
 

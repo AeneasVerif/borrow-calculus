@@ -177,6 +177,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     reservedRecords := h.reservedRecords.wrap rfl rfl
+    segLive := h.segLive.shrLoan (.refl rfl)
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -260,7 +261,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl, rfl,
         .refl rfl, ⟨fun hm hle hsat hview => h.sharedView hm hle hsat hview,
-          fun hle hs => h.satBelow_rev hle hs⟩,
+          fun hle hs => h.satBelow_rev hle hs, h.segLive⟩,
         h.placeEval⟩
     · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=

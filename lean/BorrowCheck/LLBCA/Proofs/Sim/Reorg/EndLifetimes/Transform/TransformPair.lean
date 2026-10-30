@@ -206,6 +206,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         simpa only [List.getElem_set_self (by simpa using hi), hget] using h.reservedRecords
       · rw [List.getElem_set_ne (fun he => hji he.symm)]
         exact Value.ReservedRecordsR.refl (fun _ => .refl) _
+    segLive := Value.SegLive.tupleSet hlookup h.segLive
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -782,6 +783,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
         simpa only [List.getElem_set_self (by simpa using hi), hget] using h.reservedRecords
       · rw [List.getElem_set_ne (fun he => hji he.symm)]
         exact Value.ReservedRecordsR.refl (fun _ => .refl) _
+    segLive := Value.SegLive.adtSet hlookup h.segLive
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap

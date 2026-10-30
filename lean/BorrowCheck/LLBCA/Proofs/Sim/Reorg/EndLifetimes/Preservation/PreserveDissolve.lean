@@ -717,7 +717,9 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       htargetSharedUnique
     borrowUnique := Env.dissolve_borrowUnique hinv.wellFormed
       hborrow hdisj hwrite_b hwrite_l hlinks
-    sbToSl := Env.dissolve_sbToSl hinv.wellFormed hcorr hloan hdata hinv.allValid
+    sbToSl := Env.dissolve_sbToSl hinv.wellFormed hcorr hloan hborrow hdisj
+      (Env.dissolve_loanUnique hinv.wellFormed Finset.Subset.rfl hborrow hdisj hwrite_b hwrite_l
+        hlinks htargetSharedUnique) hdata hinv.allValid
       hrestoredVal₂ hnodup₂ hshrLive
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=

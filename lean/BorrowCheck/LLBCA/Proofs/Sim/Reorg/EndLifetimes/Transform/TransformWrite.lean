@@ -120,6 +120,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.box_sharedView hD
     shcRev := h.shcRev.box
+    segLive := h.segLive.box
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -417,6 +418,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     sharedView := h.fakeMutLoan_sharedView hD α
     shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
       (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+    segLive := h.segLive.fakeMutLoan
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -645,6 +647,7 @@ private theorem Value.EndTransform.ghost {Δ : TyVarCtx}
     sharedView := h.ghost_sharedView ηs
     shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_ghost _)
       (fun _ _ => Value.sharedHiddenConstraints_ghost _)
+    segLive := h.segLive.ghost
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -933,6 +936,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     shcRev := h.shcRev.transparent
       (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
       (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
+    segLive := h.segLive.virtualMutLoan
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1206,6 +1210,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     sharedView := h.bot_sharedView τ
     shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_botSome _)
       (fun _ _ => Value.sharedHiddenConstraints_botSome _)
+    segLive := h.segLive.botSome
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1394,7 +1399,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     Value.EndTransform D Δ Γ Α Λ
       (.var name source) (.var name target) := by
   have hshared :=
-    Value.SharedTransform.var hD name hsourceWf htargetWf
+    Value.SharedTransform.var hD name hsourceWf htargetWf h.segLive
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
@@ -1404,6 +1409,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ
       (Value.SatBelowModeB.of_empty (fun _ => Value.sharedHiddenConstraints_var _)) hview
     shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_var _)
+    segLive := h.segLive.var
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1675,6 +1681,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
       Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hm hview
     shcRev := Value.ShcRev.of_empty
       (fun _ _ => Value.sharedHiddenConstraints_cyclicMutBorrow _ _ _ _ _ _ _)
+    segLive := .of_cyclicMutBorrow
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1902,6 +1909,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     shcRev := h.shcRev.transparent
       (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
       (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
+    segLive := h.segLive.ifThenElse
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

@@ -148,7 +148,8 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed) (name : String)
     (hsourceWf : (Value.var name source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.var name target).WellFormed D Δ Γ Α true) :
+    (htargetWf : (Value.var name target).WellFormed D Δ Γ Α true)
+    (hseg : Value.SegLive Γ source target) :
     Value.SharedTransform D Δ Γ
       (.var name source) (.var name target) := {
   sourceWf := ⟨Α, hsourceWf⟩
@@ -156,6 +157,7 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
   shape := by simp [Value.toBC, BC.Value.shape]
   sharedView := Value.SharedTransform.var_sharedView hD name htargetWf hsourceWf
   shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_var _)
+  segLive := hseg.var
 }
 
 theorem Value.SharedTransform.box {Δ : TyVarCtx}
@@ -172,6 +174,7 @@ theorem Value.SharedTransform.box {Δ : TyVarCtx}
       congrArg BC.Shape.box h.shape
   sharedView := h.box_sharedView hD hsourceWf htargetWf
   shcRev := h.shcRev.box
+  segLive := h.segLive.box
 }
 
 private theorem Value.SharedTransform.ghost_sharedView {Δ : TyVarCtx}
@@ -256,6 +259,7 @@ theorem Value.SharedTransform.ghost {Δ : TyVarCtx}
   sharedView := h.ghost_sharedView hD hsourceWf htargetWf
   shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_ghost _)
     (fun _ _ => Value.sharedHiddenConstraints_ghost _)
+  segLive := h.segLive.ghost
 }
 
 private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
@@ -354,6 +358,7 @@ theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
   sharedView := h.fakeMutLoan_sharedView hD α hsourceWf htargetWf
   shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
     (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+  segLive := h.segLive.fakeMutLoan
 }
 
 /-- A cyclic mutable borrow is a dead mutable borrow that still retains its
@@ -436,6 +441,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
   sharedView := Value.SharedTransform.cyclicMutBorrow_sharedView (Γ := Γ) ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
   shcRev := Value.ShcRev.of_empty
     (fun _ _ => Value.sharedHiddenConstraints_cyclicMutBorrow _ _ _ _ _ _ _)
+  segLive := .of_cyclicMutBorrow
 }
 
 private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
@@ -522,6 +528,7 @@ theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
   shcRev := h.shcRev.transparent
     (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
     (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
+  segLive := h.segLive.virtualMutLoan
 }
 
 private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
@@ -598,6 +605,7 @@ theorem Value.SharedTransform.bot {Δ : TyVarCtx}
   sharedView := h.bot_sharedView τ
   shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_botSome _)
     (fun _ _ => Value.sharedHiddenConstraints_botSome _)
+  segLive := h.segLive.botSome
 }
 
 private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
@@ -696,6 +704,7 @@ theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
   shape := by simpa [Value.toBC, BC.Value.shape] using h.shape
   sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf
   shcRev := h.shcRev.mutBorrow ℓ α₀ α τ_p_0 τ_p α τ_p_0 τ_p
+  segLive := h.segLive.mutBorrow
 }
 
 private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
@@ -794,6 +803,7 @@ theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
   sharedView := h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf
   shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_shrLoan _ _ _)
     (fun _ _ => Value.sharedHiddenConstraints_shrLoan _ _ _)
+  segLive := h.segLive.shrLoan (.refl rfl)
 }
 
 private theorem Value.SharedTransform.tuple_shape {Δ : TyVarCtx}
@@ -926,6 +936,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
     shape := h.tuple_shape hlookup
     sharedView := h.tuple_sharedView hlookup hD hsourceWf htargetWf
     shcRev := h.shcRev.tupleSet hlookup
+    segLive := Value.SegLive.tupleSet hlookup h.segLive
   }
 private theorem Value.SharedTransform.adt_shape {target : Value}
     {T : String} {n? : Nat} {cons : Bool}
@@ -1092,6 +1103,7 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
     shape := Value.SharedTransform.adt_shape
     sharedView := h.adt_sharedView hlookup hD hsourceWf htargetWf
     shcRev := h.shcRev.adtSet hlookup
+    segLive := Value.SegLive.adtSet hlookup h.segLive
   }
 private theorem Value.SharedTransform.tuples_shape {Δ : TyVarCtx}
     {Γ : LftCtx} {vs vs' : List Value}
@@ -1196,6 +1208,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
   sharedView :=
     Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf
   shcRev := Value.ShcRev.tuples hlen (fun i hi => (hcomponents i hi).shcRev)
+  segLive := Value.SegLive.tuples hlen (fun i hi => (hcomponents i hi).segLive)
 }
 
 private theorem Value.SharedTransform.adts_shape
@@ -1330,6 +1343,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
   sharedView :=
     Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf
   shcRev := Value.ShcRev.adts hlen (fun i hi => (hcomponents i hi).shcRev)
+  segLive := Value.SegLive.adts hlen (fun i hi => (hcomponents i hi).segLive)
 }
 
 private theorem Value.SharedTransform.ifThenElse_shape {Δ : TyVarCtx}
@@ -1431,6 +1445,7 @@ theorem Value.SharedTransform.ifThenElse {Δ : TyVarCtx}
   shcRev := h.shcRev.transparent
     (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
     (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
+  segLive := h.segLive.ifThenElse
 }
 
 theorem Value.sharedTransform_write {Δ : TyVarCtx}
@@ -1494,11 +1509,15 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
       subst old
       exact hlocal
   | @var source new target inner out name P Q
-      hsource hP htarget hinner =>
-      intro hsourceWf htargetWf _ _
+      hsource hP htarget hinner ih =>
+      intro hsourceWf htargetWf hread hlocal
       subst source
       subst target
+      subst P
+      obtain ⟨_, _, hinnerWf, _⟩ := id hsourceWf
+      obtain ⟨_, _, houtWf, _⟩ := id htargetWf
       exact Value.SharedTransform.var hD name hsourceWf htargetWf
+        (ih hinnerWf houtWf (hread.after_child rfl) hlocal).segLive
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf htargetWf hread hlocal

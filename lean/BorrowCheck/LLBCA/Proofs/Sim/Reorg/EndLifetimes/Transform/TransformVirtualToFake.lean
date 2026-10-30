@@ -233,6 +233,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => sorry))
     sharedLoanUnique := ?_
     reservedRecords := hsteps.reservedRecords.wrap rfl rfl
+    segLive := hsteps.segLive.virtualToFake
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -287,7 +288,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     exact ⟨Q', vis', δ, inner', htarget, hbranches, hle,
       ⟨fun hm hle' hsat hview => hinnerSteps.sharedSubtypeB_of_le hD hm hle' (BC.Ctx.Le.refl _)
           (BC.Ctx.Le.refl _) hle' hinnerWf hsat hview,
-        fun _ hs => hinnerSteps.satBelow_rev hs⟩,
+        fun _ hs => hinnerSteps.satBelow_rev hs, hinnerSteps.segLive⟩,
       fun hpe hcap => by
         obtain ⟨out', π', hpe', hstepsOut⟩ :=
           hinnerSteps.placeEval_sameEnv hpe hcap _

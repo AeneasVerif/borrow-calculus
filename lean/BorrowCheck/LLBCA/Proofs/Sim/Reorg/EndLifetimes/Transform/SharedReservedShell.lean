@@ -248,6 +248,12 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
         exact h.shcRev.transparent
           (fun _ _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)
           (fun _ _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)
+  segLive := by
+    cases s with
+    | loan res ℓ α₀ α p vis β₀ β f ts => exact h.segLive.resLoan
+    | cyclicLoan vis ℓ Α_c β₀ β f ts => exact .of_cyclicResLoan
+    | activatedLoan α p c β f ηs => exact h.segLive.activatedResLoan
+    | activatedBorrow α p β f => exact h.segLive.activatedResBorrow
 
 end BorrowCheck.LLBCA
 

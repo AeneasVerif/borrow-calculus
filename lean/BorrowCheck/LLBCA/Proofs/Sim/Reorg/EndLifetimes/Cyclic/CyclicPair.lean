@@ -1378,6 +1378,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
     sharedView := fun hm _ _ hview =>
       Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hm hview
     shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_mutLoan _ _ _ _ _ _)
+    segLive := .of_mutLoan
   }
 
 /-- Shared views of a mutable borrow whose fixed lifetime is dead survive its
@@ -1498,6 +1499,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
     sharedView := fun hm hΓ _ hview =>
       Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hm hΓ hview
     shcRev := Value.ShcRev.of_deadMutBorrow hfixed
+    segLive := .of_deadMutBorrow hfixed
   }
 
 /-- The root value written at `π_b` is well formed, packaged the way
@@ -1977,6 +1979,7 @@ theorem Env.cyclicPairCreated
     borrowUnique :=
       Env.cyclicPair_borrowUnique hwf.borrowUnique hborrow hwriteInner hwrite
     sbToSl := htransform.sbToSl hwf hlive
+      (Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan hwriteInner hwrite)
   }, hnosb₁⟩
 
 theorem EnvWrite.cyclicBorrow_target_geometry

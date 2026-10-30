@@ -110,7 +110,8 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     shape := by simp only [Value.toBC, BC.Value.shape]
     sharedView := fun hm hΓ _ hs => hs.cut_crb_view hD hw hd hm rfl hΓ
     shcRev := Value.ShcRev.of_empty
-      (fun _ _ => Value.sharedHiddenConstraints_cyclicResBorrow _ _ _ _ _ _ _ _) }
+      (fun _ _ => Value.sharedHiddenConstraints_cyclicResBorrow _ _ _ _ _ _ _ _)
+    segLive := .of_deadCyclicResBorrow hd }
 
 private theorem SharedSubtypeVTB.return_crl_view {U : List (Option Lifetime)} {D : BC.DeclCtx}
     {Δ : TyVarCtx}
@@ -236,7 +237,8 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     shape := ?_
     sharedView := fun hm hΓ _ hs => hs.return_crl_view hD hw hwReturned hto hviews hm rfl hΓ
     shcRev := Value.ShcRev.of_empty
-      (fun _ _ => Value.sharedHiddenConstraints_cyclicResLoan _ _ _ _ _ _ _) }
+      (fun _ _ => Value.sharedHiddenConstraints_cyclicResLoan _ _ _ _ _ _ _)
+    segLive := .of_cyclicResLoan }
   · cases vis with
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
     | true => simp only [↓reduceIte, Value.toBC, hto, BC.Value.shape]

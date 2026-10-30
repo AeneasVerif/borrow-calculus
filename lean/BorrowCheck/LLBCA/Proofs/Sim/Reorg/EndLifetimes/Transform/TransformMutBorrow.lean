@@ -167,6 +167,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     reservedRecords := h.reservedRecords.wrap rfl rfl
+    segLive := h.segLive.mutBorrow
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
