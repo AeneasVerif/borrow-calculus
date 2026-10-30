@@ -176,7 +176,8 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       subtypedValSequence D Δ (.ext Γ) Α Λ source (τ_f :: τs) target)
     (hto : target.toBC = latestFuture τ_f τs)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
-    (hβ : BC.LftLe Γ β (some α)) :
+    (hβ : BC.LftLe Γ β (some α))
+    (hcyc : target.cyclicSet ⊆ source.cyclicSet) (huniq : source.CyclicUnique) :
     Value.EndTransform D Δ Γ Α Λ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.fakeMutLoan β target) := by
@@ -226,13 +227,11 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
         | field i | ifThenElse => simp [Value.childAt] at hc)
-      -- TODO(exadt-w3): `ContentRel v w → RetainedTransform v w`: Subtype-CyclicMutableBorrow
-      -- / -CyclicReservedLoan now subtype the retained content; `placeEval` needs place
-      -- evaluation along content subtyping steps and `hasType` (typing at the loan's future
-      -- type) is not preserved (Re-review 10 link).
-      rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => sorry))
+      rfl rfl trivial trivial (hsteps.cyclicLinks.of_cyclicSet (fun _ => .refl) hcyc huniq)
     sharedLoanUnique := ?_
-    reservedRecords := hsteps.reservedRecords.wrap rfl rfl
+    reservedRecords :=
+      (Value.ReservedRecordsR.of_cyclicSet (fun _ => .refl) hlinks.reservedRecords hcyc
+        huniq).wrap rfl rfl
     segLive := hsteps.segLive.virtualToFake
     borrowEdgeOrigin := ?_
   }
