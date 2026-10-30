@@ -177,17 +177,13 @@ private theorem cyclicActivation_sharedBorrow_origin
   · exact (hw.shrBorrow_not_ancestor hn).elim
 
 include hwf hloan hborrow hcut hto hwrite hwCut hbindings in
-/-- Activating a cyclic reserved borrow keeps the environment well formed. The reserved
-    borrow's lifetimes are not hidden in `current` (`hrb`, the reserved-borrow conjunct of
-    `hidden_wf`, with `α₀` dead and hidden lifetimes live), which the transport of the
-    forgettabilities of `has_type(current, τ_p)` needs (`Env.activateCyclic_reservedPairs`). -/
+/-- Activating a cyclic reserved borrow keeps the environment well formed. -/
 theorem Env.activateCyclic_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l)
     (hforget : Forgettable₀ D Δ (.ext Γ) ∅ true current)
-    (hnosb : Ω.NoHardShrBorrow Γ)
-    (hrb : HiddenRBOk Γ α₀ α_b β_b) (hcurHid : current.hiddenOf.toFinset ⊆ Γ.hidden) :
+    (hnosb : Ω.NoHardShrBorrow Γ) :
     Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
@@ -222,15 +218,13 @@ theorem Env.activateCyclic_wellFormed
         exact Forgettable.of_hiddenOf_eq (w := current)
           (Forgettable.write hcut hborrow (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC])
             (by simp [Value.hiddenAdt]) (by simp [Value.retained])
-            (fun hf => hf.resBorrow_makeCyclic (fun h => absurd h Bool.false_ne_true)) hforget)
+            (fun hf => hf.resBorrow_makeCyclic) hforget)
           (hcut.hiddenOf_congr hborrow (by simp [Value.hiddenAdt]) (by simp [Value.retained]))
     | true =>
         exact Forgettable.of_hiddenOf_eq (w := current)
           (ForgettableU.write_extLike hcut hborrow (by simp only [↓reduceIte, Value.toBC]; rfl)
             (by simp [Value.hiddenAdt]) (by simp [Value.retained])
-            (fun hΓe hΓc hf => hf.resBorrow_makeCyclic (fun _ =>
-              ⟨by simp [BC.ExtLftCtx.NotForbidden, BC.ExtLftCtx.forbidden, hΓe, hΓc],
-                by simp [BC.ExtLftCtx.NotForbidden, BC.ExtLftCtx.forbidden, hΓe, hΓc]⟩))
+            (fun _ _ hf => hf.resBorrow_makeCyclic)
             rfl rfl hforget)
           (hcut.hiddenOf_congr hborrow (by simp [Value.hiddenAdt]) (by simp [Value.retained]))
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
@@ -280,19 +274,8 @@ theorem Env.activateCyclic_wellFormed
     -- loan's base future type / borrow's promised type needs a transport keeping the hidden
     -- lifetimes (`c.hiddenOf ≤ c'.hiddenOf`, `HasType.ofSubtypeBack_at`).
     sorry
-  have hα₀H : α₀ ∉ current.hiddenOf := fun h =>
-    hdead.not_live (Γ.hiddenLive (hcurHid (Multiset.mem_toFinset.mpr h)))
-  have hαK : α_b ∉ current.hiddenOf := fun h => by
-    have he := hrb.1.2 (hcurHid (Multiset.mem_toFinset.mpr h))
-    subst he
-    exact hα₀H h
-  have hβK : ∀ b, β_b = some b → b ∉ current.hiddenOf := fun b hb h => by
-    have he := hrb.2.1 b hb (hcurHid (Multiset.mem_toFinset.mpr h))
-    subst he
-    exact hα₀H h
   have hreserved :=
     Env.activateCyclic_reservedPairs hloan hborrow hcut hto hwrite hwf hcurrent hfuture hcontents
-      hαK hβK
   have hcutOrigin {Q w} {a : ReturnObservation} (hr : Read cut Q w) (ha : a.At w) :
       ∃ R u, Read current R u ∧ a.At u := by
     rcases hcut.read_cases hr with ⟨hd, hs⟩ | ⟨R, he, hi⟩ |

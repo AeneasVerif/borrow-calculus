@@ -245,8 +245,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀))
     {Γv : LftCtx} (hval : current.AllValidLifetimes Γv)
-    (hsrcHidden : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden)
-    (hrb : current.HiddenRBs (Γ.killSet Alpha)) :
+    (hsrcHidden : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     ∃ cut, Write current P
         (if res_b then
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -320,33 +319,9 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [h0, h0', Multiset.sub_zero, Multiset.zero_sub]
         exact Multiset.zero_le _) trivial
       (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) (BCOriginStep.refl hto)
-      (Value.newBC_of_subset (hto ▸ subset_rfl)) (fun {Γ'} {_} {_} {_} {_} {_} hL hf => ?_)
+      (Value.newBC_of_subset (hto ▸ subset_rfl)) (fun {_} {_} {_} {_} {_} {_} _ hf => ?_)
     rw [h0, h0', Multiset.sub_zero, add_zero]
-    obtain ⟨hex, -, hcons⟩ := hL
-    have hnf : ∀ {o : Option Lifetime}, (∀ b, o = some b → b ∉ (Γ.killSet Alpha).hidden) →
-        Γ'.NotForbidden o := by
-      intro o ho b hb hmem
-      simp only [BC.ExtLftCtx.forbidden, hex, Finset.empty_union] at hmem
-      exact ho b hb (hcons hmem)
-    /- The lifetimes of the reserved borrow are not hidden in `kill(Γ, Α)` (so not forbidden in
-       the leaf context, which consumes only hidden lifetimes): by the reserved-borrow conjunct
-       of `hidden_wf`, a hidden one is `α₀`, which is dead in `kill(Γ, Α)`. -/
-    obtain ⟨⟨-, hαhid⟩, hβhid, -⟩ := hrb P _ _ _ _ _ _ _ _ _ _ hr
-    have hnotα₀ : α₀ ∉ (Γ.killSet Alpha).hidden := fun hm =>
-      hd.not_live ((Γ.killSet Alpha).hiddenLive hm)
-    have hnh : α_b ∉ (Γ.killSet Alpha).hidden ∧
-        ∀ b, β_b = some b → b ∉ (Γ.killSet Alpha).hidden := by
-      refine ⟨fun hm => ?_, fun b hb hm => ?_⟩
-      · have he := hαhid hm
-        subst he
-        exact hnotα₀ hm
-      · have he := hβhid b hb hm
-        subst he
-        exact hnotα₀ hm
-    refine ForgettableU.resBorrow_makeCyclic (fun _ => ⟨hnf ?_, hnf hnh.2⟩) hf
-    intro b hb
-    cases hb
-    exact hnh.1
+    exact ForgettableU.resBorrow_makeCyclic hf
   refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD hw (fun h => by cases h)
     hr hwrite ?_ ?_ he hf hsub (BCOriginStep.refl hto) hval hnv
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
@@ -361,8 +336,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain rfl := hm rfl
     exact hmk hold
   · intro μ Α' Y Y' inside _ hsh _ _ hforget
-    exact (hforget.resBorrow_makeCyclic (fun _ =>
-      ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩)).mono_budget (hsh.mono (by
+    exact hforget.resBorrow_makeCyclic.mono_budget (hsh.mono (by
       simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
       exact Multiset.zero_le _))
 
@@ -398,9 +372,6 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
       (hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h))
       hborrow hdead (hinv.allValid.read hloan).2.2.2.2.1
       (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
-      ((hinv.hiddenInv.hiddenRBs.read hloan).of_read (Read.cons_iff.mpr ⟨current,
-        (rfl : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).childAt .loan =
-          some current), .base rfl rfl⟩))
   let loanNew := if res then
     Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
       (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) current.hiddenOf.toList
@@ -1043,36 +1014,13 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         cases res_b with
         | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.own]
         | true => simp only [↓reduceIte, Value.own]
-      /- The lifetimes of the reserved borrow are not hidden in `kill(Γ, Α)` (so not forbidden
-         in the leaf context): by the reserved-borrow conjunct of `hidden_wf`, a hidden one is
-         `α₀`, which is dead in `kill(Γ, Α)`. -/
-      obtain ⟨⟨-, hαhid⟩, hβhid, -⟩ :=
-        hinv.hiddenInv.hiddenRBs π_b _ _ _ _ _ _ _ _ _ _ hborrow
-      have hnotα₀ : α₀ ∉ (Γ.killSet Alpha).hidden := fun hm =>
-        hdead.not_live ((Γ.killSet Alpha).hiddenLive hm)
-      have hnh : α_b ∉ (Γ.killSet Alpha).hidden ∧
-          ∀ b, β_b = some b → b ∉ (Γ.killSet Alpha).hidden := by
-        refine ⟨fun hm => ?_, fun b hb hm => ?_⟩
-        · have he := hαhid hm
-          subst he
-          exact hnotα₀ hm
-        · have he := hβhid b hb hm
-          subst he
-          exact hnotα₀ hm
       refine Value.EndWriteLeaf.of_step hinv.wellFormed.declsWf (hwB.weak hinv.wellFormed.declsWf)
         (by rw [h0]; exact Multiset.zero_le _)
         (by rw [h0, hownNew]; simp only [Multiset.coe_nil, tsub_zero, Multiset.zero_sub, zero_add]; exact le_rfl)
         trivial (by rw [h0]; simp) (BCOriginStep.refl hBorrowImage)
         (Value.newBC_of_subset (hBorrowImage ▸ subset_rfl)) ?_
-      intro Γ' μ Α Y U inside hL hf
-      obtain ⟨hex, -, hcons⟩ := hL
-      have hnf : ∀ {o : Option Lifetime}, (∀ b, o = some b → b ∉ (Γ.killSet Alpha).hidden) →
-          Γ'.NotForbidden o := by
-        intro o ho b hb hmem
-        simp only [BC.ExtLftCtx.forbidden, hex, Finset.empty_union] at hmem
-        exact ho b hb (hcons hmem)
-      have hchain := hf.resBorrow_mutBorrowImage (fun _ =>
-        ⟨hnf (fun b hb => by cases hb; exact hnh.1), hnf hnh.2⟩)
+      intro Γ' μ Α Y U inside _ hf
+      have hchain := hf.resBorrow_mutBorrowImage
       /- TODO(exadt-w3): Forgettable-MutableBorrow of `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, returned)` in
          the leaf context `Γ'` (consuming hidden lifetimes of `kill(Γ, Α)`), at the budget raised
          by `hidden(returned)`, from `hchain`, the `chain_forget` of the image

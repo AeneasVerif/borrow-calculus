@@ -73,6 +73,7 @@ public import BorrowCheck.BC.Proofs.ExtSubtyping
 public import BorrowCheck.BC.Proofs.ExtDeadNorm
 public import BorrowCheck.BC.Proofs.ExtEquivCtx
 public import BorrowCheck.BC.Proofs.ExtUnseal
+public import BorrowCheck.BC.Proofs.ExtResBorrowSource
 public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import BorrowCheck.BC.Proofs.ExtEndLifetimes
 public import BorrowCheck.BC.Proofs.ExtFnPtrShared

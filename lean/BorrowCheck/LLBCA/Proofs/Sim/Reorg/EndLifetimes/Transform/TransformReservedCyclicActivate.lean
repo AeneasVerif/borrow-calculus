@@ -176,15 +176,11 @@ private theorem activationCutNew_own :
 
 /-- The activated borrow is forgotten as the reserved borrow it replaces: the activated
     reserved borrow reads the same image `resBorrow α_b latest β τ_f`, the cyclic reserved
-    borrow below it the mutable-borrow view `&β mut τ_f latest(τ_p, τ⃗)`, reached by the
-    ExtSubtype-ReservedBorrow-Right prefix, for which `α_b` and `β_b` must not be forbidden
-    in `Γ`. (Without that hypothesis the chain can only be replayed on the mutable-borrow view
-    where -ReservedBorrow-Activate is not nested under a wrapper the same step introduces,
-    -MutableLoan-Right / -SharedLoan-Right, which need a reflexive step
-    `&β mut τ_f latest ≤ itself`, i.e. `no_forbidden` of `τ_f` and `latest(τ_p, τ⃗)`.) -/
+    borrow below it the mutable-borrow view `&β mut τ_f latest(τ_p, τ⃗)`, whose `chain_forget`
+    follows from that of the reserved-borrow image whatever `α_b`
+    (`chainForget.mutBorrow_of_resBorrow_any`). -/
 private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
-    (hnf : res_b = true → Γ.NotForbidden (some α_b) ∧ Γ.NotForbidden β_b)
     (h : ForgettableU D Δ Γ μ Α Y U inside
       (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)) :
     ForgettableU D Δ Γ μ Α Y U inside
@@ -199,49 +195,8 @@ private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Opti
     | false => exact .cyclicResBorrow rfl (hbcF rfl)
     | true =>
       exact .activatedResBorrow rfl (hbcT rfl)
-        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) (hnf rfl)))
+        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow_any (α := some α_b)))
   | _ => simp only [reduceCtorEq] at *
-
-/-- The reservation and borrow lifetimes of the reserved borrow are not forbidden where its
-    image is free of forbidden lifetimes. -/
-private theorem resBorrow_notForbidden_of_image {Γ : BC.ExtLftCtx}
-    (h : Γ.NoForbidden (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC) :
-    res_b = true → Γ.NotForbidden (some α_b) ∧ Γ.NotForbidden β_b := by
-  intro hres
-  subst hres
-  simp only [Value.toBC] at h
-  obtain ⟨hα, -, hβ, -⟩ := BC.ExtLftCtx.NoForbidden.resBorrow_parts h
-  simp only [BC.LftVar.toFree?_monadLift] at hα hβ
-  exact ⟨hα, hβ⟩
-
-/-- The reservation and borrow lifetimes of the reserved borrow are not forbidden in a context
-    whose forbidden lifetimes lie in a set `K` avoiding them. -/
-private theorem resBorrow_notForbidden_of_subset {Γ : BC.ExtLftCtx} {K : Finset Lifetime}
-    (hαK : α_b ∉ K) (hβK : ∀ b, β_b = some b → b ∉ K) (hΓK : Γ.forbidden ⊆ K) :
-    res_b = true → Γ.NotForbidden (some α_b) ∧ Γ.NotForbidden β_b := by
-  intro _
-  refine ⟨fun a ha hf => ?_, fun a ha hf => hβK a ha (hΓK hf)⟩
-  cases ha
-  exact hαK (hΓK hf)
-
-/-- Forgettable-Adt's field contexts forbid at most what their parent forbids. -/
-private theorem forbidden_fieldCtx_subset {Γ : BC.ExtLftCtx} {K : Finset Lifetime}
-    (c : List BC.LftOptConstraint) (cons : Bool) (hΓK : Γ.forbidden ⊆ K) :
-    ((Γ.extendC c).withConsumed (if cons then (Γ.extendC c).consumed else ∅)).forbidden ⊆ K := by
-  intro a ha
-  apply hΓK
-  cases cons with
-  | false =>
-    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC,
-      BC.ExtLftCtx.extend, Bool.false_eq_true, ↓reduceIte, Finset.union_empty,
-      Finset.mem_inter] at ha
-    exact Finset.mem_union_left _ ha.1
-  | true =>
-    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC,
-      BC.ExtLftCtx.extend, ↓reduceIte, Finset.mem_union, Finset.mem_inter] at ha ⊢
-    rcases ha with ha | ha
-    case inl => exact Or.inl ha.1
-    case inr => exact Or.inr ha
 
 /-- Every positional typing of the reserved borrow is one of the activated borrow replacing
     it: a reserved borrow is only typed by HasType-Exact, -Tail and -Bot, which read its
@@ -265,9 +220,7 @@ private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftS
   | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     subst hv
     refine .bot htgt hY hc (activationCut_image ▸ hch) hxf hcompat
-      (Forgettable.of_resBorrow_activate
-        (resBorrow_notForbidden_of_image (ℓ := ℓ) (α₀ := α₀) (p_b := p_b) (ts_b := ts_b)
-          (β₀ := β₀) (f_b_0 := f_b_0) (f_b := f_b) (BC.ExtLftCtx.noForbidden_ext _ _)) hf) ?_
+      (Forgettable.of_resBorrow_activate hf) ?_
       (activationCut_image ▸ hnf)
     unfold CompatType at hct ⊢
     rw [activationCut_image]
@@ -622,30 +575,22 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
 
 include hloan hborrow hcut hto hwrite in
 /-- The reserved pairs after activating a cyclic reserved borrow. The forgettabilities along the
-    write are transported in the contexts of `has_type(current, τ_p)`, which forbid only hidden
-    lifetimes of `current`; the reservation and borrow lifetimes of the reserved borrow avoid
-    them (`hαK`, `hβK`). -/
+    write are transported in the contexts of `has_type(current, τ_p)`
+    (`Forgettable.of_resBorrow_activate`, whatever the reserved borrow's lifetimes). -/
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l)
-    (hcontents : Ω'.CyclicContents D Δ Γ)
-    (hαK : α_b ∉ current.hiddenOf) (hβK : ∀ b, β_b = some b → b ∉ current.hiddenOf) :
+    (hcontents : Ω'.CyclicContents D Δ Γ) :
     Ω'.ReservedPairs D Δ Γ := by
-  have hαK' : α_b ∉ current.hiddenOf.toFinset := fun h => hαK (Multiset.mem_toFinset.mp h)
-  have hβK' : ∀ b, β_b = some b → b ∉ current.hiddenOf.toFinset :=
-    fun b hb h => hβK b hb (Multiset.mem_toFinset.mp h)
   have htype : HasType D Δ Γ ∅ cut p_b :=
     HasType.write_congr_in (Ok := fun u Q =>
         Read u Q (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
       activationCut_image activationCutNew_hiddenAdt activationCutNew_retained
       (fun ht => HasTypeY.of_resBorrow_activate rfl ht) (fun hok hc => hok.after_child hc)
       current.hiddenOf.toFinset
-      (fun hΓK _ hr hw hf =>
-        ForgettableU.write_in (R := fun Γ' => Γ'.forbidden ⊆ current.hiddenOf.toFinset)
-          (fun c cons hR => forbidden_fieldCtx_subset c cons hR) hw hr activationCut_image
-          activationCutNew_hiddenAdt activationCutNew_retained
-          (fun hR hf' => Forgettable.of_resBorrow_activate
-            (resBorrow_notForbidden_of_subset hαK' hβK' hR) hf') hΓK hf)
+      (fun _ _ hr hw hf =>
+        ForgettableU.write hw hr activationCut_image activationCutNew_hiddenAdt
+          activationCutNew_retained (fun hf' => Forgettable.of_resBorrow_activate hf') hf)
       hcurrent subset_rfl hborrow hborrow hcut
   constructor
   · intro π reserved visible k a₀ b₀ b a p f ts c hr
