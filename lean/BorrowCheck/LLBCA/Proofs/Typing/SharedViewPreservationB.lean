@@ -171,13 +171,16 @@ theorem SharedSubtypeVTB.trans_mutLoanRight {U : List (Option Lifetime)} {Δ : T
     exact (SharedSubtypeVT.trans BC.ExtSubtypeMode.isShared_sharedStrict hD hwf hsat
       (.mutLoanRight rfl hv) hbc).toVTB_strict rfl U
   case inr =>
-    /- TODO(exadt-w1): a bounded view through SharedSubtype-MutableLoan-Right composed with a
-       BC step in `shared-exists(ρ)` (the anchor of the stored-view rules:
-       Subtype-VirtualMutableLoan-DeadLeft, the mutable loan given back, the cyclic reserved
-       loan returned): `SharedSubtypeVTB.trans` also requires `Value.AllValidLifetimes Γ' w` (to
-       push the SharedSubtype-Lower nodes of the composition below the bounds), and `w` (a value
-       of a subtyping chain or a value given back) may hold dead lifetimes. -/
-    sorry
+    /- The composition is taken with the extra bound `∅`: the SharedSubtype-Lower nodes it may
+       create are then in dead modes, where the loan rules lower without the liveness of the
+       lifetimes of `w` (`SharedSubtypeVTB.trans_or`); the extra bound is then dropped. -/
+    subst hmρ
+    have hv0 : SharedSubtypeVTB D Δ (none :: U) Γ' (.sharedExists ρ) w (.mutLoan β τ_view) :=
+      .mutLoanRight rfl (hv.toVTB_strict rfl _)
+    have hc := SharedSubtypeVTB.trans_or (BC.ExtSubtypeMode.isShared_sharedExists _) hD hwf hsat
+      (Value.SatBelowModes.of_none List.mem_cons_self)
+      (fun _ _ => Or.inr List.mem_cons_self) hv0 hbc
+    exact hc.mapBounds U (fun _ hρ u hu => hρ u (List.mem_cons_of_mem _ hu))
 
 /-- **The anchor of the stored-view rules**: a well-formed value `w` whose conversion is a
     stored view `τ_view` is seen at `&mut_loan β τ_view` (SharedSubtype-MutableLoan-Right over
