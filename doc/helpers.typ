@@ -326,6 +326,8 @@
 #let pshc(g, m, v) = $#box[#raw("shared_hidden_constraints")$(#g, #m, #v)$]$
 /// cyclic_sets_covered(Γ, Ω): the sets Α_c of cyclic pairs are covered by BC-visible lifetimes
 #let pcyccovered(g, o) = $#box[#raw("cyclic_sets_covered")$(#g, #o)$]$
+/// witnesses_visible(Γ, Ω): the shared-loan witnesses of the stored subtype sequences are BC-visible
+#let pwitvisible(g, o) = $#box[#raw("witnesses_visible")$(#g, #o)$]$
 /// σ_nl(Ω): σ(Ω) leaving the layout annotations unchanged
 #let lsubstnl(sigma, x) = $#sigma _#kw("nl") (#x)$
 /// hidden_constraints_valid(Γ, Ω): validity of the hidden constraints

@@ -441,8 +441,22 @@ where (@sec-llbca-outer-shared-loans):
   an anchor set is a set $Alpha_l = #plftfilter($Gamma$, $beta_0$, $Alpha_b$)$ with $#jread($Omega$, $pi_"src"$, $v_"src"$)$ and
   $#jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$, $Alpha_b$, $pi_b$)$.
 
+The shared-loan witnesses are *visible* in $Gamma$ and $Omega$, written $#pwitvisible($Gamma$, $Omega$)$,
+if for every mutable, cyclic mutable, virtual mutable, reserved or cyclic reserved loan of $Omega$ with
+stored types $tau_f$, $tau_s$, and every reserved or cyclic reserved borrow of $Omega$ with initial lifetime
+$beta_0$ and stored types $tau_p$, $tau_s$, the sequence
+$#psubtype_sequence($cal(D)$, $Delta$, $#lxext($Gamma$)$, $Alpha'$, $tau$, $tau_s$)$ (with $tau = tau_f$ and
+$Alpha' = Alpha$ for the loans, $tau = tau_p$ and $Alpha' = #plftfilter($Gamma$, $beta_0$, $Alpha$)$ for the
+borrows, where $Alpha$ is such that $#jread($Omega$, $pi_"src"$, $v_"src"$)$ and
+$#jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$, $Alpha$, $pi$)$ with $pi$ the path
+of the loan or borrow) has derivations in which every application of ExtSubtype-SharedLoan from $#tshrl($alpha^?$, $tau'$)$ to
+$#tshrl($beta^?$, $tau''$)$, and of ExtSubtype-SharedLoan-Subsumed with witness $beta^?$ from
+$#tshrl($alpha^?$, $tau'$)$, satisfies $beta^? = alpha^?$, $Gamma tack.r #ldead($alpha^?$)$ or
+$beta^? in #tobc($Gamma$).#kw("live")$.
+
 The predicates $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, $#phcvalid($Gamma$, $Omega$)$,
-$#pshcclosed($Gamma$, $Omega$)$ and $#pcyccovered($Gamma$, $Omega$)$ are conjuncts of the simulation invariant (@sec-llbca-bc-sim).
+$#pshcclosed($Gamma$, $Omega$)$, $#pcyccovered($Gamma$, $Omega$)$ and $#pwitvisible($Gamma$, $Omega$)$ are
+conjuncts of the simulation invariant (@sec-llbca-bc-sim).
 
 = Path Access <sec-llbca-path-access>
 
@@ -5843,8 +5857,8 @@ context $Gamma$ (in practice: we end $gamma$).
 
 We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
 invariant, not stated in this document apart from its conjuncts $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$,
-$#phcvalid($Gamma$, $Omega$)$, $#pshcclosed($Gamma$, $Omega$)$ and $#pcyccovered($Gamma$, $Omega$)$
-(@sec-llbca-lifetime-contexts),
+$#phcvalid($Gamma$, $Omega$)$, $#pshcclosed($Gamma$, $Omega$)$, $#pcyccovered($Gamma$, $Omega$)$ and
+$#pwitvisible($Gamma$, $Omega$)$ (@sec-llbca-lifetime-contexts),
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
 for the set of symbolic identifiers occurring in it. BC runs in the BC view $#tobc($Gamma$)$ of the
