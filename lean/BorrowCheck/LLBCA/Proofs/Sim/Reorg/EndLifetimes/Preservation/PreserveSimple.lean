@@ -441,6 +441,24 @@ private theorem SimpleEndPair.own_eq {Γ : BC.LftCtx} {old new : Value}
   | fakeMutLoan hold hnew => subst hold hnew; rfl
   | cyclicMutLoan hold hnew _ => subst hold hnew; rfl
 
+/-- A simple end step keeps every retained value, hence the cyclic nodes. -/
+private theorem SimpleEndPair.cyclicSet_eq {Γ : BC.LftCtx} {old new : Value}
+    (h : SimpleEndPair Γ old new) : new.cyclicSet = old.cyclicSet := by
+  cases h with
+  | resLoanKeep hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+  | resBorrowKeep hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+  | cyclicResBorrowKeep hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+  | activatedResLoan hold hnew => subst hold hnew; simp only [Value.cyclicSet]
+  | activatedResBorrow hold hnew => subst hold hnew; simp only [Value.cyclicSet]
+  | deadMutBorrow hold hnew => subst hold hnew; simp only [Value.cyclicSet]
+  | deadShrBorrow hold hnew => subst hold hnew; simp only [Value.cyclicSet]
+  | shrBorrowKeep hold hnew => subst hold hnew; simp only [Value.cyclicSet]
+  | shrLoan hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+  | mutBorrowKeep hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+  | cyclicMutBorrowKeep hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+  | fakeMutLoan hold hnew => subst hold hnew; simp only [Value.cyclicSet]
+  | cyclicMutLoan hold hnew _ => subst hold hnew; simp only [Value.cyclicSet]
+
 private theorem optLftSet_cons_none_subset (α : Option Lifetime) (l : List (Option Lifetime)) :
     optLftSet (none :: l) ⊆ optLftSet (α :: l) := by
   intro x hx
@@ -905,6 +923,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       Value.EndTransform D Δ (Γ.killSet Alpha) Α Ω.loanSet old new :=
     fun hwf =>
       (hsub hwf).toEndTransform hinv.wellFormed.declsWf hwf hback
+        hpair.cyclicSet_eq.subset (hread.cyclicUnique hinv.wellFormed)
   have hnewVal : new.AllValidLifetimes Γ :=
     (hstep.allValid hinv.allValid).read hwrite.read_written
   have hnewLeaf : Value.EndWriteLeaf D Δ (Γ.killSet Alpha) old new := by

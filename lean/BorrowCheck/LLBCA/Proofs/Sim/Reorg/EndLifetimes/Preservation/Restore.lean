@@ -300,6 +300,26 @@ def RestoredSequenceAt
     SequenceLinks D Δ Γ Ω.loanSet source value ∧
     value.retained = source.retained
 
+/-- `RestoredSequenceAt` whose restored value only has cyclic nodes of the source
+    (`Value.cyclicSet`): the no-hard backward transport copies the retained values of the
+    cyclic families (identity content steps). Lean-only, proof-side. -/
+def RestoredSequenceKeptAt
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx)
+    (Ω : Env) (Α : BC.LftSet) (source : Value)
+    (τ_f : BC.Value) (τs : List BC.Value) : Prop :=
+  ∃ value : Value,
+    subtypedValSequence D Δ (.ext Γ) Α Ω.loanSet source
+      (τ_f :: τs) value ∧
+    value.toBC = latestFuture τ_f τs ∧
+    value.WellFormed D Δ Γ Α true ∧
+    value.AllValidLifetimes Γ' ∧
+    (∀ Alpha : Finset Lifetime,
+      (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+      value.hardCount Alpha ≤ source.hardCount Alpha) ∧
+    SequenceLinks D Δ Γ Ω.loanSet source value ∧
+    value.retained = source.retained ∧
+    value.cyclicSet ⊆ source.cyclicSet
+
 /-- The index-existential form, for consumers that never have to name the
     index. It is definitionally `∃ Α, RestoredSequenceAt … Α …`, so an existing
     destructuring of its fields under one extra binder is unchanged. -/
@@ -640,7 +660,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hnh : v.NoHardPendingIn (Γ.killSet Alpha)) :
-    RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π) v τ_f τs := by
+    RestoredSequenceKeptAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π) v τ_f τs := by
   have hw := Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hread
   have htype := hw.2.2.1
   rw [LftCtx.kill_eq_of_dead hdead] at htype
@@ -665,7 +685,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
       (hinv.hiddenInv.transportFree.2.1 hread) (hinv.hiddenInv.hiddenDistinct.read hroot)
       (fun a ha => LftCtx.hidden_subset_killSet hhid (hinv.hiddenInv.hiddenOf_hidden hroot a ha))
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw', hl', hc,
-    hs.links hinv.wellFormed.declsWf hw.1, hr.2⟩
+    hs.links hinv.wellFormed.declsWf hw.1, hr.2, hr.1⟩
 
 end BorrowCheck.LLBCA
 

@@ -282,8 +282,11 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     CheckedVmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
-      hvalid_r, hclean_r, hlinks_r, hretEq_r⟩ :=
+      hvalid_r, hclean_r, hlinks_r, hretEq_r, hcyc_r⟩ :=
     hinv.restore_virtualMutLoan_at_dead_noHard hhid hread hα₀ hhard
+  have huniq_r : v.CyclicUnique :=
+    (hread.append (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))).cyclicUnique
+      hinv.wellFormed
   /- `ReorgEnd-VirtualMutableLoan` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
      index the restore lemma reports — is exactly what such a walk accumulates.
@@ -470,7 +473,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       Value.EndTransform.virtualMutLoan_fakeMutLoan_general (β := none)
         hinv.wellFormed.declsWf
         hsourceWf hwf_r hsequence hto_r hlinks_r
-        (BC.LftLe.deadLe .empty)
+        (BC.LftLe.deadLe .empty) hcyc_r huniq_r
     have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
         ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
           (Value.virtualMutLoan α₀ α v τ_f τs) →
@@ -606,7 +609,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       Value.EndTransform.virtualMutLoan_fakeMutLoan_general (β := some α)
         hinv.wellFormed.declsWf
         hsourceWf hwf_r hsequence hto_r hlinks_r
-        (BC.LftLe.refl rfl)
+        (BC.LftLe.refl rfl) hcyc_r huniq_r
     have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
         ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
           (Value.virtualMutLoan α₀ α v τ_f τs) →

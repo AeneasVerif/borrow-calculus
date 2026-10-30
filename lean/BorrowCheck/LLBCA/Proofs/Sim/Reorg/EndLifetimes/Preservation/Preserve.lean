@@ -4751,6 +4751,33 @@ def Value.MutBorrowUnique (v : Value) : Prop :=
     Read v Q' (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p current') →
     Q' = Q
 
+/-- Lean-only: a cyclic mutable borrow identifier, and a cyclic reserved loan identifier, is
+    read at most once in the value (the value-level shadow of `Env.WellFormed.borrowUnique` /
+    `loanUnique`). -/
+def Value.CyclicUnique (v : Value) : Prop :=
+  (∀ {Q Q' : PathElems} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β β' : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {c c' : Value},
+      Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) →
+      Read v Q' (.cyclicMutBorrow ℓ Α'_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c c') → Q' = Q) ∧
+  (∀ {Q Q' : PathElems} {vis vis' : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
+      {β₀ β'₀ β β' : Lifetime} {τ_f τ'_f : BC.Value} {τs τ's : List BC.Value} {c c' : Value},
+      Read v Q (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) →
+      Read v Q' (.cyclicResLoan vis' ℓ Α'_c β'₀ β' τ'_f τ's c') → Q' = Q)
+
+/-- A value read in a well-formed environment reads each cyclic identifier at most once. -/
+theorem EnvRead.cyclicUnique {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.CyclicUnique := by
+  refine ⟨fun hQ hQ' => ?_, fun hQ hQ' => ?_⟩
+  · have hpath := hwf.borrowUnique (EnvRead.append (π₀ := π.projs) (pos := π.pos) hread hQ)
+      (EnvRead.append (π₀ := π.projs) (pos := π.pos) hread hQ') rfl rfl
+    injection hpath with _ hprojs
+    exact List.append_cancel_left hprojs
+  · have hpath := hwf.loanUnique (EnvRead.append (π₀ := π.projs) (pos := π.pos) hread hQ)
+      (EnvRead.append (π₀ := π.projs) (pos := π.pos) hread hQ') rfl rfl
+    injection hpath with _ hprojs
+    exact List.append_cancel_left hprojs
+
 /-- The relation a transport step maintains between the *retained value* of a
     cyclic mutable borrow and its image.
 
@@ -4820,18 +4847,109 @@ theorem SubtypeSteps.segLive {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
   | step hs => exact .of_subtype hs
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
 
-theorem SubtypeSteps.reservedRecords {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
-    (h : SubtypeSteps D Δ Γ v w) :
-    Value.ReservedRecordsR (Value.RetainedTransform D Δ Γ) D Δ Γ v w := by
-  induction h with
-  | refl => exact Value.ReservedRecordsR.refl (fun _ => .refl) _
-  | step hs =>
-      -- TODO(exadt-w3): `ContentSteps v w → RetainedTransform v w`: Subtype-CyclicReservedLoan
-      -- now subtypes the retained content, so the `placeEval` field needs place evaluation
-      -- transported along content subtyping steps, and the `hasType` field (typing at the
-      -- loan's future type) is not preserved; to be replaced by the Re-review 10 link.
-      exact Value.ReservedRecordsR.of_subtype (fun _ => sorry) hs
-  | trans h₀ h₁ ih₀ ih₁ => exact ih₀.trans (fun h h' => h.trans h') ih₁
+/-- A cyclic link whose target only has cyclic nodes of the source (`Value.cyclicSet`) keeps
+    the retained values of the cyclic mutable borrows: the matched borrows have the same
+    identifier, which the source reads only once. So the retained values are related by any
+    reflexive relation. This is how a transport that takes identity content steps (the
+    simulation's choice, P-SHV) relates them by `Value.RetainedTransform`. -/
+theorem Value.CyclicLinksR.of_cyclicSet {R R' : Value → Value → Prop} (hR : ∀ x, R x x)
+    {v w : Value} (h : Value.CyclicLinksR R' v w) (hcyc : w.cyclicSet ⊆ v.cyclicSet)
+    (huniq : v.CyclicUnique) : Value.CyclicLinksR R v w := by
+  refine ⟨h.loanTarget, h.loanOrigin, ?_, ?_⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    obtain ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hread', -, htrace⟩ := h.borrowTarget hread
+    obtain ⟨P, γ, a, b, c, d, hP⟩ :=
+      (Value.read_of_mem_cyclicSet v (hcyc hread'.cmb_mem_cyclicSet)).1 _ _ _ rfl
+    have hPQ : P = Q := huniq.1 hread hP
+    subst hPQ
+    have heq := Read.det hread hP
+    injection heq with _ _ _ _ _ _ _ hc
+    subst hc
+    exact ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, _, hread', hR _, htrace⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread₀, -, htrace⟩ := h.borrowOrigin hread
+    obtain ⟨P, γ, a, b, c, d, hP⟩ :=
+      (Value.read_of_mem_cyclicSet v (hcyc hread.cmb_mem_cyclicSet)).1 _ _ _ rfl
+    have hPQ : P = Q₀ := huniq.1 hread₀ hP
+    subst hPQ
+    have heq := Read.det hread₀ hP
+    injection heq with _ _ _ _ _ _ _ hc
+    subst hc
+    exact ⟨P, β, σ_p_0, σ_p, σ_c_0, σ_c, _, hread₀, hR _, htrace⟩
+
+/-- A node recorded with a retained value is a cyclic reserved loan. -/
+private theorem Value.eq_cyclicResLoan_of_reservedDescriptor {n : Value}
+    {d : ReservedDescriptor} {c : Value} (hd : n.reservedDescriptor = some d)
+    (hc : d.fixedCurrent = some c) :
+    ∃ vis β₀ β f ts, n = .cyclicResLoan vis d.loan d.cycleSet β₀ β f ts c := by
+  match n, hd with
+  | .resLoan .., hd =>
+      simp only [Value.reservedDescriptor, Option.some.injEq] at hd
+      subst hd
+      simp at hc
+  | .resBorrow .., hd =>
+      simp only [Value.reservedDescriptor, Option.some.injEq] at hd
+      subst hd
+      simp at hc
+  | .cyclicResLoan vis ℓ Α_c β₀ β f ts c', hd =>
+      simp only [Value.reservedDescriptor, Option.some.injEq] at hd
+      subst hd
+      simp only [Option.some.injEq] at hc
+      subst hc
+      exact ⟨vis, β₀, β, f, ts, rfl⟩
+  | .cyclicResBorrow .., hd =>
+      simp only [Value.reservedDescriptor, Option.some.injEq] at hd
+      subst hd
+      simp at hc
+
+/-- `Value.CyclicLinksR.of_cyclicSet` for the ordered reserved records: a target whose cyclic
+    nodes are cyclic nodes of the source keeps the retained value of every cyclic reserved
+    loan (matched records have the same loan identifier, which the source reads once). -/
+theorem Value.ReservedRecordsR.of_cyclicSet {R : Value → Value → Prop} (hR : ∀ x, R x x)
+    {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
+    (h : List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
+    (hcyc : w.cyclicSet ⊆ v.cyclicSet) (huniq : v.CyclicUnique) :
+    Value.ReservedRecordsR R D Δ Γ v w := by
+  have hlen := h.length_eq
+  unfold Value.ReservedRecordsR
+  refine List.forall₂_iff_get.mpr ⟨hlen, fun i hi hi' => ?_⟩
+  have hab := h.get hi hi'
+  simp only [List.get_eq_getElem] at hab ⊢
+  have ha : v.reservedRecords[i] ∈ v.reservedRecords := List.getElem_mem hi
+  have hb : w.reservedRecords[i] ∈ w.reservedRecords := List.getElem_mem hi'
+  generalize v.reservedRecords[i] = a at ha hab ⊢
+  generalize w.reservedRecords[i] = b at hb hab ⊢
+  obtain ⟨P, da⟩ := a
+  obtain ⟨Q, db⟩ := b
+  obtain ⟨na, hra, hda⟩ := Value.reservedRecords_read ha
+  obtain ⟨nb, hrb, hdb⟩ := Value.reservedRecords_read hb
+  obtain ⟨htrace, hk, hcon, hfix⟩ := hab
+  simp only [ReservedDescriptor.key, Prod.mk.injEq] at hk
+  obtain ⟨hfam, hloan, hreal, hbase, hset⟩ := hk
+  have hfix' : Option.Rel R da.fixedCurrent db.fixedCurrent := by
+    rcases hfa : da.fixedCurrent with _ | c
+    · rw [hfa] at hfix
+      generalize db.fixedCurrent = ob at hfix
+      cases hfix
+      exact .none
+    · rw [hfa] at hfix
+      rcases hfb : db.fixedCurrent with _ | c'
+      · rw [hfb] at hfix
+        cases hfix
+      · obtain ⟨vis, β₀, β, f, ts, rfl⟩ := Value.eq_cyclicResLoan_of_reservedDescriptor hda hfa
+        obtain ⟨vis', β'₀, β', f', ts', rfl⟩ :=
+          Value.eq_cyclicResLoan_of_reservedDescriptor hdb hfb
+        obtain ⟨P', vis'', β'', f'', ts'', hP'⟩ :=
+          (Value.read_of_mem_cyclicSet v (hcyc hrb.crl_mem_cyclicSet)).2 _ _ _ _ rfl
+        rw [← hloan] at hP'
+        have hPP : P' = P := huniq.2 hra hP'
+        subst hPP
+        have heq := Read.det hra hP'
+        injection heq with _ _ _ _ _ _ _ hc
+        subst hc
+        exact .some (hR _)
+  exact ⟨htrace, by simp only [ReservedDescriptor.stableKey, hfam, hloan, hreal, hbase], hcon,
+    hfix', hset⟩
 
 /-- `Α` is the enclosing target-side shared-loan index of the transformed
     position: `Value.EndTransform.shrLoan` grows it and
@@ -4959,7 +5077,8 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ (.ext Γ) Α Λ source target)
-    (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
+    (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
+    (hcyc : target.cyclicSet ⊆ source.cyclicSet) (huniq : source.CyclicUnique) :
     Value.EndTransform D Δ Γ Α Λ source target := by
   refine {
     sourceWf := hsourceWf.to_allowDead
@@ -4985,12 +5104,9 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh :=
       hsub.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hsub.sharedBorrowOrigins hD hsourceWf
-    -- TODO(exadt-w3): `ContentRel v w → RetainedTransform v w` (and the same for
-    -- `ContentSteps`): Subtype-CyclicMutableBorrow / -CyclicReservedLoan now subtype the
-    -- retained content; `placeEval` needs place evaluation along content subtyping steps and
-    -- `hasType` (typing at the loan's future type) is not preserved (Re-review 10 link).
-    cyclicLinks := hsub.cyclicLinks.toR (fun _ => sorry)
-    reservedRecords := Value.ReservedRecordsR.of_subtype (fun _ => sorry) hsub
+    cyclicLinks := hsub.cyclicLinks.of_cyclicSet (fun _ => .refl) hcyc huniq
+    reservedRecords :=
+      Value.ReservedRecordsR.of_cyclicSet (fun _ => .refl) hsub.reservedRecords hcyc huniq
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
     segLive := .of_subtype hsub
@@ -5109,48 +5225,6 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         obtain ⟨R₀, δ₀, δ, θ_p, u, hinner₀⟩ :=
           hsteps.mutBorrowOrigin hinner
         exact .mutBorrow hsource hinner₀
-
-private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {allowDead : Bool} {source target : Value}
-    {α₀ α : Lifetime} {β : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed)
-    (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α allowDead)
-    (hsourceLoans : source.loanSet ⊆ Λ)
-    (hdead : BC.LftDead Γ (some α))
-    (hsequence :
-      subtypedValSequence D Δ (.ext Γ) Α Λ source (τ_f :: τs) target)
-    (hto : target.toBC = latestFuture τ_f τs)
-    (hβ : BC.LftLe Γ β (some α)) :
-    Value.EndTransform D Δ Γ Α Λ
-      (.virtualMutLoan α₀ α source τ_f τs)
-      (.fakeMutLoan β target) := by
-  have hexpose :
-      Subtype D Δ (.ext Γ) Α Λ
-        (.virtualMutLoan α₀ α source τ_f τs) target :=
-    Subtype.virtualMutLoanDeadLeftRule rfl hdead hsequence
-  have hwrap :
-      Subtype D Δ (.ext Γ) Α Λ target (.fakeMutLoan β target) :=
-    .fakeMutLoanRight rfl rfl (.refl rfl)
-  have hsourceLoans' :
-      (Value.virtualMutLoan α₀ α source τ_f τs).loanSet ⊆ Λ := by
-    simpa [Value.loanSet, Value.loans] using hsourceLoans
-  have hsub :
-      Subtype D Δ (.ext Γ) Α Λ
-        (.virtualMutLoan α₀ α source τ_f τs)
-        (.fakeMutLoan β target) :=
-    Subtype.trans hexpose hwrap
-      (Finset.union_subset Finset.Subset.rfl hsourceLoans')
-  have hback :
-      BC.Subtype D Δ.toBC Γ ∅
-        (Value.fakeMutLoan β target).toBC
-        (Value.virtualMutLoan α₀ α source τ_f τs).toBC := by
-    simp only [Value.toBC]
-    rw [hto]
-    exact .mutLoan rfl rfl hβ (.refl rfl)
-  exact hsub.toEndTransform hD hsourceWf hback
 
 structure Env.RootEndTransform
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env)
