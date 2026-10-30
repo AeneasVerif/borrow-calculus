@@ -262,25 +262,19 @@ private theorem Env.SimInvariant.hcv_addConstraint {Δ : TyVarCtx}
   exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle, hadt, hlog.mono hctx⟩
 
 /-- Adding a constraint between live lifetimes which are not hidden preserves the
-    simulation invariant: it only adds orderings, never kills a lifetime, and leaves the
-    hidden constraints alone. -/
+    simulation invariant when `shc_closed` holds in the extended context: it only adds
+    orderings, never kills a lifetime, and leaves the hidden constraints alone. A new ordering
+    may change a `cross` and so record constraints `Γ` does not entail; in general the
+    reorganization saturates afterwards (`Env.SimInvariant.addConstraint_sat`). -/
 theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β) :
+    (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β)
+    (hshc : ShcClosed (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
+      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) Ω) :
     Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
-      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) [] Ω := by
-  have hshc : ShcClosed (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
-      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) Ω := by
-    -- TODO(exadt-w3): `shc_closed` at `Γ ∪ {α ≤ β}`: a new ordering may change a `cross`
-    -- (strict in `Γ`, `shared-exists` in `Γ ∪ {α ≤ β}`) and so record constraints
-    -- `λ ≤ η` that `Γ` does not entail. Only caller: `reorganization_freshBelow_sim`, where
-    -- `α` is fresh (not in `Ω`) and the context entails the same orderings between the
-    -- other lifetimes (a congruence of `shared_hidden_constraints` restricted to the
-    -- lifetimes of `Ω`). The reorganization sites use `addConstraint_sat` (saturation).
-    sorry
-  exact hinv.addConstraint_ext hα hβ (LftCtx.HiddenExt.refl _) (hinv.hcv_addConstraint hα hβ)
-    hshc
+      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) [] Ω :=
+  hinv.addConstraint_ext hα hβ (LftCtx.HiddenExt.refl _) (hinv.hcv_addConstraint hα hβ) hshc
 
 /-- `Reorg-AddHiddenConstraint` preserves the simulation invariant: adding `λ ≤ η` with `η`
     hidden only adds orderings, never kills a lifetime, and the rule's premise is the new
