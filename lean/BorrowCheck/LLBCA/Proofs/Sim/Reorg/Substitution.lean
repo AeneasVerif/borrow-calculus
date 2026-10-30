@@ -5606,8 +5606,10 @@ theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : 
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (hH : Ω.hiddenOf.toFinset ⊆ Γ.hidden)
-    (hviews : ∀ {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value},
-      SharedSubtypeVTB.UpToSat U D Δ Γ m v τ → SharedSubtypeVTB.UpToSat U D Δ Γ' m v τ)
+    (hviews : ∀ {U : List (Option Lifetime)} {α₀ : Lifetime} {v : Value} {τ : BC.Value},
+      (∀ u ∈ U, BC.LftLe Γ (some α₀) u) → (∀ x ∈ v.hiddenOf, x ∈ Γ.hidden) →
+      SharedSubtypeVTB.UpToSat U D Δ Γ (.sharedExists (some α₀)) v τ →
+        SharedSubtypeVTB.UpToSat U D Δ Γ' (.sharedExists (some α₀)) v τ)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   have hD := h.declsWf
@@ -5725,7 +5727,7 @@ theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : 
     intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, U, fun u hu => hΓΓ'.lftLe (hαU u hu), hU,
-      hviews hsub⟩
+      hviews hαU (Value.hiddenOf_child_sub (e := .loan) rfl (hidRead hloan)) hsub⟩
   case allLive =>
     intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
@@ -5774,7 +5776,7 @@ theorem Env.CoreSimInvariant.addHiddenConstraints {Δ : TyVarCtx} {Γ Γ' : LftC
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hLe
         (hwfΓ.tyVarsWf.typesWf ht) (hwfΓ.tyVarsWf.frozen ht) hf⟩
     refine ⟨hwfΓ.mono_cone hle hcone hfrozen hhidden hDeadBack hliveF htyVarsFrozen
-      htyVarsForget hH (fun hs => hs.ext hle hext.newHiddenFacts hext.2.2.1), ?_⟩
+      htyVarsForget hH (fun _ _ hs => hs.ext hle hext.newHiddenFacts hext.2.2.1), ?_⟩
     intro b v hmem hb
     have hmem' : (b, v) ∈ (Env.consAnonList held Ω).bindings := by
       simp [Env.bindings_consAnonList, hmem]
