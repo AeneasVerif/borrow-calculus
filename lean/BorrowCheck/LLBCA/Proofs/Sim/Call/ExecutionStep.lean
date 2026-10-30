@@ -512,7 +512,21 @@ theorem call_frozen_induction_step
               ∀ {P name w}, Read b.2 P (.var name w) →
                 w.Frozen (payloadBase Γ₀ Γ.hidden) := by
             simpa only [hleninputs] using hargVars
-          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
+          have hargsFree : ∀ k < f_d.inputs.length, ∀ x ∈ (values k).toBC.lifetimes,
+              x ∉ Γ.hidden := by
+            intro k hk' x hx
+            have hk : k < ops.length := by omega
+            obtain ⟨himg_k, hinv_k, -, -, -⟩ := hstages k (Nat.le_of_lt hk)
+            have hυvalid : (υs k).AllValidLifetimes Γ.toBC := by
+              have hΩk := hinv_k.image_allValid_toBC_held ν
+              rw [himg_k] at hΩk
+              exact Call.evalOp_value_allValid
+                (hsteps k hk ops[k] (List.getElem?_eq_getElem hk)) hΩk
+            rw [← htypes k hk] at hυvalid
+            exact LftCtx.not_hidden_of_toBC_allValid hυvalid x (by
+              rw [Value.toBCWithSymbols, BC.Value.lifetimes_substSymbols]
+              exact hx)
+          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared hargsFree
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
                 BC.Subtype D Δ.toBC Γ.freeze ∅ (values k).toBC (τ.subst σ) := by
