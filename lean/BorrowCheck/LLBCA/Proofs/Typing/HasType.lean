@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Proofs.ExtSubtyping
 public import BorrowCheck.BC.Proofs.ExtEquivCtx
 public import BorrowCheck.BC.Proofs.ExtCopy
 public import BorrowCheck.BC.Proofs.ExtLftCtx
+public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import Mathlib.Algebra.BigOperators.Fin
 
 /-!
@@ -1365,6 +1366,108 @@ theorem noForbidden_withConsumed_of_sub {Γ : BC.ExtLftCtx} {S S' : Finset Lifet
   · exact Or.inl hf
   · exact Or.inr (hS hf)
 
+theorem mem_tyLftsUnion {γ : Lifetime} :
+    ∀ {τs : List BC.Value}, γ ∈ tyLftsUnion τs ↔ ∃ τ ∈ τs, γ ∈ τ.lifetimes
+  | [] => by simp [tyLftsUnion]
+  | τ :: τs => by
+    have ih := mem_tyLftsUnion (γ := γ) (τs := τs)
+    simp only [tyLftsUnion, List.foldr_cons, Finset.mem_union, List.mem_cons,
+      exists_eq_or_imp] at ih ⊢
+    rw [ih]
+
+theorem mem_optLftSet {γ : Lifetime} {αs : List (Option Lifetime)} :
+    γ ∈ optLftSet αs ↔ some γ ∈ αs := by
+  simp [optLftSet]
+
+/-- `TypeDecl.fieldTypes` has one type per declared field. -/
+theorem fieldTypes_length {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {γs : List (Option Lifetime)} :
+    (T_d.fieldTypes n αs τs γs).length = (T_d.ctor n).fields.length := by
+  simp [BC.TypeDecl.fieldTypes]
+
+/-- **The Cons-Adt step of HasType-Fold**: in a context binding nothing, the constructor
+    application of the declared field types folds into the target, binding the folded list
+    `η⃗` (ExtSubtype-Cons-Adt, every field by reflexivity). The target avoids `η⃗`
+    (HasType-Fold's binder-avoidance premise), hence is not forbidden once `η⃗` is bound. -/
+theorem ExtSubtype.fold_step {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs' : List (Option Lifetime)}
+    {τs τs' τf : List BC.Value} {ηs : List Lifetime}
+    (hΓ : Γ.exists = ∅) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hlenα : αs'.length = T_d.lifetimes.length) (hlenτ : τs.length = τs'.length)
+    (hcompat : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
+    (hlenη : ηs.length = (T_d.ctorExists n).length) (hnodup : ηs.Nodup)
+    (hnfα : ∀ i (hi : i < αs'.length), Γ.NotForbidden αs'[i])
+    (hnfτ : ∀ j (hj : j < τs'.length), Γ.NoForbidden τs'[j])
+    (hηd : ηs.toFinset ∩ (optLftSet αs' ∪ tyLftsUnion τs') = ∅)
+    (hσ : T_d.fieldTypes n αs' τs' (ηs.map some) = τf)
+    (hnff : ∀ τ ∈ τf, Γ.NoForbidden τ) :
+    BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ ηs.toFinset)) Α .regular
+      (.cons T n τs τf) (.adt T (αs'.map BC.LftVar.ofOpt) τs') := by
+  have hnotη : ∀ γ, γ ∈ optLftSet αs' ∪ tyLftsUnion τs' → γ ∉ ηs.toFinset := by
+    intro γ hγ hγη
+    have hm : γ ∈ ηs.toFinset ∩ (optLftSet αs' ∪ tyLftsUnion τs') :=
+      Finset.mem_inter.mpr ⟨hγη, hγ⟩
+    rw [hηd] at hm
+    exact Finset.notMem_empty _ hm
+  have hΓ₂ : ((Γ.withExists (Γ.exists ∪ ηs.toFinset)).withExists
+      ((Γ.withExists (Γ.exists ∪ ηs.toFinset)).exists \ ηs.toFinset)).exists = ∅ := by
+    simp [BC.ExtLftCtx.withExists, hΓ]
+  have hF₂ : ((Γ.withExists (Γ.exists ∪ ηs.toFinset)).withExists
+      ((Γ.withExists (Γ.exists ∪ ηs.toFinset)).exists \ ηs.toFinset)).forbidden ⊆
+        Γ.forbidden := by
+    simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withExists, hΓ]
+  have hlenf : τf.length = (T_d.ctor n).fields.length := by
+    rw [← hσ]
+    exact fieldTypes_length
+  refine .consAdt (γs := ηs) (τf := τf) rfl rfl hd hlenα hlenτ hcompat hn hlenη
+    (by simp [BC.ExtLftCtx.withExists]) hnodup (fun i hi => ?_) (fun j hj => ?_) hσ hlenf
+    (BC.ExtLftCtx.split_replicate hΓ₂ τf.length) List.length_replicate (fun k hk hk' => ?_)
+  · exact notForbidden_step (hnfα i hi) (fun a ha haη => hnotη a
+      (Finset.mem_union_left _ (mem_optLftSet.mpr (ha ▸ List.getElem_mem hi))) haη)
+  · exact (noForbidden_step (hnfτ j hj) (fun γ hγ hγη => hnotη γ
+      (Finset.mem_union_right _ (mem_tyLftsUnion.mpr ⟨_, List.getElem_mem hj, hγ⟩)) hγη)).1
+  · simp only [List.getElem_replicate]
+    exact .refl rfl rfl (BC.ExtLftCtx.noForbidden_mono hF₂ (hnff _ (List.getElem_mem hk)))
+
+/-- **The chain of HasType-CyclicMutableBorrow**: the chain `τ_c → τ'_c` (budget `Y₂`, which
+    avoids `α^?`, `β^?`, `τ_p`, `τ'_p`) runs under `&α^? mut (τ_p | ·)`, then one step lowers
+    `α^?` to `β^?` and `τ_p` to `τ'_p` (ExtSubtype-MutableBorrow). -/
+theorem Chain.cyclicMutBorrow_lift {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y₂ : Multiset Lifetime} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value}
+    (hge : BC.LftGe Γ.ctx α β) (hnf : Γ.NotForbidden α ∧ Γ.NotForbidden β)
+    (hp : BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p)
+    (hnfp : Γ.NoForbidden τ_p) (hnfp' : Γ.NoForbidden τ'_p)
+    (hdisj : Y₂.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅)
+    (hch : Chain D Δ Γ Y₂ ∅ .regular τ_c τ'_c) (hnfc : Γ.NoForbidden τ'_c) :
+    Chain D Δ Γ Y₂ Α .regular (.mutBorrow α τ_p τ_c) (.mutBorrow α τ_p τ'_c) ∧
+      BC.ExtSubtype D Δ.toBC Γ Α .regular (.mutBorrow α τ_p τ'_c) (.mutBorrow β τ'_p τ'_c) ∧
+      Γ.NoForbidden (.mutBorrow β τ'_p τ'_c) := by
+  have hXα : ∀ X, (LftMultiset.ofMultiset Y₂).Bounds X →
+      (Γ.withExists (Γ.exists ∪ X)).NotForbidden α :=
+    fun X hX => notForbidden_step hnf.1 (fun a ha haX => notMem_of_bounds hdisj hX haX
+      (by simp [optLftSet, ha]))
+  refine ⟨?_, .mutBorrow rfl rfl hge hnf hp (.refl rfl rfl hnfc),
+    noForbidden_mutBorrow hnf.2 hnfp' hnfc⟩
+  exact hch.mapGen (fun c => .mutBorrow α τ_p c) (fun _ => le_rfl) (fun X hX _ _ hab =>
+    .mutBorrow rfl rfl (BC.LftLe.refl rfl) ⟨hXα X hX, hXα X hX⟩
+      (.refl rfl rfl (noForbidden_step hnfp (fun γ hγ hγX =>
+        notMem_of_bounds hdisj hX hγX (by simp [hγ]))).2)
+      (hab.retarget_alpha (fun _ hβ => absurd hβ (Finset.notMem_empty _))))
+
+/-- The budget of a fold: the fields' budgets plus one per folded lifetime. -/
+theorem fold_budget {ηs : List Lifetime} {V U : Multiset Lifetime} (hnodup : ηs.Nodup)
+    (h : (ηs : Multiset Lifetime) + V ≤ U) (γ : Lifetime) :
+    (LftMultiset.ofMultiset V).count γ + (if γ ∈ ηs.toFinset then 1 else 0) ≤
+      (LftMultiset.ofMultiset U).count γ := by
+  have hle := Multiset.count_le_of_le γ h
+  rw [Multiset.count_add, Multiset.coe_count, hnodup.count] at hle
+  simp only [LftMultiset.count_ofMultiset, List.mem_toFinset]
+  by_cases hγ : γ ∈ ηs
+  · simp only [hγ, if_true] at hle ⊢
+    omega
+  · simp only [hγ, if_false] at hle ⊢
+    omega
+
 /-- `HasTypeY.toChain`, together with the fact that the image of the value and its type avoid
     the forbidden lifetimes (so that a sibling, which sees the budget of the value as consumed,
     may stay put while the value moves). -/
@@ -1421,19 +1524,44 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
     refine ⟨?_, ?_, noForbidden_cons hres.2.2⟩
     · simpa only [Value.toBC] using hres.1
     · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
-  | fold =>
+  | @fold Γ Α Y U _ _ T T_d n αs? αs' τs τs' υs ηs τf Ys Us hsrc htgt hd hn hlenα hlenτ hcompat
+      hlenη hnodup _ hnfα hnfτ hηd hσ hlenυ hlenY _ _ hlenU hsumU _ _ _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    have hlenf : τf.length = υs.length := by
+      rw [← hσ, hlenυ]
+      exact fieldTypes_length
+    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := lftBudgetSum Us)
+      (BC.Value.cons T n τs)
+      (fun _ _ _ _ _ _ hk hctx hex hcons hch hsib =>
+        Chain.cons_one hΓ hk hctx hex hcons hch hsib)
+      hΓ (υs.map Value.toBC) τf Us (by simp [hlenf]) (by simp [hlenU]) le_rfl
+      (fun i hi => by
+        have hi' : i < υs.length := by simpa using hi
+        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) (by omega) hΓ)
+    have hstep := ExtSubtype.fold_step (D := D) (Δ := Δ) (Α := Α) hΓ hd hn hlenα hlenτ hcompat
+      hlenη hnodup hnfα hnfτ hηd hσ hres.2.2
+    refine ⟨?_, ?_, BC.ExtLftCtx.noForbidden_adt hnfα hnfτ⟩
+    · simpa only [Value.toBC] using hres.1.snoc_bind hstep (fun γ => fold_budget hnodup hsumU γ)
+    · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
+  | @cyclicMutBorrow Γ Α Y U Y₂ _ _ ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hsrc htgt hge hnf
+      hp hnfp hnfp' _ hY₂U _ hdisj hch hnfc _ _ =>
     intro _
-    -- TODO(exadt-w3): HasType-Fold lacks the premise that its target avoids the folded list
-    -- (`{η⃗} ∩ ({α'^?_i} ∪ lifetimes(τ'_j)) = ∅`): the Cons-Adt step binding `η⃗` needs
-    -- `α'^?_i, τ'_j ∉ forbidden` in a context whose `exists` holds `η⃗` (ExtSubtype-Cons-Adt).
-    sorry
-  | cyclicMutBorrow =>
-    intro _
-    -- TODO(exadt-w3): HasType-CyclicMutableBorrow lacks the premise
-    -- `Y₂ ∩ ({α^?, β^?} ∪ lifetimes(τ_p) ∪ lifetimes(τ'_p)) = ∅` of HasType-MutableBorrow:
-    -- lifting the chain `τ_c → τ'_c` under `&α^? mut (τ_p | ·)` (or `&β^? mut (τ'_p | ·)`)
-    -- needs those lifetimes outside each step's bound set (ExtSubtype-MutableBorrow).
-    sorry
+    subst hsrc htgt
+    obtain ⟨hc, hlast, hτ⟩ := Chain.cyclicMutBorrow_lift (D := D) (Α := Α) hge hnf hp hnfp hnfp'
+      hdisj hch hnfc
+    refine ⟨?_, ?_, hτ⟩
+    · simpa only [Value.toBC] using
+        (hc.snoc hlast).mono_budget (LftMultiset.count_le_of_le hY₂U)
+    · -- TODO(exadt-w3): `no_forbidden(Γ, toBC(v))` at a cyclic mutable borrow needs
+      -- `no_forbidden(Γ, τ_c)`, which HasType-CyclicMutableBorrow does not state (it checks
+      -- `τ_p`, `τ'_p`, `τ'_c` only) and the chain `τ_c → τ'_c` does not give (a chain says
+      -- nothing about its source). Needed by HasType-Tuple / -Cons, whose siblings stay at
+      -- their image while a field binds its budget (consumed in the sibling's context): with
+      -- `τ_c` mentioning a sibling's budget lifetime, the sibling's ExtSubtype-Tuple / -Cons
+      -- step finds the CMB's image forbidden. Missing: the premise `no_forbidden(Γ, τ_c)` in
+      -- HasType-CyclicMutableBorrow (rule change, owner decision).
+      sorry
   | @mutBorrow Γ Α Y U Y_c U_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
       _ hUc _ hdisj _ ih =>
     intro hΓ
