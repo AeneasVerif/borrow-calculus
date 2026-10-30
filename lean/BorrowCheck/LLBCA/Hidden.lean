@@ -187,9 +187,16 @@ def HiddenWf (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   (∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
 
 /-- The path conditions of `hidden_constraints_valid(Γ, Ω)` for a constraint of shorter
-    lifetime `λ` and a segment `P` read below `v`: `λ` is below the initial lifetime of every
-    mutable borrow dereferenced by `P` and of every reserved loan entered by `P`. -/
+    lifetime `λ` and a segment `P` read below `v`: `P` uses neither Read-CyclicMutableBorrow
+    (a `cycle` step at a cyclic mutable borrow) nor Read-CyclicReservedLoan (a `loan` step at a
+    cyclic reserved loan), as cyclic contents are reached only through the jumps; and `λ` is
+    below the initial lifetime of every mutable borrow dereferenced by `P` and of every
+    reserved loan entered by `P`. -/
 def HiddenPathConds (Γ : BC.LftCtx) («λ» : Lifetime) (v : Value) (P : PathElems) : Prop :=
+  (∀ P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c, P = P₁ ++ PathElem.cycle :: P₂ →
+    ¬ Read v P₁ (.cyclicMutBorrow ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) ∧
+  (∀ P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs v_c, P = P₁ ++ PathElem.loan :: P₂ →
+    ¬ Read v P₁ (.cyclicResLoan vis' ℓ' Α_c β₀ β τ_f τs v_c)) ∧
   (∀ P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c, P = P₁ ++ PathElem.deref :: P₂ →
     Read v P₁ (.mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c) → BC.LftLe Γ (some «λ») (some α₀)) ∧
   (∀ P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, P = P₁ ++ PathElem.loan :: P₂ →
@@ -202,7 +209,8 @@ def HiddenPathConds (Γ : BC.LftCtx) («λ» : Lifetime) (v : Value) (P : PathEl
     the cyclic mutable borrow `ℓ_i` of `Ω`) or PlaceProj-CyclicReservedBorrow (a cyclic
     reserved borrow `ℓ_i` of initial lifetime `β_i`, continuing in the content of the cyclic
     reserved loan `ℓ_i` of `Ω` with the same `β_i`, `Γ ⊢ λ ≤ β_i`), the last segment ending at
-    `v`. Lean-only encoding: the segmented path `P_0, …, P_n` is the derivation itself, and the
+    `v`. The segments never enter a cyclic content directly (`HiddenPathConds`): it is reached
+    only through the jumps. Lean-only encoding: the segmented path `P_0, …, P_n` is the derivation itself, and the
     path conditions are stated segment by segment (`HiddenPathConds`). -/
 inductive HiddenLogicalRead (Γ : BC.LftCtx) (Ω : Env) («λ» : Lifetime) : Value → Value → Prop where
   | read {v₀ v : Value} {P_n : PathElems} :
