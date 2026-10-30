@@ -400,8 +400,7 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   have hm := BC.ExtSubtypeMode.isShared_sharedStrict
   have hnone := List.mem_singleton_self (none : Option Lifetime)
   have hv₁ := SharedSubtypeVTB.trans_hasType hnone hm hD hw
-    Value.SatBelowMode.sharedStrict
-    (hw.shared_toBCB hnone hm hD Value.SatBelowMode.sharedStrict) ht
+    Value.SatBelowMode.sharedStrict ht
   have hv := SharedSubtypeVTB.trans_none hnone hm hD hw
     Value.SatBelowMode.sharedStrict hv₁
     (BC.ExtSubtype.regular_to_shared hm (hdecl.mem_subtype hσ))
