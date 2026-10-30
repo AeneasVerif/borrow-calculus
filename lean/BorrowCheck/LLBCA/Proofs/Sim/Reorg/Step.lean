@@ -123,7 +123,7 @@ private theorem bindings_toBCWithSymbols_hiddenFree
       subst he
       have hwf := hinv.hiddenWf
       rw [Env.consAnonList_nil] at hwf
-      have h3 := hwf.2.2.1 y v (Env.mem_bindings_of_mem_curFrame hm)
+      have h3 := hwf.2.2 y v (Env.mem_bindings_of_mem_curFrame hm)
       simp only [BC.Value.lifetimes_substSymbols] at hx
       exact (Finset.eq_empty_iff_forall_notMem.mp h3) x (Finset.mem_inter.mpr ⟨hx, hh⟩)
 

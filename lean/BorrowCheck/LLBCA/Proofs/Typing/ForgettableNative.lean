@@ -458,17 +458,6 @@ theorem chainForget.of_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     chainForget D Δ (.ext Γ) μ Α Y inside τ₀ :=
   h.cons hsub.toExt
 
-/-- `chain_forget` of a mutable-borrow image from that of the reserved-borrow image it is
-    below: the chain is prefixed by ExtSubtype-ReservedBorrow-Right
-    (`&β mut τ_f τ_p ≤ resBorrow α τ_p β τ_f`, with `α` and `β` not forbidden). -/
-theorem chainForget.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
-    {inside : Bool} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
-    (hnf : Γ.NotForbidden α ∧ Γ.NotForbidden β)
-    (h : chainForget D Δ Γ μ Α Y inside (.resBorrow α τ_p β τ_f)) :
-    chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f τ_p) := by
-  exact h.cons (.resBorrowRight rfl rfl hnf)
-
 /-- A reserved borrow is forgettable as the mutable borrow `&β mut τ_f latest(τ_p, τ⃗)` it
     stands for: directly when `res = false`, through `chainForget.mutBorrow_of_resBorrow_any`
     when `res = true` (whatever the reservation lifetime `α`). -/

@@ -263,9 +263,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.AnonDroppable.mono hΓ hΓ'
       h.core.anonDroppable, houter⟩, h.closedCycles,
     h.borrowDepAcyclic, ?_, ?_, ?_, h.shcClosed.congr (fun _ _ => ⟨hΓ.lftLe, hΓ'.lftLe⟩) hhid⟩
-  · refine h.hiddenWf.mono hΓ hhid (fun α hα => ?_)
-    by_contra hn
-    exact (hΓ'.2 α hn).not_live hα
+  · exact h.hiddenWf.mono hhid
   · -- TODO(exadt-w3): `hidden_constraints_valid(Γ', Ω)` at the restored context. Missing:
     -- (a) re-justification after the body: the hidden constraints of the restored context
     -- (syntactic filter `Γ'.hconstraints`, not determined by the orderings `Γ` and `Γ'`

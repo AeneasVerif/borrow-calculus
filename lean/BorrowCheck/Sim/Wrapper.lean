@@ -86,13 +86,7 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
           simp [LLBCA.Env.consAnonList, wrapperLLBCAEnv, LLBCA.Env.hiddenOf,
             LLBCA.Value.hiddenOf, LLBCA.Value.hiddenAdt, LLBCA.Value.retained,
             LLBCA.Env.bindings] at hx)⟩,
-      fun x w _ => Finset.inter_empty _,
-      fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f h => (by cases wrapperLLBCAEnv_read h),
-      fun v_c τ_l hv => by
-        cases hv with
-        | virtualMutLoan h _ | resLoan h _ | cyclicResLoan h _ | activatedResBorrow h _
-        | mutLoan h _ _ | cyclicMutLoan h _ _ | resLoanResBorrow h _ _
-        | cyclicResLoanCyclicResBorrow h _ _ => cases wrapperLLBCAEnv_read h⟩
+      fun x w _ => Finset.inter_empty _⟩
   · intro c hc
     simp [LLBCA.LftCtx.hconstraints, LLBCA.LftCtx.ofBC] at hc
   · constructor

@@ -767,32 +767,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         -- invariant gives it), and the moved anchors (`Α_c` ↦ the loan's index) need covers live
         -- in `toBC(Γ)` (WF gives liveness only).
         exact sorry
-      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2,
-            (by
-              have hvc : v_c.HiddenRBs (Γ.killSet Alpha) :=
-                (hinv.hiddenInv.hiddenRBs.read hborrow).of_read
-                  (.cyclicMutBorrow rfl rfl (.base rfl rfl))
-              have hresOk : restored.RBsHiddenOk (Γ.killSet Alpha) := by
-                -- TODO(exadt-w3): needs the future-view L-RB conjunct of hidden_wf (being added to the
-                -- reference), at the reserved borrows of the latest stored view (`toBC` of the restored
-                -- value); its reserved borrows at BC-hidden positions also need the transport to keep them.
-                exact sorry
-              have hresOkβ : restored.RBsHiddenBorrowOk (Γ.killSet Alpha) := by
-                -- TODO(exadt-w3): the borrow-lifetime clause of L-RB for the restored reserved borrows
-                -- whose `α₀` is hidden (`Γ ⊢ dead(β') ∨ α₀ ≤ β'`): not given by the future-view L-RB
-                -- conjunct (hidden-implication parts only); decision pending.
-                exact sorry
-              have hres : restored.HiddenRBs (Γ.killSet Alpha) := hsequence.hiddenRBs hvc hresOk hresOkβ
-              have hnewL : (if vis then Value.fakeMutLoan α_l restored else restored).HiddenRBs
-                  (Γ.killSet Alpha) := by
-                cases vis with
-                | false => exact hres
-                | true => exact Value.HiddenRBs.fakeMutLoan hres
-              exact (hinv.hiddenInv.hiddenRBs.write Value.HiddenRBs.deadMutBorrow hwrite_b).write
-                hnewL hwrite_l),
-            -- TODO(exadt-w3): `ReorgHiddenInv.futureViews` after a dissolve: needs the restoration tracking
-            -- (restored reserved borrows against the views).
-            sorry⟩)⟩,
+      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

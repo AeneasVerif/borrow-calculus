@@ -374,11 +374,10 @@ theorem HiddenWf.swap {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
     {old u w : Value}
     (ho : EnvRead Ω π old) (hu : Read old Q u) (hw : EnvWrite Ω π w Ω')
     (hwl : w.toBC.lifetimes ∩ Γ.hidden = ∅)
-    (hfv : Env.HiddenFutureViews Γ (Env.consAnon u Ω'))
     (h : HiddenWf D Γ (Env.consAnon w Ω)) :
     HiddenWf D Γ (Env.consAnon u Ω') := by
   classical
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, -⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
   let g : Path → Path := fun σ =>
     match σ with
     | ⟨0, S⟩ => ⟨π.pos + 1, π.projs ++ S⟩
@@ -424,8 +423,7 @@ theorem HiddenWf.swap {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
             omega
           simp only [g, hn, if_false]
   refine ⟨fun π' T n cons αs? τs vs ηs hr => ?_, ⟨fun π' T n cons αs? τs vs ηs hr => ?_,
-    fun π' π'' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
-    hfv⟩
+    fun π' π'' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
   case refine_1 =>
     obtain ⟨σ, vs₀, hr₀, -⟩ := back hr
     exact hdecl σ T n cons αs? τs vs₀ ηs hr₀
@@ -439,10 +437,6 @@ theorem HiddenWf.swap {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
     intro hσ
     apply hne
     rw [← hg, ← hg', hσ]
-  case refine_6 =>
-    have hΩ : Env.HiddenRBs Γ Ω := Env.HiddenRBs.of_consAnon hrbs
-    exact Env.HiddenRBs.consAnon ((hΩ.read ho).of_read hu)
-      (hΩ.write (Env.HiddenRBs.head hrbs) hw)
   case refine_4 =>
     cases hw with
     | base hl hW hΩ' =>
@@ -524,58 +518,14 @@ theorem Read.botNone_not_adt {τ : BC.Value} :
   | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
 
-/-- An empty bottom contains no reserved borrow. -/
-theorem Read.botNone_not_resBorrow {τ : BC.Value} :
-    ∀ P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
-      ¬ Read (.bot none τ) P (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f) := by
-  intro P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f h
-  cases h with
-  | base _ he => cases he
-  | var he0 _ _ => simp at he0
-  | derefBox he0 _ _ => simp at he0
-  | derefMutBorrow he0 _ _ => simp at he0
-  | cyclicMutBorrow he0 _ _ => simp at he0
-  | virtualMutLoan he0 _ _ => simp at he0
-  | fakeMutLoan he0 _ _ => simp at he0
-  | bot he0 _ _ => simp at he0
-  | shrLoan he0 _ _ => simp at he0
-  | fieldTuple he0 _ _ _ => simp at he0
-  | fieldAdt he0 _ _ _ => simp at he0
-  | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
-  | ifThenElse he0 => cases he0
-
-/-- The future-view conjunct after `HiddenWf.swap` when the written value has no reserved
-    borrow: the view holders of the result are shells of those of `Env.consAnon w Ω` (the
-    pushed `u` was read in `Ω`). -/
-theorem Env.HiddenFutureViews.swap_noRB {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q : PathElems}
-    {old u w : Value}
-    (ho : EnvRead Ω π old) (hu : Read old Q u) (hw : EnvWrite Ω π w Ω')
-    (hwrb : ∀ P res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f,
-      ¬ Read w P (.resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f))
-    (h : Env.HiddenFutureViews Γ (Env.consAnon w Ω)) :
-    Env.HiddenFutureViews Γ (Env.consAnon u Ω') := by
-  refine Env.HiddenFutureViews.of_shells (fun {σ x} hr hx => ?_) h
-  obtain ⟨pos, R⟩ := σ
-  cases pos with
-  | zero =>
-      have ho' : EnvRead Ω ⟨π.pos, π.projs⟩ old := ho
-      exact ⟨_, x, consAnon_envRead_succ.mpr (ho'.append (hu.append (consAnon_envRead_zero.mp hr))),
-        .same rfl⟩
-  | succ i => exact hw.shells ho hwrb (consAnon_envRead_succ.mp hr) hx
-
 /-- **Moving a value out of a place keeps `hidden_wf`** (Op-Move, Eval-Free): an empty bottom is
     written at `π` and the subvalue at `Q` below `π` is pushed as an anonymous binding. -/
 theorem HiddenWf.moveOut {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     {Q : PathElems} {old u : Value} {τ : BC.Value}
     (ho : EnvRead Ω π old) (hu : Read old Q u) (hw : EnvWrite Ω π (.bot none τ) Ω')
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ (Env.consAnon u Ω') :=
-  have h' := h.consAnon Read.botNone_not_adt
-    (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained])
-    (Value.HiddenRBs.of_not_read Read.botNone_not_resBorrow)
-    (Value.noViewHolder_of_leaf (fun e => by cases e with
-      | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl) id)
   HiddenWf.swap ho hu hw (by simp [Value.toBC, BC.Value.lifetimes])
-    (Env.HiddenFutureViews.swap_noRB ho hu hw Read.botNone_not_resBorrow h'.futureViews) h'
+    (h.consAnon Read.botNone_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]))
 
 
 /-- A mutable read never crosses a shared loan: no strict prefix of its path reads one. -/
@@ -1016,20 +966,6 @@ theorem Read.adt_of_oneChild {w old r : Value} {e : PathElem} {S : PathElems}
       obtain ⟨rfl, rfl⟩ := hch e' c hc
       exact ⟨S', rfl, hrc⟩
 
-/-- The future-view conjunct after wrapping the value `old` at `π` into `w`, when the view
-    holders of `w` are those of `old` and its reserved borrows are those of `old` up to `↓` and
-    `↓_if` steps. -/
-theorem Env.HiddenFutureViews.wrapAt {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old w : Value}
-    (ho : EnvRead Ω π old) (hw : EnvWrite Ω π w Ω') (hwold : w.RBsWithin old)
-    (hwh : ∀ S x, Read w S x → x.ViewHolder → ∃ S', Read old S' x)
-    (h : Env.HiddenFutureViews Γ Ω) : Env.HiddenFutureViews Γ Ω' := by
-  refine Env.HiddenFutureViews.of_shells (fun {σ x} hr hx => ?_) h
-  rcases hw.shell_cases ho hwold hr hx with ⟨S, hrS⟩ | hs
-  · obtain ⟨S', hr'⟩ := hwh S x hrS hx
-    obtain ⟨pos, P⟩ := π
-    exact ⟨_, x, ho.append hr', .same rfl⟩
-  · exact hs
-
 /-- **Wrapping the value at a place keeps `hidden_wf`.** The value `old` at `π` is replaced by
     `w`, whose ADT values are those of `old` one `e` deeper and whose hidden lifetimes are those
     of `old`; the BC view of `w` adds to that of `old` only lifetimes of `X`, none hidden when
@@ -1042,11 +978,9 @@ theorem HiddenWf.wrapAt {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path
     (hwh : w.hiddenAdt = old.hiddenAdt) (hwret : w.retained = old.retained)
     (hwl : w.toBC.lifetimes ⊆ old.toBC.lifetimes ∪ X)
     (hX : ∀ x r, Ω.bindings[π.pos]? = some (.named x, r) → ∀ a ∈ X, a ∉ Γ.hidden)
-    (hwrb : old.HiddenRBs Γ → w.HiddenRBs Γ)
-    (hfv : Env.HiddenFutureViews Γ Ω')
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ Ω' := by
   classical
-  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, -⟩ := h
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
   let g : Path → Path := fun σ =>
     if σ.pos = π.pos ∧ π.projs <+: σ.projs then
       ⟨π.pos, π.projs ++ e :: σ.projs.drop π.projs.length⟩
@@ -1079,9 +1013,7 @@ theorem HiddenWf.wrapAt {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path
         omega
       simp only [g, hn, if_false]
   refine ⟨fun π' T n cons αs? τs vs ηs hr => ?_, ⟨fun π' T n cons αs? τs vs ηs hr => ?_,
-    fun π' π'' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
-    hfv⟩
-  case refine_6 => exact Env.HiddenRBs.write hrbs (hwrb (Env.HiddenRBs.read hrbs ho)) hw
+    fun π' π'' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
   case refine_1 =>
     obtain ⟨σ, vs₀, hr₀, -⟩ := back hr
     exact hdecl σ T n cons αs? τs vs₀ ηs hr₀
@@ -1159,13 +1091,11 @@ theorem HiddenWf.wrapHead {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v w : Value
     (hwr : ∀ S r, Read w S r → (∃ T n cons αs? τs vs ηs, r = .adt T n cons αs? τs vs ηs) →
       ∃ S', S = e :: S' ∧ Read v S' r)
     (hwh : w.hiddenAdt = v.hiddenAdt) (hwret : w.retained = v.retained)
-    (hwrb : v.HiddenRBs Γ → w.HiddenRBs Γ)
-    (hfv : Env.HiddenFutureViews Γ (Env.consAnon w Ω))
     (h : HiddenWf D Γ (Env.consAnon v Ω)) : HiddenWf D Γ (Env.consAnon w Ω) := by
   have hw : EnvWrite (Env.consAnon v Ω) ⟨0, []⟩ w (Env.consAnon w Ω) :=
     .base rfl (.base rfl rfl) (by simp [Env.consAnon, Env.update, Env.updateElems])
   refine HiddenWf.wrapAt (X := w.toBC.lifetimes) (consAnon_envRead_zero.mpr (.base rfl rfl)) hw
-    hwr hwh hwret Finset.subset_union_right ?_ hwrb hfv h
+    hwr hwh hwret Finset.subset_union_right ?_ h
   intro x r hx
   simp [Env.bindings_consAnon] at hx
 

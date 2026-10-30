@@ -5484,7 +5484,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     h.borrowDepAcyclic, ?_, hhcv,
     h.cyclicSetsCovered.mono hΓΓ' hhidden hDeadBack hlive,
     h.shcClosed.congr (fun _ _ => ⟨hΓΓ'.lftLe, hΓ'Γ.lftLe⟩) hhidden⟩
-  exact h.hiddenWf.mono hΓΓ' hhidden hlive
+  exact h.hiddenWf.mono hhidden
 
 /-- `Γ'` extends `Γ` with hidden constraints (`Rv-SharedBorrow`'s
     `shared_hidden_constraints`, Reorg-AddHiddenConstraint): the same live, frozen and hidden
@@ -5810,7 +5810,7 @@ theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : Lis
     exact hα
   refine ⟨h.core.addHiddenConstraints hext h.hiddenWf, h.closedCycles, h.borrowDepAcyclic, ?_,
     hhcv, h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF, hshc⟩
-  exact h.hiddenWf.mono hle hhidden hliveF
+  exact h.hiddenWf.mono hhidden
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint)
@@ -6357,284 +6357,6 @@ private theorem Value.sharedHiddenConstraints_substLifetimes {σ : Lifetime → 
   intro m v c' hc
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m c' hc
 
-/-- An optional lifetime variable renamed to an embedded free lifetime is itself an embedded free
-    lifetime. -/
-private theorem LftVar.map_rename_eq_ofOpt {σ : Lifetime → Lifetime} {a : Option BC.LftVar}
-    {α : Option Lifetime} (h : a.map (BC.LftVar.rename σ) = BC.LftVar.ofOpt α) :
-    ∃ α₀, a = BC.LftVar.ofOpt α₀ ∧ α₀.map σ = α := by
-  cases a with
-  | none =>
-    cases α with
-    | none => exact ⟨none, rfl, rfl⟩
-    | some => simp [BC.LftVar.ofOpt] at h
-  | some x =>
-    cases x with
-    | free y =>
-      cases α with
-      | none => simp [BC.LftVar.ofOpt] at h
-      | some z =>
-        simp only [Option.map_some, BC.LftVar.rename, BC.LftVar.ofOpt, Option.some.injEq,
-          BC.LftVar.free.injEq] at h
-        exact ⟨some y, rfl, by rw [Option.map_some, h]⟩
-    | bound b =>
-      cases α with
-      | none => simp [BC.LftVar.ofOpt] at h
-      | some z => simp [BC.LftVar.ofOpt, BC.LftVar.rename] at h
-
-/-- `ReadTy` on a renamed type reads the renaming of a read of the original type. -/
-private theorem ReadTy.substLifetimes_inv (σ : Lifetime → Lifetime) {v τ : BC.Value}
-    {P : PathElems} (h : ReadTy v P τ) :
-    ∀ {τ₀ : BC.Value}, v = τ₀.substLifetimes σ →
-      ∃ τ₀', ReadTy τ₀ P τ₀' ∧ τ₀'.substLifetimes σ = τ := by
-  induction h with
-  | base hp he =>
-    intro τ₀ hτ₀
-    subst he hτ₀
-    exact ⟨τ₀, .base hp rfl, rfl⟩
-  | derefBox hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | box t =>
-      simp only [BC.Value.substLifetimes, BC.Value.box.injEq] at hv
-      obtain ⟨τ₀', hr, he⟩ := ih hv.symm
-      exact ⟨τ₀', .derefBox rfl hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | derefMutBorrow hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | mutBorrow a p c =>
-      simp only [BC.Value.substLifetimes, BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_eq_ofOpt] at hv
-      obtain ⟨ha, -, hc⟩ := hv
-      obtain ⟨α₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt ha
-      obtain ⟨τ₀', hr, he⟩ := ih hc.symm
-      exact ⟨τ₀', .derefMutBorrow (α := α₀) (τ_p := p) (by simp only [BC.LftVar.monadLift_eq_ofOpt]) hp hr, he⟩
-    | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | cycleMutBorrow hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | mutBorrow a p c =>
-      simp only [BC.Value.substLifetimes, BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_eq_ofOpt] at hv
-      obtain ⟨ha, -, hc⟩ := hv
-      obtain ⟨α₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt ha
-      obtain ⟨τ₀', hr, he⟩ := ih hc.symm
-      exact ⟨τ₀', .cycleMutBorrow (α := α₀) (τ_p := p) (by simp only [BC.LftVar.monadLift_eq_ofOpt]) hp hr, he⟩
-    | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | mutLoan hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | mutLoan a t =>
-      simp only [BC.Value.substLifetimes, BC.Value.mutLoan.injEq, BC.LftVar.monadLift_eq_ofOpt] at hv
-      obtain ⟨ha, ht⟩ := hv
-      obtain ⟨α₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt ha
-      obtain ⟨τ₀', hr, he⟩ := ih ht.symm
-      exact ⟨τ₀', .mutLoan (α := α₀) (by simp only [BC.LftVar.monadLift_eq_ofOpt]) hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | derefShrBorrow hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | shrBorrow a t =>
-      simp only [BC.Value.substLifetimes, BC.Value.shrBorrow.injEq, BC.LftVar.monadLift_eq_ofOpt] at hv
-      obtain ⟨ha, ht⟩ := hv
-      obtain ⟨α₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt ha
-      obtain ⟨τ₀', hr, he⟩ := ih ht.symm
-      exact ⟨τ₀', .derefShrBorrow (α := α₀) (by simp only [BC.LftVar.monadLift_eq_ofOpt]) hp hr, he⟩
-    | lit | var | tuple | mutBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | shrLoan hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | shrLoan a t =>
-      simp only [BC.Value.substLifetimes, BC.Value.shrLoan.injEq, BC.LftVar.monadLift_eq_ofOpt] at hv
-      obtain ⟨ha, ht⟩ := hv
-      obtain ⟨α₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt ha
-      obtain ⟨τ₀', hr, he⟩ := ih ht.symm
-      exact ⟨τ₀', .shrLoan (α := α₀) (by simp only [BC.LftVar.monadLift_eq_ofOpt]) hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | resLoan hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | resLoan a p c b f =>
-      simp only [BC.Value.substLifetimes, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt] at hv
-      obtain ⟨ha, -, hc, hb, -⟩ := hv
-      obtain ⟨α₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt ha
-      obtain ⟨β₀, rfl, -⟩ := LftVar.map_rename_eq_ofOpt hb
-      obtain ⟨τ₀', hr, he⟩ := ih hc.symm
-      exact ⟨τ₀', .resLoan (α := α₀) (β := β₀) (τ_p := p) (τ_f := f) (by simp only [BC.LftVar.monadLift_eq_ofOpt]) hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | fieldTuple hv hi hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | tuple ts =>
-      simp only [BC.Value.substLifetimes, BC.Value.tuple.injEq] at hv
-      subst hv
-      rw [List.getElem?_map] at hi
-      obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp hi
-      obtain ⟨τ₀', hr, he⟩ := ih rfl
-      exact ⟨τ₀', .fieldTuple rfl ht hp hr, he⟩
-    | lit | var | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | fieldCons hv hi hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | cons T n ts us =>
-      simp only [BC.Value.substLifetimes, BC.Value.cons.injEq] at hv
-      obtain ⟨rfl, rfl, -, hus⟩ := hv
-      subst hus
-      rw [List.getElem?_map] at hi
-      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hi
-      obtain ⟨τ₀', hr, he⟩ := ih rfl
-      exact ⟨τ₀', .fieldCons rfl hu hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at hv
-  | ifThenElseThen hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | ifThenElse s t₁ t₂ =>
-      simp only [BC.Value.substLifetimes, BC.Value.ifThenElse.injEq] at hv
-      obtain ⟨rfl, h₁, -⟩ := hv
-      obtain ⟨τ₀', hr, he⟩ := ih h₁.symm
-      exact ⟨τ₀', .ifThenElseThen rfl hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic => simp [BC.Value.substLifetimes] at hv
-  | ifThenElseElse hv hp _ ih =>
-    intro τ₀ hτ₀
-    rw [hτ₀] at hv
-    cases τ₀ with
-    | ifThenElse s t₁ t₂ =>
-      simp only [BC.Value.substLifetimes, BC.Value.ifThenElse.injEq] at hv
-      obtain ⟨rfl, -, h₂⟩ := hv
-      obtain ⟨τ₀', hr, he⟩ := ih h₂.symm
-      exact ⟨τ₀', .ifThenElseElse rfl hp hr, he⟩
-    | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic => simp [BC.Value.substLifetimes] at hv
-
-/-- The stored contents and views of a renamed environment are the renamings of those of
-    the environment. -/
-private theorem StoredContentView.substLifetimes_inv (σ : Lifetime → Lifetime) {Ω : Env}
-    {v_c : Value} {τ_v : BC.Value} (h : StoredContentView (Ω.substLifetimes σ) v_c τ_v) :
-    ∃ u_c τ₀, StoredContentView Ω u_c τ₀ ∧ u_c.substLifetimes σ = v_c ∧
-      τ₀.substLifetimes σ = τ_v := by
-  cases h with
-  | virtualMutLoan hr hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, u, τ_f, τs, rfl, hu⟩ := Value.substLifetimes_eq_virtualMutLoan he
-    simp only [Value.substLifetimes, Value.virtualMutLoan.injEq] at he
-    obtain ⟨-, -, -, hf, hs⟩ := he
-    subst hf hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_f :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .virtualMutLoan hw hm, hu, rfl⟩
-  | mutLoan hr hr' hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, τ_f, τs, rfl, -, -, hf, hs⟩ := Value.substLifetimes_eq_mutLoan he
-    obtain ⟨w', hw', he'⟩ := EnvRead.substLifetimes_inv σ hr'
-    obtain ⟨_, _, _, _, u, rfl, -, -, -, -, hu⟩ := Value.substLifetimes_eq_mutBorrow he'
-    subst hf hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_f :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .mutLoan hw hw' hm, hu, rfl⟩
-  | cyclicMutLoan hr hr' hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, τ_f, τs, rfl, -, -, hf, hs⟩ := Value.substLifetimes_eq_cyclicMutLoan he
-    obtain ⟨w', hw', he'⟩ := EnvRead.substLifetimes_inv σ hr'
-    obtain ⟨_, _, _, _, _, _, u, rfl, -, -, -, -, -, -, hu⟩ :=
-      Value.substLifetimes_eq_cyclicMutBorrow he'
-    subst hf hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_f :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .cyclicMutLoan hw hw' hm, hu, rfl⟩
-  | resLoan hr hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, _, u, _, _, τ_f, τs, rfl, -, hu⟩ := Value.substLifetimes_eq_resLoan he
-    simp only [Value.substLifetimes, Value.resLoan.injEq] at he
-    obtain ⟨-, -, -, -, -, -, -, -, -, hf, hs⟩ := he
-    subst hf hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_f :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .resLoan hw hm, hu, rfl⟩
-  | resLoanResBorrow hr hr' hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, _, u, _, _, _, _, rfl, -, hu⟩ := Value.substLifetimes_eq_resLoan he
-    obtain ⟨w', hw', he'⟩ := EnvRead.substLifetimes_inv σ hr'
-    obtain ⟨_, _, τ_p, τs, _, _, _, _, rfl, -, -, -⟩ := Value.substLifetimes_eq_resBorrow he'
-    simp only [Value.substLifetimes, Value.resBorrow.injEq] at he'
-    obtain ⟨-, -, -, -, hp, hs, -⟩ := he'
-    subst hp hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_p :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .resLoanResBorrow hw hw' hm, hu, rfl⟩
-  | cyclicResLoan hr hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, _, τ_f, τs, u, rfl, -, -, hu⟩ := Value.substLifetimes_eq_cyclicResLoan he
-    simp only [Value.substLifetimes, Value.cyclicResLoan.injEq] at he
-    obtain ⟨-, -, -, -, -, hf, hs, -⟩ := he
-    subst hf hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_f :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .cyclicResLoan hw hm, hu, rfl⟩
-  | cyclicResLoanCyclicResBorrow hr hr' hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨_, _, _, _, _, u, rfl, -, -, hu⟩ := Value.substLifetimes_eq_cyclicResLoan he
-    obtain ⟨w', hw', he'⟩ := EnvRead.substLifetimes_inv σ hr'
-    obtain ⟨_, _, _, _, _, τ_p, τs, rfl, -, -⟩ := Value.substLifetimes_eq_cyclicResBorrow he'
-    simp only [Value.substLifetimes, Value.cyclicResBorrow.injEq] at he'
-    obtain ⟨-, -, -, -, -, -, hp, hs⟩ := he'
-    subst hp hs
-    obtain ⟨τ₀, hm, rfl⟩ := List.mem_map.mp
-      (show _ ∈ (τ_p :: τs).map (BC.Value.substLifetimes σ) from hτ)
-    exact ⟨u, τ₀, .cyclicResLoanCyclicResBorrow hw hw' hm, hu, rfl⟩
-  | activatedResBorrow hr hτ =>
-    obtain ⟨w, hw, he⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨α, τ_p, β, τ_f, u, rfl, hu⟩ := Value.substLifetimes_eq_activatedResBorrow he
-    simp only [Value.substLifetimes, Value.activatedResBorrow.injEq] at he
-    obtain ⟨-, hp, hb, hf, -⟩ := he
-    subst hτ hp hb hf
-    exact ⟨u, .mutBorrow β τ_f τ_p, .activatedResBorrow hw rfl, hu, by
-      simp only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-        BC.LftVar.map_rename_ofOpt]⟩
-
-private theorem HiddenRBOkβ.substLifetimes_of {Γ Γ' : LftCtx} {σ : Lifetime → Lifetime}
-    (hinj : Function.Injective σ)
-    (hle' : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b → BC.LftLe Γ' (a.map σ) (b.map σ))
-    (hhid : ∀ {x : Lifetime}, σ x ∈ Γ'.hidden → x ∈ Γ.hidden)
-    (hliveσ : ∀ γ ∈ Γ.toBC.live, σ γ ∈ Γ'.toBC.live)
-    {a₀ : Lifetime} {β : Option Lifetime} (h : HiddenRBOkβ Γ a₀ β) :
-    HiddenRBOkβ Γ' (σ a₀) (β.map σ) := by
-  obtain ⟨hβhid, hβ⟩ := h
-  refine ⟨fun b hb hm => ?_, ?_⟩
-  · cases β with
-    | none => cases hb
-    | some b' =>
-        simp only [Option.map_some, Option.some.injEq] at hb
-        subst hb
-        rw [hβhid b' rfl (hhid hm)]
-  · rcases hβ with hd | hl | ⟨γ, hγ, hne, h₁, h₂⟩
-    · exact Or.inl (BC.LftDead.leDead .empty (hle' (b := none) (.deadLe hd)))
-    · exact Or.inr (Or.inl (hle' hl))
-    · refine Or.inr (Or.inr ⟨σ γ, hliveσ γ hγ, ?_, hle' h₁, hle' h₂⟩)
-      intro heq
-      cases β with
-      | none => cases heq
-      | some b' =>
-          simp only [Option.map_some, Option.some.injEq] at heq
-          exact hne (by rw [hinj heq])
-
-private theorem HiddenRBOk.substLifetimes_of {Γ Γ' : LftCtx} {σ : Lifetime → Lifetime}
-    (hinj : Function.Injective σ)
-    (hle' : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b → BC.LftLe Γ' (a.map σ) (b.map σ))
-    (hhid : ∀ {x : Lifetime}, σ x ∈ Γ'.hidden → x ∈ Γ.hidden)
-    (hliveσ : ∀ γ ∈ Γ.toBC.live, σ γ ∈ Γ'.toBC.live)
-    {a₀ a : Lifetime} {β : Option Lifetime} (h : HiddenRBOk Γ a₀ a β) :
-    HiddenRBOk Γ' (σ a₀) (σ a) (β.map σ) := by
-  obtain ⟨⟨hαle, hαhid⟩, hβ⟩ := h
-  exact ⟨⟨hle' hαle, fun hm => by rw [hαhid (hhid hm)]⟩,
-    HiddenRBOkβ.substLifetimes_of hinj hle' hhid hliveσ hβ⟩
-
 theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) (hinj : Function.Injective σ)
     (hcompat : LftSubstCompat σ Γ)
@@ -6692,7 +6414,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
   · -- `hidden_wf`: the reads of `σ(Ω)` are the renamed reads of `Ω` and the hidden lists are
     -- renamed with them; `σ` is injective, so lengths, `Nodup`, disjointness and the
     -- disjointness of the named images from the hidden lifetimes are kept.
-    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5, hw6, hw7⟩ := hinv.hiddenWf
+    obtain ⟨hw1, ⟨hw2, hw3, hw4⟩, hw5⟩ := hinv.hiddenWf
     have hinvAdt : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
         {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
         {ηs : List Lifetime}, EnvRead (Ω.substLifetimes σ) π (.adt T n cons αs? τs vs ηs) →
@@ -6703,59 +6425,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       obtain ⟨αs₀?, τs₀, vs₀, ηs₀, rfl, hη⟩ := Value.substLifetimes_eq_adt_hidden he
       exact ⟨αs₀?, τs₀, vs₀, ηs₀, hr₀, hη⟩
     refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
-      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_, ?_,
-      ?_⟩
-    case refine_7 =>
-      have hle' : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b →
-          BC.LftLe Γ' (a.map σ) (b.map σ) := by
-        intro a b h
-        have h' := BC.LftLe.substLifetimesTight σ h
-        rw [← hT] at h'
-        exact h'
-      have hhid : ∀ {x : Lifetime}, σ x ∈ Γ'.hidden → x ∈ Γ.hidden := by
-        intro x hx
-        rw [hH] at hx
-        obtain ⟨y, hy, hyx⟩ := Finset.mem_image.mp hx
-        exact hinj hyx ▸ hy
-      have hliveσ : ∀ γ ∈ Γ.toBC.live, σ γ ∈ Γ'.toBC.live := by
-        intro γ hγ
-        simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
-        refine ⟨?_, fun hm => hγ.2 (hhid hm)⟩
-        show σ γ ∈ Γ'.toLftCtx.live
-        rw [hT]
-        exact (BC.LftCtx.mem_substSet _ _ _).mpr
-          ⟨⟨γ, hγ.1, rfl⟩, fun δ hδ => hcompat.live δ γ hδ hγ.1⟩
-      intro v_c τ_v hv Pi_v Pi_t he res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f τ_r hr ht
-      obtain ⟨u_c, τ₀, hu, rfl, rfl⟩ := StoredContentView.substLifetimes_inv σ hv
-      obtain ⟨r₀, hr₀, hre⟩ := Read.substLifetimes_inv σ _ hr
-      obtain ⟨α₀', _, _, _, _, _, _, _, rfl, rfl, -, -⟩ := Value.substLifetimes_eq_resBorrow hre
-      obtain ⟨τ₀', ht₀, rfl⟩ := ReadTy.substLifetimes_inv σ ht rfl
-      obtain ⟨hrb, hmb⟩ := hw7 u_c τ₀ hu Pi_v Pi_t he _ _ _ _ _ _ _ _ _ _ τ₀' hr₀ ht₀
-      refine ⟨fun a' τ'_p β' τ'_f he₁ => ?_, fun β' τ'_p τ'_c he₁ => ?_⟩
-      · cases τ₀' with
-        | resBorrow a p b f =>
-          simp only [BC.Value.substLifetimes, BC.Value.resBorrow.injEq,
-            BC.LftVar.monadLift_eq_ofOpt] at he₁
-          obtain ⟨ha, -, hb, -⟩ := he₁
-          obtain ⟨a₁, rfl, ha₁⟩ := LftVar.map_rename_eq_ofOpt (α := some a') ha
-          obtain ⟨b₁, rfl, rfl⟩ := LftVar.map_rename_eq_ofOpt hb
-          cases a₁ with
-          | none => cases ha₁
-          | some a₂ =>
-            simp only [Option.map_some, Option.some.injEq] at ha₁
-            subst ha₁
-            exact HiddenRBOk.substLifetimes_of hinj hle' hhid hliveσ
-              (hrb a₂ p b₁ f (by simp only [BC.LftVar.monadLift_eq_ofOpt]; rfl))
-        | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at he₁
-      · cases τ₀' with
-        | mutBorrow b p c =>
-          simp only [BC.Value.substLifetimes, BC.Value.mutBorrow.injEq,
-            BC.LftVar.monadLift_eq_ofOpt] at he₁
-          obtain ⟨hb, -, -⟩ := he₁
-          obtain ⟨b₁, rfl, rfl⟩ := LftVar.map_rename_eq_ofOpt hb
-          exact HiddenRBOkβ.substLifetimes_of hinj hle' hhid hliveσ
-            (hmb b₁ p c (by simp only [BC.LftVar.monadLift_eq_ofOpt]))
-        | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at he₁
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_⟩
     case refine_1 =>
       obtain ⟨_, _, _, ηs₀, hr₀, rfl⟩ := hinvAdt hr
       obtain ⟨T_d, hd, hlen⟩ := hw1 _ _ _ _ _ _ _ _ hr₀
@@ -6790,46 +6460,6 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       obtain ⟨rfl, rfl⟩ := he
       rw [Value.toBC_substLifetimes, BC.Value.lifetimes_substLifetimes, hH,
         ← Finset.image_inter _ _ hinj, hw5 x w₀ (by exact hmem₀), Finset.image_empty]
-    case refine_6 =>
-      have hle' : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b →
-          BC.LftLe Γ' (a.map σ) (b.map σ) := by
-        intro a b h
-        have h' := BC.LftLe.substLifetimesTight σ h
-        rw [← hT] at h'
-        exact h'
-      have hhid : ∀ {x : Lifetime}, σ x ∈ Γ'.hidden → x ∈ Γ.hidden := by
-        intro x hx
-        rw [hH] at hx
-        obtain ⟨y, hy, hyx⟩ := Finset.mem_image.mp hx
-        exact hinj hyx ▸ hy
-      intro π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr
-      obtain ⟨v₀, hr₀, he⟩ := EnvRead.substLifetimes_inv σ hr
-      obtain ⟨α₀', α', τ'_p, τ'_s, β₀', β', τ'_f_0, τ'_f, rfl, rfl, rfl, rfl⟩ :=
-        Value.substLifetimes_eq_resBorrow he
-      obtain ⟨⟨hαle, hαhid⟩, hβhid, hβ⟩ := hw6 _ _ _ _ _ _ _ _ _ _ _ hr₀
-      refine ⟨⟨hle' hαle, fun hm => by rw [hαhid (hhid hm)]⟩, fun b hb hm => ?_, ?_⟩
-      · cases β' with
-        | none => cases hb
-        | some b' =>
-            simp only [Option.map_some, Option.some.injEq] at hb
-            subst hb
-            rw [hβhid b' rfl (hhid hm)]
-      · rcases hβ with hd | hl | ⟨γ, hγ, hne, h₁, h₂⟩
-        · exact Or.inl (BC.LftDead.leDead .empty (hle' (b := none) (.deadLe hd)))
-        · exact Or.inr (Or.inl (hle' hl))
-        · refine Or.inr (Or.inr ⟨σ γ, ?_, ?_, hle' h₁, hle' h₂⟩)
-          · simp only [LftCtx.toBC, Finset.mem_sdiff] at hγ ⊢
-            refine ⟨?_, fun hm => hγ.2 (hhid hm)⟩
-            show σ γ ∈ Γ'.toLftCtx.live
-            rw [hT]
-            exact (BC.LftCtx.mem_substSet _ _ _).mpr
-              ⟨⟨γ, hγ.1, rfl⟩, fun δ hδ => hcompat.live δ γ hδ hγ.1⟩
-          · intro heq
-            cases β' with
-            | none => cases heq
-            | some b' =>
-                simp only [Option.map_some, Option.some.injEq] at heq
-                exact hne (by rw [hinj heq])
   · -- `hidden_constraints_valid`: a hidden constraint of `Γ'` is the image of a hidden
     -- constraint of `Γ` (`σ` injective), justified by the renamed shared loan, ADT value and
     -- borrow / loan lifetimes.
