@@ -30,6 +30,12 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/- The work measure ignores the stored type annotations that re-typing a value by
+   LLBCα subtyping rewrites without transporting anything: the layout and type
+   arguments of a constructor application, the current type `τ_c` of a dead or
+   cyclic mutable borrow and of an activated reserved loan, and the type of a
+   `⊥` wrapper (which costs nothing). Re-folding a stored typing therefore never
+   increases it. -/
 mutual
 noncomputable def Value.liveTransportWork : Value → Nat
   | .lit none lv => 1 + sizeOf lv
@@ -39,9 +45,9 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .tuple vs => 2 + Values.liveTransportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
   | .mutBorrow _ α₀ α _ p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.liveTransportWork
-  | .deadMutBorrow α _ p _ c _ => 1 + sizeOf α + sizeOf p + sizeOf c
+  | .deadMutBorrow α _ p _ _ _ => 1 + sizeOf α + sizeOf p
   | .cyclicMutLoan _ _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
-  | .cyclicMutBorrow _ _ β _ p _ c v => 1 + sizeOf β + sizeOf p + sizeOf c + v.liveTransportWork
+  | .cyclicMutBorrow _ _ β _ p _ _ v => 1 + sizeOf β + sizeOf p + v.liveTransportWork
   | .virtualMutLoan α₀ α v f ts =>
       1 + sizeOf α₀ + sizeOf α + v.liveTransportWork + bcValueWork f + bcListWork ts + ts.length
   | .fakeMutLoan α v | .shrLoan _ _ α v => 1 + sizeOf α + v.liveTransportWork
@@ -55,8 +61,8 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .resBorrow res _ α₀ α p ts β₀ β _ f =>
       (if res then 2 else 1) + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + bcListWork ts + bcValueWork f
-  | .activatedResLoan α p c β f v _ =>
-      2 + sizeOf α + sizeOf p + sizeOf c + bcValueWork (.mutLoan β f) + v.liveTransportWork
+  | .activatedResLoan α p _ β f v _ =>
+      2 + sizeOf α + sizeOf p + bcValueWork (.mutLoan β f) + v.liveTransportWork
   | .activatedResBorrow α p β f v =>
       2 + sizeOf α + bcValueWork (.mutBorrow β f p) + v.liveTransportWork
   | .cyclicResLoan _ _ _ β₀ β f ts v =>
@@ -65,10 +71,10 @@ noncomputable def Value.liveTransportWork : Value → Nat
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.liveTransportWork
   | .ghost v _ => 1 + v.liveTransportWork
-  | .adt T n _ αs ts vs _ =>
-      3 + sizeOf T + sizeOf n + sizeOf αs + bcListWork ts + Values.liveTransportWork vs + vs.length
+  | .adt T n _ _ _ vs _ =>
+      3 + sizeOf T + sizeOf n + Values.liveTransportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
-  | .bot (some v) τ => 1 + v.liveTransportWork + sizeOf τ
+  | .bot (some v) _ => v.liveTransportWork
   | .fnPtr _ τs τ_fn _ => 1 + bcListWork τs + bcValueWork τ_fn
 
 noncomputable def Values.liveTransportWork : List Value → Nat
@@ -702,15 +708,6 @@ private theorem coeLfts_eq_map (as : List (Option Lifetime)) :
       simp only [List.bind_eq_flatMap, List.pure_def, List.flatMap_cons,
         List.singleton_append, List.map_cons] at ih ⊢
       rw [ih]
-
-private theorem sizeOf_le_map_ofOpt (as : List (Option Lifetime)) :
-    sizeOf as ≤ sizeOf (as.map BC.LftVar.ofOpt) := by
-  induction as with
-  | nil => exact Nat.le_refl _
-  | cons a as ih =>
-      have ha := (sizeOf_le_coe a).2
-      simp only [List.map_cons, List.cons.sizeOf_spec]
-      omega
 
 private theorem liveLfts_of_validOrBound {Γ : LftCtx} {βs : List (Option Lifetime)}
     (h : ∀ α ∈ βs.map BC.LftVar.ofOpt, BC.LftLiveOptV Γ α) :
@@ -4846,16 +4843,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       exact hcompatType k hk hk'
                     · intro _
                       exact ⟨⟨βs', rfl⟩, hηlen, fun k hk hk' => hhasType k hk hk'⟩
-                  · /- The folded ADT retains its actual field values, so only
-                       its lifetime and type-argument metadata changes. Those
-                       lists are subterms of the target type, whose
-                       `bcValueWork` charge bounds the growth. The trans-free
-                       premise avoids charging an arbitrary intermediate type. -/
-                    have h₁ := bcListWork_le_tuple τs''
-                    simp only [bcValueWork, BC.Value.tuple.sizeOf_spec] at h₁
-                    have h₂ := sizeOf_le_map_ofOpt βs'
-                    simp only [Value.liveTransportWork, bcValueWork,
-                      BC.Value.adt.sizeOf_spec, Option.some.sizeOf_spec]
+                  · /- The folded ADT retains its actual field values; only its
+                       lifetime and type-argument metadata changes, which the
+                       work measure does not count. -/
+                    simp only [Value.liveTransportWork]
                     omega
                   · simp only [Value.AllValidLifetimesH] at hvalid ⊢
                     rw [BC.Value.AllValidLifetimes_adt] at hallτ'
@@ -4974,11 +4965,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   by simp only [Value.hiddenAdt, subset_refl],
                   by simp only [Value.cyclicSet, subset_refl],
                   by simp only [Value.retained]⟩
-                  · have h₁ := bcListWork_le_tuple τs''
-                    simp only [bcValueWork, BC.Value.tuple.sizeOf_spec] at h₁
-                    have h₂ := sizeOf_le_map_ofOpt βs'
-                    simp only [Value.liveTransportWork, bcValueWork,
-                      BC.Value.adt.sizeOf_spec, Option.some.sizeOf_spec]
+                  · simp only [Value.liveTransportWork]
                     omega
                   · have hallA := hallτ'
                     rw [BC.Value.AllValidLifetimes_adt] at hallA
@@ -5150,11 +5137,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           (Values.WellFormed.get hwfvs.1 k hk).toBC
                       · intro _
                         exact ⟨⟨βs', rfl⟩, by simp [hexB], fun k hk hk' => hhasType k hk hk'⟩
-                  · have h₁ := bcListWork_le_tuple τs''
-                    simp only [bcValueWork, BC.Value.tuple.sizeOf_spec] at h₁
-                    have h₂ := sizeOf_le_map_ofOpt βs'
-                    simp only [Value.liveTransportWork, bcValueWork,
-                      BC.Value.adt.sizeOf_spec, Option.some.sizeOf_spec, Option.none.sizeOf_spec]
+                  · simp only [Value.liveTransportWork]
                     omega
                   · simp only [Value.AllValidLifetimesH] at hvalid ⊢
                     rw [BC.Value.AllValidLifetimes_adt] at hallτ'
@@ -5913,7 +5896,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hcompatOut, by simp⟩
                   · have h₁ := bcListWork_le_sizeOf τs''
                     simp only [Value.liveTransportWork, bcValueWork,
-                      BC.Value.cons.sizeOf_spec, Option.none.sizeOf_spec, Option.some.sizeOf_spec]
+                      BC.Value.cons.sizeOf_spec]
                     omega
                   · exact ⟨hvalidOut, by simp⟩
                   · intro Alpha hdead
