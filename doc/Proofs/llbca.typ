@@ -1671,6 +1671,8 @@ extended subtyping: the `-Exists` and `-View` rules and SharedSubtype-Lower are 
 $#msharedexists($rho^?$)$; SharedSubtype-Lower states that a view through a shared borrow also holds
 through a shorter one, and SharedSubtype-ReservedLoan-Exists likewise checks the content of a reserved
 loan through a view of some longer lifetime $mu^?$ while its loan premises use $rho^?$.
+SharedSubtype-Exists-Subsume composes a view with extended subtyping in $#msharedexists($rho^?$)$ (BC-sound
+by ExtSubtype-Trans); in a dead mode it may drop a live mutable loan, so only views in a live mode are inverted.
 
 #[
   #show figure: set block(breakable: true)
@@ -2052,20 +2054,11 @@ loan through a view of some longer lifetime $mu^?$ while its loan premises use $
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
-      name: [SharedSubtype-MutableLoan-Right-Exists],
+      name: [SharedSubtype-Exists-Subsume],
       $m = #msharedexists($rho^?$)$,
       $#st($Gamma$, $m$, $v$, $tau_1$)
-        quad #xs($#lxext($Gamma$)$, $emptyset$, $m$, $tau_1$, $#tmutl($alpha^?$, $tau'$)$)$,
-      $#st($Gamma$, $m$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
-    ) $),
-    grid.cell(x: 0, colspan: 2,
-    $ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Right-Exists],
-      $m = #msharedexists($rho^?$)$,
-      $#st($Gamma$, $m$, $v$, $tau_1$)
-        quad #xs($#lxext($Gamma$)$, $emptyset$, $m$, $tau_1$,
-          $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-      $#st($Gamma$, $m$, $v$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+        quad #xs($#lxext($Gamma$)$, $emptyset$, $m$, $tau_1$, $tau'$)$,
+      $#st($Gamma$, $m$, $v$, $tau'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
