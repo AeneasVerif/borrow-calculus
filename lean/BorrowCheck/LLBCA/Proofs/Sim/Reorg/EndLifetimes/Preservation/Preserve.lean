@@ -1939,19 +1939,6 @@ theorem subtypedValSequence.hiddenGrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       obtain ⟨v', hsub, _, _, hrest⟩ := h
       exact hsub.hiddenGrows.trans (ih hrest)
 
-/-- `HasType.ofSubtypeBack_at` with the backward subtyping step taken at the
-    *ambient* index: transitivity composes at whatever index the two steps share, and the
-    descent here supplies the step at the ambient one. -/
-private theorem HasType.ofSubtypeBack_alpha {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {source target : Value}
-    {τ : BC.Value}
-    (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
-    (hhid : source.hiddenOf ≤ target.hiddenOf)
-    (h : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ :=
-  HasType.ofSubtypeBack_at hback hhid h
-
-
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value} (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
@@ -2738,7 +2725,7 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 List.getElem_set_ne (fun h => hki h.symm)])
 
 /-- The growth of the hidden lifetimes along a write path restricts to the path below a child. -/
-private theorem growPath_child {source child new : Value} {e : PathElem} {P : PathElems}
+theorem growPath_child {source child new : Value} {e : PathElem} {P : PathElems}
     {S : Multiset Lifetime} (hch : source.childAt e = some child)
     (h : ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read source Q c →
       Q ++ R = e :: P → Write c R new c' → c'.hiddenOf = c.hiddenOf + S) :
@@ -4951,28 +4938,19 @@ private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     (BC.Compat.closed_iff hD hcompat).mp (h.sourceWf.weak hD).toBC_closed
   exact BC.Compat.ofShapeRec h.targetWf.toBC hwfτ (h.targetWf.weak hD).toBC_closed hcl hshape
 
-/-- An end-transform preserves BC typing: `subtypeBack` gives
-    `target.toBC ≤ source.toBC`, and BC subtyping is transitive. -/
-private theorem Value.EndTransform.hasType {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {source target : Value}
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
-    {τ : BC.Value} (htype : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ := by
-  exact HasType.ofSubtypeBack_alpha h.subtypeBack.of_empty_alpha h.hiddenGrows.le htype
-
 /-- The retained-value relation carried by `Value.EndTransform.cyclicLinks` is
-    weaker than `Value.EndTransform` itself. -/
+    weaker than `Value.EndTransform` itself, given the transport of the retained value's typing
+    (`htype`; for an end write, the positional write-back `HasType.endWrite_back`). -/
 theorem Value.EndTransform.toRetainedTransform {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform D Δ Γ Α Λ source target) :
+    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (htype : ∀ {τ_f : BC.Value}, HasType D Δ Γ ∅ source τ_f → HasType D Δ Γ ∅ target τ_f) :
     Value.RetainedTransform D Δ Γ source target where
   placeEval := fun hpe hcap => by
     obtain ⟨out', π', hpe', hpres⟩ := h.placeEval hpe hcap
     exact ⟨out', π', hpe', fun hwf => (hpres hwf).1⟩
-  hasType := fun htype => HasType.ofSubtypeBack_alpha h.subtypeBack.of_empty_alpha
-    h.hiddenGrows.le htype
+  hasType := htype
   segLive := h.segLive
 
 theorem Subtype.toEndTransform {Δ : TyVarCtx}

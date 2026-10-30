@@ -961,7 +961,10 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hread
       hlocalTransform htargetRootWf
       (hstep.toDirect (D := D) (Δ := Δ)).symbolicOrigin
-      (hstep.toDirect (D := D) (Δ := Δ)).conditionalOrigin
+      (hstep.toDirect (D := D) (Δ := Δ)).conditionalOrigin hnewLeaf hnewOrigin
+      (Value.newBC_of_subset hnewLfts)
+      (fun hlook => hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)))
+      (EnvRead.growAlong_of_congr hread hnewHidden'.1 hnewHidden'.2)
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.bcEnd
   rw [← hto] at hend

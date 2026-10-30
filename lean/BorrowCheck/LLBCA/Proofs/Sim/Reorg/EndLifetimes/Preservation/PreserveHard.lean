@@ -127,7 +127,10 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed hnosb
       hread
       htransform htargetRootWf
-      hstep.symbolicOrigin hstep.conditionalOrigin
+      hstep.symbolicOrigin hstep.conditionalOrigin hnewLeaf hnewOrigin
+      (Value.newBC_killSet hnewBC)
+      (fun hlook => hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)))
+      hgrowP
   exact ⟨⟨hinv.group, hlocalPres.endable,
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
