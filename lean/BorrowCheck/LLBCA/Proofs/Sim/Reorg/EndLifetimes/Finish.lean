@@ -3416,7 +3416,10 @@ private theorem HasTypeY.endK {Δ : TyVarCtx} (hD : D.WellFormed) {Ξ : LftCtx} 
     -- fallout of the new rule). Expected: invert `Value.EndLifetimes` at the cyclic mutable
     -- borrow, transport the content typing `has_type(Γ, ∅, v_c, τ'_c)` by the induction
     -- hypothesis in `ext(Γ.ctx)`, pad the chain `τ_c → τ'_c` by ending steps on both sides (as
-    -- for HasType-Tail) and the promised types as for HasType-MutableBorrow.
+    -- for HasType-Tail) and the promised types as for HasType-MutableBorrow. Obstacle (Session 45):
+    -- the source-side padding `τ_c,e ≤ τ_c` (`EndPad.extSubtype_endLifetimes_selfC`) needs
+    -- `Γ.NoForbidden τ_c`, which HasType-CyclicMutableBorrow does not record (HasType-Bot and
+    -- HasType-Tail get it from a premise or the inner typing's target).
     sorry
   | @mutBorrow Γ Α Y U Y_c U_c _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hs ht hge hnfαβ hsub hnfp
       hnfp' hYc hUc hUcY hdisj hchild ih =>
