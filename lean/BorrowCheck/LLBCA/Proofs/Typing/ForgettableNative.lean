@@ -568,7 +568,9 @@ theorem Forgettable.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   have hdist' : (Value.mutBorrow ℓ β₀ β τ_f_0 τ_f returned).HiddenDistinct := by
     simpa [Value.HiddenDistinct, Value.hiddenAdtM] using hdist
   exact chainTransportW hD _ _ (Nat.lt_succ_self _) μ Α Αw S H Y inside allowDead hw hret hS
-    (by rw [hhid]; exact hSv) (by rw [hhid]; exact hHH) hb hside
+    (by rw [hhid]; exact hSv) (by rw [hhid]; exact hHH) hb.toB
+    (by rw [hhid]; exact .of_not_hidden (fun x hx => hHH x (Multiset.mem_toFinset.mp hx)) hb.2.1)
+    hside
     (by rw [hhid]; exact (Multiset.sub_le_self _ _).trans hH) hdist' hc
 
 /-- The value written over a reserved borrow by ReorgEnd-ReservedBorrow-Cyclic (an activated
