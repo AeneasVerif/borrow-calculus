@@ -699,9 +699,9 @@ private theorem HasTypeY.simpleEnd {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
       old.hiddenOf - (old.own : Multiset Lifetime) + 0 := by
     rw [add_zero, hsame, hpair.own_eq]
   have hF : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ H Γ →
+      {Y U : Multiset Lifetime} {inside : Bool}, LeafCtx Γ₀ H Γ → U.toFinset ⊆ H →
       ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + 0) U inside new :=
-    fun hL hf => by
+    fun hL _ hf => by
       rw [add_zero]
       exact ForgettableU.simpleEnd hD hpair hwf hL.2.1 hf
   generalize hv : old = v at h
@@ -859,7 +859,7 @@ private theorem SimpleEndPair.endWriteLeaf {D : BC.DeclCtx} (hD : D.WellFormed) 
     rw [hsame]
     ext x
     simp only [Multiset.count_sub, Nat.sub_self, Multiset.count_zero]
-  refine ⟨fun hL hYH hUH _ ht => ?_, fun hL hf => ?_⟩
+  refine ⟨fun hL hYH hUH _ ht => ?_, fun hL _ hf => ?_⟩
   · rw [hz]
     exact HasTypeY.simpleEnd hD hpair hwf hsame hoH
       (fun hL' hnf => BCOriginStep.endWriteLeafStep hnewOrigin hnewBC hL' hnf) hL hYH hUH ht

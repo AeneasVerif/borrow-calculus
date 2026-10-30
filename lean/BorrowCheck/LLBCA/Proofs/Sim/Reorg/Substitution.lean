@@ -29,6 +29,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenReadTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExtSubstCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.PinCollapse
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.HasTypeSubst
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SharedViewSubst
 
 @[expose] public section
 
@@ -2849,26 +2850,6 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.renameLifetimes σ (hvals.2 τ₀ hτ₀)
   exact key (sizeOf v + 1) v Α allowDead (Nat.lt_succ_self _) hval hiso h
 
-private theorem SharedSubtypeVTB.substLifetimes {Δ : TyVarCtx}
-    (σ : Lifetime → Lifetime)
-    {Γ Γ' : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value}
-    {τ : BC.Value}
-    [hcompat : LftSubstCompat σ Γ]
-    (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ)
-    (hH : Γ'.hidden = Γ.hidden.image σ)
-    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) :
-    SharedSubtypeVTB.UpToSat (U.map (Option.map σ)) D Δ Γ' (ExtSubtypeMode.rename σ m)
-      (v.substLifetimes σ) (τ.substLifetimes σ) := by
-  -- TODO(exadt-w3): views up to saturation: each extension of `Γ'` is pulled back along `σ`
-  -- (injective, or a collapse of `α` onto `σ(α)`, both not hidden, where the preimages of `σ(α)`
-  -- are `α` and `σ(α)`) to an extension of `Γ`; then the previous induction on `h`, now with the mode (renamed by
-  -- `ExtSubtypeMode.rename`), the extended subtyping premises in `ext(Γ)`
-  -- (`BC.ExtSubtype.substLifetimes_ext`), the `-Exists`/`-View` rules (their constructor
-  -- instantiations `η⃗` are renamed with the value), and the LLBC^α contexts (the
-  -- `-MutableLoan-Right` premise in `Γ.kill α` needs `Γ'.kill (σ α)`, from `hΓ'`, `hH` and
-  -- `BC.LftCtx.substLifetimesTight_kill`).
-  exact sorry
-
 private theorem Read.substLifetimes
     (σ : Lifetime → Lifetime) {v v' : Value}
     {P : PathElems} (h : Read v P v') :
@@ -5015,13 +4996,84 @@ private theorem BC.LftCtx.exists_substPullback (σ : Lifetime → Lifetime) (T :
     exact ⟨BC.LftCtx.star ρ₁ ∅, ρs, fun _ _ => .deadLe hdead,
       fun _ _ _ => .deadLe (.mem hlive)⟩
 
+/-- The renaming of a value is opaque to `shared_hidden_constraints` only if the value is. -/
+private theorem Value.ShcOpaque.of_substLifetimes (σ : Lifetime → Lifetime) {w : Value}
+    (h : (w.substLifetimes σ).ShcOpaque) : w.ShcOpaque := by
+  cases w with
+  | var _ _ => trivial
+  | cyclicMutBorrow _ _ _ _ _ _ _ _ => trivial
+  | cyclicResLoan _ _ _ _ _ _ _ _ => trivial
+  | bot v? τ =>
+      cases v? with
+      | none => simp only [Value.substLifetimes, Value.ShcOpaque] at h
+      | some w => simp only [Value.substLifetimes, Value.ShcOpaque] at h
+  | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
+  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | ghost | box | adt | fnPtr | ifThenElse =>
+      simp only [Value.substLifetimes, Value.ShcOpaque] at h
+
+/-- **The hidden constraints justified inside `v` below `ρ` are pulled back along `σ`**, from a
+    context `Γt` to a context `Γs` whose orderings are those of `Γt` up to `σ`: a hidden list of
+    `v` read along a path is renamed in `σ(v)` along the same path, with the renamed path
+    conditions. -/
+private theorem Value.PlainSatBelow.substPull (σ : Lifetime → Lifetime) {Γs Γt : LftCtx}
+    {ρ : Lifetime} {v : Value}
+    (hiff : ∀ a b, BC.LftLe Γs a b ↔ BC.LftLe Γt (a.map σ) (b.map σ))
+    (h : Value.PlainSatBelow Γt (σ ρ) (v.substLifetimes σ)) : Value.PlainSatBelow Γs ρ v := by
+  intro lam η P hlam ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP hE
+  have hr' := Read.substLifetimes σ hr
+  simp only [Value.substLifetimes] at hr'
+  have hmono : ∀ y, BC.LftLe Γs (some lam) (some y) → BC.LftLe Γt (some (σ lam)) (some (σ y)) :=
+    fun y hy => (hiff _ _).mp hy
+  have hPσ : HiddenPathConds Γt (σ lam) (v.substLifetimes σ) P := by
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro P₁ P₂ ℓ' Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hPe hr₁
+      obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr₁
+      obtain ⟨_, _, _, _, _, _, _, rfl, -⟩ := Value.substLifetimes_eq_cyclicMutBorrow hw
+      exact hP.1 P₁ P₂ _ _ _ _ _ _ _ _ hPe hr₀
+    · intro P₁ P₂ vis' ℓ' Α_c β₀ β τ_f τs' v_c hPe hr₁
+      obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr₁
+      obtain ⟨_, _, _, _, _, _, rfl, -⟩ := Value.substLifetimes_eq_cyclicResLoan hw
+      exact hP.2.1 P₁ P₂ _ _ _ _ _ _ _ _ hPe hr₀
+    · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hPe hr₁
+      obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr₁
+      obtain ⟨α₀', _, _, _, _, rfl, rfl, -⟩ := Value.substLifetimes_eq_mutBorrow hw
+      exact hmono _ (hP.2.2.1 P₁ P₂ _ _ _ _ _ _ hPe hr₀)
+    · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hPe hr₁
+      obtain ⟨w₀, hr₀, hw⟩ := Read.substLifetimes_inv σ P₁ hr₁
+      obtain ⟨α₀', _, _, _, _, _, _, _, rfl, rfl, -⟩ := Value.substLifetimes_eq_resLoan hw
+      exact hmono _ (hP.2.2.2 P₁ P₂ _ _ _ _ _ _ _ _ _ _ _ hPe hr₀)
+  have hEσ : (v.substLifetimes σ).ShcEdges P := by
+    intro P₁ e P₂ x hPe hr₁ hop
+    obtain ⟨w₀, hr₀, rfl⟩ := Read.substLifetimes_inv σ P₁ hr₁
+    exact hE P₁ e P₂ w₀ hPe hr₀ (Value.ShcOpaque.of_substLifetimes σ hop)
+  exact (hiff (some lam) (some η)).mpr
+    (h (σ lam) (σ η) P ((hiff _ _).mp hlam)
+      ⟨T, n, cons, _, _, _, ηs.map σ, hr', List.mem_map_of_mem hη⟩ hPσ hEσ)
+
+/-- The bounded shared views up to saturation, along an injective renaming or a collapse which
+    identifies no lifetime with a hidden one (`SharedSubtypeVTB.UpToSat.substTight`). -/
+private theorem SharedSubtypeVTB.substLifetimes {Δ : TyVarCtx} (hD : D.WellFormed)
+    (σ : Lifetime → Lifetime) (hσ : LftSubstFin σ)
+    {Γ Γ' : LftCtx} {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value}
+    {τ : BC.Value}
+    [hcompat : LftSubstCompat σ Γ] (hiso : LftIsoOn σ Γ.hidden) (hsh : m.IsShared)
+    (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ)
+    (hH : Γ'.hidden = Γ.hidden.image σ)
+    (h : SharedSubtypeVTB.UpToSat U D Δ Γ m v τ) :
+    SharedSubtypeVTB.UpToSat (U.map (Option.map σ)) D Δ Γ' (ExtSubtypeMode.rename σ m)
+      (v.substLifetimes σ) (τ.substLifetimes σ) := by
+  rw [ExtSubtypeMode.rename_eq]
+  exact SharedSubtypeVTB.UpToSat.substTight hD hσ hcompat hΓ' hH hiso hsh
+    (fun _ _ _ hiff hp => Value.PlainSatBelow.substPull σ hiff hp) h
+
 private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) (hσ : LftSubstKind σ Γ)
     (hcompat : LftSubstCompat σ Γ)
     (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ)
     (hH : Γ'.hidden = Γ.hidden.image σ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
-    (hisoΩ : LftIsoOn σ Ω.hiddenOf.toFinset)
+    (hisoΩ : LftIsoOn σ Ω.hiddenOf.toFinset) (hisoH : LftIsoOn σ Γ.hidden)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' (Ω.substLifetimes σ) := by
   obtain ⟨Γ'₀, hidden', hl, hfz, hcs⟩ := Γ'
@@ -5300,7 +5352,8 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       simp only [Value.substLifetimes] at h₁
       exact h₁
     · simpa only [hτ₀, hα₀, ExtSubtypeMode.rename, Option.map_some] using
-        SharedSubtypeVTB.substLifetimes σ (Γ' := Γ') rfl rfl hsub
+        SharedSubtypeVTB.substLifetimes h.declsWf σ hσ.fin hisoH
+          (BC.ExtSubtypeMode.isShared_sharedExists _) (Γ' := Γ') rfl rfl hsub
   · intro p hp
     rw [Env.bindings_substLifetimes] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -6296,7 +6349,7 @@ theorem Env.SimInvariant.substLifetimes_gen {Δ : TyVarCtx}
   have hisoΩ : LftIsoOn σ Ω.hiddenOf.toFinset := fun x y hy e =>
     hhid x y (hinv.hiddenWf.2.1.2.2 hy) e
   refine ⟨⟨Env.WellFormedAndLive.substLifetimes
-      σ hσ hcompat hT hH hfixes hisoΩ hinv.core.wellFormedAndLive,
+      σ hσ hcompat hT hH hfixes hisoΩ hhid hinv.core.wellFormedAndLive,
     Env.AnonDroppable.substLifetimes σ hσ.fin hisoΩ hT hinv.core.anonDroppable,
     hfrozen⟩,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,

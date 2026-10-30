@@ -1826,7 +1826,7 @@ private def EndableTargetFact
       HasType D Δ (Γ.killSet Alpha) ∅ current τ_p)) ∨
   ∃ vis α₀ α τ_f τs,
     target = .mutLoan vis ℓ α₀ α τ_f τs ∧
-    BCValueEndableSource D Δ Γ Alpha τ_f
+    BCValueEndableSource D Δ Γ Alpha (latestFuture τ_f τs)
 
 private theorem Value.EndableEvidence.targetFact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet} {target : Value} {ℓ : LoanId}
@@ -1850,14 +1850,7 @@ private theorem Value.EndableEvidence.targetFact {D : BC.DeclCtx} {Δ : TyVarCtx
           simpa only [Value.toBC, BCValueChildSources] using
             BCValueEndableSource_childSources hD hwf.toBC (by simpa only [Value.toBC,
                 BC.Value.Closed] using (hwf.weak hD).toBC_closed) hs
-    refine .inr ⟨vis, α₀, α, f, ts, rfl, ?_⟩
-    have hbase : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α f (latestFuture f ts) := by
-      -- TODO(exadt-w3): the subtyped sequence of a mutable loan is now an extended
-      -- subtyping chain in `ext(Γ)` (`hwf.2.2.1.baseToLatest`), while
-      -- `BCValueEndableSource_mono` composes PLAIN subtyping; plain from extended holds
-      -- only when no step binds existential lifetimes of a constructor.
-      sorry
-    exact BCValueEndableSource_mono hD hwf.2.2.2.1.toL hbase hlatest
+    exact .inr ⟨vis, α₀, α, f, ts, rfl, hlatest⟩
 
 /-- A folded ADT's field inherits its declared field type's endable-source
     evidence, using the actual local typing of that physical field. -/

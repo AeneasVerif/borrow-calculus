@@ -821,7 +821,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC]
           exact subset_rfl
-    · intro Γ' μ Α Y U inside _ hf
+    · intro Γ' μ Α Y U inside _ _ hf
       cases hf with
       | cyclicResLoan hv hcf =>
           cases hv
@@ -908,7 +908,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       (Value.newBC_of_subset (by
         simp only [Value.toBC, hto]
         exact subset_rfl)) ?_
-    intro Γ' μ Α Y U inside _ hf
+    intro Γ' μ Α Y U inside _ _ hf
     cases hf with
     | cyclicResBorrow hv hcf =>
         cases hv

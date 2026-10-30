@@ -164,67 +164,62 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
               exact hal.2.2.2 η hη)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
-        have hside : Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt ∧
-            Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt ∧ vs[i].HiddenDistinct ∧
+        have hside : Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt ∧ vs[i].HiddenDistinct ∧
             (∀ a ∈ vs[i].hiddenOf, a ∈ Γ.hidden) := by
-          have hdisj : Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt ∧
-              Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt := by
-            refine ⟨?_, ?_⟩
-            · -- TODO(exadt-w3): the image of a field of a folded ADT avoids the field's own
-              -- hidden lists: `hidden_wf` only makes the images of NAMED bindings free of
-              -- `Γ.hidden`, and this folded ADT may sit in an anonymous binding.
-              sorry
-            · -- The field types are instantiated at the parent's `αs`, `τs` (free of
-              -- `Γ.hidden`, which contains the field's hidden lists) and hidden lifetimes `ηs`
-              -- (disjoint from the field's hidden lists by `HiddenDistinct` of the parent).
-              rw [Finset.disjoint_left]
-              intro x hxT hxH
-              have hxΓ : x ∈ Γ.hidden := hhw.hiddenOf_hidden hr_i x
-                (Multiset.mem_add.mpr (Or.inl (Finset.mem_val.mpr hxH)))
-              have hxη : x ∉ ηs := by
-                intro hxη
-                have hnd : (Value.adt T c false αs τs vs ηs).HiddenDistinct :=
-                  hhw.hiddenDistinct hr
-                have hmemSum : ∀ (l : List Value), ∀ w ∈ l, x ∈ w.hiddenAdtM →
-                    x ∈ (l.map fun v => v.hiddenAdtM).sum := by
-                  intro l
-                  induction l with
-                  | nil => intro w hw; simp at hw
-                  | cons a l ih =>
-                      intro w hw hx
-                      rw [List.map_cons, List.sum_cons, Multiset.mem_add]
-                      rcases List.mem_cons.mp hw with rfl | hw
-                      · exact Or.inl hx
-                      · exact Or.inr (ih w hw hx)
-                have hdisj := (Multiset.nodup_add.mp (by simpa only [Value.HiddenDistinct,
-                  Value.hiddenAdtM] using hnd)).2.2
-                exact Multiset.disjoint_left.mp hdisj
-                  (hmemSum vs vs[i] (List.getElem_mem hiSource) ((Value.mem_hiddenAdtM _).mpr hxH))
-                  (by simpa only [Multiset.mem_coe] using hxη)
-              exact BC.Value.not_mem_fieldTypes_lifetimes rfl
-                (fun hx => hfree x (by simpa [Value.toBC, List.map_eq_flatMap] using hx) hxΓ)
-                (fun γ hγ hγx => by
-                  obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
-                  exact hxη (Option.some.inj hγx ▸ hη))
-                i hiTarget hxT
-          exact ⟨hdisj.1, hdisj.2, hhw.hiddenDistinct hr_i, hhw.hiddenOf_hidden hr_i⟩
-        obtain ⟨target, hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, hmutTarget, hsharedTarget, hkeepTarget⟩ :=
-          BC.Subtype.retargetValue
-            (by
-              -- TODO(exadt-w3): the field typing `(htyped trivial).2.2 i …` is `has_type`
-              -- (extended, may bind hidden lifetimes of the field), while
-              -- `BC.Subtype.retargetValue` retargets along plain BC subtyping; it needs the
-              -- extended counterpart of `retargetValue`. Blocked on the re-fold design question
-              -- (report exadt-par-w2, Session 32b, options D1–D3): a field that is an unfolded
-              -- existential constructor whose fields match a permutation of its own hidden list
-              -- has no LLBCα subtype whose image is the folded field type.
-              sorry) hΩ rfl
-            (Values.AllValidLifetimes.get hal.2.2.1 i hiSource)
-            (Values.WellFormed.get hwfs i hiSource)
-            (hΩ.mutBorrowLinked_of_envRead hr_i)
-            (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
-            hside.1 hside.2.1 hside.2.2.1 hside.2.2.2
+          have hdisj : Disjoint targetTypes[i].lifetimes vs[i].hiddenAdt := by
+            -- The field types are instantiated at the parent's `αs`, `τs` (free of
+            -- `Γ.hidden`, which contains the field's hidden lists) and hidden lifetimes `ηs`
+            -- (disjoint from the field's hidden lists by `HiddenDistinct` of the parent).
+            rw [Finset.disjoint_left]
+            intro x hxT hxH
+            have hxΓ : x ∈ Γ.hidden := hhw.hiddenOf_hidden hr_i x
+              (Multiset.mem_add.mpr (Or.inl (Finset.mem_val.mpr hxH)))
+            have hxη : x ∉ ηs := by
+              intro hxη
+              have hnd : (Value.adt T c false αs τs vs ηs).HiddenDistinct :=
+                hhw.hiddenDistinct hr
+              have hmemSum : ∀ (l : List Value), ∀ w ∈ l, x ∈ w.hiddenAdtM →
+                  x ∈ (l.map fun v => v.hiddenAdtM).sum := by
+                intro l
+                induction l with
+                | nil => intro w hw; simp at hw
+                | cons a l ih =>
+                    intro w hw hx
+                    rw [List.map_cons, List.sum_cons, Multiset.mem_add]
+                    rcases List.mem_cons.mp hw with rfl | hw
+                    · exact Or.inl hx
+                    · exact Or.inr (ih w hw hx)
+              have hdisj := (Multiset.nodup_add.mp (by simpa only [Value.HiddenDistinct,
+                Value.hiddenAdtM] using hnd)).2.2
+              exact Multiset.disjoint_left.mp hdisj
+                (hmemSum vs vs[i] (List.getElem_mem hiSource) ((Value.mem_hiddenAdtM _).mpr hxH))
+                (by simpa only [Multiset.mem_coe] using hxη)
+            exact BC.Value.not_mem_fieldTypes_lifetimes rfl
+              (fun hx => hfree x (by simpa [Value.toBC, List.map_eq_flatMap] using hx) hxΓ)
+              (fun γ hγ hγx => by
+                obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
+                exact hxη (Option.some.inj hγx ▸ hη))
+              i hiTarget hxT
+          exact ⟨hdisj, hhw.hiddenDistinct hr_i, hhw.hiddenOf_hidden hr_i⟩
+        have hwf_i := Values.WellFormed.get hwfs i hiSource
+        obtain ⟨w, hsu, heu, hw, -, hvalH, -, -, -, hcyc, -⟩ :=
+          transportTypedBackward hD (Γ' := Γ) (Γh := Γ) (fun _ h => h)
+            ((htyped trivial).2.2 i hiSource hiTarget) rfl rfl hvalid_i (hwf_i.mono_allowDead hD)
+            (Value.AllValidLifetimesH.of_valid (Values.AllValidLifetimes.get hal.2.2.1 i hiSource))
+            hal_i (.refl rfl) hside.1 hside.2.1 hside.2.2
+        obtain ⟨hstrict, hcleanup⟩ :=
+          w.strictify hD hw hvalH.valid (hsu.strictIslands hD hwf_i.strictIslands)
+        have hsubTarget := Subtype.transRule hsu (hcleanup
+          ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet ∪
+            (Value.tuple (outs.take i)).loanSet) ∪ vs[i].loanSet))
+        obtain ⟨hmutTarget, hsharedTarget⟩ := hsubTarget.linked
+          (hΩ.mutBorrowLinked_of_envRead hr_i) (hΩ.sharedBorrowLinked_of_envRead hr_i)
+        set target := w.strictView with htarget
+        have htoTarget : target.toBC = targetTypes[i] := w.strictView_toBC.trans heu
+        have halTarget : Value.AllValidLifetimes Γ target := Value.strictView_allLive hvalH.valid
+        have hwfTarget : Value.WellFormed D Δ Γ Α target := hstrict
+        have hkeepTarget : Value.CyclicContentsKept D Δ Γ vs[i] target :=
+          (Value.CyclicContentsKept.of_cyclicSet hcyc).strictView
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
         intro j hj hjSource hjTarget hjOut
         by_cases hji : j < i

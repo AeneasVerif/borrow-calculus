@@ -1175,7 +1175,7 @@
 
 #let pendableenv(dctx, delta, gamma, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #omega)$
 
-/// endable_source(𝒟, Δ, Γ, Α, τ): τ has an endable or forgettable BC supertype
+/// endable_source(𝒟, Δ, Γ, Α, τ): τ has an endable or forgettable supertype by an extended-subtyping chain binding only hidden lifetimes
 #let pendablesource(dctx, delta, gamma, alpha, tau) = $#box[#raw("endable_source")] thin (#dctx, #delta, #gamma, #alpha, #tau)$
 
 /// endable_dying(𝒟, Δ, Γ, Α, v): every borrow of v that dies in Γ can give back

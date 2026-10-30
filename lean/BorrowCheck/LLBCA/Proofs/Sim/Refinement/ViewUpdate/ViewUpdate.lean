@@ -503,13 +503,13 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hprovC : Value.ShcProv Γc Ω mc v_c := hprov.cml_content hborrow
       have hviewC :=
-        HasType.sharedView hmd.1 hwf.declsWf
+        HasType.sharedViewB (List.mem_singleton_self none) hmd.1 hwf.declsWf
           hprovC.satBelowMode
           hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC
-          hprovC.satBelowMode
-          hviewC hsub
+      have hrelC := (SharedSubtypeVTB.trans_none (List.mem_singleton_self none) hmd.1
+          hwf.declsWf hwfC hprovC.satBelowMode
+          hviewC hsub).toVT
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
         hread_l.loanSet_subset
@@ -725,13 +725,13 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hprovC : Value.ShcProv Γ Ω m v_c := hprov.cml_content hborrow
         have hviewC :=
-          HasType.sharedView hmd.1 hwf.declsWf
+          HasType.sharedViewB (List.mem_singleton_self none) hmd.1 hwf.declsWf
             hprovC.satBelowMode
             hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC
-          hprovC.satBelowMode
-          hviewC hsub
+        have hrelC := (SharedSubtypeVTB.trans_none (List.mem_singleton_self none) hmd.1
+          hwf.declsWf hwfC hprovC.satBelowMode
+          hviewC hsub).toVT
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

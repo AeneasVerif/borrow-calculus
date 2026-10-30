@@ -319,7 +319,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [h0, h0', Multiset.sub_zero, Multiset.zero_sub]
         exact Multiset.zero_le _) trivial
       (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) (BCOriginStep.refl hto)
-      (Value.newBC_of_subset (hto ▸ subset_rfl)) (fun {_} {_} {_} {_} {_} {_} _ hf => ?_)
+      (Value.newBC_of_subset (hto ▸ subset_rfl)) (fun {_} {_} {_} {_} {_} {_} _ _ hf => ?_)
     rw [h0, h0', Multiset.sub_zero, add_zero]
     exact ForgettableU.resBorrow_makeCyclic hf
   refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD hw (fun h => by cases h)
@@ -1019,7 +1019,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         (by rw [h0, hownNew]; simp only [Multiset.coe_nil, tsub_zero, Multiset.zero_sub, zero_add]; exact le_rfl)
         trivial (by rw [h0]; simp) (BCOriginStep.refl hBorrowImage)
         (Value.newBC_of_subset (hBorrowImage ▸ subset_rfl)) ?_
-      intro Γ' μ Α Y U inside _ hf
+      intro Γ' μ Α Y U inside _ _ hf
       have hchain := hf.resBorrow_mutBorrowImage
       /- TODO(exadt-w3): Forgettable-MutableBorrow of `MB(ℓ, β₀, β_b, τ_(f,0), τ_f, returned)` in
          the leaf context `Γ'` (consuming hidden lifetimes of `kill(Γ, Α)`), at the budget raised

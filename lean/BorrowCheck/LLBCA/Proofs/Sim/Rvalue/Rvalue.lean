@@ -1135,7 +1135,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     have hrefl : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a := by
       rw [← hto_a]
       exact hwf_a'.shared_toBC hst hD Value.SatBelowMode.sharedStrict
-    exact SharedSubtypeVT.trans hst hD hwf_a' Value.SatBelowMode.sharedStrict hrefl
+    exact SharedSubtypeVT.trans_strict hD hwf_a' hrefl
       ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle
         (hto_a ▸ (hwf_a.weak hD).toBCWF))
   have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c :=
@@ -1367,7 +1367,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       have hstr : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a :=
         (SharedSubtypeVT.of_eraseCyclicSets hrel_out herase.symm).mono_of_wf hD hwf_a hle
       have hst := BC.ExtSubtypeMode.isShared_sharedStrict
-      have hstrict_c := SharedSubtypeVT.trans hst hD hwf_a Value.SatBelowMode.sharedStrict hstr
+      have hstrict_c := SharedSubtypeVT.trans_strict hD hwf_a hstr
         ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)
       exact ⟨hstrict_c.liftStrict Γ' hm hshc, [some β],
         fun u hu => (List.mem_singleton.mp hu) ▸ BC.LftLe.refl rfl,
@@ -1560,7 +1560,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       have hstr : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a :=
         (SharedSubtypeVT.of_eraseCyclicSets hrel_out herase.symm).mono_of_wf hD hwf_a hle
       have hst := BC.ExtSubtypeMode.isShared_sharedStrict
-      have hstrict_c := SharedSubtypeVT.trans hst hD hwf_a Value.SatBelowMode.sharedStrict hstr
+      have hstrict_c := SharedSubtypeVT.trans_strict hD hwf_a hstr
         ((BC.SharedSubtype.toExt hst hss).mono_ext hD hle hwfτa)
       exact ⟨hstrict_c.liftStrict Γ' hm hshc, [some β],
         fun u hu => (List.mem_singleton.mp hu) ▸ BC.LftLe.refl rfl,

@@ -4101,12 +4101,14 @@ every value premise retains the supplied target $Gamma$.
 *Definition ($#box[#raw("endable_source")]$):* a BC type, located where the
 enclosing shared loans are $Alpha$, is an *endable source* if it has an endable or
 forgettable supertype (forgettable at $#kw("inside") = #kw("true")$, as in the premise of
-`Subtype-MutableLoan-Right`):
+`Subtype-MutableLoan-Right`), by an extended-subtyping chain binding only hidden lifetimes (BC does
+not see the positions where this is checked, whose evidence is extended):
 $
   #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$) ::= &
-    exists tau'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)
-    and (#pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'$) \
-  & quad or #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))
+    exists Y_1, X, tau'. thin Y_1 union X subset.eq #lhidden($Gamma$) #text[(as sets)]
+    and #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $tau$, $tau'$) \
+  & quad and (#pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'$)
+    or #xf($#lxtriple($Gamma$, $X$, $emptyset$)$, $emptyset$, $Alpha$, $#kw("true")$, $tau'$))
 $
 
 *Definition ($#box[#raw("endable_dying")]$):* every borrow that dies can give
@@ -4153,13 +4155,13 @@ $
       #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $#platest($tau_p$, $tau_s$)$)) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
-      #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$,
+      #xs($#lxext($Gamma$)$, $emptyset$, $#mregular$,
         $#platest($tau_p$, $tau_s$)$, $tau_f$)) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
     ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_b$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$) \
   & quad ::= (Gamma tack.r #ldead($beta_0$)) arrow.r.double
-      (#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$,
+      (#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$,
         $#platest($tau_p$, $tau_s$)$, $tau_f$) \
   & quad quad and #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $#platest($tau_p$, $tau_s$)$)) \
