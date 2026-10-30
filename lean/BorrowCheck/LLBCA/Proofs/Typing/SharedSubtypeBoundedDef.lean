@@ -357,20 +357,12 @@ inductive SharedSubtypeVTB :
       τ = .shrLoan α τ' →
       SharedSubtypeVTB D Δ U Γ m v τ' →
       SharedSubtypeVTB D Δ U Γ m v τ
-  /-- SharedSubtype-MutableLoan-Right-Exists (bounded copy) -/
-  | mutLoanRightExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α : Option Lifetime} {τ₁ τ' : BC.Value},
-      τ = .mutLoan α τ' →
+  /-- SharedSubtype-Exists-Subsume (bounded copy) -/
+  | existsSubsume : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ' : BC.Value} {ρ : Option Lifetime} {τ₁ : BC.Value},
       m = .sharedExists ρ →
       SharedSubtypeVTB D Δ U Γ m v τ₁ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.mutLoan α τ') →
-      SharedSubtypeVTB D Δ U Γ m v τ
-  /-- SharedSubtype-ReservedBorrow-Right-Exists (bounded copy) -/
-  | resBorrowRightExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime} {α β : Option Lifetime} {τ₁ τ_p τ_f : BC.Value},
-      τ = .resBorrow α τ_p β τ_f →
-      m = .sharedExists ρ →
-      SharedSubtypeVTB D Δ U Γ m v τ₁ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.resBorrow α τ_p β τ_f) →
-      SharedSubtypeVTB D Δ U Γ m v τ
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ τ' →
+      SharedSubtypeVTB D Δ U Γ m v τ'
   /-- SharedSubtype-Lower: (bounded copy) -/
   | lower : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (Option Lifetime)} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ ρ' : Option Lifetime},
       m = .sharedExists ρ' →

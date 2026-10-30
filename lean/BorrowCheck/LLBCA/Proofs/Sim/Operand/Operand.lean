@@ -3626,10 +3626,17 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubt
   | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv | ghost hv =>
       subst hv₀
       cases hv
-  | bot ht | mutLoanRight ht | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
+  | bot ht | mutLoanRight ht | shrLoanRight ht
   | resLoanDeadRight ht | resBorrowRight ht =>
       subst ht₀
       cases ht
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: the literal is seen at `τ₁` with
+         `τ₁ ≤ ty` in `shared-exists(ρ^?)`. Needs the statement generalised to a view followed
+         by a BC chain (modes decreasing outwards through the SharedSubtype-Lower nodes) and the
+         head inversion of that chain at a literal (loans above a literal, ExtSubtype-Literal),
+         with mode liveness (`ExtModeLive`). -/
+      sorry
   | lower _ _ _ ih => exact ih hv₀ ht₀
 
 
@@ -4258,12 +4265,19 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hm.2 hshared halτ
         (copyable_of_copy hcp)).elim
+  | existsSubsume =>
+      /- TODO(exadt-w1): SharedSubtype-Exists-Subsume: `v ⊑ τ₁` with `τ₁ ≤ τ` in
+         `shared-exists(ρ^?)` and `τ` copyable. Needs the statement generalised to a view
+         followed by a BC chain (modes decreasing outwards through the SharedSubtype-Lower
+         nodes) and the head inversion of that chain at each copyable head (shared borrow:
+         `ExtSubtype.shrBorrow_target_chain`; literal, tuple, variable, symbolic, function
+         pointer), with the copy result rebuilt through the chain. -/
+      sorry
   | mutBorrow hv hτ hge hcompat hinner ih
   | fakeMutLoan hv hτ hle hinner ih
   | box hv hτ hinner ih
   | mutLoanRight hτ hinner ih
-  | mutBorrowExists hv hτ _ _ _ _ _ _ ih | fakeMutLoanExists hv hτ _ _ _ ih
-  | mutLoanRightExists hτ _ _ _ ih | resBorrowRightExists hτ _ _ _ ih =>
+  | mutBorrowExists hv hτ _ _ _ _ _ _ ih | fakeMutLoanExists hv hτ _ _ _ ih =>
       clear ih
       subst hΓ₀ hv₀ hτ₀
       clear recurse

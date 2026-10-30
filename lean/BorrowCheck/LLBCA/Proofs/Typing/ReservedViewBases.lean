@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedInitialProjection
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSpineInversion
 
 @[expose] public section
 
@@ -18,42 +19,8 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
     (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimes Γ)
     (h : SharedSubtypeVT D Δ Γ m (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (.mutBorrow (some γ) promise current)) : False := by
-  generalize hv₀ : Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f = v at h
-  generalize ht₀ : BC.Value.mutBorrow (some γ) promise current = τ at h
-  induction h with
-  | resBorrow he hα hβ hmem hf hs =>
-      subst hv₀ ht₀
-      cases he
-      exact ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hρ hs).leDead hα).not_live hv.1
-  | resBorrowExists he hmρ hα hβ hmem hf hs =>
-      subst hv₀ ht₀
-      cases he
-      exact hρ _ hmρ ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hρ hs).leDead hα)
-  | lower hm' hle _ ih =>
-      exact ih (BC.ExtSubtypeMode.isShared_sharedExists _)
-        (fun _ h hd => by cases h; exact hρ _ hm' (hd.leDead hle)) hv hv₀ ht₀
-  | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
-  | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
-  | shrBorrow he | deadShrBorrow he
-  | mutLoan he | mutLoanExists he | virtualMutLoan he | virtualMutLoanExists he
-  | cyclicMutLoan he | fakeMutLoan he | fakeMutLoanExists he
-  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
-  | cyclicResBorrowExists he
-  | activatedResBorrow he | activatedResBorrowSkip he
-  | resLoan he | resLoanExists he | cyclicResLoan he | cyclicResLoanExists he
-  | activatedResLoan he | activatedResLoanSkip he
-  | box he | tuple he | botBot he | botEnter he
-  | shrLoanLeft he
-  | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he | ghost he =>
-      subst hv₀
-      cases he
-  | resBorrowRight he | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
-  | mutLoanRightExists he | resBorrowRightExists he =>
-      subst ht₀
-      cases he
-
-
+  exact h.resBorrow_not_mutBorrowSpine (fun hd => hd.not_live hv.1) rfl (BC.Ctx.Le.refl _) hm
+    hρ trivial
 
 end BorrowCheck.LLBCA
 

@@ -197,10 +197,8 @@ theorem ReservedShell.sharedView_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         Value.SatBelowModeB.sharedStrict hsrc)
   | shrLoanRight hτ hi ih =>
       exact .shrLoanRight hτ (ih hm hΓ hsat hsrc)
-  | mutLoanRightExists hτ hmρ hi hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓ hsat hsrc) hsub
-  | resBorrowRightExists hτ hmρ hi hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓ hsat hsrc) hsub
+  | existsSubsume hmρ hi hsub ih =>
+      exact .existsSubsume hmρ (ih hm hΓ hsat hsrc) hsub
   | lower hmρ hle hU hi ih =>
       exact .lower hmρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) hΓ
         (hsat.lower hmρ hU) hsrc)

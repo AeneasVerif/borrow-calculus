@@ -57,12 +57,9 @@ private theorem SharedSubtypeVTB.cut_crb_view {U : List (Option Lifetime)} {D : 
       intro hm he hΓ
       exact .mutLoanRight ht (ih BC.ExtSubtypeMode.isShared_sharedStrict he
         (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
-  | mutLoanRightExists ht hρ hinner hsub ih =>
+  | existsSubsume hρ hinner hsub ih =>
       intro hm he hΓ
-      exact .mutLoanRightExists ht hρ (ih hm he hΓ) hsub
-  | resBorrowRightExists ht hρ hinner hsub ih =>
-      intro hm he hΓ
-      exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
+      exact .existsSubsume hρ (ih hm he hΓ) hsub
   | lower hρ hle hU hinner ih =>
       intro hm he hΓ
       exact .lower hρ hle hU (ih (BC.ExtSubtypeMode.isShared_sharedExists _) he hΓ)
@@ -176,12 +173,9 @@ private theorem SharedSubtypeVTB.return_crl_view {U : List (Option Lifetime)} {D
       intro hsat hm he hΓ
       exact .mutLoanRight ht (ih Value.SatBelowModeB.sharedStrict BC.ExtSubtypeMode.isShared_sharedStrict he
         (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
-  | mutLoanRightExists ht hρ hinner hsub ih =>
+  | existsSubsume hρ hinner hsub ih =>
       intro hsat hm he hΓ
-      exact .mutLoanRightExists ht hρ (ih hsat hm he hΓ) hsub
-  | resBorrowRightExists ht hρ hinner hsub ih =>
-      intro hsat hm he hΓ
-      exact .resBorrowRightExists ht hρ (ih hsat hm he hΓ) hsub
+      exact .existsSubsume hρ (ih hsat hm he hΓ) hsub
   | lower hρ hle hU hinner ih =>
       intro hsat hm he hΓ
       have hsU := hsat.2 _ hρ

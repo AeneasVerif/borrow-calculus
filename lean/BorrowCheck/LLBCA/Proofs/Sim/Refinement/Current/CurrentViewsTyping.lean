@@ -93,10 +93,8 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx} {U : List (O
       exact ih i (by omega) hi' hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
-  | mutLoanRightExists hσ hmE hs hb ih =>
-      exact .mutLoanRightExists hσ hmE (ih hrel hsrc hw) hb
-  | resBorrowRightExists hσ hmE hs hb ih =>
-      exact .resBorrowRightExists hσ hmE (ih hrel hsrc hw) hb
+  | existsSubsume hmE hs hb ih =>
+      exact .existsSubsume hmE (ih hrel hsrc hw) hb
   | lower hmE hle hU hs ih =>
       exact .lower hmE hle hU (ih hrel hsrc hw)
   | cyclicResLoan hv hb hm hs =>

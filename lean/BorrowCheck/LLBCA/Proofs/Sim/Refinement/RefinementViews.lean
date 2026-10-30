@@ -50,12 +50,9 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | shrLoanRight hσ h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       exact .shrLoanRight hσ (ih hm heq hsub hcurrent)
-  | mutLoanRightExists hσ hmρ h hs ih =>
+  | existsSubsume hmρ h hs ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
-      exact .mutLoanRightExists hσ hmρ (ih hm heq hsub hcurrent) hs
-  | resBorrowRightExists hσ hmρ h hs ih =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
-      exact .resBorrowRightExists hσ hmρ (ih hm heq hsub hcurrent) hs
+      exact .existsSubsume hmρ (ih hm heq hsub hcurrent) hs
   | lower hmρ hle h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       exact .lower hmρ hle (ih (BC.ExtSubtypeMode.isShared_sharedExists _) heq hsub hcurrent)

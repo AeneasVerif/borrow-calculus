@@ -868,12 +868,9 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
   | shrLoanRight ht hs ih =>
       intro hm hΓ hΓeq π hr
       exact .shrLoanRight ht (ih hm hΓ hΓeq hr)
-  | mutLoanRightExists ht hmρ hs hsub ih =>
+  | existsSubsume hmρ hs hsub ih =>
       intro hm hΓ hΓeq π hr
-      exact .mutLoanRightExists ht hmρ (ih hm hΓ hΓeq hr) hsub
-  | resBorrowRightExists ht hmρ hs hsub ih =>
-      intro hm hΓ hΓeq π hr
-      exact .resBorrowRightExists ht hmρ (ih hm hΓ hΓeq hr) hsub
+      exact .existsSubsume hmρ (ih hm hΓ hΓeq hr) hsub
   | lower hmρ hle hs ih =>
       intro hm hΓ hΓeq π hr
       exact .lower hmρ hle
