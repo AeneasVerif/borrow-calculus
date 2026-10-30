@@ -79,13 +79,13 @@ theorem LftCtx.addHiddenConstraint_step {Γ : LftCtx} {Ω : Env} {c : BC.LftCons
       have hj' : HiddenConstraintJustified Γ Ω c' := hhcv c' (Finset.mem_filter.mpr ⟨hmem', hlong⟩)
       exact hj'.mono hle
 
-/-- **Saturation is reachable**: from a state satisfying the simulation invariant, finitely
-    many Reorg-AddHiddenConstraint steps reach a saturated context, keeping the environment,
-    BC's view of the context and the invariant. -/
-theorem Env.SimInvariant.saturate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    ∃ Γ', Reorg D Δ Γ Ω Γ' Ω ∧ Γ.HiddenExt Γ' ∧ Γ'.toBC = Γ.toBC ∧
-      Env.SimInvariant D Δ Γ' [] Ω ∧ HiddenSaturated Γ' Ω := by
+/-- **Saturation of the hidden constraints**: from a context whose hidden constraints are valid,
+    finitely many Reorg-AddHiddenConstraint steps (keeping the environment) reach a saturated
+    hidden extension, whose hidden constraints are still valid. -/
+theorem LftCtx.exists_hiddenSaturated {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hhcv₀ : HiddenConstraintsValid Γ Ω) :
+    ∃ Γ', Reorg D Δ Γ Ω Γ' Ω ∧ Γ.HiddenExt Γ' ∧ HiddenConstraintsValid Γ' Ω ∧
+      HiddenSaturated Γ' Ω := by
   classical
   let cand : LftCtx → Finset (Lifetime × Lifetime) := fun Γ₁ =>
     ((Γ.live \ Γ.hidden) ×ˢ Γ.hidden).filter
@@ -141,7 +141,16 @@ theorem Env.SimInvariant.saturate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               exact Finset.mem_insert_self c _
           have := Finset.card_lt_card hsub
           omega
-  obtain ⟨Γ', hr, hext, hhcv, hsat⟩ := key _ Γ le_rfl (LftCtx.HiddenExt.refl Γ) Reorg.refl
+  exact key _ Γ le_rfl (LftCtx.HiddenExt.refl Γ) Reorg.refl hhcv₀
+
+/-- **Saturation is reachable**: from a state satisfying the simulation invariant, finitely
+    many Reorg-AddHiddenConstraint steps reach a saturated context, keeping the environment,
+    BC's view of the context and the invariant. -/
+theorem Env.SimInvariant.saturate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    ∃ Γ', Reorg D Δ Γ Ω Γ' Ω ∧ Γ.HiddenExt Γ' ∧ Γ'.toBC = Γ.toBC ∧
+      Env.SimInvariant D Δ Γ' [] Ω ∧ HiddenSaturated Γ' Ω := by
+  obtain ⟨Γ', hr, hext, hhcv, hsat⟩ := LftCtx.exists_hiddenSaturated (D := D) (Δ := Δ)
     (by simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid)
   have hwf := hinv.core.wellFormedAndLive.toWellFormed
   have hsb₀ : Env.SharedBorrowsBelowLoans Γ (Env.consAnonList [] Ω) :=

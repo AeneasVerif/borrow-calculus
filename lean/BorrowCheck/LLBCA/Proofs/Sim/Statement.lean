@@ -462,9 +462,10 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               subst hb
               subst Out
               have hv := Call.var_payload_frozen_callBase hinv
-              obtain ⟨Γf, hleA, hΓf, hhcA⟩ := LftCtx.loop_context hle
-              obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
-                source_loop_entry (blockSymbols b) hinv hinj hv hleA hhcA hsub (hΓf ▸ hvalid)
+              obtain ⟨Γf₀, hleA₀, hΓf₀, hhcA⟩ := LftCtx.loop_context hle
+              obtain ⟨Γf, Ω₁, η, hleA, hΓf₁, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
+                source_loop_entry (blockSymbols b) hinv hinj hv hleA₀ hhcA hsub (hΓf₀ ▸ hvalid)
+              have hΓf := hΓf₁.trans hΓf₀
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
                 blockWithSymbols_congr b hagree
               have hbody₀ := hbody

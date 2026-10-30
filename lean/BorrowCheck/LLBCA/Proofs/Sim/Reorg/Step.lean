@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutMapTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ConeWeakening
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditionalConstruction
@@ -183,67 +184,97 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
   exact ⟨Ω', hr, hi, η, η.injective,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
 
-/-- Adding a constraint between live lifetimes which are not hidden preserves the
-    simulation invariant: it only adds orderings, never kills a lifetime, and leaves the
-    hidden constraints alone. -/
-theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {α β : Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+/-- The hidden constraints of `Γ ∪ {α ≤ β}` (`α`, `β` not hidden) are those of `Γ`, and are still
+    valid. -/
+private theorem LftCtx.addConstraint_hconstraints {Γ : LftCtx} {α β : Lifetime}
     (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β) :
-    Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
-      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) [] Ω := by
+    (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1
+      (Finset.mem_sdiff.mp hα).2).hconstraints ⊆ Γ.hconstraints := by
+  intro c hc
+  simp only [LftCtx.hconstraints, Finset.mem_filter] at hc ⊢
+  obtain ⟨hmem, hlonger⟩ := hc
+  refine ⟨?_, hlonger⟩
+  simp only [LftCtx.addConstraint, BC.LftCtx.addConstraint, Finset.mem_insert] at hmem
+  rcases hmem with rfl | hmem
+  · exact absurd hlonger (Finset.mem_sdiff.mp hβ).2
+  · exact hmem
+
+/-- The simulation invariant at a hidden extension `Γ''` of `Γ ∪ {α ≤ β}` (`α`, `β` not hidden),
+    given `hidden_constraints_valid` and `shc_closed` there: a one-way weakening which kills
+    nothing and gives the hidden lifetimes no new upper bound (`Env.SimInvariant.mono_cone`). -/
+private theorem Env.SimInvariant.addConstraint_ext {Δ : TyVarCtx}
+    {Γ Γ'' : LftCtx} {Ω : Env} {α β : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β)
+    (hext : (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
+      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2).HiddenExt Γ'')
+    (hhcv : HiddenConstraintsValid Γ'' Ω) (hshc : ShcClosed Γ'' Ω) :
+    Env.SimInvariant D Δ Γ'' [] Ω := by
   let Γ' := Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
       (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2
-  have hctx : BC.Ctx.Le Γ Γ' :=
-    BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨α, β⟩
-      (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1
-  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
-    constructor
-    · intro c hc
-      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
-      exact BC.LftLe.assum
-        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
-          ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩)
-    · intro γ hnot
-      exact BC.LftDead.mem (fun hlive => hnot (by
-        simpa [Γ', LftCtx.addConstraint, BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
-          BC.LftLive] using hlive))
-  have hDeadBack : ∀ γ : Option Lifetime,
-      BC.LftDead Γ' γ → BC.LftDead Γ γ := by
+  have hD := hinv.core.wellFormedAndLive.declsWf
+  have hctx : BC.Ctx.Le Γ Γ'' :=
+    (BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨α, β⟩
+      (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1).trans hext.ctxLe
+  have hcone : ConeOn Γ.hidden Γ Γ'' :=
+    (LftCtx.coneOn_of_hconstraints (Γ := Γ) (Γ' := Γ') rfl
+      (LftCtx.addConstraint_hconstraints hα hβ)).trans hext.coneOn
+  have hfrozen : Γ.frozen ⊆ Γ''.frozen := by
+    rw [hext.2.1]
+    exact fun _ h => h
+  have hlive : ∀ γ, BC.LftLive Γ γ → BC.LftLive Γ'' γ := by
+    intro γ hγ
+    show γ ∈ Γ''.live
+    rw [hext.1]
+    exact hγ
+  have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ'' γ → BC.LftDead Γ γ := by
     intro γ hdead
     cases γ with
     | none => exact BC.LftDead.empty
-    | some x =>
-        refine BC.LftDead.mem (fun hlive => ?_)
-        exact hdead.not_live
-          (by simpa [Γ', LftCtx.addConstraint, BC.LftCtx.addConstraint, BC.LftLive] using hlive)
-  have hhcv : HiddenConstraintsValid Γ' Ω := by
-    intro c hc
-    have hc₀ : c ∈ Γ.hconstraints := by
-      simp only [LftCtx.hconstraints, Finset.mem_filter] at hc ⊢
-      obtain ⟨hmem, hlonger⟩ := hc
-      refine ⟨?_, hlonger⟩
-      simp only [Γ', LftCtx.addConstraint, BC.LftCtx.addConstraint, Finset.mem_insert] at hmem
-      rcases hmem with rfl | hmem
-      · exact absurd hlonger (Finset.mem_sdiff.mp hβ).2
-      · exact hmem
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ :=
-      hinv.hiddenConstraintsValid c hc₀
-    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle, hadt, hlog.mono hctx⟩
-  -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ`, i.e. `α ≤ β` already derivable in `Γ`
-  -- (`Env.SimInvariant.mono`: the pinned views and hidden-payload typings bind lifetimes and
-  -- transport only between mutually weakening contexts; a new constraint `α ≤ γ` may enlarge a
-  -- `restrict(Γ, α)` beyond what a field-less constructor split can absorb,
-  -- `BC.ExtSubtype.mono_withExists`). Needs an argument specific to the added constraint.
-  exact hinv.mono hctx sorry (fun _ hγ => hγ) rfl hhcv hDeadBack
-    (fun _ hγ => hγ)
-    (fun hlookup =>
-      BC.Value.AllFrozen.mono (Γ := Γ.toLftCtx) (Γ' := Γ'.toLftCtx) (fun _ hγ => hγ)
-        (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
-    (fun hconstraint => by
-      obtain ⟨τ, hlookup, hforget⟩ :=
-        hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
-      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
+    | some x => exact BC.LftDead.mem (fun hl => hdead.not_live (hlive x hl))
+  have hLe : BC.LftCtx.Le Γ.toLftCtx Γ''.toLftCtx :=
+    ⟨hlive, hfrozen, fun _ _ h => hctx.lftLe h⟩
+  apply hinv.mono_cone hctx hcone hfrozen hext.2.2.1 hDeadBack hlive
+    (fun ht => BC.Value.AllFrozen.mono hfrozen
+      (hinv.core.wellFormedAndLive.tyVarsWf.frozen ht))
+    ?_ (by simpa only [Env.consAnonList_nil] using hhcv)
+    (by simpa only [Env.consAnonList_nil] using hshc)
+  intro name hc
+  obtain ⟨τ, ht, hf⟩ := hinv.core.wellFormedAndLive.tyVarsWf.forget hc
+  exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hLe
+    (hinv.core.wellFormedAndLive.tyVarsWf.typesWf ht)
+    (hinv.core.wellFormedAndLive.tyVarsWf.frozen ht) hf⟩
+
+/-- `hidden_constraints_valid` survives adding a constraint between lifetimes which are not
+    hidden: the hidden constraints are unchanged, and their justifications only need orderings
+    which are kept. -/
+private theorem Env.SimInvariant.hcv_addConstraint {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {α β : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β) :
+    HiddenConstraintsValid (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
+      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) Ω := by
+  have hctx := BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨α, β⟩
+    (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1
+  intro c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ :=
+    hinv.hiddenConstraintsValid c (LftCtx.addConstraint_hconstraints hα hβ hc)
+  exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle, hadt, hlog.mono hctx⟩
+
+/-- Adding a constraint between live lifetimes which are not hidden preserves the
+    simulation invariant when `shc_closed` holds in the extended context: it only adds
+    orderings, never kills a lifetime, and leaves the hidden constraints alone. A new ordering
+    may change a `cross` and so record constraints `Γ` does not entail; in general the
+    reorganization saturates afterwards (`Env.SimInvariant.addConstraint_sat`). -/
+theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {α β : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β)
+    (hshc : ShcClosed (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
+      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) Ω) :
+    Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩ (Finset.mem_sdiff.mp hα).1
+      (Finset.mem_sdiff.mp hβ).1 (Finset.mem_sdiff.mp hα).2) [] Ω :=
+  hinv.addConstraint_ext hα hβ (LftCtx.HiddenExt.refl _) (hinv.hcv_addConstraint hα hβ) hshc
 
 /-- `Reorg-AddHiddenConstraint` preserves the simulation invariant: adding `λ ≤ η` with `η`
     hidden only adds orderings, never kills a lifetime, and the rule's premise is the new
@@ -314,6 +345,32 @@ theorem LftCtx.toBC_addConstraint {Γ : LftCtx} {α β : Lifetime}
       · exact Finset.mem_filter.mpr ⟨Finset.mem_insert_self _ _, h1, h2⟩
       · obtain ⟨hc, hs⟩ := Finset.mem_filter.mp hc
         exact Finset.mem_filter.mpr ⟨Finset.mem_insert_of_mem hc, hs⟩
+
+/-- **Reorg-AddConstraint followed by saturation** (Reorg-AddHiddenConstraint steps): the
+    invariant holds at the saturated context, which BC sees as `toBC(Γ) ∪ {α ≤ β}`. -/
+theorem Env.SimInvariant.addConstraint_sat {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {α β : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β) :
+    ∃ Γ'', Reorg D Δ Γ Ω Γ'' Ω ∧ Γ''.hidden = Γ.hidden ∧
+      Γ''.toBC = Γ.toBC.addConstraint ⟨α, β⟩ ∧ Env.SimInvariant D Δ Γ'' [] Ω := by
+  obtain ⟨Γ'', hr, hext, hhcv, hsat⟩ :=
+    LftCtx.exists_hiddenSaturated (D := D) (Δ := Δ) (hinv.hcv_addConstraint hα hβ)
+  have hctx : BC.Ctx.Le Γ Γ'' :=
+    (BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨α, β⟩
+      (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hβ).1).trans hext.ctxLe
+  have hsb₀ : Env.SharedBorrowsBelowLoans Γ (Env.consAnonList [] Ω) :=
+    hinv.core.wellFormedAndLive.toWellFormed.sharedBorrowsBelowLoans
+  rw [Env.consAnonList_nil] at hsb₀
+  have hH₀ : Ω.hiddenOf.toFinset ⊆ Γ.hidden := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf.2.1.2.2
+  have hH : Ω.hiddenOf.toFinset ⊆ Γ''.hidden := by
+    rw [hext.2.2.1]
+    exact hH₀
+  have hshc : ShcClosed Γ'' Ω := ShcClosed.of_saturated (hsb₀.mono hctx) hH hsat
+  exact ⟨Γ'', Reorg.trans (Reorg.single (DirectReorg.addConstraint hα hβ rfl rfl)) hr,
+    hext.2.2.1, hext.toBC_eq.trans (LftCtx.toBC_addConstraint hα hβ),
+    hinv.addConstraint_ext hα hβ hext hhcv hshc⟩
 
 /-- `toBC` commutes with adding a fresh live lifetime which is not hidden. -/
 theorem LftCtx.toBC_addLive {Γ : LftCtx} {α : Lifetime} (hα : α ∉ Γ.hidden) :
@@ -1866,9 +1923,8 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
   | addConstraint hα hβ hΓ hΩ =>
       subst hΓ
       subst hΩ
-      exact ⟨_, Ω, LftCtx.toBC_addConstraint hα hβ,
-        Reorg.single (DirectReorg.addConstraint hα hβ rfl rfl),
-        hinv.addConstraint hα hβ, σ, hinjective, rfl⟩
+      obtain ⟨Γ'', hr, -, hbc, hi⟩ := hinv.addConstraint_sat hα hβ
+      exact ⟨Γ'', Ω, hbc, hr, hi, σ, hinjective, rfl⟩
   | collapseLifetimes hσ heq hfrz hfix hΓ hΩ =>
       -- TODO(exadt-w3): Reorg-CollapseLifetimes with hidden lifetimes: the LLBCα context
       -- `Γ'` with `LftCtx.IsSubst σ Γ Γ'` must exist (σ collapses `α` onto `β`, both

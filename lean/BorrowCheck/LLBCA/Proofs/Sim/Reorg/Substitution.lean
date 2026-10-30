@@ -5591,8 +5591,9 @@ theorem LftCtx.HiddenExt.newHiddenFacts {Γ Γ' : LftCtx} (h : Γ.HiddenExt Γ')
 /-- **One-way transport of the strict well-formedness** along a weakening which gives the
     hidden lifetimes no new upper bound and kills nothing, for an environment whose hidden
     lifetimes are hidden in `Γ` (the counterpart of `Env.WellFormedAndLive.mono` without the
-    reverse weakening). -/
-private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
+    reverse weakening), given the transport of the bounded shared views up to saturation
+    (`hviews`). -/
+theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hcone : ConeOn Γ.hidden Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hhidden : Γ.hidden ⊆ Γ'.hidden)
@@ -5605,7 +5606,8 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (hH : Ω.hiddenOf.toFinset ⊆ Γ.hidden)
-    (hnew : Γ.NewHiddenFacts Γ') (hhidEq : Γ'.hidden = Γ.hidden)
+    (hviews : ∀ {U : List (Option Lifetime)} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value},
+      SharedSubtypeVTB.UpToSat U D Δ Γ m v τ → SharedSubtypeVTB.UpToSat U D Δ Γ' m v τ)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   have hD := h.declsWf
@@ -5723,7 +5725,7 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
     intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, U, hαU, hU, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, U, fun u hu => hΓΓ'.lftLe (hαU u hu), hU,
-      SharedSubtypeVTB.UpToSat.ext hsub hΓΓ' hnew hhidEq⟩
+      hviews hsub⟩
   case allLive =>
     intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
@@ -5772,7 +5774,7 @@ theorem Env.CoreSimInvariant.addHiddenConstraints {Δ : TyVarCtx} {Γ Γ' : LftC
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hLe
         (hwfΓ.tyVarsWf.typesWf ht) (hwfΓ.tyVarsWf.frozen ht) hf⟩
     refine ⟨hwfΓ.mono_cone hle hcone hfrozen hhidden hDeadBack hliveF htyVarsFrozen
-      htyVarsForget hH hext.newHiddenFacts hext.2.2.1, ?_⟩
+      htyVarsForget hH (fun hs => hs.ext hle hext.newHiddenFacts hext.2.2.1), ?_⟩
     intro b v hmem hb
     have hmem' : (b, v) ∈ (Env.consAnonList held Ω).bindings := by
       simp [Env.bindings_consAnonList, hmem]
