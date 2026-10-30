@@ -273,9 +273,10 @@ theorem runtime_addConstraint_framed
     (hα : BC.LftLive Γb α) (hβ : BC.LftLive Γb β) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.addConstraint ⟨α, β⟩) (E.toBCWithSymbols ν) ν S := by
   subst hΓb
-  exact ⟨_, E, ν, LftCtx.toBC_addConstraint hα hβ, .single (.addConstraint hα hβ rfl rfl),
-    hi.addConstraint hα hβ, hν, fun _ _ => rfl, rfl, hv,
-    HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
+  obtain ⟨Γ'', hr, hh, hbc, hi'⟩ := hi.addConstraint_sat hα hβ
+  exact ⟨Γ'', E, ν, hbc, hr, hi', hν, fun _ _ => rfl, rfl,
+    payloads_frozen_hidden_mono hh.symm.subset hv,
+    HFrameTransport.of_plain (FrameTransport.refl _) hh.symm.subset⟩
 
 theorem runtime_equiv_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb Γ'_bc : BC.LftCtx}
