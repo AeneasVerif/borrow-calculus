@@ -215,7 +215,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- TODO(exadt-w3): the field typing `(htyped trivial).2.2 i …` is `has_type`
               -- (extended, may bind hidden lifetimes of the field), while
               -- `BC.Subtype.retargetValue` retargets along plain BC subtyping; it needs the
-              -- extended counterpart of `retargetValue`.
+              -- extended counterpart of `retargetValue`. Blocked on the re-fold design question
+              -- (report exadt-par-w2, Session 32b, options D1–D3): a field that is an unfolded
+              -- existential constructor whose fields match a permutation of its own hidden list
+              -- has no LLBCα subtype whose image is the folded field type.
               sorry) hΩ rfl
             (Values.AllValidLifetimes.get hal.2.2.1 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)

@@ -133,6 +133,48 @@ theorem entry_nonbottom_read_origin {Ω Ω' : Env}
       obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hs
       exact ⟨⟨i, π.projs⟩, .base ((lookup_values Ω i).symm.trans hi) hread⟩
 
+/-- `entry_nonbottom_read_origin`, with the source path relocated onto the target path. -/
+theorem entry_nonbottom_read_origin_path {Ω Ω' : Env}
+    {locals args rest : List Value} {out v : Value} {π : Path}
+    (hsource : Ω.bindings.map Prod.snd = args ++ rest)
+    (htarget : Ω'.bindings.map Prod.snd = locals ++ (args ++ out :: rest))
+    (hlocal : ∀ w ∈ locals, ∃ τ, w = .bot none τ)
+    (hout : ∃ τ, out = .bot none τ)
+    (hv : ∀ τ, v ≠ .bot none τ) (hr : EnvRead Ω' π v) :
+    ∃ π₀, EnvRead Ω π₀ v ∧ rootPath (entryRoot locals.length args.length) π₀ = π := by
+  cases hr with
+  | @base root hlookup hread =>
+      have hlookup' : (locals ++ (args ++ out :: rest))[π.pos]? = some root := by
+        rw [← htarget, lookup_values]
+        exact hlookup
+      have hlow : locals.length ≤ π.pos := by
+        by_contra hn
+        have hi : π.pos < locals.length := by omega
+        rw [List.getElem?_append_left hi] at hlookup'
+        obtain ⟨τ, rfl⟩ := hlocal root (List.mem_of_getElem? hlookup')
+        exact hv τ (read_bot_none hread)
+      have hnotout : π.pos ≠ locals.length + args.length := by
+        intro heq
+        rw [heq, List.getElem?_append_right (by omega),
+          Nat.add_sub_cancel_left, List.getElem?_append_right (by omega)] at hlookup'
+        have hroot : out = root := by simpa using hlookup'
+        obtain ⟨τ, hτ⟩ := hout
+        rw [hτ] at hroot
+        subst hroot
+        exact hv τ (read_bot_none hread)
+      obtain ⟨i, hi⟩ : ∃ i, entryRoot locals.length args.length i = π.pos := by
+        by_cases harg : π.pos < locals.length + args.length
+        · refine ⟨π.pos - locals.length, ?_⟩
+          rw [entryRoot, if_pos (by omega)]
+          omega
+        · refine ⟨π.pos - locals.length - 1, ?_⟩
+          rw [entryRoot, if_neg (by omega)]
+          omega
+      refine ⟨⟨i, π.projs⟩, .base ?_ hread, ?_⟩
+      · rw [← entry_lookup hsource htarget i, hi]
+        exact hlookup
+      · exact congrArg (fun j => (⟨j, π.projs⟩ : Path)) hi
+
 end BorrowCheck.LLBCA.Call
 
 end

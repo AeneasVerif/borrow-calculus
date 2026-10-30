@@ -35,6 +35,16 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
   · exact ho
   · exact hs v (List.mem_append_right _ hrv)
 
+private theorem mem_foldl_hiddenOf :
+    ∀ (bs : List (Binder × Value)) (a : Multiset Lifetime) (x : Lifetime),
+      x ∈ bs.foldl (fun acc bv => acc + bv.2.hiddenOf) a ↔
+        x ∈ a ∨ ∃ bv ∈ bs, x ∈ bv.2.hiddenOf
+  | [], a, x => by simp
+  | bv :: bs, a, x => by
+    rw [List.foldl_cons, mem_foldl_hiddenOf bs (a + bv.2.hiddenOf) x, Multiset.mem_add]
+    simp only [List.mem_cons, exists_eq_or_imp]
+    tauto
+
 /-- Direct callee framing from the full held-argument invariant. Every
     supplied argument enters once, all caller values remain, and the new
     local/output bottoms keep their actual substituted types. No ending
@@ -44,7 +54,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
-      (τ.subst σ).WellFormed D Δ.toBC) :
+      (τ.subst σ).WellFormed D Δ.toBC)
+    (hargsFree : ∀ i < f_d.inputs.length, ∀ x ∈ (values i).toBC.lifetimes, x ∉ Γ.hidden) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
@@ -163,12 +174,70 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨ha, hx⟩))
   · rw [Env.consAnonList_nil]
     exact hclosed
-  · -- TODO(exadt-w3): `hidden_wf` of the callee entry environment: its ADT values are
-    -- those of the caller (`horigin`), its new named bindings are the held argument values
-    -- and bottoms; needed: the held arguments mention no hidden lifetime (they become named
-    -- bindings) — from the BC argument types checked in `toBC(Γ)` — and the hidden lists
-    -- stay pairwise disjoint (moves only).
-    exact sorry
+  · rw [Env.consAnonList_nil]
+    have hsrc : HiddenWf D Γ.freeze source :=
+      HiddenWf.mono hΓ rfl (fun _ h => h) hinv.hiddenWf
+    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed, hrbs, hfv⟩ := hsrc
+    have horig : ∀ {π v}, (∀ τ, v ≠ .bot none τ) → EnvRead target π v →
+        ∃ π₀, EnvRead source π₀ v ∧
+          rootPath (entryRoot locals.length args.length) π₀ = π :=
+      fun hv hr => entry_nonbottom_read_origin_path hsource htarget hlocalBottom ⟨_, rfl⟩ hv hr
+    refine ⟨fun π T n cons αs? τs vs ηs hr => ?_, ⟨fun π T n cons αs? τs vs ηs hr => ?_,
+      fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne => ?_, ?_⟩, ?_,
+      fun π res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr => ?_,
+      Env.HiddenFutureViews.of_reads (h := hfv) fun {π w} hr hw => ?_⟩
+    · obtain ⟨π₀, hr₀, -⟩ := horig (fun _ he => by cases he) hr
+      exact hdecl _ T n cons αs? τs vs ηs hr₀
+    · obtain ⟨π₀, hr₀, -⟩ := horig (fun _ he => by cases he) hr
+      exact hnodup _ T n cons αs? τs vs ηs hr₀
+    · obtain ⟨π₀, hr₀, rfl⟩ := horig (fun _ he => by cases he) hr
+      obtain ⟨π₀', hr₀', rfl⟩ := horig (fun _ he => by cases he) hr'
+      exact hdisj _ _ T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr₀ hr₀'
+        (fun he => hne (he ▸ rfl))
+    · intro x hx
+      apply hsub
+      rw [Multiset.mem_toFinset] at hx ⊢
+      obtain h0 | ⟨bv, hbv, hxbv⟩ := (mem_foldl_hiddenOf target.bindings 0 x).mp hx
+      · exact absurd h0 (Multiset.notMem_zero x)
+      have hmem : bv.2 ∈ locals ++ (args ++ out :: Ω.bindings.map Prod.snd) := by
+        rw [← htarget]
+        exact List.mem_map_of_mem hbv
+      have hsrcMem : bv.2 ∈ args ++ Ω.bindings.map Prod.snd := by
+        simp only [List.mem_append, List.mem_cons] at hmem
+        rcases hmem with hl | ha | ho | hr
+        · obtain ⟨τ, hτ⟩ := hlocalBottom bv.2 hl
+          rw [hτ] at hxbv
+          simp [Value.hiddenOf, Value.hiddenAdt, Value.retained] at hxbv
+        · exact List.mem_append_left _ ha
+        · rw [ho] at hxbv
+          simp [out, Value.hiddenOf, Value.hiddenAdt, Value.retained] at hxbv
+        · exact List.mem_append_right _ hr
+      rw [← hsource] at hsrcMem
+      obtain ⟨bv', hbv', heq⟩ := List.mem_map.mp hsrcMem
+      exact (mem_foldl_hiddenOf source.bindings 0 x).mpr (.inr ⟨bv', hbv', heq ▸ hxbv⟩)
+    · intro x w hm
+      have hm' : (.named x, w) ∈ (FunDecl.envCall f_d σ values).bindings ∨
+          (.named x, w) ∈ Ω.bindings := by
+        simpa [target, Env.pushCallFrame, Env.bindings] using hm
+      rcases hm' with hcall | hΩ
+      · simp [FunDecl.envCall, Env.bindings, List.filterMap_map] at hcall
+        rcases hcall with ⟨b, -, rfl⟩ | ⟨b, i, hq, rfl⟩ | ⟨-, rfl⟩
+        · simp [Value.toBC, BC.Value.lifetimes]
+        · have hi : i < f_d.inputs.length := by
+            have := List.mem_zipIdx hq
+            omega
+          rw [Finset.eq_empty_iff_forall_notMem]
+          intro y hy
+          rw [Finset.mem_inter] at hy
+          exact hargsFree i hi y hy.1 hy.2
+        · simp [Value.toBC, BC.Value.lifetimes]
+      · exact hnamed x w (by
+          simp only [source, Env.bindings_consAnonList, List.mem_append]
+          exact Or.inr hΩ)
+    · obtain ⟨π₀, hr₀, -⟩ := horig (fun _ he => by cases he) hr
+      exact hrbs _ res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f hr₀
+    · obtain ⟨π₀, hr₀, -⟩ := horig (fun τ he => by subst he; exact hw) hr
+      exact ⟨π₀, hr₀⟩
   · rw [Env.consAnonList_nil]
     intro c hc
     obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ :=
