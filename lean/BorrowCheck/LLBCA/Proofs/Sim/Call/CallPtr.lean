@@ -1308,6 +1308,14 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 -- established in `toBC(Γ_r.killSet {γ}) = toBC(Γ)` and read in
                 -- `Γ_r.killSet {γ}` (`hidden_wf`: the caller's named bindings mention no hidden
                 -- lifetime).
+                -- The untouched bindings port directly (erased validity in `Γ` through
+                -- `CallerTransport` and `ErasedValidTransportH` at `liveWith (Γ_r.killSet {γ})`,
+                -- whose live set contains `Γ_r.hidden`). The output binding does not: its
+                -- `HardCovered.source` step needs `BC.Subtype` of `v.toBC` below the visible output
+                -- type in `Γ_r.killSet {γ}`, read from `toBC(Γ)` by `LftCtx.subtype_of_toBC`,
+                -- which needs `v.toBC` free of `Γ_r.hidden`. `v.toBC` is the output of `f`
+                -- instantiated at `τs_i = replace_dead(τs_v)`, so this is the missing fact of
+                -- `hinstΓ` (`τs_v` mentions no hidden lifetime).
                 sorry
               obtain ⟨Γ'', Ω_fin, hpost, hΓ''BC, hifin, ⟨η, hηagree, himgfin⟩, hframefin,
                   hvarsfin⟩ :=
