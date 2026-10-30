@@ -4326,6 +4326,20 @@ def Value.ContentRel (D : BC.DeclCtx) (Δ : TyVarCtx) (a b : Value) : Prop :=
     (fun a b => ∃ (Γ : BC.ExtLftCtx) (Α : BC.LftSet) (Λ : Finset LoanId),
       Subtype D Δ Γ Α Λ a b) a b
 
+/-- Lean-only: retained values related by LLBCα subtyping steps in the context `Γ`. -/
+def Value.ContentRelAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (a b : Value) :
+    Prop :=
+  Relation.ReflTransGen (fun a b => ∃ (Α : BC.LftSet) (Λ : Finset LoanId), Subtype D Δ Γ Α Λ a b)
+    a b
+
+theorem Value.ContentRelAt.toContentRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {a b : Value} (h : Value.ContentRelAt D Δ Γ a b) : Value.ContentRel D Δ a b := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih =>
+      obtain ⟨Α, Λ, hs⟩ := hs
+      exact ih.tail ⟨Γ, Α, Λ, hs⟩
+
 /-- Retained values related by content subtyping steps: the target is weakly well formed and
     its BC view is compatible with the source's (`Subtype.weak_compat` at each step). -/
 theorem Value.ContentRel.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' : Value}
@@ -4942,17 +4956,18 @@ private theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftS
 /-- Cyclic mutable loans and cyclic mutable borrows correspond, in both
     directions, across a single `Subtype` step: `Subtype-CyclicMutableLoan` fixes the base
     future type `τ_f`, and `Subtype-CyclicMutableBorrow` subtypes the retained value
-    (`Value.ContentRel`). -/
-theorem Subtype.cyclicLinks {Δ : TyVarCtx}
+    (in the same context, `Value.ContentRelAt`). -/
+theorem Subtype.cyclicLinksAt {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
-    v.CyclicLinks D Δ v' := by
+    Value.CyclicLinksR (Value.ContentRelAt D Δ Γ) v v' := by
   apply Subtype.rec (t := hsub)
-    (motive := fun _ _ source target _ => source.CyclicLinks D Δ target)
+    (motive := fun _ _ source target _ =>
+      Value.CyclicLinksR (Value.ContentRelAt D Δ Γ) source target)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
-    apply Value.CyclicLinks.leaf
+    apply Value.CyclicLinksR.leaf
     · intro e u
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
@@ -4965,7 +4980,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intros
     subst_vars
     rename_i ih
-    apply Value.CyclicLinks.wrap (e := .ifThenElse)
+    apply Value.CyclicLinksR.wrap (e := .ifThenElse)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -4983,7 +4998,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intros
     subst_vars
     rename_i ih 
-    apply Value.CyclicLinks.wrap (e := .loan)
+    apply Value.CyclicLinksR.wrap (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5001,7 +5016,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intros
     subst_vars
     rename_i ih
-    apply Value.CyclicLinks.wrap (e := .loan)
+    apply Value.CyclicLinksR.wrap (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5019,7 +5034,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intros
     subst_vars
     rename_i ih
-    apply Value.CyclicLinks.wrap (e := .loan)
+    apply Value.CyclicLinksR.wrap (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5036,7 +5051,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   case cyclicResLoan =>
     intros
     subst_vars
-    apply Value.CyclicLinks.wrap (e := .loan)
+    apply Value.CyclicLinksR.wrap (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5053,7 +5068,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
-    apply Value.CyclicLinks.leaf
+    apply Value.CyclicLinksR.leaf
     · intro e u
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
@@ -5066,7 +5081,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intros
     subst_vars
     rename_i ih
-    apply Value.CyclicLinks.wrap (e := .loan)
+    apply Value.CyclicLinksR.wrap (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5084,7 +5099,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intros
     subst_vars
     rename_i ih
-    apply Value.CyclicLinks.wrapLeft (e := .loan)
+    apply Value.CyclicLinksR.wrapLeft (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5097,7 +5112,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   case activatedResLoanRight | activatedResBorrowRight =>
     intros
     subst_vars
-    apply Value.CyclicLinks.wrapRight (e := .loan)
+    apply Value.CyclicLinksR.wrapRight (e := .loan)
     · apply Value.single_child_of_equations
       intro e
       cases e with
@@ -5106,14 +5121,14 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · trivial
     · intro Q; rfl
     · intro Q; rfl
-    · exact .refl
+    · exact Value.CyclicLinksR.refl (fun _ => .refl)
   case refl =>
     intro Α Λ source target heq
     subst target
-    exact Value.CyclicLinks.refl
+    exact Value.CyclicLinksR.refl (fun _ => .refl)
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
-    exact ih₀₁.trans ih₁₂
+    exact Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') ih₀₁ ih₁₂
   case mutBorrow =>
     intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hsource htarget hle hp hcur ih
@@ -5144,7 +5159,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       hsource htarget hle hp hc
     subst source
     subst target
-    exact Value.CyclicLinks.leaf
+    exact Value.CyclicLinksR.leaf
       (by intro e u hc; simp [Value.childAt] at hc)
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
@@ -5152,7 +5167,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intro Α Λ source target ℓ α₀ τ₀ α β τ τ' hsource htarget hle hshared
     subst source
     subst target
-    exact Value.CyclicLinks.leaf
+    exact Value.CyclicLinksR.leaf
       (by intro e u hc; simp [Value.childAt] at hc)
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
@@ -5160,7 +5175,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intro Α Λ source target α β τ₀ τ τ' hsource htarget hle hshared
     subst source
     subst target
-    exact Value.CyclicLinks.leaf
+    exact Value.CyclicLinksR.leaf
       (by intro e u hc; simp [Value.childAt] at hc)
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
@@ -5169,7 +5184,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
-    exact Value.CyclicLinks.leaf
+    exact Value.CyclicLinksR.leaf
       (by intro e u hc; simp [Value.childAt] at hc)
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
@@ -5229,8 +5244,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     obtain ⟨hfirst', hlast', ih'⟩ := listChain_getD hlen hfirst hlast ih
-    have hchain : inner.CyclicLinks D Δ target :=
-      Value.CyclicLinks.chain hfirst' hlast' ih'
+    have hchain : Value.CyclicLinksR (Value.ContentRelAt D Δ Γ) inner target :=
+      Value.CyclicLinksR.chain (fun _ => .refl) (fun _ _ _ h h' => h.trans h') hfirst' hlast' ih'
     exact hchain.wrapLeft (e := .loan)
       (by
         intro e' u hc
@@ -5323,7 +5338,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intro Α Λ source target vs vs' hsource htarget hlen hcomponents ih
     subst source
     subst target
-    exact cyclicLinks_fields
+    exact cyclicLinksR_fields
       (by
         intro e u hc
         cases e with
@@ -5348,7 +5363,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
     subst source
     subst target
-    exact cyclicLinks_fields
+    exact cyclicLinksR_fields
       (by
         intro e u hc
         cases e with
@@ -5388,7 +5403,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     intro Α Λ source target τ τ' hsource htarget hcompat
     subst source
     subst target
-    exact Value.CyclicLinks.leaf
+    exact Value.CyclicLinksR.leaf
       (by intro e u hc; simp [Value.childAt] at hc)
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
@@ -5470,13 +5485,29 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       hsource htarget hle hp hc hcontent htype ih
     subst source
     subst target
-    exact Value.CyclicLinksR.cyclicMutBorrow (.single ⟨_, _, _, hcontent⟩) ih
+    exact Value.CyclicLinksR.cyclicMutBorrow (.single ⟨_, _, hcontent⟩) ih
   case cyclicMutLoan =>
     intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
-    exact Value.CyclicLinks.cyclicMutLoan
+    exact Value.CyclicLinksR.cyclicMutLoan
+
+/-- `Subtype.cyclicLinksAt`, the retained values related in any context. -/
+theorem Subtype.cyclicLinks {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γ Α Λ v v') :
+    v.CyclicLinks D Δ v' :=
+  hsub.cyclicLinksAt.mono fun h => h.toContentRel
+
+theorem SubtypeSteps.cyclicLinksAt {Δ : TyVarCtx}
+    {Γ : LftCtx} {v v' : Value}
+    (hsteps : SubtypeSteps D Δ Γ v v') :
+    Value.CyclicLinksR (Value.ContentRelAt D Δ (.ext Γ)) v v' := by
+  induction hsteps with
+  | refl => exact Value.CyclicLinksR.refl (fun _ => .refl)
+  | step hsub => exact hsub.cyclicLinksAt
+  | trans _ _ ih₀ ih₁ => exact Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') ih₀ ih₁
 
 theorem SubtypeSteps.cyclicLinks {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
