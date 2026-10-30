@@ -65,28 +65,6 @@ theorem CyclicReprList.hiddenAdtM_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 termination_by sizeOf vs
 end
 
-/-- The ADT values read in a well-formed value have a declared type and a hidden list which
-    instantiates the existential lifetimes of their constructor, or is empty for an unfolded
-    constructor application. -/
-theorem Value.WellFormed.adtShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead) {P : PathElems} {T : String} {n : Nat}
-    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {ηs : List Lifetime} (hr : Read v P (.adt T n cons αs? τs vs ηs)) :
-    ∃ T_d, D.HasTypeDecl T T_d ∧
-      (ηs.length = (T_d.ctorExists n).length ∨ (ηs = [] ∧ cons = true)) := by
-  obtain ⟨Α', hw⟩ := hwf.read hr hD
-  simp only [Value.WellFormed] at hw
-  obtain ⟨⟨T_d, hd, -, -, -, -, hcons, hfields⟩, -, -⟩ := hw
-  refine ⟨T_d, hd, ?_⟩
-  cases cons with
-  | true =>
-      rcases hcons rfl with h | h
-      case inl => exact .inr ⟨h, rfl⟩
-      case inr => exact .inl h
-  | false =>
-      exact .inl ((hfields _ rfl).2.2 rfl).2.1
-
 private theorem currentViewSpine_read {Γ : LftCtx} {v w : Value} {Pi : PathElems}
     (h : CurrentViewSpine Γ v Pi w) : Read v Pi w := by
   induction Pi generalizing v with

@@ -245,11 +245,11 @@ theorem EnvWrite.initialRefine
           (hnewlive _ (Value.AllValidLifetimes.read (Γ := LftCtx.ofBC Γ.frozenOrHidden) hf
             hr.eraseHidden.eraseCyclicSets))
       · intro x hx
-        -- TODO(exadt-w3): `lifetimes(toBC(out)) ∩ Γ.hidden = ∅` for a named root: `out` is the root
-        -- with the shared borrow's initial view replaced by `τ'₀`; the root's image is hidden-free
-        -- (`hidden_wf`), so this needs `lifetimes(τ'₀) ∩ Γ.hidden = ∅` (the new initial view,
-        -- chosen from BC types by the caller).
-        exact sorry
+        have hwfH : HiddenWf D Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+        -- the initial view is invisible to BC: the root keeps its image
+        rw [hw.toBC_congr hr (by simp only [Value.toBC])]
+        exact hwfH.named x root (hx ▸ hmem)
 
 end BorrowCheck.LLBCA
 

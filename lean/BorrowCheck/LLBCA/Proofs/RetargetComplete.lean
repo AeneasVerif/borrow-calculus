@@ -303,7 +303,8 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
         target.MutLoanLinked D Δ Γ ∧
         target.MutBorrowLinked D Δ Γ Ω ∧
         target.SharedBorrowLinked D Δ Γ Ω ∧
-        Value.CyclicContentsKept D Δ Γ v target := by
+        Value.CyclicContentsKept D Δ Γ v target ∧
+        target.retained = v.retained := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD hτh hτ'h hdist hhidΓ
   have hseq : subtypeSequence D Δ (.ext Γ) Α τ [τ'] :=
     ⟨by rw [BC.ExtLftCtx.seal_ext]; exact hsub.toExt, trivial⟩
@@ -317,7 +318,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     rcases hσ with rfl | rfl
     · exact hτh
     · exact hτ'h
-  obtain ⟨w, hsteps, he, hw, hl, hcount, hcyc, -⟩ :=
+  obtain ⟨w, hsteps, he, hw, hl, hcount, hcyc, hret⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
       hhidden.1 hhidden.2 hhidΓ
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
@@ -327,7 +328,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   cases allowDead with
   | true =>
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
-      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb, hkeep⟩
+      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb, hkeep, hret⟩
   | false =>
       have hislands := hsu.strictIslands hD hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
@@ -335,7 +336,8 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
-        hstrict, hstrict.mutLoanLinked, hmb, hsb, hkeep.strictView⟩
+        hstrict, hstrict.mutLoanLinked, hmb, hsb, hkeep.strictView,
+        (Value.strictView_retained w).trans hret⟩
 
 end BorrowCheck.LLBCA
 

@@ -2230,6 +2230,196 @@ private theorem liveNonempty_addLives_of_toBC {Γ : LftCtx} {βs : List Lifetime
     · exact BC.LftLive.addLives_iff.mpr (Or.inl (LftCtx.live_of_toBC_live h))
     · exact BC.LftLive.addLives_iff.mpr (Or.inr h)
 
+/-- Forgettability in `toBC(Γ) ∪ {β⃗, C}` of a type mentioning no hidden lifetime (outside
+    its layout annotations) is forgettability in `Γ ∪ {β⃗, C}`, when the longer endpoint of
+    every constraint of `C` is a lifetime of `toBC(Γ)` or one of `β⃗` (neither extension
+    kills anything). -/
+private theorem forgettable_extend_of_toBC {Δ : TyVarCtx} {Γ : LftCtx} {βs : List Lifetime}
+    {C : List BC.LftOptConstraint} {inside : Bool} {τ : BC.Value} (hD : D.WellFormed)
+    (hC : ∀ c ∈ C, ∃ y, c.longer = some y ∧ (y ∈ Γ.toBC.live ∨ y ∈ βs))
+    (hτ : ∀ x ∈ τ.lifetimes, x ∉ Γ.hidden) (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed)
+    (h : BC.Forgettable D Δ.toBC (Γ.toBC.extend βs C) ∅ inside τ) :
+    BC.Forgettable D Δ.toBC ((Γ : BC.LftCtx).extend βs C) ∅ inside τ := by
+  classical
+  have hpre : ∀ x, x ∈ (Γ.toBC.extendPre βs C).live →
+      x ∈ ((Γ : BC.LftCtx).extendPre βs C).live := fun x hx =>
+    BC.LftCtx.mem_extendPre_live.mpr
+      ((BC.LftCtx.mem_extendPre_live.mp hx).imp_left LftCtx.live_of_toBC_live)
+  have hK : ∀ γ, γ ∉ (Γ : BC.LftCtx).extendKilled βs C := by
+    intro γ hγ
+    obtain ⟨-, c, hc, -, hd⟩ := BC.LftCtx.mem_extendKilled.mp hγ
+    obtain ⟨y, hy, hyl⟩ := hC c hc
+    rw [hy] at hd
+    exact BC.LftDead.some_iff.mp hd (hpre y (BC.LftCtx.mem_extendPre_live.mpr hyl))
+  refine BC.Forgettable.keep (F := (Γ.toBC.extend βs C).live ∪ (τ.lifetimes \ Γ.hidden)) hD
+    Finset.subset_union_left ?_ ?_ (fun _ hβ => absurd hβ (Finset.notMem_empty _)) ?_ hw hc h
+  · intro c hc
+    rw [BC.LftCtx.extend_eq_killSet] at hc ⊢
+    have hc₀ := (Finset.mem_filter.mp hc).1
+    refine Finset.mem_filter.mpr ⟨?_, fun ⟨γ, hγ, _⟩ => hK γ hγ⟩
+    obtain ⟨u, v⟩ := c
+    rcases BC.LftCtx.mem_extendPre_constraints hc₀ with h | ⟨⟨c', hc', hu, hv⟩, hul, hvl⟩
+    · exact Finset.mem_union_left _ (Finset.mem_filter.mp h).1
+    · exact BC.LftCtx.mem_extendPre_constraints_of hc' hu hv (hpre u hul) (hpre v hvl)
+  · intro x hx hn hl
+    rcases Finset.mem_union.mp hx with hx | hx
+    · exact hn hx
+    · obtain ⟨-, hxh⟩ := Finset.mem_sdiff.mp hx
+      refine hn (mem_extend_live_of_longer_live hC ?_)
+      rcases BC.LftCtx.mem_extend_live hl with hl | hl
+      · exact Or.inl (Finset.mem_sdiff.mpr ⟨hl, hxh⟩)
+      · exact Or.inr hl
+  · intro x hx
+    exact Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨hx, hτ x hx⟩)
+
+/-- Opening a lifetime argument at renamed lifetimes renames the opened lifetime, when
+    the renaming fixes its free lifetime. -/
+private theorem openFree_map_rename (ρ : Lifetime → Lifetime) (βs : List Lifetime)
+    (κ : BC.LftVar) (hκ : ∀ α, κ = .free α → ρ α = α) :
+    BC.LftVar.openFree ((βs.map ρ).map some) κ =
+      Option.map ρ (BC.LftVar.openFree (βs.map some) κ) := by
+  cases κ with
+  | free α =>
+      simp [BC.LftVar.openFree, BC.LftVar.openBody, BC.LftVar.openLft, BC.LftVar.toFree?,
+        hκ α rfl]
+  | bound b =>
+      obtain ⟨d, i⟩ := b
+      by_cases hd : d = 0
+      case pos =>
+        subst hd
+        cases hi : βs[i]? with
+        | none =>
+            simp [BC.LftVar.openFree, BC.LftVar.openBody, BC.LftVar.openLft, BC.LftVar.toFree?,
+              hi]
+        | some β =>
+            simp [BC.LftVar.openFree, BC.LftVar.openBody, BC.LftVar.openLft, BC.LftVar.toFree?,
+              BC.LftVar.ofOpt, hi]
+      case neg =>
+        simp [BC.LftVar.openFree, BC.LftVar.openBody, BC.LftVar.openLft, BC.LftVar.toFree?, hd]
+
+/-- **`Rv-FnPtr` from its BC premises in `toBC(Γ)`.** BC may open the binder at lifetimes
+    hidden in `Γ`; the opening lifetimes are chosen afresh for `Γ` (the instantiated
+    signature does not depend on that choice, `BC.FunDecl.sig_rename_fresh`), so the
+    rule applies with `σ = id`. -/
+private theorem rvFnPtr_sim_of_toBC {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {f : String} {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
+    {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
+    {τs' : List BC.Value} {τ' : BC.Value}
+    (ν : SymbolId → SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hf : D.HasFunDecl f f_d)
+    (hlκ : κs.length = f_d.lifetimes.length) (hlτ : τs.length = f_d.typeVars.length)
+    (hfresh : BC.Fresh n βs
+      (Γ.toBC.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs))
+    (hsig : τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs)
+    (hshape : τ_fn = .fnPtr n C τs' τ')
+    (hκ : ∀ κ ∈ κs,
+      BC.LftLiveNonempty (Γ.toBC.addLives βs) (BC.LftVar.openFree (βs.map some) κ))
+    (hτl : ∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ.toBC τ_j)
+    (hτw : ∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j)
+    (hτsym : ∀ τ_j ∈ τs, τ_j.symbols = ∅)
+    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+      τ_j.isMoveable D Δ.toBC)
+    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC
+        (Γ.toBC.extend βs (BC.LftVarConstraint.openFree (βs.map some) C)) ∅ false τ_j)
+    (hsigSymb : τ_fn.substSymbols ν = τ_fn) :
+    ∃ Γ' Ω' v, EvalRv D Δ Γ Ω (.fnPtr f n κs τs) v Γ' Ω' ∧ Γ'.toBC = Γ.toBC ∧
+      Env.SimInvariant D Δ Γ' [v] Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = τ_fn := by
+  have hD := hinv.1.1.declsWf
+  have hfdecl := hD.2 f f_d hf
+  have hsigeq : τ_fn = f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs :=
+    hsig.trans (hf.fnSig_eq _ _ _)
+  let K : Finset Lifetime := (BC.LftVar.openFreeList (βs.map some) κs).toFinset.biUnion
+    (fun κ => κ.toList.toFinset)
+  obtain ⟨βs', ρ, hfr', hmap, hfixX, -, hfix⟩ := BC.Fresh.exists_swap
+    (Y := (Γ : BC.LftCtx).lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs ∪
+      (τ_fn.allLifetimes ∪ K)) hfresh
+  have hfresh' : BC.Fresh n βs'
+      ((Γ : BC.LftCtx).lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs) :=
+    hfr'.mono Finset.subset_union_left
+  have hβ'fn : ∀ x ∈ βs', x ∉ τ_fn.allLifetimes := fun x hx hm =>
+    hfr'.not_mem hx (Finset.mem_union_right _ (Finset.mem_union_left _ hm))
+  have hβfn : ∀ x ∈ βs, x ∉ τ_fn.allLifetimes := fun x hx => by
+    rw [hsigeq]
+    exact BC.FunDecl.not_mem_allLifetimes_sig f_d βs _ τs (Or.inl hx)
+  have hτβ : ∀ x ∈ βs, ∀ v ∈ τs, x ∉ v.allLifetimes := fun x hx v hv hxv =>
+    hfresh.not_mem hx (Finset.mem_union_right _
+      (BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩)))
+  have hτβ' : ∀ x ∈ βs', ∀ v ∈ τs, x ∉ v.allLifetimes := fun x hx v hv hxv =>
+    hfr'.not_mem hx (Finset.mem_union_left _ (Finset.mem_union_right _
+      (BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩))))
+  have hκβ' : ∀ x ∈ βs', some x ∉ BC.LftVar.openFreeList (βs.map some) κs := fun x hx hκ =>
+    hfr'.not_mem hx (Finset.mem_union_right _ (Finset.mem_union_right _
+      (Finset.mem_biUnion.mpr ⟨some x, List.mem_toFinset.mpr hκ, by simp⟩)))
+  have hfree : ∀ κ ∈ κs, ∀ α, κ = .free α → ρ α = α := by
+    intro κ hκm α hα
+    subst hα
+    refine hfixX α (Finset.mem_union_left _ (Finset.mem_union_right _ ?_))
+    simp only [BC.LftVar.lifetimesOf, List.mem_toFinset, List.mem_filterMap]
+    exact ⟨_, hκm, rfl⟩
+  have hopen : BC.LftVar.openFreeList (βs'.map some) κs =
+      (BC.LftVar.openFreeList (βs.map some) κs).map (Option.map ρ) := by
+    simp only [BC.LftVar.openFreeList, List.map_map]
+    refine List.map_congr_left (fun κ hκm => ?_)
+    rw [← hmap]
+    exact openFree_map_rename ρ βs κ (hfree κ hκm)
+  have hsig'f : f_d.sig βs' (BC.LftVar.openFreeList (βs'.map some) κs) τs = τ_fn := by
+    rw [hopen, BC.FunDecl.sig_rename_fresh f_d ρ hmap hfix hκβ' hτβ' hτβ, hsigeq]
+  have hsig' : τ_fn = D.fnSig f βs' (BC.LftVar.openFreeList (βs'.map some) κs) τs := by
+    rw [hf.fnSig_eq, hsig'f]
+  have hκ' : ∀ κ ∈ κs, BC.LftLiveNonempty (Γ.toBC.addLives βs')
+      (BC.LftVar.openFree (βs'.map some) κ) := by
+    intro κ hκm
+    have h := hκ κ hκm
+    rw [← hmap, openFree_map_rename ρ βs κ (hfree κ hκm)]
+    cases ho : BC.LftVar.openFree (βs.map some) κ with
+    | none => rw [ho] at h; exact h.elim
+    | some a =>
+        rw [ho] at h
+        rcases BC.LftLive.addLives_iff.mp h with h | h
+        · refine BC.LftLive.addLives_iff.mpr (Or.inl ?_)
+          rw [hfixX a (Finset.mem_union_left _ (Finset.mem_union_left _
+            ((BC.LftCtx.mem_lifetimes_iff_live _).mpr h)))]
+          exact h
+        · exact BC.LftLive.addLives_iff.mpr (Or.inr (List.mem_map_of_mem h))
+  obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs')
+    (τ := τ')
+  rw [← hshape] at hCv
+  have hlong : ∀ c ∈ BC.LftVarConstraint.openFree (βs'.map some) C,
+      ∃ y, c.longer = some y ∧ (y ∈ Γ.toBC.live ∨ y ∈ βs') := by
+    intro c hc
+    have hmem := sig_openFree_longer_mem hfdecl (by simp [BC.LftVar.openFreeList, hlκ])
+      (hsig'f.trans hshape) c hc
+    obtain ⟨κ₀, hκ₀, hκeq⟩ := List.mem_map.mp hmem
+    have hlive := hκ' κ₀ hκ₀
+    rw [hκeq] at hlive
+    cases hcl : c.longer with
+    | none => rw [hcl] at hlive; exact hlive.elim
+    | some y =>
+        rw [hcl] at hlive
+        exact ⟨y, rfl, BC.LftLive.addLives_iff.mp hlive⟩
+  refine rvFnPtr_sim_of_namespace ν hinv hf hlκ hlτ hfresh' hsig' hshape
+    (fun κ hκm => liveNonempty_addLives_of_toBC (hκ' κ hκm)) rfl
+    (fun τ hτ => (hτl τ hτ).mono (fun _ h => LftCtx.live_of_toBC_live h)) hτw hτsym hmove
+    (fun j τ_j hj hc => ?_) hsigSymb
+  have hτj : τ_j ∈ τs := List.mem_of_getElem? hj
+  have hF := BC.Forgettable.substLifetimesR ρ (hforget j τ_j hj hc)
+  rw [BC.LftCtx.extend_substLifetimesR, BC.LftVarConstraint.substLifetimes_openFree, hmap,
+    BC.LftVarConstraint.substLifetimes_eq_self (fun x hx => hfix x
+      (fun h => hβfn x h (hCv x hx)) (fun h => hβ'fn x h (hCv x hx))),
+    show BC.LftCtx.substLifetimes ρ Γ.toBC = Γ.toBC from BC.LftCtx.substLifetimes_eq_self ρ
+      (fun x hx => hfixX x (Finset.mem_union_left _ (Finset.mem_union_left _ hx))),
+    BC.Value.substLifetimes_eq_self (fun x hx => hfixX x (Finset.mem_union_right _
+      (BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨τ_j, hτj, hx⟩)))),
+    Finset.image_empty] at hF
+  exact forgettable_extend_of_toBC hD hlong
+    (fun x hx => LftCtx.not_hidden_of_toBC_live
+      (BC.Value.lifetimes_allLive (hτl τ_j hτj).allValid x hx))
+    (hτw τ_j hτj).toL (hτw τ_j hτj).closed hF
+
 /-- **BC accesses of the borrow rvalues see no hidden lifetime**, for a capability whose
     lifetime is not hidden (`Env.SimInvariant.envAccess_of_toBC_of_cap`). -/
 theorem Env.SimInvariant.envAccess_of_toBC_any {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -2352,22 +2542,11 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ; subst hΓ'
       have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
-      refine rvFnPtr_sim_of_namespace η hinv hf hlκ hlτ ?_ hsig hshape
-        (fun κ hκm => liveNonempty_addLives_of_toBC (hκ κ hκm)) rfl ?_ hτw hτsym hmove ?_ (by
+      exact rvFnPtr_sim_of_toBC η hinv hf hlκ hlτ hfresh hsig hshape hκ hτl hτw hτsym hmove
+        hforget (by
           rw [hsig, hf.fnSig_eq]
           exact BC.Value.substSymbols_eq_self_of_symbols _
             (BC.FunDecl.sig_symbols_empty (hinv.1.1.declsWf.2 _ _ hf) hτsym))
-      · -- TODO(exadt-w3): freshness of `β⃗` against `Γ`. `Γ.lifetimes = toBC(Γ).lifetimes ∪
-        -- Γ.hidden`: when `β⃗` avoids `Γ.hidden`, `hfresh` gives the LLBCα freshness; otherwise
-        -- BC picked a hidden lifetime, and LLBCα first renames the clashing hidden lifetimes
-        -- away (Reorg-RenameHidden; BC stutters), which needs the rvalue simulation to allow a
-        -- reorganization prefix.
-        exact sorry
-      · exact fun τ hτ => (hτl τ hτ).mono (fun _ h => LftCtx.live_of_toBC_live h)
-      · -- TODO(exadt-w3): forgettability of the type arguments transported from
-        -- `toBC(Γ) ∪ {β⃗, C}` to `Γ ∪ {β⃗, C}` (`hforget`; the type arguments mention no hidden
-        -- lifetime).
-        exact sorry
 
 theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}

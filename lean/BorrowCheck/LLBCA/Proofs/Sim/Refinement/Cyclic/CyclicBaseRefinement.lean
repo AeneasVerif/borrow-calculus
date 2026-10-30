@@ -223,12 +223,32 @@ theorem EnvWrite.refine_cyclicBase
           exact hfr.write hwrite.eraseHidden.eraseCyclicSets
             (hall _ (hfr.read hread.eraseHidden.eraseCyclicSets))
         · intro x hx
-          -- TODO(exadt-w3): `lifetimes(toBC(target)) ∩ Γ.hidden = ∅` for a named root:
-          -- `target` is the root with a cyclic base refined (`CyclicRepr`, whose stored BC
-          -- types may change by BC subtyping); the root's image is hidden-free (`hidden_wf`),
-          -- so this needs the new stored types (chosen from BC types by the caller) to mention
-          -- no hidden lifetime.
-          exact sorry
+          have hwfH : HiddenWf D Γ Ω := by
+            simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+          -- the refined base mentions only lifetimes of the old one
+          have hnewSub : new.lifetimes ⊆ old.lifetimes := fun y hy =>
+            BC.Value.lifetimes_allLive
+              (hlive _ (BC.Value.allValid_own hlocal.2.2.2.2.2.2.1.closed)) y hy
+          have himgSub :
+              (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC.lifetimes ⊆
+                (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC.lifetimes ∪
+                  ∅ := by
+            rw [Finset.union_empty]
+            cases suffix with
+            | nil =>
+                simp only [Value.toBC, latestFuture, BC.Value.lifetimes]
+                exact Finset.union_subset_union (subset_refl _) hnewSub
+            | cons τ τs =>
+                simp only [Value.toBC, latestFuture]
+                exact subset_refl _
+          have himg := hwrite.toBC_lifetimes_subset_union hread himgSub
+          rw [Finset.union_empty] at himg
+          have hroot := hwfH.named x root (hx ▸ hmem)
+          exact Finset.eq_empty_iff_forall_notMem.mpr fun z hz => by
+            have hz' : z ∈ root.toBC.lifetimes ∩ Γ.hidden :=
+              Finset.mem_inter.mpr ⟨himg (Finset.mem_inter.mp hz).1, (Finset.mem_inter.mp hz).2⟩
+            rw [hroot] at hz'
+            exact Finset.notMem_empty z hz'
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)

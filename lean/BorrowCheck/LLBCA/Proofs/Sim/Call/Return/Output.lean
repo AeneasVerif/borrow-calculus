@@ -150,7 +150,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hread : EnvRead Ω ⟨i, []⟩ old := .base hlook (.base rfl rfl)
   have hwt := hwf.bindingsWf (.named x, old) (List.mem_of_getElem? hget)
   have hfacts := hinv.named_hidden (List.mem_of_getElem? hget) hread
-  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hkeep⟩ :=
+  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hkeep, hret⟩ :=
     BorrowCheck.LLBCA.BC.Subtype.retargetValue hsub hwf htoEq
       (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
       (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
@@ -160,11 +160,18 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
-  have hinv' := hb.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
+  have hwfH : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  have hinv' := hb.simInvariant_of_permissive_hidden hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
     (hinv.core.outerFrozen.update_of_lt hi)
     (by simpa only [Env.consAnonList_nil] using hinv.shcClosed)
     (by simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid)
+    hwfH.hiddenListsDistinct
+    (BindingsHiddenKept.update hwfH hget (hs.hiddenOf_hidden_of_retained hret hfacts.2.2.2)
+      (fun _ _ => by
+        rw [ht]
+        exact Finset.eq_empty_iff_forall_notMem.mpr fun z hz =>
+          hnh z (Finset.mem_inter.mp hz).1 (Finset.mem_inter.mp hz).2))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=

@@ -399,7 +399,8 @@ private theorem lftSwap_injective (η η' : Lifetime) : Function.Injective (lftS
 
 theorem DirectReorg.hiddenListsDistinct {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
-    (hd : Ω.HiddenListsDistinct) : Ω'.HiddenListsDistinct := by
+    (hd : Ω.HiddenListsDistinct) (hhid : Ω.hiddenAdt ⊆ Γ.hidden) :
+    Ω'.HiddenListsDistinct := by
   cases he with
   | equiv hle hge hΩ' =>
       subst hΩ'
@@ -413,53 +414,40 @@ theorem DirectReorg.hiddenListsDistinct {D : BC.DeclCtx} {Δ : TyVarCtx}
   | addHiddenConstraint hlive hη hΓ hhcv hΩ' =>
       subst hΩ'
       exact hd
-  | collapseLifetimes hmap heq hnot hfixed hΓ hΩ' =>
+  | collapseLifetimes hmap heq hnot hαh hfixed hΓ hΩ' =>
       rename_i σ α β
       subst hΩ'
       apply Env.HiddenListsDistinct.of_nodup
       rw [Env.hiddenAdtM_substLifetimes]
-      by_cases hα : α ∈ Ω.hiddenAdtM ∧ β ∈ Ω.hiddenAdtM ∧ α ≠ β
-      case neg =>
-        have key : ∀ z ∈ Ω.hiddenAdtM, σ z ∈ Ω.hiddenAdtM → σ z = z := by
-          intro z hz hσz
-          by_cases hzα : z = α
-          case pos =>
-            rw [hzα] at hz hσz ⊢
-            rw [hmap] at hσz ⊢
-            by_contra hne
-            exact hα ⟨hz, hσz, fun h => hne h.symm⟩
-          case neg => exact hfixed z hzα
-        refine hd.nodup.map_on ?_
-        intro x hx y hy hxy
-        by_cases hxα : x = α
-        case neg =>
-          have hx' := hfixed x hxα
-          have hσy : σ y ∈ Ω.hiddenAdtM := by
-            rw [← hxy, hx']
-            exact hx
-          rw [← hx', hxy, key y hy hσy]
+      have hα : ¬ (α ∈ Ω.hiddenAdtM ∧ β ∈ Ω.hiddenAdtM ∧ α ≠ β) :=
+        fun h => hαh (hhid (Env.mem_hiddenAdtM.mp h.1))
+      have key : ∀ z ∈ Ω.hiddenAdtM, σ z ∈ Ω.hiddenAdtM → σ z = z := by
+        intro z hz hσz
+        by_cases hzα : z = α
         case pos =>
-          by_cases hyα : y = α
-          case pos => rw [hxα, hyα]
-          case neg =>
-            have hy' := hfixed y hyα
-            have hσx : σ x ∈ Ω.hiddenAdtM := by
-              rw [hxy, hy']
-              exact hy
-            rw [← key x hx hσx, hxy, hy']
+          rw [hzα] at hz hσz ⊢
+          rw [hmap] at hσz ⊢
+          by_contra hne
+          exact hα ⟨hz, hσz, fun h => hne h.symm⟩
+        case neg => exact hfixed z hzα
+      refine hd.nodup.map_on ?_
+      intro x hx y hy hxy
+      by_cases hxα : x = α
+      case neg =>
+        have hx' := hfixed x hxα
+        have hσy : σ y ∈ Ω.hiddenAdtM := by
+          rw [← hxy, hx']
+          exact hx
+        rw [← hx', hxy, key y hy hσy]
       case pos =>
-        /- TODO(exadt-w3): Reorg-CollapseLifetimes may collapse a lifetime `α` of a hidden
-           list onto a distinct lifetime `β` of a hidden list when `Γ ⊢ α = β`, merging two
-           hidden lists. No Lean-only context invariant excludes it: Rv-SharedBorrow-Fresh
-           accepts a hidden `β` (`Γ ⊢ β`), so with ADT values `A` hiding `[η]` and `B` hiding
-           `[θ]`, borrowing `A` at `β = θ` and `B` at `β = η` records `θ ≤ η` and `η ≤ θ`
-           (`shc_close`, valid through the new shared loans). After collapsing `η` onto `θ`,
-           InstExists-Reveal of `A` (`θ ↦ γ`) leaves `γ ∉ hidden(Γ_l)` in the list of `B`, so
-           `ExecutionState` fails after Eval-Match whatever distinctness is recorded. Needs a
-           rule decision: Reorg-CollapseLifetimes with `α ∉ hidden(Γ)` (BC never collapses a
-           hidden lifetime), or Rv-SharedBorrow-* with `β ∉ hidden(Γ)` together with a
-           Lean-only invariant that no two distinct hidden lifetimes are equal in `Γ`. -/
-        sorry
+        by_cases hyα : y = α
+        case pos => rw [hxα, hyα]
+        case neg =>
+          have hy' := hfixed y hyα
+          have hσx : σ x ∈ Ω.hiddenAdtM := by
+            rw [hxy, hy']
+            exact hy
+          rw [← key x hx hσx, hxy, hy']
   | substLifetimes hinj hfixes hΓ hΩ' =>
       subst hΩ'
       exact hd.substLifetimes hinj
@@ -487,16 +475,20 @@ theorem DirectReorg.hiddenListsDistinct {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Reorg.hiddenListsDistinct {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} (he : Reorg D Δ Γ Ω Γ' Ω')
-    (hd : Ω.HiddenListsDistinct) : Ω'.HiddenListsDistinct := by
+    (hd : Ω.HiddenListsDistinct) (hhid : Ω.hiddenAdt ⊆ Γ.hidden) :
+    Ω'.HiddenListsDistinct := by
   have preserve : ∀ {s t : LftCtx × Env},
       Relation.ReflTransGen
         (fun s t : LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
-      s.2.HiddenListsDistinct → t.2.HiddenListsDistinct := by
+      s.2.HiddenListsDistinct ∧ s.2.hiddenAdt ⊆ s.1.hidden →
+        t.2.HiddenListsDistinct ∧ t.2.hiddenAdt ⊆ t.1.hidden := by
     intro s t hst
     induction hst with
     | refl => exact fun h => h
-    | tail _ hlast ih => exact fun h => hlast.hiddenListsDistinct (ih h)
-  exact preserve he hd
+    | tail _ hlast ih =>
+        exact fun h => ⟨hlast.hiddenListsDistinct (ih h).1 (ih h).2,
+          hlast.hiddenAdt_preservation (ih h).2⟩
+  exact (preserve he ⟨hd, hhid⟩).1
 
 /-! ### Operands and rvalues -/
 

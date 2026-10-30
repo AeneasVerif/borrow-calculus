@@ -545,7 +545,7 @@ theorem DirectReorg.hiddenAdt_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | addHiddenConstraint hlive hη hΓ hhcv hΩ' =>
       subst hΓ hΩ'
       exact hΩ
-  | collapseLifetimes hmap heq hnot hfixed hΓ hΩ' =>
+  | collapseLifetimes hmap heq hnot hαh hfixed hΓ hΩ' =>
       rename_i σ α β
       subst hΩ'
       rw [hΓ.2]

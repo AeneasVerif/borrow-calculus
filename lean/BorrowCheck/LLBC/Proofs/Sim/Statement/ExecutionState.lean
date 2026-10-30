@@ -136,7 +136,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | refl => exact fun hstate => hstate
     | tail hprefix hlast ih =>
         exact fun hsource => ReorganizationSimulation.direct_weak_preservation hlast (ih hsource)
-  exact ⟨preserve h hs.1, h.hiddenAdt_preservation hs.2.1, h.hiddenListsDistinct hs.2.2⟩
+  exact ⟨preserve h hs.1, h.hiddenAdt_preservation hs.2.1, h.hiddenListsDistinct hs.2.2 hs.2.1⟩
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
