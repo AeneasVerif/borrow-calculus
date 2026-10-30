@@ -454,6 +454,215 @@ theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγl : γ ∉ �
     rw [BC.LftCtx.killSet_freshBelowOn hγl Finset.sdiff_subset]
     exact Finset.inter_eq_left.mpr Γ.hiddenLive
 
+/-- `Γ ∪ {γ ≤ l}` entails no new ordering from a lifetime other than `γ` when no constraint of
+    `Γ` ends at `γ` and `l ≠ γ`; and such a lifetime is below `γ` only if it is dead. -/
+private theorem lftLe_addConstraint_from_other {Γ : LftCtx} {γ l : Lifetime}
+    (hγl : γ ∈ Γ.live) (hll : l ∈ Γ.live) (hγh : γ ∉ Γ.hidden)
+    (hno : ∀ c ∈ Γ.constraints, c.longer ≠ γ)
+    {x y : Option Lifetime} (h : BC.LftLe (Γ.addConstraint ⟨γ, l⟩ hγl hll hγh) x y) :
+    x ≠ some γ → BC.LftLe Γ x y ∧ (y = some γ → BC.LftDead Γ x) := by
+  induction h with
+  | refl he =>
+      intro hx
+      exact ⟨.refl he, fun hy => absurd (he.trans hy) hx⟩
+  | assum hc =>
+      intro hx
+      simp only [LftCtx.addConstraint, BC.LftCtx.addConstraint, Finset.mem_insert] at hc
+      rcases hc with hc | hc
+      case inl =>
+        simp only [BC.LftConstraint.mk.injEq] at hc
+        exact absurd (congrArg some hc.1) hx
+      case inr =>
+        exact ⟨.assum hc, fun hy => absurd (Option.some.inj hy) (hno _ hc)⟩
+  | @trans _ z _ h₁ _ ih₁ ih₂ =>
+      intro hx
+      obtain ⟨k₁, d₁⟩ := ih₁ hx
+      by_cases hz : z = some γ
+      case pos =>
+        have hd := d₁ hz
+        exact ⟨.deadLe hd, fun _ => hd⟩
+      case neg =>
+        obtain ⟨k₂, d₂⟩ := ih₂ hz
+        exact ⟨.trans k₁ k₂, fun hy => (d₂ hy).leDead k₁⟩
+  | @deadLe a _ hd =>
+      intro _
+      have hd' : BC.LftDead Γ a := by
+        cases hd with
+        | empty => exact .empty
+        | mem hn => exact .mem hn
+      exact ⟨.deadLe hd', fun _ => hd'⟩
+
+private theorem subset_foldl_union_init {β : Type} (f : β → Finset Lifetime) (l : List β)
+    (s : Finset Lifetime) : s ⊆ l.foldl (fun acc a => acc ∪ f a) s := by
+  induction l generalizing s with
+  | nil => exact subset_refl _
+  | cons u us ih => exact Finset.subset_union_left.trans (ih _)
+
+private theorem subset_foldl_union_of_mem {β : Type} (f : β → Finset Lifetime) {l : List β}
+    {a : β} (ha : a ∈ l) (s : Finset Lifetime) : f a ⊆ l.foldl (fun acc a => acc ∪ f a) s := by
+  induction l generalizing s with
+  | nil => cases ha
+  | cons u us ih =>
+      rcases List.mem_cons.mp ha with rfl | ha
+      case inl =>
+        simp only [List.foldl_cons]
+        exact Finset.subset_union_right.trans (subset_foldl_union_init f us _)
+      case inr => exact ih ha _
+
+/-- `cross` agrees in two contexts which agree on the orderings between lifetimes other than
+    `γ`, for a mode lifetime and a crossed lifetime other than `γ`; the result is not
+    `shared-exists(γ)`. -/
+private theorem cross_congr_avoid {Γ Γ' : LftCtx} {γ : Lifetime}
+    (h : ∀ a b : Option Lifetime, a ≠ some γ → b ≠ some γ → (BC.LftLe Γ a b ↔ BC.LftLe Γ' a b))
+    {m : BC.ExtSubtypeMode} (hm : m ≠ .sharedExists (some γ)) {α₀ : Lifetime} (hα₀ : α₀ ≠ γ) :
+    BC.ExtSubtypeMode.cross Γ m (some α₀) = BC.ExtSubtypeMode.cross Γ' m (some α₀) ∧
+      BC.ExtSubtypeMode.cross Γ m (some α₀) ≠ .sharedExists (some γ) := by
+  have hα : (some α₀ : Option Lifetime) ≠ some γ := fun he => hα₀ (Option.some.inj he)
+  cases m with
+  | regular => exact ⟨rfl, fun he => by cases he⟩
+  | fnptr => exact ⟨rfl, fun he => by cases he⟩
+  | sharedStrict => exact ⟨rfl, fun he => by cases he⟩
+  | sharedExists ρ =>
+      have hρ : ρ ≠ some γ := fun he => hm (by rw [he])
+      simp only [BC.ExtSubtypeMode.cross]
+      rw [propext (h ρ (some α₀) hρ hα), propext (h (some α₀) ρ hα hρ)]
+      refine ⟨rfl, ?_⟩
+      split_ifs
+      case pos => exact fun he => hρ (BC.ExtSubtypeMode.sharedExists.inj he)
+      case pos => exact fun he => hα (BC.ExtSubtypeMode.sharedExists.inj he)
+      case neg => exact fun he => by cases he
+
+/-- `shared_hidden_constraints` agrees in two contexts which agree on the orderings between
+    lifetimes other than `γ`, for a value whose lifetimes (outside the layout annotations) are
+    not `γ`, in a mode other than `shared-exists(γ)`. -/
+private theorem sharedHiddenConstraints_congr_avoid {Γ Γ' : LftCtx} {γ : Lifetime}
+    (h : ∀ a b : Option Lifetime, a ≠ some γ → b ≠ some γ → (BC.LftLe Γ a b ↔ BC.LftLe Γ' a b)) :
+    ∀ (v : Value), γ ∉ v.lifetimesNL → ∀ (m : BC.ExtSubtypeMode), m ≠ .sharedExists (some γ) →
+      Value.sharedHiddenConstraints Γ m v = Value.sharedHiddenConstraints Γ' m v := by
+  have key : ∀ n, ∀ (v : Value), sizeOf v < n → γ ∉ v.lifetimesNL →
+      ∀ (m : BC.ExtSubtypeMode), m ≠ .sharedExists (some γ) →
+      Value.sharedHiddenConstraints Γ m v = Value.sharedHiddenConstraints Γ' m v := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv hγ m hm
+        by_cases hst : m = .sharedStrict
+        case pos =>
+          subst hst
+          simp [Value.sharedHiddenConstraints]
+        have hfold : ∀ (m' : BC.ExtSubtypeMode) (vs : List Value), m' ≠ .sharedExists (some γ) →
+            sizeOf vs < sizeOf v →
+            (∀ w ∈ vs, γ ∉ w.lifetimesNL) →
+            vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ =
+              vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' m' w) ∅ := by
+          intro m' vs hm' hvs hγs
+          apply List.foldl_ext
+          intro acc w hw
+          have := List.sizeOf_lt_of_mem hw
+          rw [ih w (by omega) (hγs w hw) m' hm']
+        have hsub : ∀ {w : Value}, w.lifetimesNL ⊆ v.lifetimesNL → γ ∉ w.lifetimesNL :=
+          fun hw hγw => hγ (hw hγw)
+        cases v with
+        | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+            simp [Value.sharedHiddenConstraints]
+        | bot v_b τ =>
+            cases v_b with
+            | none => simp [Value.sharedHiddenConstraints]
+            | some w =>
+                simp only [Value.sharedHiddenConstraints]
+                exact ih w (by simp at hv; omega) (hsub (by simp [Value.lifetimesNL])) m hm
+        | box w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) (hsub (by simp [Value.lifetimesNL])) m hm
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | fakeMutLoan α w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | shrLoan vis ℓ α w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | ghost w ηs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | ifThenElse s b w τ_i_0 τ =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) m hm
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            have hα₀ : α₀ ≠ γ := fun he => hγ (by simp [Value.lifetimesNL, he])
+            obtain ⟨hc, hne⟩ := cross_congr_avoid h hm hα₀
+            simp only [Value.sharedHiddenConstraints]
+            rw [← hc]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) _ hne
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            have hα₀ : α₀ ≠ γ := fun he => hγ (by simp [Value.lifetimesNL, he])
+            obtain ⟨hc, hne⟩ := cross_congr_avoid h hm hα₀
+            simp only [Value.sharedHiddenConstraints]
+            rw [← hc]
+            exact ih w (by simp at hv; omega)
+              (hsub (fun x hx => by simp only [Value.lifetimesNL, Finset.mem_union]; tauto)) _ hne
+        | tuple vs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact hfold m vs hm (by simp) (fun w hw => hsub (by
+              simp only [Value.lifetimesNL]
+              exact subset_foldl_union_of_mem Value.lifetimesNL hw ∅))
+        | adt T k cons αs? τs vs ηs =>
+            have hγs : ∀ w ∈ vs, γ ∉ w.lifetimesNL := fun w hw => hsub (by
+              simp only [Value.lifetimesNL]
+              exact (subset_foldl_union_of_mem Value.lifetimesNL hw ∅).trans
+                (Finset.subset_union_right.trans Finset.subset_union_left))
+            match m, hm with
+            | .sharedExists (some ρ), hm =>
+                simp only [Value.sharedHiddenConstraints]
+                rw [hfold _ vs hm (by simp; omega) hγs]
+            | .sharedExists none, _ => simp [Value.sharedHiddenConstraints]
+            | .sharedStrict, _ => exact absurd rfl hst
+            | .regular, _ => simp [Value.sharedHiddenConstraints]
+            | .fnptr, _ => simp [Value.sharedHiddenConstraints]
+  intro v hγ m hm
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) hγ m hm
+
+/-- `shc_closed` survives `Γ ∪ {γ ≤ l}` when `γ` does not occur in `Ω` (outside the layout
+    annotations), no constraint of `Γ` ends at `γ`, and `l ≠ γ`: the recorded constraints are
+    computed from lifetimes other than `γ`, on which the two contexts agree. -/
+private theorem shcClosed_addConstraint_avoid {Γ : LftCtx} {Ω : Env} {γ l : Lifetime}
+    (hγl : γ ∈ Γ.live) (hll : l ∈ Γ.live) (hγh : γ ∉ Γ.hidden)
+    (hno : ∀ c ∈ Γ.constraints, c.longer ≠ γ) (hγΩ : γ ∉ Ω.lifetimesNL)
+    (hshc : ShcClosed Γ Ω) : ShcClosed (Γ.addConstraint ⟨γ, l⟩ hγl hll hγh) Ω := by
+  have hle : BC.Ctx.Le Γ (Γ.addConstraint ⟨γ, l⟩ hγl hll hγh) :=
+    BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨γ, l⟩ hγl hll
+  have hiff : ∀ a b : Option Lifetime, a ≠ some γ → b ≠ some γ →
+      (BC.LftLe (Γ.addConstraint ⟨γ, l⟩ hγl hll hγh) a b ↔ BC.LftLe Γ a b) :=
+    fun a b ha _ => ⟨fun hab => (lftLe_addConstraint_from_other hγl hll hγh hno hab ha).1,
+      fun hab => hle.lftLe hab⟩
+  intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hα hl c hc
+  have hα₀ : α₀ ≠ γ := fun he => hγΩ (EnvRead.lifetimesNL_subset hb (by
+    simp [Value.lifetimesNL, he]))
+  have hv : γ ∉ v_l.lifetimesNL := fun hγv => hγΩ (EnvRead.lifetimesNL_subset hl (by
+    simp only [Value.lifetimesNL, Finset.mem_union]
+    exact Or.inr hγv))
+  rw [sharedHiddenConstraints_congr_avoid hiff v_l hv _
+    (fun he => hα₀ (Option.some.inj (BC.ExtSubtypeMode.sharedExists.inj he)))] at hc
+  exact hle.lftLe (hshc π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hα hl c hc)
+
+
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
     and place it below every live lifetime which is not hidden. The environment is
     unchanged. -/
@@ -483,8 +692,17 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         have hl' : BC.LftLive (Γ.freshBelowOn γ S hγ).toBC l :=
           Finset.mem_sdiff.mpr ⟨Finset.mem_insert_of_mem
             (Finset.mem_union_left _ (Finset.mem_sdiff.mp hl).1), (Finset.mem_sdiff.mp hl).2⟩
+        have hno : ∀ c ∈ (Γ.freshBelowOn γ S hγ).constraints, c.longer ≠ γ := by
+          intro c hc he
+          rcases Finset.mem_union.mp hc with hc | hc
+          case inl => exact hfresh.1 (he ▸ (Γ.liveValid c hc).2)
+          case inr =>
+            obtain ⟨l', hl'', rfl⟩ := Finset.mem_image.mp hc
+            exact hfresh.1 (he ▸ (Finset.mem_sdiff.mp (hS hl'')).1)
+        have hshc₀ : ShcClosed (Γ.freshBelowOn γ S hγ) Ω := by
+          simpa only [Env.consAnonList_nil] using hi.shcClosed
         exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ' hl' rfl rfl)),
-          hi.addConstraint hγ' hl'⟩
+          hi.addConstraint hγ' hl' (shcClosed_addConstraint_avoid _ _ _ hno hγΩ hshc₀)⟩
   exact hstep _ (subset_refl _)
 
 /-- **Ending the fresh lifetime of `Eval-CallPtr-Body-Return`.** The BC image

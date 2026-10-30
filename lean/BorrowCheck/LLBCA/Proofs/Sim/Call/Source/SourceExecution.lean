@@ -42,7 +42,8 @@ theorem source_loop_entry
     (hle : Γ.Le Γf) (hhc : Γf.hconstraints ⊆ Γ.hconstraints)
     (hsubBC : BC.EnvSubtype D Δ.toBC Γ.toBC (E.toBCWithSymbols ν) Ωf)
     (hvalid : BC.Env.AllValidLifetimes Γf.toBC Ωf) :
-    ∃ E' ν', EnvSubtype D Δ (.ext Γ) E E' ∧ Env.SimInvariant D Δ Γf [] E' ∧
+    ∃ Γf' E' ν', Γ.Le Γf' ∧ Γf'.toBC = Γf.toBC ∧
+      EnvSubtype D Δ (.ext Γ) E E' ∧ Env.SimInvariant D Δ Γf' [] E' ∧
       Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧ E'.toBCWithSymbols ν' = Ωf ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport E.outFrames E'.outFrames := by
@@ -59,11 +60,12 @@ theorem source_loop_entry
     (actual_source_wellFormed hi η) hsub
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hvalid₀ := env_allValid_substSymbols η.symm hvalid
-  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hhc hs₀
+  obtain ⟨Γf', E', hleF, hΓf', hs, hi', hb, hout, hv'⟩ :=
+    loop_entry_realization hi hv hle hhc hs₀
     (fun p hp => BC.Value.AllValidLifetimes.mono (fun _ h => LftCtx.live_of_toBC_live h)
       (hvalid₀ p hp))
     (BCEnvHiddenFree.of_toBC (env_allValid_substSymbols η.symm hvalidΓ))
-  refine ⟨E', η, hs, hi', η.injective, hagree, ?_, hv', ?_⟩
+  refine ⟨Γf', E', η, hleF, hΓf', hs, hi', η.injective, hagree, ?_, hv', ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · rw [hout]
     exact .refl _
@@ -570,10 +572,11 @@ private theorem source_statement_step
               have hleActual := ht.context Ξ Ξf hsig hle
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀
                 (env_allValid_substSymbols ρe hvalid)
-              obtain ⟨Γcf, hleC, hΓcf, hhcC⟩ := liftContext_loop_context hΓc hleActual
-              obtain ⟨E₁, ν₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
-                source_loop_entry (imported ∪ ∅) hinv hinj hv hleC hhcC (hΓc ▸ hsubActual)
-                  (hΓcf ▸ hvalidActual)
+              obtain ⟨Γcf₀, hleC₀, hΓcf₀, hhcC⟩ := liftContext_loop_context hΓc hleActual
+              obtain ⟨Γcf, E₁, ν₁, hleC, hΓcf₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
+                source_loop_entry (imported ∪ ∅) hinv hinj hv hleC₀ hhcC (hΓc ▸ hsubActual)
+                  (hΓcf₀ ▸ hvalidActual)
+              have hΓcf := hΓcf₁.trans hΓcf₀
               replace hf₁ := HFrameTransport.of_plain hf₁ hleC.2.subset
               have hagree₁ : NamespaceAgrees (imported ∪ ∅) ν₀ ν₁ :=
                 fun s hs => (ha₁ s hs).trans (hagree s hs)

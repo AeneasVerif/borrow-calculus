@@ -83,11 +83,11 @@ theorem reorganization_addConstraint_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β) :
-    ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addConstraint ⟨α, β⟩) Ω.toBC :=
-  ⟨_, Ω, LftCtx.toBC_addConstraint hα hβ, Reorg.single (.addConstraint hα hβ rfl rfl),
-    hinv.addConstraint hα hβ,
-    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars,
-    HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
+    ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addConstraint ⟨α, β⟩) Ω.toBC := by
+  obtain ⟨Γ'', hr, hh, hbc, hi⟩ := hinv.addConstraint_sat hα hβ
+  exact ⟨Γ'', Ω, hbc, hr, hi, ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩,
+    payloads_frozen_hidden_mono hh.symm.subset hvars,
+    HFrameTransport.of_plain (FrameTransport.refl _) hh.symm.subset⟩
 
 theorem reorganization_rename_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
