@@ -817,7 +817,7 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
           (by simp [Value.childAt, List.getElem?_eq_getElem (show k < υs.length by omega)])
           (by simp [Value.childAt, List.getElem?_eq_getElem hk])))
   | @cyclicMutBorrow _ _ _ _ _ _ _ ℓ Α_c α _ τ_p_0 τ_p τ_c_0 τ_c _ _ v_c hsrc htgt hge hnf hp hnfp
-      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc _ ih =>
+      hnfp' hY₂ hY₂U hcs hY₂d hch hnfc_c hnfc _ ih =>
     intro v' he hg
     subst hsrc
     obtain ⟨Α', w', rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets (w := v_c.eraseCyclicSets)
@@ -826,7 +826,7 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
       simpa only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq, true_and] using he
     have hh := Value.hiddenOf_eq_of_eraseCyclicSets hw'
     refine .cyclicMutBorrow rfl htgt hge hnf hp hnfp hnfp' (by rw [hh]; exact hY₂) hY₂U hcs hY₂d hch
-      hnfc ?_
+      hnfc_c hnfc ?_
     rw [hh]
     exact ih w' hw' (hg.child (e := .cycle) rfl rfl)
   | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>

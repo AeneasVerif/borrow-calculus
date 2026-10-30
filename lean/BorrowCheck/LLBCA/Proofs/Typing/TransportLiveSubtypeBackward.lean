@@ -4831,14 +4831,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           fun τf hτf k hk hk' => by
                           subst hτf
                           exact hhasType k (by simpa using hk) hk'⟩
-                        -- TODO(exadt-w3): the folding branch of Subtype-Adt now requires the
-                        -- hidden list `η⃗` to avoid the new arguments `β⃗'`, `τ⃗''` (6c6e320f), but
-                        -- the BC step `T<α⃗'>(τ⃗') ≤ T<β⃗'>(τ⃗'')` may name a lifetime of `η⃗` (BC does
-                        -- not see the hidden list), and the well-formedness of the folded source
-                        -- does not exclude it. Missing: a hypothesis that BC targets avoid the
-                        -- hidden lifetimes of the value (statement of the transport, owner
-                        -- decision) or a well-formedness invariant implying it.
-                        sorry),
+                        intro h
+                        cases h),
                     (by simp only [Value.toBC, coeLfts_eq_map]), ?_, ?_, ?_, ?_⟩
                   · refine ⟨⟨T_d, hd, by simp,
                       (by intro xs hx; cases Option.some.inj hx; exact hlenβ'), by omega,

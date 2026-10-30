@@ -602,7 +602,7 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
       -- images of the field types, up to layout equivalence and a binding-free retyping step).
       sorry
   | @cyclicMutBorrow Γ Α Y U Y₂ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hs ht
-      hge hnf hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc _ ih =>
+      hge hnf hsub hnfp hnfp' hY₂ hY₂U hcs hdisj hch hnfc_c hnfc _ ih =>
       intro hD _ _ hwf hw hc hE
       subst hs ht
       simp only [Value.WellFormed] at hwf
@@ -619,7 +619,7 @@ theorem HasTypeY.layoutMap {Γ₀ : LftCtx} (φ : Lifetime → Lifetime) {Δ : T
         hY₂U hcs ?_
         (hch.layoutMap hD φ hwf_τc.toL (BC.Value.WellFormed.closed _ hwf_τc)
           (by rw [hE]; exact Finset.empty_inter _) hYc')
-        (hnfc.layoutMap φ) ?_
+        (hnfc_c.layoutMap φ) (hnfc.layoutMap φ) ?_
       · rw [BCValue.lifetimes_layoutMap, BCValue.lifetimes_layoutMap]
         exact hdisj
       · rw [Value.hiddenOf_layoutMap]

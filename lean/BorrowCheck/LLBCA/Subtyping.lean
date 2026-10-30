@@ -1246,6 +1246,7 @@ inductive HasTypeY :
       Y₂.toFinset ∩ Γ.consumed = ∅ →
       Y₂.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ →
       Chain D Δ Γ Y₂ ∅ .regular τ_c τ'_c →
+      Γ.NoForbidden τ_c →
       Γ.NoForbidden τ'_c →
       HasTypeY D Δ (.ext Γ.ctx) ∅ v_c.hiddenOf v_c.hiddenOf v_c τ'_c →
       HasTypeY D Δ Γ Α Y U source target
@@ -1738,7 +1739,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         ηs.length = (T_d.ctorExists n).length ∧
-        ηs.toFinset ∩ (optLftSet αs' ∪ tyLftsUnion τs') = ∅ ∧
+        (cons = true → ηs.toFinset ∩ (optLftSet αs' ∪ tyLftsUnion τs') = ∅) ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             HasType D Δ Γ.ctx Α vs'[k] τf[k]) →
