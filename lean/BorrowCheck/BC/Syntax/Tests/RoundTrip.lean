@@ -940,9 +940,9 @@ crate C begin
   fn f<T>(x: T) { @out = (); return; }
 end
 
-example : C.Ty.S.move = none ∧ C.Ty.S.copy = none ∧ C.Ty.S.forget = [false] ∧
-    C.Ty.S.call = [false] := ⟨rfl, rfl, rfl, rfl⟩
-example : C.Fn.f.move = [false] ∧ C.Fn.f.copy = [false] ∧ C.Fn.f.forget = [false] :=
+example : C.Ty.S.move = none ∧ C.Ty.S.copy = none ∧ C.Ty.S.forget = [] ∧
+    C.Ty.S.call = [] := ⟨rfl, rfl, rfl, rfl⟩
+example : C.Fn.f.move = [] ∧ C.Fn.f.copy = [] ∧ C.Fn.f.forget = [] :=
   ⟨rfl, rfl, rfl⟩
 
 /-- error: a type parameter cannot have a `Move` bound -/
@@ -1006,6 +1006,18 @@ crate H begin
 end
 
 example : H.Ty.S.move = some [true, true] := rfl
+
+/-! The clauses list the type parameters in parameter order. -/
+crate K begin
+  struct S<+T, +U, +V: Forget + Call>(T, U, V) has Move if U: Move and T: Move;
+
+  fn f<T: Copy + Forget, U: Move + Forget>(x: T, y: U) { @out = (); return; }
+end
+
+example : K.Ty.S.move = some [true, true, false] ∧ K.Ty.S.forget = ["V"] ∧ K.Ty.S.call = ["V"] :=
+  ⟨rfl, rfl, rfl⟩
+example : K.Fn.f.move = ["U"] ∧ K.Fn.f.copy = ["T"] ∧ K.Fn.f.forget = ["T", "U"] :=
+  ⟨rfl, rfl, rfl⟩
 
 /-! `assert_abort!(p);` is the `switch` aborting unless `p` holds, and is printed
 back as such. -/

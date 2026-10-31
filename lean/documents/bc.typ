@@ -713,7 +713,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), #dforgetclause($T_(d)$, $j$) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
@@ -1705,7 +1705,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Endable-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad not (#padtlftpending($Gamma$, $#ov($alpha^?$)$))$, $forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #pendable($D$, $Delta$, $Gamma$, $tau s_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad not (#padtlftpending($Gamma$, $#ov($alpha^?$)$))$, $forall j < #kw("len")\(tau s\), #dforgetclause($T_(d)$, $j$) arrow.r.double #pendable($D$, $Delta$, $Gamma$, $tau s_(j)$)$),
       $#pendable($D$, $Delta$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
@@ -1932,7 +1932,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [HasDeadBorrow-Adt-Call],
-      $#dlookupeq($D$, $T$, $T_(d)$) quad j < #kw("len")\(tau s\) quad T_(d)."call"_(j) = #lltrue quad not (#jalllive($Gamma$, $tau s_(j)$))$,
+      $#dlookupeq($D$, $T$, $T_(d)$) quad j < #kw("len")\(tau s\) quad #dcallclause($T_(d)$, $j$) quad not (#jalllive($Gamma$, $tau s_(j)$))$,
       $#phasdeadborrow($D$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
@@ -2561,12 +2561,12 @@
     ) $,
     $ #nrule(
       name: [FnVars-Adt-Call],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad j < #kw("len")\(tau s\)$, $T_(d)."call"_(j) = #lltrue quad a in #ptyvars($tau s_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad j < #kw("len")\(tau s\) quad #dcallclause($T_(d)$, $j$)$, $a in #ptyvars($tau s_(j)$)$),
       $#jinfnvars($D$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [FnVars-Adt-NotCall],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad j < #kw("len")\(tau s\)$, $T_(d)."call"_(j) != #lltrue quad #jinfnvars($D$, $tau s_(j)$, $a$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad j < #kw("len")\(tau s\)$, $#dcallclause($T_(d)$, $j$) != #lltrue quad #jinfnvars($D$, $tau s_(j)$, $a$)$),
       $#jinfnvars($D$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $a$)$,
     ) $,
     $ #nrule(

@@ -271,7 +271,7 @@ metavariables of the rules (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 /-- The `Call`-marked type variables of a declaration (proof-only). -/
 def TypeDecl.callVars (T_d : TypeDecl) : Set String :=
   { a | ∃ j, ∃ hj : j < T_d.typeVars.length, (T_d.typeVars[j]).name = a ∧
-      T_d.call[j]? = some true }
+      T_d.callClause j = true }
 
 /-- The binder-indexed hypothesis on the type arguments of the type variables in `X`, in
     the modes of Subtype-Adt at mode `m` (`fnptr` at the `Call` type variables). -/
@@ -415,7 +415,7 @@ theorem SubtypeMode.le_share : (m : SubtypeMode) → m.Le m.share
 theorem TypeDecl.adtMode_le (T_d : TypeDecl) (j : Nat) (m : SubtypeMode) :
     (T_d.adtMode j m).Le m := by
   unfold TypeDecl.adtMode
-  by_cases hc : T_d.call[j]? = some true
+  by_cases hc : T_d.callClause j = true
   · rw [if_pos hc]
     trivial
   · rw [if_neg hc]
@@ -430,7 +430,7 @@ theorem SubtypeMV.of_adtMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : 
 /-- A Subtype-Adt argument premise at a `Call` parameter is in the `fnptr` mode. -/
 theorem SubtypeMV.fnptr_of_adtMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {j : Nat} {m : SubtypeMode} {p : Variance} {τ τ' : Value}
-    (hc : T_d.call[j]? = some true) (h : SubtypeMV D Δ Γ (T_d.adtMode j m) p τ τ') :
+    (hc : T_d.callClause j = true) (h : SubtypeMV D Δ Γ (T_d.adtMode j m) p τ τ') :
     SubtypeMV D Δ Γ .fnptr p τ τ' := by
   unfold TypeDecl.adtMode at h
   rwa [if_pos hc] at h
@@ -492,7 +492,7 @@ theorem Value.InFnVars.mem_tyvars {D : DeclCtx} {τ : Value} {a : String}
 theorem TypeDecl.call_of_mem_callVars {T_d : TypeDecl}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup) {j : Nat}
     (hj : j < T_d.typeVars.length) (h : (T_d.typeVars[j]).name ∈ T_d.callVars) :
-    T_d.call[j]? = some true := by
+    T_d.callClause j = true := by
   obtain ⟨j', hj', hname, hc⟩ := h
   have hjj : j' = j := by
     have hl : j' < (T_d.typeVars.map TyVarBinder.name).length := by simpa using hj'
@@ -708,7 +708,7 @@ theorem VarHyp.share {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl
   intro j hj hm
   have h₀ := h j hj hm
   unfold TypeDecl.adtMode at h₀ ⊢
-  by_cases hc : T_d.call[j]? = some true
+  by_cases hc : T_d.callClause j = true
   · rw [if_pos hc] at h₀ ⊢
     exact h₀
   · rw [if_neg hc] at h₀ ⊢
@@ -1225,7 +1225,7 @@ private theorem WfVariance.substDeclM_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         simp only [List.getElem_map]
         have hsub := Value.tyvars_adt_sub (T := U) (αs := as.map LftVar.ofOpt)
           (List.getElem_mem hj')
-        by_cases hcj : U_d.call[j]? = some true
+        by_cases hcj : U_d.callClause j = true
         · have hfvj : Value.fnVars D ts[j] ⊆ T_d.callVars := fun a ha' =>
             hfv (Value.InFnVars.adtCall rfl hd hj' hcj (Value.InFnVars.mem_tyvars ha'))
           have hτj : VarHyp D Δ Γ T_d (U_d.adtMode j m) τs τs' ts[j].tyvars := by

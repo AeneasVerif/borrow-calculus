@@ -93,7 +93,7 @@ def SubtypeMode.share (m : SubtypeMode) : SubtypeMode :=
     (`doc/BC/06-subtyping.typ`). -/
 @[typst "padtmode" [true, true, true] false]
 def TypeDecl.adtMode (T_d : TypeDecl) (j : Nat) (m : SubtypeMode) : SubtypeMode :=
-  if T_d.call[j]? = some true then .fnptr else m
+  if T_d.callClause j = true then .fnptr else m
 
 /-! Subtyping `𝒟, Δ, Γ, Α, m ⊢ τ ≤ τ'` (`SubtypeM`), its variance-indexed version
 `subtype(𝒟, Δ, Γ, m, variance, τ, τ')` (`SubtypeMV`, used by Subtype-Adt) and
@@ -585,7 +585,7 @@ inductive Forgettable :
       (hlenτ : T_d.typeVars.length = τs.length) →
       AdtLftForgettable D Γ T αs →
       (∀ j (hj : j < τs.length),
-        T_d.forget[j]? = some true →
+        T_d.forgetClause j = true →
         Forgettable D Δ Γ ∅ false τs[j]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Cons -/

@@ -408,7 +408,7 @@ private def InstArgs
     (T_d : BC.TypeDecl) (αs : List (Option Lifetime)) (τs : List BC.Value) : Prop :=
   T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
     (∀ i (hi : i < αs.length), ¬ BC.LftDead (Γ.killSet Alpha) αs[i]) ∧
-    (∀ j (hj : j < τs.length), T_d.forget[j]? = some true →
+    (∀ j (hj : j < τs.length), T_d.forgetClause j = true →
       τs[j].Endable D Δ.toBC (Γ.killSet Alpha)) ∧
     (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧ BC.Values.AllValidLifetimes Γ τs ∧
     (∀ v ∈ τs, v.WellFormed D Δ.toBC)

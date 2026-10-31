@@ -141,7 +141,7 @@ theorem SubstHdrT.ofCore {Γ : LftCtx} {T_d : TypeDecl}
       (fun l hl => (h_lft l hl).mono hΓ)
       (fun j hj => by
         unfold TypeDecl.adtMode
-        by_cases hc : T_d.call[j]? = some true
+        by_cases hc : T_d.callClause j = true
         · rw [if_pos hc]
           exact h_shared.fn j hj hc hΓ
         · rw [if_neg hc]

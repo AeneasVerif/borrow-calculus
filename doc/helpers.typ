@@ -1143,6 +1143,9 @@
 /// f_d.forget[j]
 #let dforgetclause(fd, j) = dat(fd, "forget", j)
 
+/// T_d.call[j]: whether the j-th type parameter is marked Call
+#let dcallclause(td, j) = dat(td, "call", j)
+
 
 
 

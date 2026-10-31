@@ -20,7 +20,7 @@ theorem Value.Endable.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {τs : List Value}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     (hlenτ : T_d.typeVars.length = τs.length)
-    (h : ∀ j (hj : j < τs.length), T_d.forget[j]? = some true → Value.Endable D Δ Γ τs[j])
+    (h : ∀ j (hj : j < τs.length), T_d.forgetClause j = true → Value.Endable D Δ Γ τs[j])
     {a : String} (ha : TyVarForget T_d.tyVarCtx a) :
     Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha

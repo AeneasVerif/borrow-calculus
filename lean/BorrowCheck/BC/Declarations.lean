@@ -91,14 +91,13 @@ def Constructor.types (C : Constructor) : List Value :=
 /-- A type declaration
     `type T⟨α^variance⃗, a^variance⃗⟩ = C^?₀(x⃗^? : τ⃗) | … | C^?ₘ(x⃗^? : τ⃗) where …`.
 
-    Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability, copy, forgettability and
-    callability clauses as sets of constraints on named parameters (`a : Move`,
-    `a : Copy`, `a : Forget`, `a : Call`, `a : ∅`); here each clause is a *list* with one
-    boolean entry per type parameter, identified by its index, with `false` for `a : ∅`.
-    And where the reference reads a binder's variance with a separate accessor
-    `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
-    name and its variance together. -/
+    The forgettability and callability clauses (`a : Forget`, `a : Call`) are
+    represented by the names `a` of the type variables they constrain; the
+    optional move and copy clauses are modeled, as in the reference, by vectors of
+    booleans with one entry per type parameter. One presentational difference from
+    the reference, without semantic content: where the reference reads a binder's
+    variance with a separate accessor `variance(T_d, lifetimes, i)`, here a binder
+    is a structure carrying its name and its variance together. -/
 structure TypeDecl where
   /-- The name of the declaration. -/
   name : String
@@ -108,20 +107,19 @@ structure TypeDecl where
   typeVars : List TyVarBinder
   /-- The constructors of the declaration. -/
   constructors : List Constructor
-  /-- The optional moveability clause: one boolean per type parameter. Its
-      absence means the type is *not* moveable. -/
+  /-- The optional move clause: one boolean per type parameter, `true` when the
+      parameter is named by a moveability clause `a : Move`. Its absence means
+      the type is *not* moveable. -/
   move : Option (List Bool)
-  /-- The optional copy clause: one boolean per type parameter. Its absence
-      means the type is *not* copyable. -/
+  /-- The optional copy clause: one boolean per type parameter, `true` when the
+      parameter is named by a copy clause `a : Copy`. Its absence means the type
+      is *not* copyable. -/
   copy : Option (List Bool)
-  /-- Mandatory forget constraints: one boolean per type parameter, requiring
-      forgettability outside an indirection when true. -/
-  forget : List Bool
-  /-- Mandatory callability clause: one boolean per type parameter, selecting it
-      (`a : Call`) when true (`doc/BC/15-adt.typ`). The reference's
-      `T_d.call[j]` is encoded as `T_d.call[j]? = some true`, as for
-      `forget`; Consistency makes the lookup total. -/
-  call : List Bool
+  /-- The forgettability clauses `a : Forget`, requiring forgettability outside
+      an indirection. -/
+  forget : List String
+  /-- The callability clauses `a : Call` (`doc/BC/15-adt.typ`). -/
+  call : List String
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
 
@@ -133,6 +131,22 @@ structure TypeDecl where
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
   (T_d.constructors[n]?).getD ⟨none, []⟩
+
+/-- `T_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
+    An out-of-range index yields `false`. -/
+@[typst "dforgetclause" [true, true] false]
+def TypeDecl.forgetClause (T_d : TypeDecl) (j : Nat) : Bool :=
+  match T_d.typeVars[j]? with
+  | some b => decide (b.name ∈ T_d.forget)
+  | none => false
+
+/-- `T_d.call[j]`: whether the `j`-th type parameter is marked `Call`.
+    An out-of-range index yields `false`. -/
+@[typst "dcallclause" [true, true] false]
+def TypeDecl.callClause (T_d : TypeDecl) (j : Nat) : Bool :=
+  match T_d.typeVars[j]? with
+  | some b => decide (b.name ∈ T_d.call)
+  | none => false
 
 /-! ### Function declarations
 
@@ -151,13 +165,10 @@ def outPlace : Place := ⟨outVar, []⟩
 /-- A function declaration
     `fn f⟨α⃗, a⃗⟩(x⃗_arg : τ⃗) → τ { let (x⃗_local : τ⃗); b } where …`.
 
-    Two presentational differences from the reference, both without semantic
-    content, and both matching what `TypeDecl` already does. The moveability, copy
-    and forgettability clauses are *lists* with one entry per type parameter,
-    identified by its index, rather than sets of constraints on named parameters
-    (`a : Move`, `a : Copy`, `a : Forget`, `a : ∅`): a `Bool` for each capability,
-    with `false` for `a : ∅`. And the binders
-    carry no variance, since a function is not a type. -/
+    The moveability, copy and forgettability clauses (`a : Move`, `a : Copy`,
+    `a : Forget`) are represented by the names `a` of the type variables they
+    constrain, as in `TypeDecl`. The binders carry no variance, since a function
+    is not a type. -/
 structure FunDecl where
   /-- The name of the declaration. -/
   name : String
@@ -174,36 +185,39 @@ structure FunDecl where
   locals : List (String × Value)
   /-- The body of the function. -/
   body : Block
-  /-- The moveability clauses: one boolean per type parameter. -/
-  move : List Bool
-  /-- The copy clauses: one boolean per type parameter. -/
-  copy : List Bool
-  /-- Forget constraints: one boolean per type parameter, requiring
-      forgettability outside an indirection when true. -/
-  forget : List Bool
   /-- The lifetime constraints declared by the function. -/
   lifetimeConstraints : List LftConstraint
+  /-- The moveability clauses `a : Move`. -/
+  move : List String
+  /-- The copy clauses `a : Copy`. -/
+  copy : List String
+  /-- The forgettability clauses `a : Forget`, requiring forgettability outside
+      an indirection. -/
+  forget : List String
 
 /-- `f_d.move[j]`: whether the `j`-th type parameter must be moveable.
-
-    The lookup is *total*: an index beyond the clause list imposes no condition.
-    `FunDecl.WellFormed` requires `f_d.move.length = f_d.typeVars.length`, so the
-    default is unreachable at every index `Eval-Call` reads. -/
+    An out-of-range index yields `false`. -/
 @[typst "dmoveclause" [true, true] false]
 def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
-  (f_d.move[j]?).getD false
+  match f_d.typeVars[j]? with
+  | some a => decide (a ∈ f_d.move)
+  | none => false
 
 /-- `f_d.copy[j]`: whether the `j`-th type parameter must be copyable.
-    Total, as `FunDecl.moveClause`. -/
+    An out-of-range index yields `false`. -/
 @[typst "dcopyclause" [true, true] false]
 def FunDecl.copyClause (f_d : FunDecl) (j : Nat) : Bool :=
-  (f_d.copy[j]?).getD false
+  match f_d.typeVars[j]? with
+  | some a => decide (a ∈ f_d.copy)
+  | none => false
 
 /-- `f_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
-    Total, as `FunDecl.moveClause`. -/
+    An out-of-range index yields `false`. -/
 @[typst "dforgetclause" [true, true] false]
 def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
-  (f_d.forget[j]?).getD false
+  match f_d.typeVars[j]? with
+  | some a => decide (a ∈ f_d.forget)
+  | none => false
 
 /-- A declaration context `𝒟 = (T⃗_d, f⃗_d)`: a list of type declarations and a
     list of function declarations (`doc/BC/01-grammar.typ`). -/
@@ -498,11 +512,11 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
     constraints :=
       { c |
         (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.move[i]? = some true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
+            f_d.moveClause i = true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.copy[i]? = some true ∧ c = ⟨f_d.typeVars[i], .copy⟩) ∨
+            f_d.copyClause i = true ∧ c = ⟨f_d.typeVars[i], .copy⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.forget[i]? = some true ∧
+            f_d.forgetClause i = true ∧
             c = ⟨f_d.typeVars[i], .forget⟩) } }
 
 /-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the

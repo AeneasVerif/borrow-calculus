@@ -75,8 +75,8 @@ structure PTypeDecl where
   ctors : Option (List PCtor)
   move : Option (List Bool)
   copy : Option (List Bool)
-  forget : List Bool
-  call : List Bool
+  forget : List String
+  call : List String
   constraints : List LftConstraint
 
 /-- A function declaration; `body = none` for an external function. -/
@@ -87,10 +87,10 @@ structure PFunDecl where
   inputs : List (String × Value)
   output : Value
   body : Option (List (String × Value) × List PStmt)
-  move : List Bool
-  copy : List Bool
-  forget : List Bool
   constraints : List LftConstraint
+  move : List String
+  copy : List String
+  forget : List String
 
 inductive PDecl where
   | ty (d : PTypeDecl)
@@ -370,6 +370,9 @@ def variance (e : Expr) : MetaM Variance := do
 def bools (e : Expr) : MetaM (List Bool) := do
   (← list e).mapM bool
 
+def strs (e : Expr) : MetaM (List String) := do
+  (← list e).mapM str
+
 /-- The list `l` of a set `{c | c ∈ l}`. -/
 def setOfList (e : Expr) : MetaM (List Expr) := do
   let e ← norm e
@@ -404,8 +407,8 @@ def typeDecl (e : Expr) : MetaM PTypeDecl := do
     ctors
     move := ← (← option args[4]!).mapM bools
     copy := ← (← option args[5]!).mapM bools
-    forget := ← bools args[6]!
-    call := ← bools args[7]!
+    forget := ← strs args[6]!
+    call := ← strs args[7]!
     constraints := ← (← setOfList args[8]!).mapM lftConstraint }
 
 def funDecl (e : Expr) : MetaM PFunDecl := do
@@ -426,10 +429,10 @@ def funDecl (e : Expr) : MetaM PFunDecl := do
       return (← str x, ← value τ)
     output := ← value args[4]!
     body
-    move := ← bools args[7]!
-    copy := ← bools args[8]!
-    forget := ← bools args[9]!
-    constraints := ← (← list args[10]!).mapM lftConstraint }
+    constraints := ← (← list args[7]!).mapM lftConstraint
+    move := ← strs args[8]!
+    copy := ← strs args[9]!
+    forget := ← strs args[10]! }
 
 /-- The body of a definition, under its arguments (`ext : X.Externals`). -/
 def defBody (n : Name) (k : Expr → MetaM α) : MetaM α := do
@@ -801,7 +804,14 @@ def pVariance : Variance → String
   | .invariant => "="
 
 /-- The type parameters selected by a clause. -/
-def selected (what : String) (xs : List String) (cl : List Bool) : PM (List String) := do
+def selected (what : String) (xs : List String) (cl : List String) : PM (List String) := do
+  for a in cl do
+    unless xs.contains a do
+      throw s!"the {what} clause names '{a}', which is not a type parameter"
+  return xs.filter cl.contains
+
+/-- The parameters selected by a clause given as one boolean per parameter. -/
+def selectedBools (what : String) (xs : List String) (cl : List Bool) : PM (List String) := do
   unless cl.length == xs.length do
     throw s!"the {what} clause has {cl.length} entries for {xs.length} type parameters"
   return (xs.zip cl).filterMap fun (x, b) => if b then some x else none
@@ -862,8 +872,8 @@ def pTypeDecl (d : PTypeDecl) : PM Format := do
     if sel.isEmpty then s!"has {B}"
     else s!"has {B} if {" and ".intercalate (sel.map (s!"{·}: {B}"))}"
   let mut hs : Array String := #[]
-  if let some cl := d.move then hs := hs.push (hasClause "Move" (← selected "move" xs cl))
-  if let some cl := d.copy then hs := hs.push (hasClause "Copy" (← selected "copy" xs cl))
+  if let some cl := d.move then hs := hs.push (hasClause "Move" (← selectedBools "move" xs cl))
+  if let some cl := d.copy then hs := hs.push (hasClause "Copy" (← selectedBools "copy" xs cl))
   let bs := [("Forget", ← selected "forget" xs d.forget), ("Call", ← selected "call" xs d.call)]
   let params := d.lifetimes.map (fun (a, v) => s!"{pVariance v}'{a}") ++
     d.typeVars.map (fun (a, v) => s!"{pVariance v}{withBounds a bs}")
@@ -1239,13 +1249,13 @@ def delabStmt : Delab := do
 @[app_delab Statement.loop] def delabLoop : Delab := delabStmt
 
 /-- `Δ⟨A: Move + Forget, B⟩`: the type variables with their clauses. -/
-def pTyVarCtx (xs : List String) (move copy forget : List Bool) : String :=
-  let bs (i : Nat) : List String :=
-    (if move[i]? == some true then ["Move"] else []) ++
-    (if copy[i]? == some true then ["Copy"] else []) ++
-    (if forget[i]? == some true then ["Forget"] else [])
-  let ps := xs.zipIdx.map fun (x, i) =>
-    match bs i with
+def pTyVarCtx (xs : List String) (move copy forget : List String) : String :=
+  let bs (x : String) : List String :=
+    (if move.contains x then ["Move"] else []) ++
+    (if copy.contains x then ["Copy"] else []) ++
+    (if forget.contains x then ["Forget"] else [])
+  let ps := xs.map fun x =>
+    match bs x with
     | [] => x
     | b => s!"{x}: {" + ".intercalate b}"
   s!"Δ⟨{", ".intercalate ps}⟩"

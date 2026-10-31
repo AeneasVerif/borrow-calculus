@@ -115,7 +115,7 @@ inductive Value.Endable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       ¬ AdtLftPending Γ αs →
-      (∀ j (hj : j < τs.length), T_d.forget[j]? = some true → Endable D Δ Γ τs[j]) →
+      (∀ j (hj : j < τs.length), T_d.forgetClause j = true → Endable D Δ Γ τs[j]) →
       Endable D Δ Γ v
   | cons : ∀ {v : Value} {T : String} {n : Nat} {τs υs : List Value},
       v = .cons T n τs υs →

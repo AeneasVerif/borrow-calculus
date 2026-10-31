@@ -149,7 +149,7 @@ theorem Value.Endable_adt {T : String} {αs : List (Option Lifetime)} {τs : Lis
         if AdtLftPending Γ αs then
           Forgettable D Δ Γ ∅ false (.adt T (αs.map LftVar.ofOpt) τs)
         else
-          ∀ j (hj : j < τs.length), T_d.forget[j]? = some true → τs[j].Endable D Δ Γ := by
+          ∀ j (hj : j < τs.length), T_d.forgetClause j = true → τs[j].Endable D Δ Γ := by
   constructor
   · intro h
     cases h with

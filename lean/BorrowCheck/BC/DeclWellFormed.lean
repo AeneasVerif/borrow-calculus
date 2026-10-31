@@ -178,9 +178,11 @@ def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
   (T_d.typeVars.map TyVarBinder.name).toFinset
 
 /-- *Consistency*: every free lifetime and type variable referred to by the
-    constructor fields and by the clauses is bound (`Value.allLifetimes` only
-    collects free lifetimes), no empty lifetime occurs in a field, the binders are
-    pairwise distinct, and the clauses have the right length. -/
+    constructor fields is bound (`Value.allLifetimes` only collects free
+    lifetimes), no empty lifetime occurs in a field, the lifetime constraints only
+    relate bound lifetimes, the binders are pairwise distinct, the move and copy
+    clauses have the right length, the forgettability and callability clauses only
+    name bound type variables, and no symbolic identifier occurs in a field. -/
 def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- every lifetime and type variable of a field is bound
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
@@ -194,11 +196,12 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- the binders are pairwise distinct
   (T_d.lifetimes.map LftBinder.name).Nodup ∧
   (T_d.typeVars.map TyVarBinder.name).Nodup ∧
-  -- the clauses have one entry per type parameter
+  -- the move and copy clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
   (∀ C, T_d.copy = some C → C.length = T_d.typeVars.length) ∧
-  T_d.forget.length = T_d.typeVars.length ∧
-  T_d.call.length = T_d.typeVars.length ∧
+  -- the forgettability and callability clauses only name bound type variables
+  (∀ a ∈ T_d.forget, a ∈ T_d.boundTypeVars) ∧
+  (∀ a ∈ T_d.call, a ∈ T_d.boundTypeVars) ∧
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.symbols = ∅)
 
 /-! ### Well-formed variance conditions -/
@@ -355,7 +358,7 @@ def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
     constraints :=
       { c |
         ∃ i, ∃ _ : i < T_d.typeVars.length,
-            T_d.forget[i]? = some true ∧
+            T_d.forgetClause i = true ∧
             c = ⟨(T_d.typeVars[i]).name, .forget⟩ } }
 
 /-- `Δ(T_d) ∪ {T_d.move}`: `Δ(T_d)` extended with the `Move` constraints of the
@@ -483,7 +486,7 @@ inductive Value.InFnVars (D : DeclCtx) : Value → String → Prop where
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      T_d.call[j]? = some true →
+      T_d.callClause j = true →
       a ∈ τs[j].tyvars →
       InFnVars D v a
   | adtNotCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
@@ -491,7 +494,7 @@ inductive Value.InFnVars (D : DeclCtx) : Value → String → Prop where
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      ¬ T_d.call[j]? = some true →
+      ¬ T_d.callClause j = true →
       InFnVars D τs[j] a →
       InFnVars D v a
   | cons : ∀ {v : Value} {a : String} {T : String} {n : Nat} {τs υs : List Value}
@@ -540,7 +543,7 @@ def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
     Value.fnVars D T_d.constructors[n].fields[k] ⊆
       { a | ∃ j, ∃ hj : j < T_d.typeVars.length,
-          (T_d.typeVars[j]).name = a ∧ T_d.call[j]? = some true }
+          (T_d.typeVars[j]).name = a ∧ T_d.callClause j = true }
 
 /-- All declared field types must be forgettable outside an indirection
     under the mandatory forget constraints. -/
@@ -603,16 +606,13 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- a local type is layout information only, so its *lifetimes* are left
   -- unconstrained; its type variables must still be bound
   (∀ τ ∈ f_d.locals.map Prod.snd, τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
-  -- the clauses have one entry per bound type variable
-  f_d.move.length = f_d.typeVars.length ∧
-  f_d.copy.length = f_d.typeVars.length ∧
-  f_d.forget.length = f_d.typeVars.length ∧
-  -- the declared lifetime constraints only relate bound lifetimes. The clauses
-  -- themselves need no boundedness condition: they are positional, so they name
-  -- no lifetime, and the type variable a clause constrains is `typeVars[j]`,
-  -- bound by the length conditions above.
+  -- the declared lifetime constraints only relate bound lifetimes
   (∀ c ∈ f_d.lifetimeConstraints,
       c.shorter ∈ f_d.lifetimes.toFinset ∧ c.longer ∈ f_d.lifetimes.toFinset) ∧
+  -- the clauses only name bound type variables
+  (∀ a ∈ f_d.move, a ∈ f_d.typeVars.toFinset) ∧
+  (∀ a ∈ f_d.copy, a ∈ f_d.typeVars.toFinset) ∧
+  (∀ a ∈ f_d.forget, a ∈ f_d.typeVars.toFinset) ∧
   -- every input, local and output type is well formed
   (∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       τ.WellFormed D f_d.tyVarCtx) ∧
@@ -634,7 +634,7 @@ theorem FunDecl.WellFormed.validLftCtx {D : DeclCtx} {f_d : FunDecl}
       c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by
   intro c hc
   simp only [FunDecl.WellFormed] at hwf
-  rcases hwf with ⟨_, _, _, _, _, _, _, _, _, hbound, _⟩
+  rcases hwf with ⟨_, _, _, _, _, _, hbound, _⟩
   simpa using hbound c hc
 
 /-- Every type declaration *and* every function declaration of a declaration

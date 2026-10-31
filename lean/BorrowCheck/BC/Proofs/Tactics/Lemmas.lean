@@ -472,7 +472,7 @@ theorem inFnVars_mem_tyvars {D : DeclCtx} {τ : Value} {a : String}
 theorem wfCall_of_tyvars {D : DeclCtx} {T_d : TypeDecl}
     (h : ∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, ∀ a ∈ τ.tyvars,
       ∃ j < T_d.typeVars.length,
-        (T_d.typeVars[j]?).map TyVarBinder.name = some a ∧ T_d.call[j]? = some true) :
+        (T_d.typeVars[j]?).map TyVarBinder.name = some a ∧ T_d.callClause j = true) :
     T_d.WfCall D := by
   intro n hn k hk a ha
   have hC : T_d.constructors[n] ∈ T_d.constructors := List.getElem_mem hn

@@ -16,8 +16,8 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     constructors := []
     move := none
     copy := none
-    forget := B.toList.map (fun _ => false)
-    call := B.toList.map (fun _ => false)
+    forget := []
+    call := []
     lifetimeConstraints := ∅ }
 
 /-- The lifetime arguments of `finiteDecl F B` that rename along `σ`. -/

@@ -62,13 +62,14 @@
   - `fn f<'a…, A: B + …, …>(x: τ…) -> τ where 'b <= 'a, A: B + … { let y: τ; … }`
     ↦ a `FunDecl` (`-> τ` omitted: `()`).
   - Clauses are explicit (no defaults):
-    - type: `forget[j]` iff `A_j: Forget`, `call[j]` iff `A_j: Call` (bounds of
-      the parameters or of the `where` clauses; `Move` and `Copy` are rejected);
+    - type: `forget` (resp. `call`) lists the parameters `A` with `A: Forget`
+      (resp. `A: Call`), in parameter order (bounds of the parameters or of the
+      `where` clauses; `Move` and `Copy` are rejected);
       `has Move if A₀: Move and A₁: Move …` ↦ `move = some sel`, where `sel[j]`
       iff `A_j` is a condition (`has Move`: no condition; no `has Move` clause:
       `move = none`); likewise `has Copy if A₀: Copy …` and `copy`.
-    - function: `move[j]`, `copy[j]`, `forget[j]` iff `A_j: Move`, `A_j: Copy`,
-      `A_j: Forget` (`Call` is rejected).
+    - function: `move`, `copy`, `forget` list the parameters `A` with `A: Move`,
+      `A: Copy`, `A: Forget`, in parameter order (`Call` is rejected).
   - `'b <= 'a` (`'a` outlives `'b`)       ↦ the constraint `⟨'b, 'a⟩` (shorter, longer)
   - `external fn …;`, `external type …;`: as above, the locals and body (resp.
     the constructors) being fields of the structure `X.Externals`.
@@ -674,12 +675,14 @@ def trHas (stx : Syntax) : TrM HasClauses := do
 def boundsOf (seps : Syntax) : Array (Syntax × String) :=
   seps.getSepArgs.map fun b => (b, firstAtom b)
 
-/-- A clause given by bounds: the parameters `params` bounded by `b`. -/
+/-- The clauses given by bounds: the parameters among `params` bounded by `b`,
+    in parameter order. -/
 def boundClause (params : Array String) (bounds : Array (String × String)) (b : String) :
     TrM Term := do
-  mkList (← params.mapM fun a => if bounds.contains (a, b) then `(true) else `(false))
+  mkList (← (params.filter fun a => bounds.contains (a, b)).mapM fun a => `($(quote a)))
 
-/-- A clause selecting the parameters `sel` among `params`. -/
+/-- A clause selecting the parameters `sel` among `params`: one boolean per
+    parameter. -/
 def selClause (params : Array String) (sel : Array Syntax) : TrM Term := do
   for s in sel do
     unless params.contains (identStr s) do
@@ -913,10 +916,10 @@ def trFunItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
         output := $out
         locals := $locals
         body := $body
+        lifetimeConstraints := $(← mkList cs)
         move := $move
         copy := $copy
-        forget := $forget
-        lifetimeConstraints := $(← mkList cs) : FunDecl })
+        forget := $forget : FunDecl })
 
 /-! ### The `crate` command -/
 

@@ -1635,7 +1635,7 @@ macro_rules
             exact LftComp.substDecl hΓ.lft (hcomp i hi)
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            by_cases hcj : T_da.call[j]? = some true
+            by_cases hcj : T_da.callClause j = true
             · have hM : T_da.adtMode j .regular = .fnptr := by
                 unfold TypeDecl.adtMode; rw [if_pos hcj]
               have haj := hargs j hj
@@ -2421,7 +2421,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
         exact LftComp.substDecl hΓ.lft (hcomp i hi)
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
-        by_cases hcj : T_da.call[j]? = some true
+        by_cases hcj : T_da.callClause j = true
         · have hM : T_da.adtMode j .shared = .fnptr := by
             unfold TypeDecl.adtMode; rw [if_pos hcj]
           have haj := hargs j hj
@@ -2777,7 +2777,7 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
     (hτlc : ∀ v ∈ τs, v.ClosedIn [])
     (hlft : AdtLftForgettable D Γ T αs)
     (hvars : ∀ j (hj : j < τs.length),
-      T_d.forget[j]? = some true → Forgettable D Δ Γ ∅ false τs[j])
+      T_d.forgetClause j = true → Forgettable D Δ Γ ∅ false τs[j])
     (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Forgettable D Δ Γ ∅ false τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ

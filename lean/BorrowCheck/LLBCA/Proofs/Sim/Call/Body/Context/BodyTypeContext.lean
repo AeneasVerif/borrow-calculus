@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 private theorem forget_clause_index {f_d : BC.FunDecl} {a : String}
     (h : BC.TyVarForget f_d.tyVarCtx a) :
     ∃ i, ∃ hi : i < f_d.typeVars.length,
-      f_d.typeVars[i] = a ∧ f_d.forget[i]? = some true := by
+      f_d.typeVars[i] = a ∧ f_d.forgetClause i = true := by
   simp only [BC.TyVarForget, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
   rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hc, he⟩ | ⟨i, hi, hf, he⟩
   · have hcap := congrArg BC.TyVarConstraint.capability he
@@ -45,12 +45,10 @@ theorem callee_type_variable_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     ∀ a, BC.TyVarForget f_d.tyVarCtx a →
       BC.Forgettable D Δ Ξ ∅ false (σ.applyTy a) := by
   intro a ha
-  obtain ⟨i, hi, hn, hclauseRaw⟩ := forget_clause_index ha
+  obtain ⟨i, hi, hn, hclause⟩ := forget_clause_index ha
   have hget := hσ i f_d.typeVars[i] (List.getElem?_eq_getElem hi)
   rw [hn] at hget
   have hmem := List.mem_of_getElem? hget
-  have hclause : f_d.forgetClause i = true := by
-    simp [BC.FunDecl.forgetClause, hclauseRaw]
   exact type_argument_forgettable hD horder (hw _ hmem) (hl _ hmem)
     (hf i _ hget hclause)
 

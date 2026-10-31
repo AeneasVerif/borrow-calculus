@@ -8,10 +8,10 @@ $
     (#ov($x$)_#kw("arg") : #ov($tau$)) &arrow.r tau_#kw("out")
     thin { #kw("let") (#ov($x$)_#kw("local") : #ov($tau$)); thin #sblock } \
   #kw("where") quad
-    & #ov($#kw("move_clause")$) \
-    & #ov($#kw("copy_clause")$) \
-    & #ov($#kw("forget_clause")$) \
-    & #ov($#kw("lifetime_constraint")$)
+    & #ov($alpha <= beta$), \
+    & #ov($a : #kw("Move")$), \
+    & #ov($a : #kw("Copy")$), \
+    & #ov($a : #kw("Forget")$)
 $
 
 where:
@@ -22,15 +22,9 @@ where:
 - $#ov($x$)_#kw("local")$: local variables (excluding the special #xout variable
   that is reserved for the output value)
 
-The moveability, copy and forgettability clauses, and the lifetime constraints, are
-the same as for type declarations (@sec-type-declarations):
-$
-  #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
-  #kw("copy_clause") ::=& a : #kw("Copy") | a : emptyset && "copy clause" \
-  #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
-    && "forgettability clause" \
-  #kw("lifetime_constraint") ::=& alpha <= beta &&
-$
+The moveability ($a : #kw("Move")$), copy ($a : #kw("Copy")$) and forgettability
+($a : #kw("Forget")$) clauses, and the lifetime constraints ($alpha <= beta$), are
+the same as for type declarations (@sec-type-declarations).
 
 They must be discharged upon calling a function (#link(<sec-statements>)[_Eval-Call_])
 or creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) (with some
@@ -51,17 +45,17 @@ gives the function declaration $f_d$. Given a function declaration $f_d$ we writ
 - $#dfield($f_d$, "locals")$: its local variables, a list of pairs of a name and
   a type (it does not include the special output variable #xout);
 - $#dfield($f_d$, "body")$: its body, a block;
-- $#dfield($f_d$, "move")$: its moveability clauses, with
-  $#dat($f_d$, "move", $j$)$ the boolean stating whether the type parameter of
-  index $j$ must be moveable;
-- $#dfield($f_d$, "copy")$: its copy clauses, with
-  $#dat($f_d$, "copy", $j$)$ the boolean stating whether the type parameter of
-  index $j$ must be copyable;
-- $#dfield($f_d$, "forget")$: its forgettability clauses, with
-  $#dat($f_d$, "forget", $j$)$ the boolean stating whether the type parameter
-  of index $j$ must satisfy #kw("Forget"), that is, forgettability with
-  $#kw("inside") = #kw("false")$; $a_j : emptyset$ imposes no condition;
-- $#dfield($f_d$, "lifetimeConstraints")$: its lifetime constraints.
+- $#dfield($f_d$, "lifetimeConstraints")$: its lifetime constraints;
+- $#dfield($f_d$, "move")$: its moveability clauses;
+  $#dat($f_d$, "move", $j$) ::= (#dat($f_d$, "typeVars", $j$) : #kw("Move")) in #dfield($f_d$, "move")$
+  states whether the type parameter of index $j$ must be moveable;
+- $#dfield($f_d$, "copy")$: its copy clauses;
+  $#dat($f_d$, "copy", $j$) ::= (#dat($f_d$, "typeVars", $j$) : #kw("Copy")) in #dfield($f_d$, "copy")$
+  states whether the type parameter of index $j$ must be copyable;
+- $#dfield($f_d$, "forget")$: its forgettability clauses;
+  $#dat($f_d$, "forget", $j$) ::= (#dat($f_d$, "typeVars", $j$) : #kw("Forget")) in #dfield($f_d$, "forget")$
+  states whether the type parameter of index $j$ must satisfy #kw("Forget"), that
+  is, forgettability with $#kw("inside") = #kw("false")$.
 
 We write $#dtyvarctx($f_d$)$ for the *type-variable context of* $f_d$: it binds
 the type variables of $f_d$, carrying the #kw("Move") constraints of its move
@@ -84,10 +78,9 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
   of calls, function pointer creations and constructors, is bound in $f_d$;
 - no symbolic identifier occurs in its signature (including the clauses) or body,
   ignoring layout annotations;
-- the moveability, the copyability and the forgettability clause each have one entry per
-  bound type variable;
-- every lifetime and every type variable referred to by a clause or by a lifetime
-  constraint is bound in $f_d$;
+- every lifetime referred to by a lifetime constraint is bound in $f_d$;
+- every type variable named by a moveability, copy or forgettability clause is
+  bound in $f_d$;
 - every input type, every local type and the output type is well formed
   (@sec-well-formed) in a context initialized with the variables bound by $f_d$:
   $

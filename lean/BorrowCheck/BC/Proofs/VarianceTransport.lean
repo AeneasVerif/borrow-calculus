@@ -491,7 +491,7 @@ theorem TypeDecl.tyArg_some_getElem {T_d : TypeDecl} {τs : List Value} {b : Str
 theorem TypeDecl.tyArg_call {T_d : TypeDecl}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup) {τs : List Value}
     (hlen : τs.length = T_d.typeVars.length) {b : String} (hb : b ∈ T_d.callVars) :
-    ∃ j, ∃ hj : j < τs.length, T_d.tyArg τs b = some τs[j] ∧ T_d.call[j]? = some true := by
+    ∃ j, ∃ hj : j < τs.length, T_d.tyArg τs b = some τs[j] ∧ T_d.callClause j = true := by
   obtain ⟨j, hj, hname, hc⟩ := hb
   subst hname
   refine ⟨j, by omega, ?_, hc⟩
@@ -560,7 +560,7 @@ theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
     | some υ =>
         rw [h] at ha
         obtain ⟨j, hj, rfl⟩ := TypeDecl.tyArg_some_getElem h
-        by_cases hc : U_d.call[j]? = some true
+        by_cases hc : U_d.callClause j = true
         · exact .adtCall rfl hd hj hc ha.mem_tyvars
         · exact .adtNotCall rfl hd hj hc ha
   case tuple =>
@@ -838,7 +838,7 @@ structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
       SharedSubtype D Δ Γ' (tyD T_d τs j hj) w →
       SharedSubtype D Δ Γ' (tyD T_d τs' j hj) w
   /- the arguments at `Call` type variables, compared in the `fnptr` mode -/
-  fn : ∀ j (hj : j < T_d.typeVars.length), T_d.call[j]? = some true →
+  fn : ∀ j (hj : j < T_d.typeVars.length), T_d.callClause j = true →
     ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
       SubtypeMV D Δ Γ' .fnptr (T_d.typeVars[j]).variance (tyD T_d τs j hj) (tyD T_d τs' j hj)
 
@@ -914,7 +914,7 @@ theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj _ => by
       unfold TypeDecl.adtMode
-      by_cases hc : T_d.call[j]? = some true
+      by_cases hc : T_d.callClause j = true
       · rw [if_pos hc]
         exact hdr.fn j hj hc hΓ
       · rw [if_neg hc]
@@ -1216,7 +1216,7 @@ theorem WfDeclTy.adt_inv {p} {T_d : TypeDecl} {U : String}
     intro j hj a ha
     apply h.fnv a
     rw [← hcs]
-    by_cases hc : U_d.call[j]? = some true
+    by_cases hc : U_d.callClause j = true
     · exact .adtCall rfl hd hj hc ha.mem_tyvars
     · exact .adtNotCall rfl hd hj hc ha
   refine ⟨hlα, fun i hi => ?_, hlτ, fun j hj =>
@@ -1820,7 +1820,7 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
         SharedSubtype D Δ Γ' τs[j] w → SharedSubtype D Δ Γ' (τs'[j]'(by omega)) w)
-    (hfn : ∀ j (hj : j < τs.length), T_d.call[j]? = some true →
+    (hfn : ∀ j (hj : j < τs.length), T_d.callClause j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
     SubstHdr D Δ Γ T_d αs αs' τs τs' := by

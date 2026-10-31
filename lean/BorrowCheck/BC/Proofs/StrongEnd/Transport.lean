@@ -3617,7 +3617,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         fun _ j hj => .of_clean (fun h => hclean (.adtArg rfl hj h))
       -- A `Call` argument is compared at `fnptr`: it is all live (no dead borrow), so
       -- its strong ending is a regular ending, layout equivalent to `τe[j]`.
-      have hcall : ∀ j (hj : j < τs.length), T_d.call[j]? = some true →
+      have hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
           SubtypeM D Δ Γ ∅ .fnptr (τe[j]'(by omega)) (ss[j]'(by omega)) ∧
             SubtypeM D Δ Γ ∅ .fnptr (ss[j]'(by omega)) (τe[j]'(by omega)) := by
         intro j hj hcj
@@ -3634,7 +3634,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        by_cases hcj : T_d.call[j]? = some true
+        by_cases hcj : T_d.callClause j = true
         · rw [TypeDecl.adtMode, if_pos hcj]
           obtain ⟨h₁, h₂⟩ := hcall j hj₀ hcj
           exact SubtypeMV.of_both h₁ h₂
@@ -3658,7 +3658,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        by_cases hcj : T_d.call[j]? = some true
+        by_cases hcj : T_d.callClause j = true
         · rw [TypeDecl.adtMode, if_pos hcj]
           obtain ⟨h₁, h₂⟩ := hcall j hj₀ hcj
           exact SubtypeMV.of_both h₂ h₁

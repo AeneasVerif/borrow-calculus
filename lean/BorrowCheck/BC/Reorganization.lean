@@ -383,7 +383,7 @@ inductive Value.HasDeadBorrow (D : DeclCtx) : LftCtx → Value → Prop where
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      T_d.call[j]? = some true →
+      T_d.callClause j = true →
       ¬ Value.AllLiveLifetimes Γ τs[j] →
       HasDeadBorrow D Γ v
   | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value}

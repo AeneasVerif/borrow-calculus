@@ -456,7 +456,7 @@ def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Valu
     (∃ hc : T_d.Consistent,
       BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside τ_d) ∧
     (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
-    (∀ j (hj : j < τs.length), T_d.forget[j]? = some true →
+    (∀ j (hj : j < τs.length), T_d.forgetClause j = true →
       BC.Value.Endable D Δ.toBC Γ τs[j]) ∧
     τ = τ_d.substDecl T_d (αs.map BC.LftVar.ofOpt) τs
 

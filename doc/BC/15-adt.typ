@@ -23,15 +23,15 @@ $
     column-gutter: 1em,
     row-gutter: 0.5em,
     align: left,
-    kw("where"), $#ov($#kw("lifetime_constraint")$),$,
-    [], $#ov($#kw("forget_clause")$)$,
-    [], $#ov($#kw("call_clause")$)$,
+    kw("where"), $#ov($alpha <= beta$),$,
+    [], $#ov($a : #kw("Forget")$),$,
+    [], $#ov($a : #kw("Call")$),$,
     grid.cell(colspan: 2,
       $( #kw("has") thin #kw("Move") thin #kw("if") thin
-        #ov($#kw("move_clause")$) )^?$),
+        #ov($a : #kw("Move")$) )^?$),
     grid.cell(colspan: 2,
       $( #kw("has") thin #kw("Copy") thin #kw("if") thin
-        #ov($#kw("copy_clause")$) )^?$),
+        #ov($a : #kw("Copy")$) )^?$),
   )
 $
 
@@ -45,26 +45,18 @@ Note that we used to be more precise for the forget clause:
 The proofs worked, but we decided to be less precise for the purpose of simplicity.
 ]
 
-The clauses are built from:
+The variances are:
 $
   #kw("variance") ::=& #vcovar | #vcontra | #vinv
-    && "covariance, contravariance, invariance" \
-  #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
-  #kw("copy_clause") ::=& a : #kw("Copy") | a : emptyset && "copy clause" \
-  #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
-    && "forgettability clause" \
-  #kw("call_clause") ::=& a : #kw("Call") | a : emptyset
-    && "callability clause" \
-  #kw("lifetime_constraint") ::=& alpha <= beta &&
+    && "covariance, contravariance, invariance"
 $
 
-The moveability clause $a : #kw("Move")$ requires $a$ to be moveable, while
-$a : emptyset$ imposes no condition on $a$. A forgettability clause
+The moveability clause $a : #kw("Move")$ requires $a$ to be moveable. A forgettability clause
 $a : #kw("Forget")$ requires $a$ to be
 forgettable with $#kw("inside") = #kw("false")$; these are exactly the
 clauses of the type-variable context (@sec-type-variables).
 
-The moveability and copy clause are optional; their absence means that the type is not
+The move and copy clauses are optional; their absence means that the type is not
 moveable, resp. copyable.
 The forgettability clause is mandatory, and consists in a list of constraints on the
 type parameters. Under those constraints, all declared fields must be
@@ -105,18 +97,19 @@ Given a type declaration $T_d$ we write:
   $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime of index $i$.
 - $#dfield($T_d$, "typeVars")$: the type variables bound in $T_d$, and
   $#dvariance($T_d$, "typeVars", $i$)$ for the variance of type variable of index $i$.
-- $#dfield($T_d$, "move")$: the optional move clause of $T_d$;
-  $#dat($T_d$, "move", $i$)$ is the boolean stating whether the type variable of
-  index $i$ must be moveable.
-- $#dfield($T_d$, "copy")$: the optional copy clause of $T_d$;
-  $#dat($T_d$, "copy", $i$)$ is the boolean stating whether the type variable of
-  index $i$ must be copyable for the ADT to be copyable.
-- $#dfield($T_d$, "call")$: the (mandatory) callability clause of $T_d$;
-  $#dat($T_d$, "call", $i$)$ is the boolean stating whether the type variable
-  of index $i$ is marked #kw("Call").
-- $#dfield($T_d$, "forget")$: the (mandatory) forget clause of $T_d$;
-  $#dat($T_d$, "forget", $i$)$ is the boolean stating whether the type variable
-  of index $i$ must satisfy #kw("Forget").
+- $#dfield($T_d$, "move")$: the optional move clause of $T_d$, which we model as a
+  vector of booleans $C$ with one entry per type variable: $C[i]$ states whether the
+  type variable of index $i$ is named by a moveability clause, i.e., must be
+  moveable.
+- $#dfield($T_d$, "copy")$: the optional copy clause of $T_d$, modeled likewise:
+  $C[i]$ states whether the type variable of index $i$ must be copyable for the ADT
+  to be copyable.
+- $#dfield($T_d$, "call")$: the (mandatory) callability clauses of $T_d$;
+  $#dat($T_d$, "call", $i$) ::= (#dat($T_d$, "typeVars", $i$) : #kw("Call")) in #dfield($T_d$, "call")$
+  states whether the type variable of index $i$ is marked #kw("Call").
+- $#dfield($T_d$, "forget")$: the (mandatory) forget clauses of $T_d$;
+  $#dat($T_d$, "forget", $i$) ::= (#dat($T_d$, "typeVars", $i$) : #kw("Forget")) in #dfield($T_d$, "forget")$
+  states whether the type variable of index $i$ must satisfy #kw("Forget").
 - $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
 
 We write $#dtyvarctx($T_d$)$ for the type-variable context of $T_d$: it binds
@@ -154,18 +147,21 @@ A type declaration
 $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$ is
 *consistent* when:
 
-- all the free lifetimes and type variables referred to by the constructor fields and by
-  the clauses (including the lifetime constraints) are bound in
+- all the free lifetimes and type variables referred to by the constructor fields
+  are bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
 - no empty lifetime appears in the constructor fields;
-- no symbolic identifier occurs in the type declaration, including signature,
-  constructor fields or clauses, ignoring layout annotations;
+- the lifetimes related by the lifetime constraints are bound in
+  $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
 - all the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   have distinct names, and likewise for the type variables;
-- the forgettability and callability clauses, and the moveability and copy
-  clauses when present, have a length equal to the number of type parameters
-  (recall that we model these clauses as lists).
+- the moveability and copy clauses, when present, have a length equal to the
+  number of type parameters (recall that we model them as vectors of booleans);
+- the type variables named by the forgettability and callability clauses are bound in
+  $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
+- no symbolic identifier occurs in the type declaration, including signature,
+  constructor fields or clauses, ignoring layout annotations.
 
 == Well-formed constructors
 

@@ -1900,7 +1900,7 @@ theorem SubtypeMode.Le.share : {m₀ m : SubtypeMode} → m₀.Le m → m₀.sha
 theorem SubtypeMode.Le.adtMode (T_d : TypeDecl) (j : Nat) {m₀ m : SubtypeMode}
     (h : m₀.Le m) : (T_d.adtMode j m₀).Le (T_d.adtMode j m) := by
   unfold TypeDecl.adtMode
-  by_cases hc : T_d.call[j]? = some true
+  by_cases hc : T_d.callClause j = true
   · rw [if_pos hc, if_pos hc]; trivial
   · rw [if_neg hc, if_neg hc]; exact h
 

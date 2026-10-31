@@ -89,7 +89,7 @@ theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · injection he with hn hc
     have hget := hσ i _ (List.getElem?_eq_getElem hi)
     rw [← hn] at hget
-    exact hargs i _ hget (by simp [BC.FunDecl.moveClause, hm])
+    exact hargs i _ hget hm
   · have hcap := congrArg BC.TyVarConstraint.capability he
     cases hcap
   · have hcap := congrArg BC.TyVarConstraint.capability he
@@ -152,7 +152,7 @@ private theorem callee_copy_selected {f_d : BC.FunDecl} {σ : BC.Subst}
   · injection he with hn _
     have hget := hσ i _ (List.getElem?_eq_getElem hi)
     rw [← hn] at hget
-    exact ⟨i, hget, by simp [BC.FunDecl.copyClause, hc]⟩
+    exact ⟨i, hget, hc⟩
   · have hcap := congrArg BC.TyVarConstraint.capability he
     cases hcap
 
