@@ -557,30 +557,30 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
-  | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
+  | shrBorrowFresh hrv hacc hβ hαβ hal_c hwr hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
+        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl rfl) hal_c hwr
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
-  | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
+        rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
-  | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
+        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | boolNot hrv ho hτ =>

@@ -1734,18 +1734,18 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       refine Or.inl ?_
       subst hrv; subst hτ
       exact rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
-  | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
+  | shrBorrowFresh hrv hacc hβ hαβ hal_c hwr hτ =>
       refine Or.inl ?_
       subst hrv; subst hτ
-      exact rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
-  | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      exact rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl rfl) hal_c hwr
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
-      exact rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
-  | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      exact rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
-      exact rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
+      exact rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
   | boolNot hrv ho hτ =>
       refine Or.inl ?_
       subst hrv; subst hτ
@@ -1824,24 +1824,24 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hrv
       subst hτ
       exact rvMutBorrow_sim hinv hacc hcompat hwfτ hβ hαβ hwr
-  | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
+  | shrBorrowFresh hrv hacc hβ hαβ hal_c hwr hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       exact rvShrBorrowFresh_sim hinv hacc hβ hαβ
-        hss hal_c hwr hD
-  | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+        (.refl rfl) hal_c hwr hD
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
-      exact rvShrBorrowBorrow_sim hinv hacc hβ hαβ hproj hss hal_c
-  | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      exact rvShrBorrowBorrow_sim hinv hacc hβ hαβ hproj (.refl rfl) hal_c
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
-      exact rvShrBorrowLoan_sim hinv hacc hβ hαβ hproj hss hal_c
+      exact rvShrBorrowLoan_sim hinv hacc hβ hαβ hproj (.refl rfl) hal_c
   | boolNot hrv ho hτ =>
       refine Or.inl ?_
       subst hrv

@@ -295,8 +295,6 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
     (hcopyable : ∀ υ : BC.Value, BC.Copyable D Δ_d υ → BC.Copyable D Δ (υ.subst σ))
     (hcopy : ∀ υ υ', BC.Copy D Δ_d υ υ' →
       ∃ υ_a, BC.Copy D Δ (υ.subst σ) υ_a ∧ CopyApprox D Δ Γ υ_a (υ'.subst σ))
-    (hshared : ∀ υ υ' : BC.Value, υ.WellFormedLayout D Δ_d →
-      BC.SharedSubtype D Δ_d Ξ υ υ' → BC.SharedSubtype D Δ Γ (υ.subst σ) (υ'.subst σ))
     (Z : Finset Lifetime) (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
     (hforget : ∀ (Ξ₁ : BC.LftCtx) (βs : List Lifetime) (C : List BC.LftOptConstraint)
       (g : Lifetime → Lifetime) (a : BC.Value), (∀ β ∈ βs, β ∉ Z) →
@@ -348,52 +346,40 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         (hvalid _ hpLive) (hvalid _ hfLive) ?_
       simpa only [BC.Value.subst, Option.map_some, hL, BC.LftVar.rename] using
         envWrite_subst (σ := σ) hwrite
-  | shrBorrowFresh he ha hb hge hss hvalidC hwrite hτ =>
+  | shrBorrowFresh he ha hb hge hvalidC hwrite hτ =>
       subst he; subst hτ
       apply hex
       obtain ⟨α', hα', -⟩ := BC.LftLe.live_right hge _ rfl hb
       obtain rfl := Option.some.inj hα'
-      have hwa := envAccess_wellFormed hw ha
-      have hc := hss.toCompatRec hD hwa.toL hwa.closed
-      have hcc := (hc.closed_iff hD).mp hwa.closed
-      have hwc : _ := (hc.wellFormedL_iff hD hwa.closed).mp hwa.toL
       have ha' := envAccess_subst hm hlive ha
       simp only [substCapa] at ha'
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
       refine .shrBorrowFresh rfl ha' (hlive _ hb) (hm.le hge)
-        (hshared _ _ hwa.toLayout hss) (hvalid _ hvalidC) ?_ rfl
+        (hvalid _ hvalidC) ?_ rfl
       simpa only [BC.Value.subst, Option.map_some, hL, BC.LftVar.rename] using
         envWrite_subst (σ := σ) hwrite
-  | shrBorrowBorrow he ha hb hge hproj hss hvalidC hτ hout =>
+  | shrBorrowBorrow he ha hb hge hproj hvalidC hτ hout =>
       subst he; subst hτ; subst hout
       apply hex
       obtain ⟨α', hα', -⟩ := BC.LftLe.live_right hge _ rfl hb
       obtain rfl := Option.some.inj hα'
-      have hwl := (BC.Value.WellFormedV.shrBorrow_iff.mp (envAccess_wellFormed hw ha)).1
-      have hwa := read_wellFormed (access_read hproj) hwl
-      have hc := hss.toCompatRec hD hwa.toL hwa.closed
-      have hwc : _ := (hc.wellFormedL_iff hD hwa.closed).mp hwa.toL
       have ha' := envAccess_subst hm hlive ha
       simp only [substCapa, BC.Value.subst, Option.map_some, hL] at ha'
       have hp' := access_subst hm hlive hproj
       simp only [substCapa] at hp'
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
       exact .shrBorrowBorrow rfl ha' (hlive _ hb) (hm.le hge) hp'
-        (hshared _ _ hwa.toLayout hss) (hvalid _ hvalidC) rfl rfl
-  | shrBorrowLoan he ha hb hge hproj hss hvalidC hτ hout =>
+        (hvalid _ hvalidC) rfl rfl
+  | shrBorrowLoan he ha hb hge hproj hvalidC hτ hout =>
       subst he; subst hτ; subst hout
       apply hex
-      have hwl := (BC.Value.WellFormedV.shrLoan_iff.mp (envAccess_wellFormed hw ha)).1
-      have hwa := read_wellFormed (access_read hproj) hwl
-      have hc := hss.toCompatRec hD hwa.toL hwa.closed
-      have hwc : _ := (hc.wellFormedL_iff hD hwa.closed).mp hwa.toL
       have ha' := envAccess_subst hm hlive ha
       simp only [substCapa, BC.Value.subst, Option.map_some, hL] at ha'
       have hp' := access_subst hm hlive hproj
       simp only [substCapa] at hp'
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
       exact .shrBorrowLoan rfl ha' (hlive _ hb) (hm.le hge) hp'
-        (hshared _ _ hwa.toLayout hss) (hvalid _ hvalidC) rfl rfl
+        (hvalid _ hvalidC) rfl rfl
   | boolNot he hop hτ =>
       subst he; subst hτ
       obtain ⟨τ_a, hop', happ, -, -⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw

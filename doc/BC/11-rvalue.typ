@@ -62,9 +62,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad #jallvalid($Gamma$, $tau_c$)$,
+      $#jallvalid($Gamma$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_c$]$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -73,8 +73,8 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
           $#tshrb($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-      $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad #jallvalid($Gamma$, $tau_c$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat [*] pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
+      $#jallvalid($Gamma$, $tau$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat [*] pconcat P)$)$, $#tshrb[$beta$][$tau$]$, $Omega$)$,
     ) $),
       grid.cell(colspan: 2,
     $ #nrule(
@@ -83,8 +83,8 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
           $#tshrl($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-      $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad #jallvalid($Gamma$, $tau_c$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
+      $#jallvalid($Gamma$, $tau$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau$]$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

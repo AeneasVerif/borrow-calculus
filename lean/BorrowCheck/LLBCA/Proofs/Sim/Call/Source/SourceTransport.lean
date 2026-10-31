@@ -315,12 +315,6 @@ theorem callee_sourceTransport
       (fun υ hu => callee_moveable_subst hσty hmove hu)
       (fun υ hu => callee_copyable_subst hσty hcopy hu)
       (fun υ υ' hc => hcopyA Ξ hc)
-      (fun υ υ' hu hss =>
-        sharedSubtype_subst hD f_d.typeVars.toFinset (hm Ξ hs)
-          (type_variable_forget_support f_d) (type_variable_names_support f_d)
-          (callee_type_variable_forgettable hD hσty hw hl hf
-            (fun _ hc => liftContext_caller_constraint hc))
-          (callee_type_variable_wellFormed hσty hw) htypes hu hss)
       ((liftContext Γ Ξ σ.applyLft).live ∪ BC.Values.allLifetimes τs)
       (fun a => (hZτ a).trans Finset.subset_union_right) ?_
       (fun a ha => value_subst_symbols_empty hσsym ha) he hwΩ
