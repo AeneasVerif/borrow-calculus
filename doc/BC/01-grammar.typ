@@ -6,20 +6,20 @@ $
   tau ::=& &"               "& "types" \
     & tau_"lit" && "literal types (including singletons)" \
     & a, b, ... && "type variables" \
-    & #tmutb($alpha^?$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
+    & #tmutb($alpha^?$, $tau$, $tau$) && "mutable borrow" \
     & #tmutl($alpha^?$, $tau$) && "mutable loan" \
     & #tshrb($alpha^?$, $tau$) && "shared borrow" \
     & #tshrl($alpha^?$, $tau$) && "shared loan" \
-    & #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) && "reserved borrow" \
-    & #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) && "reserved loan" \
+    & #tresb($alpha^?$, $tau$, $beta^?$, $tau$) && "reserved borrow" \
+    & #tresl($alpha^?$, $tau$, $tau$, $beta^?$, $tau$) && "reserved loan" \
     & #tbox($tau$) && "box" \
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] && "ADT" \
-    & #tcons($Tau$, $n$, $#ov($tau_"layout"$)$, $#ov($tau_"field"$)$) && "ADT constructor application" \
+    & #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($tau$)$) && "ADT constructor application" \
     & #tbot($tau$) && "bottom (invalid) value" \
     & #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$) && "function pointer" \
     & #tsymb($s$, $tau_"lit"$) && "symbolic literal" \
-    & #tite($s$, $tau_0$, $tau_1$) && "conditional type" \
+    & #tite($s$, $tau$, $tau$) && "conditional type" \
 $
 where:
 $
