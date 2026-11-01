@@ -15,13 +15,14 @@ lean_lib «BorrowCheck» where
 
 /-- Convenience target: `lake build BC` builds only `BorrowCheck.BC` and its transitive
 imports (the Borrow Calculus), avoiding a rebuild of the whole `BorrowCheck` library
-(LLBC, LLBCA, ...). Not a default target, so a bare `lake build` still builds everything. -/
+(LLBC, LLBCA, ...). -/
+@[default_target]
 lean_lib «BC» where
   roots := #[`BorrowCheck.BC]
 
 /-- Convenience target: `lake build LLBCA` builds only `BorrowCheck.LLBCA` and its transitive
-imports (LLBC^α, including its proofs), avoiding a rebuild of the whole `BorrowCheck` library.
-Not a default target, so a bare `lake build` still builds everything. -/
+imports (LLBC^α, including its proofs), avoiding a rebuild of the whole `BorrowCheck` library. -/
+@[default_target]
 lean_lib «LLBCA» where
   roots := #[`BorrowCheck.LLBCA]
 
@@ -45,8 +46,8 @@ lean_lib «Examples» where
   globs := #[.submodules `BorrowCheck.Examples]
 
 /-- The rustc borrow-checking tests extracted by `scripts/extract-rustc-tests.py`
-(`BorrowCheck/Tests/<Path>/`, following the folders of rustc). Not a default
-target: its proofs are in progress. -/
+(`BorrowCheck/Tests/<Path>/`, following the folders of rustc). -/
+@[default_target]
 lean_lib «Tests» where
   globs := #[.submodules `BorrowCheck.Tests]
 

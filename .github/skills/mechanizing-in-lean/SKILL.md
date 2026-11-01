@@ -469,7 +469,7 @@ Rust extractor `extractor/` (`make setup-charon extractor`; mapping table in
 tests of rustc's `tests/ui/borrowck` and `tests/ui/nll` that one of rustc's
 borrow-checkers accepts into `lean/BorrowCheck/Tests/<Path>/` (`<Path>`
 following the folders of rustc, e.g. `Nll/Polonius/Issue123`; lake library
-`Tests`, not a default target), and writes the report
+`Tests`, default target), and writes the report
 `lean/BorrowCheck/Tests/extraction.md`. `Crate.lean` is generated (never edit
 it: rerun the script); its header has the GitHub permalink and the Rust source.
 A crate with external declarations (std items, the intrinsics `drop_glue` and
