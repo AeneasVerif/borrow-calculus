@@ -11,7 +11,7 @@
   forgettability gives `ForgetHead`, and a regular subtyping derivation `a ≤ b`
   transports `ForgetHead` from `b` back to `a`, at any position. `ForgetHead` is
   hereditary through loans, so that the rules whose target is a loan
-  (Subtype-MutableLoan-Same, -Right, Subtype-SharedLoan-Right, …) can read it at
+  (Subtype-MutableLoan-RightForget, -RightForget, Subtype-SharedLoan-Right, …) can read it at
   the inner type. Outside an indirection the side conditions of the loans let the
   enclosing shared-loan index be retargeted; inside one the index is inert
   (`ForgetHead.retarget`).
@@ -180,8 +180,8 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       (fun Γ Α inside v _ => v.WellFormed D Δ → ForgetHead D Δ Γ inside Α v)
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
-      ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
-      ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
+      ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
+      ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
       ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
@@ -194,8 +194,8 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       (fun Γ Α inside v _ => v.WellFormed D Δ → ForgetHead D Δ Γ inside Α v)
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
-      ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
-      ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
+      ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
+      ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
       ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
@@ -330,7 +330,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     exact ⟨Or.inr (Or.inl hdead), (Forgettable.subtype hs hfb).change_alpha hr,
       ForgetHead.retarget τ (Or.inr hr)
         (ih rfl (Value.WellFormed.shrLoan_iff.mp hw).1 inside hfb hH)⟩
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ ih ihf hm hw inside _ hH
     subst he₀ he₁ hm
     cases inside with
@@ -339,7 +339,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
         simp only [ForgetHead, LftVar.toFree?_bind_free, Bool.false_eq_true, false_or] at hH
         rw [LftCtx.kill_eq_of_dead hH.1] at ih
         exact ih rfl hw false hH.2.1 hH.2.2
-  case mutLoanSame =>
+  case mutLoanRight =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ ih hm hw inside _ hH
     subst he₀ he₁ hm
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH

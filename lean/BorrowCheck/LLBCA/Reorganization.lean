@@ -462,7 +462,7 @@ def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Valu
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable, forgettable or
     instantiated forgettable supertype, forgettable at `inside = true` as in the
-    premise of `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+    premise of `Subtype-MutableLoan-RightForget` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendablesource" [true, true, true, true, true] false]
 def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ : BC.Value) : Prop :=

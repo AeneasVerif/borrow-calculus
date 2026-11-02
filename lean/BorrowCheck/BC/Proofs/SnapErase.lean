@@ -1433,16 +1433,16 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         exact ⟨x', hx, .transRule hs₁ hs₂⟩)
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
-      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
       ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
-      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt
       ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
-      ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame ?fnShrLoanRight ?fnAdt
+      ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight ?fnShrLoanRight ?fnAdt
       ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
       ?fnInvariant
       ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
@@ -1451,7 +1451,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
     | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
     | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
-    | sSharedMutLoanRight | sMutLoanSame | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
+    | sSharedMutLoanRight | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
       intros; intros; trivial
@@ -1785,7 +1785,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       obtain ⟨x', hx, hs⟩ := ih (Value.WellFormedL.shrLoan_iff.mp hw) hw' hc.2 hc' Γ₂ A₂ hΓ hA F G
           y' hcov hE
       exact ⟨_, .shrLoanKeep hx, .shrLoanDeadLeft rfl rfl (by decide) (hΓ.lftDead hdead) hs⟩
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     /- The erasure pulled back along the premise and the forgettable erasure of
        the source are joined into a common erasure, below both. -/
     intros; intros; rename_i α τ τ' he₀ he₁ _ _ ih ihF hw hw' hc hc'
@@ -1804,17 +1804,17 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
     rw [Finset.union_self] at hx₃
     have hfx : Forgettable D Δ Γ₂ G true x₃ :=
       .subtype (h₂₃.le hD (hx₂.wellFormed hD hw₀) Γ₂ G) hf₂
-    exact ⟨x₃, hx₃, .mutLoanRight rfl rfl (by decide)
+    exact ⟨x₃, hx₃, .mutLoanRightForget rfl rfl (by decide)
       ((h₁₃.le hD (hx'.wellFormed hD hw₀) _ G).transRule
         ((hs' G).transRule (hs.transRule (hs₁ G)))) hfx⟩
-  case mutLoanSame =>
+  case mutLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀ he₁
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       obtain ⟨τ'', rfl, he⟩ := hE.inv_mutLoan
       obtain ⟨x', hx, hs⟩ := ih hw (Value.WellFormedL.mutLoan_iff.mp hw') hc hc'.2 Γ₂ A₂ hΓ hA F G
           τ'' hcov he
-      exact ⟨x', hx, .mutLoanSame rfl rfl hs⟩
+      exact ⟨x', hx, .mutLoanRight rfl rfl hs⟩
   case shrLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀ he₁
@@ -2138,14 +2138,14 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       rw [hE.inv_bot]
       obtain ⟨x', hx, hfx⟩ := ihF hw hc Γ₂ A₂ hΓ hA F G hcov
       exact ⟨x', hx, .bot rfl rfl hfx (hcomp.trans (hx.compat hD (hw.toWF hc))) nofun⟩
-  case fnMutLoanSame =>
+  case fnMutLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀ he₁
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       obtain ⟨τ'', rfl, he⟩ := hE.inv_mutLoan
       obtain ⟨x', hx, hs⟩ := ih hw (Value.WellFormedL.mutLoan_iff.mp hw') hc hc'.2 Γ₂ A₂ hΓ hA F G
           τ'' hcov he
-      exact ⟨x', hx, .mutLoanSame rfl rfl hs⟩
+      exact ⟨x', hx, .mutLoanRight rfl rfl hs⟩
   case fnShrLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀ he₁

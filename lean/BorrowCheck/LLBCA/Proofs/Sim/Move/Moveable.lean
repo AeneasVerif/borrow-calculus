@@ -412,14 +412,14 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
             rw [BC.Value.isMoveable_ifThenElse] at hm
             exact Or.inr ⟨⟨_, h₀.toSubtype, hm.1⟩, ⟨_, h₁.toSubtype, hm.2⟩⟩
         | bot hv ht hf hc => cases hv; exact Or.inl hf
-        | mutLoanRight hv ht hi hf =>
+        | mutLoanRightForget hv ht hi hf =>
             cases hv; subst ht
             simp only [BC.Value.isMoveable_mutLoan, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_eq_none] at hm
             obtain ⟨rfl, hmove⟩ := hm
             simp only [BC.LftCtx.kill] at hi
             exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi hmove
-        | mutLoanSame hv ht hi =>
+        | mutLoanRight hv ht hi =>
             cases hv; subst ht
             exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi
               (BC.Value.isMoveable_mutLoan.mp hm).2

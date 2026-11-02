@@ -117,12 +117,12 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       simp only [SharedReservedRoot]
       exact ih
-  | mutLoanSame hs ht hi ih =>
+  | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       intro ha hd
       exact ih ha
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       intro ha hd

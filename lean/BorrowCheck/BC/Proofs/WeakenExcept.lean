@@ -670,7 +670,7 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -690,7 +690,7 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -845,17 +845,17 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       subst he0 he1
       exact .shrLoanDeadLeft rfl rfl hm (hΓ.lftDead hdead (by avoid_lft hz₀))
         (ih Γ' Z hΓ hΓZ (by avoid_sub hz₀) hz₁ hzA)
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros; rename_i α _ _ he0 he1 hm _ _ ih ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
-      exact .mutLoanRight rfl rfl hm
+      exact .mutLoanRightForget rfl rfl hm
         (ih _ Z (hΓ.kill α) (LftCtx.avoids_kill hΓZ α) hz₀
           (by avoid_sub hz₁) hzA)
         (ihf Γ' Z hΓ hΓZ hz₀ hzA)
-  case mutLoanSame =>
+  case mutLoanRight =>
       intros; rename_i he0 he1 _ ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
-      exact .mutLoanSame rfl rfl (ih Γ' Z hΓ hΓZ hz₀ (by avoid_sub hz₁) hzA)
+      exact .mutLoanRight rfl rfl (ih Γ' Z hΓ hΓZ hz₀ (by avoid_sub hz₁) hzA)
   case shrLoanRight =>
       intros; rename_i he0 he1 _ ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1

@@ -7,14 +7,14 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 namespace BorrowCheck.LLBCA
 
 /-- A forgettable BC mutable loan has a forgettable view: the view is below the
-    loan by Subtype-MutableLoan-Same. Needed because `toBC`'s hidden-ML case
+    loan by Subtype-MutableLoan-Right. Needed because `toBC`'s hidden-ML case
     erases the loan wrapper, leaving only that view in the BC image. -/
 private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
     {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ :=
-  .subtype (.mutLoanSame rfl rfl (.refl rfl)) h
+  .subtype (.mutLoanRight rfl rfl (.refl rfl)) h
 
 /-- For a consistent source, annotated forgettability implies BC-image
     forgettability. A hidden mutable view exposes the forgettable future payload.
@@ -314,7 +314,7 @@ theorem bcForgettable_mutLoanLatest_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   exact ⟨hh.1, hh.2.1⟩
 
 /-- `bcForgettable_mutLoanLatest_inv` at any position: the view is forgettable
-    (Subtype-MutableLoan-Same) and the lifetime is dead outside an indirection. -/
+    (Subtype-MutableLoan-Right) and the lifetime is dead outside an indirection. -/
 theorem bcForgettable_mutLoanLatest_inside_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {α : Option Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
@@ -323,7 +323,7 @@ theorem bcForgettable_mutLoanLatest_inside_inv {D : BC.DeclCtx} {Δ : BC.TyVarCt
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) (latestFuture τ_f τs))) :
     BC.Forgettable D Δ Γ Α inside (latestFuture τ_f τs) ∧
       (inside = true ∨ BC.LftDead Γ α) := by
-  refine ⟨.subtype (.mutLoanSame rfl rfl (.refl rfl)) h, ?_⟩
+  refine ⟨.subtype (.mutLoanRight rfl rfl (.refl rfl)) h, ?_⟩
   cases inside with
   | true => exact Or.inl rfl
   | false => exact Or.inr (bcForgettable_mutLoanLatest_inv hD hf hτs h).1

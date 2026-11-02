@@ -657,16 +657,16 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
   refine key
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
-      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
       ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
-      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt
       ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
-      ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame ?fnShrLoanRight ?fnAdt
+      ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight ?fnShrLoanRight ?fnAdt
       ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
       ?fnInvariant
       ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
@@ -811,13 +811,13 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
     exact .sharedMutLoanRight rfl rfl rfl (ih hw hw' hc hc'.2)
-  case sMutLoanSame =>
+  case sMutLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanSame rfl rfl (ih hw hw' hc hc'.2)
+    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
   case sShrLoanRight =>
     intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
@@ -1131,20 +1131,20 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
     exact .shrLoanDeadLeft rfl rfl (by decide) hd (ih hw hw' hc.2 hc')
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intro Γ Α v w α τ τ' he₀ he₁ ht hf iht ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanRight rfl rfl (by decide) (iht hw hw' hc hc'.2) (ihf hw hc)
-  case mutLoanSame =>
+    exact .mutLoanRightForget rfl rfl (by decide) (iht hw hw' hc hc'.2) (ihf hw hc)
+  case mutLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanSame rfl rfl (ih hw hw' hc hc'.2)
+    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
   case shrLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
@@ -1558,13 +1558,13 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       (fun _ => by
         obtain ⟨τ'', h''⟩ := hside rfl
         exact ⟨τ'', by rw [h'']; simp only [Value.expandFn]⟩)
-  case fnMutLoanSame =>
+  case fnMutLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanSame rfl rfl (ih hw hw' hc hc'.2)
+    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
   case fnShrLoanRight =>
     intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁

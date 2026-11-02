@@ -558,7 +558,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       List.IsPrefix τ_seq τ'_seq →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       subtypeSequence D Δ Γ Α τ_f τ'_seq →
-      /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`. -/
+      /- BC's counterpart `Subtype-MutableLoan-RightForget` keeps `Α`. -/
       BC.Subtype D Δ.toBC (Γ.kill (some α₀)) Α v'_inner.toBC τ_f →
       Forgettable D Δ Γ Α true v'_inner →
       Subtype D Δ Γ Α Λ v v'

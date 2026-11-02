@@ -218,13 +218,13 @@ theorem SharedSubtype.preserves_accessFields
   case shrLoanDeadLeft =>
       intro Γ _ v w α a b he₀ he₁ _ hs ih kind
       simpa only [he₀, he₁, accessFields, LftVar.toFree?_monadLift] using ih kind
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih kind
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α
       · simpa only [accessFields, if_pos hd, LftCtx.kill_eq_of_dead hd, LftVar.toFree?_monadLift] using ih kind
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro Γ _ v w α a b he₀ he₁ hs _ ih kind
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α

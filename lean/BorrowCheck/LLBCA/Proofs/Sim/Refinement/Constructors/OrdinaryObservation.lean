@@ -51,7 +51,7 @@ theorem SubtypeTF.normalize_observation
       exact ⟨.refl rfl, original, .refl rfl⟩
   | mutLoan hs ht ha hc | shrLoan hs ht ha hc | resLoan hs ht ha hb hp hc hf
   | resBorrow hs ht ha hb hp hf | resLoanRight ht hd hp hf hi | resBorrowRight ht hi
-  | bot hs ht hf hc | mutLoanRight hs ht hi hf | mutLoanSame hs ht hi | shrLoanRight hs ht hi =>
+  | bot hs ht hf hc | mutLoanRightForget hs ht hi hf | mutLoanRight hs ht hi | shrLoanRight hs ht hi =>
       subst ht
       cases ho
   | mutLoanDeadLeft hs ht hd hi =>

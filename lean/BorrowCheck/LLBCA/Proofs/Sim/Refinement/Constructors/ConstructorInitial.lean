@@ -314,11 +314,11 @@ private theorem shared_constructorFieldsSource
       intro Γ _ v w α a b he₀ he₁ _ h ih hs
       subst he₀; subst he₁
       exact ih hs
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ h ih hs
       subst he₀; subst he₁
       exact ih hs
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro Γ _ v w α a b he₀ he₁ h _ ih hs
       subst he₀; subst he₁
       exact ih hs
@@ -605,15 +605,15 @@ private theorem shared_constructorFields
           refine ⟨bs, hb, ?_⟩
           simpa using fieldsBelow_map (f := BC.Value.shrLoan α) (g := id)
             (fun x y hxy => BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl hxy) hab
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
       obtain ⟨ys, hy, hxy⟩ := ih T Td c hD hT hc hw hsource xs hx
       refine ⟨ys.map (List.map (BC.Value.mutLoan α)),
         by simp only [constructorFields, hy, Option.map_some], ?_⟩
       simpa using fieldsBelow_map (f := id) (g := BC.Value.mutLoan α)
-        (fun x y hxy => BC.SubtypeM.mutLoanSame rfl rfl hxy) hxy
-  case mutLoanRight =>
+        (fun x y hxy => BC.SubtypeM.mutLoanRight rfl rfl hxy) hxy
+  case mutLoanRightForget =>
       intro Γ _ v w α a b he₀ he₁ hs _ ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
       obtain ⟨ys, hy, hxy⟩ := ih T Td c hD hT hc hw hsource xs hx
@@ -953,7 +953,7 @@ theorem sharedAdtHead_back
       intro Γ _ v w α a b he₀ he₁ _ hs ih hh
       subst he₀; subst he₁
       exact ih hh
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih hh
       subst he₀; subst he₁
       have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ b = true := by
@@ -962,7 +962,7 @@ theorem sharedAdtHead_back
       have he := BC.LftCtx.kill_eq_of_dead ht.1
       have hb := ih (by simpa only [he] using ht.2)
       simpa only [he] using hb
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro Γ _ v w α a b he₀ he₁ hs _ ih hh
       subst he₀; subst he₁
       have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ b = true := by
@@ -1110,7 +1110,7 @@ private theorem constructorChoice_back
       rename_i ih T Td c hT hc
       simp only [constructorChoice] at hc ⊢
       exact ih T Td c hT hc
-  case sharedMutLoanRight | shrLoanRight | mutLoanSame | mutLoanRight =>
+  case sharedMutLoanRight | shrLoanRight | mutLoanRight | mutLoanRightForget =>
       intros
       subst_vars
       rename_i ih T Td c hT hc

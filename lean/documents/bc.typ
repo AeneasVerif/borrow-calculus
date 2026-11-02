@@ -529,12 +529,12 @@
       $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableLoan-Right],
+      name: [Subtype-MutableLoan-RightForget],
       grid(columns: 1, align: center, row-gutter: 0.5em, $m != #mfnptr quad #jmsubtype($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $Α$, $m$, $tau$, $tau'$)$, $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $tau$)$),
       $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableLoan-Same],
+      name: [Subtype-MutableLoan-Right],
       $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $tau$, $tau'$)$,
       $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,

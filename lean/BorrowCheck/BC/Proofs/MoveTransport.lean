@@ -139,14 +139,14 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | bot he _ hf _ =>
             subst he
             exact Or.inr hf
-        | mutLoanRight he heτ hsub _ =>
+        | mutLoanRightForget he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             simp only [LftCtx.kill] at hsub
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
-        | mutLoanSame he heτ hsub =>
+        | mutLoanRight he heτ hsub =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨_, hmv'⟩ := hmv
@@ -213,14 +213,14 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.isMoveable_tuple] at hmv
             refine Or.inr fun i hi => ⟨_, (hfields i hi).toSubtype, ?_⟩
             exact hmv _ (List.getElem_mem (by omega))
-        | mutLoanRight he heτ hsub _ =>
+        | mutLoanRightForget he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             simp only [LftCtx.kill] at hsub
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
-        | mutLoanSame he heτ hsub =>
+        | mutLoanRight he heτ hsub =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨_, hmv'⟩ := hmv
@@ -294,14 +294,14 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             rw [LftVar.monadLift_inj] at heα
             subst heα; subst heτ; subst he₁
             exact Or.inr ⟨Or.inr hdead, _, hsub.toSubtype, hmv⟩
-        | mutLoanRight he heτ hsub _ =>
+        | mutLoanRightForget he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             simp only [LftCtx.kill] at hsub
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
-        | mutLoanSame he heτ hsub =>
+        | mutLoanRight he heτ hsub =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨_, hmv'⟩ := hmv
@@ -380,13 +380,13 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             subst ht
             exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
               hsub (.mutBorrow rfl)
-        | mutLoanRight he ht hsub hi =>
+        | mutLoanRightForget he ht hsub hi =>
             subst he; subst ht
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨rfl, hmv⟩ := hmv
             simp only [LftCtx.kill] at hsub
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv
-        | mutLoanSame he ht hsub =>
+        | mutLoanRight he ht hsub =>
             subst he; subst ht
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub (Value.isMoveable_mutLoan.mp hmv).2
         | shrLoanRight he ht hsub =>
@@ -464,14 +464,14 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             rw [LftVar.monadLift_inj] at heα
             subst heα; subst heτ; subst he₁
             exact Or.inr ⟨Or.inr hdead, _, hsub.toSubtype, hmv⟩
-        | mutLoanRight he heτ hsub _ =>
+        | mutLoanRightForget he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             simp only [LftCtx.kill] at hsub
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
-        | mutLoanSame he heτ hsub =>
+        | mutLoanRight he heτ hsub =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨_, hmv'⟩ := hmv
@@ -558,14 +558,14 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             refine fun k hk => Or.inl ⟨_, (hfields k hk).toSubtype, ?_⟩
             exact TypeDecl.fieldTypes_isMoveable hD hd
               (hlenτ'.symm.trans hlenτ) hmv n (List.getElem_mem (by omega))
-        | mutLoanRight he heτ hsub _ =>
+        | mutLoanRightForget he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨hnone, hmv'⟩ := hmv
             subst hnone
             simp only [LftCtx.kill] at hsub
             exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
-        | mutLoanSame he heτ hsub =>
+        | mutLoanRight he heτ hsub =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
             obtain ⟨_, hmv'⟩ := hmv

@@ -15,14 +15,14 @@ struct O⟨'b, 'c, Y, X⟩ forget(Y) :=
 
 The field is forgettable in `O`'s context (checked below): by
 Forgettable-Subtype it is below `W⟨box (mut_loan 'c (Y, ⊥ X))⟩`, the
-contravariant argument being compared by Subtype-MutableLoan-Right, whose
+contravariant argument being compared by Subtype-MutableLoan-RightForget, whose
 premise kills `'b` and so enables Subtype-ReservedLoan-Dead-Right.
 
 Instantiate at `'b, 'c ↦ b, c` (live), `Y ↦ &e mut (u32 | bool)` (`e` live:
 endable, not forgettable) and `X ↦ W⟨&d mut (u32 | bool)⟩` (`d` dead: no
 endable subtype). `O⟨b, c, Y, X⟩` is endable (not pending, `Y` endable). The
 only supertypes of the instantiated field that drop the reserved loan's
-current type `(Y, X)` go through Subtype-MutableLoan-Right again, which now
+current type `(Y, X)` go through Subtype-MutableLoan-RightForget again, which now
 needs `mut_loan c (Y, ⊥ X)` forgettable inside, hence `Y` forgettable; every
 other route keeps a subtype of `X` in an endable-traversed position. So the
 instantiated field has no endable supertype (argued on paper, not checked
@@ -74,7 +74,7 @@ theorem field_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {W_d : Typ
       (.box (.mutLoan (some (.free b))
         (.resLoan (some (.free b)) (.tuple [.var "Y", .var "X"]) (.tuple [.var "Y", .var "X"])
           (some (.free c)) (.tuple [.var "Y", .bot (.var "X")])))) :=
-    .box rfl rfl (.mutLoanRight (α := some b) rfl rfl (by simp) hres hloan)
+    .box rfl rfl (.mutLoanRightForget (α := some b) rfl rfl (by simp) hres hloan)
   have hsub : SubtypeM D Δ Γ ∅ .regular (field b c) (target c) := by
     refine .adt (αs := []) (αs' := []) rfl rfl hW rfl (fun i hi => by simp at hi) rfl
       fun j hj => ?_

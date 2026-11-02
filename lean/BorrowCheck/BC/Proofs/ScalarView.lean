@@ -80,12 +80,12 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
     subst ha
     subst hb
     exact ih
-  case sharedMutLoanRight | mutLoanSame =>
+  case sharedMutLoanRight | mutLoanRight =>
     intro Γ _ a b α τ τ' ha hb hs ih
     subst ha
     subst hb
     exact ih
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intro Γ _ a b α τ τ' ha hb hs _ ih
     subst ha
     subst hb

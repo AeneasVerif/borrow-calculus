@@ -207,12 +207,12 @@ private theorem conditionalReach_forward
   | shrLoanDeadLeft hs ht _ hi ih =>
       subst hs; subst ht
       exact ih
-  | mutLoanSame hs ht hi ih =>
+  | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       intro hc hd
       exact ih hc
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       intro hc hd

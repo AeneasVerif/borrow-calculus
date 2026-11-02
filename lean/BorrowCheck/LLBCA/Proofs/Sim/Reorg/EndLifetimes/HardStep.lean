@@ -821,7 +821,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       intro Α' inside hside hf
       obtain ⟨hbc, _⟩ := Forgettable.virtualMutLoan_inv hf
       exact .fakeMutLoan rfl (Or.inr .empty)
-        (hforget_r hside (.subtype (.mutLoanSame (α := some α) rfl rfl (.refl rfl)) hbc))
+        (hforget_r hside (.subtype (.mutLoanRight (α := some α) rfl rfl (.refl rfl)) hbc))
     /- The BC step back is read off the two `toBC` images directly: both are
        mutable loans of the same future type, and the new one's lifetime is
        below the old one's. -/

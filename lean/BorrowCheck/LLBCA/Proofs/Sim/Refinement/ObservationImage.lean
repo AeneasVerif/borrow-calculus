@@ -248,13 +248,13 @@ theorem SharedSubtype.preserves_promiseField
   case shrLoanDeadLeft =>
       intro Γ _ v w α a b he₀ he₁ _ hs ih
       simpa only [he₀, he₁, promiseField] using ih
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro Γ _ v w α a b he₀ he₁ hs ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α
       · simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro Γ _ v w α a b he₀ he₁ hs _ ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α

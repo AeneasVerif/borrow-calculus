@@ -600,7 +600,7 @@ theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
         | true => exact .refl (by simp only [Value.activationMutLoan_toBC, ↓reduceIte])
         | false =>
             simp only [HasType, Value.activationMutLoan_toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .mutLoanSame rfl rfl (.refl rfl)
+            exact .mutLoanRight rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -699,7 +699,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         | true => exact .refl (by simp only [Value.activationCyclicResLoan_toBC, ↓reduceIte])
         | false =>
             simp only [HasType, Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .mutLoanSame rfl rfl (.refl rfl)
+            exact .mutLoanRight rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}

@@ -87,13 +87,13 @@ private theorem frozenOpt_valid {Γ : BC.LftCtx} {α : Option Lifetime}
   | some a => exact Γ.frozenLive hf
 
 /-- A forgettable BC mutable loan has a forgettable view
-    (Subtype-MutableLoan-Same). -/
+    (Subtype-MutableLoan-Right). -/
 private theorem bcForgettable_mutLoan_inv {Δ' : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
     {β : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable D Δ' Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ' Γ Α inside τ :=
-  .subtype (.mutLoanSame rfl rfl (.refl rfl)) h
+  .subtype (.mutLoanRight rfl rfl (.refl rfl)) h
 
 /-- Inversion of `Forgettable-CyclicMutableLoan`; the LLBCα counterpart of the
     `*_inv` family of `Preserve.lean`. -/

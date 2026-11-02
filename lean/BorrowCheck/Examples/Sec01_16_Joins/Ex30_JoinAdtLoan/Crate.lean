@@ -3,7 +3,7 @@
   one branch and `Some(0)`, whose field is mutably borrowed by `p`, in the other.
   The two branches are joined into `x ↦ mut_loan 'a Option<u32>` (the join
   `join None Some(mut_loan 'a u32) = mut_loan 'a Option<u32>` of the document,
-  by Subtype-MutableLoan-Right) and `p ↦ Option<&'a mut u32>`, from which the
+  by Subtype-MutableLoan-RightForget) and `p ↦ Option<&'a mut u32>`, from which the
   rest of the function is evaluated once.
 -/
 import BorrowCheck.BC.Syntax.Elab

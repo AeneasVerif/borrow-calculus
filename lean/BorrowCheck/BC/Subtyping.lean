@@ -281,8 +281,8 @@ inductive SubtypeM :
       LftDead Γ α →
       SubtypeM D Δ Γ Α m τ τ' →
       SubtypeM D Δ Γ Α m v₀ v₁
-  /-- Subtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+  /-- Subtype-MutableLoan-RightForget -/
+  | mutLoanRightForget : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
@@ -291,8 +291,8 @@ inductive SubtypeM :
       SubtypeM D Δ (Γ.kill α) Α m τ τ' →
       Forgettable D Δ Γ Α true τ →
       SubtypeM D Δ Γ Α m v₀ v₁
-  /-- Subtype-MutableLoan-Same -/
-  | mutLoanSame : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+  /-- Subtype-MutableLoan-Right -/
+  | mutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
@@ -917,8 +917,8 @@ attribute [docRule "Tuple"] SubtypeM.tuple
 attribute [docRule "Bot"] SubtypeM.bot
 attribute [docRule "MutableLoan-Dead-Left"] SubtypeM.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Dead-Left"] SubtypeM.shrLoanDeadLeft
+attribute [docRule "MutableLoan-RightForget"] SubtypeM.mutLoanRightForget
 attribute [docRule "MutableLoan-Right"] SubtypeM.mutLoanRight
-attribute [docRule "MutableLoan-Same"] SubtypeM.mutLoanSame
 attribute [docRule "SharedLoan-Right"] SubtypeM.shrLoanRight
 attribute [docRule "Adt"] SubtypeM.adt
 attribute [docRule "Cons"] SubtypeM.cons

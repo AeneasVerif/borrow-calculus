@@ -230,11 +230,11 @@ private theorem FutureObservation.backward
   | shrLoanDeadLeft hs ht _ hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.closed_monadLift _, ih ho⟩
-  | mutLoanSame hs ht hi ih =>
+  | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
       intro ho
       exact ih ho.2
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       intro ho
       rw [LftCtx.kill_eq_of_dead (LftVar.exists_monadLift_iff.mp ho.1)] at ih
@@ -437,11 +437,11 @@ private theorem LiveInitialLoan.backward
   | shrLoanDeadLeft hs ht _ hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.closed_monadLift _, ih ho⟩
-  | mutLoanSame hs ht hi ih =>
+  | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
       intro ho
       exact ih ho.2
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       intro ho
       rw [LftCtx.kill_eq_of_dead (LftVar.exists_monadLift_iff.mp ho.1)] at ih

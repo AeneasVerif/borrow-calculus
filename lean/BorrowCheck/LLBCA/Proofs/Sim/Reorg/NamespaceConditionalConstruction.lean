@@ -88,8 +88,8 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | shrLoanDeadLeft hs ht _ hi ih =>
       subst hs; subst ht
       exact ih hw
-  | mutLoanSame hs ht hi ih
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRight hs ht hi ih
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       exact ih hw
   | bot hs ht _ _ =>

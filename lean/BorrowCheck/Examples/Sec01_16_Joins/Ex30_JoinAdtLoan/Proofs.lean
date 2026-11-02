@@ -13,14 +13,14 @@ theorem borrowChecks' : decls.BorrowChecks := by
   -- p ↦ Option<&'a mut u32>
   bc_join with 'a { x : mut_loan 'a Option<u32>, p : Option<&'a mut u32> }
   · -- x = None; p = None. At the join, 'a is created, None is a subtype of
-    -- mut_loan 'a Option<u32> (Subtype-MutableLoan-Right: None is forgettable,
+    -- mut_loan 'a Option<u32> (Subtype-MutableLoan-RightForget: None is forgettable,
     -- and a subtype of Option<u32>), and None of Option<&'a mut u32>
     bc_step
     bc_step
     bc_step
   · -- x = Some(0); r = &mut x.0, with loan and borrow lifetime 'a:
     -- x holds Some(⌊'a mut u32⌋); p = Some(move r). At the join, Some(⌊'a mut u32⌋)
-    -- is a subtype of mut_loan 'a Option<u32> (Subtype-MutableLoan-Right: when
+    -- is a subtype of mut_loan 'a Option<u32> (Subtype-MutableLoan-RightForget: when
     -- 'a is dead, the inner loan is dead and Some(u32) is a subtype of
     -- Option<u32>), and Some(&'a mut u32) of Option<&'a mut u32>
     bc_step

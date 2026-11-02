@@ -76,7 +76,7 @@ inductive Value where
   /-- Virtual mutable loan `VML α₀ α v τ_f τs`. -/
   | virtualMutLoan :
       Lifetime → Lifetime → Value → BC.Value → List BC.Value → Value
-  /-- Fake mutable loan `FML α? v`, representing `Subtype-MutableLoan-Same`. -/
+  /-- Fake mutable loan `FML α? v`, representing `Subtype-MutableLoan-Right`. -/
   | fakeMutLoan : Option Lifetime → Value → Value
   /-- Shared loan `SL vis ℓ α? v`: as for mutable loans, `vis` records whether
       the loan is *visible*, i.e. whether BC sees it as a shared loan at all

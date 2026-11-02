@@ -119,12 +119,12 @@ private theorem InitialBorrowView.backward
   | shrLoanDeadLeft hs ht _ hi ih =>
       subst hs; subst ht
       exact ih
-  | mutLoanSame hs ht hi ih =>
+  | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       intro ho
       exact ih ho.2
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       intro ho

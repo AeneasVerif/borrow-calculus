@@ -216,12 +216,12 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux]
       exact ih
-  | mutLoanSame hv hw hs ih =>
+  | mutLoanRight hv hw hs ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       intro hb hd
       exact ih hb
-  | mutLoanRight hv hw hs _ ih =>
+  | mutLoanRightForget hv hw hs _ ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       intro hb hd

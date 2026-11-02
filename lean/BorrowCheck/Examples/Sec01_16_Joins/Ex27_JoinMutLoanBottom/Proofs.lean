@@ -30,7 +30,7 @@ theorem borrowChecks' : decls.BorrowChecks := by
       bc_step with 'b 'b
       bc_step
     · -- u = drop(move y): y holds ⊥(u32); at the join, 'b and 'c are created,
-      -- y becomes mut_loan 'b ⊥(u32) (Subtype-MutableLoan-Same) and
+      -- y becomes mut_loan 'b ⊥(u32) (Subtype-MutableLoan-Right) and
       -- p : &'a mut u32 becomes &'c mut u32 ('c ≤ 'a)
       bc_step
       bc_step

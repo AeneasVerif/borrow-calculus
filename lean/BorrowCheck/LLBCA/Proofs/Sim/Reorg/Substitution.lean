@@ -665,7 +665,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow
@@ -688,7 +688,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow
@@ -878,7 +878,7 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
       exact .shrLoanDeadLeft rfl rfl hne
         (BC.LftDead.substLifetimesTight σ hdead) ih
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros
       rename_i h₀ h₁ hne _ _ ihinner ihforget σ hcompat
       subst h₀
@@ -886,14 +886,14 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       have ihinner := ihinner (σ := σ) (hcompat := inferInstance)
       rw [BC.LftCtx.substLifetimesTight_kill σ] at ihinner
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoanRight rfl rfl hne ihinner ihforget
-  case mutLoanSame =>
+      exact .mutLoanRightForget rfl rfl hne ihinner ihforget
+  case mutLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ hcompat
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoanSame rfl rfl ih
+      exact .mutLoanRight rfl rfl ih
   case shrLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ hcompat

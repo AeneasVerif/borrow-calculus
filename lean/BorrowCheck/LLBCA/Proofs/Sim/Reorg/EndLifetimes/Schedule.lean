@@ -990,7 +990,7 @@ private theorem instForgettable_childSources {Δ : TyVarCtx}
 
 `BCValueEndableSource` composes along subtyping (`BCValueEndableSource_mono`)
 but does not decompose; `BCValueChildSources` decomposes but does not compose.
-Their conjunction is still not preserved by `Subtype-MutableLoan-Same` and
+Their conjunction is still not preserved by `Subtype-MutableLoan-Right` and
 `-SharedLoan-Right`, which unwrap the *target* from `loan α τ'` to `τ'`: the
 target's own child clause is `BCValueEndableSource τ'`, and the induction
 hypothesis wants `BCValueChildSources τ'`.
@@ -1032,7 +1032,7 @@ private theorem BCValueDeepSources.childSources {Δ : TyVarCtx}
 private theorem BC.Subtype.le_mutLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} (α : Option Lifetime) (τ : BC.Value) :
     BC.Subtype D Δ.toBC Γ Α τ (.mutLoan α τ) :=
-  .mutLoanSame rfl rfl (.refl rfl)
+  .mutLoanRight rfl rfl (.refl rfl)
 
 private theorem BC.Subtype.le_shrLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} (α : Option Lifetime) (τ : BC.Value) :
@@ -1225,7 +1225,7 @@ set_option maxHeartbeats 1000000 in
 /-- **Deep sourcing is preserved by going down a trans-free subtyping.**
 
     The conclusion is deep as well as the hypothesis; that is what lets
-    `Subtype-MutableLoan-Same` and `-SharedLoan-Right` hand the unwrapped
+    `Subtype-MutableLoan-Right` and `-SharedLoan-Right` hand the unwrapped
     target to the induction hypothesis. The induction is over the trans-free
     normal form so that every intermediate target is a component of the
     original one and inherits its lifetime validity: a folded ADT target's
@@ -1255,7 +1255,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl
   case refl =>
       intro Γ₀ Α₀ v₀ τ he hctx hval hes hds hwf hlS
@@ -1403,7 +1403,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         hctx hval hes hds hwfS hlS
       subst Γ₀; subst source
       exact BCValueDeepSources_of_forgettable hD hwfS hlS hforget
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget
         ihInner hctx hval hes hds hwfS hlS
       subst Γ₀; subst source
@@ -1426,7 +1426,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
           hinner.toSubtype hes,
         ih rfl hval hes hds hwfS (by lcv_close)
 ⟩
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner ih
         hctx hval hes hds hwfS hlS
       subst Γ₀; subst source; subst target
@@ -1748,7 +1748,7 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl hsourceWf hsourceL
   case refl =>
       intro Γ₀ Α₀ v₀ τ he _ _ _ hd
@@ -1835,7 +1835,7 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hdead hinner ih hctx hw hl hd
       subst Γ₀; subst source; subst target
       exact ih rfl (by simpa only [BC.Value.WellFormedL] using hw) (by lcv_close) hd
-  case mutLoanSame | shrLoanRight =>
+  case mutLoanRight | shrLoanRight =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner ih hctx hw hl hd
       subst Γ₀; subst source; subst target
       exact ih rfl hw hl hd
@@ -1843,7 +1843,7 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
       intro Γ₀ Α₀ source target τ τ_b hsource htarget hforget hcompat _ hctx hw hl hd
       subst Γ₀; subst source
       exact BCValueDeadBorrow_of_forgettable hD hw hl hforget
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget ihInner hctx hw hl hd
       subst Γ₀; subst source
       exact BCValueDeadBorrow_of_forgettable hD hw hl hforget

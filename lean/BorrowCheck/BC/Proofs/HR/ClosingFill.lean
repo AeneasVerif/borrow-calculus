@@ -1273,7 +1273,7 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -1289,7 +1289,7 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -1444,17 +1444,17 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       subst hv₀; subst hv₁
       simp only [Value.sanitizeW, LftVar.sanitizeW_bind_free]
       exact .shrLoanDeadLeft rfl rfl hne hdead (ih)
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros; rename_i hv₀ hv₁ hne _ _ ihsub ihf δ
       subst hv₀; subst hv₁
       simp only [Value.sanitizeW, LftVar.sanitizeW_bind_free]
-      refine .mutLoanRight rfl rfl hne ?_ (ihf)
+      refine .mutLoanRightForget rfl rfl hne ?_ (ihf)
       exact ihsub
-  case mutLoanSame =>
+  case mutLoanRight =>
       intros; rename_i hv₀ hv₁ _ ih δ
       subst hv₀; subst hv₁
       simp only [Value.sanitizeW, LftVar.sanitizeW_bind_free]
-      exact .mutLoanSame rfl rfl (ih)
+      exact .mutLoanRight rfl rfl (ih)
   case shrLoanRight =>
       intros; rename_i hv₀ hv₁ _ ih δ
       subst hv₀; subst hv₁

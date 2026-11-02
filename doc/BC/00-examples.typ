@@ -1114,10 +1114,10 @@ join None Some(shared_loan 'a u32) = shared_loan 'a Option<u32>
 ```
 
 We do it in two ways:
-- `Subtype-MutableLoan-Right` allows us to wrap a type $tau$ inside a mutable loan for lifetime $alpha$ and subtype the inner value
+- `Subtype-MutableLoan-RightForget` allows us to wrap a type $tau$ inside a mutable loan for lifetime $alpha$ and subtype the inner value
   _under the assumption that $alpha$ is dead_ (this is important to eliminate the mutable loans inside) provided $tau$ is forgettable.
   In practice, it is as if we created a fake mutable borrow and forgot it (the conditions are similar). Note that we also provide
-  `Subtype-MutableLoan-Same`, that wraps $tau$ inside a mutable loan but subtypes it in the ambient context (without the assumption
+  `Subtype-MutableLoan-Right`, that wraps $tau$ inside a mutable loan but subtypes it in the ambient context (without the assumption
   that $alpha$ is dead)
 - for shared loans, the subtyping judgement keeps track of the lifetimes of the shared loans we dived into. This allows us to eliminate
   the shared loans that are subsumed by outer shared loans by means of `Subtype-SharedLoan-Subsumed` (as the outer shared loan, if it
@@ -1566,3 +1566,5 @@ Our type system can express the following (cf #link("https://nadrieril.github.io
 - `&uninit T` can be written as `&mut (bottom(T)|bottom(T))` (we do not promise to give back anything). Remark: the reason we need it is that `&uninit`: `Struct::init(&uninit self) -> Result<(), Error>` is faillible. What people do instead: `Struct::init(&uninit self) -> Result<&own Self, Error>` (less clean but works).
 - an interesting case: `fn (&own T) -> T`
 - we can also have `&mut (T|bottom(T))`, though in practice it seems people would not need it.
+
+#pagebreak()

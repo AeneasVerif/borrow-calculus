@@ -218,14 +218,14 @@ $
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableLoan-Right],
+      name: [Subtype-MutableLoan-RightForget],
       $m != #mfnptr$,
       $#jmsubtype($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $Alpha$, $m$, $tau$, $tau'$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableLoan-Same],
+      name: [Subtype-MutableLoan-Right],
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
@@ -697,13 +697,13 @@ is forbidden in the $#mfnptr$ mode.
 ] <info-dead-right>
 
 #info[
-`Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-Right` used to be
-inconsistent (in regular mode). More precisely, the original version of `Subtype-MutableLoan-Right`
+`Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-RightForget` used to be
+inconsistent (in regular mode). More precisely, the original version of `Subtype-MutableLoan-RightForget`
 did not require the original type to be forgettable, allowing the following
 counterexample:
 ```
 &'a mut (u32|mut_loan 'b u32)
-<= mut_loan 'b (&'a mut (u32|mut_loan 'b u32)) by Subtype-MutableLoan-Right
+<= mut_loan 'b (&'a mut (u32|mut_loan 'b u32)) by Subtype-MutableLoan-RightForget
 <= mut_loan 'b (&'a mut (u32|u32)) by the Subtype-MutableLoan above
 ```
 and now we lost the fact that we can not end 'a without ending 'b first!
@@ -714,7 +714,7 @@ borrow that we then put in an anonymous variable before forgetting it).
 ]
 
 #info[
-The `Subtype-MutableLoan-Right` and `Subtype-SharedLoan-Subsumed` allow us to
+The `Subtype-MutableLoan-RightForget` and `Subtype-SharedLoan-Subsumed` allow us to
 prove the following, that we need to make the join operation work:
 ```rust
 Cons (mut_loan 'a T) List<T> <= mut_loan 'a (Cons T List<T>)

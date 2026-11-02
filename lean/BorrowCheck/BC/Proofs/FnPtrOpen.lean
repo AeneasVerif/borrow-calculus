@@ -4,7 +4,7 @@
 
   A derivation of `fn<n>(τ⃗) → τ where C ≤ fn<n>(τ⃗') → τ' where C'` may go
   through arbitrary intermediate types (`Subtype-Trans`), and in particular
-  through loans and `⊥` (`Subtype-MutableLoan-Right`, then
+  through loans and `⊥` (`Subtype-MutableLoan-RightForget`, then
   `Subtype-MutableLoan-Dead-Left`, …). F-open (`Subtype.fnPtr_open`,
   `SharedSubtype.fnPtr_open`) recovers the premises of a *single*
   `Subtype-FnPtr` step, at *every* choice of fresh opening lifetimes `β⃗`.
@@ -741,7 +741,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -829,7 +829,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       intros; rename_i hms he₀ he₁ _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
       exact ih (hms ▸ hm) _ hΓ hp
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros; rename_i he₀ he₁ _ _ _ ih _ hm Γ₀ hΓ hp
       subst he₀ he₁
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
@@ -841,7 +841,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
       exact ih (hms ▸ hm) _ (hΓ.kill _) (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_self _ _) hp)
-  case mutLoanSame =>
+  case mutLoanRight =>
       intros; rename_i he₀ he₁ _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]

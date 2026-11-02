@@ -496,7 +496,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
@@ -609,16 +609,16 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     intros
     rename_i _ _ hne _ _ _ hm _ _ _
     exact absurd hm hne
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intros
     rename_i _ _ hne _ _ _ _ hm _ _ _
     exact absurd hm hne
-  case mutLoanSame =>
+  case mutLoanRight =>
     intros
     rename_i h₀ h₁ _ ih hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-    exact .mutLoanSame rfl rfl (ih hm γ hγ Α')
+    exact .mutLoanRight rfl rfl (ih hm γ hγ Α')
   case shrLoanRight =>
     intros
     rename_i h₀ h₁ _ ih hm γ hγ Α'

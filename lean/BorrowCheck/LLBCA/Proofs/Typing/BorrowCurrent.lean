@@ -143,7 +143,7 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨.shrLoanSubsumed rfl rfl hm hl hi', hout⟩
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
-  | mutLoanRight hs ho | mutLoanSame hs ho | shrLoanRight hs ho
+  | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
   | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
   | fnPtr hs ho =>
       cases ht.trans ho
@@ -231,7 +231,7 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact (SubtypeTF.shrLoanSubsumed rfl rfl hm hl (.refl rfl)).toSubtype
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
-  | mutLoanRight hs ho | mutLoanSame hs ho | shrLoanRight hs ho
+  | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
   | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
   | fnPtr hs ho =>
       cases ht.trans ho
@@ -365,12 +365,12 @@ private theorem CurrentObservation.backward
   | shrLoanDeadLeft hs ht _ hi ih =>
       subst hs; subst ht
       exact ih
-  | mutLoanSame hs ht hi ih =>
+  | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       intro ho
       exact ih ho.2
-  | mutLoanRight hs ht hi _ ih =>
+  | mutLoanRightForget hs ht hi _ ih =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       intro ho

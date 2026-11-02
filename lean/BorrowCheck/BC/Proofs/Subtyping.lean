@@ -199,7 +199,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -219,7 +219,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | shrLoanSubsumed | box
     | tuple | bot
     | mutLoanDeadLeft
-    | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
+    | shrLoanDeadLeft | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | cons
     | consAdt | adtStruct | covariant | contravariant | invariant =>
       intros; trivial
   case fSubtype =>
@@ -372,7 +372,7 @@ private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | shrLoan _ he1 => exact absurd he1 (by simp)
       | box _ he1 => exact absurd he1 (by simp)
       | pair _ he1 => exact absurd he1 (by simp)
-      | mutLoanRight _ he1 => exact absurd he1 (by simp)
+      | mutLoanRightForget _ he1 => exact absurd he1 (by simp)
       | shrLoanRight _ he1 => exact absurd he1 (by simp)
   exact key (sizeOf a + 1) h hcompat (Nat.lt_succ_self _)
 
@@ -404,7 +404,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
       | shrLoanLeft he0' _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | shrBorrow he0 he1 _ _ =>
       subst he0; subst he1
@@ -424,7 +424,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
       | shrLoanLeft he0' _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | @mutLoan Γ0 v0 v1 α β τ τ' he0 he1 hle hs0 ih =>
       subst he0; subst he1
@@ -457,7 +457,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | shrLoanLeft he0' _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | shrLoan he0 he1 _ _ ih =>
       subst he0; subst he1
@@ -482,7 +482,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | box he0 he1 _ ih =>
       subst he0; subst he1
@@ -504,7 +504,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
       | shrLoanLeft he0' _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | pair he0 he1 _ _ ih1 ih2 =>
       subst he0; subst he1
@@ -526,7 +526,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
       | shrLoanLeft he0' _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | boxBot he0 he1 _ hdrop =>
       subst he0; subst he1
@@ -558,7 +558,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       exact SubtypeM.sharedShrLoanLeft rfl rfl rfl
         (SharedSubtype.retarget
           (Compat.symm (Compat.shrLoan rfl Compat.refl)))
-  | @mutLoanRight Γ0 v0 v1 α τ τ' he0 he1 hs0 ih =>
+  | @mutLoanRightForget Γ0 v0 v1 α τ τ' he0 he1 hs0 ih =>
       subst he0; subst he1
       cases hb with
       | @mutLoanDeadLeft _ _ _ δ σ _ he0' he1' hdead hs =>
@@ -584,7 +584,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | shrLoanLeft he0' _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
   | shrLoanRight he0 he1 _ _ ih =>
       subst he0; subst he1
@@ -606,7 +606,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
       | botBot he0' _ _ => exact absurd he0' (by simp)
       | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
-      | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+      | mutLoanRightForget _ he1' _ => exact absurd he1' (by simp)
       | shrLoanRight _ he1' _ _ => exact absurd he1' (by simp)
 
 -/
@@ -655,7 +655,7 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       | shrLoan _ he1 => exact absurd he1 (by simp)
       | box _ he1 => exact absurd he1 (by simp)
       | pair _ he1 => exact absurd he1 (by simp)
-      | mutLoanRight _ he1 => exact absurd he1 (by simp)
+      | mutLoanRightForget _ he1 => exact absurd he1 (by simp)
       | shrLoanRight _ he1 => exact absurd he1 (by simp)
   exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
 
@@ -711,7 +711,7 @@ private theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
 
 The source admits a boxed observation too, and the two contents are related.
 Conditional congruence follows the target observation's matching alternative. The statement
-is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-Right`,
+is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-RightForget`,
 whose premise lives at `Γ.kill α`, can re-enter at the ambient context.
 
 The induction additionally carries the hypothesis that every lifetime of the
@@ -738,7 +738,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
+    ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -931,7 +931,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       subst he₀; subst he₁
       obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hdeadΑ hpeel
       exact ⟨σ, .shrLoan rfl (hΓ.lftDead hdead) hpeel₀, hs⟩
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ _ ih _ _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
       cases hpeel with
@@ -945,7 +945,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hdeadΑ hrest
       | ifThenElseLeft he _ => simp at he
       | ifThenElseRight he _ => simp at he
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
       cases hpeel with

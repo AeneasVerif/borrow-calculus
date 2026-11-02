@@ -21,7 +21,7 @@
   * a copyable shared borrow needs `¬ LftDead Γ α`, not `α = some _` — the two
     agree on a live lifetime, and `none` is always dead;
   * a mutable loan is admitted *only* at a dead lifetime, which is how
-    `Subtype-MutableLoan-Dead-Left` and `-MutableLoan-Right` leave one behind;
+    `Subtype-MutableLoan-Dead-Left` and `-MutableLoan-RightForget` leave one behind;
 
   and the ADT clauses read the *instantiated fields*, each of which only has to
   be a shared subtype of a copyable type with valid lifetimes
@@ -372,7 +372,7 @@ rules because the fields of the source are shared subtypes of those of the
 target (`TypeDecl.fieldTypes_sharedSubtype`), and `Value.CopyableBelow` is
 closed under shared subtypes.
 
-`Subtype-MutableLoan-Right` is the only rule whose premise sits at `Γ.kill α`;
+`Subtype-MutableLoan-RightForget` is the only rule whose premise sits at `Γ.kill α`;
 its target's clause supplies `LftDead Γ α`, hence `Γ.kill α = Γ`. -/
 
 /-- The mode of an ADT argument is below its mode under a shared borrow. -/
@@ -406,7 +406,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
     ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutLoanDeadLeft
-    ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
+    ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
@@ -514,7 +514,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       subst he₀; subst he₁
       rw [Value.WellFormed.shrLoan_iff] at hw
       exact ⟨LftVar.closedIn_bind_free [] _, ih hw.1 hc⟩
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros
       subst_vars
       rename_i ih _ hw hc
@@ -523,7 +523,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       subst hb
       rw [LftCtx.kill_eq_of_dead hd] at ih
       exact ih hw hcτ
-  case mutLoanSame =>
+  case mutLoanRight =>
       intros
       rename_i he₀ he₁ _ ih hw hc
       subst he₀; subst he₁

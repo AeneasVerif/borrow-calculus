@@ -439,7 +439,7 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
@@ -462,7 +462,7 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
@@ -654,21 +654,21 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoanDeadLeft rfl rfl hne
         (hσ.out.lftDead hdead) ih
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros
       rename_i h₀ h₁ hne _ _ ihinner ihforget σ Ξ' hσ
       subst h₀
       subst h₁
       have ihinner := ihinner (σ := σ) (hσ := ⟨hσ.out.kill _⟩)
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .mutLoanRight rfl rfl hne ihinner ihforget
-  case mutLoanSame =>
+      exact .mutLoanRightForget rfl rfl hne ihinner ihforget
+  case mutLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ Ξ' hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .mutLoanSame rfl rfl ih
+      exact .mutLoanRight rfl rfl ih
   case shrLoanRight =>
       intros
       rename_i h₀ h₁ _ ih σ Ξ' hσ

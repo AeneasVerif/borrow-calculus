@@ -32,7 +32,7 @@ theorem Value.materialize_activatedResLoan
   have hhead' : (BC.Value.resLoan α p c none f').WellFormed D Δ.toBC :=
     BC.Value.WellFormed.resLoan_iff.mpr
       ⟨hhead.1, hhead.2.1.trans hcomp.symm, hhead.2.2.1, hhead.2.2.2.1, hw'', hhead.2.2.2.2.2⟩
-  exact ⟨hv.1, hhead', hw, .mutLoanSame rfl rfl hf'⟩
+  exact ⟨hv.1, hhead', hw, .mutLoanRight rfl rfl hf'⟩
 
 theorem CyclicRepr.hasType_lower
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}

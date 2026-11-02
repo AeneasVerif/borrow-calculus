@@ -573,7 +573,7 @@ private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resLoanLeft hs | resBorrowLeft hs | shrLoanSubsumed hs | box hs | tuple hs
   | mutLoanDeadLeft hs | shrLoanDeadLeft hs | adt hs | cons hs | consAdt hs
   | adtStruct hs | adtStructAdt hs | fnPtr hs => cases hs
-  | bot hs ht | mutLoanRight hs ht | mutLoanSame hs ht | shrLoanRight hs ht => cases ht
+  | bot hs ht | mutLoanRightForget hs ht | mutLoanRight hs ht | shrLoanRight hs ht => cases ht
   | resLoanRight ht | resBorrowRight ht => cases ht
 
 private theorem sizeOf_le_coe (a : Option Lifetime) :
@@ -1730,7 +1730,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     BC.Value.bot.sizeOf_spec]
                   omega, hvalid,
                 fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
-          | mutLoanRight hsource htarget hinner hforget =>
+          | mutLoanRightForget hsource htarget hinner hforget =>
               subst hsource
               subst htarget
               rename_i α τ_inner
@@ -1803,7 +1803,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simpa only [Value.resTrueCount] using hrc'⟩
-          | mutLoanSame hsource htarget hinner =>
+          | mutLoanRight hsource htarget hinner =>
               subst hsource
               subst htarget
               rename_i α τ_inner

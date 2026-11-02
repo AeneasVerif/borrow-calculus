@@ -103,12 +103,12 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     subst_vars
     rw [constructorTag]
     exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
-  case sharedMutLoanRight | shrLoanRight | mutLoanSame =>
+  case sharedMutLoanRight | shrLoanRight | mutLoanRight =>
     intro Γ _ v w a child child' hv hw hs ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn
     exact ih hD hsrc n hn
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intro Γ _ v w a child child' hv hw hs _ ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn

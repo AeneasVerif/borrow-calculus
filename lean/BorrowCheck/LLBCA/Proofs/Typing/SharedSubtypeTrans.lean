@@ -2564,13 +2564,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     hinner (.adtStruct rfl rfl hdB hlenα hone hlenτ hargs hfieldTypes hlenυ
                       (fun k hk => (hfields k hk).shared_change_alpha ∅)))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
-        | @mutLoanSame Γbase _ src tgt α τ τ'_inner hsource htarget hinner ihInner =>
+        | @mutLoanRight Γbase _ src tgt α τ τ'_inner hsource htarget hinner ihInner =>
             intro Γ hΓ h
             subst hsource
             subst htarget
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl (ihInner (hΓ.trans hctx) (h.mono hctx))
-        | @mutLoanRight Γbase _ src tgt α τ τ'_inner hsource htarget hinner _ ihInner =>
+        | @mutLoanRightForget Γbase _ src tgt α τ τ'_inner hsource htarget hinner _ ihInner =>
             intro Γ hΓ h
             subst hsource
             subst htarget

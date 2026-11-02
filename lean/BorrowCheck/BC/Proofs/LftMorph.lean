@@ -72,7 +72,7 @@ theorem killSet (h : LftMorph c Ξ Ξ') {K : Finset Lifetime}
     exact LftDead.leDead (hK k hk) (h.lftLe hle)
   · exact h.dead x hl
 
-/-- Killing `α` in the source and `c α` in the target (`Subtype-MutableLoan-Right`). -/
+/-- Killing `α` in the source and `c α` in the target (`Subtype-MutableLoan-RightForget`). -/
 theorem kill (h : LftMorph c Ξ Ξ') (α : Option Lifetime) :
     LftMorph c (Ξ.kill α) (Ξ'.kill (c α)) := by
   rcases α with _ | α

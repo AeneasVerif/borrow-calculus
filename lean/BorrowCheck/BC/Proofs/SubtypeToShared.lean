@@ -6,7 +6,7 @@
   shared mode at the same `Α` (`Subtype.toSharedMode`); in shared mode the set `Α` is
   irrelevant (`SubtypeM.shared_change_alpha`): the only rules consulting it,
   Subtype-SharedLoan-Subsumed and the forgettability premises of Subtype-Bot and
-  Subtype-MutableLoan-Right, are replaced by Subtype-Shared-SharedLoan-Left,
+  Subtype-MutableLoan-RightForget, are replaced by Subtype-Shared-SharedLoan-Left,
   Subtype-Shared-Bot and Subtype-Shared-MutableLoan-Right.
 -/
 module
@@ -88,12 +88,12 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoanDeadLeft =>
       intro _ _ _ _ _ _ _ h0 h1 h2 _ ih3 Α'
       exact .shrLoanDeadLeft h0 h1 (by decide) h2 (ih3 Α')
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ h0 h1 _ _ ih2 Α'
       exact .sharedMutLoanRight rfl h0 h1 (ih2 Α')
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
-      exact .mutLoanSame h0 h1 (ih2 Α')
+      exact .mutLoanRight h0 h1 (ih2 Α')
   case shrLoanRight =>
       intro _ _ _ _ α _ _ h0 h1 _ ih2 Α'
       exact .shrLoanRight h0 h1 (ih2 (insert α Α'))

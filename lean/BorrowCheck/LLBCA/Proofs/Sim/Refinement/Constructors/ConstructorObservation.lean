@@ -809,12 +809,12 @@ private theorem SharedSubtype.accessReady_back
       intros; rename_i hv hw _ _ ih hh
       subst hv; subst hw
       exact ih hh
-  case mutLoanSame =>
+  case mutLoanRight =>
       intros; rename_i hv hw _ ih hh
       subst hv; subst hw
       simp only [accessReady] at hh
       exact ih hh.2
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intros; rename_i hv hw _ _ ih hh
       subst hv; subst hw
       simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢

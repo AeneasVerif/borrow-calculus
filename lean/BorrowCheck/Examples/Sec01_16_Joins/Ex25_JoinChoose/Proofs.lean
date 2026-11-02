@@ -17,7 +17,7 @@ theorem borrowChecks' : decls.BorrowChecks := by
   bc_join with 'a 'b 'c where 'c <= 'a, 'c <= 'b
     { x : mut_loan 'a u32, y : mut_loan 'b u32, p : &'c mut u32 }
   · -- p = &mut x, with loan and borrow lifetime 'a; at the join, 'b and 'c are
-    -- created, y : u32 becomes mut_loan 'b u32 (Subtype-MutableLoan-Same) and
+    -- created, y : u32 becomes mut_loan 'b u32 (Subtype-MutableLoan-Right) and
     -- p : &'a mut u32 becomes &'c mut u32 ('c ≤ 'a)
     bc_fresh 'a
     bc_step with 'a 'a

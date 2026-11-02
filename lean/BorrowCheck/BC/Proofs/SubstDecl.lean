@@ -3287,7 +3287,7 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -3399,11 +3399,11 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih
       subst he0; subst he1
       exact ⟨by simpa only [Value.ArityOk] using ih.1, ih.2⟩
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih ihf
       subst he0; subst he1
       exact ⟨by simpa only [Value.ArityOk] using ih.1, fun _ _ => ihf⟩
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1
       exact ⟨by simpa only [Value.ArityOk] using ih.1, ih.2⟩
@@ -3798,7 +3798,7 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -3945,13 +3945,13 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       obtain ⟨ih, ihM⟩ := ih
       refine ⟨?_, ihM⟩
       unfold_closed; exact ih
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih ihf
       subst he0; subst he1
       obtain ⟨ih, -⟩ := ih
       refine ⟨?_, fun _ _ => ihf⟩
       unfold_closed; exact ih
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1
       obtain ⟨ih, ihM⟩ := ih
@@ -4558,7 +4558,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
@@ -4767,14 +4767,14 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       have ih := ih.1 (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
         fun hw => .shrLoan rfl (ih.2 (Value.WellFormedL.shrLoan_iff.mp hw))⟩
-  case mutLoanRight =>
+  case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih ihF
       subst he0; subst he1
       refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => ihF⟩
       have ih := ih.1 (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
         fun hw => (Compat.mutLoan rfl (ih.2 hw).symm).symm⟩
-  case mutLoanSame =>
+  case mutLoanRight =>
       intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1
       refine ⟨fun hc₀ hc₁ => ?_, ih.2⟩

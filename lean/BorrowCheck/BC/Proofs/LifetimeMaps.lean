@@ -499,7 +499,7 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
       ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant Γ ∅ τ τ' h
@@ -570,11 +570,11 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
-  case mutLoanSame =>
+  case mutLoanRight =>
     intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     exact ih hr
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
@@ -617,7 +617,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
       ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant Γ ∅ τ τ' h
@@ -697,13 +697,13 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
-  case mutLoanSame =>
+  case mutLoanRight =>
     intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     intro _
     exact ih hr
-  case mutLoanRight =>
+  case mutLoanRightForget =>
     intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
