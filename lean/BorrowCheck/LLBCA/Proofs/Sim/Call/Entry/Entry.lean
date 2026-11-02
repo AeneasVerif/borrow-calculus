@@ -39,7 +39,7 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
     supplied argument enters once, all caller values remain, and the new
     local/output bottoms keep their actual substituted types. No ending
     prefix or Endable premise is needed. -/
-theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
@@ -77,7 +77,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have houtLive : out.AllValidLifetimes Γ.freeze := by simp [out, Value.AllValidLifetimes]
   have houtLoans : out.loans = [] := by simp [out, Value.loans]
   have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
-    hinv.core.wellFormedAndLive.freeze
+    hinv.core.wellFormedAndLive.freeze hinv.core.hiddenWf
   have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γ.freeze ∅ := by
     rw [← hsource]
     intro v hv
@@ -121,8 +121,11 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hΓ hinv.core.anonDroppable
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc'⟩
+    Env.AnonDroppable.mono hΓ
+      (fun hm => Or.inr (hinv.core.hiddenWf.listsUnconstrained_of_mem
+        (by rw [Env.bindings_consAnonList]; exact List.mem_append_right _ hm)))
+      hinv.core.anonDroppable
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, hacyc'⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb
@@ -134,9 +137,19 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simpa [target, Env.pushCallFrame, Env.bindings] using hm
     exact hdrop (hm'.resolve_left hno) rfl
   · intro p hp
-    exact Value.AllValidLifetimes.monoLive (Γ := Γ.freeze) (Γ' := Γ.freeze.frozenOnly)
-      (fun _ ha => Finset.mem_union_left _ ha)
+    refine Value.AllValidLifetimes.monoLive (Γ := Γ.freeze)
+      (Γ' := Γ.freeze.hiddenFrozen.frozenOnly) (fun α ha => ?_)
       (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
+    change α ∈ (Γ.toBC.live ∪ Γ.frozen) ∪ Γ.hidden
+    by_cases hh : α ∈ Γ.hidden
+    · exact Finset.mem_union_right _ hh
+    · refine Finset.mem_union_left _ (Finset.mem_union_left _ ?_)
+      unfold LftCtx.toBC bcLftCtxRecord
+      split
+      · exact Finset.mem_sdiff.mpr ⟨ha, hh⟩
+      · exact ha
+  · -- TODO(selfref): O10 `hidden_wf(freeze(Γ), Ω_callee)`: the callee frame binds the held arguments to named inputs, whose BC views must avoid `Γ.hidden` (point 3; `hidden_wf(Γ, args ++ Ω)` only constrains named bindings, the arguments being held anonymously), and `Γ.hidden ∩ toBC(Γ).live = ∅` needs the record `toBC(Γ)` to be well formed (point 1 of `hidden_wf(Γ, …)`).
+    sorry
   · rw [Env.consAnonList_nil]
     exact hclosed
 

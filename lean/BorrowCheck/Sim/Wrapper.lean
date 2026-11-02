@@ -71,13 +71,20 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
 /-- The LLBCα wrapper environment satisfies the BC → LLBCα simulation invariant. -/
 theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     LLBCA.Env.SimInvariant D LLBCA.TyVarCtx.empty BC.LftCtx.empty [] wrapperLLBCAEnv := by
-  refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
+  refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
     wrapperLLBCAEnv_borrowDepAcyclic⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm
   · intro p hp
     simp [wrapperLLBCAEnv, LLBCA.Env.outFrames, LLBCA.Env.bindings] at hp
+  · refine ⟨⟨Finset.empty_subset _, Finset.empty_inter _,
+      fun α β _ => ⟨Finset.notMem_empty α, Finset.notMem_empty β⟩⟩, ?_, ?_⟩
+    · intro π T n cons αs τs υs ηs τ_h_0? hr
+      rw [LLBCA.Env.consAnonList_nil] at hr
+      cases wrapperLLBCAEnv_read hr
+    · intro x v _
+      exact Finset.inter_empty _
 
 /-- The LLBCα wrapper environment satisfies the LLBCα → LLBC simulation
     invariant and converts to the LLBC wrapper environment. -/
@@ -115,8 +122,8 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     exact hbc
   obtain ⟨out, hevalA, houtSim⟩ :=
     LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := BC.LftCtx.empty) (n := n)
-      hD hbchk (wrapperStmt_symbols f v_u32) id Function.injective_id
-      (wrapper_llbca_inv hD) Out hbc'
+      hD hbchk (wrapperStmt_symbols f v_u32) id Function.injective_id rfl
+      (wrapper_llbca_inv hD) Out (by rw [LLBCA.LftCtx.ofBC_toBC]; exact hbc')
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA
   rw [wrapperStmt_subst] at hevalL
@@ -132,10 +139,10 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
   | @state r Γ' Ω' Ω_l' hr hl henv' =>
       subst hr hl
       obtain ⟨S', hS', hinvS'⟩ := hrel
-      obtain ⟨hinvA', σ', hσ', hmem⟩ := houtSim
+      obtain ⟨-, hinvA', σ', hσ', hmem⟩ := houtSim
       obtain ⟨Ω_bc, heq, hlook⟩ := hOut _ hmem
       simp only [BC.Outcome.state.injEq] at heq
-      obtain ⟨rfl, rfl, rfl⟩ := heq
+      obtain ⟨rfl, -, rfl⟩ := heq
       have henvP : S'.env = [.binding wrapperVar wrapperBlock] :=
         PL.Sim.EvalStmt.env_eq hevalP .unit S' hS'
       obtain ⟨-, -, σ, -, hrelEnv⟩ := hinvS'

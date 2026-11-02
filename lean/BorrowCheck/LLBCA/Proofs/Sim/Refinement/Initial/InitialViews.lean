@@ -29,8 +29,8 @@ def InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow k β₀ σ₀ β σ =>
       (ℓ, α₀, α, τ) = (k, β₀, β, σ) ∧
         BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
-  | .adt T n cons αs τs vs, .adt T' n' cons' βs σs ws =>
-      (T, n, cons, αs, τs) = (T', n', cons', βs, σs) ∧
+  | .adt T n cons αs τs vs ηs τ_h_0?, .adt T' n' cons' βs σs ws ηs' τ'_h_0? =>
+      (T, n, cons, αs, τs, ηs, τ_h_0?) = (T', n', cons', βs, σs, ηs', τ'_h_0?) ∧
         InitialViewsList D Δ Γ vs ws
   | .bot (some v) τ, .bot (some w) σ =>
       τ = σ ∧ InitialViews D Δ Γ v w
@@ -77,7 +77,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | fakeMutLoan α v => exact ⟨rfl, InitialViews.refl v⟩
   | shrLoan vis ℓ α v => exact ⟨rfl, InitialViews.refl v⟩
   | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
-  | adt T n cons αs τs vs => exact ⟨rfl, InitialViewsList.refl vs⟩
+  | adt T n cons αs τs vs ηs => exact ⟨rfl, InitialViewsList.refl vs⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => rfl
   | deadShrBorrow α τ₀ τ => rfl
   | bot v τ =>
@@ -340,8 +340,9 @@ private theorem shrLoan_toBC_congr {vis : Bool} {ℓ : LoanId}
 
 private theorem adt_toBC_congr {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value}
+    {ηs : List Lifetime}
     (h : ws.map Value.toBC = vs.map Value.toBC) :
-    (Value.adt T n cons αs τs ws).toBC = (Value.adt T n cons αs τs vs).toBC := by
+    (Value.adt T n cons αs τs ws ηs τ_h_0?).toBC = (Value.adt T n cons αs τs vs ηs τ_h_0?).toBC := by
   cases cons with
   | false =>
       cases αs with
@@ -513,7 +514,7 @@ theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 /-- Shared typing survives simultaneous initial-view decreases throughout a
     well-formed value, including under opaque and retained-value wrappers. -/
 theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
+    {Γ Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {v w : Value} {σ : BC.Value}
     (hrel : InitialViews D Δ Γ v w)
     (hw : w.WellFormed D Δ Γwf Αwf allowDead)
@@ -886,7 +887,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | h_8 | h_9 | h_10 | h_12 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq
           cases heq
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hex hf hlen hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel
       split at hrel
@@ -896,18 +897,35 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           rcases hrel with ⟨hh, hr⟩
           cases hh
           have hlen' := hr.forall₂.length_eq
-          refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+          refine .adt rfl hσ hT hlenα hlenτ hc hm hex hf (hlen'.symm.trans hlen) ?_
           intro i hi hi'
           have hri := hr.forall₂.get (by omega) hi
-          exact ih i (by omega) hi' hri (Values.WellFormed.get hw.2.1 i hi)
+          exact ih i (by omega) hi' hri (Values.WellFormed.get hw.1 i hi)
       case h_17 =>
           cases hrel
-          exact .adt rfl hσ hT hlenα hlenτ hc hm hf hlen hs
+          exact .adt rfl hσ hT hlenα hlenτ hc hm hex hf hlen hs
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7
       | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq
           cases heq
-  | cons hv hσ hlenτ hc hlen hs ih =>
+  | adtExists hv hσ hT hm hex hs =>
+      rw [hv] at hrel
+      unfold InitialViews at hrel
+      split at hrel
+      case h_10 =>
+          rename_i heq
+          cases heq
+          rcases hrel with ⟨hh, -⟩
+          cases hh
+          exact .adtExists rfl hσ hT hm hex hs
+      case h_17 =>
+          cases hrel
+          exact .adtExists rfl hσ hT hm hex hs
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7
+      | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
+          rename_i heq
+          cases heq
+  | cons hv hσ hlenτ hc hcons hlen hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel
       split at hrel
@@ -917,13 +935,13 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           rcases hrel with ⟨hh, hr⟩
           cases hh
           have hlen' := hr.forall₂.length_eq
-          refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
+          refine .cons rfl hσ hlenτ hc hcons (hlen'.symm.trans hlen) ?_
           intro i hi
           have hri := hr.forall₂.get (by omega) hi
-          exact ih i (by omega) hri (Values.WellFormed.get hw.2.1 i hi)
+          exact ih i (by omega) hri (Values.WellFormed.get hw.1 i hi)
       case h_17 =>
           cases hrel
-          exact .cons rfl hσ hlenτ hc hlen hs
+          exact .cons rfl hσ hlenτ hc hcons hlen hs
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7
       | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15 | h_16 =>
           rename_i heq
@@ -947,7 +965,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           rename_i heq
           cases heq
   | @mutLoanRight Γ v σ α τ hσ hs ih =>
-      exact .mutLoanRight hσ (ih (hrel.mono (BC.Ctx.Le.kill_self Γ α)) hw)
+      exact .mutLoanRight hσ (ih (hrel.mono (LftCtx.ctxLe_kill_self Γ α)) hw)
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hrel hw)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel

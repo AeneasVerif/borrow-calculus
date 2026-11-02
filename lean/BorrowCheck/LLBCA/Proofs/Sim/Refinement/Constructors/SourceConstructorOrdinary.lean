@@ -68,14 +68,14 @@ theorem ConstructorRefines.subtypeRec
         (fun i hi => (h i hi (by omega)).subtypeRec hD
           ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, T_d, hT, hc, hex, hlen, h⟩ := h
       have hadt := Value.WellFormed.adt_iff.mp hw
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hadt.2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
       obtain ⟨⟨Td, hd, ha, _⟩, _, _⟩ := id hadt
       obtain rfl := hT.unique hd
       exact .consAdt rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
-        (fun _ _ => .refl rfl) hc rfl hlen.symm
+        (fun _ _ => .refl rfl) hc hex rfl hlen.symm
         (fun i hi => (h i hi (by omega)).subtypeRec hD
           (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega)))
   case h_9 =>

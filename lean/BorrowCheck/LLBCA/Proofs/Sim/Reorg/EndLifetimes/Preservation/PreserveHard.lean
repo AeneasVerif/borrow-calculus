@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 namespace BorrowCheck.LLBCA
 
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -48,7 +48,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
-    (hpayloads : Call.varPayloads new = Call.varPayloads old) :
+    (hpayloads : Call.varPayloads new = Call.varPayloads old)
+    (hkept : Value.ListsKept old new) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -97,14 +98,15 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed hnosb hread
       htransform htargetRootWf
       hstep.symbolicOrigin hstep.conditionalOrigin
-  exact ⟨⟨hinv.group, hlocalPres.endable,
+  exact ⟨⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocalPres.endable,
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
     Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
       hinv.wellFormed hwf' hwrite,
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
-    hstep.borrowDepAcyclic hinv.borrowDepAcyclic⟩,
+    hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
+    ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.write_kept hread hwrite hkept⟩⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

@@ -55,8 +55,8 @@ inductive Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
       T_d.typeVars.length = τs.length →
       n < T_d.constructors.length →
       (T_d.ctor n).fields.length = υs.length →
-      (∀ k (hk : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length) (hk' : k < υs.length),
-        Compat D (T_d.fieldTypes n T_d.emptyLftArgs τs)[k] υs[k]) →
+      (∀ k (hk : k < (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n)).length) (hk' : k < υs.length),
+        Compat D (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n))[k] υs[k]) →
       (∀ υ ∈ υs, WellFormed D Δ υ) →
       WellFormed D Δ v
   | box : ∀ {v τ : Value},

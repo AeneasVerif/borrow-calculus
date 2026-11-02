@@ -11,7 +11,7 @@ public import BorrowCheck.LLBCA.Refinement
 namespace BorrowCheck.LLBCA
 
 theorem RawRefine.simInv_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) : LLBC.SimInv D Δ Γ Ω' := by
   induction h with
   | subtype hsub => exact ⟨hsub.weak_preservation hs.1, hsub.closedCycles hs.2⟩

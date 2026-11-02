@@ -22,7 +22,7 @@ private theorem resBorrow_observer_inj {α : Option BC.LftVar} {p f q g : BC.Val
 /-- A reserved view can be observed as a mutable-borrow view when this actual
     value already supports a live mutable-borrow observation. -/
 theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {allow : Bool}
     {v : Value} {α : Option BC.LftVar} {β γ : Lifetime}
     {p f oldPromise oldCurrent : BC.Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
@@ -85,7 +85,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
-  | botBot he ht | adt he ht | cons he ht => cases ht
+  | botBot he ht | adt he ht | adtExists he ht | cons he ht => cases ht
   | fnPtr he ht => cases ht
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by sizeOf v
@@ -97,7 +97,7 @@ decreasing_by
     omega
 
 theorem SharedSubtypeVT.activatedBorrow_reserved_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {allow : Bool}
     {α β : Option Lifetime} {reservation : Option BC.LftVar} {observer : Lifetime}
     {p f promise future : BC.Value} {child : Value}
     (hD : D.WellFormed)
@@ -135,7 +135,8 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget
       | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
       | activatedResLoan he htarget | box he htarget | tuple he htarget
-      | botBot he htarget | adt he htarget | cons he htarget => cases htarget
+      | botBot he htarget | adt he htarget | adtExists he htarget | cons he htarget =>
+        cases htarget
       | fnPtr he htarget => cases he
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
       | mutLoan he | virtualMutLoan he | activatedResLoanSkip he

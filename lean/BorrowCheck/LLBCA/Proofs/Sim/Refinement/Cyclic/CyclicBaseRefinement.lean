@@ -58,7 +58,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
       simp only [CyclicRepr.SpineVis]
       exact CyclicRepr.SpineVis.set hget
         (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q hv hget hp hout hw ih =>
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs τ_h_0? i Pi Q hv hget hp hout hw ih =>
       subst_vars
       cases cons with
       | false => simp only [CyclicRepr.SpineVis]
@@ -69,7 +69,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
 
 
 theorem EnvWrite.refine_cyclicBase_raw
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -151,7 +151,7 @@ theorem EnvWrite.refine_cyclicBase_images
 
 
 theorem EnvWrite.refine_cyclicBase
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -172,10 +172,10 @@ theorem EnvWrite.refine_cyclicBase
       (h : (Value.cyclicResBorrow ℓ A b₀ β future₀ future old suffix).AllValidLifetimes Ξ) :
       (Value.cyclicResBorrow ℓ A b₀ β future₀ future new suffix).AllValidLifetimes Ξ :=
     ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, hlive Ξ h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
-  have hf (Ξ : BC.LftCtx)
+  have hf (Ξ : LftCtx)
       (h : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).Frozen Ξ) :
       (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).Frozen Ξ :=
-    ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hfrozen Ξ h.2.2.2.2.1, h.2.2.2.2.2⟩
+    ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hfrozen Ξ.hiddenFrozen h.2.2.2.2.1, h.2.2.2.2.2⟩
   have hmb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).MutBorrowLinked D Δ Γ Ω := by
     intro Q k a₀ α p₀ p current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
@@ -210,7 +210,7 @@ theorem EnvWrite.refine_cyclicBase
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot ht
+          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by
@@ -266,7 +266,7 @@ theorem EnvWrite.refine_cyclicBase
 /-- Rebase a cyclic reserved borrow to its matching owner's pre-write current
 image. The write can change that current, but only decreases its image. -/
 theorem EnvWrite.rebase_cyclicBase_from_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime}
     {vis : Bool} {future₀ future old f_l : BC.Value} {suffix ts_l : List BC.Value}
     {current : Value}
@@ -301,11 +301,11 @@ theorem EnvWrite.rebase_cyclicBase_from_current
   have hcurrentW := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
   have hparity : Ω.CyclicResPairsUnderVar :=
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
-  have hnewFrozen (Ξ : BC.LftCtx)
+  have hnewFrozen (Ξ : LftCtx)
       (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
         Read b.2 P (.var name payload) → payload.Frozen Ξ)
       (hvar : PathElem.var ∈ π.projs) :
-      BCValueAllFrozenDeep Ξ current.toBC :=
+      BCValueAllFrozenDeep Ξ.hiddenFrozen current.toBC :=
     (hparity.current_frozen_of_borrow_underVar hvars hl hr hvar).toBCDeep
   have hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ := by
@@ -381,7 +381,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot ht
+          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by

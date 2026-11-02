@@ -30,7 +30,7 @@ def erase (ℓ : LoanId) (v : Value) : Value :=
   | .shrLoan vis k α v => if k = ℓ then erase ℓ v else .shrLoan vis k α (erase ℓ v)
   | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
   | .box v => .box (erase ℓ v)
-  | .adt T tag cons αs ts vs => .adt T tag cons αs ts (vs.map (erase ℓ))
+  | .adt T tag cons αs ts vs ηs τ_h_0? => .adt T tag cons αs ts (vs.map (erase ℓ)) ηs τ_h_0?
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (erase ℓ v)) τ
 termination_by sizeOf v
@@ -84,7 +84,7 @@ theorem erase_fresh {ℓ : LoanId} {v : Value} (hf : ℓ ∉ v.loans) : erase �
       | some v =>
           simp only [Value.loans] at hf
           simp only [erase, erase_fresh hf]
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs τ_h_0? =>
       simp only [Value.loans] at hf
       simp only [erase, erase_list_fresh hf]
 termination_by sizeOf v
@@ -144,10 +144,10 @@ theorem erase_written {ℓ : LoanId} {α : Option Lifetime} {v va out : Value} {
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
         rw [← he, List.set_getElem_self]
       simp only [erase, List.map_set, hvs, hi, hset]
-  | @fieldAdt v new out vi vi' T tag cons αs ts vs i P Q hv hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs ts vs ηs τ_h_0? i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hchild : Read vi Q va := hr.after_child (by simp [Value.childAt, hg])
-      have hrc : Read (.adt T tag cons αs ts vs) [.field i] vi :=
+      have hrc : Read (.adt T tag cons αs ts vs ηs τ_h_0?) [.field i] vi :=
         .fieldAdt rfl hg rfl (.base rfl rfl)
       have hfi : ℓ ∉ vi.loans := fun h => hf (hrc.loans_subset ℓ h)
       have hi := ih hchild hfi he
@@ -178,7 +178,7 @@ theorem erase_box_inv {ℓ : LoanId} {v w : Value}
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrBorrow k α₀ τ₀ α τ | adt T tag cons αs ts vs | fnPtr =>
+  | shrBorrow k α₀ τ₀ α τ | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       simp only [erase, reduceCtorEq] at h
 
 theorem erase_mutBorrow_inv {ℓ k : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -196,7 +196,7 @@ theorem erase_mutBorrow_inv {ℓ k : LoanId} {α₀ : Lifetime} {α : Option Lif
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_shrBorrow_inv {ℓ k : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -214,7 +214,7 @@ theorem erase_shrBorrow_inv {ℓ k : LoanId} {α₀ : Lifetime} {τ₀ : BC.Valu
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_cml_inv {ℓ k : LoanId} {vis : Bool} {α : Option Lifetime} {τ : BC.Value}
@@ -232,7 +232,7 @@ theorem erase_cml_inv {ℓ k : LoanId} {vis : Bool} {α : Option Lifetime} {τ :
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_cmb_inv {ℓ k : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value} {v w : Value}
@@ -249,7 +249,7 @@ theorem erase_cmb_inv {ℓ k : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_sl_inv {ℓ k : LoanId} {vis : Bool} {α : Option Lifetime} {v w : Value}
@@ -266,7 +266,7 @@ theorem erase_sl_inv {ℓ k : LoanId} {vis : Bool} {α : Option Lifetime} {v w :
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_bot_inv {ℓ : LoanId} {τ : BC.Value} {v w : Value}
@@ -283,7 +283,7 @@ theorem erase_bot_inv {ℓ : LoanId} {τ : BC.Value} {v w : Value}
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_vml_inv {ℓ : LoanId} {α₀ α : Lifetime} {τ : BC.Value} {ts : List BC.Value}
@@ -300,7 +300,7 @@ theorem erase_vml_inv {ℓ : LoanId} {α₀ α : Lifetime} {τ : BC.Value} {ts :
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_fml_inv {ℓ : LoanId} {α : Option Lifetime} {v w : Value}
@@ -317,7 +317,7 @@ theorem erase_fml_inv {ℓ : LoanId} {α : Option Lifetime} {v w : Value}
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_tuple_inv {ℓ : LoanId} {vs : List Value} {w : Value}
@@ -334,13 +334,14 @@ theorem erase_tuple_inv {ℓ : LoanId} {vs : List Value} {w : Value}
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem erase_adt_inv {ℓ : LoanId} {T : String} {tag : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value} {w : Value}
-    (h : erase ℓ w = .adt T tag cons αs ts vs) (hn : freshHead ℓ w = false) :
-    ∃ ws, w = .adt T tag cons αs ts ws ∧ ws.map (erase ℓ) = vs := by
+    {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime} {τ_h_0? : Option BC.Value} {w : Value}
+    (h : erase ℓ w = .adt T tag cons αs ts vs ηs τ_h_0?) (hn : freshHead ℓ w = false) :
+    ∃ ws, w = .adt T tag cons αs ts ws ηs τ_h_0? ∧ ws.map (erase ℓ) = vs := by
   cases w with
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan =>
@@ -352,7 +353,7 @@ theorem erase_adt_inv {ℓ : LoanId} {T : String} {tag : Nat} {cons : Bool}
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 private theorem read_step {ℓ : LoanId} {v child r : Value} {e : PathElem} {P Q : PathElems}
@@ -431,7 +432,7 @@ theorem childAt_erase {ℓ : LoanId} {v : Value} (hn : freshHead ℓ v = false) 
   | lit tag lv | var a v | tuple vs | mutLoan vis k α₀ α τ ts | mutBorrow k α₀ α τ₀ τ v
   | cyclicMutLoan vis k Α_c α τ ts | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v
   | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v | shrBorrow k α₀ τ₀ α τ
-  | box v | adt T tag cons αs ts vs | resBorrow | cyclicResBorrow | resLoan
+  | box v | adt T tag cons αs ts vs ηs τ_h_0? | resBorrow | cyclicResBorrow | resLoan
   | cyclicResLoan | activatedResBorrow | activatedResLoan | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
@@ -448,7 +449,7 @@ theorem freshHead_true {ℓ : LoanId} {v : Value} (h : freshHead ℓ v = true) :
   | lit tag lv | var a v | tuple vs | mutLoan vis k α₀ α τ ts | mutBorrow k α₀ α τ₀ τ v
   | deadMutBorrow α tp tc ov | cyclicMutLoan vis k Α_c α τ ts | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v
   | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v | shrBorrow k α₀ τ₀ α τ
-  | deadShrBorrow α τ ov | box v | adt T tag cons αs ts vs | bot ov τ
+  | deadShrBorrow α τ ov | box v | adt T tag cons αs ts vs ηs τ_h_0? | bot ov τ
   | ifThenElse
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan | fnPtr =>
       cases h
@@ -464,7 +465,7 @@ private theorem child_size {v w : Value} {e : PathElem} (h : v.childAt e = some 
           simp only [Value.ifThenElse.sizeOf_spec]
           omega
       | var | deref | loan | cycle | bot | field => simp only [Value.childAt, reduceCtorEq] at h
-  | tuple vs | adt T tag cons αs ts vs =>
+  | tuple vs | adt T tag cons αs ts vs ηs τ_h_0? =>
       cases e with
       | field i =>
           simp only [Value.childAt] at h
@@ -631,7 +632,7 @@ theorem erase_shape (ℓ : LoanId) (v : Value) :
       apply List.map_congr_left
       intro v hv
       exact erase_shape ℓ v
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs τ_h_0? =>
       cases cons with
       | false =>
           cases αs with
@@ -653,7 +654,7 @@ private theorem path_assoc (π : Path) (P Q : PathElems) :
 
 theorem enter_erased_path {ℓ : LoanId} {v w : Value} {P : PathElems}
     (he : erasePath ℓ v P = some []) (hr : Read v P w)
-    {Γ : BC.LftCtx} {Ω : Env} {π ρ : Path} {Q : Projs} {out : Value}
+    {Γ : LftCtx} {Ω : Env} {π ρ : Path} {Q : Projs} {out : Value}
     (hp : PlaceEval Γ Ω (π ++ P) w Q .immut out ρ) : PlaceEval Γ Ω π v Q .immut out ρ := by
   induction P generalizing v π with
   | nil =>
@@ -685,7 +686,7 @@ theorem enter_erased_path {ℓ : LoanId} {v w : Value} {P : PathElems}
             obtain ⟨R, hR, hnil⟩ := Option.map_eq_some_iff.mp he
             cases hnil
 
-private theorem lift_normalized {ℓ : LoanId} {Γ : BC.LftCtx} {Ω : Env}
+private theorem lift_normalized {ℓ : LoanId} {Γ : LftCtx} {Ω : Env}
     {v out w : Value} {P : Projs} {ρ : Path}
     (h : ∀ {w ρ}, erase ℓ w = v → freshHead ℓ w = false →
       ∃ u π, PlaceEval Γ Ω ρ w P .immut u π ∧ erase ℓ u = out)
@@ -816,7 +817,7 @@ private theorem erase_ifThenElse_inv {ℓ : LoanId} {s : SymbolId} {b : Bool}
   | resLoan | cyclicResLoan | activatedResBorrow | activatedResLoan | box | adt | fnPtr =>
       simp only [erase, reduceCtorEq] at he
 
-private theorem place_lift_core {ℓ : LoanId} {Γ : BC.LftCtx} {Ω Ω' : Env}
+private theorem place_lift_core {ℓ : LoanId} {Γ : LftCtx} {Ω Ω' : Env}
     (hsl : ∀ {π vis k α v}, EnvRead Ω π (.shrLoan vis k α v) →
       ∃ ρ w, EnvRead Ω' ρ (.shrLoan vis k α w) ∧ erase ℓ w = v)
     (hcmb : ∀ {π k α tp₀ tp tc₀ tc v Α_c}, EnvRead Ω π (.cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v) →
@@ -921,7 +922,7 @@ private theorem place_lift_core {ℓ : LoanId} {Γ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨u, ρ', hp', hu⟩ := lift_normalized (fun he hn => ih hk he hn) (ρ := ρ ++ [PathElem.field _]) hc
       exact ⟨u, ρ', .fieldAdt rfl hget hP hp', hu⟩
 
-theorem place_lift {ℓ : LoanId} {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem place_lift {ℓ : LoanId} {Γ : LftCtx} {Ω Ω' : Env}
     (hsl : ∀ {π vis k α v}, EnvRead Ω π (.shrLoan vis k α v) →
       ∃ ρ w, EnvRead Ω' ρ (.shrLoan vis k α w) ∧ erase ℓ w = v)
     (hcmb : ∀ {π k α tp₀ tp tc₀ tc v Α_c}, EnvRead Ω π (.cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v) →
@@ -951,7 +952,7 @@ theorem ids_erased {ℓ : LoanId} {v : Value} (hn : freshHead ℓ v = false) :
   | lit tag lv | var a v | tuple vs | mutLoan vis k α₀ α τ ts | mutBorrow k α₀ α τ₀ τ v
   | cyclicMutLoan vis k Α_c α τ ts | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v
   | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v | shrBorrow k α₀ τ₀ α τ
-  | box v | adt T tag cons αs ts vs | fnPtr =>
+  | box v | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       simp only [erase, Value.loanId, Value.mutBorrowId, and_self]
 
 theorem erasePath_injective {ℓ : LoanId} {v : Value} {P P' Q : PathElems}
@@ -1054,7 +1055,7 @@ theorem loanId_mem {v : Value} {ℓ : LoanId} (h : v.loanId = some ℓ) : ℓ �
   | lit tag lv | var a v | tuple vs | mutBorrow k α₀ α τ₀ τ v | deadMutBorrow α tp tc ov
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrBorrow k α₀ τ₀ α τ | deadShrBorrow α τ ov | box v
-  | adt T tag cons αs ts vs | bot ov τ | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResLoan | fnPtr =>
+  | adt T tag cons αs ts vs ηs τ_h_0? | bot ov τ | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResLoan | fnPtr =>
       cases h
 
 theorem write_root_loanId {v w new : Value} {P : PathElems}
@@ -1133,7 +1134,7 @@ theorem erase_ml_inv {ℓ k : LoanId} {vis : Bool} {α₀ α : Lifetime} {τ : B
   | lit tag lv | var a u | tuple vs | mutLoan vis k α₀ α τ ts
   | mutBorrow k α₀ α τ₀ τ u | cyclicMutLoan vis k Α_c α τ ts
   | cyclicMutBorrow k Α_c α tp₀ tp tc₀ tc u | virtualMutLoan α₀ α u τ ts | fakeMutLoan α u
-  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs | fnPtr =>
+  | shrLoan vis k α u | shrBorrow k α₀ τ₀ α τ | box u | adt T tag cons αs ts vs ηs τ_h_0? | fnPtr =>
       grind [erase, freshHead]
 
 theorem nonfresh_of_loanId {ℓ k : LoanId} {v : Value}
@@ -1156,7 +1157,7 @@ theorem compatType_erased {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId}
     (he : erase ℓ w = v) (hc : CompatType D v τ) : CompatType D w τ := by
   exact (compatible_erased hv hw he).trans hc
 
-theorem place_erase {ℓ : LoanId} {α : Option Lifetime} {Γ : BC.LftCtx}
+theorem place_erase {ℓ : LoanId} {α : Option Lifetime} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value}
     (hread : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan vis ℓ α v) Ω')
     (hf : Ω.FreshLoan ℓ) {σ σ' : Path} {w out : Value} {P : Projs} {k : Capa}
@@ -1280,6 +1281,18 @@ theorem place_erase {ℓ : LoanId} {α : Option Lifetime} {Γ : BC.LftCtx}
       refine ⟨ρ', .fieldAdt rfl ?_ hP hp'⟩
       simp [List.getElem?_map, hg]
 
+/-- `Value.StrongAdtHere` is read off the root's metadata, which the erasure keeps. -/
+private theorem strongAdtHere_of_erase {D : BC.DeclCtx} {ℓ : LoanId} {u : Value}
+    (h : (erase ℓ u).StrongAdtHere D) : u.StrongAdtHere D := by
+  intro T n cons αs? τs vs ηs τ_h_0? hu
+  subst hu
+  obtain ⟨h₁, h₂, h₃⟩ := h T n cons αs? τs (vs.map (erase ℓ)) ηs τ_h_0? (by rw [erase])
+  refine ⟨h₁, h₂, fun αs τ_h_0 hα hc hη hτ => ?_⟩
+  subst hα hc
+  have h := h₃ αs τ_h_0 rfl rfl hη hτ
+  rw [erase] at h
+  simpa only [Value.toBC] using h
+
 theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
@@ -1301,7 +1314,16 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨Q, w, hn, he, hnf⟩ := env_read_lift hr hw hf h
     obtain ⟨u, rfl, hu⟩ := erase_cmb_inv he hnf
     exact ⟨_, u, hn, hu⟩
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro ρ u hu
+    cases hfh : freshHead ℓ u with
+    | true =>
+        intro _ _ _ _ _ _ _ _ he
+        subst he
+        simp [freshHead] at hfh
+    | false =>
+        obtain ⟨Q, ho⟩ := env_read_erase hr hw hf hu hfh
+        exact strongAdtHere_of_erase (hs.strongAdt ho)
   · intro ρ ρ' k u u' hu hu' hi hi'
     by_cases hk : k = ℓ
     · subst k

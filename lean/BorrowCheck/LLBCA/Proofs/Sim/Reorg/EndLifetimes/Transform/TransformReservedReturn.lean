@@ -195,7 +195,7 @@ private theorem Write.clear_cml_target {source cut : Value} {P Q : PathElems}
     cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hb (by intro he; cases he)
   exact (hw.read_disjoint_value ⟨hnp, hnq⟩).mpr hr
 
-private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source cut old : Value} {P Q : PathElems} {p₀ p c₀ c : BC.Value}
     {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
@@ -220,7 +220,7 @@ private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback (hsw.read hs).cyclicMutBorrow_child
     exact ⟨before, hs, fun ht => .transRule hsub ht⟩
 
-private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target old new : Value} {P Q : PathElems}
     {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
@@ -250,7 +250,7 @@ private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     exact ⟨nextCurrent, houter.readback, fun ht => .transRule hsub ht⟩
   · exact ⟨current, (hw.read_disjoint_value ⟨hn, hpre⟩).mpr hr, fun ht => ht⟩
 
-private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p q : Path} {old new : Value}
     {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
@@ -312,7 +312,7 @@ private theorem return_types_target {D Δ Γ} {a : ReservedDescriptor} {b : Opti
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
-private theorem Write.clear_reserved_origin {D Δ Γ source cut old P Q p c v}
+private theorem Write.clear_reserved_origin {D Δ source cut old P Q p c v} {Γ : LftCtx}
     {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
     (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
@@ -338,7 +338,7 @@ private theorem Write.clear_reserved_origin {D Δ Γ source cut old P Q p c v}
     obtain ⟨d₀, hd₀, hrel⟩ := return_types_origin hrel
     exact ⟨root, d₀, hs, hd₀, hrel⟩
 
-private theorem Write.reserved_target_outside {D Δ Γ source target old new P Q v}
+private theorem Write.reserved_target_outside {D Δ source target old new P Q v} {Γ : LftCtx}
     {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : Read source P old) (hw : Write source P new target)
@@ -398,7 +398,7 @@ private theorem Write.clear_ownedLoan_origin {source cut : Value} {P Q : PathEle
 
 section Return
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
   {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut returned : Value} {P : PathElems}

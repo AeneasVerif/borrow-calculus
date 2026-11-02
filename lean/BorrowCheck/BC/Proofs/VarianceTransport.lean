@@ -283,7 +283,8 @@ theorem TypeDecl.fieldTypes_noEmptyLifetime {D : DeclCtx} (hD : D.WellFormed)
     {βs : List (Option Lifetime)} {υs : List Value}
     (hlen : U_d.lifetimes.length = βs.length)
     (hβ : ∀ β ∈ βs, β ≠ none) (hυ : ∀ υ ∈ υs, υ.noEmptyLifetime)
-    {n : Nat} {f : Value} (hf : f ∈ U_d.fieldTypes n βs υs) :
+    {n : Nat} {γs : List (Option Lifetime)} (hlenγ : γs.length = (U_d.ctorExists n).length)
+    (hγ : ∀ γ ∈ γs, γ ≠ none) {f : Value} (hf : f ∈ U_d.fieldTypes n βs υs γs) :
     f.noEmptyLifetime := by
   obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hf
   have hctor : U_d.ctor n ∈ U_d.constructors := by
@@ -291,11 +292,16 @@ theorem TypeDecl.fieldTypes_noEmptyLifetime {D : DeclCtx} (hD : D.WellFormed)
     cases hn : U_d.constructors[n]? with
     | none => rw [hn] at hg; simp at hg
     | some Ctor => simpa using List.mem_of_getElem? hn
-  refine Value.noEmptyLifetime_substDecl (by simpa using hlen) (fun b hb => ?_) hυ
+  rw [TypeDecl.mapIdx_getD_of_length hlen.symm]
+  refine Value.noEmptyLifetime_substDecl (T_d := U_d.ctorBinders n)
+    (by simp [TypeDecl.ctorBinders, hlen, hlenγ]) (fun b hb => ?_) hυ
     ((hD.typeDecl hd).1.2.1 _ hctor g hg) ?_
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
-    simpa using hβ a ha
-  · exact fun a ha => ((hD.typeDecl hd).1.1 _ hctor g hg).1 ha
+    rcases List.mem_append.mp ha with ha | ha
+    · simpa using hβ a ha
+    · simpa using hγ a ha
+  · exact fun a ha => TypeDecl.mem_ctorBinders_boundLifetimes.mpr
+      (((hD.typeDecl hd).1.1 _ hctor g hg).1 ha)
 
 /-- Shifting the bound lifetimes does not change the type variables. -/
 theorem Value.tyvars_shiftLft_eq (c : Nat) : ∀ v : Value, (v.shiftLft c).tyvars = v.tyvars := by
@@ -1664,7 +1670,7 @@ theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) :
     (U_d.lifetimes.map LftBinder.name).Nodup ∧
       (U_d.typeVars.map TyVarBinder.name).Nodup :=
-  ⟨(hD.typeDecl hd).1.2.2.2.1, (hD.typeDecl hd).1.2.2.2.2.1⟩
+  ⟨(hD.typeDecl hd).1.lifetimes_nodup, (hD.typeDecl hd).1.typeVars_nodup⟩
 
 /-- The declared field types of any constructor index contain no empty lifetime. -/
 theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
@@ -1699,23 +1705,26 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hd : D.HasTypeDecl U U_d)
     (hadt : WfDeclTy D p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
-    (hk : k < (U_d.fieldTypes n βs υs).length) :
-    WfDeclTy D p T_d ((U_d.fieldTypes n βs υs)[k]) := by
+    (hex : U_d.ctorExists n = [])
+    (hk : k < (U_d.fieldTypes n βs υs []).length) :
+    WfDeclTy D p T_d ((U_d.fieldTypes n βs υs [])[k]) := by
   obtain ⟨hnd, hndt⟩ := hD.lookup_nodup hd
   obtain ⟨hlα, hcl, hlτ, hυ⟩ := WfVariance.adt_inv hd hadt.variance
   have hwadt := Value.WellFormed.adt_iff.mp hadt.wf
   have hυc : ∀ v ∈ υs, v.Closed := fun v hv => (hwadt.2.1 v hv).closed
-  have hk' : k < (U_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes] using hk
+  have hk' : k < (U_d.ctor n).types.length := by
+    simpa only [TypeDecl.length_fieldTypes] using hk
   have hg := hD.ctor_wfVariance hd n (List.getElem_mem hk')
   have hne := hadt.noEmpty
   simp only [Value.noEmptyLifetime] at hne
   refine ⟨?_, TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk,
-    TypeDecl.fieldTypes_noEmptyLifetime hD hd hlα.symm ?_ hne.2 (List.getElem_mem hk), ?_, ?_⟩
+    TypeDecl.fieldTypes_noEmptyLifetime hD hd hlα.symm ?_ hne.2 (by simp [hex]) (by simp)
+      (List.getElem_mem hk), ?_, ?_⟩
   · have hres := WfVariance.substDecl_comp hnd hndt hlα hcl hlτ hυ hυc _ _
       (Nat.lt_succ_self _) hg (ext := []) (by simp) (by simp)
     rw [TypeDecl.extendLfts_nil, TypeDecl.extendArgsOpt_nil hlα, Variance.compose_covariant]
       at hres
-    simpa [TypeDecl.fieldTypes] using hres
+    simpa [TypeDecl.fieldTypes_of_ctorExists_nil hex] using hres
   · intro β hβ hnone
     exact hne.1 _ (List.mem_map_of_mem hβ) (by rw [hnone]; rfl)
   · intro a ha
@@ -1723,7 +1732,8 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
     have hsub : ∀ x ∈ (Value.adt U (βs.map LftVar.ofOpt) υs).allLifetimes,
         x ∈ T_d.boundLifetimes := hadt.lftScoped
     refine Value.not_mem_allLifetimes_substDecl (T_d := U_d) (αs := βs.map LftVar.ofOpt)
-      (τs := υs) (b := a) ((U_d.ctor n).types[k]) ?_ ?_ (by simpa [TypeDecl.fieldTypes] using ha)
+      (τs := υs) (b := a) ((U_d.ctor n).types[k]) ?_ ?_
+      (by simpa [TypeDecl.fieldTypes_of_ctorExists_nil hex] using ha)
     · intro α hα hmem
       exact hnot (hsub a (by
         simp only [Value.allLifetimes, Finset.mem_union]
@@ -1736,29 +1746,33 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
         right
         exact Values.mem_foldl_allLifetimes hv hmem))
   · intro a ha
-    simp only [TypeDecl.fieldTypes, List.getElem_map] at ha
+    simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, List.getElem_map] at ha
     exact hadt.fnv a (Value.InFnVars.substDecl_adt hd hndt hlτ
       (fun b hb => hD.ctor_fnVars hd n (List.getElem_mem hk') hb) ha)
 
 /-- The lifetimes of the declared field types are binders of the declaration. -/
 theorem DeclCtx.WellFormed.ctor_lftScoped (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    (hex : U_d.ctorExists n = [])
     {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
-    ∀ a ∈ τ.allLifetimes, a ∈ U_d.boundLifetimes :=
-  fun _ ha => ((hD.consistent hd).1 _ (by
+    ∀ a ∈ τ.allLifetimes, a ∈ U_d.boundLifetimes := fun a ha => by
+  have h := ((hD.consistent hd).1 _ (by
     simp only [TypeDecl.ctor] at hτ ⊢
     cases hn : U_d.constructors[n]? with
     | none => rw [hn] at hτ; simp at hτ
     | some C => simpa using List.mem_of_getElem? hn) τ hτ).1 ha
+  simp only [TypeDecl.ctorExists] at hex
+  simpa [hex] using h
 
 /-- Every declared field type of every constructor is a `WfDeclTy` of its own
     declaration, at covariant polarity. -/
 theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    (hex : U_d.ctorExists n = [])
     {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     WfDeclTy D .covariant U_d τ :=
   ⟨hD.ctor_wfVariance hd n hτ, hD.ctor_wellFormed hd n hτ,
-    hD.ctor_noEmptyLifetime hd n hτ, hD.ctor_lftScoped hd n hτ, hD.ctor_fnVars hd n hτ⟩
+    hD.ctor_noEmptyLifetime hd n hτ, hD.ctor_lftScoped hd n hex hτ, hD.ctor_fnVars hd n hτ⟩
 
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/

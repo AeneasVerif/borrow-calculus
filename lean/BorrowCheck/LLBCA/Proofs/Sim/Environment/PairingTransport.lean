@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
     forgettable. The forgettability index is inert at `inside = true`, so the
     current may be well formed at any index. -/
 theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead allowTarget : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α_w : BC.LftSet} {β₀ β : Lifetime}
@@ -28,7 +28,7 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
 
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/
-structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
+structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop where
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
       {p_l f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
@@ -55,11 +55,11 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
 
-theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
   ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
 
-theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Ω.ReservedPairs D Δ Γ)
     (hb : ∀ {π v}, (v.loanId ≠ none ∨ v.mutBorrowId ≠ none) →
       EnvRead Ω' π v → ∃ π₀, EnvRead Ω π₀ v)

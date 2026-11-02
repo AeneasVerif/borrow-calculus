@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 namespace BorrowCheck.LLBCA
 
 theorem MatchPreparation.read_crl
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {future : BC.Value} {suffix : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -31,7 +31,7 @@ theorem MatchPreparation.read_crl
   exact ⟨ts, c, hr'⟩
 
 theorem MatchPreparation.read_crb
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {pre : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future initial : BC.Value} {suffix : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -66,16 +66,16 @@ theorem EnvRead.cyclicSnapshot_crl_current
   exact hr'.append (.cyclicResLoan rfl rfl (.base rfl rfl))
 
 theorem PlaceEval.crb_step
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
+    {Γ : LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future initial : BC.Value} {suffix : List BC.Value}
     {T : String} {n : Nat} {cons : Bool} {as : Option (List (Option Lifetime))}
-    {args : List BC.Value} {vs : List Value}
+    {args : List BC.Value} {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
     (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix) (.deref :: Q) .immut
-      (.adt T n cons as args vs) π) :
+      (.adt T n cons as args vs ηs τ_h_0?) π) :
     ∃ π_l vis β_l f ts current,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs) π := by
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs ηs τ_h_0?) π := by
   cases hp with
   | ifThenElse hv => cases hv
   | cyclicResBorrow hv hQ hk hl hp =>
@@ -89,7 +89,7 @@ theorem PlaceEval.crb_step
 
 
 theorem Call.SupportedMatchPreparation.finish_reserved_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ : Env}
     {pre π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime} {vis : Bool}
     {future₀ future base f_l initial η : BC.Value} {suffix ts_l : List BC.Value} {current w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

@@ -23,8 +23,8 @@ def CurrentViews (D : BC.DeclCtx) (Γ_s : BC.LftCtx) : Value → Value → Prop
       (vis, ℓ, α) = (vis', k, β) ∧ CurrentViews D Γ_s v w
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow k β₀ σ₀ β σ =>
       (ℓ, α₀, τ₀, α) = (k, β₀, σ₀, β) ∧ BC.Compat D σ τ
-  | .adt T n true αs τs vs, .adt T' n' true βs σs ws =>
-      (T, n, αs, τs) = (T', n', βs, σs) ∧ CurrentViewsList D Γ_s vs ws
+  | .adt T n true αs τs vs ηs τ_h_0?, .adt T' n' true βs σs ws ηs' τ'_h_0? =>
+      (T, n, αs, τs, ηs, τ_h_0?) = (T', n', βs, σs, ηs', τ'_h_0?) ∧ CurrentViewsList D Γ_s vs ws
   | v, w => v = w
 
 def CurrentViewsList (D : BC.DeclCtx) (Γ_s : BC.LftCtx) :
@@ -45,7 +45,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
       exact ⟨rfl, CurrentViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, Or.inr rfl⟩
   | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs =>
       cases cons with
       | false => rfl
       | true => exact ⟨rfl, CurrentViewsList.refl vs⟩
@@ -124,7 +124,7 @@ theorem CurrentViewsList.set {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
           exact ⟨h, CurrentViewsList.refl vs⟩
       | succ i => exact ⟨CurrentViews.refl v, ih (by simpa using hget)⟩
 
-theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hspine : CurrentViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -156,7 +156,7 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
         Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans hget)
       rw [heq] at hs
       exact CurrentViewsList.set hget (ih hs rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs _ i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       cases cons with
@@ -299,8 +299,8 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
         ∃ d, w = .shrLoan vis ℓ α d ∧ CurrentViews D Γ_s c d
     | .shrBorrow ℓ α₀ τ₀ α τ =>
         ∃ σ, w = .shrBorrow ℓ α₀ τ₀ α σ ∧ BC.Compat D σ τ
-    | .adt T n true αs τs cs =>
-        ∃ ds, w = .adt T n true αs τs ds ∧ CurrentViewsList D Γ_s cs ds
+    | .adt T n true αs τs cs ηs τ_h_0? =>
+        ∃ ds, w = .adt T n true αs τs ds ηs τ_h_0? ∧ CurrentViewsList D Γ_s cs ds
     | _ => w = v := by
   unfold CurrentViews at h
   split at h
@@ -324,7 +324,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | box v | mutBorrow ℓ α₀ α τ₀ τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
           exact ⟨_, rfl, CurrentViews.refl v⟩
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
-      | adt T n cons αs τs vs =>
+      | adt T n cons αs τs vs ηs =>
           cases cons with
           | false => rfl
           | true => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
@@ -335,9 +335,9 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value} {w : Value}
-    (h : CurrentViews D Γ_s (.adt T n cons αs τs vs) w) :
-    ∃ ws, w = .adt T n cons αs τs ws ∧ CurrentViewsList D Γ_s vs ws := by
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {w : Value}
+    (h : CurrentViews D Γ_s (.adt T n cons αs τs vs ηs τ_h_0?) w) :
+    ∃ ws, w = .adt T n cons αs τs ws ηs τ_h_0? ∧ CurrentViewsList D Γ_s vs ws := by
   cases cons with
   | false =>
       have heq := h.invert
@@ -352,8 +352,9 @@ private theorem shrLoan_toBC_shape (vis : Bool) (ℓ : LoanId)
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem adt_toBC_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value)
+    (ηs : List Lifetime) :
+    (Value.adt T n cons αs τs vs ηs τ_h_0?).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false =>
       cases αs with

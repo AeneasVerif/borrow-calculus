@@ -50,7 +50,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .resBorrow .. => 0
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
-  | .adt _ _ _ _ _ vs => Values.cmbCount vs
+  | .adt _ _ _ _ _ vs _ _ => Values.cmbCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cmbCount
   | .fnPtr .. => 0
@@ -121,8 +121,8 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun Γ _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
+    (motive_2 := fun Γ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -195,7 +195,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case virtualMutLoanDeadLeft =>
-    intro _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
+    intro _ _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
     subst hv
     have h0 : 0 < vl.length := by
       simp only [List.length_cons] at hlen
@@ -227,7 +227,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case tuple =>
-    intro _ _ _ _ vs vs' hv hv' hlen _ ih
+    intro _ _ _ _ _ vs vs' hv hv' hlen _ ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -261,8 +261,8 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv'
-      hshape hshape' hlenτ hcompat hfold hlen hfields htyped ih
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ vs vs' _ _ _ _ hv hv'
+      hshape hshape' hhid hlenη hlenτ hcompat hfold _ _ hlen hfields htyped ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -290,7 +290,7 @@ theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
     {v v_f : Value} {τs : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ v τs v_f) :
     v_f.cmbCount ≤ v.cmbCount := by
-  induction τs generalizing v Λ with
+  induction τs generalizing Γ v Λ with
   | nil =>
       simp only [subtypedValSequence] at hseq
       subst hseq
@@ -324,7 +324,7 @@ private noncomputable def Value.cmbCountAt
           match vs[i]? with
           | none => none
           | some v => v.cmbCountAt P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.cmbCountAt P
@@ -436,7 +436,7 @@ private theorem Write.cmbCount_balance
       have hlist := Values.cmbCount_set_balance
         (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs ηs _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -502,7 +502,7 @@ theorem Env.cmbCount_write_balance
 
 /-- Resolve the actual disjoint cyclic reservation using the borrow's return
     sequence. Only the legal step and its strict count decrease are claimed. -/
-theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current out : Value}
@@ -512,7 +512,7 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {π_src : Path} {v_src : Value} {P_src : Projs} {Α_b : BC.LftSet}
     (hsrc : EnvRead Ω π_src v_src)
     (houter : OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b)
-    (hs : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+    (hs : subtypedValSequence D Δ Γ.seal (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
       current (p :: ts_b) out) :
     ∃ Ω₁ Ω₂,
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧

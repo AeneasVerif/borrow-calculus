@@ -33,15 +33,17 @@ private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅
     simp only [List.foldl_cons, ih, Finset.union_empty, ihs]
 
 private theorem source_loop_entry
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γf : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Γf : BC.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {Ωf : BC.Env}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E)
     (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hle : Γ.Le Γf)
+    (hle : BC.LftCtx.Le Γ Γf)
     (hsub : BC.EnvSubtype D Δ.toBC Γ (E.toBCWithSymbols ν) Ωf)
-    (hvalid : BC.Env.AllValidLifetimes Γf Ωf) :
-    ∃ E' ν', EnvSubtype D Δ Γ E E' ∧ Env.SimInvariant D Δ Γf [] E' ∧
+    (hvalid : BC.Env.AllValidLifetimes Γf Ωf)
+    (hΓfH : Γ.hidden ∩ Γf.frozen = ∅ ∧
+      ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γf.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
+    ∃ E' ν', EnvSubtype D Δ Γ E E' ∧ Env.SimInvariant D Δ (Γ.loopCtx Γf) [] E' ∧
       Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧ E'.toBCWithSymbols ν' = Ωf ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport E.outFrames E'.outFrames := by
@@ -51,7 +53,7 @@ private theorem source_loop_entry
     (actual_source_wellFormed hi η) hsub
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hvalid₀ := env_allValid_substSymbols η.symm hvalid
-  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hs₀ hvalid₀
+  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hs₀ hvalid₀ hΓfH
   refine ⟨E', η, hs, hi', η.injective, hagree, ?_, hv', ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · rw [hout]
@@ -60,7 +62,7 @@ private theorem source_loop_entry
 /-- Construct source statement executions with complete caller evidence.
 The CALL interface can recurse only on strictly smaller runtime fuel. -/
 private theorem source_statement_step
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx} {n : Nat}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
     (hLower : ∀ m, m < n → SourceStatementLayoutAt D Δ Γ₀ m ∧ SourceBlockLayoutAt D Δ Γ₀ m)
     (s : BC.Statement)
@@ -69,12 +71,29 @@ private theorem source_statement_step
   intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv hb hv hsaved hbc
+  have hΓh : Γ.hidden ⊆ Γ.live := ht.hiddenLive
+  have hHempty : Γ.hidden = ∅ := LftCtx.lift_hidden_empty hΓh hinv
+  have hΓfH : ∀ Ξf : BC.LftCtx, (Γ.lift Ξ σ.applyLft).hidden ∩ Ξf.frozen = ∅ ∧
+      ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Ξf.constraints →
+        α ∉ (Γ.lift Ξ σ.applyLft).hidden ∧ β ∉ (Γ.lift Ξ σ.applyLft).hidden := by
+    intro Ξf
+    change Γ.hidden ∩ Ξf.frozen = ∅ ∧ ∀ α β, _ → α ∉ Γ.hidden ∧ β ∉ Γ.hidden
+    rw [hHempty]
+    exact ⟨Finset.empty_inter _, fun _ _ _ => ⟨Finset.notMem_empty _, Finset.notMem_empty _⟩⟩
+  have hliftBC : (Γ.lift Ξ σ.applyLft).toBC = liftContext Γ Ξ σ.applyLft :=
+    LftCtx.lift_toBC hΓh Ξ σ.applyLft
+  have hfh : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen := by
+    intro α ha
+    rcases Finset.mem_union.mp ha with h | h
+    · exact Finset.mem_union_left _ (liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ h))
+    · exact Finset.mem_union_left _ (liftContext_caller_frozen Γ Ξ σ.applyLft
+        (ht.baseHiddenLive h))
   have hρ := prepareCheckingMap_prepared hprepared
   have hfixed := preparedCheckingMap_env hρ
     (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
   have hstate (r : BC.Result) (hm : BC.Outcome.state r Ξ Ω_s ∈ Out) :
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out
-        (.state r (liftContext Γ Ξ σ.applyLft) E) := by
+        (.state r (Γ.lift Ξ σ.applyLft) E) := by
     apply source_state_result (Ω_s := Ω_s) hρ hinj hagree
     · simpa only [hfixed] using hprepared
     · exact hinv
@@ -83,6 +102,7 @@ private theorem source_statement_step
     · exact hm
     · exact hsig
     · exact hw
+    · exact hΓh
   cases s with
   | abort =>
       cases hbc with
@@ -146,18 +166,20 @@ private theorem source_statement_step
         rvalueFnArgsSymbolFree_subst ht.argsSymbolFree
           (RvalueFnArgsSymbolFree.of_symbols (Finset.subset_empty.mp (hprotectedEmpty ▸ hsymbols)))
       rcases assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
-          hf hcs hty hrvsym hinv hv
-          (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget) with
+          hf hfh hcs hty hrvsym rfl hinv hv
+          (by
+            rw [hliftBC]
+            simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget) with
         ⟨η, E', hη, he, hi, hm, hout, hv'⟩ | habort
       swap
       · exact ⟨.abort, habort, _, hρ, trivial, trivial, trivial⟩
       have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
-          (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
+          (.state .unit (Γ.lift Ξ σ.applyLft) E') := by
         refine ⟨η, η.injective, ?_, hm⟩
         intro s hs
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame Γ₀ E
-          (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
+          (.state .unit (Γ.lift Ξ σ.applyLft) E') := by
         exact ⟨hout, hv'⟩
       exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
@@ -167,7 +189,7 @@ private theorem source_statement_step
         hprotectedEmpty hprepared hbc hsig hw (actual_source_wellFormed hinv ν) hb
       simp only [statementWithSymbols, instantiateStatementWithSymbols] at htarget
       suffices hrun : ∃ out,
-          EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
+          EvalStmt D Δ (Γ.lift Ξ σ.applyLft) E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
           OutcomeFrame Γ₀ E out by
@@ -181,12 +203,12 @@ private theorem source_statement_step
           rename_i τ π τ_b Ω_r'
           obtain ⟨E', heval, hinv', himage, hframes, hv'⟩ :=
             free_realization_of_namespace hinj hinv hv hacc hdrop hcompat hwr
-          have hmem : BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft)
+          have hmem : BC.Outcome.state .unit (Γ.lift Ξ σ.applyLft).toBC
               (E'.toBCWithSymbols ν) ∈
               ({BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft) Ω_r'} :
                 Set BC.Outcome) := by
-            simp only [Set.mem_singleton_iff, himage]
-          refine ⟨_, heval, ⟨hinv', ν, hinj, hmem⟩,
+            simp only [hliftBC, Set.mem_singleton_iff, himage]
+          refine ⟨_, heval, ⟨rfl, hinv', ν, hinj, hmem⟩,
             ⟨ν, hinj, hagree, hmem⟩, ?_, hv'⟩
           rw [hframes]
           exact FrameTransport.refl _
@@ -401,7 +423,7 @@ private theorem source_statement_step
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
-          obtain ⟨cons, αs, τs', vs, π_v, hplace⟩ :=
+          obtain ⟨cons, αs, τs', vs, ηs, τ_h_0?, π_v, hplace⟩ :=
             source_matchPlace_cons hinj hinv hacc_a hlayout
           rw [← hbfixed] at hbody
           have hsmall : BC.Statement.blockRank b <
@@ -413,15 +435,15 @@ private theorem source_statement_step
               hsig hw hinv (.inl hb) hv hsaved hbody
           refine ⟨out, .match
             (branches := branches.map (BC.Block.subst σ))
-            ?_ hplace ?_ (.refl rfl) hebody,
+            ?_ .refl hplace ?_ (.refl rfl) hebody,
             hresult.mono hout⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
           · exact BC.PartialMap.getElem?_map_of_getElem? hget
-      | matchAdt he hacc hdecl hbounds hcover hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hfreshγ hΓs hnoShared hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T ts T_d αs Ωs outs
+          rename_i π T ts T_d αs γs Γs Ωs outs
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
@@ -433,9 +455,21 @@ private theorem source_statement_step
             exact BC.LftVar.map_rename_ofOpt _ a
           rw [hαs] at hlayout
           obtain ⟨ts_a, hlen, rfl, hargs⟩ := hlayout.adt_right
-          obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
+          obtain ⟨c, cons, αs', τs', vs, ηs, τ_h_0?, π_v, hc, hplace, hbranch⟩ :=
             source_match_folded (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl
           obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp (hcover c hc)
+          by_cases hex : T_d.ctorExists c = []
+          swap
+          · -- TODO(selfref): O9 a callee body's BC Eval-Match-Adt on a constructor with existential lifetimes (fresh `γ⃗_c`, branch context `Ξ ∪ {γ⃗_c}`, fields at `field_types(T_d, c, α⃗, τ⃗, γ⃗_c)`): needs the caller-level construction of `Statement.lean`'s Eval-Match-Adt (clashing hidden lifetimes renamed away by `reorganization_hideAwaySet_sim`, list renamed onto `γ⃗_c`, then `Env.SimInvariant` after LLBCα Reorg-Subtype-Exists revealing `γ⃗_c`, which no lemma provides) and, for the callee machinery, a lifted context `Γ.lift Ξ σ` with a slot for the revealed callee lifetimes `γ⃗_c` (B11: `LftCtx.lift` has no such slot).
+            sorry
+          have hγc : γs c = [] := by
+            have h := (hfreshγ c b hget).1
+            rw [hex] at h
+            exact List.eq_nil_of_length_eq_zero h
+          have hΓc : Γs c = Ξ := by
+            rw [hΓs c b hget, hγc]
+            cases Ξ
+            simp [BC.LftCtx.extend, BC.LftCtx.killSet]
           obtain ⟨η, hη⟩ := exists_namespace_permutation hinj₀
             (sourceCallerSymbols f_d σ saved)
           have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
@@ -447,11 +481,12 @@ private theorem source_statement_step
             exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
               (Or.inr ⟨a, ha, hs⟩)
           have hwrite := hwrites c b hget
+          rw [hγc, List.map_nil] at hwrite
           obtain ⟨Ω_a', hwrite_a, hlayout_a, hw'⟩ :=
-            source_folded_branch ν₀ σ η himages hD (fun x _ => ht.closed x) hdecl hc hw hacc
+            source_folded_branch ν₀ σ η himages hD (fun x _ => ht.closed x) hdecl hc hex hw hacc
               (envAccess_wellFormed (actual_source_wellFormed hinv ν) hacc_a)
               hlen hargs hb hwrite
-          obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hwrite_a
+          obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hex hwrite_a
           have hagree' : NamespaceAgrees (imported ∪ ∅) ν₀ ν' :=
             fun s hs => (ha' s hs).trans (hagree s hs)
           have hsubset : (Ωs c).symbols ⊆ Ω_s.symbols :=
@@ -473,6 +508,7 @@ private theorem source_statement_step
               BC.Statement.rank (BC.Statement.match p branches) :=
             BC.Statement.blockRank_lt_match_branch hget
           have hbody := hbodies c b hget
+          rw [hΓc] at hbody
           rw [← hbfixed] at hbody
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks b hsmall hinj₀ hn' hagree' himported
@@ -484,7 +520,7 @@ private theorem source_statement_step
             (hresult.mono (hout c b hget))
           refine ⟨out, .match
             (branches := branches.map (BC.Block.subst σ))
-            ?_ hplace ?_ (href.toRaw hD hinv) hebody, hfinal.prepend hf'⟩
+            ?_ .refl hplace ?_ (href.toRaw hD hinv) hebody, hfinal.prepend hf'⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
           · exact BC.PartialMap.getElem?_map_of_getElem? hget
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
@@ -517,10 +553,14 @@ private theorem source_statement_step
                   hinj₀ himported hprepared hsig hw hsub (fun p hp => (hwf p hp).1.toLCv)
                   (actual_source_wellFormed hinv ν) hb
               have hleActual := ht.context Ξ Ξf hsig hle
+              have hleLoop : (Γ.lift Ξ σ.applyLft).Le
+                  ((Γ.lift Ξ σ.applyLft).loopCtx (liftContext Γ Ξf σ.applyLft)) :=
+                ⟨hleActual, rfl⟩
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀
                 (env_allValid_substSymbols ρe hvalid)
               obtain ⟨E₁, ν₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
                 source_loop_entry (imported ∪ ∅) hinv hinj hv hleActual hsubActual hvalidActual
+                  (hΓfH _)
               have hagree₁ : NamespaceAgrees (imported ∪ ∅) ν₀ ν₁ :=
                 fun s hs => (ha₁ s hs).trans (hagree s hs)
               have hwρe := env_wellFormed_substSymbols ρe hwf
@@ -539,7 +579,7 @@ private theorem source_statement_step
               cases hlift : out.lift with
               | some out' =>
                   have hfinal := SourceResult.recheck himported hroot (hresult₀.lift hlift)
-                  refine ⟨out', .loopExit ?_ rfl hleActual hentry
+                  refine ⟨out', .loopExit ?_ rfl hleLoop hentry
                     hi₁.core.wellFormedAndLive.allLive hebody hlift, hfinal.prepend hf₁⟩
                   simp only [BC.Statement.subst]
               | none =>
@@ -553,7 +593,12 @@ private theorem source_statement_step
                       | state rs Ξs Ωs =>
                           obtain ⟨hr', hΞ, hΩ⟩ := hrel
                           subst rs
-                          subst Ξo
+                          by_cases hoH : Ξo.hidden = ∅
+                          swap
+                          · -- TODO(selfref): O8 a callee loop body returned with hidden lifetimes (`Ξo.hidden ≠ ∅`, from a callee Reorg-Subtype-Exists): its context is then not a lifted callee context `Γ.lift Ξs σ`, which the callee machinery requires for the next iteration.
+                            sorry
+                          obtain rfl : Ξo = Γ.lift Ξs σ.applyLft :=
+                            LftCtx.eq_lift_of_toBC hHempty hisim.1 hoH hΞ
                           obtain ⟨hsig', hw', hp'⟩ := hgood r Ξs Ωs rfl
                           cases r with
                           | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
@@ -583,13 +628,13 @@ private theorem source_statement_step
                                     hstmtLower (.loop b) hinj₀ hμ hag himported
                                       (by simpa only [statementSymbols, hbsy] using
                                         (Finset.empty_subset ∅ : (∅ : Finset SymbolId) ⊆ ∅))
-                                      rfl hp' ht hty hf₀ hcs₀ hsig' hwρh hisim.1
+                                      rfl hp' ht hty hf₀ hcs₀ hsig' hwρh hisim.2.1
                                       (hΩ.resolve_right fun h => nomatch h.1) hframe.2
                                       ((hsaved.trans hf₁).trans hframe.1) hcheck
                                   have hfinal := SourceResult.recheck himported hroot
                                     (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1
                                       hCloop hloopResult)
-                                  refine ⟨out', .loopContinue ?_ rfl hleActual hentry
+                                  refine ⟨out', .loopContinue ?_ rfl hleLoop hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody heloop,
                                     hfinal.prepend (hf₁.trans hframe.1)⟩
                                   simp only [BC.Statement.subst]
@@ -628,7 +673,7 @@ private theorem source_statement_step
       obtain ⟨out, he, hi, hn, hframe, -⟩ :=
         hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hτsym hty hf hcs hinv hv htarget
+          hinj hτsym hty hf hcs hfh rfl hinv hv (by rw [hliftBC]; exact htarget)
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
@@ -664,7 +709,7 @@ private theorem source_statement_step
         callPtr_frozen_induction_step hcall
           (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hty hf hcs hinv hv htarget
+          hinj hty hf hcs hfh rfl hinv hv (by rw [hliftBC]; exact htarget)
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
@@ -677,9 +722,9 @@ private theorem source_statement_step
 /-- A pending subtyping of the actual environment is realized by a `Reorg-Subtype` step,
     after which the actual environment is layout equivalent to the target again. -/
 private theorem source_pending_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {Ω_t : BC.Env}
-    (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E)
+    (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hseal : Γ.sealed = false)
     (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) Ω_t ∨
@@ -691,16 +736,22 @@ private theorem source_pending_realization
       FrameTransport E.outFrames E'.outFrames := by
   rcases h with h | ⟨Ω_m, hsub, hvalid, -, hl⟩
   · exact ⟨E, ν, .refl, hi, hν, fun _ _ => rfl, h, hv, .refl _⟩
-  · obtain ⟨E', ν', hs, hi', hν', ha, hb, hv', hf⟩ :=
+  · have hctxEq : Γ.loopCtx Γ.toLftCtx = Γ := by
+      obtain ⟨Γb, H, sl⟩ := Γ
+      simp only at hseal
+      subst hseal
+      rfl
+    obtain ⟨E', ν', hs, hi', hν', ha, hb, hv', hf⟩ :=
       source_loop_entry S hi hν hv ⟨fun _ h => h, fun _ h => h, fun _ _ h => h⟩ hsub
-        (hvalid (Env.SimInvariant.image_allValid hi ν))
+        (hvalid (Env.SimInvariant.image_allValid hi ν)) hi.hiddenCtxWf.2
+    rw [hctxEq] at hi'
     refine ⟨E', ν', .single (.subtype rfl hs hi'.core.wellFormedAndLive.allLive), hi', hν',
       ha, ?_, hv', hf⟩
     rw [hb]
     exact hl
 
 private theorem evalBlock_prepend_reorg {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ₁ : BC.LftCtx} {E E₁ : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ Γ₁ : LftCtx} {E E₁ : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (hr : Reorg D Δ Γ E Γ₁ E₁) (h : EvalBlock D Δ Γ₁ E₁ n b o) :
     EvalBlock D Δ Γ E n b o := by
   cases h with
@@ -711,7 +762,7 @@ private theorem evalBlock_prepend_reorg {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The source block chooses a prepared reorganization before its head; a pending
     subtyping left by the previous statement is realized first. -/
 private theorem source_block_step
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx} {n : Nat}
     (hD : D.WellFormed)
     (b : BC.Block)
     (hStatements : ∀ s : BC.Statement, BC.Statement.rank s < BC.Statement.blockRank b →
@@ -722,12 +773,12 @@ private theorem source_block_step
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv₀ hb₀ hv₀ hsaved₀ hbc
   obtain ⟨E, ν', hpre, hinv, hinj', hagree', hb, hv, hfpre⟩ :=
-    source_pending_realization (imported ∪ protectedSymbols) hinv₀ hinj hv₀ hb₀
+    source_pending_realization (imported ∪ protectedSymbols) hinv₀ rfl hinj hv₀ hb₀
   have hagreeE : NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν' :=
     fun s hs => (hagree' s hs).trans (hagree s hs)
   have hsaved : FrameTransport saved E.outFrames := hsaved₀.trans hfpre
   suffices hcore : ∃ out,
-      EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
+      EvalBlock D Δ (Γ.lift Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out by
     obtain ⟨out, he, hresult⟩ := hcore
     exact ⟨out, evalBlock_prepend_reorg hpre he, hresult.prepend hfpre⟩
@@ -746,7 +797,7 @@ private theorem source_block_step
           rw [← hb'] at hresult
           exact ⟨_, .empty rfl hr rfl,
             (source_state_result hρ hinj' hagree' hp' hi' hresult hv'
-              (Set.mem_singleton _) hs' hw').prepend hf'⟩
+              (Set.mem_singleton _) hs' hw' ht.hiddenLive).prepend hf'⟩
       | seq he => cases he
   | cons s tail =>
       subst protectedSymbols
@@ -798,7 +849,13 @@ private theorem source_block_step
             | state r Ξs Ωs =>
                 obtain ⟨hr', hΞ, hΩ⟩ := hrel
                 subst r
-                subst Ξo
+                by_cases hoH : Ξo.hidden = ∅
+                swap
+                · -- TODO(selfref): O8 a callee statement returned with hidden lifetimes (`Ξo.hidden ≠ ∅`, from a callee Reorg-Subtype-Exists): its context is then not a lifted callee context `Γ.lift Ξs σ`, which the callee machinery requires for the rest of the block.
+                  sorry
+                obtain rfl : Ξo = Γ.lift Ξs σ.applyLft :=
+                  LftCtx.eq_lift_of_toBC (LftCtx.lift_hidden_empty ht.hiddenLive hinv)
+                    hisim.1 hoH hΞ
                 obtain ⟨hsig', hw', hp'⟩ := hgood .unit Ξs Ωs rfl
                 have htail₀ := htail _ hmem Ξs Ωs rfl
                 have hwρh := env_wellFormed_substSymbols ρh hw'
@@ -811,7 +868,10 @@ private theorem source_block_step
                   hBlocks tail (BC.Statement.blockRank_lt_blockRank_cons s tail)
                     hinj₀ hμ hag himported
                     (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
-                    hsig' hwρh hisim.1 (hΩ.imp_right And.right) hframe.2
+                    hsig' hwρh hisim.2.1
+                    (by
+                      rw [LftCtx.lift_toBC ht.hiddenLive] at hΩ
+                      exact hΩ.imp_right And.right) hframe.2
                     ((hsaved.trans hf₁).trans hframe.1) htailρ
                 have hfinal := SourceResult.mono
                   (Out' := {q | ∃ p ∈ Out_s, q ∈ cont p})
@@ -827,7 +887,7 @@ private theorem source_block_step
               hfinal.prepend hf₁⟩
             simp only [BC.Block.subst]
 
-private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementLayoutAt D Δ Γ₀ n ∧ SourceBlockLayoutAt D Δ Γ₀ n := by
   induction n using Nat.strong_induction_on with
@@ -849,17 +909,17 @@ private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
       exact ⟨fun s => (hsyntax (BC.Statement.rank s)).1 s rfl,
         fun b => (hsyntax (BC.Statement.blockRank b)).2 b rfl⟩
 
-theorem source_statement_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+theorem source_statement_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementAt D Δ Γ₀ n :=
   SourceStatementLayoutAt.exact (source_at_with_calls hD hcall.frozen n).1
 
-theorem source_block_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+theorem source_block_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
   SourceBlockLayoutAt.exact (source_at_with_calls hD hcall.frozen n).2
 
-theorem source_block_with_frozen_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+theorem source_block_with_frozen_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
   SourceBlockLayoutAt.exact (source_at_with_calls hD hcall n).2

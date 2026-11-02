@@ -11,7 +11,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.Overwritable
 
 namespace BorrowCheck.LLBCA
 
-theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ (Env.consAnon v Ω') := by
@@ -27,7 +27,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
-      have hτ := hview.wellFormed_weak hs.1.declsWf hva
+      have hτ := hview.wellFormed_weak hs.1.declsWf hva (hp.read_at_output.strongAdt hs.1.strongAdt)
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
@@ -35,7 +35,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hs.1.read hread
-      have hτ := hview.wellFormed_weak hs.1.declsWf hva
+      have hτ := hview.wellFormed_weak hs.1.declsWf hva (hread.strongAdt hs.1.strongAdt)
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
@@ -44,7 +44,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hr := hp.read_at_output
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hs.1.read hread
-      have hτ := hview.wellFormed_weak hs.1.declsWf hva
+      have hτ := hview.wellFormed_weak hs.1.declsWf hva (hread.strongAdt hs.1.strongAdt)
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | boolNot hrv hop hscalar hv =>
@@ -103,14 +103,14 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hws⟩).1
 
-theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
     (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
     ExecutionState D Δ Γ (Ω'.pushAnon old) :=
   EnvWrite.weak_store hs hp hc hw
 
-theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Value}
     (hs : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut (.box v) π)
     (ht : v.toBC = τ) (hf : Forgettable D Δ Γ ∅ false v)

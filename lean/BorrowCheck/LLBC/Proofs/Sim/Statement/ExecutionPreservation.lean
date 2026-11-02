@@ -123,7 +123,7 @@ private theorem boxedHeadPath_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
+private theorem unbox_placeEval {Γ : LftCtx} {v : Value} {Ω : Env}
     {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon (.box v) Ω) π w P k w' π') :
     ∀ ρ, π = boxedHeadPath ρ →
@@ -218,7 +218,7 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon v Ω)) :
     ExecutionState D Δ Γ (Env.consAnon (.box v) Ω) := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       simp only [Env.bindings_consAnon, List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -226,6 +226,13 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · exact h.1.bindingsWf p (by
           simp only [Env.bindings_consAnon, List.mem_cons]
           exact Or.inr hp)
+    · intro π u hr
+      by_cases hn : u = .box v
+      · subst u
+        intro _ _ _ _ _ _ _ _ he
+        cases he
+      · obtain ⟨ρ, -, hs⟩ := read_unboxed_head hr hn
+        exact h.1.strongAdt hs
     · intro π π' ℓ u u' hr hr' hid hid'
       obtain ⟨ρ, rfl, hs⟩ := read_unboxed_head hr (by intro he; rw [he] at hid; simp [Value.loanId] at hid)
       obtain ⟨ρ', rfl, hs'⟩ := read_unboxed_head hr' (by intro he; rw [he] at hid'; simp [Value.loanId] at hid')
@@ -265,7 +272,8 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon (.box v) Ω)) :
     ExecutionState D Δ Γ (Env.consAnon v Ω) := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, fun hr => h.1.strongAdt (read_boxed_head hr),
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       simp only [Env.bindings_consAnon, List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -305,14 +313,14 @@ theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
     ExecutionState D Δ Γ Ω.popFrame :=
   ⟨h.1.popFrame, Env.ClosedCycles.popFrame h.2⟩
 
-theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=
   EnvWrite.weak_move h hp hc hw
 
-theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {n : Nat} {p : BC.Place}
     (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by

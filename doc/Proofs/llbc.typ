@@ -286,7 +286,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
       $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
         quad forall k. quad #toLLBC($v_k$, $w_k$)$,
       $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-        $#ov($tau_j$)$, $#ov($v_k$)$)$,
+        $#ov($tau_j$)$, $#ov($v_k$)$, $#ov($eta$)$, $tau^?_(h,0)$)$,
         $#vadt($Tau$, $n$, $#ov($tau'_j$)$, $#ov($w_k$)$)$)$,
     ) $,
     $ #nrule(
@@ -881,7 +881,7 @@ results in anonymous bindings.
       $#ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v_k$))$, $Omega'$)
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
-      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($emptyset$)$, $#ov($tau_j$)$)
+      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($emptyset$)$, $#ov($tau_j$)$, $#ov($emptyset$)$)
         quad forall k. quad cal(D) tack.r #layout($v_k$) ~ tau_k^"f"$,
       $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($tau_j$)$, $#ov($o p$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$, $Omega'$)$,

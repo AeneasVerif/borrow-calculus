@@ -47,7 +47,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
           ∃ τ w_c, w = .cyclicResLoan ℓ τ w_c ∧ ToLLBC D Δ v_c w_c ∧
             BC.Compat D (τ_f.subst Δ.layoutSubst) τ
       | .box v₀ => ∃ id_box w₀, w = .box id_box w₀ ∧ ToLLBC D Δ v₀ w₀
-      | .adt T n _ _ τs vs =>
+      | .adt T n _ _ τs vs _ _ =>
           ∃ τs' ws, w = .adt T n τs' ws ∧
             List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ') τs τs' ∧
             List.Forall₂ (ToLLBC D Δ) vs ws
@@ -126,7 +126,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
     | activatedResLoan α τ_p τ_c β τ_f v => intro h; exact .activatedResLoan rfl h
     | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
         rintro ⟨τ, w_c, hw, h, hc⟩; exact .cyclicResLoan rfl h hc hw
-    | adt T n cons αs τs vs =>
+    | adt T n cons αs τs vs ηs =>
         rintro ⟨τs', ws, hw, ht, hs⟩
         exact .adt rfl ht.length_eq hs.length_eq
           (fun i hi => ht.get hi (by simpa [← ht.length_eq] using hi))
@@ -627,7 +627,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v_c
       exact ⟨.cyclicResLoan ℓ (τ_f.subst Δ.layoutSubst) w,
         .cyclicResLoan rfl h (.refl rfl) rfl⟩
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs =>
       obtain ⟨ws, h⟩ := ToLLBC.list_exists D Δ vs
       refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws,
         .adt rfl (by simp) h.length_eq ?_ ?_ rfl⟩

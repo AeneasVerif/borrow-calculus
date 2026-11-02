@@ -49,7 +49,27 @@ theorem popFrame_outer_subset (Ω : Env) :
           | binding b v =>
               exact ih
 
-theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem popFrame_named_mem (Ω : Env) {x : String} {v : Value}
+    (h : (BC.Binder.named x, v) ∈ Ω.popFrame.bindings) :
+    (BC.Binder.named x, v) ∈ Ω.bindings := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => exact h
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              change (BC.Binder.named x, v) ∈ (Env.mk es).bindings at h
+              exact h
+          | binding b w =>
+              change (BC.Binder.named x, v) ∈ (Env.consAnon w (Env.mk es).popFrame).bindings at h
+              simp only [Env.bindings_consAnon, List.mem_cons, Prod.mk.injEq, reduceCtorEq,
+                false_and, false_or] at h
+              change (BC.Binder.named x, v) ∈ (EnvElem.binding b w :: es).filterMap _
+              simp only [List.filterMap_cons, List.mem_cons]
+              exact Or.inr (ih h)
+
+theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hcur : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2)
     (hdrop : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ Ω.popFrame := by
@@ -102,7 +122,7 @@ private theorem read_of_values_eq {Ω Ω' : Env}
 /-- Equality of the complete physical value list preserves every environment
     obligation, including symbolic agreement in hidden and held values. -/
 private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
     (hw : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
@@ -180,7 +200,7 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
-theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω)
     (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
@@ -202,21 +222,25 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hw' := wellFormed_of_values_eq hv h.core.wellFormedAndLive
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
-  refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
+  refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw⟩
-  intro p hp
-  exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
+  · intro p hp
+    exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
+  · exact h.core.hiddenWf.transfer id Function.injective_id
+      (fun hr => (read_of_values_eq hv).mp hr)
+      (fun x v hm => Env.consAnonList_named_mem.mpr
+        (popFrame_named_mem Ω (Env.consAnonList_named_mem.mp hm)))
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/
-theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω)
     (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
     Env.SimInvariant D Δ Γ [] Ω.popFrame := by
   simpa only [Env.consAnonList_nil] using popFrame_invariant_held h hc
 
 theorem current_droppable_of_binding_bottoms
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
@@ -234,7 +258,7 @@ theorem current_droppable_of_binding_bottoms
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
 theorem current_droppable_of_named_bottoms
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :

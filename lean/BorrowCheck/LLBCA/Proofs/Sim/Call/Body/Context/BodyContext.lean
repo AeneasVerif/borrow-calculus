@@ -46,7 +46,7 @@ theorem liftContext_source_constraint {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lif
     BC.LftLe (liftContext Γ Ξ σ) (some (σ c.shorter)) (some (σ c.longer)) :=
   .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨c, hc, rfl⟩))
 
-theorem liftContext_source_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_source_live_iff {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
@@ -70,7 +70,7 @@ theorem liftContext_source_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 
 /-- Deadness reflects through the total substitution even with duplicate actual
 signature lifetimes; only off-signature names use injectivity. -/
-theorem liftContext_source_morphism {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_source_morphism {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
@@ -160,7 +160,7 @@ theorem lftCtx_le_live_iff {Ξ Ξ' : BC.LftCtx} (h : Ξ.Le Ξ') (α : Lifetime) 
   have ho := h.2.2 (some α) none (BC.LftLe.deadLe (BC.LftDead.mem hn))
   exact (BC.LftDead.leDead .empty ho).not_live ha
 
-theorem liftContext_le {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_le {Γ : LftCtx} {Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
@@ -202,6 +202,12 @@ theorem type_argument_endable_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     τ.Endable D Δ ((liftContext Γ Ξ σ).killSet Alpha) :=
   type_argument_endable hD (fun _ hc => liftContext_caller_constraint hc)
     (liftContext_caller_frozen Γ Ξ σ) hgroup hw hl he
+
+/-- The callee context `liftContext` as an LLBCα context: the hidden lifetimes are
+    those of the caller. -/
+def _root_.BorrowCheck.LLBCA.LftCtx.lift (Γ : LftCtx) (Ξ : BC.LftCtx) (σ : Lifetime → Lifetime) : LftCtx where
+  toLftCtx := liftContext Γ Ξ σ
+  hidden := Γ.hidden
 
 end BorrowCheck.LLBCA.Call
 

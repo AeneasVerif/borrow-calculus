@@ -267,7 +267,7 @@ theorem envSubtype_prepare
     · exact Finset.disjoint_left.mp hp (Finset.mem_union_right Ω.symbols hs) hf
 
 theorem callee_prepared_envSubtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)

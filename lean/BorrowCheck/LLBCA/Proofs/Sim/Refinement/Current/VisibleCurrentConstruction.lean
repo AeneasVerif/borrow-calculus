@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvarian
 namespace BorrowCheck.LLBCA
 
 private theorem CyclicReprList.set
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value}
     {i : Nat} {old new : Value} (hi : vs[i]? = some old) (h : CyclicRepr D Δ Γ old new) :
     CyclicReprList D Δ Γ vs (vs.set i new) := by
   induction vs generalizing i with
@@ -22,7 +22,7 @@ private theorem CyclicReprList.set
       | succ i => exact ⟨.refl v, ih hi⟩
 
 theorem CyclicRepr.of_write
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target old new : Value} {Pi : PathElems}
     (hr : Read source Pi old) (h : CyclicRepr D Δ Γ old new)
     (hw : Write source Pi new target) : CyclicRepr D Δ Γ source target := by
@@ -67,11 +67,11 @@ theorem CyclicRepr.of_write
       exact CyclicReprList.set hget (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
   | fieldAdt hv hget hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩,
+      exact ⟨rfl, rfl, rfl, rfl, rfl, .inl ⟨rfl, rfl⟩,
         CyclicReprList.set hget (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)⟩
 
 theorem VisibleViewSpine.write_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hD : D.WellFormed)
@@ -124,35 +124,32 @@ theorem VisibleViewSpine.write_wellFormed
       have hfield := Values.WellFormed.get hsrc _ hi
       rw [he] at hs hfield
       exact Values.WellFormed.set hsrc hi (ih hs hfield rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q hv hget hp hout hw ih =>
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs τ_h_0? i Pi Q hv hget hp hout hw ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
           obtain ⟨hi, hs⟩ := hs
           have he := (List.getElem?_eq_some_iff.mp hget).2
-          have hfield := Values.WellFormed.get hsrc.2.1 i hi
+          have hfield := Values.WellFormed.get hsrc.1 i hi
           rw [he] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CyclicRepr.of_write hs.read hleaf hw
-          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
-            Values.WellFormed.set hvals hi hchild, hhead⟩
+          obtain ⟨hvals, hτsWf, T_d, hT, hshape, hn, hτlen, hαs, hηs, -, hlenf, hcomp, -, -,
+            hpinNone⟩ := hsrc
+          refine ⟨Values.WellFormed.set hvals hi hchild, hτsWf, T_d, hT, hshape, hn, hτlen, hαs,
+            hηs, fun h => absurd h.1 (by simp), by simpa using hlenf, ?_,
+            fun _ h => absurd h.2 (by simp), fun _ h => absurd h.2.1 (by simp), hpinNone⟩
           dsimp only
-          intro τf hf
-          obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
-          refine ⟨by simpa using hlen, ?_, ?_⟩
-          · intro k hk hk'
-            have hk₀ : k < vs.length := by simpa using hk
-            by_cases hki : k = i
-            · subst k
-              have hold := hcomp i hi hk'
-              rw [he] at hold
-              have hout := hrel.compatType hD hfield hchild hold
-              simpa only [List.getElem_set_self] using hout
-            · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
-          · intro hfalse
-            cases hfalse
+          intro k hk hk'
+          have hk₀ : k < vs.length := by simpa using hk
+          by_cases hki : k = i
+          · subst k
+            have hold := hcomp i hi hk'
+            rw [he] at hold
+            have hout := hrel.compatType hD hfield hchild hold
+            simpa only [List.getElem_set_self] using hout
+          · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
   | var hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih | bot hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
@@ -197,7 +194,7 @@ theorem WriteRead.shared_disjoint_cycle
 /-- A visible SB-current write cannot change any cyclic endpoint or the
     retained payload at its owner. Pair typing is therefore reused exactly. -/
 theorem VisibleViewSpine.write_cyclicPairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hs : VisibleViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -223,7 +220,7 @@ theorem VisibleViewSpine.write_cyclicPairs
     exact ⟨R, a, f₀', f', p, ts', hfwd hb (by simp), ht, hf⟩
 
 theorem EnvWrite.visible_currentRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Ω.ClosedCycles)
@@ -284,7 +281,7 @@ theorem EnvWrite.visible_currentRefine
         exact (Nat.not_le_of_gt (Env.lt_curFrame_length_of_findVarPos hfind) houter).elim
 
 theorem EnvWrite.visible_current_constructor_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -297,7 +294,8 @@ theorem EnvWrite.visible_current_constructor_refines
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -309,7 +307,7 @@ theorem EnvWrite.visible_current_constructor_refines
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hD hT hc (by simpa using hlenα.symm) hwr hal.2.2.2
+    hacc.write_constructor_refinement hD hT hc hex (by simpa using hlenα.symm) hwr hal.2.2.2
       hborrowWf.2.2.2
   have href := hwrite.visible_currentRefine hwf hinv.closedCycles hfind hborrow hspine
     hprepared hcurrent hlive
@@ -319,7 +317,7 @@ theorem EnvWrite.visible_current_constructor_refines
     The cyclic operation supplies checked refinement without extending the
     formal current-view spine or the legacy UpdateView judgement. -/
 theorem MatchPreparation.finish_visible_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -332,7 +330,8 @@ theorem MatchPreparation.finish_visible_constructor
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
@@ -347,7 +346,7 @@ theorem MatchPreparation.finish_visible_constructor
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ := hwfinal.visible_current_constructor_refines hinv₁ hfind₁ hr₁ hs₁
-    hready hacc hD hT hc hwr
+    hready hacc hD hT hc hex hwr
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc⟩
 
 end BorrowCheck.LLBCA

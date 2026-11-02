@@ -347,8 +347,8 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
 
 theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].ClosedCycles) :
-    (Value.adt T n cons αs ts vs).ClosedCycles := by
+    {ηs : List Lifetime} (h : ∀ i (hi : i < vs.length), vs[i].ClosedCycles) :
+    (Value.adt T n cons αs ts vs ηs τ_h_0?).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
@@ -440,7 +440,7 @@ private theorem lift_local_path {v c out : Value} {π π' : Path} {e : PathElem}
 /-- Restricted operational access cannot cross either cyclic owner boundary.
     At a closed local source, both possible cyclic environment-jump endpoints
     are impossible; shared jumps are excluded by the actual capability. -/
-theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.local_cycles {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v out : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω π v P k out π') (hclosed : v.ClosedCycles)
     (hk : k ≠ .immut ∧ ∀ α, k ≠ .deref α) :
@@ -554,9 +554,9 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
         simpa only [List.getElem_set_self] using hi
       · simp only [List.getElem_set, if_neg (Ne.symm he)]
         exact h.child (e := .field j) trivial (List.getElem?_eq_getElem hj)
-  | @fieldAdt w nv out inner inner' T n cons αs ts vs i P Q hv hg hp ho hw ih =>
+  | @fieldAdt w nv out inner inner' T n cons αs ts vs ηs τ_h_0? i P Q hv hg hp ho hw ih =>
       subst_vars
-      have hc : (Value.adt T n cons αs ts vs).childAt (.field i) = some inner := hg
+      have hc : (Value.adt T n cons αs ts vs ηs τ_h_0?).childAt (.field i) = some inner := hg
       have hi := ih (h.child trivial hc) hn (hsafe.2 _ hc)
       apply Value.ClosedCycles.adt
       intro j hj
@@ -570,18 +570,18 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
 /-- Both local ownership clauses survive every annotated subtype rule.
     The cyclic-owner rules retain their current value exactly; recursive
     descent in all other rules occurs outside an owner boundary. -/
-theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v.ClosedCycles → v'.ClosedCycles := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ source target _ => source.ClosedCycles → target.ClosedCycles)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun _ _ _ source target _ => source.ClosedCycles → target.ClosedCycles)
+    (motive_2 := fun _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
     assumption
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
+    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
   case literalValue | symbolicElim =>
     intros
@@ -691,7 +691,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     rename_i ih h
     exact .fakeMutLoan (ih (h.child (e := .loan) trivial rfl))
   case virtualMutLoanDeadLeft =>
-    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    intro Γ Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
     subst source
     have hc := h.child (e := .loan) trivial rfl
     have hchain : ∀ i (hi : i < vs.length), vs[i].ClosedCycles := by
@@ -722,15 +722,15 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     rename_i ih h
     exact .box (ih h.unbox)
   case tuple =>
-    intro Α Λ source target vs vs' hv hv' hlen hs ih h
+    intro Γ Α Λ source target vs vs' hv hv' hlen hs ih h
     subst source; subst target
     apply Value.ClosedCycles.tuple
     intro i hi
     exact ih i (by omega)
       (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
   case adt =>
-    intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
+    intro Γ Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs ηs' τ_h_0? τ'_h_0?
+      hv hv' hshape hshape' hhid hlenη hlenT hc ht hpinCons hpin hlen hs hf ih h
     subst source; subst target
     apply Value.ClosedCycles.adt
     intro i hi
@@ -769,7 +769,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     rename_i ih h
     exact .fakeMutLoan (ih h)
   case shrLoanRight =>
-    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    intro Γ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
     subst v; subst v'
     exact .shrLoan (ih h)
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow

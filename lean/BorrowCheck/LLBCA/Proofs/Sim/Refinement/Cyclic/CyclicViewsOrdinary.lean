@@ -32,9 +32,10 @@ structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lft
     ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
   adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {cs : List Value} {d : Value},
-    Read v P (.adt T n false αs τs cs) → Read w P d →
-    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs).toBC
+    {τs : List BC.Value} {cs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
+    {d : Value},
+    Read v P (.adt T n false αs τs cs ηs τ_h_0?) → Read w P d →
+    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs τ_h_0?).toBC
 
 theorem CyclicRepr.OrdinaryBases.subread
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -102,7 +103,7 @@ theorem CyclicRepr.OrdinaryBases.root_crb
     index, hence at every index. The image facts of `CyclicRepr.OrdinaryBases` make
     every future-view, reserved-borrow and abstract-ADT step index-free. -/
 theorem CyclicRepr.toBC_subtype_empty
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ)
     (hD : D.WellFormed := by assumption) :
@@ -306,7 +307,7 @@ decreasing_by
 /-- Ordinary decrease at any index: the index-free decrease
     `CyclicRepr.toBC_subtype_empty`, weakened. -/
 theorem CyclicRepr.toBC_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ)
@@ -330,7 +331,7 @@ theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
     reserved-borrow suffixes only need their pointwise shared bounds. This is the form
     the reflection and observation consumers use. -/
 theorem CyclicRepr.toBC_sharedSubtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allow allow' : Bool} {v w : Value}
     (hD : D.WellFormed)
     (h : CyclicRepr D Δ Γ v w)
@@ -509,16 +510,16 @@ theorem CyclicRepr.toBC_sharedSubtype
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
-  | adt T c cons αs τs cs =>
+  | adt T c cons αs τs cs ηs τ_h_0? =>
       obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
+      obtain ⟨hcs, -, T_d, hT, hshape, hc, -, hαs, hηs, -, hlenvs, -, htyped, -⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
         intro i hi hi₀
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
         exact (hr.forall₂.get hi₀ hi).toBC_sharedSubtype hD
-          (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi)
+          (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.1 i hi)
       cases cons with
       | true =>
           have hflag' : cons' = true := by
@@ -544,26 +545,35 @@ theorem CyclicRepr.toBC_sharedSubtype
               | some αs => exact .refl (by simp only [Value.toBC])
           | true =>
               have hnone : αs' = none := by
-                rcases hflag with ⟨he, _⟩ | ⟨_, _, he⟩
+                rcases hflag with ⟨he, _⟩ | ⟨_, _, he, _⟩
                 · cases he
                 · exact he
               subst αs'
               cases αs with
               | none => have he := hshape.mpr rfl; cases he
               | some αs =>
-                  simp only [Option.getD_some] at hfields
-                  obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
+                  have hex : T_d.ctorExists c = [] := by
+                    rcases hflag with ⟨he, _⟩ | ⟨_, _, _, hex⟩
+                    · cases he
+                    · exact hex T_d hT
+                  have hηnil : ηs = [] := by
+                    rcases hηs with hη | hη
+                    · exact hη
+                    · rw [hex, List.length_nil] at hη
+                      exact List.eq_nil_of_length_eq_zero hη
+                  subst hηnil
+                  have hl := length_eq_fieldTypes hlenvs αs τs []
                   simp only [Value.toBC, coeLft_eq_map]
                   refine .consAdt rfl rfl hT
                     (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
-                    (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
+                    (fun _ _ => .refl rfl) hc hex rfl (by simp [← hlen, hl]) ?_
                   intro i hi
                   have hi' : i < ds.length := by simpa using hi
                   have hi₀ : i < cs.length := by omega
-                  have hcw := (Values.WellFormed.get hcs i hi₀).toBC
+                  have ht := htyped αs ⟨rfl, rfl⟩ i hi₀ (by simpa [hl] using hi₀)
+                  simp only [List.map_nil] at ht
                   simpa only [List.getElem_map] using
-                    BC.SubtypeM.transRule (hsubfields i hi' hi₀)
-                      ((htyped trivial i hi₀ (by omega)).toSharedRec)
+                    BC.SubtypeM.transRule (hsubfields i hi' hi₀) ht.toSharedRec
 termination_by sizeOf v
 decreasing_by
   all_goals

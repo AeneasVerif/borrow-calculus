@@ -107,7 +107,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
 
 /-- Proof-only classification of types whose accessible root is blocked.
     Dead loan wrappers propagate the classification to their payload. -/
-private def sharedAccessBlockedAux (Γ : LftCtx) (checkCurrent : Bool) : BC.Value → Prop
+private def sharedAccessBlockedAux (Γ : BC.LftCtx) (checkCurrent : Bool) : BC.Value → Prop
   | .resLoan α _ _ β f =>
       (if checkCurrent then BC.LftDead Γ (BC.LftVar.toFree? α) else True) ∧
         (BC.LftDead Γ (BC.LftVar.toFree? β) → sharedAccessBlockedAux Γ checkCurrent f)
@@ -120,7 +120,7 @@ private def sharedAccessBlockedAux (Γ : LftCtx) (checkCurrent : Bool) : BC.Valu
   | .shrBorrow α _ => BC.LftDead Γ (BC.LftVar.toFree? α)
   | _ => False
 
-private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     (checkCurrent : Bool)
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
     (hb : sharedAccessBlockedAux Γ checkCurrent τ) : sharedAccessBlockedAux Γ checkCurrent σ := by
@@ -241,16 +241,16 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       | false => exact fun hs => ⟨trivial, fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
       | true => exact fun hs => ⟨BC.LftDead.leDead hs.1 ha,
           fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
-private abbrev sharedAccessBlocked (Γ : LftCtx) : BC.Value → Prop :=
+private abbrev sharedAccessBlocked (Γ : BC.LftCtx) : BC.Value → Prop :=
   sharedAccessBlockedAux Γ true
 
-private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
     (hb : sharedAccessBlocked Γ τ) : sharedAccessBlocked Γ σ :=
   sharedAccessBlockedAux_transport true h hb
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.resLoan_future_not_liveShrBorrow
-    {Δ : BC.TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime} {γ : Lifetime}
+    {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {α β : Option Lifetime} {γ : Lifetime}
     {p c f τ : BC.Value}
     (hfuture : ¬ BC.LftDead Γ β) (hγ : BC.LftLive Γ γ)
     (h : BC.SharedSubtype D Δ Γ (.resLoan α p c β f) (.shrBorrow (some γ) τ)) : False := by
@@ -263,7 +263,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.resLoan_future_not_liveShrBorrow
 /-- A live mutable-loan source cannot acquire a live copyable shared view,
     including through primitive shared-subtyping composition. -/
 theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
-    {Γ : LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
+    {Γ : BC.LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
     (hnotDead : ¬ BC.LftDead Γ α)
     (hsub : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) σ)
     (hal : BC.Value.AllValidLifetimes Γ σ)
@@ -305,7 +305,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
       exact fun _ hb => hb
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
-    {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
+    {Γ : BC.LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllValidLifetimes Γ σ)
@@ -353,7 +353,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
         .transRule hshared (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))⟩
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
-    {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
+    {Γ : BC.LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllValidLifetimes Γ σ)
@@ -387,7 +387,7 @@ decreasing_by
 
 /-- Projecting into a well-formed BC type yields a well-formed BC type: every
     `Access` step descends into a component the predicate already constrains. -/
-theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
+theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hacc : BC.Access Γ τ P k τ' Pi)
     (hwf : BC.Value.WellFormedL D Δ τ) :
@@ -423,7 +423,7 @@ theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
 
 /-- `BC.Access.wellFormed` for well-formedness proper: `Access` never descends into a
     type annotation. -/
-theorem _root_.BorrowCheck.BC.Access.wellFormedWF {Δ : BC.TyVarCtx} {Γ : LftCtx}
+theorem _root_.BorrowCheck.BC.Access.wellFormedWF {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hacc : BC.Access Γ τ P k τ' Pi)
     (hwf : BC.Value.WellFormed D Δ τ) :
@@ -458,7 +458,7 @@ theorem _root_.BorrowCheck.BC.Access.wellFormedWF {Δ : BC.TyVarCtx} {Γ : LftCt
         (List.mem_of_getElem? hlookup))
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ : TyVarCtx}
-    {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
+    {Γ : BC.LftCtx} {α : Option Lifetime} {β : Lifetime}
     {τ σ : BC.Value}
     (hnotDead : ¬ BC.LftDead Γ α)
     (hβlive : BC.LftLive Γ β)
@@ -527,7 +527,7 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     has something *strictly smaller* left to do; in the middle three `σ` admits
     no BC access at all beyond `PlaceProj-Base`. -/
 theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
-    {Γ : LftCtx} {β : Option Lifetime} {τ_view σ : BC.Value}
+    {Γ : BC.LftCtx} {β : Option Lifetime} {τ_view σ : BC.Value}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ) :
     (∃ β' σ', σ = .mutLoan β' σ' ∧
         (BC.SharedSubtype D Δ.toBC Γ τ_view σ' ∨
@@ -580,7 +580,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     only the BC access is guaranteed to shrink (BC must have taken
     `PlaceProj-Enter-MutableLoan` to look through the loan the cyclic loan
     presents). This mirror carries that measure as an explicit fuel. -/
-inductive AccessFuel (Γ : LftCtx) :
+inductive AccessFuel (Γ : BC.LftCtx) :
     Nat → BC.Value → BC.Projs → BC.Capa → BC.Value → BC.PathElems → Prop where
   | base : ∀ {n : Nat} {τ τ' : BC.Value} {ps : BC.Projs} {ps' : BC.PathElems}
       {k : BC.Capa},
@@ -651,7 +651,7 @@ inductive AccessFuel (Γ : LftCtx) :
       AccessFuel Γ n υ_f P k τ' Pi →
       AccessFuel Γ (n + 1) v ps k τ' ps'
 
-theorem AccessFuel.toAccess {Γ : LftCtx} {n : Nat} {σ τ : BC.Value}
+theorem AccessFuel.toAccess {Γ : BC.LftCtx} {n : Nat} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : AccessFuel Γ n σ P k τ Pi) : BC.Access Γ σ P k τ Pi := by
   induction h with
@@ -665,7 +665,7 @@ theorem AccessFuel.toAccess {Γ : LftCtx} {n : Nat} {σ τ : BC.Value}
   | fieldTuple hv hl hp hp' _ ih => exact .fieldTuple hv hl hp hp' ih
   | fieldCons hv hl hp hp' _ ih => exact .fieldCons hv hl hp hp' ih
 
-theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
+theorem _root_.BorrowCheck.BC.Access.fuel {Γ : BC.LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi) : ∃ n, AccessFuel Γ n σ P k τ Pi := by
   induction h with
@@ -692,7 +692,7 @@ theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
     enter dead mutable loans and shared loans (a reserved loan of the view has
     a dead reservation), each of which is a shared supertype of its content. -/
 theorem _root_.BorrowCheck.BC.Access.fnView {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {σ τ : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    {Γ : BC.LftCtx} {σ τ : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi) (hv : σ.FnView Γ) :
     P = [] ∧ BC.SharedSubtype D Δ Γ σ τ := by
   induction h with

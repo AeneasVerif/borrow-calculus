@@ -48,12 +48,12 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
   | .deadShrBorrow _ _ τ => τ.WellFormed D δ
   | .bot ov τ =>
       τ.WellFormed D δ ∧ ∀ v, ov = some v → v.AnnotationsWf D δ
-  | .adt _ _ _ _ ts vs =>
+  | .adt _ _ _ _ ts vs _ _ =>
       (∀ τ ∈ ts, τ.WellFormed D δ) ∧ ∀ v ∈ vs, v.AnnotationsWf D δ
   | .fnPtr _ τs _ _ => ∀ τ ∈ τs, τ.WellFormed D δ
 termination_by v => sizeOf v
 
-theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
   cases v with
@@ -135,13 +135,13 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       simp only [Value.WellFormed] at h
       simp only [Value.AnnotationsWf]
       exact h.annotationsWf
-  | adt T tag cons αs ts vs =>
-      have hargs := h.2.2
+  | adt T tag cons αs ts vs ηs =>
+      have hargs := h.2.1
       simp only [Value.AnnotationsWf]
       refine ⟨(fun _x _hx => (hargs _x _hx)), ?_⟩
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-      exact (Values.WellFormed.get h.2.1 i hi).annotationsWf
+      exact (Values.WellFormed.get h.1 i hi).annotationsWf
   | bot ov τ =>
       cases ov with
       | none =>
@@ -223,7 +223,7 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.AnnotationsWf]
       exact (h.1)
   | adt T tag cons αs ts vs =>
-      have hargs := h.2.2
+      have hargs := h.2.2.1
       simp only [Value.AnnotationsWf]
       refine ⟨(fun _x _hx => (hargs _x _hx)), ?_⟩
       intro v hv
@@ -388,7 +388,7 @@ theorem Env.AnnotationsWf.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       subst he
       exact (hw _ (List.mem_of_getElem? hb)).annotationsWf.read hread
 
-theorem Env.AnnotationsWf.of_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.AnnotationsWf.of_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {Ω : Env}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ Α allowDead) : Ω.AnnotationsWf D Δ.toBC := by
   intro π v hr

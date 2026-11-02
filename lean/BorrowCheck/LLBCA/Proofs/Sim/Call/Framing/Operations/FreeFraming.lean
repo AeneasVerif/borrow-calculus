@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- The payload type read by a namespaced free operation is well formed in
 the original declaration and type-variable contexts, and closed. -/
 theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -42,7 +42,7 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
-theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ τ_b : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -54,9 +54,41 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   simpa only [BC.Value.substSymbols] using
     hcompat.trans (hbox.compat_substSymbols (BC.Value.ClosedIn.toLCv hτc) ρ)
 
+/-- Unboxing the anonymous head preserves `hidden_wf`: the reads of the payload are the
+    reads below the box. -/
+theorem Env.HiddenWf.consAnon_unbox {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Env.HiddenWf Γ (Env.consAnon (.box v) Ω)) :
+    Env.HiddenWf Γ (Env.consAnon v Ω) := by
+  refine h.transfer (fun π => if π.pos = 0 then ⟨0, .deref :: π.projs⟩ else π) ?_ ?_ ?_
+  · intro π π' he
+    rcases π with ⟨j, P⟩
+    rcases π' with ⟨j', P'⟩
+    cases j with
+    | zero =>
+        cases j' with
+        | zero =>
+            simp only [↓reduceIte, Path.mk.injEq, List.cons.injEq, true_and] at he
+            rw [he]
+        | succ j' => simp at he
+    | succ j =>
+        cases j' with
+        | zero => simp at he
+        | succ j' => simpa using he
+  · intro π w hr
+    rcases π with ⟨j, P⟩
+    cases j with
+    | zero =>
+        simpa using consAnon_envRead_zero.mpr
+          (Read.cons_iff.mpr ⟨v, rfl, consAnon_envRead_zero.mp hr⟩)
+    | succ j => simpa using consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)
+  · intro x w hm
+    simp only [Env.bindings_consAnon, List.mem_cons, Prod.mk.injEq, reduceCtorEq,
+      false_and, false_or] at hm ⊢
+    exact hm
+
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/
-theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π_r : BC.Path}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -73,7 +105,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.bot_not_mem_toLLBCA Pi
@@ -109,7 +141,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     simpa only [Env.pushAnon, Env.consAnon] using hcons
   have hout := write_outFrames_current
     (mutable_place_current hwf.toWellFormed hclosed hpl) hwl
-  have hnvar := place_no_var hwf.toWellFormed hclosed hpl (by simp) (by simp)
+  have hnvar := place_no_var hwf.toWellFormed hinv₀.core.hiddenWf.1.1 hclosed hpl (by simp) (by simp)
   have hv : ∀ b ∈ (Ω₁.pushAnon v).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ :=
     consAnon_var_frozen
@@ -123,7 +155,12 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (hinv₀.overwritable_box_payload hpl hforget_v) hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
-      Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
+      Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _,
+      by
+        have hmove := Env.HiddenWf.move (by simpa only [Env.consAnonList_nil] using hhid)
+          (place_envRead hpl) hwl
+        simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using
+          Env.HiddenWf.consAnon_unbox hmove⟩,
       hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
@@ -159,7 +196,7 @@ theorem free_access_write_of_namespace {Γ : BC.LftCtx} {Ω : Env}
 /-- A namespaced free executes on the original runtime environment, retaining
     its physical namespace, caller frames, and frozen opaque payloads. -/
 theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

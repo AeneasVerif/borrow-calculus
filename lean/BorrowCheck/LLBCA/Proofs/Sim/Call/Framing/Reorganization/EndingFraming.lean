@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem payloads_frozen_flatMap {Γ : BC.LftCtx} {vs vs' : List Value}
+private theorem payloads_frozen_flatMap {Γ : LftCtx} {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (h : ∀ i (hi : i < vs.length),
       (∀ w ∈ varPayloads vs[i], w.Frozen Γ) →
@@ -24,8 +24,8 @@ private theorem payloads_frozen_flatMap {Γ : BC.LftCtx} {vs vs' : List Value}
 
 /-- Metadata ending may change layouts inside an opaque payload, but retains
 its original frozen provenance when the caller's frozen names remain live. -/
-theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Value}
-    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
+theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx} {v v' : Value}
+    (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
     (h : Value.EndLifetimes D Ξ v v')
     (hf : ∀ w ∈ varPayloads v, w.Frozen Γ) :
     ∀ w ∈ varPayloads v', w.Frozen Γ := by
@@ -87,7 +87,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf
-  | adt hs ht hlα hα hlτ hτ hlυ hυ ih =>
+  | adt hs ht hlα hα hlτ hτ hlυ hυ hpin ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact payloads_frozen_flatMap hlυ ih hf
@@ -114,9 +114,9 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
 
-theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
+theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
     {v v' : Value}
-    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
+    (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
     (h : Value.EndLifetimes D Ξ v v')
     (hf : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ) :
     ∀ {P name w}, Read v' P (.var name w) → w.Frozen Γ := by
@@ -126,9 +126,9 @@ theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
   obtain ⟨a, Q, hq⟩ := mem_payloads_read _ hv
   exact hf hq
 
-theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
+theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
     {Ω Ω' : Env}
-    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
+    (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
     (he : Env.EndLifetimes D Ξ Ω Ω')
     (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
@@ -145,7 +145,7 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
 
 /-- Original outer-frame validity survives actual metadata ending. It is
 separate from the stronger frozen-payload predicate used for type variables. -/
-theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
+theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
     {Ω Ω' : Env}
     (he : Env.EndLifetimes D Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
     (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω' := by

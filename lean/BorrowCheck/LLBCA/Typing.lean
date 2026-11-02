@@ -40,7 +40,8 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
   | .box v => .box v.eraseHiddenLoanLifetimes
-  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs)
+  | .adt T n cons αs? τs vs ηs τ_h_0? =>
+      .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs) ηs τ_h_0?
   | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseHiddenLoanLifetimes τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.shrBorrow ..)
@@ -76,7 +77,7 @@ def Value.eraseCyclicSets : Value → Value
   | .cyclicResLoan vis ℓ _ β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ ∅ β₀ β τ_f τs v_c.eraseCyclicSets
   | .box v => .box v.eraseCyclicSets
-  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseCyclicSets vs)
+  | .adt T n cons αs? τs vs ηs τ_h_0? => .adt T n cons αs? τs (Values.eraseCyclicSets vs) ηs τ_h_0?
   | .bot (some v) τ => .bot (some v.eraseCyclicSets) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseCyclicSets τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
@@ -91,24 +92,25 @@ end
 /-- `frozen_lifetimes(Γ, v)` — every lifetime occurrence of `v` is empty or
     *frozen* in `Γ`, i.e. `v` has all-valid lifetimes in the context whose live
     set is `Γ`'s frozen set, except the lifetimes of hidden shared loans, which
-    are invisible to BC, and the sets `Α_c` stored in cyclic values, which BC
-    does not see either. As for `Value.AllValidLifetimes` itself, the BC type
+    are invisible to BC, the sets `Α_c` stored in cyclic values, which BC
+    does not see either, and the hidden lifetimes of `Γ`, which count as frozen
+    (`LftCtx.hiddenFrozen`). As for `Value.AllValidLifetimes` itself, the BC type
     carried by a bottom is *not* constrained: it is only a memory-layout witness.
 
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
-def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
-  Value.AllValidLifetimes Γ.frozenOnly v.eraseHiddenLoanLifetimes.eraseCyclicSets
+def Value.FrozenLifetimes (Γ : LftCtx) (v : Value) : Prop :=
+  Value.AllValidLifetimes Γ.hiddenFrozen.frozenOnly v.eraseHiddenLoanLifetimes.eraseCyclicSets
 
 /-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
     `Γ`, every value bound outside the current frame has frozen lifetimes.
-    Bottom layout annotations, hidden shared loans and stored cyclic sets retain
-    the exemptions of `Value.FrozenLifetimes`.
+    Bottom layout annotations, hidden shared loans, stored cyclic sets and the
+    hidden lifetimes retain the exemptions of `Value.FrozenLifetimes`.
 
     A lifetime the caller still relies on must, from the callee's point of view,
     outlive the callee's body — which is exactly what `Γ.frozen` means. See
     `doc/Proofs/llbca.typ` (§ Environments). -/
-def Env.OuterFramesFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+def Env.OuterFramesFrozen (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.outFrames.bindings,
     Value.FrozenLifetimes Γ p.2
 

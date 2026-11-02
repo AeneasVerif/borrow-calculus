@@ -95,7 +95,7 @@ theorem Env.InitialViews.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 
 /-- Pointwise initial changes cannot merge or duplicate runtime loans. -/
 theorem Env.InitialViews.loanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.InitialViews D Δ Γ Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
@@ -107,7 +107,7 @@ theorem Env.InitialViews.loanUnique
     ((congrArg Prod.fst hrel'.ids).symm.trans hid')
 
 theorem Env.InitialViews.borrowUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.InitialViews D Δ Γ Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}

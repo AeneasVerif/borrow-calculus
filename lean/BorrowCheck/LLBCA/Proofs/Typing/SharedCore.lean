@@ -7,8 +7,59 @@ public import BorrowCheck.LLBCA.ToBC
 
 namespace BorrowCheck.LLBCA
 
+/-- The shared core of an ADT value with an empty hidden list is the
+    constructor application of the shared cores of its fields. -/
+theorem Value.sharedCore_adt_nil (D : BC.DeclCtx) (T : String) (n : Nat) (cons : Bool)
+    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value)
+    (τ_h_0? : Option BC.Value) :
+    (Value.adt T n cons αs? τs vs [] τ_h_0?).sharedCore D =
+      .cons T n τs (vs.map (Value.sharedCore D)) := by
+  cases cons with
+  | true => simp only [Value.sharedCore]
+  | false =>
+      cases αs? with
+      | none => simp only [Value.sharedCore]
+      | some αs =>
+          cases τ_h_0? with
+          | none => simp only [Value.sharedCore]
+          | some τ_h_0 => simp [Value.sharedCore]
+
+/-- The shared core of a constructor application. -/
+theorem Value.sharedCore_adt_true (D : BC.DeclCtx) (T : String) (n : Nat)
+    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value)
+    (ηs : List Lifetime) (τ_h_0? : Option BC.Value) :
+    (Value.adt T n true αs? τs vs ηs τ_h_0?).sharedCore D =
+      .cons T n τs (vs.map (Value.sharedCore D)) := by
+  simp only [Value.sharedCore]
+
+/-- The shared core of a folded ADT value with a non-empty hidden list is its
+    pinned header. -/
+theorem Value.sharedCore_adt_hidden (D : BC.DeclCtx) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List BC.Value) (vs : List Value)
+    {ηs : List Lifetime} (τ_h_0 : BC.Value) (hne : ηs ≠ []) :
+    (Value.adt T n false (some αs) τs vs ηs (some τ_h_0)).sharedCore D = τ_h_0 := by
+  simp only [Value.sharedCore, ne_eq, hne, not_false_eq_true, ↓reduceIte]
+
+/-- A list of closed optional lifetimes is the image of its free lifetimes. -/
+theorem lftVars_eq_map_ofOpt {αs : List (Option BC.LftVar)}
+    (h : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α) :
+    (αs.map BC.LftVar.toFree?).map BC.LftVar.ofOpt = αs := by
+  induction αs with
+  | nil => rfl
+  | cons α αs ih =>
+      simp only [List.map_cons, List.cons.injEq]
+      refine ⟨?_, ih (fun β hβ => h β (List.mem_cons_of_mem _ hβ))⟩
+      have hα := h α List.mem_cons_self
+      rcases α with _ | α
+      · rfl
+      · cases α with
+        | free a => rfl
+        | bound b =>
+            obtain ⟨d, i⟩ := b
+            simp [BC.LftVar.ClosedIn] at hα
+
 theorem Value.sharedCore_toBC
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) v.toBC := by
   cases v with
@@ -167,7 +218,7 @@ theorem Value.sharedCore_toBC
       | false =>
           simp only [Value.sharedCore, Value.toBC]
           exact .mutLoanDeadLeft rfl rfl (by decide) ((hw.2.1 rfl).leDead hw.1) hf
-  | adt T n cons as args vs =>
+  | adt T n cons as args vs ηs τ_h_0? =>
       have hcore : BC.SharedSubtype D Δ.toBC Γ
           (.cons T n args (vs.map (Value.sharedCore D))) (.cons T n args (vs.map Value.toBC)) := by
         refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
@@ -175,25 +226,39 @@ theorem Value.sharedCore_toBC
         intro i hi
         have hiv : i < vs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using
-          (vs[i].sharedCore_toBC hD (Values.WellFormed.get hw.2.1 i hiv))
+          (vs[i].sharedCore_toBC hD (Values.WellFormed.get hw.1 i hiv))
       cases cons with
-      | true => simpa only [Value.sharedCore, Value.toBC] using hcore
+      | true =>
+          rw [Value.sharedCore_adt_true]
+          simpa only [Value.toBC] using hcore
       | false =>
-          obtain ⟨⟨Td, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hw
+          obtain ⟨hvalues, hhead, Td, hT, hshape, hc, hτs, hαs, hηs, hfold, hlenvs, hcompat,
+            htyped, hpin, -⟩ := hw
           cases as with
           | none => cases hshape.mpr rfl
           | some as =>
-              obtain ⟨hlen, hcompat, htyped⟩ := hfields (Td.fieldTypes n as args) rfl
-              simp only [Value.sharedCore, Value.toBC]
-              apply BC.SubtypeM.transRule hcore
-              rw [coeLft_eq_map]
-              refine .consAdt rfl rfl hT
-                (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
-                (fun _ _ => .refl rfl) hc rfl (by simpa using hlen) ?_
-              intro i hi
-              have hiv : i < vs.length := by simpa only [List.length_map] using hi
-              simpa only [List.getElem_map] using
-                (htyped rfl i hiv (by omega)).toSharedRec
+              by_cases hne : ηs = []
+              · subst hne
+                have hex : Td.ctorExists n = [] := by
+                  by_contra hex
+                  exact hfold ⟨rfl, hex⟩ rfl
+                rw [Value.sharedCore_adt_nil]
+                simp only [Value.toBC]
+                apply BC.SubtypeM.transRule hcore
+                rw [coeLft_eq_map]
+                refine .consAdt rfl rfl hT
+                  (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
+                  (fun _ _ => .refl rfl) hc hex rfl
+                  (by simpa using length_eq_fieldTypes hlenvs as args []) ?_
+                intro i hi
+                have hiv : i < vs.length := by simpa only [List.length_map] using hi
+                have hlenf := length_eq_fieldTypes hlenvs as args []
+                simpa only [List.getElem_map, List.map_nil] using
+                  (htyped as ⟨rfl, rfl⟩ i hiv (by simp only [List.map_nil]; omega)).toSharedRec
+              · obtain ⟨αs_0, τs_0, hp, hsub, -⟩ := hpin as ⟨rfl, rfl, hne⟩
+                subst hp
+                rw [Value.sharedCore_adt_hidden D T n as args vs _ hne]
+                simpa only [Value.toBC] using hsub
   | bot child τ =>
       cases child with
       | none => simp only [Value.sharedCore, Value.toBC]; exact .refl rfl
@@ -221,7 +286,7 @@ decreasing_by
       omega
 
 theorem Value.sharedCore_shared
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value)
     {Α : BC.LftSet} {allow : Bool} (hw : v.WellFormed D Δ Γ Α allow)
     (hD : D.WellFormed := by assumption) :
     SharedSubtypeVT D Δ Γ v (v.sharedCore D) := by
@@ -298,13 +363,43 @@ theorem Value.sharedCore_shared
   | activatedResBorrow α p β f child =>
       simpa only [Value.sharedCore] using
         SharedSubtypeVT.activatedResBorrowSkip rfl (child.sharedCore_shared D Δ Γ hw.2.1)
-  | adt T n cons as args vs =>
-      simp only [Value.sharedCore]
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
-        (by simp) ?_
-      intro i hi
-      simpa only [List.getElem_map] using
-        vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw.2.1 i hi)
+  | adt T n cons as args vs ηs τ_h_0? =>
+      have hfields : ∀ i (hi : i < vs.length),
+          SharedSubtypeVT D Δ Γ vs[i]
+            ((vs.map (Value.sharedCore D))[i]'(by simpa only [List.length_map] using hi)) := by
+        intro i hi
+        simpa only [List.getElem_map] using
+          vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw.1 i hi)
+      cases cons with
+      | true =>
+          rw [Value.sharedCore_adt_true]
+          exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (Or.inl rfl) (by simp) hfields
+      | false =>
+          obtain ⟨-, -, Td, hT, hshape, hn, -, -, hηs, hfold, -, -, -, hpin, -⟩ := hw
+          cases as with
+          | none => cases hshape.mpr rfl
+          | some as =>
+              by_cases hne : ηs = []
+              · subst hne
+                have hex : Td.ctorExists n = [] := by
+                  by_contra hex
+                  exact hfold ⟨rfl, hex⟩ rfl
+                rw [Value.sharedCore_adt_nil]
+                exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (Or.inr ⟨Td, hT, hex⟩) (by simp)
+                  hfields
+              · obtain ⟨αs_0, τs_0, hp, -, hwf0⟩ := hpin as ⟨rfl, rfl, hne⟩
+                subst hp
+                have hcl := (BC.Value.WellFormed.adt_iff.mp hwf0).2.2
+                rw [Value.sharedCore_adt_hidden D T n as args vs _ hne]
+                have hex : Td.ctorExists n ≠ [] := by
+                  intro hex
+                  rcases hηs with h | h
+                  · exact hne h
+                  · rw [hex] at h
+                    exact hne (List.eq_nil_of_length_eq_zero h)
+                exact .adtExists (αs' := αs_0.map BC.LftVar.toFree?) rfl
+                  (by rw [lftVars_eq_map_ofOpt hcl]) hT hn hex
+                  (.refl (by rw [lftVars_eq_map_ofOpt hcl]))
   | bot child τ =>
       cases child with
       | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl rfl)
@@ -397,16 +492,38 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       exact BC.Value.AllValidLifetimes_mutLoan.mpr ⟨by simpa using h.1, h.2.2.2.2.1⟩
   | activatedResLoan α p c β f child | activatedResBorrow α p β f child =>
       exact child.sharedCore_allLive h.2.2.1
-  | adt T n cons as args vs =>
+  | adt T n cons as args vs ηs τ_h_0? =>
       cases as with
       | none =>
-          dsimp only
+          have hcore : (Value.adt T n cons none args vs ηs τ_h_0?).sharedCore D =
+              .cons T n args (vs.map (Value.sharedCore D)) := by
+            cases cons with
+            | true => simp only [Value.sharedCore]
+            | false => simp only [Value.sharedCore]
+          rw [← Value.sharedCore.eq_def, hcore]
           exact BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
-            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi)))
+            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.1 i hi)))
       | some as =>
-          dsimp only
-          exact BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
-            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2 i hi)))
+          have hcons : BC.Value.AllValidLifetimes Γ (.cons T n args (vs.map (Value.sharedCore D))) :=
+            BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
+              (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2.1 i hi)))
+          rw [← Value.sharedCore.eq_def]
+          cases cons with
+          | true =>
+              rw [Value.sharedCore_adt_true]
+              exact hcons
+          | false =>
+              by_cases hne : ηs = []
+              · subst hne
+                rw [Value.sharedCore_adt_nil]
+                exact hcons
+              · cases τ_h_0? with
+                | none =>
+                    simp only [Value.sharedCore]
+                    exact hcons
+                | some τ_h_0 =>
+                    rw [Value.sharedCore_adt_hidden D T n as args vs _ hne]
+                    exact h.2.2.2.2 τ_h_0 rfl
   | bot child τ =>
       cases child with
       | none => exact .bot rfl
@@ -452,7 +569,7 @@ theorem Value.coreChild_sharedCore {v c : Value} (h : v.coreChild = some c) :
   next => cases h
 
 /-- The child of a transparent wrapper is well formed. -/
-theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v c : Value}
     (h : v.coreChild = some c) (hw : v.WellFormed D Δ Γ Α allow) :
     ∃ Α' allow', c.WellFormed D Δ Γ Α' allow' := by
@@ -469,9 +586,9 @@ theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- Every shared view of a value well formed in a smaller context is bounded
     by its shared core. -/
 theorem SharedSubtypeVT.toSharedCore_le
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
-    (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    (hD : D.WellFormed) {Γ₀ : LftCtx} {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ) :
     BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) τ := by
   induction h generalizing Γ₀ Α allow with
@@ -546,7 +663,9 @@ theorem SharedSubtypeVT.toSharedCore_le
       exact ih hw.2.1 hΓ
   | mutLoanRight ht hs ih =>
       subst ht
-      exact .sharedMutLoanRight rfl rfl rfl (ih hw (hΓ.trans (BC.Ctx.Le.kill_self _ _)))
+      have hih := ih hw (hΓ.trans (LftCtx.ctxLe_kill_self _ _))
+      rw [LftCtx.toLftCtx_kill] at hih
+      exact .sharedMutLoanRight rfl rfl rfl hih
   | shrLoanRight ht hs ih =>
       subst ht
       exact .shrLoanRight rfl rfl (ih hw hΓ).of_empty_alpha
@@ -632,25 +751,54 @@ theorem SharedSubtypeVT.toSharedCore_le
       have hcompat := hcore.toCompatRec_target hD hw.toBC
       simp only [Value.toBC] at hcompat
       exact .sharedBot rfl rfl rfl (hcompat.trans (.bot rfl hc))
-  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' τf vs hv ht hd hlenα hlenτ hcompat hn hfields hlen hs
-      ih =>
+  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' τf vs ηs τ_h_0? hv ht hd hlenα hlenτ hcompat hn hex hfields
+      hlen hs ih =>
       subst hv; subst ht
       subst hfields
-      simp only [Value.sharedCore]
-      refine .consAdt rfl rfl hd hlenα hlenτ hcompat hn rfl
+      obtain ⟨hvs, -, T_d₀, hd₀, -, -, -, -, hηs, -, -, -, -, -⟩ := hw
+      obtain rfl := hd.unique hd₀
+      have hηnil : ηs = [] := by
+        rcases hηs with h | h
+        · exact h
+        · rw [hex] at h
+          exact List.eq_nil_of_length_eq_zero h
+      subst hηnil
+      rw [Value.sharedCore_adt_nil]
+      refine .consAdt rfl rfl hd hlenα hlenτ hcompat hn hex rfl
         (by simp only [List.length_map]; omega) ?_
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
-      exact ih i hi (by omega) (Values.WellFormed.get hw.2.1 i hi) hΓ
-  | @cons Γc _ _ T n cons αs? τs τs' vs μs hv ht hlenτ hcompat hlen hs ih =>
+      exact ih i hi (by omega) (Values.WellFormed.get hvs i hi) hΓ
+  | @adtExists Γc _ _ T T_d n αs αs' τs τs' vs ηs τ_h_0 hv ht hd hn hex hs =>
       subst hv; subst ht
-      simp only [Value.sharedCore]
+      obtain ⟨-, -, T_d₀, hd₀, -, -, -, -, -, hfold, -, -, -, -⟩ := hw
+      obtain rfl := hd.unique hd₀
+      have hne : ηs ≠ [] := hfold ⟨rfl, hex⟩
+      rw [Value.sharedCore_adt_hidden D T n αs τs vs _ hne]
+      exact hs
+  | @cons Γc _ _ T n cons αs? τs τs' vs ηs τ_h_0? μs hv ht hlenτ hcompat hcons hlen hs ih =>
+      subst hv; subst ht
+      have hvs := hw.1
+      have hcore : (Value.adt T n cons αs? τs vs ηs τ_h_0?).sharedCore D =
+          .cons T n τs (vs.map (Value.sharedCore D)) := by
+        rcases hcons with rfl | ⟨T_d, hd, hex⟩
+        · exact Value.sharedCore_adt_true D T n αs? τs vs ηs τ_h_0?
+        · obtain ⟨-, -, T_d₀, hd₀, -, -, -, -, hηs, -, -, -, -, -⟩ := hw
+          obtain rfl := hd.unique hd₀
+          have hηnil : ηs = [] := by
+            rcases hηs with h | h
+            · exact h
+            · rw [hex] at h
+              exact List.eq_nil_of_length_eq_zero h
+          subst hηnil
+          exact Value.sharedCore_adt_nil D T n cons αs? τs vs τ_h_0?
+      rw [hcore]
       refine .cons rfl rfl hlenτ hcompat (by simp only [List.length_map]; omega) ?_
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
-      exact ih i hi (Values.WellFormed.get hw.2.1 i hi) hΓ
+      exact ih i hi (Values.WellFormed.get hvs i hi) hΓ
   | symbolicElim hv ht hs ih =>
       subst hv; subst ht
       have hκ := ih (Α := Α) (allow := allow) (by trivial) hΓ
@@ -672,7 +820,7 @@ theorem SharedSubtypeVT.toSharedCore_le
 
 /-- Every shared view of a well-formed value is bounded by its shared core. -/
 theorem SharedSubtypeVT.toSharedCore
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
     (hD : D.WellFormed) {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ Α allow) :
@@ -681,7 +829,7 @@ theorem SharedSubtypeVT.toSharedCore
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {allow : Bool}
     {v c : Value} {τ : BC.Value} (hD : D.WellFormed) (hc : v.coreChild = some c)
     (hw : v.WellFormed D Δ Γ Α allow) (hs : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ c τ := by

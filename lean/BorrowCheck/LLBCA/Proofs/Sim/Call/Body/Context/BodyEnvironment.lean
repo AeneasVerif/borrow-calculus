@@ -63,7 +63,7 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     subtype_subst hD B hm hbound hnamesB hvars hwf hσ ha.toLayout hs
 
 theorem callee_endLifetimes_subst {D : BC.DeclCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime} {τ τ' : BC.Value}
     (hD : D.WellFormed)
@@ -105,7 +105,7 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
 /-- The caller-context argument check suffices for actual callee-local
 ending. All morphism, variable and guard obligations come from the call site. -/
 theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime} {τ : BC.Value}
     (hD : D.WellFormed)
@@ -159,7 +159,7 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- The actual source ending rule is instantiated as an actual target rule,
 with both guards and the exact resulting context/environment proved. -/
 theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ Ξ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env}
     {Alpha : Finset Lifetime} {Ω Ω' : BC.Env}
     (hD : D.WellFormed)
@@ -196,7 +196,7 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       hfinish (fun p hp => (ha p hp).toLayout.arityOk)
 
 theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω Ω' : BC.Env}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))

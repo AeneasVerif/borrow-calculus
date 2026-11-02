@@ -89,7 +89,7 @@ theorem Env.CurrentViews.read_back {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
   exact ⟨v, hv, hrel.symm⟩
 
 theorem Env.CurrentViews.loanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CurrentViews D Γ_s Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
@@ -101,7 +101,7 @@ theorem Env.CurrentViews.loanUnique
     ((congrArg Prod.fst hrel'.ids).symm.trans hid')
 
 theorem Env.CurrentViews.borrowUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CurrentViews D Γ_s Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
@@ -207,7 +207,7 @@ theorem CurrentViewsList.lookup {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | some hr => exact ⟨w, rfl, hr⟩
 
 theorem Env.CurrentViews.placeEval
-    {D : BC.DeclCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Γ Γ_s : LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hrel : LLBCA.CurrentViews D Γ_s v w)
     (h : PlaceEval Γ Ω π v P k out π') :

@@ -62,9 +62,9 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | none => exact .bot rfl (.refl rfl) (.none rfl rfl) rfl
       | some v =>
           exact .bot rfl (.refl rfl) (.some rfl (EqModComp.refl_weak hw.2.1) rfl) rfl
-  | adt T n cons αs ts vs =>
+  | adt T n cons αs ts vs ηs =>
       obtain ⟨Td, hd, hshape, hα, -⟩ := hw.1
-      refine .adt rfl hshape hshape ?_ ?_ rfl
+      refine .adt rfl hshape hshape ?_ ?_ (fun h => absurd rfl h) rfl
         (fun _ _ => .refl rfl) (EqModCompList.refl_weak hw.2.1) rfl
       · intro βs hβ γs he
         have hβ : βs = αs := by simpa using hβ
@@ -162,7 +162,7 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fieldAdt hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
       obtain ⟨Td, hd, hshape, hα, -⟩ := hw.1
-      refine .adt rfl hshape hshape ?_ ?_ rfl
+      refine .adt rfl hshape hshape ?_ ?_ (fun h => absurd rfl h) rfl
         (fun _ _ => .refl rfl) (EqModCompList.set_weak hw.2.1 hg
         (ih (hw.2.1.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
       · intro βs hβ γs he
@@ -213,7 +213,7 @@ theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
               | succ i =>
                   exact .binding rfl (EqModComp.refl_weak hu) (ih htail hl) rfl
 
-theorem EnvSubtype.update_lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.update_lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {i : Nat} {v w : Value} (hl : Ω.lookup i = some v)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v w) : EnvSubtype D Δ Γ Ω (Ω.update i w) := by
   simp only [Env.lookup] at hl

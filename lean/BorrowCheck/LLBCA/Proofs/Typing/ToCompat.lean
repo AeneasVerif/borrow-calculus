@@ -32,8 +32,9 @@ theorem Value.literal_toBC_compat (D : BC.DeclCtx)
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
 private theorem Value.adt_toBC_shape {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value} :
-    (Value.adt T n cons αs τs vs).toBC.shape
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime} :
+    (Value.adt T n cons αs τs vs ηs τ_h_0?).toBC.shape
       = BC.Shape.adt T (τs.map BC.Value.shape) := by
   cases cons with
   | true => simp only [Value.toBC, BC.Value.shape]
@@ -386,7 +387,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst hτ
       simpa only [BC.Value.shape] using ih hwf
-  | adt hv hτ hd hlenα hlenτ hcompat hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hm hex hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
       /- The value converts to a BC value shaped `BC.Shape.adt` over its own type
@@ -395,7 +396,15 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
         compatArgs_shape hlenτ hcompat
-  | cons hv hτ hlenτ hcompat hlen hfields ih =>
+  | adtExists hv hτ hd hm hex hs =>
+      intro hwf
+      subst_vars
+      obtain ⟨-, -, T_d₀, hd₀, -, -, -, -, -, hfold, -, -, -, hpin, -⟩ := hwf
+      obtain rfl := hd₀.unique hd
+      obtain ⟨αs_0, τs_0, hp, hsub, -⟩ := hpin _ ⟨rfl, rfl, hfold ⟨rfl, hex⟩⟩
+      cases hp
+      simpa only [Value.toBC, coeLft_eq_map] using hsub.toShape.symm.trans hs.toShape
+  | cons hv hτ hlenτ hcompat hex hlen hfields ih =>
       intro hwf
       subst_vars
       /- `SharedSubtype-Cons`'s compatibility premise is shape equality of the
@@ -766,10 +775,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
-  | adt hv hτ hd hlenα hlenτ hcompat hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hm hex hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
-      obtain ⟨⟨T_d, hd₀, _, _, ht, _⟩, _, hargs⟩ := hwf
+      obtain ⟨-, hargs, T_d, hd₀, -, -, ht, -⟩ := hwf
       obtain rfl := hd₀.unique hd
       refine ⟨BC.Value.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, by simpa using hlenα.symm, ht.symm.trans hlenτ⟩, fun τ hτ => ?_⟩,
@@ -780,12 +789,22 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
         exact (compatFwd hD (hcompat j (by omega))
           (wfc (hargs _ (List.getElem_mem (by omega))))).2
-  | cons hv hτ hlenτ hcompat hlen hfields ih =>
-      rename_i Γ₀ v₀ τ₀ T n cons αs? τs τs' vs μs
+  | adtExists hv hτ hd hm hex hs =>
       intro hwf
       subst_vars
-      obtain ⟨⟨T_d, hd, hshape, hα, ht, hmlt, hrest⟩, hvs, hargs⟩ := hwf
-      obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
+      obtain ⟨-, -, T_d₀, hd₀, -, -, -, -, -, hfold, -, -, -, hpin, -⟩ := hwf
+      obtain rfl := hd₀.unique hd
+      obtain ⟨αs_0, τs_0, hp, -, hwf0⟩ := hpin _ ⟨rfl, rfl, hfold ⟨rfl, hex⟩⟩
+      cases hp
+      have hw' := hs.wf_fwd hD hwf0
+      exact ⟨hw'.toL, BC.Value.WellFormed.closed _ hw'⟩
+  | cons hv hτ hlenτ hcompat hex hlen hfields ih =>
+      rename_i Γ₀ v₀ τ₀ T n cons αs? τs τs' vs ηs τ_h_0? μs
+      intro hwf
+      subst_vars
+      obtain ⟨hvs, hargs, T_d, hd, hshape, hmlt, ht, hα, -, -, hlenvs, hcompatf, -, -⟩ := hwf
+      have hlenf := length_eq_fieldTypes hlenvs (αs?.getD T_d.emptyLftArgs) τs
+        (T_d.emptyExistsArgs n)
       have hargs' : ∀ τ ∈ τs', BC.Value.WellFormedL D Δ.toBC τ ∧ τ.Closed := by
         intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ

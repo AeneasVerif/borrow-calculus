@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 namespace BorrowCheck.LLBCA
 
 structure Env.SharedTransform
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop where
   sharedLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {inner : Value},
     EnvRead Ω π (.shrLoan vis ℓ α inner) →
@@ -45,7 +45,7 @@ structure Env.SharedTransform
       Value.SharedTransform D Δ Γ current current'
 
 private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.SharedTransform D Δ Γ Ω Ω := {
   cyclicResLoanTarget := by
@@ -73,7 +73,7 @@ private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
 }
 
 private theorem Env.SharedTransform.trans {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω₀ Ω₁ Ω₂ : Env}
+    {Γ : LftCtx} {Ω₀ Ω₁ Ω₂ : Env}
     (h₀₁ : Env.SharedTransform D Δ Γ Ω₀ Ω₁)
     (h₁₂ : Env.SharedTransform D Δ Γ Ω₁ Ω₂) :
     Env.SharedTransform D Δ Γ Ω₀ Ω₂ := {
@@ -110,7 +110,7 @@ private theorem Env.SharedTransform.trans {Δ : TyVarCtx}
 }
 
 theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool} {Α₀ : BC.LftSet}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool} {Α₀ : BC.LftSet}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ Α₀ allowDead)
     {π : Path} {v : Value}
     (hread : EnvRead Ω π v) (hD : D.WellFormed := by assumption) :
@@ -122,7 +122,7 @@ theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
       exact hroot.read hinner
 
 theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     {p q : Path} {old new : Value} {allowDead : Bool} {Α₀ : BC.LftSet}
     (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ Α₀ allowDead)
@@ -288,7 +288,7 @@ private theorem Read.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
     cyclic mutable borrow has is its `cycle` child — and the retained value moves
     by `Value.sharedTransform_write`. -/
 theorem EnvWrite.cyclicMutBorrowTarget_outside {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     {p q : Path} {old new : Value} {allowDead : Bool} {Α₀ : BC.LftSet}
     (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ Α₀ allowDead)
@@ -384,7 +384,7 @@ private theorem Write.cyclicResLoan_inv
       cases hv
 
 theorem EnvWrite.cyclicResLoanTarget_outside {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {p q : Path} {old new : Value} {allowDead : Bool}
+    {Γ : LftCtx} {Ω Ω' : Env} {p q : Path} {old new : Value} {allowDead : Bool}
     {Α₀ : BC.LftSet} (hD : D.WellFormed)
     (hwf : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ Γ Α₀ allowDead)
     (hchanged : EnvRead Ω p old) (hwrite : EnvWrite Ω p new Ω')
@@ -444,7 +444,7 @@ theorem EnvWrite.cyclicResLoanTarget_outside {Δ : TyVarCtx}
       .refl hsource.to_allowDead⟩
 
 theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -612,7 +612,7 @@ def Env.AllShrBorrowFixedLive
     BC.LftLive Γ α₀
 
 private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
       UsableSharedLifetime Γ α →
@@ -813,7 +813,7 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
       exact ⟨out', π',
         .fieldTuple rfl hlookup hP hpe', hpres⟩
 
-  | @fieldAdt _ _ _ component _ _ _ _ _ _ values index _ Q _
+  | @fieldAdt _ _ _ component _ _ _ _ _ _ values _ _ index _ Q _
       hsource hlookup hP hinner ih =>
       subst hsource
       have hroot' := hroot.append
@@ -825,7 +825,7 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
 /-- Shared lookup replay only needs a retained CRL target when its real
     lifetime is live: the actual live dereference observer supplies that fact. -/
 theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
       UsableSharedLifetime Γ α →
       ∃ π' vis' β inner', EnvRead Ω' π' (.shrLoan vis' ℓ β inner') ∧
@@ -860,7 +860,7 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
     hvalueTransform.sharedView (BC.Ctx.Le.refl Γ) hshared⟩
 
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (htransform : Env.SharedTransform D Δ Γ Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}

@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A declared input's finite instantiation agrees with the chosen substitution,
     without changing the caller context or the actual value. -/
-theorem input_hasType_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem input_hasType_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {k : Nat} {x : String} {τ : BC.Value} {v : Value}
     (hwf : f_d.WellFormed D)

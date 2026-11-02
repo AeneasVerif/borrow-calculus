@@ -29,12 +29,12 @@ private theorem Read.shrLoan_root_or_inner
       | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
@@ -84,7 +84,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv | adtExists hv => cases hv
   | var hv hτ hcontains => cases hv
   | shrLoan hv hτ hinner =>
       injection hv
@@ -99,7 +99,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView hD vis ℓ α
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ctxLe_kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hinner)
@@ -125,7 +125,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)

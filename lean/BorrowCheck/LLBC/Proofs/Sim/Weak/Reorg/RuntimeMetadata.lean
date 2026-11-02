@@ -234,9 +234,10 @@ theorem Env.WeakWellFormed.heads_transport
     (hforward : ∀ {π v}, EnvRead Ω π v → ∃ w, EnvRead Ω' π w ∧
       WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
     (hback : ∀ {π w}, EnvRead Ω' π w → ∃ v, EnvRead Ω π v ∧
-      WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w) :
+      WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
+    (hsa : ∀ {π w}, EnvRead Ω' π w → w.StrongAdtHere D) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, hsa, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
     obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr'
@@ -395,6 +396,102 @@ theorem EnvWrite.reverse {Ω Ω' : Env} {p : Path} {old new : Value}
           exact .base (Env.lookup_update_self hl) (hwrite.replace hread.write_self)
             (Env.update_override.trans (Env.update_self hl)).symm
 
+/-- A write of a node with the same children keeps `Value.StrongAdtHere` at every read:
+    the ancestors keep their constructor, hidden list and pin. -/
+theorem EnvWrite.strongAdt_transport {D : BC.DeclCtx} {Ω Ω' : Env}
+    {p : Path} {old new : Value}
+    (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω p old)
+    (hchildren : ∀ e, old.childAt e = new.childAt e)
+    (hsa : ∀ {π v}, EnvRead Ω π v → v.StrongAdtHere D) (hnew : new.StrongAdtHere D) :
+    ∀ {π v}, EnvRead Ω' π v → v.StrongAdtHere D := by
+  intro π v hv
+  rcases hw.read_cases hv with ⟨-, hold⟩ | ⟨S, rfl, hnewr⟩ | ⟨S, hp, -, u, hu, hwrite⟩
+  · exact hsa hold
+  · cases S with
+    | nil =>
+        have he := hnewr.det (.base rfl rfl)
+        subst v
+        exact hnew
+    | cons e S =>
+        obtain ⟨child, he, hchild⟩ := Read.cons_iff.mp hnewr
+        exact hsa (hr.append (Read.cons_iff.mpr ⟨child, (hchildren e).trans he, hchild⟩))
+  · exact Value.StrongAdtHere.of_write hwrite hnew (hsa hu)
+
+/-- A read endpoint of an environment whose reads satisfy `Value.StrongAdtHere`
+    satisfies `Value.StrongAdt`. -/
+theorem EnvRead.strongAdt {D : BC.DeclCtx} {Ω : Env} {p : Path} {v : Value}
+    (hr : EnvRead Ω p v) (hsa : ∀ {π w}, EnvRead Ω π w → w.StrongAdtHere D) :
+    v.StrongAdt D := by
+  rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+  intro Q w hw
+  exact hsa (hr.append hw)
+
+/-- Writing a value satisfying `Value.StrongAdt` keeps `Value.StrongAdtHere` at every read. -/
+theorem EnvWrite.strongAdt_of_new {D : BC.DeclCtx} {Ω Ω' : Env}
+    {p : Path} {new : Value}
+    (hw : EnvWrite Ω p new Ω')
+    (hsa : ∀ {π v}, EnvRead Ω π v → v.StrongAdtHere D) (hnew : new.StrongAdt D) :
+    ∀ {π v}, EnvRead Ω' π v → v.StrongAdtHere D := by
+  intro π v hv
+  rcases hw.read_cases hv with ⟨-, hold⟩ | ⟨S, rfl, hnewr⟩ | ⟨S, hp, -, u, hu, hwrite⟩
+  · exact hsa hold
+  · rw [Value.StrongAdt, Value.ReadProperty.eq_def] at hnew
+    exact hnew hnewr
+  · exact Value.StrongAdtHere.of_write hwrite hnew.root (hsa hu)
+
+/-- Writing a value satisfying `Value.StrongAdt` into one keeps `Value.StrongAdt`. -/
+theorem Write.strongAdt {D : BC.DeclCtx} {a b x : Value} {P : PathElems}
+    (hw : Write a P x b) (ha : a.StrongAdt D) (hx : x.StrongAdt D) : b.StrongAdt D := by
+  rw [Value.StrongAdt, Value.ReadProperty.eq_def] at ha hx ⊢
+  intro R w hr
+  rcases hw.read_cases hr with ⟨-, hold⟩ | ⟨S, -, hnew⟩ | ⟨S, -, -, u, hu, hwrite⟩
+  · exact ha hold
+  · exact hx hnew
+  · exact Value.StrongAdtHere.of_write hwrite (hx (.base rfl rfl)) (ha hu)
+
+/-- Reads of `Env.consAnon v Ω` satisfy `Value.StrongAdtHere` when those of `v` and `Ω` do. -/
+theorem Env.consAnon_strongAdt {D : BC.DeclCtx} {Ω : Env} {v : Value}
+    (hv : v.StrongAdt D) (hsa : ∀ {π w}, EnvRead Ω π w → w.StrongAdtHere D) :
+    ∀ {π w}, EnvRead (Env.consAnon v Ω) π w → w.StrongAdtHere D := by
+  intro π w hr
+  rcases π with ⟨j, Q⟩
+  cases j with
+  | zero =>
+      rw [Value.StrongAdt, Value.ReadProperty.eq_def] at hv
+      exact hv (consAnon_envRead_zero.mp hr)
+  | succ j => exact hsa (consAnon_envRead_succ.mp hr)
+
+/-- The anonymous head of `Env.consAnon v Ω` satisfies `Value.StrongAdt` when its reads do. -/
+theorem Env.consAnon_head_strongAdt {D : BC.DeclCtx} {Ω : Env} {v : Value}
+    (hsa : ∀ {π w}, EnvRead (Env.consAnon v Ω) π w → w.StrongAdtHere D) :
+    v.StrongAdt D := by
+  rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+  intro Q w hr
+  exact hsa (π := ⟨0, Q⟩) (consAnon_envRead_zero.mpr hr)
+
+/-- The tail of `Env.consAnon v Ω` keeps `Value.StrongAdtHere` at every read. -/
+theorem Env.consAnon_tail_strongAdt {D : BC.DeclCtx} {Ω : Env} {v : Value}
+    (hsa : ∀ {π w}, EnvRead (Env.consAnon v Ω) π w → w.StrongAdtHere D) :
+    ∀ {π w}, EnvRead Ω π w → w.StrongAdtHere D := by
+  intro π w hr
+  exact hsa (π := ⟨π.pos + 1, π.projs⟩) (consAnon_envRead_succ.mpr hr)
+
+/-- A leaf satisfying `Value.StrongAdtHere` satisfies `Value.StrongAdt`. -/
+theorem Value.leaf_strongAdt {D : BC.DeclCtx} {v : Value} (hv : v.StrongAdtHere D)
+    (hleaf : ∀ e, v.childAt e = none) : v.StrongAdt D := by
+  apply Value.ReadProperty.of_children hv
+  intro e c h
+  rw [hleaf e] at h
+  cases h
+
+/-- An empty bottom value satisfies `Value.StrongAdt`. -/
+theorem Value.bot_strongAdt {D : BC.DeclCtx} {τ : BC.Value} :
+    (Value.bot none τ).StrongAdt D := by
+  apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+  intro e c h
+  cases e with
+  | var | deref | loan | bot | cycle | ifThenElse | field => simp [Value.childAt] at h
+
 theorem EnvWrite.weak_runtime_metadata
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : Path} {old new : Value}
@@ -403,10 +500,11 @@ theorem EnvWrite.weak_runtime_metadata
     (hc : BC.Compat D old.toBC new.toBC)
     (hchildren : ∀ e, old.childAt e = new.childAt e)
     (hheads : WeakHeads.loan old = WeakHeads.loan new ∧
-      WeakHeads.borrow old = WeakHeads.borrow new) :
+      WeakHeads.borrow old = WeakHeads.borrow new)
+    (hnewSA : new.StrongAdtHere D := by intro _ _ _ _ _ _ _ _ he; cases he) :
     Ω'.WeakWellFormed D Δ Γ := by
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnew hr hc
-  apply hs.heads_transport hb
+  refine hs.heads_transport hb ?_ ?_ (hw.strongAdt_transport hr hchildren hs.strongAdt hnewSA)
   · intro π v hread
     obtain ⟨u, hu, hl, hm⟩ := (hw.reverse hr).read_heads_back hs.declsWf hs.tyVarsWf
       hb hw.readback hc.symm (fun e => (hchildren e).symm) ⟨hheads.1.symm, hheads.2.symm⟩ hread
@@ -422,10 +520,12 @@ private theorem metadata_of_shape
     (hshape : old.toBC.shape = new.toBC.shape)
     (hchildren : ∀ e, old.childAt e = new.childAt e)
     (hheads : WeakHeads.loan old = WeakHeads.loan new ∧
-      WeakHeads.borrow old = WeakHeads.borrow new) : Ω'.WeakWellFormed D Δ Γ :=
+      WeakHeads.borrow old = WeakHeads.borrow new)
+    (hnewSA : new.StrongAdtHere D := by intro _ _ _ _ _ _ _ _ he; cases he) :
+    Ω'.WeakWellFormed D Δ Γ :=
   hw.weak_runtime_metadata hr hs hnew
     (BC.Compat.ofShapeRec (hs.read hr).toBC hnew.toBC (hs.read hr).toBC_closed
-      hnew.toBC_closed hshape) hchildren hheads
+      hnew.toBC_closed hshape) hchildren hheads hnewSA
 
 theorem EnvWrite.weak_deadMutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}

@@ -529,8 +529,8 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
       (∀ x τ, r ≠ .bot (some x) τ) ∧
       (∀ vs, r ≠ .tuple vs) ∧
       (∀ α x, r ≠ .fakeMutLoan α x) ∧
-      (∀ T n? cons αs τs vs,
-        r ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs τ_h_0?,
+        r ≠ .adt T n? cons αs τs vs ηs τ_h_0?))
     (hnotBot : ∀ x τ, r ≠ .bot x τ)
     (hread : EnvRead Ω σ r)
     (hshift : σ' = ⟨σ.pos + 1, σ.projs⟩)
@@ -572,7 +572,8 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
         · exact absurd hx (hnd.2.1 a b c d₀ d e)
         · exact absurd hx (hnd.2.2.1 x τ)
         · exact absurd hx (hnd.2.2.2.1 vs)
-        · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f)
+        · obtain ⟨ηs_f, τ_f, hx⟩ := hx
+          exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f ηs_f τ_f)
         · exact absurd hx (hnd.2.2.2.2.1 α x)
         · exact hres ℓ a₀ a p c vis b₀ b f ts hx
   simp only [Path.Disjoint, Path.IsPrefix]
@@ -599,15 +600,15 @@ private theorem reloc_disj_reflect_simple {Ω : Env}
       (∀ x τ, r₁ ≠ .bot (some x) τ) ∧
       (∀ vs, r₁ ≠ .tuple vs) ∧
       (∀ α x, r₁ ≠ .fakeMutLoan α x) ∧
-      (∀ T n? cons αs τs vs,
-        r₁ ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs τ_h_0?,
+        r₁ ≠ .adt T n? cons αs τs vs ηs τ_h_0?))
     (hnd₂ : (∀ x, r₂ ≠ .box x) ∧
       (∀ a b c d₀ d e, r₂ ≠ .mutBorrow a b c d₀ d e) ∧
       (∀ x τ, r₂ ≠ .bot (some x) τ) ∧
       (∀ vs, r₂ ≠ .tuple vs) ∧
       (∀ α x, r₂ ≠ .fakeMutLoan α x) ∧
-      (∀ T n? cons αs τs vs,
-        r₂ ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs τ_h_0?,
+        r₂ ≠ .adt T n? cons αs τs vs ηs τ_h_0?))
     (hnotBot₁ : ∀ x τ, r₁ ≠ .bot x τ)
     (hnotBot₂ : ∀ x τ, r₂ ≠ .bot x τ)
     (h₁ : EnvRead Ω σ₁ r₁)
@@ -1108,7 +1109,7 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (∀ value τ, r ≠ .bot value τ) ∧
     (∀ vs, r ≠ .tuple vs) ∧
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
-    (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
+    (∀ T n? cons αs τs vs ηs τ_h_0?, r ≠ .adt T n? cons αs τs vs ηs τ_h_0?) := by
   rcases Value.loanId_eq_some_iff.mp h with
     ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, A, α, τ_f, τs, rfl⟩ | ⟨vis, α, v, rfl⟩ |
     ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, A, b₀, b, f, ts, c, rfl⟩

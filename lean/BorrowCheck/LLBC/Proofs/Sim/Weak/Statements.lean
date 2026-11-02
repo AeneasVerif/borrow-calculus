@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {a b : Value} (hs : (Env.consAnon a (Env.consAnon b Ω)).WeakWellFormed D Δ Γ) :
     (Env.consAnon b (Env.consAnon a Ω)).WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     exact hs.bindingsWf p (by
@@ -20,6 +20,9 @@ theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       · exact Or.inr (Or.inl hp)
       · exact Or.inl hp
       · exact Or.inr (Or.inr hp))
+  · intro π w hr
+    obtain ⟨ρ, -, h⟩ := envRead_swap_heads hr
+    exact hs.strongAdt h
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨ρ, hR, h⟩ := envRead_swap_heads hr
     obtain ⟨ρ', hR', h'⟩ := envRead_swap_heads hr'
@@ -94,6 +97,8 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         exact .bot rfl hc.symm
       have hwf := hreverse.weakWellFormed hs.declsWf hs.tyVarsWf hout hv hreadBot.toRead hcompat
       refine ⟨hs.declsWf, hs.tyVarsWf, update_forall_restore hget htail hwf,
+        (hwriteEnv.reverse (.base hlook hread.toRead)).strongAdt_of_new
+          (Env.consAnon_tail_strongAdt hs.strongAdt) (Env.consAnon_head_strongAdt hs.strongAdt),
         ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
         obtain ⟨ρ₀, r'₀, hrel₀, ht₀, hi₀⟩ := reloc_out_loan hlook hread hwriteEnv hid₀ hr₀
@@ -146,7 +151,7 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
         exact hs.crlCrbCompat hl' hb'
 
-theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
     (hs : LLBC.SimInv D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :

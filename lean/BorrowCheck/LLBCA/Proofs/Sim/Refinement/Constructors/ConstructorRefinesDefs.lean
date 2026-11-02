@@ -30,10 +30,10 @@ def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
       ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ConstructorRefines D σs[i] ηs[i]
   | .adt T αs τs, .cons U n υs ηs =>
       U = T ∧ υs = τs ∧ ∃ T_d, D.HasTypeDecl T T_d ∧
-      n < T_d.constructors.length ∧
-      (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length = ηs.length ∧
-      ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length),
-        ConstructorRefines D (T_d.fieldTypes n (αs.map LftVar.toFree?) τs)[i] ηs[i]
+      n < T_d.constructors.length ∧ T_d.ctorExists n = [] ∧
+      (T_d.fieldTypes n (αs.map LftVar.toFree?) τs []).length = ηs.length ∧
+      ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n (αs.map LftVar.toFree?) τs []).length),
+        ConstructorRefines D (T_d.fieldTypes n (αs.map LftVar.toFree?) τs [])[i] ηs[i]
   | .resLoan α p c none f, .resLoan α' p' c' none f' =>
       α' = α ∧ p' = p ∧ c' = c ∧ ConstructorRefines D f f'
   | .resBorrow α p (some β) f, .resBorrow α' p' (some β') f' =>

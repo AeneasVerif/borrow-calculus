@@ -229,7 +229,7 @@ theorem write_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
   rw [hout]
   exact hreorg
 
-theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (h : RawRefine D Δ Γ Ω Ω') (hs : LLBC.SimInv D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
@@ -255,7 +255,7 @@ end BorrowCheck.LLBCA.RefinementSimulation
 
 namespace BorrowCheck.LLBCA
 
-theorem RawRefine.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem RawRefine.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (h : RawRefine D Δ Γ Ω Ω') :

@@ -8,80 +8,80 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparati
 
 namespace BorrowCheck.LLBCA.Call
 
-structure SupportedInitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure SupportedInitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop extends InitialPreparation D Δ Γ Ω Ω' where
   support : PreparationSupport Ω Ω'
 
-structure SupportedCyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure SupportedCyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop extends CyclicPreparation D Δ Γ Ω Ω' where
   support : PreparationSupport Ω Ω'
 
-structure SupportedMatchPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure SupportedMatchPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
   preparation : MatchPreparation D Δ Γ Ω Ω'
   support : PreparationSupport Ω Ω'
 
-instance {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} :
+instance {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} :
     Coe (SupportedInitialPreparation D Δ Γ Ω Ω') (InitialPreparation D Δ Γ Ω Ω') :=
   ⟨SupportedInitialPreparation.toInitialPreparation⟩
 
-instance {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} :
+instance {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} :
     Coe (SupportedMatchPreparation D Δ Γ Ω Ω') (MatchPreparation D Δ Γ Ω Ω') :=
   ⟨SupportedMatchPreparation.preparation⟩
 
 theorem SupportedInitialPreparation.toBC_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedInitialPreparation D Δ Γ Ω Ω') : Ω'.toBC = Ω.toBC :=
   h.toInitialPreparation.toBC_eq
 
 theorem SupportedMatchPreparation.refl
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (Ω : Env) :
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (Ω : Env) :
     SupportedMatchPreparation D Δ Γ Ω Ω :=
   ⟨.refl Ω, .refl Ω⟩
 
 theorem SupportedMatchPreparation.initial
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedInitialPreparation D Δ Γ Ω Ω') :
     SupportedMatchPreparation D Δ Γ Ω Ω' :=
   ⟨.initial h.toInitialPreparation, h.support⟩
 
 theorem SupportedMatchPreparation.cyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedCyclicPreparation D Δ Γ Ω Ω') :
     SupportedMatchPreparation D Δ Γ Ω Ω' :=
   ⟨.cyclic h.toCyclicPreparation, h.support⟩
 
 theorem SupportedMatchPreparation.trans
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (h' : SupportedMatchPreparation D Δ Γ Ω₁ Ω₂) :
     SupportedMatchPreparation D Δ Γ Ω Ω₂ :=
   ⟨h.preparation.trans h'.preparation, h.support.trans h'.support⟩
 
 theorem SupportedMatchPreparation.refinement
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω') : Refine D Δ Γ Ω Ω' :=
   h.preparation.refinement
 
 theorem SupportedMatchPreparation.frameLength
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω') :
     Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length :=
   h.preparation.frameLength
 
 theorem SupportedMatchPreparation.toBC_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω') : Ω'.toBC = Ω.toBC :=
   h.preparation.toBC_eq
 
 theorem SupportedMatchPreparation.findVarPos_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω') (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x :=
   h.preparation.findVarPos_eq x
 
 theorem SupportedMatchPreparation.snapshot
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
@@ -92,7 +92,7 @@ theorem SupportedMatchPreparation.snapshot
   exact ⟨bases, ⟨hp, cyclic_snapshot_root_support hinv ht hl⟩, ht, hi⟩
 
 theorem SupportedMatchPreparation.snapshot_all
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       SupportedMatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
@@ -102,7 +102,7 @@ theorem SupportedMatchPreparation.snapshot_all
   exact ⟨bases, ⟨hp, cyclic_snapshot_support hinv ht⟩, ht, hi⟩
 
 theorem SupportedMatchPreparation.of_snapshotTables
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {tables : List SnapTable}
     (ht : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :

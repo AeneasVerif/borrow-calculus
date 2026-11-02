@@ -52,7 +52,7 @@ private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β�
 
 /-- A write leaves the descent index along its own path unchanged: every node above
     the written subtree is rebuilt with the same head. -/
-private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
+private theorem Value.alphaAt_write_self {Γ : LftCtx} {Α : BC.LftSet}
     {w new out : Value} {P : PathElems} (hwrite : Write w P new out) :
     Value.alphaAt Γ Α out P = Value.alphaAt Γ Α w P := by
   induction hwrite generalizing Α with
@@ -76,7 +76,7 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
       have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
       simp only [Value.alphaAt, hlookup, hset]
       exact ih
-  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs i _ _
+  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs ηs τ_h_0? i _ _
       hv hlookup hP hout _ ih =>
       subst hv; subst hP; subst hout
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
@@ -86,7 +86,7 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
 
 section Nested
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
   {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}

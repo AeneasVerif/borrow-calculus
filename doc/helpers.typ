@@ -260,6 +260,36 @@
 /// Mode-carrying type equivalence: 𝒟, Δ, Γ, m ⊢ τ ≡ τ'
 #let jmequiv(dctx, delta, g, m, a, b) = $#dctx, #delta, #g, #m tack.r #a tequiv #b$
 
+// ── Extended subtyping (self-referential types) ─────────────────────────────
+
+/// Extended subtyping: 𝒟, Δ, Γ, Α, m ⊢^∃ τ ≤ τ'
+#let jxsubtype(dctx, delta, g, alpha, m, a, b) = $#dctx, #delta, #g, #alpha, #m scripts(tack.r)^exists #a <= #b$
+/// Extended forgettable judgement: 𝒟, Δ, Γ, α?, Α ⊢^∃_inside τ ≤ ⊥
+#let jxforget(dctx, delta, g, a, alpha, inside, ty) = $#dctx, #delta, #g, #a, #alpha scripts(tack.r)^exists_#inside #ty <= bot$
+/// Extended environment subtyping: 𝒟, Δ, Γ ⊢^∃ Ω ≤ Ω'
+#let jxsubenv(dctx, delta, g, omega, omega2) = $#dctx, #delta, #g scripts(tack.r)^exists #omega <= #omega2$
+/// Variance-indexed extended subtyping
+#let vxsubtype(dctx, delta, gamma, m, v, t1, t2) = $#box[#raw("ext_subtype")$(#dctx, #delta, #gamma, #m, #v, #t1, #t2)$]$
+/// Extended lifetime contexts
+#let lxctx(g) = $#g.#kw("ctx")$
+#let lxquad(g, h, r, y) = $chevron.l #g, #h, #r, #y chevron.r$
+#let lxext(g) = $#kw("ext") (#g)$
+#let lxseal(g) = $#g^circle.stroked.small$
+#let lxwith(g, f, v) = $#g [#kw(f) := #v]$
+#let lforbidden(g) = $#g.#kw("forbidden")$
+#let lxsplit(g, gs) = $#g = union.plus.big #gs$
+#let pnoforbidden(g, t) = $#box[#raw("no_forbidden")$(#g, #t)$]$
+#let plftsnl(t) = $#box[#raw("lifetimes_nl")$(#t)$]$
+/// lextend(Γ, [], 𝒞): extending a lifetime context with constraints only, rendered Γ ∪ 𝒞
+#let lextendc(g, c) = $#g union #c$
+/// Existential lifetimes of a constructor: T_d.C_n.exists (and its l-th element)
+#let dconsexists(decl, n) = $#dcons(decl, n).#kw("exists")$
+#let dconsexistsat(decl, n, l) = $#dcons(decl, n).#kw("exists")#box[$bracket.l #l bracket.r$]$
+/// Free lifetimes of a declared field type at the positions where existential lifetimes are forbidden
+#let prestrictedlfts(t) = $#box[#raw("restricted_lfts")$(#t)$]$
+/// The path π (resp. the projections Π in τ) dereferences no shared borrow and enters no shared loan
+#let pnoshared(o, pi) = $#box[#raw("no_shared")$(#o, #pi)$]$
+
 // ── Declarations and variance ───────────────────────────────────────────────
 
 /// Declaration-context lookup: 𝒟[T]. *Partial*: 𝒟[T] = T_d states that T is
@@ -311,8 +341,14 @@
 
 /// The declared field types of the nth constructor of a type declaration,
 /// instantiated at the given lifetime and type arguments:
-/// T_d.field_types n ⃗α? ⃗τ
-#let dfieldtypes(decl, n, l, t) = $#decl.#kw("field_types") thin #n thin #l thin #t$
+/// T_d.field_types n ⃗α? ⃗τ (and optionally the instantiation ⃗γ? of the existential lifetimes)
+#let dfieldtypes(decl, n, l, t, ..g) = {
+  if g.pos().len() == 0 {
+    $#decl.#kw("field_types") thin #n thin #l thin #t$
+  } else {
+    $#decl.#kw("field_types") thin #n thin #l thin #t thin #(g.pos().at(0))$
+  }
+}
 
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
@@ -588,6 +624,7 @@
 
 /// Apply a lifetime substitution.
 #let lsubst(sigma, value) = $#sigma \(#value\)$
+#let prelabel(sigma, v) = $#box[#raw("relabel")] (#sigma, #v)$
 
 /// Compatibility judgement: 𝒟 ⊢ τ₀ ∼ τ₁
 #let jcompat(dctx, t0, t1) = $#dctx tack.r #t0 ~ #t1$
@@ -793,7 +830,26 @@
 // DSB α τ_0 τ
 #let avdsb(a, t0, t) = $#kw("DSB") thin #a thin #t0 thin #t$
 
-#let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
+/// LLBCα ADT value; the optional last arguments are its hidden list η⃗ and its pinned header τ^?_(h,0)
+#let avadt(adt, n, cons, l, t, vs, ..h) = {
+  let r = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
+  for x in h.pos() { r = $#r thin #x$ }
+  r
+}
+/// LLBCα seal flag of a lifetime context: Γ.sealed
+#let lsealed(g) = $#g.#kw("sealed")$
+/// LLBCα sealed lifetime context (below a shared loan)
+#let lseal(g) = $#g^circle.stroked.small$
+/// LLBCα hidden lifetimes of a lifetime context: Γ.hidden
+#let lhidden(g) = $#g.#kw("hidden")$
+/// LLBCα: the caller's context Γ taking over the hidden lifetimes of the callee's Γ'
+#let lretake(g, g2) = $#g lt.closed #g2$
+/// LLBCα: lifetimes of the hidden lists of the ADT values occurring in v
+#let phiddenlists(v) = $#box[#raw("lists")] (#v)$
+/// LLBCα: how value subtyping may change the hidden list of an ADT value
+#let phiddenstep(g, c, e, c2, e2) = $#box[#raw("hidden_step")] (#g, #c, #e, #c2, #e2)$
+/// LLBCα: well-formed hidden lifetimes
+#let phiddenwf(g, o) = $#box[#raw("hidden_wf")] (#g, #o)$
 
 #let avbox(v) = $#kw("Box") #v$
 

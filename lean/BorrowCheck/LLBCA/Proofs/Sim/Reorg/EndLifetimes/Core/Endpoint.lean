@@ -255,7 +255,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                 hendj)
       | _ => simp only [reduceCtorEq] at *
 
-  | @fieldAdt _ _ _ component target T n consFlag αs τs vs index _ Pi
+  | @fieldAdt _ _ _ component target T n consFlag αs τs vs ηs τ_h_0? index _ Pi
       hv hlookup hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
@@ -265,7 +265,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       have hunfolded :
           consFlag = true →
             (Value.adt T n consFlag αs τs
-              (vs.set index target)).toBC.EndLifetimes D Γ τ' := by
+              (vs.set index target) ηs τ_h_0?).toBC.EndLifetimes D Γ τ' := by
         intro hcons
         subst hcons
         simp only [Value.toBC] at hend ⊢

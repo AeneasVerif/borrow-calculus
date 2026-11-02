@@ -165,7 +165,7 @@ theorem Value.eraseCyclicSets_expand :
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .box v => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ _ => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Values.eraseCyclicSets_expand vs]
   | .bot (some v) _ => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
@@ -224,11 +224,12 @@ theorem Value.AllValidLifetimes.eraseCyclicSets {Γ : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimes.eraseCyclicSets (v := w) h
-  | .adt _ _ _ αs _ vs, h => by
+  | .adt _ _ _ αs _ vs _ _, h => by
       cases αs with
-      | none => exact Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h
+      | none => exact ⟨Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h.1, h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h.2.2⟩
+          exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseCyclicSets (Γ := Γ) (vs := vs) h.2.2.1,
+            h.2.2.2⟩
   | .bot none _, h | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimes.eraseCyclicSets (v := w) h
   | .ifThenElse _ _ w _ _, h => ⟨Value.AllValidLifetimes.eraseCyclicSets (v := w) h.1, h.2⟩
@@ -255,14 +256,14 @@ theorem Value.toBC_eraseCyclicSets (v : Value) :
       apply List.map_congr_left
       intro w hw
       exact Value.toBC_eraseCyclicSets w
-  | .adt T n true αs τs vs =>
+  | .adt T n true αs τs vs ηs _ =>
       simp only [Value.eraseCyclicSets, Value.toBC,
         Values.eraseCyclicSets_eq_map, List.map_map]
       congr 1
       apply List.map_congr_left
       intro w hw
       exact Value.toBC_eraseCyclicSets w
-  | .adt _ _ false none _ _ | .adt _ _ false (some _) _ _ =>
+  | .adt _ _ false none _ _ _ _ | .adt _ _ false (some _) _ _ _ _ =>
       simp only [Value.eraseCyclicSets, Value.toBC]
   | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]
@@ -334,7 +335,7 @@ theorem Value.WeakWellFormed.eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | .ifThenElse _ _ w _ _, h =>
       ⟨Value.WeakWellFormed.eraseCyclicSets (v := w) h.1, h.2.1, h.2.2.1.eraseCyclicSets,
         h.2.2.2⟩
-  | .adt _ _ _ _ _ vs, h => by
+  | .adt _ _ _ _ _ vs _ _, h => by
       obtain ⟨⟨T_d, hd, hc, hαs, hτs, hn, hfields⟩, hvs, hτ⟩ := h
       refine ⟨⟨T_d, hd, hc, hαs, hτs, hn, ?_⟩,
         Values.WeakWellFormed.eraseCyclicSets (vs := vs) hvs, hτ⟩
@@ -366,7 +367,7 @@ theorem Value.childAt_eraseCyclicSets (v : Value) (e : PathElem) :
             Values.eraseCyclicSets_eq_map, List.getElem?_map]
       | deref | loan | bot | var | cycle | ifThenElse =>
           simp only [Value.eraseCyclicSets, Value.childAt, Option.map_none]
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs ηs _ =>
       cases e with
       | field i =>
           simp only [Value.eraseCyclicSets, Value.childAt,

@@ -34,7 +34,7 @@ $
     & #avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)
       && "cyclic reserved loan" \
     & #avbox($v$) && "box" \
-    & #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT (or constructor application)" \
+    & #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$) && "ADT (or constructor application)" \
     & #avbot($v^?$, $tau$) && "bottom (with an optional value)" \
     & #avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$) && "function pointer" \
     & #avite($s$, $b$, $v$, $tau_(i,0)$, $tau$) && "conditional value" \
@@ -71,13 +71,47 @@ The operation otherwise recurses structurally, taking unions over lists and
 optional values. It ignores bottom type annotations and unfolded-constructor
 type arguments, but still visits their concrete payloads.
 
-An ADT value #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$) carries:
+An ADT value #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$) carries:
 - $Tau$: the type identifier, and $n$: the constructor index;
 - $#kw("cons")$: a boolean recording whether the value must be seen in BC as a
   folded ADT or as an unfolded constructor application;
 - $#ov($alpha^?$)^? ::= #pnone | #psome($#ov($alpha^?$)$)$: an optional list of optional lifetime arguments;
 - $#ov($tau$)$: type arguments, used only for layout when $#kw("cons")$ is true;
-- $#ov($upsilon$)$: the field values.
+- $#ov($upsilon$)$: the field values;
+- $#ov($eta$)$: the *hidden list*, the hidden lifetimes (@sec-llbca-lifetime-contexts) instantiating
+  the existential lifetimes of the constructor, or $[]$ when they are not hidden;
+- $tau^?_(h,0)$: the optional *pinned header* of a folded value with a non-empty hidden list,
+  given when it was folded and unchanged by subtyping, on which its shared views are anchored;
+  $#pnone$ for every other ADT value.
+
+*Well-formed ADT values:* with $Alpha$ the enclosing shared loans (as in the other local
+well-formedness conditions),
+$#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$, $tau^?_(h,0)$)$
+is well formed in $cal(D)$, $Delta$, $Gamma$, $Alpha$ when its fields are well formed, every
+$tau_j$ is well formed and:
+$
+  & exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d
+    and (#kw("cons") arrow.l.r.double #ov($alpha^?$)^? = #pnone)
+    and n < #dfield($T_d$, "constructors").#kw("length")
+    and #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length") \
+  & quad and (forall #ov($alpha^?_i$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?_i$)$) arrow.r.double
+    #ov($alpha^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")) \
+  & quad and (#ov($eta_l$) = [] or #ov($eta_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length"))
+    and (not #kw("cons") and #dconsexists($T_d$, $n$) != [] arrow.r.double #ov($eta_l$) != []) \
+  & quad and #ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")
+    and (forall k. thin cal(D) tack.r upsilon_k ~ tau''_k) \
+  & quad and (forall #ov($alpha^?_i$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?_i$)$) and not #kw("cons") arrow.r.double
+    forall k. thin #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$, $tau'_k$)) \
+  & quad quad "where" #ov($tau'_k$) = #dfieldtypes($T_d$, $n$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $#ov($eta_l$)$) \
+  & quad and (forall #ov($alpha^?_i$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?_i$)$) and not #kw("cons") and #ov($eta_l$) != [] arrow.r.double
+    exists #ov($alpha^?_(i,0)$), #ov($tau_(j,0)$). thin tau^?_(h,0) = #psome($#tadt[$Tau$][$#ov($alpha^?_(i,0)$)$][$#ov($tau_(j,0)$)$]$) \
+  & quad quad and cal(D), #tobc($Delta$), Gamma tack.r #tadt[$Tau$][$#ov($alpha^?_(i,0)$)$][$#ov($tau_(j,0)$)$] ssubtype #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
+    and #pwellformed($cal(D)$, $#tobc($Delta$)$, $#tadt[$Tau$][$#ov($alpha^?_(i,0)$)$][$#ov($tau_(j,0)$)$]$)) \
+  & quad and (#kw("cons") or #ov($eta_l$) = [] arrow.r.double tau^?_(h,0) = #pnone)
+$
+where $#ov($tau''_k$) = #dfieldtypes($T_d$, $n$, $#ov($alpha'^?$)$, $#ov($tau_j$)$, $#ov($emptyset$)$)$,
+with $#ov($alpha'^?$) = #ov($alpha^?_i$)$ if $#ov($alpha^?$)^? = #psome($#ov($alpha^?_i$)$)$ and
+$#ov($alpha'^?$) = #ov($emptyset$)$ otherwise.
 
 Mutable and virtual mutable loans store a base future type followed by the
 successive future-type snapshots produced by subtyping. The snapshots form a
@@ -156,6 +190,7 @@ $
     #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)) \
 & quad and (#jtycopy($Delta$, $a$) arrow.r.double #pcopyable($cal(D)$, $#tobc($Delta$)$, $tau$))
 $
+In $#pvaluefrozen($Gamma$, $v$)$, the hidden lifetimes (@sec-llbca-lifetime-contexts) count as frozen.
 
 *Function pointers:*
 A function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$ stores the
@@ -276,8 +311,9 @@ We push an #eframe whenever we enter a function body.
 When relating an #llbca environment to a BC environment, the BC environment only
 talks about the current frame (there is thus no notion of frame in BC).
 What makes this work is that we require all the lifetimes used outside of the
-current frame to be frozen, except the lifetimes of hidden shared loans and the
-sets $Alpha_c$ stored in cyclic values: this
+current frame to be frozen, except the lifetimes of hidden shared loans, the
+sets $Alpha_c$ stored in cyclic values and the hidden lifetimes
+(@sec-llbca-lifetime-contexts): this
 way we make sure that reorganization leaves the BC view of the frame untouched
 (this is our "framing rule").
 
@@ -293,6 +329,54 @@ We write $Delta[a] = tau$ when the map contains $a arrow.r tau$, and
 $a in Delta$ when such a $tau$ exists. The BC context $#tobc($Delta$)$ has the
 domain of this map as its declared-name set and preserves the constraint set.
 The empty type-variable context $emptyset$ has an empty map and no constraints.
+
+= Lifetime contexts <sec-llbca-lifetime-contexts>
+
+An #llbca lifetime context $Gamma$ is a BC lifetime context together with a finite set
+$#lhidden($Gamma$)$ of *hidden lifetimes*: the lifetimes that BC has hidden by folding
+constructors with existential lifetimes, which are live but invisible to BC.
+BC judgements and operations applied to $Gamma$ use its BC lifetime context, in which the
+hidden lifetimes are ordinary live lifetimes; $#lkill($Gamma$, $Alpha$)$ and
+$#lextend($Gamma$, $#ov($beta$)$, $cal(C)$)$ keep the hidden lifetimes which are still live.
+It also carries a flag $#lsealed($Gamma$)$, set by $#lseal($Gamma$)$ and unset by the other operations
+on contexts: as in BC, subtyping below a shared loan (in $#lseal($Gamma$)$) neither folds, unfolds
+nor hides the existential lifetimes of constructors.
+BC sees:
+$
+  #tobc($Gamma$) ::= {#kw("live") = Gamma.#kw("live") without #lhidden($Gamma$), thin
+    #kw("frozen") = Gamma.#kw("frozen"), thin
+    #kw("constraints") = Gamma.#kw("constraints")}
+$
+The inclusion $#jlftctxle($Gamma$, $Gamma'$)$ of #llbca lifetime contexts is the BC inclusion
+with $#lhidden($Gamma$) = #lhidden($Gamma'$)$.
+After a call, the caller takes over the hidden lifetimes of the final context $Gamma'$ of the callee:
+$
+  #lretake($Gamma$, $Gamma'$) ::= {& #kw("live") = (Gamma.#kw("live") without #lhidden($Gamma$))
+      union #lhidden($Gamma'$), thin
+    #kw("frozen") = Gamma.#kw("frozen"), \
+  & #kw("constraints") = Gamma.#kw("constraints"), thin
+    #kw("hidden") = #lhidden($Gamma'$)}
+$
+We write $#phiddenlists($v$)$ for the set of the lifetimes of the hidden lists of the ADT
+values occurring in $v$ (the values $w$ such that $#jreadty($v$, $Pi$, $w$)$ for some $Pi$).
+
+The hidden lifetimes are *well formed* in $Gamma$ and $Omega$, written
+$#phiddenwf($Gamma$, $Omega$)$, if:
+- they are live, not frozen and unconstrained:
+  $#lhidden($Gamma$) subset.eq Gamma.#kw("live")$,
+  $#lhidden($Gamma$) inter Gamma.#kw("frozen") = emptyset$ and
+  $forall (alpha <= beta) in Gamma.#kw("constraints"), thin
+    alpha in.not #lhidden($Gamma$) and beta in.not #lhidden($Gamma$)$;
+- the hidden lists hold distinct hidden lifetimes: if
+  $#jread($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)$
+  then ${#ov($eta$)} subset.eq #lhidden($Gamma$)$ and $#pnodup($#ov($eta$)$)$, and if moreover
+  $#jread($Omega$, $pi'$, $#avadt($Tau'$, $n'$, $#kw("cons")'$, $#ov($alpha'^?$)^?$, $#ov($tau'$)$, $#ov($upsilon'$)$, $#ov($eta'$)$, $tau'^?_(h,0)$)$)$
+  with $pi' != pi$, then ${#ov($eta$)} inter {#ov($eta'$)} = emptyset$;
+- BC does not see them: for every named binding $(x |-> v) in #ebindings($Omega$)$ (in every frame),
+  $#plftsnl($#tobc($v$)$) inter #lhidden($Gamma$) = emptyset$.
+
+The predicate $#phiddenwf($Gamma$, $Omega$)$ is a conjunct of the simulation invariant
+(@sec-llbca-bc-sim).
 
 = Path Access <sec-llbca-path-access>
 
@@ -424,7 +508,7 @@ wrappers represent operationally ended borrows.
     $ #nrule(
       name: [Read-FieldAdt],
       $#jreadty($upsilon_f$, $Pi$, $v'$)$,
-      $#jreadty($(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_f$)$))$, $.f :: Pi$, $v'$)$,
+      $#jreadty($(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_f$)$, $#ov($eta$)$, $tau^?_(h,0)$))$, $.f :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-IfThenElse],
@@ -558,9 +642,9 @@ wrappers represent operationally ended borrows.
     $ #nrule(
       name: [Write-FieldAdt],
       $#jwritety($upsilon_f$, $Pi$, $v_"new"$, $upsilon'$)$,
-      $#jwritety($(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_f$)$))$, $.f :: Pi$, $v_"new"$,
+      $#jwritety($(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_f$)$, $#ov($eta$)$, $tau^?_(h,0)$))$, $.f :: Pi$, $v_"new"$,
         $(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$,
-          $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$)$,
+          $(upsilon_0, ..., upsilon', ..., upsilon_m)$, $#ov($eta$)$, $tau^?_(h,0)$))$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -748,7 +832,7 @@ we forbid looking up variables from outer frames.
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [.f]$,
         $upsilon_f$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$, $(#avadt($Tau$, $n$, $#kw("cons")$,
-          $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_f$)$))$,
+          $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_f$)$, $#ov($eta$)$, $tau^?_(h,0)$))$,
         $.f :: P$, $k$, $v'$, $pi'$)$,
     ) $,
   ),
@@ -894,7 +978,7 @@ continues with the set $Alpha_c$ stored in the cyclic pair.
         $Alpha'$, $pi'$)$,
       $#jouterloans($Gamma$, $Omega$, $Alpha$, $pi$,
         $(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$,
-          $#ov($upsilon_f$)$))$, $.f :: P$, $Alpha'$, $pi'$)$,
+          $#ov($upsilon_f$)$, $#ov($eta$)$, $tau^?_(h,0)$))$, $.f :: P$, $Alpha'$, $pi'$)$,
     ) $,
   ),
   caption: [#llbca outer shared loans],
@@ -975,13 +1059,13 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
       $::=$, $ #platest($tau_f$, $tau_s$) $,
     $ #tobc($(#avbox($v$))$) $, $::=$, $ #tbox($#tobc($v$)$) $,
     $ #tobc($(#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$,
-        $#ov($tau$)$, $#ov($upsilon_i$)$))$) $,
+        $#ov($tau$)$, $#ov($upsilon_i$)$, $#ov($eta$)$, $tau^?_(h,0)$))$) $,
       $::=$, $ #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($#tobc($upsilon_i$)$)$) $,
     $ #tobc($(#avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?$)$))$,
-        $#ov($tau$)$, $#ov($upsilon$)$))$) $,
+        $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$))$) $,
       $::=$, $ #tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) $,
     $ #tobc($(#avadt($Tau$, $n$, $#llfalse$, $#pnone$,
-        $#ov($tau$)$, $#ov($upsilon$)$))$) $,
+        $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$))$) $,
       $::=$, $ #tadt($Tau$, $[]$, $#ov($tau$)$) $,
     $ #tobc($(#avbot($v^?$, $tau$))$) $, $::=$, $ #tbot($tau$) $,
     $ #tobc($(#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$))$) $, $::=$, $ tau_"fn" $,
@@ -1036,8 +1120,10 @@ $
 #psharedcore($#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) &::= #psharedcore($v$) \
 #psharedcore($#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$)$) &::= #psharedcore($v$) \
 #psharedcore($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v$)$) &::= #psharedcore($v$) \
-#psharedcore($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_i$)$)$) &::=
-  #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($#psharedcore($upsilon_i$)$)$) \
+#psharedcore($#avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?$)$))$, $#ov($tau$)$, $#ov($upsilon_i$)$, $#ov($eta$)$, $#psome($tau_(h,0)$)$)$) &::=
+  tau_(h,0) quad "if" #ov($eta$) != [] \
+#psharedcore($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_i$)$, $#ov($eta$)$, $tau^?_(h,0)$)$) &::=
+  #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($#psharedcore($upsilon_i$)$)$) quad "otherwise" \
 #psharedcore($#avbot($#pnone$, $tau$)$) &::= #tbot($tau$) \
 #psharedcore($#avbot($#psome($v$)$, $tau$)$) &::= #psharedcore($v$) \
 #psharedcore($#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$) &::= tau_("fn",0) \
@@ -1188,12 +1274,13 @@ live in $Gamma$.
     $& #jallvalid($Gamma$, $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$) \
     & quad ::= (forall j. #jallvalid($Gamma$, $tau_j$))
       and #jallvalid($Gamma$, $tau_"fn"$) and #jallvalid($Gamma$, $tau_("fn",0)$)$,
-    $& #jallvalid($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $#pnone$, $#ov($tau$)$, $#ov($upsilon_k$)$)) \
-    & quad ::= forall k. #jallvalid($Gamma$, $upsilon_k$)$,
-    $& #jallvalid($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $(#psome($#ov($alpha^?_i$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)) \
+    $& #jallvalid($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $#pnone$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$, $tau^?_(h,0)$)) \
+    & quad ::= (forall k. #jallvalid($Gamma$, $upsilon_k$)) and forall l. #jlftlive($Gamma$, $eta_l$)$,
+    $& #jallvalid($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $(#psome($#ov($alpha^?_i$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$, $tau^?_(h,0)$)) \
     & quad ::= (forall i. #plftvalid($Gamma$, $alpha^?_i$))
       and (forall j. #jallvalid($Gamma$, $tau_j$)) \
-    & quad and forall k. #jallvalid($Gamma$, $upsilon_k$).$,
+    & quad and (forall k. #jallvalid($Gamma$, $upsilon_k$)) and (forall l. #jlftlive($Gamma$, $eta_l$))
+      and forall tau_(h,0). thin tau^?_(h,0) = #psome($tau_(h,0)$) arrow.r.double #jallvalid($Gamma$, $tau_(h,0)$).$,
     $#jallvalid($Gamma$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
       ::= #jallvalid($Gamma$, $v$) and #jallvalid($Gamma$, $tau_(i,0)$)
       and #jallvalid($Gamma$, $tau$)$,
@@ -1224,6 +1311,9 @@ simply delegate the work to BC's shared subtyping.
 Live mutable/shared borrows use their stored initial lifetime/type views.
 Dead and cyclic mutable/shared borrows use their retained lifetime and their
 pinned initial type views; no rule looks up a matching loan.
+As in BC, constructors with existential lifetimes are neither folded nor unfolded in shared
+views: a folded value of such a constructor is viewed through its pinned header only
+(SharedSubtype-Adt-Exists).
 
 #[
   #show figure: set block(breakable: true)
@@ -1497,7 +1587,8 @@ pinned initial type views; no rule looks up a matching loan.
       $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
-      $n < #dfield($T_d$, "constructors").#kw("length")$,
+      $n < #dfield($T_d$, "constructors").#kw("length")
+        quad #dconsexists($T_d$, $n$) = []$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
       $#ov($upsilon_k$).#kw("length") =
@@ -1505,7 +1596,20 @@ pinned initial type views; no rule looks up a matching loan.
       $forall k. quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $upsilon_k$,
         tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
+        $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-Adt-Exists],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad n < #dfield($T_d$, "constructors").#kw("length")
+        quad #dconsexists($T_d$, $n$) != []$,
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+        $tau_(h,0)$,
+        $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $#psome($tau_(h,0)$)$),
         $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -1513,10 +1617,11 @@ pinned initial type views; no rule looks up a matching loan.
       name: [SharedSubtype-Cons],
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $#kw("cons") or (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and #dconsexists($T_d$, $n$) = [])$,
       $#ov($upsilon_k$).#kw("length") = #ov($mu_k$).#kw("length")$,
       $forall k. quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $mu_k$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
         tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($mu_k$)$))$,
     ) $),
     grid.cell(colspan: 2,
@@ -1583,13 +1688,32 @@ $
       #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
       and #tobc($v'$) = tau
       and (exists Gamma'. thin #jallvalid($Gamma'$, $v'$)) \
-  & quad quad and #psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+  & quad quad and #psubtyped_val_sequence($cal(D)$, $Delta$, $#lseal($Gamma$)$, $Alpha$,
       $Lambda union loansOf(v)$, $v'$, $tau_s$, $v_f$).
 $
+Only the first step is in $Gamma$: as in BC's future updates, the following ones neither fold,
+unfold nor hide existential lifetimes.
 The intermediate values of a sequence are valid in _some_ lifetime context: the
 BC types they store are closed outside their layout annotations. They are not constrained otherwise; this is what lets
 shared views be transported along the sequence (the view of an intermediate
 value is composed with BC shared subtyping, which needs closed types).
+
+Subtype-Adt folds a constructor with existential lifetimes only at hidden lifetimes (keeping the
+hidden list of a constructor application, if any), and unfolds it only at a hidden list which is
+no longer hidden (revealed by Reorg-Subtype-Exists), as BC folds from its hide set and unfolds
+from its reveal set; a fold to a non-empty hidden list pins the new header, which folded-to-folded subtyping keeps:
+$
+  #phiddenstep($Gamma$, $#kw("cons")$, $#ov($eta$)$, $#kw("cons")'$, $#ov($eta'$)$) ::= &
+    (#kw("cons") and #kw("cons")' and (#ov($eta'$) = #ov($eta$) or #ov($eta'$) = []
+      or (#ov($eta$) = [] and {#ov($eta'$)} subset.eq #lhidden($Gamma$) and #pnodup($#ov($eta'$)$)
+        and not #lsealed($Gamma$)))) \
+  & or (#kw("cons") and not #kw("cons")' and (#ov($eta$) != [] arrow.r.double #ov($eta'$) = #ov($eta$))
+      and {#ov($eta'$)} subset.eq #lhidden($Gamma$) and #pnodup($#ov($eta'$)$)
+      and (#ov($eta'$) != [] arrow.r.double not #lsealed($Gamma$))) \
+  & or (not #kw("cons") and not #kw("cons")' and #ov($eta'$) = #ov($eta$)) \
+  & or (not #kw("cons") and #kw("cons")' and #ov($eta'$) = [] and {#ov($eta$)} inter #lhidden($Gamma$) = emptyset
+      and (#ov($eta$) != [] arrow.r.double not #lsealed($Gamma$)))
+$
 
 #[
   #show figure: set block(breakable: true)
@@ -1709,7 +1833,7 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-VirtualMutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$,
-          $Gamma$, $Alpha$, $Lambda$, $v$, $tau_f :: tau_s$, $v'$)$,
+          $#lseal($Gamma$)$, $Alpha$, $Lambda$, $v$, $tau_f :: tau_s$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $v'$)$,
@@ -1728,7 +1852,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $#kw("vis")' = #llfalse arrow.r.double
         (Gamma tack.r #ldead($beta^?$)
           or exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?)$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$,
+      $#jsubv($cal(D)$, $Delta$, $#lseal($Gamma$)$,
         $(#kw("if") #kw("vis")' #kw("then") Alpha union {beta^?} #kw("else") Alpha)$,
         $Lambda union {ell}$, $v$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
@@ -1902,7 +2026,7 @@ value is composed with BC shared subtyping, which needs closed types).
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$)
-        quad #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda union {ell}$, $v$, $v'$)$,
+        quad #jsubv($cal(D)$, $Delta$, $#lseal($Gamma$)$, $Alpha$, $Lambda union {ell}$, $v$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$, $v'$)$,
     ) $,
@@ -1928,7 +2052,7 @@ value is composed with BC shared subtyping, which needs closed types).
         quad ell in.not loansOf(v)$,
       $#kw("vis") = #llfalse arrow.r.double
         exists beta^? in Alpha, Gamma tack.r alpha^? <= beta^?$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$,
+      $#jsubv($cal(D)$, $Delta$, $#lseal($Gamma$)$,
         $(#kw("if") #kw("vis") #kw("then") Alpha union {alpha^?} #kw("else") Alpha)$,
         $Lambda union {ell}$, $v$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
@@ -1949,6 +2073,10 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-Adt],
       $(#kw("cons") arrow.l.r.double #ov($alpha^?$)^? = #pnone)
         quad (#kw("cons")' arrow.l.r.double #ov($alpha'^?_i$)^? = #pnone)$,
+      $#phiddenstep($Gamma$, $#kw("cons")$, $#ov($eta$)$, $#kw("cons")'$, $#ov($eta'_l$)$)$,
+      $#kw("cons")' and #ov($eta'_l$) != [] arrow.r.double
+        (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and
+        #ov($eta'_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length"))$,
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $forall #ov($alpha^?$), #ov($alpha'^?_i$).
@@ -1957,6 +2085,13 @@ value is composed with BC shared subtyping, which needs closed types).
         arrow.r.double #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$,
           $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
+      $#kw("cons")' arrow.r.double tau'^?_(h,0) = #pnone$,
+      $forall #ov($alpha'^?_i$).
+        thin #ov($alpha'^?_i$)^? = #psome($#ov($alpha'^?_i$)$) and not #kw("cons")'
+        arrow.r.double tau'^?_(h,0) = (#kw("if") #kw("cons") #kw("then")
+          (#kw("if") #ov($eta'_l$) != [] #kw("then")
+            #psome($#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$) #kw("else") #pnone)
+          #kw("else") tau^?_(h,0))$,
       $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
       $forall k. quad #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $Lambda union loansOf({upsilon_j | j != k})
@@ -1967,15 +2102,17 @@ value is composed with BC shared subtyping, which needs closed types).
        and #dlookup($cal(D)$, $Tau$) = T_d and \
        quad #ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
        and n < #dfield($T_d$, "constructors").#kw("length") and \
-       quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
-         #dat($T_d$, "typeVars", $j$) |-> tau'_j} thin #kw("in") \
+       quad #ov($eta'_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length") and
+       #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+         #dat($T_d$, "typeVars", $j$) |-> tau'_j,
+         #dconsexistsat($T_d$, $n$, $l$) |-> eta'_l} thin #kw("in") \
        quad forall k. quad
          #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon'_k$,
            tsubst($sigma$, dconsfield($T_d$, $n$, $k$))))$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
         avadt($Tau$, $n$, $#kw("cons")'$, $#ov($alpha'^?_i$)^?$, $#ov($tau'_j$)$,
-          $#ov($upsilon'_k$)$))$,
+          $#ov($upsilon'_k$)$, $#ov($eta'_l$)$, $tau'^?_(h,0)$))$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2017,6 +2154,11 @@ lifetime is not encoded by ordinary subtyping; the dedicated ending phase
 introduces dead values and clears retained dead-borrow lifetimes.
 There is no ordinary subtyping rule for $#avvar($a$, $v$)$ beyond
 reflexivity; in particular, ordinary subtyping cannot modify $v$.
+
+In Forgettable-MutableBorrow and Forgettable-ReservedLoan, as in BC's ExtForgettable-MutableBorrow
+(without reveal), the content may be subtyped, then folded with some lifetimes $H$ of its hidden lists, and is
+forgettable assuming that these lifetimes outlive the borrow (as in ExtForgettable-Cons-Exists).
+As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#phiddenlists($v_c$)$.
 
 #[
   #show figure: set block(breakable: true)
@@ -2133,8 +2275,15 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $cal(D), #tobc($Delta$), Gamma."kill"(alpha^?), emptyset tack.r #tobc($v_c$) <= tau_p
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
+      $alpha^? in.not #phiddenlists($v_c$) quad H subset.eq #phiddenlists($v_c$)$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $alpha^?$)$, $emptyset$,
+        $#tobc($v_c$)$, $tau_c$)$,
+      $#jxsubtype($cal(D)$, $#tobc($Delta$)$,
+        $#lxquad($#lkill($Gamma$, $alpha^?$)$, $H$, $emptyset$, $emptyset$)$,
+        $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
+      $#jforgetv($cal(D)$, $Delta$,
+        $#lextendc($Gamma$, ${alpha^? <= eta | eta in H}$)$,
+        $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $Alpha$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
@@ -2188,8 +2337,15 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $cal(D), #tobc($Delta$), Gamma."kill"(beta^?), emptyset tack.r #tobc($v_c$) <= tau_p
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
+      $beta^? in.not #phiddenlists($v_c$) quad H subset.eq #phiddenlists($v_c$)$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $beta^?$)$, $emptyset$,
+        $#tobc($v_c$)$, $tau_c$)$,
+      $#jxsubtype($cal(D)$, $#tobc($Delta$)$,
+        $#lxquad($#lkill($Gamma$, $beta^?$)$, $H$, $emptyset$, $emptyset$)$,
+        $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
+      $#jforgetv($cal(D)$, $Delta$,
+        $#lextendc($Gamma$, ${beta^? <= eta | eta in H}$)$,
+        $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
     ) $),
@@ -2209,7 +2365,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
       $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$))$,
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$))$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2290,7 +2446,7 @@ $
     [$#kw("true")$],
   [$#poverwritable($Omega$,
     $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-      $#ov($tau$)$, $#ov($upsilon_i$)$)$)$], [$::=$],
+      $#ov($tau$)$, $#ov($upsilon_i$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)$], [$::=$],
     [$forall i, #poverwritable($Omega$, $upsilon_i$)$],
   [$#poverwritable($Omega$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v$)$)$],
     [$::=$], [$#kw("true")$],
@@ -2359,7 +2515,8 @@ BC may copy a function pointer through a shared borrow, in which case the copy h
 the type given by the shared view, which is anchored on the pinned type.
 Likewise, `Copy-Adt` may give the copy of an ADT any well-formed header justified
 by the copied fields, as BC may copy an ADT through a shared view whose
-annotations differ from the value's.
+annotations differ from the value's. The copy has the empty hidden list and no pin (hidden lists
+must stay distinct); a folded value is copied only with an empty list.
 
 The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
 
@@ -2410,7 +2567,8 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Copy-Adt],
-      $forall k. quad #jacopy($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
+      $forall k. quad #jacopy($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $upsilon'_k$)
+        quad not #kw("cons") arrow.r.double #ov($eta$) = []$,
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad (#kw("cons")' arrow.l.r.double #ov($alpha'^?_i$)^? = #pnone)$,
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
@@ -2418,7 +2576,8 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
       $not #kw("cons")' arrow.r.double
        (exists #ov($alpha'^?_i$). thin #ov($alpha'^?_i$)^? = #psome($#ov($alpha'^?_i$)$)
        and #ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
-       and n < #dfield($T_d$, "constructors").#kw("length") and \
+       and n < #dfield($T_d$, "constructors").#kw("length")
+       and #dconsexists($T_d$, $n$) = [] and \
        quad #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$) and
        #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
          #dat($T_d$, "typeVars", $j$) |-> tau'_j} thin #kw("in") \
@@ -2426,8 +2585,8 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
          #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $upsilon'_k$,
            tsubst($sigma$, dconsfield($T_d$, $n$, $k$))))$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$,
-        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
-        avadt($Tau$, $n$, $#kw("cons")'$, $#ov($alpha'^?_i$)^?$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$))$,
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
+        avadt($Tau$, $n$, $#kw("cons")'$, $#ov($alpha'^?_i$)^?$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$, $[]$, $#pnone$))$,
     ) $),
     $ #nrule(
       name: [Copy-SharedLoan],
@@ -2551,7 +2710,7 @@ definition.
       $forall k. quad #pamoveable($cal(D)$, $Delta$, $Omega$, $upsilon_k$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-          $#ov($tau$)$, $#ov($upsilon_k$)$))$,
+          $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$))$,
     ) $,
     $ #nrule(
       name: [Moveable-MutableBorrow],
@@ -2729,7 +2888,8 @@ takes the environment $Omega$ as an argument.
       $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $forall j. #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j,
+        #dconsexistsat($T_d$, $n$, $l$) |-> emptyset}$,
       $forall k. quad cal(D) tack.r upsilon_k ~
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$,
@@ -2740,7 +2900,7 @@ takes the environment $Omega$ as an argument.
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#dcons($Tau$, $n$) chevron.l #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
         avadt($Tau$, $n$, $#kw("true")$, $#pnone$, $#ov($tau_j$)$,
-          $(upsilon_1, ..., upsilon_m)$), $Omega'$)$,
+          $(upsilon_1, ..., upsilon_m)$, $[]$, $#pnone$), $Omega'$)$,
     ) $),
   ),
   caption: [#llbca operand evaluation rules],
@@ -3122,8 +3282,8 @@ $
   #pnolft($Gamma$, $#avdsb($alpha^?$, $tau_0$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) \
   #pnolft($Gamma$, $#avbox($v$)$) &::= #pnolft($Gamma$, $v$) \
-  #pnolft($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$))
-    &::= forall k. #pnolft($Gamma$, $upsilon_k$) \
+  #pnolft($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$, $tau^?_(h,0)$))
+    &::= (forall k. #pnolft($Gamma$, $upsilon_k$)) and forall l. #jlftlive($Gamma$, $eta_l$) \
   #pnolft($Gamma$,
       $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
         $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)
@@ -3401,9 +3561,13 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
       $forall i. quad alpha'^?_i = #pendc($Gamma$, $alpha^?_i$)$,
       $forall j. quad #jend($cal(D)$, $Gamma$, $tau_j$, $rho_j$)$,
       $forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($cal(D)$, $Gamma$, avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?_i$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+      $(tau^?_(h,0) = #pnone and tau'^?_(h,0) = #pnone)
+        or (exists tau_(h,0), tau'_(h,0). thin tau^?_(h,0) = #psome($tau_(h,0)$)
+          and tau'^?_(h,0) = #psome($tau'_(h,0)$)
+          and #jend($cal(D)$, $Gamma$, $tau_(h,0)$, $tau'_(h,0)$))$,
+      $#jend($cal(D)$, $Gamma$, avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?_i$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
         avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha'^?_i$)$))$, $#ov($rho_j$)$,
-          $#ov($upsilon'_k$)$))$,
+          $#ov($upsilon'_k$)$, $#ov($eta$)$, $tau'^?_(h,0)$))$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3412,8 +3576,8 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
       $forall j. quad #jcompat($cal(D)$, $tau_j$, $rho_j$)$,
       $forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
       $#jend($cal(D)$, $Gamma$,
-        avadt($Tau$, $n$, $#lltrue$, $#pnone$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
-        avadt($Tau$, $n$, $#lltrue$, $#pnone$, $#ov($rho_j$)$, $#ov($upsilon'_k$)$))$,
+        avadt($Tau$, $n$, $#lltrue$, $#pnone$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
+        avadt($Tau$, $n$, $#lltrue$, $#pnone$, $#ov($rho_j$)$, $#ov($upsilon'_k$)$, $#ov($eta$)$, $tau^?_(h,0)$))$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3489,6 +3653,8 @@ $
 back. Whether a borrow dies is decided by its concrete lifetimes only ($alpha_0$,
 $beta_0$); the definition is used with $Gamma$ the killed context. As in the
 local well-formedness, $Alpha$ is the set of enclosing shared loans. BC types are never entered.
+As in Forgettable-MutableBorrow, the content of a dying mutable borrow or reserved loan may be
+subtyped, then folded with some lifetimes $H$ of its hidden lists.
 #[
   #show math.equation: set block(breakable: true)
 $
@@ -3500,7 +3666,11 @@ $
     ::= forall i, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_i$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) \
   & quad ::= ((Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$)) \
+      exists H, tau_c. thin H subset.eq #phiddenlists($v_c$)
+      and #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_c$) \
+  & quad quad quad and #jxsubtype($cal(D)$, $#tobc($Delta$)$,
+        $#lxquad($Gamma$, $H$, $emptyset$, $emptyset$)$,
+        $emptyset$, $#mregular$, $tau_c$, $tau_p$)) \
   & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)
     ::= #kw("true") \
@@ -3543,8 +3713,14 @@ $
       $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
   & quad ::= ((#kw("res") and Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      (#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$) \
-  & quad quad quad and #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$))) \
+      (exists H, tau_c. thin H subset.eq #phiddenlists($v_c$)
+        and #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_c$) \
+  & quad quad quad quad and #jxsubtype($cal(D)$, $#tobc($Delta$)$,
+        $#lxquad($Gamma$, $H$, $emptyset$, $emptyset$)$,
+        $emptyset$, $#mregular$, $tau_c$, $tau_p$) \
+  & quad quad quad quad and #jforgetv($cal(D)$, $Delta$,
+      $#lextendc($Gamma$, ${alpha^? <= eta | eta in H}$)$,
+      $emptyset$, $#kw("true")$, $v_c$))) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
       #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)) \
   & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
@@ -3563,7 +3739,7 @@ $
     ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$)$) \
   & quad ::= forall k, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
     ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)
@@ -3602,6 +3778,8 @@ Reorganization is closed under reflexivity and transitivity.
 
 The premise $forall (#ebinding($b$, $v$)) in Omega', thin #jallvalid($Gamma$, $v$)$ of
 `Reorg-Subtype` states that subtyping must not introduce a dead lifetime.
+`Reorg-Subtype-Exists` mirrors BC's rule: the lifetimes $Alpha$ become hidden (they stay live),
+and the hidden lifetimes $Beta$ are revealed, with the lower bounds $cal(C)$.
 
 *Enlarging cyclic sets.* The judgement $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$
 replaces the sets $Alpha_c$ stored in some cyclic pairs (both halves at once) by
@@ -3663,10 +3841,14 @@ contents, and changes neither the BC view nor the LLBC view of $Omega$.
 
 For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
 $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
-both endpoints of every constraint. The notation $sigma(v)$ recursively maps
-every lifetime stored directly in an #llbca value and every free lifetime of its
+both endpoints of every constraint, and over the hidden lifetimes. The notation $sigma(v)$ recursively maps
+every lifetime stored directly in an #llbca value (including its hidden lists) and every free lifetime of its
 embedded BC types (bound lifetimes are left unchanged). The notation $sigma(Omega)$ applies this operation to every bound value,
 while preserving binders, frames and loan identifiers.
+The *layout relabeling* $#prelabel($sigma$, $v$)$ maps $sigma$ only over the free lifetimes of the
+layout annotations of $v$: the annotation $tau$ of $#avbot($v^?$, $tau$)$, the type arguments of a
+constructor application, and, in the embedded BC types, the positions ignored by $#plftsnl($tau$)$;
+it is lifted to environments as $#prelabel($sigma$, $Omega$)$. Layout annotations are only compared by compatibility.
 
 #[
   #show figure: set block(breakable: true)
@@ -3698,7 +3880,7 @@ while preserving binders, frames and loan identifiers.
     ) $,
     $ #nrule(
       name: [Reorg-AddConstraint],
-      $Gamma tack.r alpha quad Gamma tack.r beta$,
+      $#tobc($Gamma$) tack.r alpha quad #tobc($Gamma$) tack.r beta$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -3719,11 +3901,34 @@ while preserving binders, frames and loan identifiers.
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(
+      name: [Reorg-RelabelLayout],
+      $sigma : #kw("Lifetime") arrow #kw("Lifetime")$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $#prelabel($sigma$, $Omega$)$)$,
+    ) $,
+    $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
       $forall (#ebinding($b$, $v$)) in Omega', thin #jallvalid($Gamma$, $v$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-Subtype-Exists],
+      $Alpha subset.eq #tobc($Gamma$).#kw("live") quad Alpha inter Gamma.#kw("frozen") = emptyset
+        quad Beta subset.eq #lhidden($Gamma$)$,
+      $forall (alpha <= beta) in Gamma.#kw("constraints"), thin
+        alpha != beta arrow.r.double alpha in.not Alpha and beta in.not Alpha$,
+      $cal(C) subset.eq {lambda <= beta | lambda in #tobc($Gamma$).#kw("live") without Alpha, beta in Beta}$,
+      $Gamma_1 = {#kw("live") = Gamma.#kw("live"), thin
+        #kw("frozen") = Gamma.#kw("frozen"), thin
+        #kw("constraints") = {(alpha <= beta) in Gamma.#kw("constraints") | alpha in.not Alpha and beta in.not Alpha}
+          union cal(C),$,
+      $#kw("hidden") = (#lhidden($Gamma$) without Beta) union Alpha}$,
+      $#jsubenv($cal(D)$, $Delta$, $Gamma_1$, $Omega$, $Omega'$)
+        quad forall (#ebinding($b$, $v$)) in Omega', thin #jallvalid($Gamma_1$, $v$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_1$, $Omega'$)$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EnlargeCyclicSets],
@@ -3733,7 +3938,8 @@ while preserving binders, frames and loan identifiers.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      $#pnooutlivefrozen($Gamma$, $Alpha$)$,
+      $#pnooutlivefrozen($Gamma$, $Alpha$)
+        quad Alpha inter #lhidden($Gamma$) = emptyset$,
       $#pendabledyingenv($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$)$,
       $#jreorgend($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega_e$)$,
       $#pnolft($#lkill($Gamma$, $Alpha$)$, $Omega_e$)
@@ -3928,7 +4134,7 @@ $emptyset$.
         quad #jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
           $Alpha_l$, $pi_l$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$,
-        $Gamma$, $Alpha_l$, $#loansOf($Omega$)$, $v$,
+        $#lseal($Gamma$)$, $Alpha_l$, $#loansOf($Omega$)$, $v$,
         $tau_f :: tau_s$, $v_f$)$,
       $#jwrite($Omega$, $pi_l$,
         $#avfml($alpha'$, $v_f$)$, $Omega'$)$,
@@ -4018,7 +4224,7 @@ $emptyset$.
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
           $Alpha_b$, $pi_b$)$,
-      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $#lseal($Gamma$)$,
         $#plftfilter($Gamma$, $beta_0$, $Alpha_b$)$,
         $#loansOf($Omega$)$, $v_c$, $tau_(p,b) :: tau_(s,b)$, $v_p$)$,
       $v_b = #avmb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$, $v_p$)$,
@@ -4079,7 +4285,7 @@ $emptyset$.
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
           $Alpha_b$, $pi_b$)$,
-      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $#lseal($Gamma$)$,
         $#plftfilter($Gamma$, $beta_0$, $Alpha_b$)$,
         $#loansOf($Omega$)$, $v_c$, $tau_p :: tau'_s$, $v_p$)$,
       $#jwrite($Omega$, $pi_l$,
@@ -4097,7 +4303,7 @@ $emptyset$.
       $Gamma tack.r #ldead($beta_0$)$,
       $#jwritety($v_c$, $Pi_b$,
         $#avdmb($emptyset$, $tau_(b,0)$, $tau_b$, $tau_p$, $#platest($tau_p$, $tau'_s$)$)$, $v'_c$)$,
-      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $#lseal($Gamma$)$,
         $#plftfilter($Gamma$, $beta_0$, $Alpha_c$)$,
         $#loansOf($Omega$)$, $v'_c$, $tau_p :: tau'_s$, $v_p$)$,
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
@@ -4412,15 +4618,17 @@ modulo the visibility of their shared loans.
           thin #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) and
           #ov($alpha'^?$)^? = #psome($#ov($alpha'^?$)$)
           arrow.r.double #ov($alpha^?$) = #ov($alpha'^?$)$,
+        $#kw("cons") != #kw("cons")' arrow.r.double
+          exists T_d. #dlookup($cal(D)$, $Tau$) = T_d and #dconsexists($T_d$, $n$) = []$,
         $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
           quad forall j.
             #jcompat($cal(D)$, $tau_j$, $tau'_j$)
           quad #prawcyclicrepr($cal(D)$, $#ov($upsilon$)$, $#ov($upsilon'$)$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-            $#ov($tau_j$)$, $#ov($upsilon$)$)$,
+            $#ov($tau_j$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$,
           $#avadt($Tau$, $n$, $#kw("cons")'$, $#ov($alpha'^?$)^?$,
-            $#ov($tau'_j$)$, $#ov($upsilon'$)$)$)$,
+            $#ov($tau'_j$)$, $#ov($upsilon'$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)$,
       ) $),
       grid.cell(colspan: 2,
       $ #nrule(
@@ -4589,10 +4797,10 @@ $
   & #pexpand($s$, $b$, $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v$)$) ::= \
   & quad #avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avbox($v$)$) ::= #avbox($#pexpand($s$, $b$, $v$)$) \
-  & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
-  & quad #avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#pexpand($s$, $b$, $#ov($v$)$)$) \
-  & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
-  & quad #avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $#ov($v$)$)$) \
+  & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$, $#ov($eta$)$, $tau^?_(h,0)$)$) ::= \
+  & quad #avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#pexpand($s$, $b$, $#ov($v$)$)$, $#ov($eta$)$, $tau^?_(h,0)$) \
+  & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$, $#ov($eta$)$, $tau^?_(h,0)$)$) ::= \
+  & quad #avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $#ov($v$)$)$, $#ov($eta$)$, $#pexpand($s$, $b$, $tau^?_(h,0)$)$) \
   & #pexpand($s$, $b$, $#avbot($v^?$, $tau$)$) ::= #avbot($#pexpand($s$, $b$, $v^?$)$, $tau$) \
   & #pexpand($s$, $b$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$) ::=
     #avfnptr($f$, $#ov($tau$)$, $#pexpand($s$, $b$, $tau_"fn"$)$, $#pexpand($s$, $b$, $tau_("fn",0)$)$) \
@@ -4648,9 +4856,11 @@ $
 
 $
   #lfreezeall($Gamma$) ::= {#kw("live") = Gamma.#kw("live"), thin
-    #kw("frozen") = Gamma.#kw("live") union Gamma.#kw("frozen"), thin
-    #kw("constraints") = Gamma.#kw("constraints")}
+    #kw("frozen") = #tobc($Gamma$).#kw("live") union Gamma.#kw("frozen"), thin
+    #kw("constraints") = Gamma.#kw("constraints"), thin
+    #kw("hidden") = #lhidden($Gamma$)}
 $
+Freezing leaves the hidden lifetimes unfrozen, so that a callee may reveal them.
 
 $
   #epopframe($#bnil$) &::= #bnil \
@@ -4681,6 +4891,8 @@ $
     & quad and (forall j, thin sigma(beta) in.not #plfts($tau_j$))
       and sigma(beta) in.not #plfts($Omega$))
 $
+
+In Eval-Match, the reorganization may reveal the hidden list of the matched value.
 
 Calling a function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$
 (#box[Eval-CallPtr-Body-Return]) is similar to a regular call, but the lifetime
@@ -4791,12 +5003,13 @@ practice: we end $gamma$).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-Match],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_l$, $Omega_1$)$,
+      $#jplaceg($Gamma_l$, $Omega_1$, $p$, $#kimmut$,
         avadt($Tau$, $c$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-          $#ov($tau$)$, $#ov($v$)$), $pi$)
+          $#ov($tau$)$, $#ov($v$)$, $#ov($eta$)$, $tau^?_(h,0)$), $pi$)
         quad n_l = c$,
-      $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_l$)$,
-      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega_l$, $n$, $b_l$, $o$)$,
+      $#jrefine($cal(D)$, $Delta$, $Gamma_l$, $Omega_1$, $Omega_l$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_l$, $Omega_l$, $n$, $b_l$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#ematch($p$, $| #ov($#dcons($Tau$, $n_l$) arrow.r b_l$)$)$, $o$)$,
     ) $),
@@ -4864,7 +5077,7 @@ practice: we end $gamma$).
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_e$, $n$,
         $#tsubst($sigma$, $#dfield($f_d$, "body")$)$,
         $#ostate($#rreturn$, $Gamma'$, $Omega'_1$)$)
-        quad #jlftctxle($Gamma'$, $Gamma_1$)$,
+        quad #jlftctxle($#tobc($Gamma'$)$, $#tobc($Gamma_1$)$)$,
       $#jplaceg($Gamma'$, $Omega'_1$, $#xout$, $#kmut$, $v_o$, $pi_o$)
         quad #jsubv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#loansOf($Omega'_1$)$, $v_o$, $v_"out"$)
@@ -4877,17 +5090,17 @@ practice: we end $gamma$).
         thin #jforgetv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#kw("false")$, $v$)$,
       $Omega'_4 = #epopframe($Omega'_3$)
-        quad #jplaceg($Gamma$, $Omega'_4$, $p$, $#kmut$,
+        quad #jplaceg($#lretake($Gamma$, $Gamma'$)$, $Omega'_4$, $p$, $#kmut$,
           $v_"dest"$, $pi_"dest"$)
         quad #jcompat($cal(D)$, $v_"out"$, $v_"dest"$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
+      $#jforgetv($cal(D)$, $Delta$, $#lretake($Gamma$, $Gamma'$)$, $emptyset$, $#kw("false")$,
           $v_"dest"$)$,
       $#poverwritable($(\_ |-> v_"out", Omega'_4)$, $v_"dest"$)$,
       $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
         quad Omega'' = #epushanon($Omega'_5$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $n + 1$,
         $#ecall($p$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
-        $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
+        $#ostate($#runit$, $#lretake($Gamma$, $Gamma'$)$, $Omega''$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -4955,7 +5168,7 @@ practice: we end $gamma$).
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_e$, $n$,
         $#tsubst($sigma$, $#dfield($f_d$, "body")$)$,
         $#ostate($#rreturn$, $Gamma'$, $Omega'_1$)$)
-        quad #jlftctxle($Gamma'$, $Gamma_1$)$,
+        quad #jlftctxle($#tobc($Gamma'$)$, $#tobc($Gamma_1$)$)$,
       $#jplaceg($Gamma'$, $Omega'_1$, $#xout$, $#kmut$, $v_o$, $pi_o$)
         quad #jsubv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#loansOf($Omega'_1$)$, $v_o$, $v_"out"$)
@@ -4968,18 +5181,19 @@ practice: we end $gamma$).
         thin #jforgetv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#kw("false")$, $v$)$,
       $Omega'_4 = #epopframe($Omega'_3$)
-        quad #jplaceg($Gamma_0$, $Omega'_4$, $p$, $#kmut$,
+        quad #jplaceg($#lretake($Gamma_0$, $Gamma'$)$, $Omega'_4$, $p$, $#kmut$,
           $v_"dest"$, $pi_"dest"$)
         quad #jcompat($cal(D)$, $v_"out"$, $v_"dest"$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma_0$, $emptyset$, $#kw("false")$,
+      $#jforgetv($cal(D)$, $Delta$, $#lretake($Gamma_0$, $Gamma'$)$, $emptyset$, $#kw("false")$,
           $v_"dest"$)$,
       $#poverwritable($(\_ |-> v_"out", Omega'_4)$, $v_"dest"$)$,
       $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
         quad Omega'_6 = #epushanon($Omega'_5$, $v_"dest"$)$,
-      $#jreorg($cal(D)$, $Delta$, $Gamma_0$, $Omega'_6$, $Gamma$, $Omega''$)$,
+      $#jreorg($cal(D)$, $Delta$, $#lretake($Gamma_0$, $Gamma'$)$, $Omega'_6$, $Gamma''$, $Omega''$)
+        quad #tobc($Gamma''$) = #tobc($Gamma$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,
         $#ecallptr($p$, $o p_f$, $#ov($alpha_l$)$, $#ov($o p_k$)$)$,
-        $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
+        $#ostate($#runit$, $Gamma''$, $Omega''$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -5066,17 +5280,19 @@ practice: we end $gamma$).
 == Simulation of BC <sec-llbca-bc-sim>
 
 We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
-invariant, not stated in this document,
+invariant, not stated in this document apart from its conjunct $#phiddenwf($Gamma$, $Omega$)$
+(@sec-llbca-lifetime-contexts),
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
-for the set of symbolic identifiers occurring in it. An #llbca outcome simulates a BC outcome set $#kw("Out")$ when:
+for the set of symbolic identifiers occurring in it. BC runs in the BC view $#tobc($Gamma$)$ of the
+#llbca lifetime context $Gamma$. An #llbca outcome simulates a BC outcome set $#kw("Out")$ when:
 $
   #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #oabort) &::= #kw("true") \
   #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ooutoffuel) &::= #kw("true") \
   #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ostate($r$, $Gamma'$, $Omega'$)) &::=
     #kw("sim_inv") (cal(D), Delta, Gamma', Omega') and \
   & quad exists sigma'. thin #kw("injective") thin sigma' and
-    #ostate($r$, $Gamma'$, $#tobc($Omega'$, sigma: $sigma'$)$) in #kw("Out")
+    #ostate($r$, $#tobc($Gamma'$)$, $#tobc($Omega'$, sigma: $sigma'$)$) in #kw("Out")
 $
 
 *Theorem (statement simulation).*
@@ -5087,7 +5303,7 @@ $
   forall nu. thin #kw("injective") thin nu arrow.r.double
   #kw("sim_inv") (cal(D), Delta, Gamma, Omega) arrow.r.double \
   forall #kw("Out"). thin
-  #jevalstmt($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tobc($Omega$, sigma: $nu$)$,
+  #jevalstmt($cal(D)$, $#tobc($Delta$)$, $#tobc($Gamma$)$, $#tobc($Omega$, sigma: $nu$)$,
     $nu(s)$, $#kw("Out")$) arrow.r.double \
   exists o. thin
     #jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $s$, $o$) and
@@ -5102,7 +5318,7 @@ $
   forall nu. thin #kw("injective") thin nu arrow.r.double
   #kw("sim_inv") (cal(D), Delta, Gamma, Omega) arrow.r.double \
   forall #kw("Out"). thin
-  #jevalblock($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tobc($Omega$, sigma: $nu$)$,
+  #jevalblock($cal(D)$, $#tobc($Delta$)$, $#tobc($Gamma$)$, $#tobc($Omega$, sigma: $nu$)$,
     $nu(b)$, $#kw("Out")$) arrow.r.double \
   exists o. thin
     #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $b$, $o$) and

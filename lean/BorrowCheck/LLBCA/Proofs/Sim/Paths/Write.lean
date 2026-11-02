@@ -112,9 +112,9 @@ private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
 private theorem WriteRead.fieldAdt_inv
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
+    {vs : List Value} {ηs : List Lifetime} {i : Nat} {v_i out : Value} {Pi : PathElems}
     (hlookup : vs[i]? = some v_i)
-    (h : WriteRead (.adt T n cons αs τs vs) (.field i :: Pi) out) :
+    (h : WriteRead (.adt T n cons αs τs vs ηs τ_h_0?) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
   | ifThenElse hv => cases hv
@@ -138,12 +138,12 @@ private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
 
 private theorem ToBC.cons_set {T : String} {n : Nat}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {μs : List BC.Value}
+    {vs : List Value} {ηs : List Lifetime} {μs : List BC.Value}
     {i : Nat} {v : Value} {μ : BC.Value}
     (hlen : vs.length = μs.length)
     (htos : ∀ j (hj : j < vs.length), vs[j].toBC = μs[j])
     (hto : v.toBC = μ) :
-    (Value.adt T n true αs τs (vs.set i v)).toBC =
+    (Value.adt T n true αs τs (vs.set i v) ηs τ_h_0?).toBC =
       .cons T n τs (μs.set i μ) := by
   simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
@@ -185,7 +185,7 @@ inductive Value.HiddenPeel : Value → PathElems → Value → Prop where
 def Value.ImagePathStep : Value → PathElem → Prop
   | .box _, .deref | .mutBorrow .., .deref => True
   | .fakeMutLoan .., .loan | .shrLoan true .., .loan | .resLoan true .., .loan => True
-  | .tuple _, .field _ | .adt _ _ true _ _ _, .field _ => True
+  | .tuple _, .field _ | .adt _ _ true _ _ _ _ _, .field _ => True
   | _, _ => False
 
 /-- `v.RealizesPath Pi Pi_l`: the LLBC^α path `Pi_l` *realises* the BC path
@@ -258,7 +258,7 @@ theorem Value.HiddenPeel.toBC {v w : Value} {Pi_h : PathElems} {σ : BC.Value}
       subst hv
       exact ih (ToBC.of_hiddenShrLoan hto)
 
-theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {Pi_h : PathElems}
     (h : Value.HiddenPeel v Pi_h w)
     (hwf : v.WellFormed D Δ Γ Α allowDead) :
@@ -320,7 +320,7 @@ theorem Value.HiddenPeel.realizesPath {v w : Value} {Pi_h Pi_l : PathElems}
       subst hPi
       exact Value.RealizesPath.hidden rfl rfl (ih hreal)
 
-theorem Value.HiddenPeel.placeEval {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem Value.HiddenPeel.placeEval {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v w v' : Value} {Pi_h : PathElems} {P : BC.Projs} {k : Capa}
     (h : Value.HiddenPeel v Pi_h w) (hk : k ≠ .mut)
     (hpe : PlaceEval Γ Ω ⟨π.pos, π.projs ++ Pi_h⟩ w P k v' π') :
@@ -1037,7 +1037,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-      obtain ⟨αs?, vs, rfl, hlen, htos⟩ :=
+      obtain ⟨αs?, vs, ηs, τ_h_0?, rfl, hlen, htos⟩ :=
         (toBC_cons_inv (.of_childAt hchild) hto_old).resolve_right
           (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
       simp only [Value.childAt] at hchild
@@ -1051,9 +1051,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
-      | @fieldAdt _ _ _ vi vi' _ _ _ _ _ sourceValues sourceIndex
+      | @fieldAdt _ _ _ vi vi' _ _ _ _ _ sourceValues _ _ sourceIndex
           _ innerPath hvl hlookupL hpL hout hwl' =>
-          injection hvl with hT hn hcons hαs hτs hvalues
+          injection hvl with hT hn hcons hαs hτs hvalues hηs hpin
           injection hpL with hheadL hpathL
           injection hheadL with hiL
           subst_vars
@@ -1186,11 +1186,11 @@ private theorem MutRead.realizesPath {v v' : Value} {Pi_l : PathElems}
       refine ⟨.fieldTuple rfl hg rfl hr, ?_⟩
       intro Pi hPi
       exact realizesPath_cons_of_toLLBCA (by simp) hc trivial hPi hreal
-  | @fieldAdt source child out T n cons αs ts vs i P Q hv hg hp hi ih =>
+  | @fieldAdt source child out T n cons αs ts vs ηs τ_h_0? i P Q hv hg hp hi ih =>
       subst hv; subst hp
       have hcons := hu.adt_cons
       subst hcons
-      have hc : (Value.adt T n true αs ts vs).childAt (.field i) = some child := by
+      have hc : (Value.adt T n true αs ts vs ηs τ_h_0?).childAt (.field i) = some child := by
         simpa only [Value.childAt] using hg
       obtain ⟨hr, hreal⟩ := ih (hu.tail hc)
       refine ⟨.fieldAdt rfl hg rfl hr, ?_⟩

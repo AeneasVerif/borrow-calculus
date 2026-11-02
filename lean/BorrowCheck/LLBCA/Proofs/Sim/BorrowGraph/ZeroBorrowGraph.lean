@@ -23,7 +23,7 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .var _ v => v.BorrowBound R
   | .box v => v.BorrowBound R
   | .tuple vs => Values.BorrowBound R vs
-  | .adt _ _ _ _ _ vs => Values.BorrowBound R vs
+  | .adt _ _ _ _ _ vs _ _ => Values.BorrowBound R vs
   | .virtualMutLoan _ _ v _ _ => v.BorrowBound R
   | .fakeMutLoan _ v => v.BorrowBound R
   | .shrLoan _ _ _ v => v.BorrowBound R
@@ -198,7 +198,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     obtain ⟨i, hi⟩ := List.getElem?_of_mem hv
     exact ih v hv (fun hr => h (.fieldTuple rfl hi rfl hr))
   case adt =>
-    intro T n cons αs τs vs ih h
+    intro T n cons αs τs vs ηs τ_h_0? ih h
     apply Values.borrowBound_iff.mpr
     intro v hv
     obtain ⟨i, hi⟩ := List.getElem?_of_mem hv
@@ -369,14 +369,14 @@ private theorem Values.borrowBound_transfer {R : LoanId → LoanId → Prop}
     (Values.borrowBound_iff.mp hv _ (List.getElem_mem (by omega)))
 
 /-- Retargeting can change pointer paths but preserves their zero-edge bound. -/
-theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     {R : LoanId → LoanId → Prop} (h : Subtype D Δ Γ Α Λ v w)
     (hb : v.BorrowBound R) : w.BorrowBound R := by
   revert hb
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun Γ _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
+    (motive_2 := fun Γ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; trivial
   case ifThenElse =>
@@ -385,7 +385,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ih hb
   case ifThenElse => intros; trivial
   case resLoan =>
-    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
+    intro Γ Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h
     subst hs; subst ht
     refine ⟨?_, ih h.2⟩
@@ -402,10 +402,10 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hb
+    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hb
     exact ih₁ (ih₀ hb)
   case mutBorrow =>
-    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c w_c
+    intro Γ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c w_c
       hsource htarget hge hpromise hinner ih hb
     subst source
     subst target
@@ -415,13 +415,13 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hb.1 ℓ' hmem
   case cyclicMutBorrow => intros; subst_vars; assumption
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp hc hb
+    intro Γ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp hc hb
     subst source
     subst target
     trivial
   case shrBorrow => intros; subst_vars; trivial
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ' hs ht hge hview hb
+    intro Γ Α Λ source target α β τ₀ τ τ' hs ht hge hview hb
     subst source
     subst target
     trivial
@@ -430,7 +430,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case virtualMutLoan => intros; subst_vars; apply_assumption; assumption
   case fakeMutLoan => intros; subst_vars; apply_assumption; assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs hb
+    intro Γ Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs hb
     subst v
     have hchain : ∀ i (hi : i ≤ (τ_f :: τs).length),
         (vl[i]'(by omega)).BorrowBound R := by

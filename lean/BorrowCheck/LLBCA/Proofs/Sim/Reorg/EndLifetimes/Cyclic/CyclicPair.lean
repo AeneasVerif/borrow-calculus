@@ -50,7 +50,7 @@ inductive Env.CycledPath (π_b : Path) (source target : Path) : Prop where
 
 section CyclicPair
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
   {Ω Ω₁ : Env} {π_b : Path} {P_l : PathElems}
   {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
   {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v v'_c : Value} {Α_c : BC.LftSet}
@@ -254,7 +254,7 @@ private theorem Write.leaf_not_ancestor {source target new : Value} {P : PathEle
       have h := hleaf (.field i)
       have hbound := (List.getElem?_eq_some_iff.mp hg).1
       simp only [Value.childAt, List.getElem?_set_self hbound, reduceCtorEq] at h
-  | @fieldAdt source new target inner inner' T n cons αs ts vs i P Q hs hg hp ht hi =>
+  | @fieldAdt source new target inner inner' T n cons αs ts vs ηs τ_h_0? i P Q hs hg hp ht hi =>
       subst target
       have h := hleaf (.field i)
       have hbound := (List.getElem?_eq_some_iff.mp hg).1
@@ -1110,7 +1110,7 @@ private theorem Read.shrLoan_child
 /-- `SharedSubtype-MutableLoan` implies `SharedSubtype-CyclicMutableLoan` at the
     same base future type: the cyclic rule has *no* lower bound on the shared
     view's lifetime, so the loan's initial lifetime premise is simply dropped. -/
-private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet}
     (hD : D.WellFormed)
     (hsourceWf :
@@ -1119,7 +1119,7 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).WellFormed D Δ Γ Α true)
     (hshape : (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).toBC.shape =
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       SharedSubtypeVT D Δ Γ' (.mutLoan vis ℓ α₀ α_l τ_f τs) τ →
       SharedSubtypeVT D Δ Γ' (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) τ := by
   intro Γ' τ hview
@@ -1183,13 +1183,14 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | botEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
   | adt => simp only [reduceCtorEq] at *
+  | adtExists => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
 termination_by Γ' τ _ => sizeOf τ
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the loan:
     a mutable loan becomes a cyclic mutable loan. Place evaluation never enters
     a mutable loan, so only the shared view has anything to check. -/
-private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet}
     (hD : D.WellFormed)
     (hsourceWf :
@@ -1239,7 +1240,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
 /-- Shared views of a mutable borrow whose fixed lifetime is dead survive its
     conversion into a *cyclic* mutable borrow, exactly as for
     `ReorgEnd-MutableBorrow-Kill`. Both are `mut_borrow ∅ τ_p τ_c` in BC. -/
-private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
@@ -1249,7 +1250,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).WellFormed D Δ Γ Α true)
     (hshape : (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC.shape =
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ →
       SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) τ := by
@@ -1298,7 +1299,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ctxLe_kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape
@@ -1322,6 +1323,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | botEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
   | adt => simp only [reduceCtorEq] at *
+  | adtExists => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 
@@ -1330,7 +1332,7 @@ termination_by Γ' τ _ _ => sizeOf τ
     but it could not enter the source either: the borrow's fixed lifetime is
     dead, so `PlaceProj-MutableBorrow` cannot fire. -/
 private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {Γ : LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hcore : (v.sharedCore D) = τ_c_0)
@@ -1550,7 +1552,7 @@ private theorem Env.cyclicPair_sharedTransform
 /-! ### The cyclic cross-links -/
 
 private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
-    {Γ' : BC.LftCtx} {Α : BC.LftSet}
+    {Γ' : LftCtx} {Α : BC.LftSet}
     {w w' : Value} {τ : BC.Value}
     (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC w'.toBC)
     (htype : HasType D Δ Γ' Α w' τ) :

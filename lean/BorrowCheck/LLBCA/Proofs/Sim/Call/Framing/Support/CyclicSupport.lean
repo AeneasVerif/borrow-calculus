@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {bases : SnapTable} {hidden : Bool} {v : Value} {Α : BC.LftSet}
     (hD : D.WellFormed) (hb : v.SnapshotBounds D Δ Γ Α bases)
     (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden Α))
@@ -37,7 +37,7 @@ theorem snapshot_bindings_map (bases : SnapTable) (Ω : Env) :
 /-- The actual source table and same-binding partners preserve validity in
 any original context and original opaque payloads throughout a complete pass. -/
 theorem snapshot_binding_provenance
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ω : Env}
     {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)
@@ -81,7 +81,7 @@ theorem snapshot_binding_provenance
     exact (each q hq).2 hr
 
 theorem cyclic_snapshot_support
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases) :
@@ -96,7 +96,7 @@ theorem cyclic_snapshot_support
   exact (snapshot_binding_provenance hinv htable hvars).1
 
 theorem cyclic_snapshot_root_support
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)

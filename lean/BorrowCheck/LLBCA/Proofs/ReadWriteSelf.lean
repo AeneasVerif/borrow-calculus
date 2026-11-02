@@ -28,7 +28,7 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
         rw [← he, List.set_getElem_self]
       exact .fieldTuple hv hg hP (by rw [hset]; exact hv) ih
-  | @fieldAdt v old vi T n cons αs ts vs i P Q hv hg hP hr ih =>
+  | @fieldAdt v old vi T n cons αs ts vs ηs _ i P Q hv hg hP hr ih =>
       have hset : vs.set i vi = vs := by
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
         rw [← he, List.set_getElem_self]

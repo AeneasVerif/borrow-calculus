@@ -23,7 +23,7 @@ private theorem live_of_upClosed {Γ Ξ : BC.LftCtx}
 
 /-- Legal source ending commutes with liveness in the lifted body context.
 Caller edges may connect signature images, but cannot lead to a local seed. -/
-theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_kill_live_iff {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -79,7 +79,7 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     obtain ⟨γ, hγ, rfl⟩ := Finset.mem_image.mp hb
     exact hseed γ hγ (live_of_upClosed hsub hclosed hle ha)
 
-theorem liftContext_noOutliveFrozen {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_noOutliveFrozen {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -118,7 +118,7 @@ private theorem mem_killSet_constraints {Ξ : BC.LftCtx} {Alpha : Finset Lifetim
 
 /-- Ending preserves the exact finite representation, including caller edges
 and all mapped stored source edges, not only semantic context equivalence. -/
-theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_killSet {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))

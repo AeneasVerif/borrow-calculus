@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Typing.ReadProperty
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.Binders
@@ -13,6 +14,22 @@ public import BorrowCheck.BC.Proofs.Binders
 
 namespace BorrowCheck.LLBCA
 
+/-- Proof-only: the local facts about an ADT value at the root of `v` that strong
+    well-formedness records and weak well-formedness does not: a non-empty hidden list
+    is full, a folded value of a constructor with existentials has a non-empty hidden
+    list, and the pinned header of a folded value with a non-empty hidden list is
+    layout-compatible with its BC image. -/
+def Value.StrongAdtHere (D : BC.DeclCtx) (v : Value) : Prop :=
+  ∀ T n cons αs? τs vs ηs τ_h_0?, v = .adt T n cons αs? τs vs ηs τ_h_0? →
+    (ηs ≠ [] → ∃ T_d, D.HasTypeDecl T T_d ∧ ηs.length = (T_d.ctorExists n).length) ∧
+    (cons = false → ∀ T_d, D.HasTypeDecl T T_d → T_d.ctorExists n ≠ [] → ηs ≠ []) ∧
+    (∀ αs τ_h_0, αs? = some αs → cons = false → ηs ≠ [] → τ_h_0? = some τ_h_0 →
+      BC.Compat D τ_h_0 v.toBC)
+
+/-- Proof-only: `Value.StrongAdtHere` at every node of `v`. -/
+abbrev Value.StrongAdt (D : BC.DeclCtx) (v : Value) : Prop :=
+  v.ReadProperty (Value.StrongAdtHere D)
+
 /-- Static context consistency, weak local views, uniqueness, and compatible
     mutable and reserved loan/borrow links. Cycle containment is a separate boundary invariant. -/
 structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
@@ -20,6 +37,7 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   declsWf : D.WellFormed
   tyVarsWf : TyVarCtx.WellFormed D Δ Γ
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ
+  strongAdt : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.StrongAdtHere D
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
     EnvRead Ω π v → EnvRead Ω π' v' →
     v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
@@ -140,6 +158,27 @@ theorem Env.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | base hl hp =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
       exact (h.bindingsWf _ hb).read hp
+
+/-- Every value read in a weakly well-formed environment has the strong ADT facts at
+    every node. -/
+theorem Env.WeakWellFormed.strongAdt_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {π : Path} {v : Value} (h : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) :
+    v.StrongAdt D := by
+  obtain ⟨pos, π₀⟩ := π
+  unfold Value.StrongAdt
+  rw [Value.ReadProperty]
+  intro Q w hw
+  exact h.strongAdt (EnvRead.append hr hw)
+
+/-- The pinned header of a weakly well-formed folded ADT value is well formed. -/
+theorem Value.WeakWellFormed.pin_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {τ_h_0 : BC.Value}
+    (h : (Value.adt T n false (some αs) τs vs ηs (some τ_h_0)).WeakWellFormed D Δ) :
+    BC.Value.WellFormed D Δ.toBC τ_h_0 := by
+  by_cases hne : ηs = []
+  · exact absurd (h.2.2.2.2 (Or.inr hne)) (by simp)
+  · exact h.2.2.2.1 αs ⟨rfl, rfl, hne⟩ τ_h_0 rfl
 
 theorem weak_latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ : BC.Value} {ts : List BC.Value} (hτ : τ.WellFormedL D Δ.toBC)
@@ -332,7 +371,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.WeakWellFormed] at h
       simpa only [Value.toBC, BC.Value.WellFormedL.box_iff] using Value.WeakWellFormed.toBC h
   | adt T tag cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs, -⟩ := h
       cases cons with
       | false =>
           cases αs with
@@ -572,7 +611,7 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
       simpa only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] using
         Value.WeakWellFormed.toBC_closed h
   | adt T tag cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs, -⟩ := h
       cases cons with
       | false =>
           cases αs with
@@ -644,13 +683,29 @@ private theorem compat_mutLoan_inner {D : BC.DeclCtx} {α : Option Lifetime} {τ
     BC.Compat D τ (.mutLoan α τ) :=
   .symm (.mutLoan rfl (.refl rfl))
 
+theorem Value.StrongAdt.lit {D : BC.DeclCtx} {q : Option (SymbolId × Bool)} {lv : Literal} :
+    (Value.lit q lv).StrongAdt D := by
+  apply Value.ReadProperty.of_children
+  · intro T n cons αs? τs vs ηs τ_h_0? h
+    cases h
+  · intro e c hc
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+
+theorem Value.StrongAdt.fields {D : BC.DeclCtx} {v : Value} {vs : List Value}
+    (h : v.StrongAdt D) (hc : ∀ i, v.childAt (.field i) = vs[i]?) :
+    ∀ u ∈ vs, u.StrongAdt D := by
+  intro u hu
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+  exact Value.ReadProperty.child h (by rw [hc]; exact List.getElem?_eq_getElem hi)
+
 mutual
 
 /-- The shared core of a weakly well-formed value is layout-compatible with its
     BC image. This is the weak counterpart of `Value.sharedCore_toBC`, used to
     re-establish the weak pin conjuncts when a pin is created from a shared core. -/
 theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : BC.Compat D (v.sharedCore D) v.toBC := by
+    (h : v.WeakWellFormed D Δ) (hpinc : v.StrongAdt D) : BC.Compat D (v.sharedCore D) v.toBC := by
   cases v with
   | lit q lv =>
       obtain ⟨transparent, lit⟩ := lv
@@ -674,7 +729,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       exact .refl rfl
   | tuple vs =>
       simp only [Value.WeakWellFormed] at h
-      have hvs := Values.WeakWellFormed.sharedCore_compat h
+      have hvs := Values.WeakWellFormed.sharedCore_compat h (hpinc.fields fun _ => rfl)
       simp only [Value.sharedCore, Value.toBC]
       refine .tuple rfl rfl (by simp) ?_
       intro i hi
@@ -700,7 +755,8 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | mutBorrow ℓ α₀ α τ₀ τ v =>
       obtain ⟨-, hv, -, hpin, -⟩ := h
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow (α := some α₀) rfl rfl hpin.symm (Value.WeakWellFormed.sharedCore_compat hv)
+      exact .mutBorrow (α := some α₀) rfl rfl hpin.symm
+        (Value.WeakWellFormed.sharedCore_compat hv (hpinc.child (e := .deref) rfl))
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
       obtain ⟨-, -, -, hpin, -, hcur, -⟩ := h
       simp only [Value.sharedCore, Value.toBC]
@@ -712,15 +768,16 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | virtualMutLoan α₀ α v τ ts =>
       obtain ⟨hv, hc, ht, hs⟩ := h
       simp only [Value.sharedCore, Value.toBC]
-      exact (Value.WeakWellFormed.sharedCore_compat hv).trans
+      exact (Value.WeakWellFormed.sharedCore_compat hv (hpinc.child (e := .loan) rfl)).trans
         (hc.trans ((weak_latestFuture ht.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2.trans (compat_mutLoan_inner (α := some α))))
   | fakeMutLoan α v =>
       simp only [Value.WeakWellFormed] at h
       simp only [Value.sharedCore, Value.toBC]
-      exact (Value.WeakWellFormed.sharedCore_compat h).trans compat_mutLoan_inner
+      exact (Value.WeakWellFormed.sharedCore_compat h (hpinc.child (e := .loan) rfl)).trans
+        compat_mutLoan_inner
   | shrLoan vis ℓ α v =>
       simp only [Value.WeakWellFormed] at h
-      have hv := Value.WeakWellFormed.sharedCore_compat h
+      have hv := Value.WeakWellFormed.sharedCore_compat h (hpinc.child (e := .loan) rfl)
       cases vis with
       | false => simpa only [Value.sharedCore, Value.toBC] using hv
       | true =>
@@ -745,7 +802,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | activatedResBorrow α τ_p β τ_f v_b =>
       obtain ⟨-, hv, hc⟩ := h
       simp only [Value.sharedCore, Value.toBC]
-      exact (Value.WeakWellFormed.sharedCore_compat hv).trans
+      exact (Value.WeakWellFormed.sharedCore_compat hv (hpinc.child (e := .loan) rfl)).trans
         (hc.trans (.symm (.resBorrow rfl (.refl rfl))))
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p ts =>
       obtain ⟨-, -, hfpin, -, hp, hs⟩ := h
@@ -753,7 +810,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       exact .mutBorrow (α := some β₀) rfl rfl hfpin.symm (weak_latestFuture hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
       obtain ⟨hv, hcp, hpf, -, hf, hs⟩ := h
-      have hcore := Value.WeakWellFormed.sharedCore_compat hv
+      have hcore := Value.WeakWellFormed.sharedCore_compat hv (hpinc.child (e := .loan) rfl)
       have hfl := (weak_latestFuture hf.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
       have hsf : BC.Compat D (v_c.sharedCore D) τ_f := hcore.trans (hcp.trans hpf)
       have hres : BC.Compat D (.resLoan (some α₀) τ_p (v_c.sharedCore D) (some β₀) τ_f)
@@ -780,7 +837,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       have hcf : BC.Compat D τ_c τ_f := hpc.symm.trans hpf
       have htarget : BC.Compat D (.resLoan α τ_p τ_c β τ_f) τ_c := .resLoan rfl hpc hcf (.refl rfl)
       simp only [Value.sharedCore, Value.toBC]
-      exact (Value.WeakWellFormed.sharedCore_compat hv).trans
+      exact (Value.WeakWellFormed.sharedCore_compat hv (hpinc.child (e := .loan) rfl)).trans
         (hc.trans ((BC.Compat.mutLoan rfl (.refl rfl)).trans (hcf.symm.trans htarget.symm)))
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
       obtain ⟨-, hf, hs⟩ := h
@@ -794,10 +851,10 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | box v =>
       simp only [Value.WeakWellFormed] at h
       simp only [Value.sharedCore, Value.toBC]
-      exact .box rfl rfl (Value.WeakWellFormed.sharedCore_compat h)
-  | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, -, hn, hfields⟩, hvs, -⟩ := h
-      have hfc := Values.WeakWellFormed.sharedCore_compat hvs
+      exact .box rfl rfl (Value.WeakWellFormed.sharedCore_compat h (hpinc.child (e := .deref) rfl))
+  | adt T n cons αs ts vs ηs τ_h_0? =>
+      obtain ⟨⟨Td, hd, hshape, hα, -, hn, hfields⟩, hvs, -, -⟩ := h
+      have hfc := Values.WeakWellFormed.sharedCore_compat hvs (hpinc.fields fun _ => rfl)
       cases cons with
       | false =>
           cases αs with
@@ -805,13 +862,23 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
           | some αs =>
               simp only [Option.getD_some] at hfields
               obtain ⟨hlen, hcompat⟩ := hfields _ rfl
-              simp only [Value.sharedCore, Value.toBC]
-              refine .consAdt (αs' := αs) rfl (by rw [coeLft_eq_map]) hd (hα αs rfl) rfl (fun _ _ => .refl rfl) hn rfl
-                (by simpa only [List.length_map] using hlen) ?_
-              intro k hk
-              have hk' : k < vs.length := by simpa only [List.length_map] using hk
-              simpa only [List.getElem_map] using
-                (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+              have hcons : BC.Compat D (.cons T n ts (vs.map (Value.sharedCore D)))
+                  (.adt T αs ts) := by
+                refine .consAdt (αs' := αs) rfl (by rw [coeLft_eq_map]) hd (hα αs rfl) rfl
+                  (fun _ _ => .refl rfl) hn rfl (by simpa only [List.length_map] using hlen) ?_
+                intro k hk
+                have hk' : k < vs.length := by simpa only [List.length_map] using hk
+                simpa only [List.getElem_map] using
+                  (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+              rcases τ_h_0? with _ | τ_h_0
+              · simpa only [Value.sharedCore, Value.toBC] using hcons
+              by_cases hηs : ηs = []
+              swap
+              · simp only [Value.sharedCore, ne_eq, hηs, not_false_eq_true, ↓reduceIte]
+                exact (hpinc.root T n false (some αs) ts vs ηs (some τ_h_0) rfl).2.2 αs τ_h_0 rfl rfl
+                  hηs rfl
+              simpa only [Value.sharedCore, Value.toBC, hηs, ne_eq, not_true_eq_false,
+                ↓reduceIte] using hcons
       | true =>
           have hnone := hshape.mp rfl
           subst αs
@@ -844,7 +911,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       | some v =>
           obtain ⟨hc, hv, -⟩ := h
           simp only [Value.sharedCore, Value.toBC]
-          exact (Value.WeakWellFormed.sharedCore_compat hv).trans
+          exact (Value.WeakWellFormed.sharedCore_compat hv (hpinc.child (e := .bot) rfl)).trans
             (hc.trans (.symm (.bot rfl (.refl rfl))))
   | fnPtr f τs τ_fn τ_fn_0 =>
       obtain ⟨-, -, f_d, -, -, -, hc₀, -⟩ := h
@@ -852,7 +919,8 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       exact hc₀
   | ifThenElse s b v τ_i_0 τ =>
       obtain ⟨hv, -, hc, hic, -⟩ := h
-      have hcore := (Value.WeakWellFormed.sharedCore_compat hv).trans hc
+      have hcore := (Value.WeakWellFormed.sharedCore_compat hv
+        (hpinc.child (e := .ifThenElse) rfl)).trans hc
       cases b with
       | false =>
           simp only [Value.sharedCore, Value.toBC, Bool.false_eq_true, ↓reduceIte]
@@ -865,7 +933,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {vs : List Value} (h : Values.WeakWellFormed D Δ vs) :
+    {vs : List Value} (h : Values.WeakWellFormed D Δ vs) (hpinc : ∀ v ∈ vs, v.StrongAdt D) :
     ∀ v ∈ vs, BC.Compat D (v.sharedCore D) v.toBC := by
   cases vs with
   | nil => simp
@@ -875,8 +943,9 @@ theorem Values.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [List.mem_cons] at hu
       rcases hu with hu | hu
       · rw [hu]
-        exact Value.WeakWellFormed.sharedCore_compat h.1
-      · exact Values.WeakWellFormed.sharedCore_compat h.2 u hu
+        exact Value.WeakWellFormed.sharedCore_compat h.1 (hpinc v List.mem_cons_self)
+      · exact Values.WeakWellFormed.sharedCore_compat h.2
+          (fun w hw => hpinc w (List.mem_cons_of_mem _ hw)) u hu
 termination_by sizeOf vs
 
 end
@@ -958,14 +1027,28 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
   | activatedResLoan α τ_p τ_c β τ_f v =>
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
-  | adt T tag cons αs ts vs =>
-      obtain ⟨-, hvs, hargs⟩ := h
-      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
-      refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),
-        values_closedIn_of_mem ?_⟩
-      intro τ hτ
-      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
-      exact Values.WeakWellFormed.sharedCore_closed hvs v hv
+  | adt T tag cons αs ts vs ηs τ_h_0? =>
+      obtain ⟨-, hvs, hargs, hpinWf⟩ := h
+      have hcons : (BC.Value.cons T tag ts (vs.map (Value.sharedCore D))).Closed := by
+        dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+        refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),
+          values_closedIn_of_mem ?_⟩
+        intro τ hτ
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+        exact Values.WeakWellFormed.sharedCore_closed hvs v hv
+      cases cons with
+      | true => simpa only [Value.sharedCore] using hcons
+      | false =>
+          cases αs with
+          | none => simpa only [Value.sharedCore] using hcons
+          | some αs =>
+              rcases τ_h_0? with _ | τ_h_0
+              · simpa only [Value.sharedCore] using hcons
+              by_cases hηs : ηs = []
+              · simpa only [Value.sharedCore, hηs, ne_eq, not_true_eq_false, ↓reduceIte]
+                  using hcons
+              · simp only [Value.sharedCore, ne_eq, hηs, not_false_eq_true, ↓reduceIte]
+                exact (hpinWf.1 αs ⟨rfl, rfl, hηs⟩ τ_h_0 rfl).closed
   | bot ov τ =>
       cases ov with
       | none =>

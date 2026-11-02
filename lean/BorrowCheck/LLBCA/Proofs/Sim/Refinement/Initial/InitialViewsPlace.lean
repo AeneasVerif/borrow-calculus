@@ -27,8 +27,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .shrBorrow ℓ α₀ τ₀ α τ =>
         ∃ σ₀, w = .shrBorrow ℓ α₀ σ₀ α τ ∧
           BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
-    | .adt T n cons αs τs cs =>
-        ∃ ds, w = .adt T n cons αs τs ds ∧ InitialViewsList D Δ Γ cs ds
+    | .adt T n cons αs τs cs ηs τ_h_0? =>
+        ∃ ds, w = .adt T n cons αs τs ds ηs τ_h_0? ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some c) τ =>
         ∃ d, w = .bot (some d) τ ∧ InitialViews D Δ Γ c d
     | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
@@ -89,8 +89,8 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | .shrLoan vis ℓ α d => ∃ c, v = .shrLoan vis ℓ α c ∧ InitialViews D Δ Γ c d
     | .shrBorrow ℓ a₀ p α t =>
         ∃ p₀, v = .shrBorrow ℓ a₀ p₀ α t ∧ BC.SharedSubtype D Δ.toBC Γ p p₀
-    | .adt T n cons αs ts ds =>
-        ∃ cs, v = .adt T n cons αs ts cs ∧ InitialViewsList D Δ Γ cs ds
+    | .adt T n cons αs ts ds ηs τ_h_0? =>
+        ∃ cs, v = .adt T n cons αs ts cs ηs τ_h_0? ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some d) t => ∃ c, v = .bot (some c) t ∧ InitialViews D Δ Γ c d
     | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
         ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts ∧ InitialViews D Δ Γ c d
@@ -148,7 +148,7 @@ theorem InitialViewsList.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- Transport a finite place derivation through initial-view changes, including
     shared and cyclic jumps, without any acyclicity or uniqueness assumption. -/
 theorem Env.InitialViews.placeEval
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω')
     (hrel : LLBCA.InitialViews D Δ Γ v w)
@@ -264,7 +264,7 @@ theorem InitialViewsList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- Transport a place derivation of the refined environment back to the
     original one, with the same runtime path. -/
 theorem Env.InitialViews.placeEval_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω')
     (hrel : LLBCA.InitialViews D Δ Γ v w)

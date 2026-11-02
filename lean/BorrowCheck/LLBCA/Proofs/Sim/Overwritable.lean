@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
     (hf : Forgettable D Δ Γ ∅ false v)
     (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
@@ -32,7 +32,7 @@ theorem Forgettable.overwritable_of_wellFormed
         intro v π hsize hwf hal hc hr hf
         cases hf with
         | fnPtr hv => exact .fnPtr hv
-        | resLoan hv hf ht hfuture =>
+        | resLoan hv _ _ hpre hf ht hfuture =>
             subst hv
             exact (((bcForgettable_mutLoanLatest_inv hEnv.declsWf hwf.2.2.2.2.2.2.2.2.2.2.1
               hwf.2.2.2.2.2.2.2.2.2.2.2 hfuture).1.leDead hwf.2.1).not_live hal.2.2.1).elim
@@ -46,13 +46,13 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact ((bcForgettable_mutLoanLatest_inv hEnv.declsWf hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2
               hf).1.not_live hal.2.1).elim
-        | @activatedResLoan _ _ source inner α β p c f hv hf hi =>
+        | @activatedResLoan _ _ _ source inner α β p c f hv hf hi =>
             subst hv
             have hread : Read (.activatedResLoan α p c β f inner) _ inner :=
               .activatedResLoan rfl rfl (.base rfl rfl)
             exact .activatedResLoan rfl (ih (by simp at hsize; omega)
               hwf.2.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
-        | @activatedResBorrow _ _ source inner α β p f hv hf hi =>
+        | @activatedResBorrow _ _ _ source inner α β p f hv hf hi =>
             subst hv
             have hread : Read (.activatedResBorrow α p β f inner) _ inner :=
               .activatedResBorrow rfl rfl (.base rfl rfl)
@@ -71,7 +71,7 @@ theorem Forgettable.overwritable_of_wellFormed
         | lit hv =>
             subst hv
             exact .lit rfl
-        | @ifThenElse _ _ source inner s b τ_i_0 τ hv hi hτ =>
+        | @ifThenElse _ _ _ source inner s b τ_i_0 τ hv hi hτ =>
             subst hv
             have hread : Read (.ifThenElse s b inner τ_i_0 τ) _ inner :=
               .ifThenElse rfl rfl (.base rfl rfl)
@@ -167,16 +167,16 @@ theorem Forgettable.overwritable_of_wellFormed
             exact .deadShrBorrow rfl
         | box hv => exact .box hv
         | adt hv hd hα hτ hn hlen hclause hfields =>
-            rename_i Τ T_d n cons αs τs vs
+            rename_i Τ T_d n cons αs τs vs ηs τ_h_0?
             subst hv
             refine .adt rfl ?_
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
-            have hread : Read (.adt Τ n cons αs τs vs) _ vs[i] :=
+            have hread : Read (.adt Τ n cons αs τs vs ηs τ_h_0?) _ vs[i] :=
               .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
-              (Values.WellFormed.get hwf.2.1 i hi) (hal.read hread)
+              (Values.WellFormed.get hwf.1 i hi) (hal.read hread)
               (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
         | bot hv =>
             rename_i ov τ
@@ -195,7 +195,7 @@ theorem Forgettable.overwritable_of_wellFormed
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hc hr hf
 
 theorem Env.SimInvariant.overwritable_held_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {held : List Value}
     {p : BC.Place} {v : Value} {π : Path}
     (h : Env.SimInvariant D Δ Γ held Ω) (hp : Place Γ Ω p .mut v π)
     (hf : Forgettable D Δ Γ ∅ false v) :
@@ -206,7 +206,7 @@ theorem Env.SimInvariant.overwritable_held_place
   exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) (place_envRead hp')
 
 theorem Env.SimInvariant.overwritable_box_payload
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {v : Value} {π : Path}
     (h : Env.SimInvariant D Δ Γ [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
     (hf : Forgettable D Δ Γ ∅ false v) : Overwritable Ω v := by
@@ -240,13 +240,13 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hread : Read (.tuple vs) _ vs[k] :=
         .fieldTuple rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
-  | @adt _ _ T n cons αs τs vs hv _ ih =>
+  | @adt _ _ T n cons αs τs vs ηs τ_h_0? hv _ ih =>
       subst hv
       intro hc
       refine .adt rfl ?_
       intro w hw
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
-      have hread : Read (.adt T n cons αs τs vs) _ vs[k] :=
+      have hread : Read (.adt T n cons αs τs vs ηs τ_h_0?) _ vs[k] :=
         .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
   | mutBorrow hv => intro _; exact .mutBorrow hv
@@ -303,7 +303,7 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .ifThenElse rfl (ih (hc.read_without_cycle hread (by simp)))
 
 /-- Evaluating a move only succeeds on a moveable value. -/
-theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') : Moveable D Δ Ω v := by
   cases h with
@@ -319,7 +319,7 @@ theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     value (moveable), and every other binding is unchanged by the move, so it
     is forgettable after the move and, being well formed and live, overwritable. -/
 theorem Env.SimInvariant.curFrame_overwritable_of_move
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {i : Nat} {out w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlook : Ω.lookup i = some out)
     (hmv : Moveable D Δ Ω out)

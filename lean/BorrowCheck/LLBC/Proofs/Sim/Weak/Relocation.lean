@@ -60,9 +60,10 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
     (hinj : ∀ {π ρ ρ' v v'}, R π ρ → R π ρ' →
       EnvRead Ω' ρ v → EnvRead Ω' ρ' v' →
-      (∀ ov τ, v ≠ .bot ov τ) → (∀ ov τ, v' ≠ .bot ov τ) → ρ' = ρ) :
+      (∀ ov τ, v ≠ .bot ov τ) → (∀ ov τ, v' ≠ .bot ov τ) → ρ' = ρ)
+    (hsa : ∀ {ρ w}, EnvRead Ω' ρ w → w.StrongAdtHere D) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, hsa, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by rw [hid]; simp))
     obtain ⟨π₁, v₁, h₁, hR₁, he₁, hb₁⟩ := hback hr' (.inl (by rw [hid']; simp))
@@ -160,9 +161,10 @@ theorem Env.WeakWellFormed.relocate_heads
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
     (hinj : ∀ {π ρ ρ' v v'}, R π ρ → R π ρ' →
       EnvRead Ω' ρ v → EnvRead Ω' ρ' v' →
-      (∀ ov τ, v ≠ .bot ov τ) → (∀ ov τ, v' ≠ .bot ov τ) → ρ' = ρ) :
+      (∀ ov τ, v ≠ .bot ov τ) → (∀ ov τ, v' ≠ .bot ov τ) → ρ' = ρ)
+    (hsa : ∀ {ρ w}, EnvRead Ω' ρ w → w.StrongAdtHere D) :
     Ω'.WeakWellFormed D Δ Γ := by
-  apply hs.relocate_ordinary_heads hb R ?_ hback hinj
+  apply hs.relocate_ordinary_heads hb R ?_ hback hinj hsa
   intro π v hr hv
   apply hforward hr
   cases v with
@@ -288,6 +290,9 @@ theorem EnvWrite.weak_extract
                   hl hread hwrite hc hreadRoot hptr
               · intro π ρ ρ' u u' hR hR' hu hu' hn hn'
                 exact (reloc_read_inj hl hwrite hR hR' hu hu' hn hn').symm
+              · exact Env.consAnon_strongAdt ((EnvRead.base hl hread).strongAdt hs.strongAdt)
+                  ((EnvWrite.base hl hwrite rfl).strongAdt_of_new hs.strongAdt
+                    Value.bot_strongAdt)
 
 theorem Env.WeakWellFormed.restore_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -323,6 +328,9 @@ theorem Env.WeakWellFormed.restore_read
                 exact ⟨ρ, v₀, hv₀, hR, hloan.symm, hborrow.symm⟩
               · intro ρ π π' u u' hR hR' hu hu' hn hn'
                 exact (hR.source_inj hR').symm
+              · exact (EnvWrite.base hl hwrite rfl |>.reverse (.base hl hread)).strongAdt_of_new
+                  (Env.consAnon_tail_strongAdt hs.strongAdt)
+                  (Env.consAnon_head_strongAdt hs.strongAdt)
 
 theorem EnvWrite.replace {Ω Ω₁ Ω₂ : Env} {π : Path} {v₁ v₂ : Value}
     (h₁ : EnvWrite Ω π v₁ Ω₁) (h₂ : EnvWrite Ω π v₂ Ω₂) :

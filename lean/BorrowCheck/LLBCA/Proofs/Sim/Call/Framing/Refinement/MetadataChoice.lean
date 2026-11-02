@@ -48,7 +48,7 @@ theorem envRestrictCyclicSets_bindings (Γ : BC.LftCtx) (Ω : Env) :
 
 /-- Restricting the stored cyclic sets is a legal lifetime-ending choice on
     an environment whose erased view is valid. -/
-theorem env_ending_restrict {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+theorem env_ending_restrict {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω₁ : Env}
     (hD : D.WellFormed)
     (hv : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hw : ∀ b ∈ Ω.bindings, b.2.WeakWellFormed D Δ)
@@ -81,7 +81,7 @@ theorem env_ending_restrict {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     cyclic sets of every caller frame, which is a legal metadata ending of the
     callers equal to them up to `HiddenEq`. Frame-free environments are
     included. -/
-theorem select_metadata_outer {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+theorem select_metadata_outer {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω₁ : Env}
     (h : Env.EndLifetimes D Γ Ω Ω₁)
     (hv : ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
@@ -156,7 +156,7 @@ theorem dropDeadHidden_outFrames (Ω : Env) :
           | frame => rfl
           | binding b v => exact ih
 
-theorem dropDeadHidden_outer_frozen {Γ : BC.LftCtx} {Ω : Env}
+theorem dropDeadHidden_outer_frozen {Γ : LftCtx} {Ω : Env}
     (h : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω.dropDeadHidden := by
   intro p hp
   rw [Env.outFrames_bindings_dropDeadHidden] at hp
@@ -177,27 +177,28 @@ sets (runtime cleanup and metadata ending, `HiddenEq`) and by the existing
 functional dead-hidden cleanup, after the caller metadata has been selected
 legally. -/
 theorem reorganization_endLifetimes_caller_framed_of
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hdisj : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden := by
-  have hi := hinv.toReorgInvariantOf hgroup hendable hend
+  have hi := hinv.toReorgInvariantOf hgroup hdisj hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
     cleanup_run_caller_framed hf hi hclosed hvars
   obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hnone hclosedf
   obtain ⟨Ω', hmetadata, hcur, hmetaFrame⟩ := select_metadata_outer hmetadata₀
-    (ending_outer_erasedValid hif.group hif.outerFrozen) hif.wellFormed.declsWf
+    (ending_outer_erasedValid hif.group hif.hiddenKillLive hif.outerFrozen) hif.wellFormed.declsWf
     (fun b hb => (hif.wellFormed.bindingsWf b (by
       rw [Env.bindings_eq_curFrame_append]
       exact List.mem_append_right _ (by rwa [← Env.outFrames_bindings]))).weak
@@ -206,13 +207,18 @@ theorem reorganization_endLifetimes_caller_framed_of
     simpa only [Env.toBC, hcur] using htom
   obtain ⟨hw', hd', hc'⟩ := hif.finish_chosen hnone hclosedf hmetadata
   have hv' := envEnding_preserves_var_frozen
-    (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
+    (fun _ ha => LftCtx.hiddenFrozen_killSet_live hgroup hi.hiddenKillLive (hf ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
+  have hhid0 : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  have hhidFin : Env.HiddenWf (Γ.killSet Alpha) Ω_f :=
+    ReorgEnd.hiddenWf hsteps (Env.HiddenWf.killSet hhid0 hdisj) (hif.hiddenListsWf.killSet hdisj).1
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
-  have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosedf hmetadata)
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf'
+      (hhidFin.endLifetimes hmetadata hnone hhidFin.1.1) hv'
+  have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
+    Reorg.single (.endLifetimes hgroup hdisj hi.endableDying rfl hsteps hnone hclosedf hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,
     Ω'.outFrames, hframe.trans hmetaFrame, dropDeadHidden_outFrames Ω'⟩
 

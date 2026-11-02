@@ -32,10 +32,11 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeMV D Δ Γ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      Subtype D Δ Γ Α (T_d.fieldTypes n αs τs)[k]
-        ((T_d.fieldTypes n αs' τs')[k]'(by
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ)
+    {γs : List (Option Lifetime)} :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      Subtype D Δ Γ Α (T_d.fieldTypes n αs τs γs)[k]
+        ((T_d.fieldTypes n αs' τs' γs)[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
     refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
@@ -46,20 +47,21 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨none, []⟩ := by
+    have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
     rw [hempty] at hk
     simp at hk
-  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
-    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
+  have hwf : WfVariance D .covariant (T_d.ctorBinders n) ((T_d.ctor n).types[k]'hk) :=
+    WfVariance.extendLfts (γs := T_d.ctorExists n) _ _ (Nat.lt_succ_self _)
+      (hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
   exact (hwf.substDecl (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk)) hshape
-    (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
-    (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
+    (TypeDecl.lftArg_bridge_ctorBinders hcons hn hlenα hα γs)
+    (TypeDecl.tyArg_bridge (T_d := T_d) hcons.typeVars_nodup hlenτ hτ)
+    ((SubstWfOkC.of_positional hok hargs hargs' hcons.typeVars_nodup).ctorBinders n) hwff
     (Value.WellFormed.arityOk hwff)
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov.of_empty_alpha
 

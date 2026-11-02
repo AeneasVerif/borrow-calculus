@@ -118,6 +118,22 @@ theorem scope_endLifetimes (h : Env.EndLifetimes D Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   exact scope_of_frames_bindings h.1 (names_of_forall₂ h.2)
 
+theorem scope_relabelLayout (σ : Lifetime → Lifetime) (Ω : Env) :
+    envScope (Ω.relabelLayout σ) = envScope Ω := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => rfl
+      | cons e es ih =>
+          cases e with
+          | frame => simpa [envScope, Env.relabelLayout, elementScope] using
+              congrArg (none :: ·) ih
+          | binding b v =>
+              change envScope ⟨.binding b (v.relabelLayout σ) ::
+                ((⟨es⟩ : Env).relabelLayout σ).elems⟩ = _
+              rw [scope_cons_binding, scope_cons_binding]
+              exact congrArg ((binderScope b).toList ++ ·) ih
+
 theorem scope_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) :
     envScope (Ω.substLifetimes σ) = envScope Ω := by
   cases Ω with
@@ -182,6 +198,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
   | subtype hg hs hv => exact scope_subtype hs
+  | subtypeExists _ _ _ _ _ _ hs _ _ => exact scope_subtype hs
   | equiv h₁ h₂ he => exact congrArg envScope he
   | freshLifetime hf hg he => exact congrArg envScope he
   | addConstraint ha hb hg he => exact congrArg envScope he
@@ -191,7 +208,10 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | substLifetimes hi hf hg hs =>
       rw [← hs]
       exact scope_substLifetimes _ _
-  | endLifetimes hc he hg hr hn hcy hend =>
+  | relabelLayout hg hs =>
+      rw [← hs]
+      exact scope_relabelLayout _ _
+  | endLifetimes hc hh he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
   | freshSymbolic hf hp hq hw hg => exact scope_write hw
   | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
@@ -200,9 +220,9 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
-  have aux {s t : BC.LftCtx × Env}
+  have aux {s t : LftCtx × Env}
       (hr : Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
+        (fun s t : LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
       envScope t.2 = envScope s.2 := by
     induction hr with
     | refl => rfl
@@ -441,8 +461,8 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
           exact (scope_block heval hout).trans (scope_expand hexp)
       case isFalse hc =>
           exact (scope_block heval hout).trans (scope_expand hexp)
-  | «match» hs hp hb hr heval =>
-      exact (scope_block heval hout).trans (scope_rawRefine hr)
+  | «match» hs hreorg hp hb hr heval =>
+      exact (scope_block heval hout).trans ((scope_rawRefine hr).trans (scope_reorg hreorg))
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
       exact (scope_stmt heval hout).trans
@@ -470,7 +490,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
   | callPtrOutOfFuel hs hn ho => simp [ho] at hout
   | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi htl hσl hσt hops hinputs hwfσ hcons hf hg
       ht he hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest
-      hfinal hr₁ ho =>
+      hfinal hr₁ hΓ'' ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

@@ -164,21 +164,22 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
   | box v =>
       simp only [Value.allLifetimes] at h
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h]
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs τ_h_0? =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      obtain ⟨⟨⟨⟨hα, hτs⟩, hvs⟩, hηs⟩, hpin⟩ := h
       have hl : αs.map (fun as => as.map (fun α => α.map ρ)) = αs := by
         cases αs with
         | none => rfl
         | some αs =>
             apply congrArg some
             apply map_fixed
-            intro α hα
+            intro α hα'
             apply optional_fixed
             intro β hβ
-            apply h.1.1 β
+            apply hα β
             apply List.mem_toFinset.mpr
             apply List.mem_flatMap.mpr
-            refine ⟨α, by simpa using hα, ?_⟩
+            refine ⟨α, by simpa using hα', ?_⟩
             cases α with
             | none => simp [optionalLifetimeSet] at hβ
             | some α => simpa [optionalLifetimeSet] using hβ
@@ -186,8 +187,17 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         apply map_fixed
         intro v hv
         exact runtimeValue_substLifetimes_fixed v
-          (((forall_support Value.allLifetimes _ vs ∅).mp h.2).2 v hv)
-      simp only [Value.substLifetimes, hl, type_list_fixed h.1.2, hv]
+          (((forall_support Value.allLifetimes _ vs ∅).mp hvs).2 v hv)
+      have hη : ηs.map ρ = ηs := map_fixed (fun η hη => hηs η (List.mem_toFinset.mpr hη))
+      have hp : τ_h_0?.map (BC.Value.substLifetimes ρ) = τ_h_0? := by
+        have hlist := type_list_fixed hpin
+        cases τ_h_0? with
+        | none => rfl
+        | some τ =>
+            simp only [Option.toList_some, List.map_cons, List.map_nil, List.cons.injEq,
+              and_true] at hlist
+            simp only [Option.map_some, hlist]
+      simp only [Value.substLifetimes, hl, type_list_fixed hτs, hv, hη, hp]
   | bot v τ =>
       cases v with
       | none =>
@@ -223,7 +233,7 @@ theorem runtimeEnv_substLifetimes_fixed {ρ : Lifetime → Lifetime} (Ω : Env)
 
 /-- The off-signature lift fixes the actual caller value representation, not
 only its visible lifetime support or BC image. -/
-theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem exists_renaming_lift_framed {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env} {ρ : Lifetime → Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω) (hinj : Function.Injective ρ)
@@ -239,7 +249,7 @@ theorem exists_renaming_lift_framed {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC
 
 /-- The collapse map used by instantiated bodies also fixes all saved caller
 values, even where their layout mentions a nonlive lifetime. -/
-theorem collapse_lift_fixes_caller {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem collapse_lift_fixes_caller {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env} {α β : Lifetime}
     (hfresh : SubstFresh σ f_d Γ αs τs Ω) (ha : α ∉ f_d.lifetimes) :
     Ω.substLifetimes (fun γ => if γ = σ.applyLft α then σ.applyLft β else γ) = Ω := by
@@ -255,7 +265,7 @@ theorem substLifetimes_pushCallFrame (ρ : Lifetime → Lifetime) (Ω_c Ω : Env
 
 /-- Select the constructive current-frame subtype at an arbitrary call-body
 stage. Its exact suffix and counted acyclicity are part of the result. -/
-theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))

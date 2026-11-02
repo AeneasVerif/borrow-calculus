@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.HiddenWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.NestedReadRelocation
@@ -20,7 +21,7 @@ private def scalarSingleton (lit : BC.Literal.Val) : BC.Value → Prop
   | _ => False
 
 private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
+    {Γ : BC.LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
     {lit : BC.Literal.Val} (hw : scalarSingleton lit w) :
     scalarSingleton lit v := by
   have hₘ : BC.SubtypeM _ _ _ ∅ .shared _ _ := h
@@ -118,7 +119,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | cyclicResBorrow hs | activatedResBorrow hs | activatedResBorrowSkip hs
   | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResLoanSkip hs
   | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
-  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs =>
+  | adt hs | adtExists hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs =>
       cases hs
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht =>
@@ -146,6 +147,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resLoanDeadRight ht hd hc hi hj ih | box hs ht hi ih | tuple hs ht hn hi ih
   | botBot hs ht hc | bot ht hc | mutLoanRight ht hi ih | shrLoanRight ht hi ih
   | adt hs ht hd hα hn hc hi hf hm hj
+  | adtExists hs ht hd hn hex hi
   | cons hs ht hn hc hm hi ih
   | symbolicElim hs ht hi ih
   | ifThenElseTrue hs ht hi hj ih | ifThenElseFalse hs ht hi hj ih =>
@@ -781,7 +783,8 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D v.toBC τ)
     (hlive : τ.AllValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
-    (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω') :
+    (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω')
+    (hΩ'H : BCEnvAvoids Γ.hidden Ω'.toBC) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hr : EnvRead Ω cut v := by
     cases hp with
@@ -792,7 +795,15 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact conditional_write_wellFormed hinv.core.wellFormedAndLive hl (hm _ hl)
           hw (hu _ hl) hn hflag hcompat hlive hτ
   refine ⟨⟨hwf, Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw,
-    Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_⟩
+    Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw, ?_⟩, ?_, ?_⟩
+  · have hhid : Env.HiddenWf Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+    have hout := hw.outFrames_eq_of_curFrame
+      (Env.lt_curFrame_length_of_findVarPos (hp.findVarPos_of_closed hinv.closedCycles))
+    exact hhid.wrapInPlace [.ifThenElse] hr hw
+      (fun hS => Read.adt_of_single_child (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun _ _ hc => Value.childAt_ifThenElse hc) hS)
+      (Env.namedAvoid_of_toBC hout hhid.2.2 hΩ'H)
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
@@ -816,7 +827,8 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ)
     (hwf : τ'.WellFormed D Δ.toBC)
     (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) π'
-      (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
+      (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r')
+    (hΩH : BCEnvAvoids Γ.hidden Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBCWithSymbols η = Ω_r' := by
   have hg := hflag.substSymbols η.symm
@@ -839,8 +851,6 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Ω', hwrite₀⟩ :=
     writeExists_of_place hp
       (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm) (τ'.substSymbols η.symm))
-  have hi := conditional_write_preserves hinv hp hu hm
-    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
   have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm)).toBC =
       (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by
@@ -848,6 +858,9 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols, hto]
     | true => simp only [Value.toBC, ↓reduceIte, BC.Value.substSymbols, hto]
   have he := envWrite_toBC hp ha hwrite₀ hw hnew hinv.closedCycles hm hu
+  have hi := conditional_write_preserves hinv hp hu hm
+    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
+    (by rw [he]; exact hΩH.substSymbols η.symm)
   refine ⟨Ω', ?_, hi,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
   cases b with
@@ -864,7 +877,8 @@ theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ)
     (hwf : τ'.WellFormed D Δ.toBC)
     (hwrite : BC.EnvWrite (Ω.toBCWithSymbols σ) π'
-      (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
+      (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r')
+    (hΩH : BCEnvAvoids Γ.hidden Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
@@ -872,7 +886,7 @@ theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     Ω.toBCWithSymbols_congr_of_symbols hη
   rw [← hinput] at hflag hplace hwrite
   obtain ⟨Ω', hr, hi, he⟩ :=
-    addIfThenElse_sim_of_permutation η b hinv hflag hplace hcompat hlive hwf hwrite
+    addIfThenElse_sim_of_permutation η b hinv hflag hplace hcompat hlive hwf hwrite hΩH
   exact ⟨Ω', hr, hi, η, η.injective, he⟩
 
 end BorrowCheck.LLBCA

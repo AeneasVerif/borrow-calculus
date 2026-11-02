@@ -52,16 +52,16 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
 variable {D : BC.DeclCtx}
 
 private theorem dissolveFrozenOpt_not_dead
-    {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hfrozen : BC.LftFrozenOpt Γ α)
-    (hdead : BC.LftDead Γ α) : False := by
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {α : Option Lifetime}
+    (hfrozen : BC.LftFrozenOpt (Γ.killSet Alpha).hiddenFrozen α)
+    (hdead : BC.LftDead (Γ.killSet Alpha) α) : False := by
   cases α with
   | none => exact hfrozen
   | some α =>
-      exact hdead.not_live (Γ.frozenLive hfrozen)
+      exact hdead.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen)
 
 /-- Inversion of `Forgettable-CyclicMutableLoan`. -/
-private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
@@ -82,7 +82,7 @@ private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `bindingsWf`, `Endable` and `AnonDroppable`, and produce the two
     `EndWriteData` bundles that the invariant transports consume. -/
 private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -244,7 +244,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α_l restored else restored).Frozen
         (Γ.killSet Alpha) := by
     intro hfrozen
-    simp only [Value.Frozen] at hfrozen
+    simp only [Value.Frozen, Value.FrozenIn] at hfrozen
   have hfakeNoHard :
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).NoHardPendingIn (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α_l restored else restored).NoHardPendingIn
@@ -281,7 +281,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     hborrowBack, hloanBack⟩
 
 private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -321,7 +321,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
 /-- **W6** — `Env.ReorgInvariant` and `NoHardShrBorrow` survive one
     `ReorgEnd-CyclicMutableBorrow` step. -/
 theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -365,7 +365,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
        `Env.ReorgInvariant.restore_cyclicMutBorrow_at` hands back a *frozen*
        restored value. See `doc/Proofs/llbca.typ`, § Environments. -/
     (hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r)
+    (hkept : Value.ListsKept v_c restored) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hborrowWf :=
@@ -390,7 +391,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       restoredToBC := htoRestored
       restoredFrozen := by
         intro vis' A' α' hfrozen
-        simp only [Value.Frozen] at hfrozen }
+        simp only [Value.Frozen, Value.FrozenIn] at hfrozen
+      hiddenLive := Finset.inter_subset_right }
   have hshrLive : ∀ {π π' : Path} {k : LoanId}
       {γ₀ : Lifetime} {σ₀ : BC.Value}
       {γ γ' : Option Lifetime} {σ σ' : BC.Value},
@@ -498,7 +500,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     by_cases hπ : π_l.pos < Ω.curFrame.bindings.length
     case pos => exact Or.inl ⟨hsame.mp hπ, hπ⟩
     case neg => exact Or.inr ⟨fun hb => hπ (hsame.mpr hb), hπ⟩
-  exact ⟨⟨hinv.group, hlocal₂.endable,
+  exact ⟨⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocal₂.endable,
     hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
     hwf₂, hlocal₂.anonDroppable, hpairs₂,
     Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
@@ -513,13 +515,21 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
           | false | true => simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
               using Call.sequence_varPayloads hsequence),
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
-      hwrite_b hsequence hwrite_l⟩,
+      hwrite_b hsequence hwrite_l,
+    ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.giveBack (π_b := π_b)
+      (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+      ⟨rfl, List.prefix_append _ _⟩ hwrite_b
+      (Value.hiddenLists_eq_empty_of_noAdt (Value.noAdt_deadMutBorrow _ _ _ _ _)) hwrite_l
+      (by
+        cases vis with
+        | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hkept
+        | true => simpa only [↓reduceIte] using hkept.fakeMutLoan_right α_l)⟩⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.
     Closed source payloads rule out a disjoint resolution beneath a Var. -/
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
@@ -590,9 +600,14 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         simp only [Value.toBC] at hbw'
         obtain ⟨hs, hc⟩ := hf.mutBorrow_inv hD hbw'
         apply Forgettable.mutBorrow rfl
-        · simpa only [HasType, hto] using hs
-        · exact (transportForgettableBackward hD hwout houtVal hto
-            hc.change_alpha_inside).change_alpha_inside
+          (killStep (Value.noSelfList_obligation (.mutBorrow ℓ β₀ β_b f_b_0 f_b out)))
+          (Finset.empty_subset _)
+        · rw [LftCtx.toLftCtx_kill]
+          simpa only [HasType, hto] using hs
+        · rw [LftCtx.toLftCtx_kill]
+          exact killStep_ext _
+        · exact ((transportForgettableBackward hD hwout houtVal hto
+            hc.change_alpha_inside).extendC_leSet_empty β_b).change_alpha_inside
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
@@ -601,7 +616,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
   · intro he
     simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
     rw [BC.Value.Endable_mutBorrow] at he
-    refine ⟨?_, Value.Endable.of_toBC hto ?_ hwout hinv.group he.2⟩
+    refine ⟨?_, Value.Endable.of_toBC hto ?_ hwout hinv.group Finset.inter_subset_left hinv.hiddenKillLive he.2⟩
     · intro hd
       simpa only [HasType, hto] using he.1 hd
     · intro α ha

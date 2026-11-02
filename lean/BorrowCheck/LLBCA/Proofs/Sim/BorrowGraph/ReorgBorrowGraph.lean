@@ -8,11 +8,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.EnlargeRead
 namespace BorrowCheck.LLBCA
 
 private theorem subtypedValSequence.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v w : Value} {views : List BC.Value} {R : LoanId → LoanId → Prop}
     (h : subtypedValSequence D Δ Γ Α Λ v views w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
-  induction views generalizing Λ v with
+  induction views generalizing Γ Λ v with
   | nil => cases h; exact ⟨rfl, id⟩
   | cons τ views ih =>
       obtain ⟨u, hsub, htype, htail⟩ := h
@@ -22,7 +22,7 @@ private theorem subtypedValSequence.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Giving back a subtyped payload contracts zero edges through its borrow id.
     The loan/borrow metadata do not affect this graph argument. -/
 theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path} {ℓ : LoanId}
     {borrow loan current restored : Value} {views : List BC.Value}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {vis : Bool} {α : Option Lifetime}
@@ -110,7 +110,7 @@ theorem Env.BorrowBound.enlargeRes {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId �
     (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial hlook
 
 /-- Enlarging cyclic sets keeps the graph bound: it only changes the stored sets. -/
-theorem Env.BorrowBound.enlargeCyclicSets {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.BorrowBound.enlargeCyclicSets {Γ : LftCtx} {Ω Ω' : Env}
     {R : LoanId → LoanId → Prop} (h : EnlargeCyclicSets Γ Ω Ω') (hb : Ω.BorrowBound R) :
     Ω'.BorrowBound R := by
   refine EnlargeCyclicSets.preserve (P := fun Ω => Ω.BorrowBound R) ?_ h hb
@@ -122,7 +122,7 @@ theorem Env.BorrowBound.enlargeCyclicSets {Γ : BC.LftCtx} {Ω Ω' : Env}
 /-- Lifetime cleanup contracts zero-distance edges through the returned borrow.
     A transitive relation therefore bounds every intermediate runtime state. -/
 theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
+    {Γ : LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : DirectReorgEnd D Δ Γ Ω Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
@@ -259,7 +259,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
         simpa only [Value.BorrowBound] using hb.read hr
 
 theorem ReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
+    {Γ : LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : ReorgEnd D Δ Γ Ω Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   induction h with
@@ -289,7 +289,7 @@ private theorem Values.borrowGraph_transport {R : LoanId → LoanId → Prop}
             fun hb => ⟨hhead.2 hb.1, hbound hb.2⟩⟩
 
 /-- Lifetime metadata ending leaves the zero-distance graph unchanged. -/
-theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Γ v w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
   induction h with
@@ -337,7 +337,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       rw [ih.1] at hmem
       exact hb.1 ℓ hmem
   | tuple hv hw hlen hfields ih
-  | adt hv hw _ _ hlenτ htypes hlen hfields ih =>
+  | adt hv hw _ _ hlenτ htypes hlen hfields _ ih =>
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
@@ -370,14 +370,14 @@ private theorem List.Forall₂.borrowBound {R : LoanId → LoanId → Prop}
       · exact hrel hp (hb _ (by simp))
       · exact ih (fun p hp => hb p (by simp [hp])) q hq
 
-theorem EnvSubtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : EnvSubtype D Δ Γ Ω Ω') (hb : Ω.BorrowBound R) : Ω'.BorrowBound R := by
   apply Env.borrowBound_bindings_iff.mpr
   exact List.Forall₂.borrowBound h.forall₂ (fun hrel hvalue => hrel.2.borrowBound hvalue)
     (Env.borrowBound_bindings_iff.mp hb)
 
-theorem Env.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Env.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : Env.EndLifetimes D Γ Ω Ω') (hb : Ω.BorrowBound R) : Ω'.BorrowBound R := by
   apply Env.borrowBound_bindings_iff.mpr
@@ -471,7 +471,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     simp only [Value.substLifetimes]
     exact Values.borrowGraph_map ih
   case adt =>
-    intro T n cons αs τs vs ih
+    intro T n cons αs τs vs ηs τ_h_0? ih
     simp only [Value.substLifetimes]
     exact Values.borrowGraph_map ih
   case nil => simp
@@ -508,7 +508,122 @@ theorem Env.BorrowBound.substLifetimes {R : LoanId → LoanId → Prop} {Ω : En
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   exact (q.2.substLifetimes_borrowBound σ).2 (Env.borrowBound_bindings_iff.mp hb q hq)
 
-private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
+/-- Relabeling layout annotations does not change loan identifiers or the
+    zero-distance graph. -/
+theorem Value.relabelLayout_borrowBound (σ : Lifetime → Lifetime) (v : Value)
+    {R : LoanId → LoanId → Prop} :
+    (v.relabelLayout σ).zeroLoans = v.zeroLoans ∧
+      (v.BorrowBound R → (v.relabelLayout σ).BorrowBound R) := by
+  apply Value.rec
+    (motive_1 := fun v => (v.relabelLayout σ).zeroLoans = v.zeroLoans ∧
+      (v.BorrowBound R → (v.relabelLayout σ).BorrowBound R))
+    (motive_2 := fun vs => ∀ v ∈ vs, (v.relabelLayout σ).zeroLoans = v.zeroLoans ∧
+      (v.BorrowBound R → (v.relabelLayout σ).BorrowBound R))
+    (motive_3 := fun v? => ∀ v, v? = some v →
+      (v.relabelLayout σ).zeroLoans = v.zeroLoans ∧
+        (v.BorrowBound R → (v.relabelLayout σ).BorrowBound R))
+    (t := v)
+  case ifThenElse =>
+    intros
+    simp only [Value.relabelLayout]
+    assumption
+  case resBorrow | cyclicResBorrow =>
+    intros
+    simp only [Value.relabelLayout]
+    exact ⟨rfl, id⟩
+  case activatedResLoan | activatedResBorrow =>
+    intros
+    simp only [Value.relabelLayout]
+    assumption
+  case resLoan =>
+    intro res ℓ a₀ α p c vis b₀ β f ts ih
+    simp only [Value.relabelLayout, Value.zeroLoans, Value.BorrowBound]
+    exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
+  case cyclicResLoan =>
+    intro vis ℓ Α_c b₀ β f ts c ih
+    simp only [Value.relabelLayout, Value.zeroLoans, Value.BorrowBound]
+    exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
+  case lit => intros; simp only [Value.relabelLayout]; exact ⟨trivial, id⟩
+  case fnPtr => intros; simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+  case mutLoan => intros; simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+  case cyclicMutLoan => intros; simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+  case shrBorrow => intros; simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+  case var => intros; simp only [Value.relabelLayout]; assumption
+  case virtualMutLoan => intros; simp only [Value.relabelLayout]; assumption
+  case fakeMutLoan => intros; simp only [Value.relabelLayout]; assumption
+  case shrLoan => intros; simp only [Value.relabelLayout]; assumption
+  case box =>
+    intro v ih
+    simp only [Value.relabelLayout]
+    exact ⟨rfl, ih.2⟩
+  case mutBorrow =>
+    intro ℓ α₀ α τ_p_0 τ_p v ih
+    simp only [Value.relabelLayout]
+    refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+    intro t ht
+    rw [ih.1] at ht
+    exact hb.1 t ht
+  case cyclicMutBorrow =>
+    intro ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v ih
+    simp only [Value.relabelLayout]
+    refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+    intro t ht
+    rw [ih.1] at ht
+    exact hb.1 t ht
+  case deadMutBorrow =>
+    intro α τ_p_0 τ_p τ_c_0 τ_c
+    simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+  case deadShrBorrow =>
+    intro α τ₀ τ
+    simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+  case bot =>
+    intro v τ ih
+    cases v with
+    | none => simp only [Value.relabelLayout]; exact ⟨rfl, id⟩
+    | some v => simp only [Value.relabelLayout]; exact ih v rfl
+  case tuple =>
+    intro vs ih
+    simp only [Value.relabelLayout]
+    exact Values.borrowGraph_map ih
+  case adt =>
+    intro T n cons αs τs vs ηs τ_h_0? ih
+    simp only [Value.relabelLayout]
+    exact Values.borrowGraph_map ih
+  case nil => simp
+  case cons =>
+    intro v vs ih iht w hw
+    rcases List.mem_cons.mp hw with rfl | hw
+    · exact ih
+    · exact iht w hw
+  case none => simp
+  case some =>
+    intro v ih w heq
+    cases heq
+    exact ih
+
+private theorem Env.bindings_relabelLayout_zeroGraph
+    (σ : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.relabelLayout σ).bindings =
+      Ω.bindings.map (fun p => (p.1, p.2.relabelLayout σ)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => simpa [Env.relabelLayout, Env.bindings] using ih
+          | binding b v => simpa [Env.relabelLayout, Env.bindings] using ih
+
+theorem Env.BorrowBound.relabelLayout {R : LoanId → LoanId → Prop} {Ω : Env}
+    (hb : Ω.BorrowBound R) (σ : Lifetime → Lifetime) :
+    (Ω.relabelLayout σ).BorrowBound R := by
+  apply Env.borrowBound_bindings_iff.mpr
+  intro p hp
+  rw [Env.bindings_relabelLayout_zeroGraph] at hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact (q.2.relabelLayout_borrowBound σ).2 (Env.borrowBound_bindings_iff.mp hb q hq)
+
+private theorem PlaceEval.borrowGraph_read {Γ : LftCtx} {Ω : Env}
     {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k w π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' w := by
@@ -557,14 +672,14 @@ private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
       subst hv
       exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
 
-private theorem Place.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
+private theorem Place.borrowGraph_read {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Place Γ Ω p k v π) : EnvRead Ω π v := by
   cases h with
   | base hf hl hi => exact hi.borrowGraph_read (.base hl (.base rfl rfl))
 
 theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
+    {Γ Γ' : LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
@@ -578,6 +693,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hchild
   | subtype hΓ hsub hvalid => exact hsub.borrowBound @hb
+  | subtypeExists _ _ _ _ _ _ hsub _ _ => exact hsub.borrowBound @hb
   | equiv hle hge hΩ
   | freshLifetime hfresh hΓ hΩ
   | addConstraint hα hβ hΓ hΩ => subst Ω'; exact @hb
@@ -587,19 +703,22 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | substLifetimes hinj hfixed hΓ hΩ =>
       subst Ω'
       exact hb.substLifetimes _
-  | endLifetimes hgroup hendable hΓ hsteps hno hclosed hmetadata =>
+  | relabelLayout hΓ hΩ =>
+      subst Ω'
+      exact hb.relabelLayout _
+  | endLifetimes hgroup _ hendable hΓ hsteps hno hclosed hmetadata =>
       exact hmetadata.borrowBound (hsteps.borrowBound @hb @htrans)
   | enlargeCyclicSets he _ => exact hb.enlargeCyclicSets he
 
 /-- The graph bound follows the actual runtime reorganization chain, including
     intermediate states that are not simulation-invariant endpoints. -/
 theorem Reorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
+    {Γ Γ' : LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : Reorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
-  have key : ∀ {s t : BC.LftCtx × Env},
+  have key : ∀ {s t : LftCtx × Env},
       Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
+        (fun s t : LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
       s.2.BorrowBound R → t.2.BorrowBound R := by
     intro s t hr hstart
     induction hr with
@@ -610,7 +729,7 @@ theorem Reorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Metadata ending preserves the whole environment's counted graph. -/
 theorem Env.EndLifetimes.borrowDepAcyclic {D : BC.DeclCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
     Ω'.BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
@@ -620,7 +739,7 @@ theorem Env.EndLifetimes.borrowDepAcyclic {D : BC.DeclCtx}
 
 /-- A single runtime ending step preserves counted acyclicity. -/
 theorem DirectReorgEnd.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (h : DirectReorgEnd D Δ Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
     Ω'.BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
@@ -631,7 +750,7 @@ theorem DirectReorgEnd.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The bound follows the complete runtime ending chain, not only endpoints. -/
 theorem ReorgEnd.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (h : ReorgEnd D Δ Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
     Ω'.BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self

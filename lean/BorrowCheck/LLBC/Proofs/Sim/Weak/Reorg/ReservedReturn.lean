@@ -59,7 +59,11 @@ theorem EnvWrite.clear_reservedBorrow_weak
     · subst after; exact ⟨u, ht, rfl, rfl⟩
     · exact ⟨after, ht, hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf hread hQ
         (ht.weak_value hb) hcomp.symm⟩
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb,
+    hw.strongAdt_of_new hs.strongAdt (Value.leaf_strongAdt
+      (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)),
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' k v v' hv hv' hi hi'
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by rw [hi]; simp))
     obtain ⟨s', hs₁, hl', hb₁⟩ := hback hv' (.inl (by rw [hi']; simp))
@@ -163,7 +167,12 @@ theorem EnvWrite.unwrap_loan_weak
         exact hQ (List.length_eq_zero_iff.mp hz)
       exact ⟨ρ, before, hold, .inl ⟨rfl, hn⟩,
         hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf hread hQ (hs.read hold) hc⟩
-  apply hs.relocate_ordinary_heads hb R ?_ hback ?_
+  have hcurSA : current.StrongAdt D := by
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+    intro Q w hq
+    exact hs.strongAdt (π := π_l ++ (.loan :: Q))
+      (hr.append (Read.cons_iff.mpr ⟨current, by simp [hchild], hq⟩))
+  apply hs.relocate_ordinary_heads hb R ?_ hback ?_ (hw.strongAdt_of_new hs.strongAdt hcurSA)
   · intro π u hu hordinary
     have hn : u ≠ old := by
       intro he
@@ -215,7 +224,7 @@ theorem EnvWrite.unwrap_reservedLoan_weak
     (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
 
 theorem Env.reservedReturn_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b β' : Option Lifetime} {f b₀ b p : BC.Value} {ts ps : List BC.Value}
     {current cut vp vf : Value} {Α_c Α_p Α : BC.LftSet}

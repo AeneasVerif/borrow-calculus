@@ -22,8 +22,8 @@ talks only about paths, so it is reused verbatim.
 private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs) Ω) σt r) :
-    (σt = ⟨0, []⟩ ∧ r = Value.adt T n c αs τargs vs) ∨
+    (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs [] none) Ω) σt r) :
+    (σt = ⟨0, []⟩ ∧ r = Value.adt T n c αs τargs vs [] none) ∨
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   obtain ⟨pos, projs⟩ := σt
@@ -37,7 +37,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : O
           exact Or.inl ⟨rfl, rfl⟩
       | ifThenElse hv => cases hv
       | var hv hP hinner => cases hv
-      | @fieldAdt _ _ vi _ _ _ _ _ vs' i _ Pi hv hlookup hpr hrd =>
+      | @fieldAdt _ _ vi _ _ _ _ _ vs' _ _ i _ Pi hv hlookup hpr hrd =>
           injection hv
           subst_vars
           obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
@@ -78,7 +78,7 @@ private theorem envRead_stack_to_cons {T : String} {n : Nat} {c : Bool} {αs : O
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
     ∃ σt, TupleStackCorr vs.length σt σs ∧
-      EnvRead (Env.consAnon (Value.adt T n c αs τargs vs) Ω) σt r := by
+      EnvRead (Env.consAnon (Value.adt T n c αs τargs vs [] none) Ω) σt r := by
   obtain ⟨pos, projs⟩ := σs
   by_cases hpos : pos < vs.length
   · have hreadRev :
@@ -125,7 +125,7 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {c 
     (h : PlaceEval Γ (Env.consAnonList vs.reverse Ω)
       σs w P k w' σs') :
     ∃ σt', TupleStackCorr vs.length σt' σs' ∧
-      PlaceEval Γ (Env.consAnon (Value.adt T n c αs τargs vs) Ω)
+      PlaceEval Γ (Env.consAnon (Value.adt T n c αs τargs vs [] none) Ω)
         σt w P k w' σt' := by
   induction h generalizing σt with
   | base hP hv =>
@@ -188,8 +188,8 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {c 
 theorem envRead_cons_to_stack' {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs) Ω) σt r)
-    (hr : r ≠ Value.adt T n c αs τargs vs) :
+    (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs [] none) Ω) σt r)
+    (hr : r ≠ Value.adt T n c αs τargs vs [] none) :
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   rcases envRead_cons_to_stack h with hwhole | hstack
@@ -232,11 +232,11 @@ theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     {τargs : List BC.Value} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω))
-    (hvalueWf : (Value.adt T n c αs τargs vs).WellFormed D Δ Γ ∅)
-    (hvalueLive : (Value.adt T n c αs τargs vs).AllValidLifetimes Γ) :
+    (hvalueWf : (Value.adt T n c αs τargs vs [] none).WellFormed D Δ Γ ∅)
+    (hvalueLive : (Value.adt T n c αs τargs vs [] none).AllValidLifetimes Γ) :
     Env.WellFormedAndLive D Δ Γ
-      (Env.consAnon (.adt T n c αs τargs vs) Ω) := by
-  have hpairs : (Env.consAnon (Value.adt T n c αs τargs vs) Ω).ReservedPairs D Δ Γ := by
+      (Env.consAnon (.adt T n c αs τargs vs [] none) Ω) := by
+  have hpairs : (Env.consAnon (Value.adt T n c αs τargs vs [] none) Ω).ReservedPairs D Δ Γ := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by
@@ -359,17 +359,17 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hn : n < T_d.constructors.length)
     (hlenα : T_d.lifetimes.length = αs.length)
     (hlenτ : T_d.typeVars.length = τargs.length)
-    (hfieldTypes : T_d.fieldTypes n αs τargs = τf)
+    (hfieldTypes : T_d.fieldTypes n αs τargs (T_d.emptyExistsArgs n) = τf)
     (hlenf : vs.length = τf.length)
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
     (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon
-        (.adt T n true none τargs vs) Ω) := by
+        (.adt T n true none τargs vs [] none) Ω) := by
   have hvsWf : Values.WellFormed D Δ Γ ∅ vs := Values.WellFormed.of_stack hwf
   have hvalueWf :
-      (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
+      (Value.adt T n true none τargs vs [] none).WellFormed D Δ Γ ∅ := by
     have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedL D Δ.toBC τ :=
       fun τ hτ => (hτargsWf τ hτ).toL
     have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τargs) :=
@@ -377,22 +377,18 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
         ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩, hτargsRec⟩
     rw [← hfieldTypes] at hlenf hcompat
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf,
-      hτargsWf⟩
-    intro fields he
-    subst fields
-    simp only [Option.getD_none]
-    refine ⟨hlenf.trans (by simp [BC.TypeDecl.fieldTypes]), ?_, by simp⟩
+    refine ⟨hvsWf, hτargsWf, T_d, hd, by simp, hn, hlenτ.symm, by simp, by simp, by simp,
+      hlenf.trans (by simp [BC.TypeDecl.fieldTypes, BC.Constructor.length_types]), ?_, by simp⟩
     intro k hk hk'
-    have hlenk : k < (T_d.fieldTypes n αs τargs).length := by
+    have hlenk : k < (T_d.fieldTypes n αs τargs (T_d.emptyExistsArgs n)).length := by
       simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
       exact hk'
     exact (hcompat k hk hlenk).trans
       (BC.TypeDecl.fieldTypes_compatRec hwf.declsWf hd hadtWf
-        (BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsRec⟩)
+        (BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp [BC.TypeDecl.emptyLftArgs], hlenτ⟩, hτargsRec⟩)
         rfl (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ))
         (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ)) k hlenk hk')
-  exact wf_adtValue_of_stack hwf hvalueWf (Values.AllValidLifetimes.of_stack hwf)
+  exact wf_adtValue_of_stack hwf hvalueWf ⟨Values.AllValidLifetimes.of_stack hwf, by simp⟩
 
 end BorrowCheck.LLBCA
 

@@ -16,7 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePrese
 
 namespace BorrowCheck.LLBCA
 
-theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} (h : Refine D Δ Γ Ω Ω₁) (h' : Refine D Δ Γ Ω₁ Ω₂) :
     Refine D Δ Γ Ω Ω₂ := by
   induction h with
@@ -97,6 +97,7 @@ theorem DirectRefine.physical_preserves
   subst Ω'
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
+    (by simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf)
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -156,10 +157,37 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf, ?_⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
+  · have hhid : Env.HiddenWf Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+    rw [Env.consAnonList_nil]
+    refine hhid.transferLists id ?_ (fun _ _ he => he) ?_
+    · intro π T n cons αs? τs υs ηs τ_h_0? hr
+      cases hr with
+      | base hlook' hread' =>
+          obtain ⟨v₀, hlook₀, hrel⟩ := henv.lookup_back hlook'
+          obtain ⟨r, hr', hrel'⟩ := hrel.read_back hread'
+          obtain ⟨cs, rfl, -⟩ := hrel'.invert_back
+          exact ⟨T, n, cons, αs?, τs, cs, τ_h_0?, .base hlook₀ hr'⟩
+    · intro x w hmem
+      obtain ⟨j, hj, hget⟩ := List.getElem_of_mem hmem
+      have hrel := henv j
+      rw [List.getElem?_eq_getElem hj, hget] at hrel
+      cases hget₀ : Ω.bindings[j]? with
+      | none =>
+          rw [hget₀] at hrel
+          cases hrel
+      | some entry =>
+          rw [hget₀] at hrel
+          cases hrel with
+          | some hr =>
+              obtain ⟨hb, hvw⟩ := hr
+              rw [hvw.toBC_eq]
+              have hentry : (BC.Binder.named x, entry.2) = entry := Prod.ext hb.symm rfl
+              exact hhid.2.2 x entry.2 (by rw [hentry]; exact List.mem_of_getElem? hget₀)
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
 
@@ -211,10 +239,12 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf, ?_⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
+  · -- TODO(selfref): O1 `hidden_wf(Γ, Ω[i ↦ v'])` after a current-view refinement write: `CurrentViews` keeps every hidden list (and moves BC views down only), so the ADT reads and named BC views are those of `Ω` up to subtyping (needs a read correspondence for `EnvWrite.currentViews` and `lifetimes_nl` monotonicity along the BC step).
+    sorry
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
 
@@ -258,10 +288,12 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf, ?_⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
+  · -- TODO(selfref): O1 `hidden_wf(Γ, Ω[i ↦ v'])` after a cyclic-representation refinement write: `CyclicRepr` keeps every hidden list and pin (EqModComp), so the ADT reads are those of `Ω`, and the named BC view is unchanged (needs a read correspondence for `EnvWrite.cyclicRepr`).
+    sorry
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
 
@@ -319,7 +351,7 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
+    (hsub : Subtype D Δ Γ.seal (Ω.alphaAt Γ π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))

@@ -11,10 +11,73 @@ public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 
 namespace BorrowCheck.LLBCA
 
+/-- The BC part of `Γ ◁ Γ'` has the frozen set and the constraints of `Γ`. -/
+private theorem retake_frozen_constraints (Γ Γ' : LftCtx) :
+    (Γ.retake Γ').frozen = Γ.frozen ∧ (Γ.retake Γ').constraints = Γ.constraints := by
+  simp only [LftCtx.retake, bcLftCtxRecord]
+  split
+  · exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+
+/-- An ordering from a live lifetime only uses the stored constraints. -/
+private theorem lftLe_of_constraints {Γ Γ' : BC.LftCtx}
+    (hc : Γ.constraints ⊆ Γ'.constraints) {a b : Option Lifetime}
+    (h : BC.LftLe Γ a b) (ha : BC.LftLiveNonempty Γ a) : BC.LftLe Γ' a b := by
+  induction h with
+  | refl he => exact .refl he
+  | assum hab => exact .assum (hc hab)
+  | trans h₁ _ ih₁ ih₂ => exact .trans (ih₁ ha) (ih₂ (BC.LftLiveNonempty.of_le ha h₁))
+  | deadLe hd =>
+      exfalso
+      cases hd with
+      | mem hn => exact hn ha
+      | empty => exact ha
+
+open Classical in
+/-- `frozenOnly` only depends on the frozen set and the constraints. -/
+private theorem frozenOnly_eq {Γ Γ' : BC.LftCtx} (hf : Γ.frozen = Γ'.frozen)
+    (hc : Γ.constraints = Γ'.constraints) : Γ.frozenOnly = Γ'.frozenOnly := by
+  have hle : ∀ {Γ₁ Γ₂ : BC.LftCtx}, Γ₁.constraints = Γ₂.constraints →
+      ∀ c : BC.LftConstraint, c.shorter ∈ Γ₁.frozen →
+        BC.LftLe Γ₁ (some c.shorter) (some c.longer) →
+        BC.LftLe Γ₂ (some c.shorter) (some c.longer) := by
+    intro Γ₁ Γ₂ hc₁ c hs h
+    exact lftLe_of_constraints (hc₁ ▸ subset_rfl) h (Γ₁.frozenLive hs)
+  apply bcLftCtx_ext
+  · exact hf
+  · exact hf
+  · simp only [BC.LftCtx.frozenOnly, hf]
+    apply Finset.filter_congr
+    intro c hc'
+    obtain ⟨⟨a, b⟩, hab, rfl⟩ := Finset.mem_image.mp hc'
+    have ha : a ∈ Γ'.frozen := (Finset.mem_product.mp hab).1
+    exact ⟨hle hc (⟨a, b⟩ : BC.LftConstraint) (hf ▸ ha),
+      hle hc.symm (⟨a, b⟩ : BC.LftConstraint) ha⟩
+
+/-- Type-variable well-formedness transfers to the caller context `Γ ◁ Γ'` after a call:
+    it has the frozen set and the constraints of `Γ`. -/
+private theorem retake_tyVarsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    (h : TyVarCtx.WellFormed D Δ Γ) : TyVarCtx.WellFormed D Δ (Γ.retake Γ') := by
+  obtain ⟨hf, hc⟩ := retake_frozen_constraints Γ Γ'
+  have hfo : Γ.toLftCtx.frozenOnly = (Γ.retake Γ').toLftCtx.frozenOnly :=
+    frozenOnly_eq hf.symm hc.symm
+  refine h.withLifetimes (fun ht => ?_) (fun hforget => ?_)
+  · exact BC.Value.AllFrozen.mono (hf ▸ subset_rfl) (h.frozen ht)
+  · obtain ⟨τ, ht, hfg⟩ := h.forget hforget
+    exact ⟨τ, ht, hfo ▸ hfg⟩
+
+/-- The return write into the destination at the caller context `Γ ◁ Γ'`. -/
+private theorem ExecutionState.store_retake {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
+    (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hp : Place (Γ.retake Γ') Ω p .mut old π)
+    (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
+    ExecutionState D Δ (Γ.retake Γ') (Ω'.pushAnon old) :=
+  ExecutionState.store ⟨hs.1.recontextualize (retake_tyVarsWf hs.1.tyVarsWf), hs.2⟩ hp hc hw
+
 /-- The mutual source recursor supports canonical target code while retaining
     exactly the existing weak execution-state invariant. -/
 theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     (h : EvalStmt D Δ Γ Ω n s o) : StatementCodeSimulation D Δ Γ Ω n s o := by
   apply EvalStmt.rec (t := h)
     (motive_1 := fun Γ Ω n s o _ => StatementCodeSimulation D Δ Γ Ω n s o)
@@ -66,8 +129,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp ih
   case «match» =>
     intros
-    rename_i hs hp hb hr hbody ih
-    exact CodeStatementCases.match_case hs hp hb hr ih
+    rename_i hs hreorg hp hb hr hbody ih
+    exact CodeStatementCases.match_case hs hreorg hp hb hr ih
   case loopOutOfFuel =>
     intros
     rename_i hs hn ho
@@ -133,7 +196,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst hfinal
     subst ho
     refine ⟨.state .unit (Ω_f_l.pushAnon w_dest), ?_,
-      .state rfl rfl (hEnv_f.pushAnon hDest), hsDest.store hpDest hcDest hwDest⟩
+      .state rfl rfl (hEnv_f.pushAnon hDest), hsDest.store_retake hpDest hcDest hwDest⟩
     exact .callBodyReturn rfl hn hinit_l hbody_p hframe_l hmove_l rfl hp_l
       hover_l hcompat hw_l rfl rfl
   case callBodyStop =>
@@ -159,7 +222,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
-      hOverwriteDest hwDest hfinal hr' ho ih
+      hOverwriteDest hwDest hfinal hr' hΓ'' ho ih
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
@@ -208,7 +271,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst hfinal
     subst ho
     obtain ⟨Ω''_l, hr'_l, hEnv'', hstate''⟩ :=
-      hr'.execution_transfer (hsDest.store hpDest hcDest hwDest) (hEnv_f.pushAnon hDest)
+      hr'.execution_transfer (hsDest.store_retake hpDest hcDest hwDest) (hEnv_f.pushAnon hDest)
     refine ⟨.state .unit Ω''_l, ?_, .state rfl rfl hEnv'', hstate''⟩
     exact .callPtrBodyReturn rfl hn hr_l hop_l hd hinit_l hbody_p hframe_l hmove_l rfl hp_l
       hover_l hcompat hw_l rfl hr'_l rfl
@@ -245,7 +308,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeBlockCases.seqExit_case hb hr ih hn
 
 theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (h : EvalBlock D Δ Γ Ω n b o) : BlockCodeSimulation D Δ Γ Ω n b o := by
   apply EvalBlock.rec (t := h)
     (motive_1 := fun _ _ _ _ _ _ => True)
@@ -285,17 +348,17 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeBlockCases.seqExit_case hb hr hs.simulation_with_code hn
 
 theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     (h : EvalStmt D Δ Γ Ω n s o) : StatementSimulation D Δ Γ Ω n s o :=
   h.simulation_with_code.fixed
 
 theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (h : EvalBlock D Δ Γ Ω n b o) : BlockSimulation D Δ Γ Ω n b o :=
   h.simulation_with_code.fixed
 
 /-- Fixed public statement contract, specialized from code-parametric simulation. -/
-theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {s : BC.Statement} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalStmt D Δ Γ Ω_r n s o_r) :
@@ -305,7 +368,7 @@ theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact ⟨o_l, ht, ho⟩
 
 /-- Fixed public block contract, specialized from code-parametric simulation. -/
-theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {b : BC.Block} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalBlock D Δ Γ Ω_r n b o_r) :

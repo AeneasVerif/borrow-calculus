@@ -234,7 +234,8 @@ theorem EnvRead.cyclicSnapshot_cml
   obtain ⟨r', hr', hstar⟩ := h.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hstar
   obtain ⟨τs', rfl, xs, rfl, hle⟩ := hstar.inv_cyclicMutLoan
-  exact ⟨xs, hr', hle⟩
+  exact ⟨xs, hr', fun Δ hD hw =>
+    ⟨(hle Δ hD hw).1, fun Γ' G => (hle Δ hD hw).2 { toLftCtx := Γ', hidden := ∅ } G⟩⟩
 
 theorem EnvRead.cyclicSnapshot_cml_shared
     {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}

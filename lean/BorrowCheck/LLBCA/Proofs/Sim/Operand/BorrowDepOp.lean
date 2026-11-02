@@ -128,7 +128,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
       | _ => simp only [reduceCtorEq] at *
-  | adt hv hout hlen hcomponents _ _ _ _ _ ih =>
+  | adt hv hout hlen hcomponents _ _ _ _ _ _ ih =>
       subst hv
       subst hout
       intro Q w w_c ℓ hread
@@ -256,7 +256,7 @@ theorem Env.BorrowDepAcyclic.tuple_of_stack {Ω : Env} {vs : List Value}
 theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
     {αs : Option (List (Option Lifetime))} {τargs : List BC.Value} {vs : List Value}
     (hacyc : (Env.consAnonList vs.reverse Ω).BorrowDepAcyclic) :
-    (Env.consAnon (.adt T n true αs τargs vs) Ω).BorrowDepAcyclic := by
+    (Env.consAnon (.adt T n true αs τargs vs [] none) Ω).BorrowDepAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' m hdep
   cases hdep with

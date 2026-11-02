@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
-theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hp : PlaceEval Γ Ω π v P k v' π') (hr : EnvRead Ω π v)
@@ -111,7 +111,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.toBC]
       exact (hi.trans hw.1).trans (BC.Compat.bot rfl (.refl rfl)).symm
 
-theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π π₁ π₂ : Path} {v v₁ v₂ : Value} {P : Projs} {k : Capa}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (h₁ : PlaceEval Γ Ω π v P k v₁ π₁) (hr : EnvRead Ω π v)

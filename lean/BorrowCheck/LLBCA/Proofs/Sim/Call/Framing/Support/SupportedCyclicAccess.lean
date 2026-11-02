@@ -9,24 +9,24 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 namespace BorrowCheck.LLBCA.Call
 
 theorem prepare_shared_constructor_supported
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
-    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs ηs τ_h_0?) π)
+    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
     (hs : SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
+      SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
-    hp.snapshot_shared_constructor hinv hr hT hs
+    hp.snapshot_shared_constructor hinv hr hT hex hs
   exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

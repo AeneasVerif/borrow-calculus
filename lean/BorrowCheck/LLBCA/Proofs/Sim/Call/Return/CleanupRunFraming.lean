@@ -9,7 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 namespace BorrowCheck.LLBCA.Call
 
 theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    {Γ : LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    (hhidLive : Γ.hidden ⊆ Γ.live)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
@@ -20,10 +21,11 @@ theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
     (∀ {π name payload}, EnvRead Ω' π (.var name payload) → payload.ClosedCycles) ∧
       (∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload) :=
-  h.var_payload_property hclosed hp hstable hstableErase
+  h.var_payload_property hhidLive hclosed hp hstable hstableErase
 
 theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ₀ Γ : LftCtx} {Ω Ω' : Env}
+    (hhidLive : Γ.hidden ⊆ Γ.live)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -31,14 +33,14 @@ theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ b ∈ Ω'.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ :=
   binding_var_frozen_iff.mpr
-    (checked_cleanup_payload_property hclosed (binding_var_frozen_iff.mp hvars)
+    (checked_cleanup_payload_property hhidLive hclosed (binding_var_frozen_iff.mp hvars)
       Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase h).2
 
 /-- The complete actual runtime-cleanup pipeline, including hard give-back
 and broken-cycle dissolution, with original opaque provenance at its exit. -/
 theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    {Γ₀ Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -51,19 +53,19 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
   have hcBatch : ∀ {π name payload},
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
-    endHardShrBorrows_payload_property hinv.wellFormed
+    endHardShrBorrows_payload_property hinv.wellFormed Finset.inter_subset_right
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
-  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
+  have hardProps := checked_cleanup_payload_property Finset.inter_subset_right hcBatch (binding_var_frozen_iff.mp hvbatch)
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
     simpleEndRun_framed hihard hshard hnohard hvhard
-  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
+  have simpleProps := checked_cleanup_payload_property Finset.inter_subset_right hardProps.1 hardProps.2
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
-  have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
+  have hvc := checked_cleanup_var_frozen Finset.inter_subset_right simpleProps.1 hve hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, hsf, hhf, hnf, hvf⟩ :=
     simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosed hsimple₂
@@ -75,11 +77,12 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The real closing subtype drops dead hidden loans without losing original
 opaque provenance. Its literal functional target is retained in the proof. -/
 theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env}
+    {Γ₀ Γ : LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
     (hd : Env.AnonDroppable D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hf : Env.OuterFramesFrozen Γ Ω)
+    (hhid : Env.HiddenWf Γ Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
@@ -95,37 +98,44 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact Value.AllValidLifetimes.erase_dropDeadHidden (hf q hq)
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter,
+    hretarget.simInvariant_of_permissive_hiddenWf hw.declsWf hw hd hc hacyc houter
+      (Env.dropDeadHidden_hiddenWf hw.declsWf hw hhid),
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Actual Reorg-EndLifetimes realization with original opaque provenance.
 All runtime cleanup, metadata ending and closing subtype witnesses are
 constructed here; the existing public reorganization contract is unchanged. -/
 theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    {Γ₀ Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hdisj : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hi := hinv.toReorgInvariant hgroup hall hend
+  have hi := hinv.toReorgInvariant hgroup hdisj hall hend
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf⟩ :=
     cleanup_run_framed hf hi (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
   obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hnone hclosed
   have hv' := envEnding_preserves_var_frozen
-    (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
+    (fun _ ha => LftCtx.hiddenFrozen_killSet_live hgroup hi.hiddenKillLive (hf ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
+  have hhid0 : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  have hhidFin : Env.HiddenWf (Γ.killSet Alpha) Ω_f :=
+    ReorgEnd.hiddenWf hsteps (Env.HiddenWf.killSet hhid0 hdisj) (hif.hiddenListsWf.killSet hdisj).1
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
-  have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosed hmetadata)
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf'
+      (hhidFin.endLifetimes hmetadata hnone hhidFin.1.1) hv'
+  have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
+    Reorg.single (.endLifetimes hgroup hdisj hi.endableDying rfl hsteps hnone hclosed hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto, hvout⟩
 
 end BorrowCheck.LLBCA.Call

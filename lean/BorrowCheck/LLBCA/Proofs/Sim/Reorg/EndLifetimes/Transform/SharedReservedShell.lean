@@ -103,7 +103,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' τ}, BC.Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {τ}, BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (s.wrap source) τ →
       SharedSubtypeVT D Δ Γ' (s.wrap target) τ := by
   intro Γ' τ hΓ hv
@@ -152,7 +152,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | bot hτ hcomp => exact .bot hτ (hc hcomp)
   | mutLoanRight hτ hi =>
       exact .mutLoanRight hτ (s.sharedView hD h hs ht
-        (hΓ.trans (BC.Ctx.Le.kill_self Γ' _)) hi)
+        (hΓ.trans (LftCtx.ctxLe_kill_self Γ' _)) hi)
   | shrLoanRight hτ hi =>
       exact .shrLoanRight hτ (s.sharedView hD h hs ht hΓ hi)
   | resLoanDeadRight hτ hd hp hf hi =>
@@ -169,7 +169,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
   | fakeMutLoan he | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he
-  | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
+  | botBot he | botEnter he | shrLoanLeft he | adt he | adtExists he | cons he
   | resBorrow he | cyclicResBorrow he
   | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
   | ifThenElseFalse he | fnPtr he =>

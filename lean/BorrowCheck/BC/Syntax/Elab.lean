@@ -58,7 +58,11 @@
   Declarations
   - `enum T<v 'a…, v A: B + …, …> where 'b <= 'a, A: B + … has … { C(τ…), D { x: τ }, … }`
     ↦ a `TypeDecl` whose constructors are the variants, in order; `struct S…`
-    has a single unnamed constructor. Variances `v` are mandatory: `+`, `-`, `=`.
+    has a single unnamed constructor. A variant `C(τ…)` or `C { x: τ, … }` ↦
+    `Constructor.mk (some "C") [] [Field.mk none τ, …]` (resp. `Field.mk (some "x") τ`),
+    the constructor of a struct ↦ `Constructor.mk none [] […]`: the syntax has no
+    existential lifetimes, so every constructor has none (`[]`).
+    Variances `v` are mandatory: `+`, `-`, `=`.
   - `fn f<'a…, A: B + …, …>(x: τ…) -> τ where 'b <= 'a, A: B + … { let y: τ; … }`
     ↦ a `FunDecl` (`-> τ` omitted: `()`).
   - Clauses are explicit (no defaults):
@@ -840,7 +844,7 @@ def trTypeItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
         checkNodup "constructor" (cs.map fun _ => stx) (cs.filterMap (·.1))
         mkList (← cs.mapM fun (n, fs) => do
           let fs' ← fs.mapM fun (fn, τ) => do `(Field.mk $(quote fn) $(← trTy τ))
-          `(Constructor.mk $(quote n) $(← mkList fs')))
+          `(Constructor.mk $(quote n) [] $(← mkList fs')))
     let tvNames := ti.typeVars
     let move ← match has.move with
       | some sel => `(some $(← selClause tvNames sel))

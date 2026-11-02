@@ -21,7 +21,7 @@ theorem lftVars_ofOpt_of_LC {αs : List (Option BC.LftVar)}
 /-- The type accessed in the namespace-renamed image of a well-formed environment
     is closed. -/
 private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    {Γ : LftCtx} {Ω : Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (η : Equiv.Perm SymbolId) (hw : Env.WellFormedAndLive D Δ Γ Ω)
     (ha : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p k τ π) : τ.Closed := by
   have ha₀ : BC.EnvAccess Γ Ω.toBC p k (τ.substSymbols η.symm) π := by
@@ -41,7 +41,7 @@ private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Observe a folded constructor on the original physical input and refine
     its checked branch under a namespace agreeing on the caller support. -/
 theorem source_match_folded
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
@@ -51,11 +51,12 @@ theorem source_match_folded
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
-      (τs' : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs' : List BC.Value) (vs : List Value) (ηs : List Lifetime) (τ_h_0? : Option BC.Value)
+      (π_v : Path),
       c < T_d.constructors.length ∧
-      Place Γ E p .immut (.adt T c cons αs' τs' vs) π_v ∧
-      ∀ Ω_r, BC.EnvWrite (E.toBCWithSymbols ν) π
-        (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_r →
+      Place Γ E p .immut (.adt T c cons αs' τs' vs ηs τ_h_0?) π_v ∧
+      ∀ Ω_r, T_d.ctorExists c = [] → BC.EnvWrite (E.toBCWithSymbols ν) π
+        (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_r →
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
@@ -73,9 +74,9 @@ theorem source_match_folded
         simp only [List.map_cons, ← ih]
         rfl
   rw [← hco] at ha₀
-  obtain ⟨c, cons, αs', τs', vs, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
-  refine ⟨c, cons, αs', τs', vs, π_v, hc, hp, ?_⟩
-  intro Ω_r hw
+  obtain ⟨c, cons, αs', τs', vs, ηs, τh, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
+  refine ⟨c, cons, αs', τs', vs, ηs, τh, π_v, hc, hp, ?_⟩
+  intro Ω_r hex hw
   rw [← hinput] at hw
   have hw₀ := hw.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hw₀
@@ -84,7 +85,7 @@ theorem source_match_folded
     (access_toBCWithSymbols_closed η hi.core.wellFormedAndLive ha)
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
   obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
-    refinePlace_frameTransport hD hi hv ha₀ hd hp hwrite
+    refinePlace_frameTransport hD hi hv ha₀ hd hex hp hwrite
   have hout := env_layout_substSymbols hlayout η
   rw [env_substSymbols_perm_symm] at hout
   refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩

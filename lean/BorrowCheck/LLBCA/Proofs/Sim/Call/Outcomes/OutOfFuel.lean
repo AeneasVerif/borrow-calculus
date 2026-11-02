@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Outcomes.Abort
 namespace BorrowCheck.LLBCA.Call
 
 /-- Typed held arguments followed by a leading loop at zero body fuel. -/
-theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b tail : BC.Block}
@@ -43,7 +43,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- At call fuel1 a callee's leading loop has zero fuel. The resulting
     out-of-fuel outcome is transmitted after evaluating typed nontransparent literal arguments. -/
-theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b tail : BC.Block}

@@ -36,11 +36,11 @@ private theorem Read.box_inner
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (Value.box source) τ →
       SharedSubtypeVT D Δ Γ' (Value.box target) τ := by
@@ -86,7 +86,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.box_sharedView hD
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ctxLe_kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.box_sharedView hD hΓΓ' hinner)
@@ -97,6 +97,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
+  | adtExists hv => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
@@ -110,7 +111,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 
 private theorem Value.EndTransform.box {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -320,12 +321,12 @@ private theorem Read.fakeMutLoan_inner
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (α : Option Lifetime) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (Value.fakeMutLoan α source) τ →
       SharedSubtypeVT D Δ Γ' (Value.fakeMutLoan α target) τ := by
@@ -378,7 +379,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.fakeMutLoan_sharedView hD α
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ctxLe_kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.fakeMutLoan_sharedView hD α hΓΓ' hinner)
@@ -389,6 +390,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
+  | adtExists hv => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
@@ -401,7 +403,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 
 private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -614,11 +616,11 @@ private theorem Read.virtualMutLoan_inner
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.virtualMutLoan α₀ α source τ_f τs) τ →
@@ -663,7 +665,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ctxLe_kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hinner)
@@ -674,6 +676,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
+  | adtExists hv => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
@@ -685,7 +688,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value)
@@ -897,10 +900,10 @@ private theorem Read.bot_inner
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target) (τ_b : BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (Value.bot (some source) τ_b) τ →
       SharedSubtypeVT D Δ Γ' (Value.bot (some target) τ_b) τ := by
@@ -943,7 +946,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.bot_sharedView τ_b
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ctxLe_kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.bot_sharedView τ_b hΓΓ' hinner)
@@ -954,6 +957,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
+  | adtExists hv => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
@@ -965,7 +969,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem Value.EndTransform.bot {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target) (τ : BC.Value)
     (hsourceWf : (Value.bot (some source) τ).WellFormed D Δ Γ Α true)
@@ -1155,7 +1159,7 @@ private theorem Read.var_inner
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.var {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} (name : String)
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -1349,7 +1353,7 @@ private theorem Read.cyclicMutBorrow_root_or_inner
 private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     {source target : Value}
     (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {τ : BC.Value},
       SharedSubtypeVT D Δ Γ'
         (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source) τ →
       SharedSubtypeVT D Δ Γ'
@@ -1402,6 +1406,7 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
+  | adtExists hv => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
@@ -1426,7 +1431,7 @@ termination_by Γ' τ _ => sizeOf τ
     field that records the move is `cyclicLinks`, which relates the two retained
     values by `Value.RetainedTransform`. -/
 private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {Α_c : BC.LftSet}
     /- The retained value is checked at the stored set `Α_c`. -/
@@ -1646,7 +1651,7 @@ private theorem Read.ifThenElse_inner
       | var | deref | loan | cycle | bot | field => cases hc
 
 private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value}
     (hD : D.WellFormed) (h : Value.EndTransform D Δ Γ Α Λ source target)
     (s : SymbolId) (b : Bool) (other₀ other : BC.Value)
     (hs : (Value.ifThenElse s b source other₀ other).WellFormed D Δ Γ Α true)
@@ -1771,7 +1776,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
         exact lift (h.borrowEdgeOrigin hus (.mutBorrow ho' hi))
 
 private theorem Value.endTransform_write {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ Γ Α true)
@@ -2054,13 +2059,13 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
       | _ => simp_all
 
   | @fieldAdt _ _ _ component componentTarget T n? cons αs τs
-      values index _ _
+      values ηs τ_h_0? index _ _
       hroot hlookup hP hout hinner ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst hroot
       subst hout
       cases hread with
-      | @fieldAdt _ _ readComponent _ _ _ _ _ readValues readIndex
+      | @fieldAdt _ _ readComponent _ _ _ _ _ readValues _ _ readIndex
           _ readP hroot' hlookup' hP' hreadInner =>
           injection hroot'
           subst_vars
@@ -2074,11 +2079,11 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           obtain ⟨hi, hget⟩ :=
             List.getElem?_eq_some_iff.mp hlookup
           have hsourceComponentWf :=
-            Values.WellFormed.get hsourceWf.2.1 index hi
+            Values.WellFormed.get hsourceWf.1 index hi
           rw [hget] at hsourceComponentWf
           have htargetComponentWf :
               componentTarget.WellFormed D Δ Γ Α true := by
-            have hwf := Values.WellFormed.get htargetWf.2.1 index (by
+            have hwf := Values.WellFormed.get htargetWf.1 index (by
               simpa using hi)
             simpa [List.getElem_set, hi] using hwf
           have hcomponentLoans : component.loanSet ⊆ Λ := by
@@ -2097,7 +2102,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
             hsourceWf htargetWf
       | _ => simp_all
 private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hD : D.WellFormed)
     {allowDead : Bool}
@@ -2159,7 +2164,7 @@ restriction on the write path is needed. -/
     `EnvWrite.rootEndTransform` followed by
     `Env.RootEndTransform.wellFormed`. -/
 theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))

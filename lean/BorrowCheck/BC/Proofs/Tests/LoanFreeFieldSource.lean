@@ -105,7 +105,7 @@ def T_d : TypeDecl where
   name := "T"
   lifetimes := []
   typeVars := [⟨"Y'", .covariant⟩]
-  constructors := [⟨some "A", []⟩, ⟨some "B", []⟩]
+  constructors := [⟨some "A", [], []⟩, ⟨some "B", [], []⟩]
   move := none
   copy := none
   forget := [true]
@@ -127,7 +127,7 @@ def O_d : TypeDecl where
   name := "O"
   lifetimes := []
   typeVars := [⟨"Y", .contravariant⟩, ⟨"X", .covariant⟩]
-  constructors := [⟨none, [⟨none, field⟩]⟩]
+  constructors := [⟨none, [], [⟨none, field⟩]⟩]
   move := none
   copy := none
   forget := [true, false]
@@ -182,7 +182,7 @@ theorem field_forgettable (Γ : LftCtx) :
       (fun k hk => absurd hk (by simp))
   have hle : SubtypeM D O_d.tyVarCtx Γ ∅ .regular
       (.cons "T" 0 [.var "X"] []) (.adt "T" [] [.var "X"]) :=
-    .consAdt (αs' := []) rfl rfl hasT rfl rfl (fun _ _ => .refl rfl) (by simp [T_d])
+    .consAdt (αs' := []) rfl rfl hasT rfl rfl (fun _ _ => .refl rfl) (by simp [T_d]) rfl
       (by simp [TypeDecl.fieldTypes, TypeDecl.ctor, T_d, Constructor.types]) rfl
       (fun k hk => absurd hk (by simp))
   have hsubW : SubtypeM D O_d.tyVarCtx Γ ∅ .regular
@@ -229,10 +229,10 @@ theorem instance_endable (Δ : TyVarCtx) (Γ : LftCtx) (b : String) (d : Lifetim
 
 /-- The instantiated field. -/
 theorem fieldTypes_eq (b : String) (d : Lifetime) :
-    O_d.fieldTypes 0 [] [.var b, argX d] =
+    O_d.fieldTypes 0 [] [.var b, argX d] [] =
       [.adt "W" [] [.tuple [.var b, .adt "W" [] [.adt "T" [] [argX d]]]]] := by
-  simp [TypeDecl.fieldTypes, TypeDecl.ctor, O_d, Constructor.types, field, Value.substDecl,
-    TypeDecl.tyArg, List.findIdx?_cons]
+  simp [TypeDecl.fieldTypes, TypeDecl.ctor, TypeDecl.ctorBinders, O_d, Constructor.types, field,
+    Value.substDecl, TypeDecl.tyArg, List.findIdx?_cons]
 
 end BorrowCheck.BC.Tests.LoanFreeFieldSource
 

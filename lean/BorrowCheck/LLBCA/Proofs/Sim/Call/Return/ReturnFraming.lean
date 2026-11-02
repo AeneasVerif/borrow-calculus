@@ -19,7 +19,7 @@ theorem popFrame_outFrames (Ω : Env) :
           | frame => rfl
           | binding b v => exact ih
 
-theorem popFrame_var_frozen_held {Γ₀ : BC.LftCtx} {held : List Value} {Ω : Env}
+theorem popFrame_var_frozen_held {Γ₀ : LftCtx} {held : List Value} {Ω : Env}
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∀ b ∈ (Env.consAnonList held Ω.popFrame).bindings, ∀ {P name w},
@@ -40,18 +40,19 @@ theorem popFrame_var_frozen_held {Γ₀ : BC.LftCtx} {held : List Value} {Ω : E
 original older-frame validity. Restore the unchanged full caller invariant
 while retaining every held result and its already-counted dependency graph. -/
 theorem restore_call_return_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : LftCtx}
     {held : List Value} {saved Ω_r : Env}
     (hΓ : Γ_b.Le Γ.freeze)
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hframe : FrameTransport saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
+    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2)
+    (hhid : Env.HiddenWf Γ (Env.consAnonList held Ω_r.popFrame)) :
     Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
@@ -62,12 +63,12 @@ theorem restore_call_return_framed
   have hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ := by
     intro b hb P name w hr
-    exact Value.Frozen.mono hf (hv b hb hr)
+    exact Value.FrozenIn.mono hf (hv b hb hr)
   have ho : Env.OuterFramesFrozen Γ Ω_r.popFrame := by
     unfold Env.OuterFramesFrozen
     rw [popFrame_outFrames]
     exact hframe.outerFramesFrozen houter
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho hi
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho hhid hi
   refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames

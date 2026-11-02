@@ -536,13 +536,14 @@ theorem SourceConstructorRefines.pullback_cons
       obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := Value.WellFormedL.adt_iff.mp hw.toL
       cases hT.unique hd
       simpa only [List.length_map] using hα.symm
+    have hex : Td.ctorExists 0 = [] := hbase.folded_cons_noExists hT
     have hforward : SharedSubtype D Δ Γ (.adt U (as.map LftVar.ofOpt) ts)
-        (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
-      .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
+        (.cons U 0 ts (Td.fieldTypes 0 as ts [])) :=
+      .adtStruct rfl rfl hT hlen hone hex rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨hbackward, htarget, hvalid⟩ :=
       SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
-        (Γ := Γ) (c := 0) hD hT (by omega) hw
-    exact finish (.fold hT (by omega)) hforward hbackward (hvalid Γ hli)
+        (Γ := Γ) (c := 0) hD hT (by omega) hex hw
+    exact finish (.fold hT (by omega) hex) hforward hbackward (hvalid Γ hli)
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
     obtain ⟨rfl, rfl, hargs, hfields⟩ := hbase.cons_components hD hw
     exact finish (.refl D _) (.refl rfl) (.refl rfl) hli
@@ -572,7 +573,7 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.pending_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
     {β α : Option Lifetime} {b : Option Lifetime} {p f promise current future : BC.Value}
     {ts : List BC.Value} {v_c : Value}
@@ -606,7 +607,7 @@ theorem SharedSubtypeVT.pending_current
   | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | bot hv
+  | box hv | botBot hv | botEnter hv | adt hv | adtExists hv | cons hv | bot hv
   | shrLoanLeft hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
@@ -618,7 +619,7 @@ theorem SharedSubtypeVT.pending_current
     is a common all-valid lower bound of both views, so the BC pullback
     applies to it. -/
 theorem SharedSubtypeVT.source_constructor_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {pre : Path} {v : Value} {initial base target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hli : initial.AllValidLifetimes Γ)
@@ -635,7 +636,7 @@ theorem SharedSubtypeVT.source_constructor_pullback
     ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
   obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD (hold.wellFormedWF hD hvw) hicl hli hlb hbc
     (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherent hacyc hr hσ)
-    ((hvw.weak hD).sharedCore_wf hD) hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
+    (hvw.sharedCore_wf hD) hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
   exact ⟨ζ, hc, hσ.trans hD hvw hs, ht⟩
 
 end BorrowCheck.LLBCA

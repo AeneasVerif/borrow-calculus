@@ -426,10 +426,10 @@ theorem DeclCtx.WellFormed.wellFormedCtors {D : DeclCtx} (h : D.WellFormed)
     invariant. -/
 theorem TypeDecl.fieldTypes_arityOk {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl U U_d)
     (hargs : Values.ArityOk D τs) :
-    Values.ArityOk D (U_d.fieldTypes n αs τs) := by
+    Values.ArityOk D (U_d.fieldTypes n αs τs γs) := by
   refine Values.ArityOk.of_forall (fun w hw => ?_)
   simp only [TypeDecl.fieldTypes] at hw
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hw
@@ -722,9 +722,9 @@ theorem Value.LC_shiftLft (τ : Value) :
     types: declared field types are closed. -/
 theorem TypeDecl.fieldTypes_shiftLft {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n c : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) :
-    (U_d.fieldTypes n αs τs).map (Value.shiftLft c) =
-      U_d.fieldTypes n αs (τs.map (Value.shiftLft c)) := by
+    (αs : List (Option Lifetime)) (τs : List Value) (γs : List (Option Lifetime)) :
+    (U_d.fieldTypes n αs τs γs).map (Value.shiftLft c) =
+      U_d.fieldTypes n αs (τs.map (Value.shiftLft c)) γs := by
   simp only [TypeDecl.fieldTypes, List.map_map]
   refine List.map_congr_left (fun τ hτ => ?_)
   rw [Function.comp_apply, Value.substDecl_shiftLft,
@@ -800,12 +800,13 @@ theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
       hv₀ hv₁ hd hlenα hlenArgs _ hn hf hlenυ _ ihargs ih =>
       subst hv₀; subst hv₁; subst hf
       simp only [Value.shiftLft, LftVar.map_map_ofOpt_shift]
-      refine .consAdt (τf := (U_d.fieldTypes n as' ts').map (Value.shiftLft c)) rfl rfl hd
+      refine .consAdt (τf := (U_d.fieldTypes n as' ts' (U_d.emptyExistsArgs n)).map
+          (Value.shiftLft c)) rfl rfl hd
         (by simpa using hlenα) (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_
       · intro j hj
         simp only [List.getElem_map]
         exact ihargs j (by simpa using hj) c
-      · exact (TypeDecl.fieldTypes_shiftLft hD hd n c as' ts').symm
+      · exact (TypeDecl.fieldTypes_shiftLft hD hd n c as' ts' _).symm
       · simpa using hlenυ
       · intro k hk
         simp only [List.getElem_map]
@@ -908,9 +909,9 @@ theorem Value.WellFormedL.shiftLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       rw [Value.WellFormedL.cons_iff] at h
       obtain ⟨hargsWf, ⟨U_d, hd, hlenτ, hn, hlen, hfields⟩, hυ⟩ := h
       have hmap : U_d.fieldTypes n (List.replicate U_d.lifetimes.length none)
-            (vs.map (Value.shiftLft c)) =
-          (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) vs).map
-            (Value.shiftLft c) := by
+            (vs.map (Value.shiftLft c)) (U_d.emptyExistsArgs n) =
+          (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) vs
+            (U_d.emptyExistsArgs n)).map (Value.shiftLft c) := by
         rw [TypeDecl.fieldTypes_shiftLft hD hd]
       simp only [Value.shiftLft, Value.WellFormedL.cons_iff, List.mem_map]
       refine ⟨?_, ⟨U_d, hd, by simpa using hlenτ, hn, ?_, ?_⟩, ?_⟩
@@ -1143,6 +1144,59 @@ def Value.substTy (T_d : TypeDecl) (τs : List Value) : Value → Value
   | .fnPtr n C υs τ => .fnPtr n C (υs.map (Value.substTy T_d τs)) (τ.substTy T_d τs)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.substTy T_d τs) (τ₁.substTy T_d τs)
+
+/-- A type-only instantiation only reads the type variables of the declaration,
+    which the binders of a constructor keep. -/
+theorem Value.substTy_ctorBinders (T_d : TypeDecl) (n : Nat) (τs : List Value) :
+    ∀ τ : Value, τ.substTy (T_d.ctorBinders n) τs = τ.substTy T_d τs := by
+  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  case lit => intro _; simp only [Value.substTy]
+  case symbolic => intro _ _; simp only [Value.substTy]
+  case var => intro _; simp only [Value.substTy]; rfl
+  case tuple =>
+    intro vs ih
+    simp only [Value.substTy]
+    exact congrArg Value.tuple (List.map_congr_left ih)
+  case mutBorrow =>
+    intro α p c ihp ihc
+    simp only [Value.substTy, ihp, ihc]
+  case shrBorrow =>
+    intro α τ ih
+    simp only [Value.substTy, ih]
+  case mutLoan =>
+    intro α τ ih
+    simp only [Value.substTy, ih]
+  case shrLoan =>
+    intro α τ ih
+    simp only [Value.substTy, ih]
+  case resLoan =>
+    intro α p c β f ihp ihc ihf
+    simp only [Value.substTy, ihp, ihc, ihf]
+  case resBorrow =>
+    intro α p β f ihp ihf
+    simp only [Value.substTy, ihp, ihf]
+  case box =>
+    intro τ ih
+    simp only [Value.substTy, ih]
+  case bot =>
+    intro τ ih
+    simp only [Value.substTy, ih]
+  case adt =>
+    intro U βs vs ih
+    simp only [Value.substTy]
+    exact congrArg _ (List.map_congr_left ih)
+  case cons =>
+    intro U n vs us ihv ihu
+    simp only [Value.substTy]
+    rw [List.map_congr_left ihv, List.map_congr_left ihu]
+  case fnPtr =>
+    intro n C vs τ ihs ih
+    simp only [Value.substTy]
+    rw [List.map_congr_left ihs, ih]
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁
+    simp only [Value.substTy, ih₀, ih₁]
 
 /-- `τ` with every free lifetime replaced by `∅`; bound lifetimes are kept.
     Proof-only. -/
@@ -1419,10 +1473,10 @@ private theorem DeclCtx.WellFormed.ctor_typeVars' {D : DeclCtx} (hD : D.WellForm
 theorem TypeDecl.fieldTypes_substTy {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {τs : List Value} (hτs : ∀ v ∈ τs, v.Closed)
     {U : String} {U_d : TypeDecl} {n : Nat}
-    {βs : List (Option Lifetime)} {υs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl U U_d) (hυ : U_d.typeVars.length ≤ υs.length) :
-    (U_d.fieldTypes n βs υs).map (Value.substTy T_d τs) =
-      U_d.fieldTypes n βs (υs.map (Value.substTy T_d τs)) := by
+    (U_d.fieldTypes n βs υs γs).map (Value.substTy T_d τs) =
+      U_d.fieldTypes n βs (υs.map (Value.substTy T_d τs)) γs := by
   unfold TypeDecl.fieldTypes
   rw [List.map_map]
   refine List.map_congr_left (fun τ hτ => ?_)
@@ -1522,7 +1576,8 @@ theorem Compat.substTy {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
       have heq := hd.unique hd'
       subst U_d'
       have hlenτ : U_d.typeVars.length ≤ ts'.length := by omega
-      refine .consAdt (τf := (U_d.fieldTypes n as' ts').map (Value.substTy T_d τs)) rfl rfl hd
+      refine .consAdt (τf := (U_d.fieldTypes n as' ts' (U_d.emptyExistsArgs n)).map
+          (Value.substTy T_d τs)) rfl rfl hd
         hlenα (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_
       · intro j hj
         simp only [List.getElem_map]
@@ -1636,10 +1691,10 @@ theorem Value.WellFormedLayout.substTy_of {D : DeclCtx} (hD : D.WellFormed) {T_d
     rw [Value.WellFormedLayout.cons_iff] at h
     obtain ⟨hvs, ⟨U_d, hd, hlenv, hn, hlenF, hfields⟩, hus⟩ := h
     have hvsA : Values.ArityOk D vs := Values.ArityOk.of_forall (fun v hv => harity (hvs v hv))
-    have hmap : (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) vs).map
-          (Value.substTy T_d τs) =
+    have hmap : (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) vs
+          (U_d.emptyExistsArgs n)).map (Value.substTy T_d τs) =
         U_d.fieldTypes n (List.replicate U_d.lifetimes.length none)
-          (vs.map (Value.substTy T_d τs)) :=
+          (vs.map (Value.substTy T_d τs)) (U_d.emptyExistsArgs n) :=
       TypeDecl.fieldTypes_substTy hD hτs hd (le_of_eq hlenv)
     simp only [Value.substTy]
     refine Value.WellFormedLayout.cons_iff.mpr ⟨?_, ⟨U_d, hd, by simpa using hlenv, hn, ?_, ?_⟩, ?_⟩
@@ -2265,11 +2320,13 @@ theorem Value.eraseFree_substDecl {T_d : TypeDecl} {τs : List Value}
 /-- The `k`-th instantiated field type is the instantiation of the `k`-th
     declared field type. -/
 private theorem TypeDecl.fieldTypes_getElem' {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value} {k : Nat}
-    (hk : k < (T_d.fieldTypes n αs τs).length) :
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)} {k : Nat}
+    (hk : k < (T_d.fieldTypes n αs τs γs).length) :
     ∃ hk' : k < (T_d.ctor n).types.length,
-      (T_d.fieldTypes n αs τs)[k] =
-        (T_d.ctor n).types[k].substDecl T_d (αs.map LftVar.ofOpt) τs := by
+      (T_d.fieldTypes n αs τs γs)[k] =
+        (T_d.ctor n).types[k].substDecl (T_d.ctorBinders n)
+          ((T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs).map LftVar.ofOpt)
+          τs := by
   have hk' : k < (T_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes] using hk
   exact ⟨hk', by simp [TypeDecl.fieldTypes]⟩
 
@@ -2456,9 +2513,9 @@ theorem Value.WellFormedLayout.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {�
               (hpυ i hi (by omega))
           have hcl : ∀ v ∈ τs, v.Closed := fun v hv => (hτs v hv).closed
           have hcl' : ∀ v ∈ τs', v.Closed := fun v hv => (hτs' v hv).closed
-          have hempty : ∀ α ∈ (List.replicate T_d.lifetimes.length (none : Option Lifetime)).map
-              LftVar.ofOpt, LftVar.ClosedIn [] α := by
-            intro α hα
+          have hempty : ∀ L : List (Option Lifetime), ∀ α ∈ L.map LftVar.ofOpt,
+              LftVar.ClosedIn [] α := by
+            intro L α hα
             obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα
             exact LftVar.LC_ofOpt [] a
           refine Value.WellFormedLayout.cons_iff.mpr ⟨hτs', ⟨T_d, hd, by omega, hn, ?_, ?_⟩, hυs'⟩
@@ -2466,18 +2523,21 @@ theorem Value.WellFormedLayout.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {�
               simp only [TypeDecl.fieldTypes, List.length_map] at hlenF; omega)
           · intro k hk hk'
             obtain ⟨hkf, hF'⟩ := TypeDecl.fieldTypes_getElem' hk
-            have hk₀ : k < (T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs).length := by
+            have hk₀ : k < (T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs
+                (T_d.emptyExistsArgs n')).length := by
               simpa [TypeDecl.fieldTypes] using hkf
             obtain ⟨_, hF⟩ := TypeDecl.fieldTypes_getElem' hk₀
             have hP := Value.WellFormedLayout.substTy hD (T_d := T_d) hlenτ hτs _
               (hD.ctor_wellFormedLayout hd n' (List.getElem_mem hkf))
-            have heF : ((T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs)[k]).eraseFree =
+            have heF : ((T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs
+                  (T_d.emptyExistsArgs n'))[k]).eraseFree =
                 ((T_d.ctor n').types[k].substTy T_d τs).eraseFree := by
-              rw [hF]; exact Value.eraseFree_substDecl hcl _ _ hempty
-            have heF' : ((T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs')[k]).eraseFree =
+              rw [hF, Value.eraseFree_substDecl hcl _ _ (hempty _), Value.substTy_ctorBinders]
+            have heF' : ((T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs'
+                  (T_d.emptyExistsArgs n'))[k]).eraseFree =
                 ((T_d.ctor n').types[k].substTy T_d τs).eraseFree := by
-              rw [hF', Value.eraseFree_substDecl hcl' _ _ hempty, Value.eraseFree_substTy,
-                Value.eraseFree_substTy, hτ']
+              rw [hF', Value.eraseFree_substDecl hcl' _ _ (hempty _), Value.substTy_ctorBinders,
+                Value.eraseFree_substTy, Value.eraseFree_substTy, hτ']
             exact (hP.compat_of_eraseFree heF').symm.trans ((hP.compat_of_eraseFree heF).trans
               ((hcomp k hk₀ (by omega)).trans
                 ((hυs _ (List.getElem_mem (by omega))).compat_of_eraseFree (hpυ k hk' (by omega)))))
@@ -2518,18 +2578,18 @@ theorem Value.WellFormed.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
     erasure of the declared field types instantiated by `Value.substTy`. -/
 theorem TypeDecl.fieldTypes_wellFormed_of_args {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d) (hlen : T_d.typeVars.length = τs.length)
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      (T_d.fieldTypes n αs τs)[k].WellFormed D Δ := by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      (T_d.fieldTypes n αs τs γs)[k].WellFormed D Δ := by
   intro k hk
   obtain ⟨hkf, hF⟩ := TypeDecl.fieldTypes_getElem' hk
   have hP := Value.WellFormed.substTy_of hD (T_d := T_d) (le_of_eq hlen) hargs
     (fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha))
     _ (hD.ctor_wellFormed hd n (List.getElem_mem hkf))
   refine hP.of_eraseFree hD ?_
-  rw [hF]
+  rw [hF, ← Value.substTy_ctorBinders T_d n]
   refine Value.eraseFree_substDecl (fun v hv => (hargs v hv).closed) _ _ ?_
   intro α hα
   obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα
@@ -2539,17 +2599,17 @@ theorem TypeDecl.fieldTypes_wellFormed_of_args {D : DeclCtx} (hD : D.WellFormed)
     well-formed layout type arguments and arbitrary lifetime arguments. -/
 theorem TypeDecl.fieldTypes_wellFormedLayout_of_args {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d) (hlen : T_d.typeVars.length = τs.length)
     (hargs : ∀ v ∈ τs, v.WellFormedLayout D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      (T_d.fieldTypes n αs τs)[k].WellFormedLayout D Δ := by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      (T_d.fieldTypes n αs τs γs)[k].WellFormedLayout D Δ := by
   intro k hk
   obtain ⟨hkf, hF⟩ := TypeDecl.fieldTypes_getElem' hk
   have hP := Value.WellFormedLayout.substTy hD (T_d := T_d) hlen hargs _
     (hD.ctor_wellFormedLayout hd n (List.getElem_mem hkf))
   refine hP.of_eraseFree hD ?_
-  rw [hF]
+  rw [hF, ← Value.substTy_ctorBinders T_d n]
   refine Value.eraseFree_substDecl (fun v hv => (hargs v hv).closed _) _ _ ?_
   intro α hα
   obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα
@@ -2761,11 +2821,11 @@ This is what lets a proof descend through `Subtype-Cons-Adt` and
 field types instantiated at the ADT's arguments. -/
 theorem TypeDecl.fieldTypes_wellFormed {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d)
     (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      (T_d.fieldTypes n αs τs)[k].WellFormed D Δ := by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      (T_d.fieldTypes n αs τs γs)[k].WellFormed D Δ := by
   obtain ⟨⟨T_d', hd', -, hlenτ⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hadt
   obtain rfl := hd.unique hd'
   exact TypeDecl.fieldTypes_wellFormed_of_args hD hd hlenτ hargs
@@ -2773,11 +2833,11 @@ theorem TypeDecl.fieldTypes_wellFormed {D : DeclCtx} (hD : D.WellFormed)
 /-- `TypeDecl.fieldTypes_wellFormed` for well-formed layouts. -/
 theorem TypeDecl.fieldTypes_wellFormedLayout {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d)
     (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedLayout D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      (T_d.fieldTypes n αs τs)[k].WellFormedLayout D Δ := by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      (T_d.fieldTypes n αs τs γs)[k].WellFormedLayout D Δ := by
   obtain ⟨⟨T_d', hd', -, hlenτ⟩, hargs, -⟩ := Value.WellFormedLayout.adt_iff.mp hadt
   obtain rfl := hd.unique hd'
   exact TypeDecl.fieldTypes_wellFormedLayout_of_args hD hd hlenτ hargs
@@ -2786,8 +2846,8 @@ theorem TypeDecl.fieldTypes_wellFormedLayout {D : DeclCtx} (hD : D.WellFormed)
     closed. -/
 theorem TypeDecl.fieldTypes_closed {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)}
-    {τs : List Value} (hτs : ∀ τ ∈ τs, τ.Closed) :
-    ∀ τ ∈ T_d.fieldTypes n αs τs, τ.Closed := by
+    {τs : List Value} {γs : List (Option Lifetime)} (hτs : ∀ τ ∈ τs, τ.Closed) :
+    ∀ τ ∈ T_d.fieldTypes n αs τs γs, τ.Closed := by
   intro τ hτ
   simp only [TypeDecl.fieldTypes, List.mem_map] at hτ
   obtain ⟨f, hf, rfl⟩ := hτ
@@ -2797,9 +2857,9 @@ theorem TypeDecl.fieldTypes_closed {D : DeclCtx} (hD : D.WellFormed) {T : String
 /-- `TypeDecl.fieldTypes_closed`, for one field; used by `lcv_close`. -/
 theorem TypeDecl.fieldTypes_getElem_closed {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)}
-    {τs : List Value} (hτs : Values.ClosedIn [] τs) (k : Nat)
-    (hk : k < (T_d.fieldTypes n αs τs).length) :
-    (T_d.fieldTypes n αs τs)[k].ClosedIn [] :=
+    {τs : List Value} {γs : List (Option Lifetime)} (hτs : Values.ClosedIn [] τs) (k : Nat)
+    (hk : k < (T_d.fieldTypes n αs τs γs).length) :
+    (T_d.fieldTypes n αs τs γs)[k].ClosedIn [] :=
   TypeDecl.fieldTypes_closed hD hd (Values.LC_iff.mp hτs) _ (List.getElem_mem hk)
 
 /-- Instantiating a closed value at free lifetime arguments and closed type
@@ -2831,6 +2891,13 @@ structure SubstWfOk (D : DeclCtx) (T_d : TypeDecl) (Δ : TyVarCtx)
   closed : ∀ v ∈ τs, v.Closed
   /-- … -/
   closed' : ∀ v ∈ τs', v.Closed
+
+/-- `SubstWfOk` only reads the type variables of the declaration, which the binders of a
+    constructor keep. -/
+theorem SubstWfOk.ctorBinders {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
+    {τs τs' : List Value} (h : SubstWfOk D T_d Δ τs τs') (n : Nat) :
+    SubstWfOk D (T_d.ctorBinders n) Δ τs τs' :=
+  ⟨h.decls, h.len, h.len', h.args, h.args', h.shape, h.closed, h.closed'⟩
 
 /-- The first argument list of a `SubstWfOk` is closed; used by `lcv_close`. -/
 theorem SubstWfOk.closedArgs {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
@@ -2888,14 +2955,15 @@ theorem SubstWfOk.compatSub₁ {D : DeclCtx} {T_d : TypeDecl} {Δ Δ₁ : TyVarC
 theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} {n : Nat}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {γs γs' : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d)
     (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
     (hadt' : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormed D Δ)
     (hshape : τs.map Value.shape = τs'.map Value.shape)
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
-    (hk' : k < (T_d.fieldTypes n αs' τs').length) :
-    Compat D (T_d.fieldTypes n αs τs)[k]
-      (T_d.fieldTypes n αs' τs')[k] := by
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
+    (hk' : k < (T_d.fieldTypes n αs' τs' γs').length) :
+    Compat D (T_d.fieldTypes n αs τs γs)[k]
+      (T_d.fieldTypes n αs' τs' γs')[k] := by
   obtain ⟨⟨T_d₀, hd₀, -, hlenτ⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hadt
   obtain ⟨⟨T_d₁, hd₁, -, hlenτ'⟩, hargs', -⟩ := Value.WellFormed.adt_iff.mp hadt'
   have heq₀ := hd.unique hd₀
@@ -2911,7 +2979,7 @@ theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     | some C => simpa using List.mem_of_getElem? hn
   have hfield := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk₀)
   simp only [TypeDecl.fieldTypes, List.getElem_map]
-  exact Value.compat_substDecl
+  exact Value.compat_substDecl (T_d := T_d.ctorBinders n)
     ⟨hD, hlenτ, hlenτ', fun v hv => (hargs v hv).toL,
       fun v hv => (hargs' v hv).toL, hshape, fun v hv => (hargs v hv).closed,
       fun v hv => (hargs' v hv).closed⟩ hfield
@@ -2927,12 +2995,12 @@ private theorem TypeDecl.ctor_mem_of_lt {T_d : TypeDecl} {n k : Nat}
     well-formedness. -/
 theorem TypeDecl.fieldTypes_wellFormedL {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d)
     (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
     (hc : Values.ClosedIn [] τs := by lcv_close) :
-      (T_d.fieldTypes n αs τs)[k].WellFormedL D Δ := by
+      (T_d.fieldTypes n αs τs γs)[k].WellFormedL D Δ := by
   obtain ⟨⟨T_d', hd', -, hlenτ⟩, hargs⟩ := Value.WellFormedL.adt_iff.mp hadt
   obtain rfl := hd.unique hd'
   have hcl := Values.LC_iff.mp hc
@@ -2944,15 +3012,16 @@ theorem TypeDecl.fieldTypes_wellFormedL {D : DeclCtx} (hD : D.WellFormed)
 theorem TypeDecl.fieldTypes_compatRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} {n : Nat}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {γs γs' : List (Option Lifetime)}
     (hd : D.HasTypeDecl T T_d)
     (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hadt' : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ)
     (hshape : τs.map Value.shape = τs'.map Value.shape)
     (hc : ∀ τ ∈ τs, τ.Closed) (hc' : ∀ τ ∈ τs', τ.Closed)
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
-    (hk' : k < (T_d.fieldTypes n αs' τs').length) :
-    Compat D (T_d.fieldTypes n αs τs)[k]
-      (T_d.fieldTypes n αs' τs')[k] := by
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
+    (hk' : k < (T_d.fieldTypes n αs' τs' γs').length) :
+    Compat D (T_d.fieldTypes n αs τs γs)[k]
+      (T_d.fieldTypes n αs' τs' γs')[k] := by
   have hk₀ : k < (T_d.ctor n).types.length := by
     simpa [TypeDecl.fieldTypes] using hk
   have hcf := TypeDecl.fieldTypes_closed hD hd (n := n) (αs := αs) hc _ (List.getElem_mem hk)
@@ -2982,19 +3051,27 @@ theorem consFields_of_shape {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hlen' : T_d.typeVars.length = τs'.length)
     (hτw' : ∀ τ ∈ τs', τ.WellFormedL D Δ) (hυw' : ∀ υ ∈ υs', υ.WellFormedL D Δ)
     (hτc' : ∀ τ ∈ τs', τ.Closed) (hυc' : ∀ υ ∈ υs', υ.Closed)
-    (h : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length = υs.length ∧
-      ∀ k (hk : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length)
+    (h : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs
+          (T_d.emptyExistsArgs n)).length = υs.length ∧
+      ∀ k (hk : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs
+          (T_d.emptyExistsArgs n)).length)
         (hk' : k < υs.length),
-        Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[k] υs[k]) :
-    (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs').length = υs'.length ∧
-      ∀ k (hk : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs').length)
+        Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs
+          (T_d.emptyExistsArgs n))[k] υs[k]) :
+    (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs'
+          (T_d.emptyExistsArgs n)).length = υs'.length ∧
+      ∀ k (hk : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs'
+          (T_d.emptyExistsArgs n)).length)
         (hk' : k < υs'.length),
-        Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs')[k]
+        Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs'
+          (T_d.emptyExistsArgs n))[k]
           υs'[k] := by
   have hυlen : υs.length = υs'.length := by simpa using congrArg List.length hυ
   have hflen : ∀ ts ts' : List Value,
-      (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts).length =
-        (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length := by
+      (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts
+          (T_d.emptyExistsArgs n)).length =
+        (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts'
+          (T_d.emptyExistsArgs n)).length := by
     intro ts ts'
     simp only [TypeDecl.fieldTypes, List.length_map]
   refine ⟨(hflen τs' τs).trans (h.1.trans hυlen), fun k hk hk' => ?_⟩
@@ -3005,7 +3082,8 @@ theorem consFields_of_shape {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hυw' _ (List.getElem_mem hk'))
     (TypeDecl.fieldTypes_closed hD hd hτc' _ (List.getElem_mem hk))
     (hυc' _ (List.getElem_mem hk')) ?_
-  have hk₀ : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length :=
+  have hk₀ : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs
+          (T_d.emptyExistsArgs n)).length :=
     by rw [hflen τs τs']; exact hk
   have hc := (h.2 k hk₀ (by omega)).toShape
   have hυk : υs[k].shape = υs'[k].shape := by
@@ -3205,6 +3283,19 @@ theorem Value.WellFormedL.mapOptLifetimes_iff {D : DeclCtx} (hD : D.WellFormed) 
   have hc' := Value.closed_of_eraseFree_eq he hc
   exact ⟨fun h => ((h.toLayout hc').of_eraseFree hD he.symm).toL,
     fun h => ((h.toLayout hc).of_eraseFree hD he).toL⟩
+
+/-- **Compatibility of closed well-formed values survives any map of the optional free
+    lifetimes**: between such values compatibility is equality of shapes
+    (`Compat.iff_shape`), which the map preserves. -/
+theorem Compat.mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    (g : Option Lifetime → Option Lifetime) {a b : Value} (h : Compat D a b)
+    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) (hca : a.Closed) (hcb : b.Closed) :
+    Compat D (a.mapOptLifetimes g) (b.mapOptLifetimes g) :=
+  Compat.ofShapeRec ((Value.WellFormedL.mapOptLifetimes_iff hD a g hca).mpr hwa)
+    ((Value.WellFormedL.mapOptLifetimes_iff hD b g hcb).mpr hwb)
+    ((Value.closedIn_mapOptLifetimes_iff g a).mpr hca)
+    ((Value.closedIn_mapOptLifetimes_iff g b).mpr hcb)
+    (by rw [Value.shape_mapOptLifetimes, Value.shape_mapOptLifetimes]; exact h.toShape)
 
 /-- The closedness of opened constraints does not depend on the opening
     lifetimes. -/
@@ -3443,7 +3534,7 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
         exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs, hfieldsIff.mpr hfields⟩
   case consAdt =>
       intros
-      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf
+      rename_i he0 he1 hd _ hlenτ hargs _ _ hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have hargsIff := Values.ArityOk.congr hlenτ
         (fun j hj => Compat.arityOk_iff hD (hargs j hj))
@@ -3459,7 +3550,7 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
           hfieldsIff.mpr (TypeDecl.fieldTypes_arityOk hD hd hargs')⟩
   case adtStruct =>
       intros
-      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf
+      rename_i he0 he1 hd _ _ _ hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have hargsIff := Values.ArityOk.congr hlenτ
         (fun j hj => Compat.arityOk_iff hD (hargs j hj))
@@ -3570,12 +3661,13 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
 theorem TypeDecl.fieldTypes_compat_of_args {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d)
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {γs γs' : List (Option Lifetime)}
     (hlenτ : T_d.typeVars.length = τs.length) (hlen : τs.length = τs'.length)
     (hw : ∀ v ∈ τs, v.WellFormedLayout D Δ) (hw' : ∀ v ∈ τs', v.WellFormedLayout D Δ)
     (hargs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
-    (hk' : k < (T_d.fieldTypes n αs' τs').length) :
-    Compat D (T_d.fieldTypes n αs τs)[k] (T_d.fieldTypes n αs' τs')[k] := by
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
+    (hk' : k < (T_d.fieldTypes n αs' τs' γs').length) :
+    Compat D (T_d.fieldTypes n αs τs γs)[k] (T_d.fieldTypes n αs' τs' γs')[k] := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
     apply List.ext_getElem (by simpa using hlen)
     intro j hj hj'
@@ -3982,7 +4074,7 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       exact and_congr hargsIff hfieldsIff
   case consAdt =>
       intros
-      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf
+      rename_i he0 he1 hd _ hlenτ hargs _ _ hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       refine ⟨?_, fun _ _ => trivial⟩
       have hargsIff := Values.closed_congr_compat hD hlenτ hargs
@@ -3993,7 +4085,7 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
           (Values.LC_iff.mpr (TypeDecl.fieldTypes_closed hD hd (Values.LC_iff.mp h.2)))⟩⟩
   case adtStruct =>
       intros
-      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf
+      rename_i he0 he1 hd _ _ _ hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       refine ⟨?_, fun _ _ => trivial⟩
       have hargsIff := Values.closed_congr_compat hD hlenτ hargs
@@ -4276,7 +4368,7 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       have hτc : ∀ j (hj : j < τs.length), τs[j].Closed :=
         fun j hj => hcl.1 _ (List.getElem_mem hj)
       have hτc' : ∀ v ∈ τs', v.Closed := hcl'.2
-      have hfc : ∀ v ∈ T_d.fieldTypes n αs' τs', v.Closed :=
+      have hfc : ∀ v ∈ T_d.fieldTypes n αs' τs' (T_d.emptyExistsArgs n), v.Closed :=
         TypeDecl.fieldTypes_closed hD hd hτc'
       rw [Value.WellFormedL.cons_iff]
       constructor
@@ -4296,8 +4388,9 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           intro w hw
           obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
           exact (ihargs j hj (hτc j hj)).mpr (hargs' τs'[j] (List.getElem_mem (by omega)))
-        have hlenf : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length
-            = (T_d.fieldTypes n αs' τs').length := by
+        have hlenf : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs
+              (T_d.emptyExistsArgs n)).length
+            = (T_d.fieldTypes n αs' τs' (T_d.emptyExistsArgs n)).length := by
           simp only [TypeDecl.fieldTypes, List.length_map]
         have hυwf : ∀ k (hk : k < υs.length), υs[k].WellFormedL D Δ := fun k hk =>
           (ihf k hk (hcl.2 _ (List.getElem_mem hk))).mpr
@@ -4834,8 +4927,9 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
         fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
   case consAdt =>
       intro _ _ _ _ _ T T_d n αs' τs τs' υs τf
-        he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf
+        he0 he1 hd hlenα hlenτ hargs hn hex hf hlenυ _ ihf
       subst he0; subst he1; subst hf
+      have hE := TypeDecl.emptyExistsArgs_of_ctorExists_nil hex
       refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
       have hτc' : ∀ v ∈ τs', v.Closed := by
         have h := hc₁
@@ -4846,26 +4940,27 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       have fwd : (Value.cons T n τs υs).WellFormedL D Δ →
           Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
         intro hw
-        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
+        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn (by rw [hE]) hlenυ (fun k hk =>
           (ihf k hk).2 ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
       have bwd : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ →
           Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
         intro hw
-        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
+        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn (by rw [hE]) hlenυ (fun k hk =>
           (ihf k hk).2 ((ihf k hk).1.mpr
             (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega) (by lcv_close))))
       exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
         fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
   case adtStruct =>
       intro _ _ _ _ _ T T_d αs τs τs' υs τf
-        he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf
+        he0 he1 hd hlenα hone hex hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
+      have hE := TypeDecl.emptyExistsArgs_of_ctorExists_nil hex
       refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
       have hτc : ∀ v ∈ τs, v.Closed := by
         have h := hc₀
         simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at h
         exact h.2
-      have ihf := fun k (hk : k < (T_d.fieldTypes 0 αs τs).length) => (ihf k hk).1
+      have ihf := fun k (hk : k < (T_d.fieldTypes 0 αs τs []).length) => (ihf k hk).1
         (TypeDecl.fieldTypes_closed hD hd hτc _ (List.getElem_mem hk)) (by lcv_close)
       have hn : 0 < T_d.constructors.length := by omega
       have fwd : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ →
@@ -4873,7 +4968,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
         intro hw
         apply Compat.symm
         exact .consAdt rfl rfl hd hlenα hlenτ.symm
-          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm (fun k hk =>
+          (fun j hj => (hargs j (by omega)).symm) hn (by rw [hE]) hlenυ.symm (fun k hk =>
             ((ihf k (by omega)).2
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega) (by lcv_close))).symm)
       have bwd : (Value.cons T 0 τs' υs).WellFormedL D Δ →
@@ -4881,7 +4976,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
         intro hw
         apply Compat.symm
         refine .consAdt rfl rfl hd hlenα hlenτ.symm
-          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm ?_
+          (fun j hj => (hargs j (by omega)).symm) hn (by rw [hE]) hlenυ.symm ?_
         intro k hk
         have hwk := (ihf k (by omega)).1.mpr
           ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))

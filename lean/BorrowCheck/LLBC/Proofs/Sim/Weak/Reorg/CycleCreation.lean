@@ -31,12 +31,14 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hv' := hinner.weakWellFormed hs.declsWf hs.tyVarsWf hbwf.2.1 hnLoan hr hlCompat
   have hvcCompat := OperandPreservation.write_toBC_compat hinner hr
     (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf hbwf.2.1) hlCompat
+  have hvcSA : vc.StrongAdt D :=
+    (hb.append (Read.derefMutBorrow rfl rfl (.base rfl rfl))).strongAdt hs.strongAdt
   have hnBorrow :
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').WeakWellFormed D Δ :=
-    have hcore := hbwf.2.1.sharedCore_compat
+    have hcore := hbwf.2.1.sharedCore_compat hvcSA
     ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBCWF, hbwf.2.2.2.1,
       hbwf.2.2.2.2, hcore.trans hvcCompat,
-      hbwf.2.1.sharedCoreWF hs.declsWf⟩
+      hbwf.2.1.sharedCoreWF hvcSA hs.declsWf⟩
   have hbShape : (Value.mutBorrow ℓ α₀ α tp₀ tp vc).toBC.shape =
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').toBC.shape := by
     simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
@@ -55,7 +57,19 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hnewLoan : EnvRead Ω' (π_b ++ (PathElem.cycle :: P_l))
       (.cyclicMutLoan vis ℓ Α_c β tf ts) :=
     hw.readback.append (.cyclicMutBorrow rfl rfl hinner.readback)
-  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings,
+  have hvc'SA : vc'.StrongAdt D := hinner.strongAdt hvcSA
+    (Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl))
+  have hnewSA : (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').StrongAdt D := by
+    apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+    intro e c h
+    cases e with
+    | cycle =>
+        simp only [Value.childAt, Option.some.injEq] at h
+        subst h
+        exact hvc'SA
+    | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h
+  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings, hw.strongAdt_of_new hs.strongAdt hnewSA,
     Env.cyclicPair_loanUnique hs.loanUnique hb hl hinner hw,
     Env.cyclicPair_borrowUnique hs.borrowUnique hb hinner hw, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π vis₁ k γ₀ γ sf ss ht

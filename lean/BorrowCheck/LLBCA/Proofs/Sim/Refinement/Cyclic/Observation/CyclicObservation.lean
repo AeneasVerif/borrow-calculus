@@ -49,31 +49,41 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.not_adt_bot
 /-- The ordinary-decreasing pass exposes an actual constructor without
     guessing field types or identifying shared views with actual conversion. -/
 theorem Value.cyclicSnapshot_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
-    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ Α allow)
-    (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ Α bases)
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {τ_h_0? : Option BC.Value}
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hw : (Value.adt T c cons αs τs vs ηs τ_h_0?).WellFormed D Δ Γ Α allow)
+    (hb : (Value.adt T c cons αs τs vs ηs τ_h_0?).SnapshotBounds D Δ Γ Α bases)
     (hs : BC.SharedSubtype D Δ.toBC Γ
-      (Value.adt T c cons αs τs vs).toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
+      (Value.adt T c cons αs τs vs ηs τ_h_0?).toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     BC.SharedSubtype D Δ.toBC Γ
-      ((Value.adt T c cons αs τs vs).cyclicSnapshot bases true Α).toBC
-      (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+      ((Value.adt T c cons αs τs vs ηs τ_h_0?).cyclicSnapshot bases true Α).toBC
+      (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   have hw' := Value.cyclicSnapshot_wellFormed _ true hD hw.to_allowDead hb (fun _ => rfl)
   have hr := Value.cyclicSnapshot_repr _ true hD hw hb
   have hd := hr.toBC_sharedSubtype hD hw hw'
   have hfold := BC.SubtypeM.transRule hd hs
-  simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] at hfold ⊢
-  exact BC.SharedSubtype.constructor_target hfold hD hT (by
-    simpa only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] using (hw'.weak hD).toBCWF)
+  have hηs : ηs = [] := by
+    obtain ⟨-, -, T_d', hd', -, -, -, -, hηs, -⟩ := hw
+    obtain rfl := hT.unique hd'
+    rw [hex] at hηs
+    rcases hηs with h | h
+    · exact h
+    · exact List.eq_nil_of_length_eq_zero h
+  subst hηs
+  have hwBC := (hw'.weak hD).toBCWF
+  simp only [Value.cyclicSnapshot, Bool.or_true, List.isEmpty_nil, Bool.and_true, Bool.not_true,
+    Bool.or_false, Value.toBC] at hfold hwBC ⊢
+  exact BC.SharedSubtype.constructor_target hfold hD hT hwBC
 
 /-- Source retained typing and the actual indexed future chain recover every
     selected future as a shared bound on the retained BC image. -/
 theorem Env.WellFormed.cml_payload_view
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allow : Bool}
     {π π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f τ_view : BC.Value} {τs : List BC.Value} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow)
@@ -92,26 +102,27 @@ theorem Env.WellFormed.cml_payload_view
     ((hlw.2.2.1.mem_subtype hm).toSharedRec)
 
 private theorem PlaceEval.snapshot_constructor_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-      {τs τs' : List BC.Value} {vs : List Value},
-      out = .adt T c cons αs τs vs →
+      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+      {τ_h_0? : Option BC.Value},
+      out = .adt T c cons αs τs vs ηs τ_h_0? →
       P = [] →
       EnvRead Ω pre v → PathElem.cycle ∈ pre.projs →
-      D.HasTypeDecl T T_d →
+      D.HasTypeDecl T T_d → T_d.ctorExists c = [] →
       BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
       ∃ (tables : List SnapTable) (w : Value),
         Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-        BC.SharedSubtype D Δ.toBC Γ w.toBC (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+        BC.SharedSubtype D Δ.toBC Γ w.toBC (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
   | ifThenElse hv hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst hv
       have hh' := sharedAdtHead_back hs (by simp only [sharedAdtHead])
       simp only [Value.toBC] at hh'
@@ -120,7 +131,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       · simp only [sharedAdtHead, Bool.false_eq_true] at hh'
   | @enterReservedLoan pre endPath source child out res vis ℓ α₀ β₀ α β p f ts P k
       hv hcap hp ih =>
-      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T Td c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst source
       obtain ⟨Α, hw⟩ := hΩ.wellFormed_of_envRead hr
       obtain ⟨β, rfl, hβ⟩ := LftLe.live_right_coe hw.2.1 β₀ rfl (hΩ.allLive_of_envRead hr).2.2.1
@@ -137,16 +148,16 @@ private theorem PlaceEval.snapshot_constructor_aux
           have hfalse : False := SharedReservedRoot.resLoan (fun hd => hd.not_live hβ) hs
           exact hfalse.elim
   | enterActivatedResBorrow hv hp ih =>
-      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T Td c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst hv
       have hshape := hs.toShape
       simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
   | cyclicResBorrow hv hP hcap hloan hp ih =>
-      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T Td c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       rw [hn] at hP
       cases hP
   | @enterActivatedResLoan pre endPath source child out α β p current f P k hv hp ih =>
-      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T Td c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst source
       have hwr := Env.wellFormed_read_at hΩ.bindingsWf hr hΩ.declsWf
       have hvr := hΩ.allLive_of_envRead hr
@@ -166,7 +177,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           have hchildRead := hr.append (.activatedResLoan rfl rfl (.base rfl rfl))
           have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
             List.mem_append_left _ hh
-          obtain ⟨tables, w, ht, hwread, hobs⟩ := ih ho hn hchildRead hhchild hT hchildView
+          obtain ⟨tables, w, ht, hwread, hobs⟩ := ih ho hn hchildRead hhchild hT hex hchildView
           obtain ⟨href, hi, hbc⟩ := ht.refines hinv
           have hwf : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots tables) := by
             simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
@@ -209,13 +220,13 @@ private theorem PlaceEval.snapshot_constructor_aux
             ((hf' _ hΩ.declsWf ((htable.erase _ _ _).wellFormed hΩ.declsWf hxW)).2 _)
             (.transRule ((htable.erase _ _ _).shared hΩ.declsWf hxW Γ) hobs')
   | base hP hout =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst_vars
       obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table hΩ.allLive
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hr hΩ.declsWf
       have hb := hΩ.toWellFormed.snapshot_bounds_read htable hr (hΩ.allLive_of_envRead hr)
         hΩ.allLive
-      have hsnap := Value.cyclicSnapshot_constructor hΩ.declsWf hT hw hb hs
+      have hsnap := Value.cyclicSnapshot_constructor hΩ.declsWf hT hex hw hb hs
       have hsw := Value.cyclicSnapshot_wellFormed _ true hΩ.declsWf (hw.to_allowDead hΩ.declsWf) hb
         (fun _ => rfl)
       obtain ⟨r, hrr, hstar⟩ := hr.cyclicSnapshot bases
@@ -228,25 +239,25 @@ private theorem PlaceEval.snapshot_constructor_aux
   | derefMutBorrowDerefCapa hv hP hk hle hp ih
   | fieldTuple hv hget hP hp ih
   | fieldAdt hv hget hP hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       rw [hn] at hP
       cases hP
   | derefShrBorrow hv hloan hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       cases hn
   | enterVirtualBottom hv hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst hv
       simp only [Value.toBC] at hs
       exact hs.not_adt_bot.elim
   | enterVirtualMutLoan hv hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst hv
       simp only [Value.toBC] at hs
       have hd := (BC.SharedSubtype.mutLoan_adt_inv (α := some _) hs).1
       exact (hd.not_live (hΩ.allLive_of_envRead hr).2.1).elim
   | @enterSharedLoan pre endPath source child out vis ℓ α P k hv hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst source
       have hrchild := hr.append (Read.shrLoan rfl rfl (.base rfl rfl))
       have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
@@ -254,7 +265,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       cases vis with
       | false =>
           simp only [Value.toBC] at hs
-          obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn hrchild hhchild hT hs
+          obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn hrchild hhchild hT hex hs
           obtain ⟨vis', c', hroot, hvis⟩ := hr.cyclicSnapshots_shrLoan tables
           have hc := (hroot.append (Read.shrLoan rfl rfl (.base rfl rfl))).det hw
           subst hc
@@ -263,7 +274,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte] using hobs
       | true =>
           simp only [Value.toBC] at hs
-          obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn hrchild hhchild hT hs.shrLoan_adt_inv
+          obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn hrchild hhchild hT hex hs.shrLoan_adt_inv
           obtain ⟨vis', c', hroot, hvis⟩ := hr.cyclicSnapshots_shrLoan tables
           have hc := (hroot.append (Read.shrLoan rfl rfl (.base rfl rfl))).det hw
           subst hc
@@ -274,13 +285,13 @@ private theorem PlaceEval.snapshot_constructor_aux
               simp only [Value.toBC]
               exact .sharedShrLoanLeft rfl rfl rfl hobs
   | @enterFakeMutLoan pre endPath source child out α P k hv hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs τs' vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst source
       simp only [Value.toBC] at hs
       obtain ⟨hd, hsinner⟩ := hs.mutLoan_adt_inv
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (List.mem_append_left _ hh) hT hsinner
+        (List.mem_append_left _ hh) hT hex hsinner
       obtain ⟨c', hroot⟩ := hr.cyclicSnapshots_fakeMutLoan tables
       have hc := (hroot.append (Read.fakeMutLoan rfl rfl (.base rfl rfl))).det hw
       subst hc
@@ -289,7 +300,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       exact .mutLoanDeadLeft rfl rfl (by decide) hd hobs
   | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ_f τs P k
       hv hborrow hp ih =>
-      intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hh hT hs
+      intro T T_d c cons αs αs' τs' τsTarget vs ηs τ_h_0? ho hn hr hh hT hex hs
       subst source
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild hΩ.declsWf
@@ -305,7 +316,7 @@ private theorem PlaceEval.snapshot_constructor_aux
             exact hs.mutLoan_adt_inv.2
       have hsource := BC.SubtypeM.transRule hlatest hfuture
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn hchild
-        (List.mem_append_right _ (by simp)) hT hsource
+        (List.mem_append_right _ (by simp)) hT hex hsource
       obtain ⟨href, hi, hbc⟩ := ht.refines hinv
       have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
@@ -329,12 +340,12 @@ private theorem PlaceEval.snapshot_constructor_aux
           obtain ⟨-, rfl⟩ := List.mem_replicate.mp hτ
           exact hlw
       have hbase : BC.SharedSubtype D Δ.toBC Γ (bases ℓ)
-          (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
+          (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget [])) := by
         rw [hentry, hc]
         exact hobs
       have hlatest : BC.SharedSubtype D Δ.toBC Γ
           (latestFuture (bases ℓ) (List.replicate σs.length (bases.lview ℓ) ++ xs))
-          (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
+          (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget [])) := by
         refine .transRule ((hle _ hΩ.declsWf hrw).2 _) ?_
         cases latestFuture_replicate_cases (bases ℓ) (bases.lview ℓ) σs.length with
         | inl he =>
@@ -358,23 +369,23 @@ private theorem PlaceEval.snapshot_constructor_aux
     follows the given finite PlaceEval derivation, including each cyclic jump;
     no size of a Prop proof or assumed acyclicity measure is used. -/
 theorem PlaceEval.snapshot_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs ηs τ_h_0?) π)
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
-    (hT : D.HasTypeDecl T T_d)
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-      BC.SharedSubtype D Δ.toBC Γ w.toBC (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
+      BC.SharedSubtype D Δ.toBC Γ w.toBC (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
-  obtain ⟨tables, w, ht, hw, hobs⟩ := hp.snapshot_constructor_aux hinv rfl rfl hr hh hT hs
+  obtain ⟨tables, w, ht, hw, hobs⟩ := hp.snapshot_constructor_aux hinv rfl rfl hr hh hT hex hs
   obtain ⟨href, hi, hbc⟩ := ht.refines hinv
   exact ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩
 

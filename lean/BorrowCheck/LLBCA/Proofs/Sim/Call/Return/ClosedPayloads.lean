@@ -12,7 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 
 namespace BorrowCheck.LLBCA
 
-theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hclosed : Ω.ClosedCycles)
     {π : Path} {name : String} {payload : Value}
@@ -55,7 +55,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
 theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
@@ -80,7 +80,7 @@ theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
       apply List.cons_prefix_cons.mpr
       exact ⟨rfl, (List.prefix_append _ _).trans hp⟩
 
-theorem Env.WellFormed.var_payload_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.var_payload_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ad : Bool} (hw : Env.WellFormed D Δ Γ Ω ad)
     {ρ : Path} {name : String} {payload : Value}
     (hr : EnvRead Ω ρ (.var name payload)) : payload.Frozen Γ := by
@@ -113,7 +113,7 @@ theorem Write.var_payload_property {v w new : Value} {Q : PathElems}
   exact hwenv.var_payload_property henv hn hnew (EnvRead.base (π := ⟨0, R⟩) rfl hi)
 
 /-- Ending the lifetime of a hidden shared loan preserves frozenness. -/
-theorem Value.Frozen.hiddenShrLoanEnd {Γ : BC.LftCtx} {v v' : Value} {Q : PathElems}
+theorem Value.Frozen.hiddenShrLoanEnd {Γ : LftCtx} {v v' : Value} {Q : PathElems}
     {ℓ : LoanId} {α : Option Lifetime} {w : Value}
     (hf : v.Frozen Γ) (hr : Read v Q (.shrLoan false ℓ α w))
     (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.Frozen Γ :=
@@ -126,14 +126,18 @@ theorem Value.ClosedCycles.hiddenShrLoanEnd {v v' : Value} {Q : PathElems}
     (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.ClosedCycles :=
   hc.write_sameShape hr hw shrLoan_sameShape.1 shrLoan_sameShape.2
 
-private theorem frozen_not_dead {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hd : BC.LftDead Γ α) (hf : BC.LftFrozenOpt Γ α) : False := by
+private theorem frozen_not_dead {Γ : LftCtx} (hhidLive : Γ.hidden ⊆ Γ.live)
+    {α : Option Lifetime} (hd : BC.LftDead Γ α) (hf : BC.LftFrozenOpt Γ.hiddenFrozen α) :
+    False := by
   match α, hf with
-  | some α, hf => exact hd.not_live (Γ.frozenLive hf)
+  | some α, hf =>
+      rcases Finset.mem_union.mp hf with h | h
+      · exact hd.not_live (Γ.frozenLive h)
+      · exact hd.not_live (hhidLive h)
 
 theorem DirectReorgEnd.var_payload_property_of_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    (hwf : Env.WellFormed D Δ Γ Ω true) (hhidLive : Γ.hidden ⊆ Γ.live)
     (hparity : Ω.CyclicResPairsUnderVar)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
@@ -153,22 +157,22 @@ theorem DirectReorgEnd.var_payload_property_of_closed
   cases h with
   | deadMutBorrow hr hw =>
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 hf.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hlocal.2.1 hf.1) (by simp [Call.varPayloads])
   | deadShrBorrow hr hw =>
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      exact step hr hw (fun hf => frozen_not_dead hlocal.1 hf.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hlocal.1 hf.1) (by simp [Call.varPayloads])
   | shrBorrowKeep hr hd hl hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.2.2.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.2.2.1) (by simp [Call.varPayloads])
   | shrBorrowKill hr hd hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.1) (by simp [Call.varPayloads])
   | shrLoan hr hd hw =>
-      exact hw.var_payload_property_shrLoanEnd hwf hp hstable (frozen_not_dead hd) hr
+      exact hw.var_payload_property_shrLoanEnd hwf hp hstable (frozen_not_dead hhidLive hd) hr
   | mutBorrowKeep hr hd hl hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.2.1)
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.2.1)
         (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | mutBorrowKill hb hl hd hdead hstatus hwb hs hos hseq hwl =>
-      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hdead hf.1)
-      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hdead hf.1)
+      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hhidLive hdead hf.1)
+      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hhidLive hdead hf.1)
       have hp₁ : ∀ {ρ name payload}, EnvRead _ ρ (.var name payload) → P payload :=
         hwb.var_payload_property hp hbno (by simp [Call.varPayloads])
       apply hwl.var_payload_property hp₁ hlno
@@ -182,7 +186,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         rw [Call.sequence_varPayloads hseq] at hm
         exact hb.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
   | @mutBorrowCyclic π Q vis ℓ A α₀ α_l α α'_l p₀ p f ts current current' hb hl hd hstatus hw hwb =>
-      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hd hf.1)
+      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hhidLive hd hf.1)
       have hi : Read current Q (.mutLoan vis ℓ α₀ α_l f ts) := by
         obtain ⟨root, hroot, hinner⟩ := hl.split
         have he := hb.det hroot
@@ -190,13 +194,13 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         exact hinner.after_child rfl
       have hqno := hwf.read_no_var_of_not_frozen
         (hb.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hi
-        (fun hf => frozen_not_dead hd hf.1)
+        (fun hf => frozen_not_dead hhidLive hd hf.1)
       have hprop := hw.var_payload_property (by simpa only [Call.varPayloads] using hb.var_payload_property hp)
         hqno (by simp [Call.varPayloads])
       exact hwb.var_payload_property hp hbno (by simpa only [Call.varPayloads] using hprop)
   | cyclicMutBorrow hb hl hd hwb hs hos hseq hwl =>
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
-      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hlocal.2.1 hf.1)
+      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hhidLive hlocal.2.1 hf.1)
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => hf)
       have hp₁ : ∀ {ρ name payload}, EnvRead _ ρ (.var name payload) → P payload :=
         hwb.var_payload_property hp hbno (by simp [Call.varPayloads])
@@ -212,39 +216,39 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         exact hb.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
   | cyclicMutBorrowKeep hr hw =>
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 hf.1)
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hlocal.2.1 hf.1)
         (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | cyclicMutLoan hr hd hw =>
       exact step hr hw (fun hf => hf) (by simp [Call.varPayloads])
   | virtualMutLoan hr hd hstatus hs hos hseq hw =>
-      apply step hr hw (fun hf => frozen_not_dead hd hf.1)
+      apply step hr hw (fun hf => frozen_not_dead hhidLive hd hf.1)
       intro payload hm
       simp only [Call.varPayloads] at hm
       rw [Call.sequence_varPayloads hseq] at hm
       exact hr.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
   | fakeMutLoan hr hd hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.1)
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.1)
         (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | resLoanKeep hr hd hl hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.2.1)
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.2.1)
         (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | resBorrowKeep hr hd hl hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.2.2.2.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.2.2.2.1) (by simp [Call.varPayloads])
   | cyclicResBorrowKeep hr hd hl hw =>
-      exact step hr hw (fun hf => frozen_not_dead hd hf.2.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hhidLive hd hf.2.1) (by simp [Call.varPayloads])
   | activatedResLoan hr heα heβ hw =>
       subst_vars
       apply step hr hw
       · intro hf
         have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-        exact frozen_not_dead hlocal.1 hf.1
+        exact frozen_not_dead hhidLive hlocal.1 hf.1
       · simpa only [Call.varPayloads] using hr.var_payload_property hp
   | @activatedResBorrow π α α' β β' p f current hr heα heβ hw =>
       subst_vars
       by_cases hvar : PathElem.var ∈ π.projs
       · have hf := hwf.envRead_frozen_of_underVar hr hvar
-        have ha : ¬ BC.LftDead Γ α := fun hd => frozen_not_dead hd hf.1
-        have hb : ¬ BC.LftDead Γ β := fun hd => frozen_not_dead hd hf.2.1
+        have ha : ¬ BC.LftDead Γ α := fun hd => frozen_not_dead hhidLive hd hf.1
+        have hb : ¬ BC.LftDead Γ β := fun hd => frozen_not_dead hhidLive hd hf.2.1
         simp only [BC.LftCtx.endLft, if_neg ha, if_neg hb] at hw
         have he := Call.write_same hr hw
         subst Ω'
@@ -253,8 +257,8 @@ theorem DirectReorgEnd.var_payload_property_of_closed
           (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | resBorrowActivate hl hb hdead hd _ _ hseq he_base he₀ hβ hvis he₁ he_future he₂ hwl hwb =>
       subst_vars
-      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hdead hf.1)
-      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hdead hf.1)
+      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hhidLive hdead hf.1)
+      have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hhidLive hdead hf.1)
       have hp₁ : ∀ {ρ name payload}, EnvRead _ ρ (.var name payload) → P payload :=
         hwl.var_payload_property hp hlno (by
         simp only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
@@ -267,18 +271,18 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       exact hl.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
   | resBorrowCyclic hl hb hd he_base he₀ hw hβ hvis he₁ he_future he₂ hwl =>
       subst_vars
-      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hd hf.1)
+      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hhidLive hd hf.1)
       have hqno := hwf.read_no_var_of_not_frozen
-        (hl.append (.resLoan rfl rfl (.base rfl rfl))) hb (fun hf => frozen_not_dead hd hf.1)
+        (hl.append (.resLoan rfl rfl (.base rfl rfl))) hb (fun hf => frozen_not_dead hhidLive hd hf.1)
       have hprop := hw.var_payload_property (by simpa only [Call.varPayloads] using hl.var_payload_property hp)
         hqno (by simp [apply_ite Call.varPayloads, Call.varPayloads])
       apply hwl.var_payload_property hp hlno
       simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self] using hprop
   | cyclicResBorrowMutReturn hl hb hd hw hseq hr hos hseqf heβ hev hwl =>
       subst_vars
-      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hd hf.1)
+      have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hhidLive hd hf.1)
       have hqno := hwf.read_no_var_of_not_frozen
-        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hb (fun hf => frozen_not_dead hd hf.1)
+        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hb (fun hf => frozen_not_dead hhidLive hd hf.1)
       have hprop := hw.var_payload_property (by simpa only [Call.varPayloads] using hl.var_payload_property hp)
         hqno (by simp [Call.varPayloads])
       apply hwl.var_payload_property hp hlno
@@ -309,8 +313,8 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       exact hstableErase (hp hv₀) hpe hc
 
 theorem ReorgEnd.Checked.var_payload_property
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
-    (h : ReorgEnd.Checked D Δ Γ Ω Ω')
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    (h : ReorgEnd.Checked D Δ Γ Ω Ω') (hhidLive : Γ.hidden ⊆ Γ.live)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
@@ -323,9 +327,9 @@ theorem ReorgEnd.Checked.var_payload_property
   induction h with
   | refl => exact ⟨hclosed, hp⟩
   | tail hprefix hlast ih =>
-      exact ⟨hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.1
+      exact ⟨hlast.2.2.var_payload_property_of_closed hlast.1 hhidLive hlast.2.1 ih.1 ih.1
           Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc),
-        hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.2 hstable
+        hlast.2.2.var_payload_property_of_closed hlast.1 hhidLive hlast.2.1 ih.1 ih.2 hstable
           hstableErase⟩
 
 end BorrowCheck.LLBCA

@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 namespace BorrowCheck.LLBCA
 
-theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α_w : BC.LftSet} {inside allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (h : Forgettable D Δ Γ Α inside v)
     (hw : v.WellFormed D Δ Γ Α_w allowDead) {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv) :
@@ -21,7 +21,7 @@ theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   exact (Forgettable.of_toBC hD hw hval rfl hb').change_alpha_inside
 
 theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     {π : Path} {source target : Value} {P : PathElems}
@@ -68,10 +68,10 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | mutBorrow hv hs hc =>
+      | mutBorrow hv _ _ hpre hs hc =>
           cases hv
           exact ih (henv.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
-            hc.change_alpha_inside
+            (Forgettable.of_extendC hc).change_alpha_inside
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
@@ -124,9 +124,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | resLoan hv ht hc hl =>
+      | resLoan hv _ _ hpre ht hc hl =>
           cases hv
-          exact ih (henv.append (.resLoan rfl rfl (.base rfl rfl))) hc.change_alpha_inside
+          exact ih (henv.append (.resLoan rfl rfl (.base rfl rfl))) (Forgettable.of_extendC hc).change_alpha_inside
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv
@@ -180,7 +180,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
 
 theorem Env.WellFormed.crb_base_forgettable_of_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hclosed : Ω.ClosedCycles)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}

@@ -13,10 +13,10 @@ theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
     {T_d : BC.TypeDecl} {n : Nat} {τs : List BC.Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length ≤ τs.length) :
-    (T_d.fieldTypes n T_d.emptyLftArgs τs).map (BC.Value.subst σ) =
-      T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst σ)) := by
+    (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n)).map (BC.Value.subst σ) =
+      T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst σ)) (T_d.emptyExistsArgs n) := by
   rw [Call.fieldTypes_subst hD hd hlen]
-  simp [BC.TypeDecl.emptyLftArgs]
+  simp [BC.TypeDecl.emptyLftArgs, BC.TypeDecl.emptyExistsArgs]
 
 private theorem rename_id_opt (α : Option BC.LftVar) : α.map (BC.LftVar.rename id) = α := by
   cases α with
@@ -577,12 +577,12 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl]
       · simp only [Value.toBC, BC.Value.subst]
         exact .box rfl rfl hc
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs τ_h_0? =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
       have hcl := hw.toBC_closed
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hwargs⟩ := hw
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hwargs, -, -⟩ := hw
       have hheader : BC.Value.WellFormedL D Δ.toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) :=
         BC.Value.WellFormedL.adt_iff.mpr
@@ -590,7 +590,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfoldCl : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).Closed :=
         ⟨fun α hα => by rw [List.eq_of_mem_replicate hα]; trivial,
           values_closedIn_of_forall fun τ hτ => (hwargs τ hτ).closed⟩
-      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC
+      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs ηs τ_h_0?).toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) := by
         apply BC.Compat.ofShapeRec hwBC hheader hcl hfoldCl
         cases cons with

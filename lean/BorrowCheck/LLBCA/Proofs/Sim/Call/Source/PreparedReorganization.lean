@@ -124,6 +124,9 @@ theorem directReorg_renameSymbols
   | subtype hΓ hs hv =>
       exact .subtype hΓ (envSubtype_renameSymbols ρ hD hw hs)
         (env_allValid_substSymbols ρ hv)
+  | subtypeExists hΑ hΑfrozen hcons hΒ hC hΓ₁ hsub hall hΓ =>
+      -- TODO(selfref): O8 BC Reorg-Subtype-Exists commutes with an injective renaming `ρ` of symbols: `ExtEnvSubtype D Δ Γ₁ Ω Ω' → ExtEnvSubtype D Δ Γ₁ (Ω.substSymbols ρ) (Ω'.substSymbols ρ)` and validity of `Ω'.substSymbols ρ` (no symbol metatheory exists for BC `ExtSubtype`).
+      sorry
   | equiv hle hge hΩ => exact .equiv hle hge (congrArg (BC.Env.substSymbols ρ) hΩ)
   | freshLifetime hn hΓ hΩ =>
       exact .freshLifetime hn hΓ (congrArg (BC.Env.substSymbols ρ) hΩ)
@@ -283,7 +286,7 @@ theorem env_subst_avoids {σ : BC.Subst} {s : SymbolId} {Ω : BC.Env}
     substitution lacks. The CALL auxiliary operates after checking renaming;
     lifetime-only SubstFresh is not a symbol-freshness premise. -/
 theorem callee_directReorg
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
@@ -381,6 +384,9 @@ theorem callee_directReorg
         (fun α ha => Ξ.frozenLive (hsig α ha)) hw hl hf hcl hwθ
         (envSubtype_renameSymbols θ hD hwΩ hs)
         (env_allValid_substSymbols θ hv)
+  | subtypeExists hΑ hΑfrozen hcons hΒ hC hΓ₁ hsub hall hΓ =>
+      -- TODO(selfref): O8 a callee's BC Reorg-Subtype-Exists step (in `Ξ`, hiding `Α`, revealing `Β`) transported into the caller's BC context `liftContext Γ Ξ σ` through the callee instantiation `σ` and the symbol renaming `θ` (the analogue of `callee_reorg_subtype` for `ExtEnvSubtype`; the hidden and revealed lifetimes are renamed by `σ`).
+      sorry
   | equiv hle hge hΩ =>
       subst Ω'
       exact callee_reorg_equiv hσlft hfresh
@@ -402,7 +408,8 @@ theorem callee_directReorg
       exact callee_reorg_substLifetimes hσlft hσty hfallback hfresh hsig hi hf
   | endLifetimes hg he hfinish hΓ =>
       subst Ξ'
-      exact callee_reorg_end hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+      exact callee_reorg_end (Ξ := { toLftCtx := Ξ, hidden := ∅ }) hD hσlft hσty hfallback
+        hfresh hsig hw hl heargs hf
         hcl _ hZ hwθ hg
         (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL) (fun p hp => (hwΩ p hp).1) θ)
         (hfinish.substSymbols θ)
@@ -412,7 +419,7 @@ alias callee_directReorg_checking := callee_directReorg
 /-- Transport the prepared source closure, deriving intermediate signature
     and value premises from preservation rather than assuming them. -/
 theorem callee_reorg_preserving_source
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
@@ -458,7 +465,7 @@ theorem callee_reorg_preserving_source
   exact key h hsig hwΩ
 
 theorem callee_reorg
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
@@ -487,7 +494,7 @@ alias callee_reorg_checking := callee_reorg
 /-- Both checking derivations and their prepared endpoint, without a runtime
     map or frame claim. Caller-image avoidance is derived from original support. -/
 theorem callee_prepared_reorg
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env}
     {ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}

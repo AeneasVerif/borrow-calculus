@@ -10,8 +10,6 @@ public import BorrowCheck.BC.Moveable
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
-
 mutual
 /-- Recursive local consistency obligations for LLBCα values.
 
@@ -185,25 +183,33 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
-  | .adt T n cons αs? τs vs =>
-      (∃ T_d, D.HasTypeDecl T T_d ∧
-        (cons = true ↔ αs? = none) ∧
-        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
-        τs.length = T_d.typeVars.length ∧
-        n < T_d.constructors.length ∧
-        let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
-        ∀ τf, T_d.fieldTypes n αs τs = τf →
-          vs.length = τf.length ∧
-          -- the field values always have the declared layout
-          (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-            CompatType D vs[k] τf[k]) ∧
-          /- Unless the value is seen as a constructor application in
-             BC, the fields also have the declared type. -/
-          (cons = false →
-            ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-              HasType D Δ Γ Α vs[k] τf[k])) ∧
+  /- Well-formed ADT values (`doc/Proofs/llbca.typ`, § Values): the fields are well
+     formed, every `τ_j` is well formed, and the header, the hidden list `η⃗` and
+     the fields agree with the declaration. The field values always have the
+     declared layout (`τ''_k`, every existential lifetime instantiated with `∅`);
+     unless the value is seen as a constructor application in BC, the fields also
+     have the declared type at the hidden list (`τ'_k`). -/
+  | .adt T n cons αs? τs vs ηs τ_h_0? =>
       Values.WellFormed D Δ Γ Α vs allowDead ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) ∧
+      ∃ T_d, D.HasTypeDecl T T_d ∧
+        (cons = true ↔ αs? = none) ∧
+        n < T_d.constructors.length ∧
+        τs.length = T_d.typeVars.length ∧
+        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
+        (ηs = [] ∨ ηs.length = (T_d.ctorExists n).length) ∧
+        (cons = false ∧ T_d.ctorExists n ≠ [] → ηs ≠ []) ∧
+        vs.length = (T_d.ctor n).fields.length ∧
+        (let τ''s := T_d.fieldTypes n (αs?.getD T_d.emptyLftArgs) τs (T_d.emptyExistsArgs n)
+          ∀ k (hk : k < vs.length) (hk' : k < τ''s.length), CompatType D vs[k] τ''s[k]) ∧
+        (∀ αs, αs? = some αs ∧ cons = false →
+          let τ's := T_d.fieldTypes n αs τs (ηs.map some)
+          ∀ k (hk : k < vs.length) (hk' : k < τ's.length), HasType D Δ Γ Α vs[k] τ's[k]) ∧
+        (∀ αs, αs? = some αs ∧ cons = false ∧ ηs ≠ [] →
+          ∃ αs_0 τs_0, τ_h_0? = some (.adt T αs_0 τs_0) ∧
+            BC.SharedSubtype D Δ.toBC Γ (.adt T αs_0 τs_0) (.adt T αs τs) ∧
+            BC.Value.WellFormed D Δ.toBC (.adt T αs_0 τs_0)) ∧
+        (cons = true ∨ ηs = [] → τ_h_0? = none)
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧

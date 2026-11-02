@@ -511,7 +511,7 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
     (`γ` may be a dead lifetime of the constraints, where the ended constraints
     have `∅`). -/
 theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {K : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {K : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ K Α allowDead)
     (hτ : BC.Value.EndLifetimes D K τ_fn τ'_fn)
@@ -607,7 +607,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     have hend : BC.Value.EndLifetimes D (K.addLives βs₁) τ₀ (τ₀.endDeadLifetimes K) := by
       rw [← BC.Value.endDead_addLives hτβ]
       exact BC.Value.EndLifetimes.endDead hD _ (hwfs τ₀ hτ₀mem)
-    have hctx := BC.EndCtx.of_live_sub (Γ := K.extend βs₁
+    have hctx := BC.EndCtx.of_live_sub (Γ := K.toLftCtx.extend βs₁
         (BC.LftVarConstraint.openFree (βs₁.map some) C₀)) (Ξ := K.addLives βs₁)
       (fun a ha => BC.LftCtx.live_extend_sub ha)
     have hF₂ := BC.Forgettable.endLifetimesCtx hD hctx hF₁ (hwfs τ₀ hτ₀mem) hend
@@ -654,7 +654,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
         fun hβ => (hβ₁ a hβ).2.2.2.1 (hCv a ha)⟩)
     rw [BC.LftCtx.extend_congr_dead hagree] at hF₁ hinst₁
     have hvalE := BC.Value.AllValidLifetimes.endDead (Γ' := K)
-      (Ξ := K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
+      (Ξ := K.toLftCtx.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
         (BC.LftVarConstraint.mapFree K.endLft C₀))) (fun _ h _ => h) (hvalid τ_j hτjS)
     have hlE := BC.Value.lifetimes_allLive hvalE
     have hρ₀ : (Equiv.swap γ γ₀) γ₀ = γ := Equiv.swap_apply_right γ γ₀
@@ -688,7 +688,8 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     · -- the swapped instance is the `replace_dead` instance at `γ`
       rw [hinst₁, BC.Value.substLifetimes_eq_mapOpt]
       refine BC.replaceDead_mapOpt_eq τ_j (by simp only [Option.map_some, hρ₀]) (fun x _ => ?_)
-      by_cases hd : BC.LftDead (K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
+      simp only [LftCtx.toLftCtx_extend]
+      by_cases hd : BC.LftDead (K.toLftCtx.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
           (BC.LftVarConstraint.mapFree K.endLft C₀))) (some x)
       · simp only [BC.LftCtx.substDead, if_pos hd, Option.map_some, hρ₀]
       · simp only [BC.LftCtx.substDead, if_neg hd, Option.map_some, Option.some.injEq]
@@ -706,7 +707,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       exact BC.Copyable.mapOpt (hcopy₀ hc) (fun α _ => ⟨_, rfl⟩)
     · intro hc
       have hρ := BC.Forgettable.substLifetimesR (Equiv.swap γ γ₀) (hF₁ hc)
-      have hfixE : ∀ a ∈ (K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
+      have hfixE : ∀ a ∈ (K.toLftCtx.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
           (BC.LftVarConstraint.mapFree K.endLft C₀))).live, (Equiv.swap γ γ₀) a = a := by
         intro a ha
         rcases BC.LftLive.addLives_iff.mp (BC.LftCtx.live_extend_sub ha) with ha | ha

@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 /-- Compatibility follows from preserved shapes and the two genuine local
     well-formedness facts, not from an assumed ordinary subtype. -/
 theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γwf : LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : CurrentViews D Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -24,7 +24,7 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- All old shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
 theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γ Γwf : LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -148,26 +148,30 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hex hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hex hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
-  | cons hv hσ hlenτ hc hlen hs ih =>
+        (Values.WellFormed.get hsrc.1 i (by omega))
+        (Values.WellFormed.get hw.1 i hi)
+  | adtExists hv hσ hT hn hne hs =>
+      rw [hv] at hrel
+      obtain ⟨ws, rfl, -⟩ := hrel.adt
+      exact .adtExists rfl hσ hT hn hne hs
+  | cons hv hσ hlenτ hc hcons hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
+      refine .cons rfl hσ hlenτ hc hcons (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+        (Values.WellFormed.get hsrc.1 i (by omega))
+        (Values.WellFormed.get hw.1 i hi)
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc

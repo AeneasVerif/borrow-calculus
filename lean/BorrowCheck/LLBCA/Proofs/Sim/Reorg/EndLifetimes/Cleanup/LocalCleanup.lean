@@ -167,11 +167,12 @@ private theorem DirectSimpleEnd.singleton_inv
         exact .cyclicMutLoan hread hmem hdead hwrite), hΩ⟩
 
 theorem Value.simpleEndRun
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {v : Value}
     (hvalid : v.AllValidLifetimes Γ)
     (hhard : v.NoHardPendingIn (Γ.killSet Alpha))
     (hfuture : ∀ {P : PathElems} {w : Value}, Read v P w →
-      w.PendingFutureValid (Γ.killSet Alpha)) :
+      w.PendingFutureValid (Γ.killSet Alpha))
+    (hlists : ∀ η ∈ v.hiddenLists, BC.LftLive (Γ.killSet Alpha) η) :
     ∃ v',
       SimpleValueEnd (Γ.killSet Alpha) v v' ∧
       v'.AllValidLifetimes Γ ∧
@@ -185,6 +186,9 @@ theorem Value.simpleEndRun
         intro π w hr
         obtain ⟨hpos, hi⟩ := hr.singleton_inv
         exact hfuture hi)
+      (fun hr η hη => by
+        obtain ⟨hpos, hi⟩ := hr.singleton_inv
+        exact hlists η (Value.mem_hiddenLists.mpr ⟨_, _, _, _, _, _, _, _, _, hi, hη⟩))
   have key : ∀ {Ω'},
       SimpleReorgEnd (Γ.killSet Alpha)
         (singletonEnv v) Ω' →

@@ -291,12 +291,12 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
 /-- Original opaque provenance for an actual initial-view write, using the
 universal validity and frozen guards retained by its real construction. -/
 theorem initial_write_var_frozen
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
+    {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ₀ τ'₀ τ : BC.Value}
-    (hf : Γ₀.frozen ⊆ Γ.frozen) (hlc : τ₀.ClosedIn [])
+    (hf : Γ₀.frozen ⊆ Γ.frozen) (hhidden : Γ₀.hidden ⊆ Γ.hidden) (hlc : τ₀.ClosedIn [])
     (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
-    (hguard : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
+    (hguard : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -307,8 +307,8 @@ theorem initial_write_var_frozen
     obtain ⟨he, hv⟩ := hread.shrBorrow_eq
     cases hv
   · intro hold
-    have hambient := Value.Frozen.mono hf hold
-    have hvalid := hlive Γ₀.frozenOnly (bc_frozen_valid hlc hold.2.1)
+    have hambient := Value.Frozen.mono hf hhidden hold
+    have hvalid := hlive Γ₀.hiddenFrozen.frozenOnly (bc_frozen_valid hlc hold.2.1)
     exact ⟨hold.1, bc_frozen_intersection (hguard hambient.2.1) hvalid, hold.2.2⟩
 
 theorem initial_write_binding_validity
@@ -364,6 +364,6 @@ theorem initial_write_support
     obtain ⟨he, hv⟩ := hread.shrBorrow_eq
     cases hv
   · intro hold
-    exact ⟨hold.1, hfrozen Γ₀ hold.2.1, hold.2.2⟩
+    exact ⟨hold.1, hfrozen Γ₀.hiddenFrozen hold.2.1, hold.2.2⟩
 
 end BorrowCheck.LLBCA.Call

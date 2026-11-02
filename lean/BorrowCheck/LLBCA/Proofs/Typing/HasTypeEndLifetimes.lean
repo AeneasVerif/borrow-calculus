@@ -431,7 +431,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
       | fnPtr hsource _ _ _ _ => cases hsource
-  | adt hsource hout hlenα hαs hlenτ hendsτ hlenυ hendsυ ih =>
+  | adt hsource hout hlenα hαs hlenτ hendsτ hlenυ hendsυ hpin ih =>
       subst_vars
       simp only [Value.toBC, coeLft_eq_map] at hwf hl hbc ⊢
       refine ((BC.Value.EndLifetimes.adt rfl rfl ?_ ?_ hlenτ hendsτ).relatedRec hD hwf hl hbc).1
@@ -439,7 +439,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro i hi
         exact hαs i hi
   | cons hsource hout hlenτ hcompτ hlenυ hendsυ ih =>
-      rename_i T n τs ρs υs υs'
+      rename_i T n τs ρs υs υs' ηs τ_h_0?
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨σs, ws, rfl, hlenBC, hlenυBC, hcompBC, hendsυBC⟩ := hbc.cons_inv

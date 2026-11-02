@@ -7,16 +7,17 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRe
 namespace BorrowCheck.LLBCA
 
 theorem PlaceEval.cml_step
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
+    {Γ : LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Value}
     {suffix : List BC.Value} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
+    {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
     (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix) P .immut
-      (.adt T n cons αs τs values) π) :
+      (.adt T n cons αs τs values ηs τ_h_0?) π) :
     ∃ π_b β promise₀ promise current₀ current child,
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) ∧
       PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) child P .immut
-        (.adt T n cons αs τs values) π := by
+        (.adt T n cons αs τs values ηs τ_h_0?) π := by
   cases hp with
   | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
@@ -29,7 +30,7 @@ theorem PlaceEval.cml_step
   | fieldTuple he hi hP hp | fieldAdt he hi hP hp => cases he
 
 theorem Env.WellFormed.cml_payload_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allow : Bool}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {γ : Option Lifetime}
     {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value}
     {child : Value}
@@ -47,7 +48,7 @@ theorem Env.WellFormed.cml_payload_observation
   exact BC.SubtypeM.transRule hloan hs
 
 theorem MatchPreparation.read_cmb
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value} {child : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child)) :
@@ -68,7 +69,7 @@ theorem MatchPreparation.read_cmb
   exact ⟨c, hr'⟩
 
 theorem MatchPreparation.read_cml
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {future : BC.Value} {suffix : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -92,7 +93,7 @@ theorem MatchPreparation.read_cml
     through a second source-table pass. Both passes are actual checked mixed
     preparation steps; neither equates a table with its own target payload. -/
 theorem MatchPreparation.finish_cyclic_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

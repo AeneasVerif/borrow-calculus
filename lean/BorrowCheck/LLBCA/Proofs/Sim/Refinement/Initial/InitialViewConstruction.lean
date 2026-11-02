@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransp
 namespace BorrowCheck.LLBCA
 
 theorem EnvWrite.initialViews_at
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hread : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -30,14 +30,14 @@ theorem EnvWrite.initialViews_at
     conversion preserves opaque and retained typing contracts; the explicit
     frozen-type guard protects named values. -/
 theorem Write.initial_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet} {allowDead : Bool}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
     (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀)
-    (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
+    (hfrozen : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target)
     (hsrc : source.WellFormed D Δ Γ Α allowDead) :
     target.WellFormed D Δ Γ Α allowDead := by
@@ -126,22 +126,20 @@ theorem Write.initial_wellFormed
       have hchild := Values.WellFormed.get hsrc i hi
       rw [heq] at hchild
       exact Values.WellFormed.set hsrc hi (ih hr hchild rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs τ_h_0? i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+      obtain ⟨hvals, hτsWf, T_d, hT, hshape, hn, hτs, hαs, hηs, hfold, hlenf, hcomp, htyped, hpin,
+        hpinNone⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
-      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
-        Values.WellFormed.set hvals hi (ih hr hchild rfl), hhead⟩
-      dsimp only
-      intro τf hf
-      obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
-      refine ⟨by simpa using hlen, ?_, ?_⟩
-      · intro k hk hk'
+      refine ⟨Values.WellFormed.set hvals hi (ih hr hchild rfl), hτsWf, T_d, hT, hshape, hn, hτs,
+        hαs, hηs, hfold, by simpa using hlenf, ?_, ?_, hpin, hpinNone⟩
+      · dsimp only
+        intro k hk hk'
         have hk₀ : k < vs.length := by simpa using hk
         by_cases hki : k = i
         · subst k
@@ -149,28 +147,30 @@ theorem Write.initial_wellFormed
           rw [heq] at hold
           simpa only [List.getElem_set_self] using hrel.compatType_exact hold
         · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
-      · intro hfalse k hk hk'
+      · intro αs' hαs'
+        dsimp only
+        intro k hk hk'
         have hk₀ : k < vs.length := by simpa using hk
         by_cases hki : k = i
         · subst k
-          have hold := htyped hfalse i hi hk'
+          have hold := htyped αs' hαs' i hi hk'
           rw [heq] at hold
           simpa only [List.getElem_set_self] using hrel.hasType_exact hold
-        · simpa [List.getElem_set, Ne.symm hki] using htyped hfalse k hk₀ hk'
+        · simpa [List.getElem_set, Ne.symm hki] using htyped αs' hαs' k hk₀ hk'
 
 /-- Construct a checked initial step at an arbitrary physical path. The
     replacement's actual shared link is supplied against the source, while all
     enclosing binding guards are derived, including anonymous and outer-frame
     obligations. -/
 theorem EnvWrite.initialRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
-    (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
+    (hfrozen : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
     (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     Refine D Δ Γ Ω Ω' := by

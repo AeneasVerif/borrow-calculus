@@ -81,19 +81,24 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
   | .box v => v.WeakWellFormed D Δ
-  | .adt T n cons αs? τs vs =>
+  | .adt T n cons αs? τs vs ηs τ_h_0? =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
         (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
           let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
-          ∀ τf, T_d.fieldTypes n αs τs = τf →
+          ∀ τf, T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n) = τf →
             vs.length = τf.length ∧
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),
               CompatType D vs[k] τf[k]) ∧
       Values.WeakWellFormed D Δ vs ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) ∧
+      -- the pinned header of a folded value with a non-empty hidden list is well formed
+      (∀ αs, αs? = some αs ∧ cons = false ∧ ηs ≠ [] →
+        ∀ τ_h_0 ∈ τ_h_0?, BC.Value.WellFormed D Δ.toBC τ_h_0) ∧
+      -- the pin is present only for a folded value with a non-empty hidden list
+      (cons = true ∨ ηs = [] → τ_h_0? = none)
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       CompatType D v τ ∧ v.WeakWellFormed D Δ ∧

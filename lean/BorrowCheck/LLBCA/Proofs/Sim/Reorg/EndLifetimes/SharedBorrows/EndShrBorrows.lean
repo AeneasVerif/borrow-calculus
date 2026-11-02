@@ -49,9 +49,9 @@ noncomputable def Value.endHardShrBorrows
       .deadShrBorrow α τ₀ τ
   | .box inner =>
       .box (inner.endHardShrBorrows Γ)
-  | .adt T n? cons αs τs vs =>
+  | .adt T n? cons αs τs vs ηs τ_h_0? =>
       .adt T n? cons αs τs
-        (Values.endHardShrBorrows Γ vs)
+        (Values.endHardShrBorrows Γ vs) ηs τ_h_0?
   | .bot none τ => .bot none τ
   | .bot (some inner) τ =>
       .bot (some (inner.endHardShrBorrows Γ)) τ
@@ -137,7 +137,7 @@ def Value.NoHardShrBorrow
   | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .deadShrBorrow _ _ _ => True
   | .box inner => inner.NoHardShrBorrow Γ
-  | .adt _ _ _ _ _ vs => Values.NoHardShrBorrow Γ vs
+  | .adt _ _ _ _ _ vs _ _ => Values.NoHardShrBorrow Γ vs
   | .bot none _ => True
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Γ
@@ -201,7 +201,7 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
               exact ⟨hall head (by simp),
                 ihList (fun w hw => hall w (by simp [hw]))⟩
         exact build vs hcomponents
-    | adt T n? cns αs τs vs =>
+    | adt T n? cns αs τs vs ηs =>
         have hcomponents : ∀ w ∈ vs,
             (w.endHardShrBorrows Γ).NoHardShrBorrow Γ := by
           intro w hw
@@ -360,7 +360,7 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       have hsize := Values.getElem_sizeOf_lt vs i hi
       exact Value.NoHardShrBorrow.of_reads (v := vs[i])
         (fun hr => h (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr))
-  | adt T n cons αs ts vs =>
+  | adt T n cons αs ts vs ηs =>
       apply Values.NoHardShrBorrow.of_get
       intro i hi
       have hsize := Values.getElem_sizeOf_lt vs i hi

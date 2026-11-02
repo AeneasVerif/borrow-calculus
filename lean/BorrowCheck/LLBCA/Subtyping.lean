@@ -2,6 +2,8 @@ module
 
 public import Mathlib.Data.Finset.Basic
 public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.LLBCA.Hidden
+public import BorrowCheck.BC.ExtSubtyping
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.WellFormed
@@ -11,7 +13,7 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftDead LftGe LftLe)
+open BorrowCheck.BC (LftDead LftGe LftLe)
 
 mutual
 /-- `Γ ⊢ valid(v)` — every inspected lifetime is empty or live in `Γ`.
@@ -72,10 +74,13 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧ v_c.AllValidLifetimes Γ ∧
         τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimes Γ v
-  | .adt _ _ _ none _ vs => Values.AllValidLifetimes Γ vs
-  | .adt _ _ _ (some αs) τs vs =>
+  | .adt _ _ _ none _ vs ηs _ =>
+      Values.AllValidLifetimes Γ vs ∧ ∀ η ∈ ηs, BC.LftLive Γ η
+  | .adt _ _ _ (some αs) τs vs ηs τ_h_0? =>
       (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
-      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs ∧
+      (∀ η ∈ ηs, BC.LftLive Γ η) ∧
+      ∀ τ_h_0, τ_h_0? = some τ_h_0 → τ_h_0.AllValidLifetimes Γ
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
   | .fnPtr _ τs τ_fn τ_fn_0 =>
@@ -387,18 +392,36 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
       {αs' : List (Option Lifetime)} {τs' τf : List BC.Value}
-      {vs : List Value},
-      v = .adt T n cons αs? τs vs →
+      {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      v = .adt T n cons αs? τs vs ηs τ_h_0? →
       τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hn : n < T_d.constructors.length) →
-      T_d.fieldTypes n αs' τs' = τf →
+      T_d.ctorExists n = [] →
+      /- `σ` has no entry for the existential lifetimes (there is none), hence the
+         empty instantiation `[]`. -/
+      T_d.fieldTypes n αs' τs' [] = τf →
       (hlen : vs.length = τf.length) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
         SharedSubtypeVT D Δ Γ vs[k] τf[k]) →
+      SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-Adt-Exists: a folded value of a constructor with existential
+      lifetimes is viewed through its pinned header only (its fields are not
+      inspected). The pinned header, unlike the current header, is unchanged by
+      `Subtype-Adt`. -/
+  | adtExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+      {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {vs : List Value} {ηs : List Lifetime} {τ_h_0 : BC.Value},
+      v = .adt T n false (some αs) τs vs ηs (some τ_h_0) →
+      τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      n < T_d.constructors.length →
+      T_d.ctorExists n ≠ [] →
+      BC.SharedSubtype D Δ.toBC Γ τ_h_0 (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Cons: as for `SharedSubtype-Adt`, the two argument vectors are
       related by compatibility rather than by shared subtyping. Everything that
@@ -408,11 +431,12 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
-      {vs : List Value} {μs : List BC.Value},
-      v = .adt T n cons αs? τs vs →
+      {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value} {μs : List BC.Value},
+      v = .adt T n cons αs? τs vs ηs τ_h_0? →
       τ = .cons T n τs' μs →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      (cons = true ∨ ∃ T_d, D.HasTypeDecl T T_d ∧ T_d.ctorExists n = []) →
       (hlen : vs.length = μs.length) →
       (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
       SharedSubtypeVT D Δ Γ v τ
@@ -580,7 +604,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       vl[0] = v_inner →
       vl[(τ_f :: τ_s).length] = v' →
       (∀ i (hi : i < (τ_f :: τ_s).length),
-        Subtype D Δ Γ Α (accumulatedLoanSet Λ vl i) vl[i] vl[i + 1]) →
+        Subtype D Δ Γ.seal Α (accumulatedLoanSet Λ vl i) vl[i] vl[i + 1]) →
       (∀ i (hi : i < (τ_f :: τ_s).length),
         vl[i + 1].toBC = (τ_f :: τ_s)[i]) →
       Subtype D Δ Γ Α Λ v v'
@@ -599,7 +623,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .shrLoan vis' ℓ β v'_inner →
       LftLe Γ α β →
       (vis' = false → LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
-      Subtype D Δ Γ (if vis' then insert β Α else Α) (insert ℓ Λ) v_inner v'_inner →
+      Subtype D Δ Γ.seal (if vis' then insert β Α else Α) (insert ℓ Λ) v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -751,7 +775,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       {v v' v_inner : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan vis ℓ α v_inner →
       LftDead Γ α →
-      Subtype D Δ Γ Α (insert ℓ Λ) v_inner v' →
+      Subtype D Δ Γ.seal Α (insert ℓ Λ) v_inner v' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-VirtualMutableLoan-Right -/
   | virtualMutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -782,7 +806,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       /- Introducing a *hidden* loan requires the same subsumption side condition
          as hiding an existing one in `Subtype-SharedLoan`. -/
       (vis = false → ∃ β ∈ Α, LftLe Γ α β) →
-      Subtype D Δ Γ (if vis then insert α Α else Α) (insert ℓ Λ) v_inner v'_inner →
+      Subtype D Δ Γ.seal (if vis then insert α Α else Α) (insert ℓ Λ) v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Tuple -/
   | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -798,20 +822,28 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
           vs'[i]) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Adt: layout arguments are compatible; folded-to-folded headers
-      additionally compare by BC subtyping. Fields evolve pointwise, and folded
-      targets retain the declared field types. -/
+      additionally compare by BC subtyping. A fold pins the new header, which
+      subtyping then keeps. Fields evolve pointwise, and folded targets retain
+      the declared field types. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {T : String} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
-      {vs vs' : List Value},
-      v = .adt T n cons αs? τs vs →
-      v' = .adt T n cons' αs'? τs' vs' →
+      {vs vs' : List Value} {ηs ηs' : List Lifetime} {τ_h_0? τ'_h_0? : Option BC.Value},
+      v = .adt T n cons αs? τs vs ηs τ_h_0? →
+      v' = .adt T n cons' αs'? τs' vs' ηs' τ'_h_0? →
       (cons = true ↔ αs? = none) →
       (cons' = true ↔ αs'? = none) →
+      Γ.HiddenStep cons ηs cons' ηs' →
+      (cons' = true → ηs' ≠ [] →
+        ∃ T_d, D.HasTypeDecl T T_d ∧ ηs'.length = (T_d.ctorExists n).length) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (∀ αs αs', αs? = some αs → αs'? = some αs' →
         BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) →
+      (cons' = true → τ'_h_0? = none) →
+      (∀ αs', αs'? = some αs' ∧ cons' = false →
+        τ'_h_0? =
+          if cons then (if ηs' ≠ [] then some (.adt T αs' τs') else none) else τ_h_0?) →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length),
         Subtype D Δ Γ Α
@@ -823,7 +855,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
         ∃ T_d αs', αs'? = some αs' ∧ D.HasTypeDecl T T_d ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
-        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
+        ηs'.length = (T_d.ctorExists n).length ∧
+        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' (ηs'.map some) = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             -- `HasType D Δ Γ Α vs'[k] τf[k]`, inlined: it is defined after this
             -- mutual block.
@@ -967,10 +1000,14 @@ inductive Forgettable :
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ_f : BC.Value} {τs : List BC.Value},
+      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {H : Finset Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p →
-      Forgettable D Δ Γ (BC.LftSet.filterLe Γ α Α) true v_c →
+      Value.NotInHiddenLists α v_c → H ⊆ v_c.hiddenLists →
+      BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_c →
+      BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill α) H ∅ ∅) ∅ .regular
+        τ_c τ_p →
+      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α H))
+        (BC.LftSet.filterLe Γ α Α) true v_c →
       BC.Forgettable D Δ.toBC Γ Α inside
         (.mutLoan β (latestFuture τ_f τs)) →
       Forgettable D Δ Γ Α inside v
@@ -1012,21 +1049,28 @@ inductive Forgettable :
       (∀ i (hi : i < vs.length),
         Forgettable D Δ Γ Α inside vs[i]) →
       Forgettable D Δ Γ Α inside v
-  /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
+  /-- Forgettable-MutableBorrow: the structural counterpart of BC's
+      ExtForgettable-MutableBorrow (without reveal): the content may be subtyped, then
+      folded with some lifetimes `H` of its hidden lists, and is forgettable assuming that
+      these lifetimes outlive the borrow (as in ExtForgettable-Cons-Exists). -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value},
+      {τ_p_0 τ_p τ_c : BC.Value} {H : Finset Lifetime},
       v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
-      BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_p →
-      Forgettable D Δ Γ (BC.LftSet.filterLe Γ β Α) true v_c →
+      Value.NotInHiddenLists β v_c → H ⊆ v_c.hiddenLists →
+      BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_c →
+      BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill β) H ∅ ∅) ∅ .regular
+        τ_c τ_p →
+      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β H))
+        (BC.LftSet.filterLe Γ β Α) true v_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {vs : List Value},
-      v = .adt T n cons αs? τs vs →
+      {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      v = .adt T n cons αs? τs vs ηs τ_h_0? →
       D.HasTypeDecl T T_d →
       /- The type arguments carry the declared arity, the value names its
          constructor, and the fields have the declared layout -- the same facts
@@ -1057,7 +1101,8 @@ inductive Forgettable :
 end
 
 /-- Successive subtyping steps whose targets realize the stored BC future
-    views, ending at `v_f`. The intermediate values are valid in some lifetime
+    views, ending at `v_f`. Only the first step is in `Γ`, the following ones are
+    in `Γ.seal`. The intermediate values are valid in some lifetime
     context (`∃ Γ'. Γ' ⊢ valid(v')`). -/
 @[typst "psubtyped_val_sequence" [true, true, true, true, true, true, true, true] false]
 def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
@@ -1066,7 +1111,7 @@ def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.
   | τ :: τ_seq, v_f =>
       ∃ v', Subtype D Δ Γ Α Λ v v' ∧ v'.toBC = τ ∧
         (∃ Γ' : LftCtx, v'.AllValidLifetimes Γ') ∧
-        subtypedValSequence D Δ Γ Α (Λ ∪ v.loanSet) v' τ_seq v_f
+        subtypedValSequence D Δ Γ.seal Α (Λ ∪ v.loanSet) v' τ_seq v_f
 
 /-- Typing of an LLBC^α value as a BC type: exact conversion followed by
     ordinary BC subtyping. -/
@@ -1177,6 +1222,7 @@ attribute [docRule "SharedLoan-Left"] SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Right"] SharedSubtypeVT.shrLoanRight
 attribute [docRule "Adt"] SharedSubtypeVT.adt
+attribute [docRule "Adt-Exists"] SharedSubtypeVT.adtExists
 attribute [docRule "Cons"] SharedSubtypeVT.cons
 attribute [docRule "Symbolic-Elim"] SharedSubtypeVT.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtypeVT.symbolicSubtype

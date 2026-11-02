@@ -34,10 +34,13 @@ def documentSections : List (String × List Lean.Name) :=
            as two figures: the subtyping rules and, from `@[docFigure]` on, the
            additional rules for shared subtyping. -/
         ``BC.Compat, ``BC.SubtypeM, ``BC.Forgettable,
+        /- `BC.ExtSubtypeV` is deliberately omitted, as `BC.SubtypeMV`. `BC.ExtSubtype`
+           renders as two figures, as `BC.SubtypeM`. -/
+        ``BC.ExtSubtype, ``BC.ExtForgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
-        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock, ``BC.NoShared,
         ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,

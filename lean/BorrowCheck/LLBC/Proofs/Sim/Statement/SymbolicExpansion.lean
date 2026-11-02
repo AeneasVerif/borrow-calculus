@@ -154,7 +154,7 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       exact .box rfl (ih hw) he
   | adt hv htypes hvalues ht hc he ih =>
       subst hv
-      rename_i T n cons αs ts ts' vs ws
+      rename_i T n cons αs ts ts' vs ηs τ_h_0? ws
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expandFn]
       have hchildren : ∀ k (hk : k < (vs.map (Value.expandFn s b)).length),
@@ -170,7 +170,7 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
             ((List.length_map ..).trans hvalues) ?_ hchildren he
           intro j hj
           simp only [List.getElem_map]
-          exact metadata_layout hD (((hw.2.2 _ (List.getElem_mem (by simpa using hj))))).toV
+          exact metadata_layout hD (((hw.2.2.1 _ (List.getElem_mem (by simpa using hj))))).toV
             (ht j (by simpa using hj)) s b
       | true =>
           simp only [↓reduceIte]
@@ -240,17 +240,21 @@ private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {ts ts' : List BC.Value} {vs ws : List Value}
-    (hD : D.WellFormed) (hw : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ)
+    {ts ts' : List BC.Value} {vs ws : List Value} {ηs : List Lifetime}
+    {τ_h_0? τ_h_0?' : Option BC.Value}
+    (hD : D.WellFormed) (hw : (Value.adt T n cons αs ts vs ηs τ_h_0?).WeakWellFormed D Δ)
     (hlen : ts.length = ts'.length)
     (hargs : ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i])
     (hchildren : Values.WeakWellFormed D Δ ws)
     (hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (ws.map Value.toBC))
-    (hargsW' : ∀ τ ∈ ts', τ.WellFormed D Δ.toBC) :
-    (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ ∧
-      BC.Compat D (Value.adt T n cons αs ts vs).toBC
-        (Value.adt T n cons αs ts' ws).toBC := by
-  obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩ := hw
+    (hargsW' : ∀ τ ∈ ts', τ.WellFormed D Δ.toBC)
+    (hpinWf' : ∀ αs', αs = some αs' ∧ cons = false ∧ ηs ≠ [] →
+      ∀ τ_h_0 ∈ τ_h_0?', BC.Value.WellFormed D Δ.toBC τ_h_0)
+    (hpinNone' : cons = true ∨ ηs = [] → τ_h_0?' = none) :
+    (Value.adt T n cons αs ts' ws ηs τ_h_0?').WeakWellFormed D Δ ∧
+      BC.Compat D (Value.adt T n cons αs ts vs ηs τ_h_0?).toBC
+        (Value.adt T n cons αs ts' ws ηs τ_h_0?').toBC := by
+  obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf, hpinWf, hpinNone⟩ := hw
   have hchoose : (αs.getD (List.replicate Td.lifetimes.length none)).length =
       Td.lifetimes.length := by
     cases αs with
@@ -274,30 +278,34 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hshapes : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
     have hs := hheader.toShape
     simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs
-  have hnew : (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ := by
-    refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht, hn, ?_⟩, hchildren, hargsW'⟩
+  have hnew : (Value.adt T n cons αs ts' ws ηs τ_h_0?').WeakWellFormed D Δ := by
+    refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht, hn, ?_⟩, hchildren, hargsW', hpinWf',
+      hpinNone'⟩
     dsimp only
     intro fields he
     subst fields
     obtain ⟨hlenf, hf⟩ := hf _ rfl
     have hlenf' :
-        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts).length =
-        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts').length := by
+        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts
+          (Td.emptyExistsArgs n)).length =
+        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts'
+          (Td.emptyExistsArgs n)).length := by
       simp [BC.TypeDecl.fieldTypes]
     have hlenv : vs.length = ws.length := by simpa using hcomp.length_eq
     refine ⟨by omega, ?_⟩
     intro i hi hif
     have hiv : i < vs.length := by omega
     have hif' : i < (Td.fieldTypes n
-        (αs.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
+        (αs.getD (List.replicate Td.lifetimes.length none)) ts
+        (Td.emptyExistsArgs n)).length := by omega
     have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd
       (by rw [← coeLft_eq_map]; exact hheaderSrc) (by rw [← coeLft_eq_map]; exact hheaderWf)
       hshapes (fun τ hτ => (hargsWf τ hτ).closed) (fun τ hτ => (hargsW' τ hτ).closed) i hif' hif
     have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
     simp only [List.get_eq_getElem, List.getElem_map] at hchild
     exact hchild.symm.trans ((hf i hiv hif').trans hfield)
-  have hold : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ :=
-    ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
+  have hold : (Value.adt T n cons αs ts vs ηs τ_h_0?).WeakWellFormed D Δ :=
+    ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf, hpinWf, hpinNone⟩
   exact ⟨hnew, (repr_adt_fold hd hold).trans (hheader.trans (repr_adt_fold hd hnew).symm)⟩
 
 mutual
@@ -520,22 +528,28 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         wellFormed_expand hD s b hw.2.1, hf.symm.trans (hw.2.2.1.trans hf₀),
         wellFormed_expand hD s b hw.2.2.2.1, hcurrent⟩,
         .mutBorrow rfl rfl hf hcomp⟩
-  | adt T n cons αs ts vs =>
+  | adt T n cons αs ts vs ηs τ_h_0? =>
       obtain ⟨hnew, hcomp⟩ := values_weak_compat hD s b vs hw.2.1
       simp only [Value.expandFn]
       cases cons with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte]
-          refine adt_weak_compat hD hw (List.length_map ..).symm ?_ hnew hcomp ?_
+          refine adt_weak_compat hD hw (List.length_map ..).symm ?_ hnew hcomp ?_ ?_ ?_
           · intro i hi
             simp only [List.getElem_map]
-            exact (metadata_compat s b _ (((hw.2.2 _ (List.getElem_mem hi)))).toV).symm
+            exact (metadata_compat s b _ (((hw.2.2.1 _ (List.getElem_mem hi)))).toV).symm
           · intro τ hτ
             obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
-            exact wellFormed_expand hD s b (hw.2.2 τ₀ h₀)
+            exact wellFormed_expand hD s b (hw.2.2.1 τ₀ h₀)
+          · intro αs' h τ hτ
+            obtain ⟨τ₀, h₀, rfl⟩ := Option.mem_map.mp hτ
+            exact wellFormed_expand hD s b (hw.2.2.2.1 αs' h τ₀ h₀)
+          · intro h
+            rw [hw.2.2.2.2 h, Option.map_none]
       | true =>
           simp only [↓reduceIte]
-          exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp hw.2.2
+          exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp hw.2.2.1
+            hw.2.2.2.1 hw.2.2.2.2
   | bot ov τ =>
       cases ov with
       | none =>
@@ -861,6 +875,39 @@ theorem envRead_back {Ω : Env} {ρ : Path} {w : Value}
       refine ⟨⟨ρ.pos, P⟩, v, .base hroot hread, ?_, hw, hs⟩
       simp only [envContract, hroot, hP]
 
+/-- Expansion keeps `Value.StrongAdtHere` at an unselected node. -/
+theorem strongAdtHere_expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {s : SymbolId} {b : Bool} {v : Value} (hw : v.WeakWellFormed D Δ)
+    (hsa : v.StrongAdtHere D) (hs : selected s v = false) :
+    (v.expandFn s b).StrongAdtHere D := by
+  intro T' n' cons' αs' τs' vs' ηs' p' he
+  cases v with
+  | adt T n cons αs τs vs ηs p =>
+      obtain ⟨h₁, h₂, h₃⟩ := hsa T n cons αs τs vs ηs p rfl
+      have hc := (weak_compat hD s b _ hw).2
+      simp only [Value.expandFn] at he
+      simp only [Value.adt.injEq] at he
+      obtain ⟨rfl, rfl, rfl, rfl, -, -, rfl, hp⟩ := he
+      refine ⟨h₁, h₂, fun αs₀ τ hα hcons hη hτ => ?_⟩
+      subst hcons
+      simp only [Bool.false_eq_true, ↓reduceIte] at hp
+      subst hp
+      obtain ⟨τ₀, h₀, rfl⟩ := Option.map_eq_some_iff.mp hτ
+      have hwfτ := hw.2.2.2.1 αs₀ ⟨hα, rfl, hη⟩ τ₀ h₀
+      exact (metadata_compat s b τ₀ hwfτ.toV).trans ((h₃ αs₀ τ₀ hα rfl hη h₀).trans hc)
+  | ifThenElse s' b' c τ_i_0 τ =>
+      have hne : s ≠ s' := by simpa only [selected, beq_eq_false_iff_ne] using hs
+      simp [Value.expandFn, hne] at he
+  | lit | var | tuple | mutLoan | cyclicMutLoan | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
+  | fnPtr =>
+      simp [Value.expandFn] at he
+  | bot ov τ =>
+      cases ov with
+      | none => simp [Value.expandFn] at he
+      | some w => simp [Value.expandFn] at he
+
 theorem env_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Ω.WeakWellFormed D Δ Γ) (s : SymbolId) (b : Bool) :
     (Ω.expandFn s b).WeakWellFormed D Δ Γ := by
@@ -878,6 +925,9 @@ theorem env_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨π, v, hread, he, heads hw.declsWf (hw.read hread) s b hs⟩
   · intro π ρ ρ' v v' he he' hr hr' hv hv'
     exact he'.symm.trans he
+  · intro ρ w hr
+    obtain ⟨π, v, hread, -, rfl, hs⟩ := envRead_back s b hr
+    exact strongAdtHere_expand hw.declsWf (hw.read hread) (hw.strongAdt hread) hs
 
 private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {tf : BC.Value}

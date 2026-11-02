@@ -12,14 +12,14 @@ The specialized source interface retains arbitrary injective runtime namespaces.
 Its transport certificate is constructed from the CALL clauses by
 callee_sourceTransport; no framed body witness is a premise. -/
 theorem callee_body_simulation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
     (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
   source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
 
 theorem call_simulation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {f : String}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     (hs : s = .call p f αs τs ops)
@@ -27,7 +27,7 @@ theorem call_simulation
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     StmtSim D Δ Γ n Ω s := by
-  intro ν hinj hi Out hbc
+  intro ν hinj hseal hi Out hbc
   subst s
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
     intro q hq P name w hr
@@ -36,18 +36,18 @@ theorem call_simulation
     call_frozen_induction_step hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hτsym hi.core.wellFormedAndLive.tyVarsWf
-      (fun _ h => h) (fun _ h => h) hi hv hbc
+      (fun _ h => h) (fun _ h => h) (fun _ h => h) hseal hi hv hbc
   exact ⟨out, he, ho⟩
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`.** -/
 theorem callPtr_simulation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {αs : List Lifetime}
     {ops : List BC.Operand} (hs : s = .callPtr p op αs ops)
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     StmtSim D Δ Γ n Ω s := by
-  intro ν hinj hi Out hbc
+  intro ν hinj hseal hi Out hbc
   subst s
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
     intro q hq P name w hr
@@ -59,7 +59,7 @@ theorem callPtr_simulation
       (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf
-      (fun _ h => h) (fun _ h => h) hi hv hbc
+      (fun _ h => h) (fun _ h => h) (fun _ h => h) hseal hi hv hbc
   exact ⟨out, he, ho⟩
 
 end BorrowCheck.LLBCA.Call

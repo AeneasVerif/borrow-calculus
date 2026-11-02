@@ -64,7 +64,7 @@ theorem BC.Value.WellFormedL.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
     Weak WF supplies cons/list consistency throughout recursive conversion,
     excluding malformed nested ADTs as well as malformed roots. -/
 theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
+    {Γ : BC.LftCtx} {v : Value} {τ_v : BC.Value}
     (hwf : v.WeakWellFormed D Δ)
     (hal : Value.AllValidLifetimes Γ v) (h : v.toBC = τ_v) :
     τ_v.AllValidLifetimes Γ := by
@@ -207,7 +207,7 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .box rfl (ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
             omega) hwf hal rfl)
-      | adt T index cons αs τs vs =>
+      | adt T index cons αs τs vs ηs =>
           cases cons with
           | false =>
               cases αs with
@@ -221,8 +221,8 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               have hvs : Values.AllValidLifetimes Γ vs := by
                 cases αs with
-                | none => exact hal
-                | some αs => exact hal.2.2
+                | none => exact hal.1
+                | some αs => exact hal.2.2.1
               simp only [Value.toBC]
               refine .cons rfl (fun i hi => ?_)
               have hi' : i < vs.length := by simpa only [List.length_map] using hi

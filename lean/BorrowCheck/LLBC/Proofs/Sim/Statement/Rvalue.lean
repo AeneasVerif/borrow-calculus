@@ -16,14 +16,15 @@ private theorem fresh_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hEnv : EnvToLLBC D Δ Ω_r Ω_l) (hf : Ω_r.FreshLoan ℓ) : Ω_l.FreshLoan ℓ := by
   simpa only [Env.FreshLoan, LLBC.Env.FreshLoan, hEnv.loans_eq] using hf
 
-private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π : Path} {v : Value} {w : LLBC.Value} {τ : BC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hs : SharedSubtypeVT D Δ Γ v τ) (he : ToLLBC D Δ v w) :
     w.Compatible D (τ.subst Δ.layoutSubst) := by
-  exact hs.compatible_from_weak hinv.1.declsWf hinv.1.tyVarsWf (hinv.1.read hr) he
+  exact hs.compatible_from_weak hinv.1.declsWf hinv.1.tyVarsWf (hinv.1.read hr)
+    (hr.strongAdt hinv.1.strongAdt) he
 
-private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {π π' : Path} {π_l : LLBC.Path}
     {v_l v_a : Value} {w_l : LLBC.Value} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {β : Lifetime} {P : Projs} {τ_c : BC.Value}
@@ -45,7 +46,7 @@ private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 
 /-- Every source rvalue transfers from an arbitrary related initial target. -/
-theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalRv D Δ Γ Ω_r rv v Ω'_r) :
@@ -305,7 +306,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨.box id_box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l hfresh rfl,
         .box rfl hrel rfl, hfinal⟩
 
-theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
     (hctx : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalRv D Δ Γ Ω_r rv v Ω'_r) :
@@ -346,7 +347,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hrv; subst hv
       obtain ⟨π_l, w_a, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
       have hcompat := hs.compatible_from_weak hctx.1.declsWf hctx.1.tyVarsWf
-        (hctx.1.read hp.read_at_output) hrel
+        (hctx.1.read hp.read_at_output) (hp.read_at_output.strongAdt hctx.1.strongAdt) hrel
       have hnew : ToLLBC D Δ (.shrLoan true ℓ (some α) v_a) (.shrLoan ℓ w_a) :=
         .shrLoan rfl hrel rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
@@ -564,7 +565,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- An aborting rvalue evaluation is simulated by an aborting one: the operands
     evaluate to the same literals, so the abort condition is the same. -/
-theorem EvalRvAbort.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRvAbort.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue}
     (hctx : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalRvAbort D Δ Γ Ω_r rv) :

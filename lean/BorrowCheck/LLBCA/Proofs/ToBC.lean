@@ -40,10 +40,10 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (mutBorrow : ∀ {ℓ α₀ α τ_p_0 τ_p inner τ_c},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p inner → inner.toBC = τ_c →
       τ = .mutBorrow α τ_p τ_c → P)
-    (adt : ∀ {T index αs? τs vs},
-      v = .adt T index false αs? τs vs → τ = .adt T (αs?.getD []) τs → P)
-    (cons : ∀ {T index αs? τs vs} {fields : List BC.Value},
-      v = .adt T index true αs? τs vs → (hlen : vs.length = fields.length) →
+    (adt : ∀ {T index αs? τs vs ηs τ_h_0?},
+      v = .adt T index false αs? τs vs ηs τ_h_0? → τ = .adt T (αs?.getD []) τs → P)
+    (cons : ∀ {T index αs? τs vs ηs τ_h_0?} {fields : List BC.Value},
+      v = .adt T index true αs? τs vs ηs τ_h_0? → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
       τ = .cons T index τs fields → P)
     (deadMutBorrow : ∀ {α τ_p_0 τ_p τ_c_0 τ_c},
@@ -175,7 +175,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact cyclicResBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | box inner =>
       exact box rfl rfl (by simpa only [Value.toBC] using h.symm)
-  | adt T index flag αs? τs vs =>
+  | adt T index flag αs? τs vs ηs τ_h_0? =>
       cases flag with
       | false =>
           cases αs? with

@@ -23,20 +23,20 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
     {τs τs₀ : List BC.Value}
-    {vs : List Value} {π_v : Path}
+    {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value} {π_v : Path}
     (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
-    (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs τ_h_0?) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
-      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l,
       Refine D Δ Γ Ω Ω_l ∧
       Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
-  rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
-  · obtain ⟨Ω_l, hr, hi, he, -⟩ := hphysical.refines hT hinv
+  rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
+  · obtain ⟨Ω_l, hr, hi, he, -⟩ := hphysical.refines hT hex hinv
     exact ⟨Ω_l, hr, hi, he⟩
   · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, -, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
@@ -58,7 +58,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       placeEval_shared_subtype hwf hinv.borrowDepAcyclic hacc_w (.immut rfl rfl) _
         hview_w (.deref :: Q) rfl (.shrBorrow (some α₀) σ) rfl
         π_b π_b hal hal_w hread
-    obtain ⟨c', cons', αs', τs', vs', π'', hc, hpe', -⟩ :=
+    obtain ⟨c', cons', αs', τs', vs', ηs', τ'_h_0?, π'', hc, hpe', -⟩ :=
       hpe.normalize_adt_aux Ω.loanSet.card hwf hinv.borrowDepAcyclic
         (Finset.empty_subset _) (by simp) hT (Or.inl rfl)
         hread hview hlv Env.ZeroReach.empty
@@ -75,11 +75,11 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
       .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl rfl) hlocal.2.1
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
-        (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
+        (.cons T c τs (T_d.fieldTypes c αs τs [])) (.shrBorrow (some α₀) σ') :=
       .derefShrBorrow (α := some α₀) rfl rfl rfl hwr_b
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, -, hη, -, -, -⟩ :=
       shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
-        hbelow (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hpe' hwrite_w
+        hbelow (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hex hpe' hwrite_w
     obtain ⟨τ₁, hr₁, -, -⟩ := hprep.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
@@ -90,7 +90,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := hwhole.shrBorrow_components.2
     apply hprep.finish_visible_constructor hinv hfind hread hspine
-      hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+      hacc_b hD hT hc hex hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
     obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩

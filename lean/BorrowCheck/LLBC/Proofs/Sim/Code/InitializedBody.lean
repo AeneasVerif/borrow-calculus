@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- Initialize the actual callee frame, transport its entry subtype, and use
     the source body's code-parametric IH for the canonical target body. -/
-theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
+theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
     {Ω Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs_l : List BC.Lifetime} {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
@@ -52,8 +52,13 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     htypeRel.length_eq.symm.trans (by simpa only [List.length_map] using hτ)
   have htypes := declared_types_subst_wellFormed hs.declsWf hwf hτ hst hwargs
   have hframeState : ExecutionState D Δ Γ.freeze
-      ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) :=
-    weak_callee_entry (by simpa only [← hi] using hheld) htypes
+      ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) := by
+    have hentry := weak_callee_entry (by simpa only [← hi] using hheld) htypes
+    have hctx : BC.Ctx.Le Γ.toLftCtx Γ.freeze.toLftCtx :=
+      ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    have hle : Γ.toLftCtx.Le Γ.freeze.toLftCtx :=
+      ⟨fun _ h => h, fun _ h => Finset.mem_union_right _ h, fun _ _ h => hctx.lftLe h⟩
+    exact ⟨hentry.1.recontextualize (hs.1.tyVarsWf.mono hs.declsWf hle), hentry.2⟩
   let ρ := LLBC.FunDecl.callSubst f_d αs_l τs_l
   let Ω_init_l := (LLBC.FunDecl.envCall f_d ρ ws).pushCallFrame Ω_m_l
   let b_l := BC.Block.subst ρ f_d.body
@@ -93,7 +98,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
-theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx}
+theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : LftCtx}
     {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}

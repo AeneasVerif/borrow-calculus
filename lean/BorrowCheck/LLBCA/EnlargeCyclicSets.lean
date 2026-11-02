@@ -1,13 +1,12 @@
 module
 
 public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.LftCtx
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-open BorrowCheck.BC (LftCtx)
 
 /-- One step of `Γ ⊢ Ω ≈_cyclic Ω'`: replace the set `Α_c` stored in both halves of a
     cyclic pair by a larger set of valid lifetimes. The contents are unchanged, so

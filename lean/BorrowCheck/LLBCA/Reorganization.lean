@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Compatibility
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftLive LftDead)
+open BorrowCheck.BC (LftLive LftDead)
 
 @[typst "pnolft" [true, true] false]
 def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
@@ -48,7 +48,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   -- The lifetime parameters of an ADT designate no loan or borrow, so the
   -- reorganization rules cannot eliminate them: they are ignored here and
   -- eliminated by the lifetime-ending judgement instead.
-  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Γ
+  | .adt _ _ _ _ _ vs ηs _ => (∀ v ∈ vs, v.noLifetimeFor Γ) ∧ ∀ η ∈ ηs, LftLive Γ η
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Γ
   -- As for ADTs, the lifetimes of the instantiation of a function pointer are
@@ -271,20 +271,24 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       EndLifetimes D Γ v v'
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs ρs : List BC.Value}
-      {υs υs' : List Value},
-      v = .adt T n false (some αs) τs υs →
-      v' = .adt T n false (some αs') ρs υs' →
+      {υs υs' : List Value} {ηs : List Lifetime} {τ_h_0? τ'_h_0? : Option BC.Value},
+      v = .adt T n false (some αs) τs υs ηs τ_h_0? →
+      v' = .adt T n false (some αs') ρs υs' ηs τ'_h_0? →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), αs'[i] = Γ.endLft αs[i]) →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      (τ_h_0? = none ∧ τ'_h_0? = none ∨
+        ∃ τ_h_0 τ'_h_0, τ_h_0? = some τ_h_0 ∧ τ'_h_0? = some τ'_h_0 ∧
+          BC.Value.EndLifetimes D Γ τ_h_0 τ'_h_0) →
       EndLifetimes D Γ v v'
   | cons : ∀ {v v' : Value} {T : String} {n : Nat}
-      {τs ρs : List BC.Value} {υs υs' : List Value},
-      v = .adt T n true none τs υs →
-      v' = .adt T n true none ρs υs' →
+      {τs ρs : List BC.Value} {υs υs' : List Value} {ηs : List Lifetime}
+      {τ_h_0? : Option BC.Value},
+      v = .adt T n true none τs υs ηs τ_h_0? →
+      v' = .adt T n true none ρs υs' ηs τ_h_0? →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
@@ -396,10 +400,11 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
         (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
         (v_c.substLifetimes σ)
   | .box v => .box (v.substLifetimes σ)
-  | .adt T n cons αs? τs vs =>
+  | .adt T n cons αs? τs vs ηs τ_h_0? =>
       .adt T n cons (αs?.map (fun αs => αs.map (fun α => α.map σ)))
         (τs.map (BC.Value.substLifetimes σ))
-        (vs.map (Value.substLifetimes σ))
+        (vs.map (Value.substLifetimes σ)) (ηs.map σ)
+        (τ_h_0?.map (BC.Value.substLifetimes σ))
   | .bot none τ =>
       .bot none (τ.substLifetimes σ)
   | .bot (some v) τ =>
@@ -415,6 +420,94 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
   { elems := Ω.elems.map (fun e =>
       match e with
       | .binding b v => .binding b (v.substLifetimes σ)
+      | .frame => .frame) }
+
+/-- `relabel(σ, τ)`: `σ` mapped over the free lifetimes of the layout annotations of a
+    BC type only: bottom annotations and the type arguments of constructor applications,
+    the positions ignored by `lifetimes_nl` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+@[typst "prelabel" [true, true] false]
+def relabelTy (σ : Lifetime → Lifetime) : BC.Value → BC.Value
+  | .lit l => .lit l
+  | .var name => .var name
+  | .tuple τs => .tuple (τs.map (relabelTy σ))
+  | .mutBorrow α τ_p τ_c => .mutBorrow α (relabelTy σ τ_p) (relabelTy σ τ_c)
+  | .shrBorrow α τ => .shrBorrow α (relabelTy σ τ)
+  | .mutLoan α τ => .mutLoan α (relabelTy σ τ)
+  | .shrLoan α τ => .shrLoan α (relabelTy σ τ)
+  | .resBorrow α τ_p β τ_f => .resBorrow α (relabelTy σ τ_p) β (relabelTy σ τ_f)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan α (relabelTy σ τ_p) (relabelTy σ τ_c) β (relabelTy σ τ_f)
+  | .box τ => .box (relabelTy σ τ)
+  | .adt T αs τs => .adt T αs (τs.map (relabelTy σ))
+  | .cons T n τs υs => .cons T n (τs.map (BC.Value.substLifetimes σ)) (υs.map (relabelTy σ))
+  | .bot τ => .bot (τ.substLifetimes σ)
+  | .fnPtr n C τs τ => .fnPtr n C (τs.map (relabelTy σ)) (relabelTy σ τ)
+  | .symbolic s τ => .symbolic s τ
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (relabelTy σ τ₀) (relabelTy σ τ₁)
+
+/-- `relabel(σ, v)`: the layout relabeling of an LLBCα value: `σ` is mapped over the
+    annotation of a bottom, the type arguments of a constructor application, and the
+    layout positions of the embedded BC types; the stored lifetimes, hidden lists and
+    cyclic sets are unchanged (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+@[typst "prelabel" [true, true] false]
+def Value.relabelLayout (σ : Lifetime → Lifetime) : Value → Value
+  | .lit q l => .lit q l
+  | .var name v => .var name (v.relabelLayout σ)
+  | .tuple vs => .tuple (vs.map (Value.relabelLayout σ))
+  | .mutLoan vis ℓ α₀ α τ_f τs =>
+      .mutLoan vis ℓ α₀ α (relabelTy σ τ_f) (τs.map (relabelTy σ))
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      .mutBorrow ℓ α₀ α (relabelTy σ τ_p_0) (relabelTy σ τ_p) (v.relabelLayout σ)
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      .deadMutBorrow α (relabelTy σ τ_p_0) (relabelTy σ τ_p)
+        (relabelTy σ τ_c_0) (relabelTy σ τ_c)
+  | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      .cyclicMutLoan vis ℓ Α_c α (relabelTy σ τ_f) (τs.map (relabelTy σ))
+  | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+      .cyclicMutBorrow ℓ Α_c β (relabelTy σ τ_p_0) (relabelTy σ τ_p)
+        (relabelTy σ τ_c_0) (relabelTy σ τ_c) (v.relabelLayout σ)
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan α₀ α (v.relabelLayout σ) (relabelTy σ τ_f) (τs.map (relabelTy σ))
+  | .fakeMutLoan α v => .fakeMutLoan α (v.relabelLayout σ)
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.relabelLayout σ)
+  | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ (relabelTy σ τ₀) α (relabelTy σ τ)
+  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α (relabelTy σ τ₀) (relabelTy σ τ)
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+      .resBorrow res ℓ α₀ α (relabelTy σ τ_p) (τs.map (relabelTy σ)) β₀ β
+        (relabelTy σ τ_f_0) (relabelTy σ τ_f)
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      .activatedResBorrow α (relabelTy σ τ_p) β (relabelTy σ τ_f) (v_b.relabelLayout σ)
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+      .cyclicResBorrow ℓ Α_c β₀ β (relabelTy σ τ_f_0) (relabelTy σ τ_f) (relabelTy σ τ_p)
+        (τs.map (relabelTy σ))
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α (relabelTy σ τ_p) (v_c.relabelLayout σ) vis β₀ β
+        (relabelTy σ τ_f) (τs.map (relabelTy σ))
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      .activatedResLoan α (relabelTy σ τ_p) (relabelTy σ τ_c) β (relabelTy σ τ_f)
+        (v_l.relabelLayout σ)
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ Α_c β₀ β (relabelTy σ τ_f) (τs.map (relabelTy σ))
+        (v_c.relabelLayout σ)
+  | .box v => .box (v.relabelLayout σ)
+  | .adt T n cons αs? τs vs ηs τ_h_0? =>
+      .adt T n cons αs?
+        (if cons then τs.map (BC.Value.substLifetimes σ) else τs.map (relabelTy σ))
+        (vs.map (Value.relabelLayout σ)) ηs (τ_h_0?.map (relabelTy σ))
+  | .bot none τ => .bot none (τ.substLifetimes σ)
+  | .bot (some v) τ => .bot (some (v.relabelLayout σ)) (τ.substLifetimes σ)
+  | .fnPtr f τs τ_fn τ_fn_0 =>
+      .fnPtr f (τs.map (relabelTy σ)) (relabelTy σ τ_fn) (relabelTy σ τ_fn_0)
+  | .ifThenElse s b v τ_i_0 τ =>
+      .ifThenElse s b (v.relabelLayout σ) (relabelTy σ τ_i_0) (relabelTy σ τ)
+
+/-- `relabel(σ, Ω)`: the layout relabeling of every bound value, preserving binders and
+    frames. -/
+@[typst "prelabel" [true, true] false]
+def Env.relabelLayout (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
+  { elems := Ω.elems.map (fun e =>
+      match e with
+      | .binding b v => .binding b (v.relabelLayout σ)
       | .frame => .frame) }
 
 /-- `sub_env(𝒟, Δ, Γ, Λ, Ω, Ω')` — the auxiliary of environment subtyping,
@@ -482,8 +575,13 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .lit _ _ => True
   | .var _ v => v.EndableDying D Δ Γ Α
   | .tuple vs => Values.EndableDying D Δ Γ Α vs
+  /- As in Forgettable-MutableBorrow, the content of a dying mutable borrow may be
+     subtyped, then folded with some lifetimes `H` of its hidden lists. -/
   | .mutBorrow _ α₀ _ _ τ_p v_c =>
-      (LftDead Γ (some α₀) → BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p) ∧
+      (LftDead Γ (some α₀) →
+        ∃ H τ_c, H ⊆ v_c.hiddenLists ∧ BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_c ∧
+          BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk Γ H ∅ ∅) ∅ .regular
+            τ_c τ_p) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .deadMutBorrow .. => True
   | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
@@ -507,9 +605,15 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f ∧
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)
-  | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
+  /- As for a dying mutable borrow, the content of a dying reserved loan may be
+     subtyped, then folded with some lifetimes `H` of its hidden lists. -/
+  | .resLoan res _ α₀ α τ_p v_c _ β₀ _ τ_f τs =>
       (res = true ∧ LftDead Γ (some α₀) →
-        BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
+        ∃ H τ_c, H ⊆ v_c.hiddenLists ∧ BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_c ∧
+          BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk Γ H ∅ ∅) ∅ .regular
+            τ_c τ_p ∧
+          Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α H)) ∅ true
+            v_c) ∧
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α
@@ -520,7 +624,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .bot none _ => True
   | .bot (some v) _ => v.EndableDying D Δ Γ Α
   | .fnPtr .. => True
-  | .adt _ _ _ _ _ υs => Values.EndableDying D Δ Γ Α υs
+  | .adt _ _ _ _ _ υs _ _ => Values.EndableDying D Δ Γ Α υs
   | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α
 
 /-- Pointwise `endable_dying` of a list of values. -/
@@ -612,7 +716,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (LftDead Γ (some α) ∧ α' = none)) →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
-      subtypedValSequence D Δ Γ Α_l Ω.loanSet v (τ_f :: τs) v_f →
+      subtypedValSequence D Δ Γ.seal Α_l Ω.loanSet v (τ_f :: τs) v_f →
       EnvWrite Ω π_l (.fakeMutLoan α' v_f) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | fakeMutLoan : ∀ {π : Path} {α : Option Lifetime} {v : Value},
@@ -693,7 +797,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ (some α₀) → Path.Disjoint π_l π_b →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b →
-      subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+      subtypedValSequence D Δ Γ.seal (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
         v_c (τ_p_b :: τ_s_b) v_p →
       v_b = .mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p →
       v'_b = (if res_b then
@@ -740,7 +844,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Path.Disjoint π_l π_b →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b →
-      subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+      subtypedValSequence D Δ Γ.seal (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
         v_c (τ_p :: τs') v_p →
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β τ_f τs) Ω₁ →
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) Ω' →
@@ -753,7 +857,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Read v_c Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs') →
       LftDead Γ (some β₀) →
       Write v_c Pi_b (.deadMutBorrow none τ_b_0 τ_b τ_p (latestFuture τ_p τs')) v'_c →
-      subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_c) Ω.loanSet
+      subtypedValSequence D Δ Γ.seal (BC.LftSet.filterLe Γ (some β₀) Α_c) Ω.loanSet
         v'_c (τ_p :: τs') v_p →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
@@ -812,8 +916,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /- `Reorg-Equiv`: a lifetime context may be replaced by an equivalent one,
      the environment being left untouched. -/
   | equiv :
-      BC.LftCtx.Le Γ Γ' →
-      BC.LftCtx.Le Γ' Γ →
+      Γ.Le Γ' →
+      Γ'.Le Γ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
@@ -822,9 +926,9 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addConstraint : ∀ {α β : Lifetime},
-      (hα : LftLive Γ α) →
-      (hβ : LftLive Γ β) →
-      Γ' = Γ.addConstraint ⟨α, β⟩ →
+      (hα : LftLive Γ.toBC α) →
+      (hβ : LftLive Γ.toBC β) →
+      Γ' = Γ.addConstraint ⟨α, β⟩ hα hβ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes`: `σ`
@@ -835,19 +939,43 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
-      Γ' = BC.LftCtx.substLifetimes σ Γ →
+      Γ' = LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       (hinj : Function.Injective σ) →
       (hfixed : ∀ α ∈ Γ.frozen, σ α = α) →
-      BC.LftCtx.substLifetimes σ Γ = Γ' →
+      LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-RelabelLayout -/
+  | relabelLayout : ∀ {σ : Lifetime → Lifetime},
+      Γ' = Γ →
+      Env.relabelLayout σ Ω = Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | subtype :
       Γ' = Γ →
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Subtype-Exists: mirrors BC's rule. The lifetimes `Α` become hidden (they
+      stay live), and the hidden lifetimes `Β` are revealed, with the lower bounds
+      `𝒞` (`C`). Lean-only artefacts: the target context, `Γ₁` in the reference,
+      is the parameter `Γ'`, equated with `Γ₁` by the premise `Γ' = Γ₁`; the record
+      `Γ₁ = {…}` is stated with `LftCtx.IsRecord`. -/
+  | subtypeExists : ∀ {Α Β : Finset Lifetime} {C : Finset BC.LftConstraint} {Γ₁ : LftCtx},
+      Α ⊆ Γ.toBC.live →
+      Α ∩ Γ.frozen = ∅ →
+      Β ⊆ Γ.hidden →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ Α ∧ c.longer ∉ Α) →
+      (↑C : Set BC.LftConstraint) ⊆
+        {c | ∃ «λ» ∈ Γ.toBC.live \ Α, ∃ β ∈ Β, c = ⟨«λ», β⟩} →
+      Γ₁.IsRecord Γ.live Γ.frozen
+        (Γ.constraints.filter (fun c => c.shorter ∉ Α ∧ c.longer ∉ Α) ∪ C)
+        ((Γ.hidden \ Β) ∪ Α) →
+      EnvSubtype D Δ Γ₁ Ω Ω' →
+      Env.AllValidLifetimes Γ₁ Ω' →
+      Γ' = Γ₁ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-EnlargeCyclicSets -/
   | enlargeCyclicSets :
@@ -856,6 +984,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Α : Finset Lifetime} {Ω_e : Env},
       BC.NoOutliveFrozen Γ Α →
+      Α ∩ Γ.hidden = ∅ →
       Env.EndableDying D Δ (Γ.killSet Α) Ω →
       Γ' = Γ.killSet Α →
       ReorgEnd D Δ (Γ.killSet Α) Ω Ω_e →
@@ -965,7 +1094,9 @@ attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
+attribute [docRule "RelabelLayout"] DirectReorg.relabelLayout
 attribute [docRule "Subtype"] DirectReorg.subtype
+attribute [docRule "Subtype-Exists", docKeepEqualities] DirectReorg.subtypeExists
 attribute [docRule "EnlargeCyclicSets"] DirectReorg.enlargeCyclicSets
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 attribute [docRule "FreshSymbolic"] DirectReorg.freshSymbolic

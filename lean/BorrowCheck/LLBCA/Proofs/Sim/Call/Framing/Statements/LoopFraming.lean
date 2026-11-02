@@ -11,15 +11,17 @@ namespace BorrowCheck.LLBCA.Call
 /-- Choose the actual source-context loop subtype inside the current frame,
 then transport the full invariant to the guarded fixed-point context. -/
 theorem loop_entry_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_f : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Γ_f : BC.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hle : Γ.Le Γ_f)
+    (hle : BC.LftCtx.Le Γ Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
-    (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
-    ∃ Ω₁, EnvSubtype D Δ Γ Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f [] Ω₁ ∧
+    (hall : BC.Env.AllValidLifetimes Γ_f Ω_f)
+    (hΓfH : Γ.hidden ∩ Γ_f.frozen = ∅ ∧
+      ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ_f.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
+    ∃ Ω₁, EnvSubtype D Δ Γ Ω Ω₁ ∧ Env.SimInvariant D Δ (Γ.loopCtx Γ_f) [] Ω₁ ∧
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -44,8 +46,12 @@ theorem loop_entry_realization
     cases α with
     | none => exact .empty
     | some α => exact .mem (fun hl => hd.not_live (hle.1 α hl))
-  have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
-    apply hi.mono hc hle.2.1 hd hle.1
+  have hhidWf : Env.HiddenWf (Γ.loopCtx Γ_f) (Ω.withCurFrame bs) := by
+    have h := hi.core.hiddenWf
+    simp only [Env.consAnonList_nil] at h
+    exact h.ctx (LftCtx.loopCtx_hidden hle h.1.1 hΓfH) rfl
+  have hi' : Env.SimInvariant D Δ (Γ.loopCtx Γ_f) [] (Ω.withCurFrame bs) := by
+    apply hi.mono (Γ' := Γ.loopCtx Γ_f) hc hle.2.1 subset_rfl hd hle.1 _ _ hhidWf
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.2.1
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht)

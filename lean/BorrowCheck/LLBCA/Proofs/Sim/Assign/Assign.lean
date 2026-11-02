@@ -10,10 +10,25 @@ public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.HiddenWrite
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+/-- A type accessed in a BC environment with well-formed closed bindings is well formed
+    and closed. -/
+theorem bcEnvAccess_wellFormedL_closed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    (hw : ∀ q ∈ Ω.bindings, q.2.WellFormedL D Δ ∧ q.2.Closed)
+    (h : BC.EnvAccess Γ Ω p k τ π) : τ.WellFormedL D Δ ∧ τ.Closed := by
+  cases h with
+  | @base i τ₀ Pi hfind hlook hacc hπ =>
+      obtain ⟨b, hb, he⟩ := Option.map_eq_some_iff.mp hlook
+      have hq := hw b (List.mem_of_getElem? hb)
+      rw [he] at hq
+      exact ⟨hacc.wellFormed hq.1, hacc.closed hq.2⟩
 
 open BorrowCheck.BC (LftCtx)
 
@@ -116,6 +131,7 @@ theorem assign_sim_realization_of_namespace
     (hinj : Function.Injective ν)
     (hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
+      BCEnvAvoids Γ.hidden Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
       (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
@@ -124,13 +140,14 @@ theorem assign_sim_realization_of_namespace
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
-    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed)
+    (hseal : Γ.sealed = false) :
     Env.SimInvariant D Δ Γ [] Ω →
-    ∀ Out, BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+    ∀ Out, BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν s) Out → P Ω →
       (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
         Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
-        BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧ P Ω') ∨
+        BC.Outcome.state .unit Γ.toBC (Ω'.toBCWithSymbols ν) ∈ Out ∧ P Ω') ∨
         EvalStmt D Δ Γ Ω n s .abort := by
   intro hinv Out hbc hP
   by_cases habort : EvalRvAbort D Δ Γ Ω rv₀
@@ -167,9 +184,19 @@ theorem assign_sim_realization_of_namespace
       subst p
       subst rv
       subst hOut
+      have hctx := hinv.hiddenCtxWf
+      obtain ⟨hrv, hΩr₁, hτrv⟩ := hctx.evalRv hrv (hinv.toBC_avoids ν)
+      have hΩr₂ : BCEnvAvoids Γ.hidden Ω_r₂ := bcEnvWrite_avoids hwr hΩr₁ hτrv
+      obtain ⟨hacc, hτ_dest⟩ := hctx.envAccess hacc hΩr₁ (CapaAvoids.of_ne_deref (by simp))
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv, hP₁⟩ :=
-        (hchoose hrv hsym hinv hP).resolve_right habort
+        (hchoose hrv hΩr₁ hsym hinv hP).resolve_right habort
       rw [← hΩ₁] at hacc hwr
+      have hwΩ₁ : ∀ q ∈ (Ω₁.toBCWithSymbols ν).bindings,
+          q.2.WellFormedL D Δ.toBC ∧ q.2.Closed := by
+        have h := hinv₁.core.wellFormedAndLive.toBCWithSymbols_wellFormedL ν
+        simpa only [Env.toBCWithSymbols, Env.toBC_consAnonList] using h
+      have hτwc := bcEnvAccess_wellFormedL_closed hwΩ₁ hacc
+      have hdrop := hctx.forgettable hD hdrop hτwc.1 hτwc.2 hτ_dest BC.LftSet.lifetimes_empty
       obtain ⟨τ_dest₀, Ω_r₀, hacc, hdrop, hcompat, hwr, hback⟩ :=
         assign_destination_of_namespace hinj hinv₁ hto_rv hacc hdrop hcompat hwr
       have hto_rv₀ : v_rv.toBC = v_rv.toBC := rfl
@@ -317,9 +344,9 @@ theorem assign_sim_realization_of_namespace
                   have hPOut := hfinish hinv₁ hP₁
                     (.base hfind hlook_dest hpe)
                     (EnvWrite.base hlook_new hwrite_new rfl)
-                  have hmem : BC.Outcome.state .unit Γ
+                  have hmem : BC.Outcome.state .unit Γ.toBC
                       (((Ω₁.update i_l out_new).pushAnon v_dest).toBCWithSymbols ν) ∈
-                      ({BC.Outcome.state .unit Γ Ω_r₂} : Set BC.Outcome) := by
+                      ({BC.Outcome.state .unit Γ.toBC Ω_r₂} : Set BC.Outcome) := by
                     simp only [Set.mem_singleton_iff, BC.Outcome.state.injEq, true_and]
                     change ((Ω₁.update i_l out_new).pushAnon v_dest).toBC.substSymbols ν =
                       Ω_r₂
@@ -334,7 +361,7 @@ theorem assign_sim_realization_of_namespace
                       hforget_dest hover_dest hcompat_l
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
-                    ⟨?_, ν, hinj, hmem⟩, hmem, hPOut⟩
+                    ⟨hseal, ?_, ν, hinj, hmem⟩, hmem, hPOut⟩
                   have hclosedDest : Value.ClosedCycles v_dest :=
                     (Place.base hfind hlook_dest hpe).closedCycles hclosed₁.tail_consAnon
                   have hclosedRv : Value.ClosedCycles v_rv :=
@@ -367,6 +394,26 @@ theorem assign_sim_realization_of_namespace
                         hcons.2 hreadBorrow.pushAnon_to_consAnon
                       exact ⟨π_l, vis, β_l, f, fs, c,
                         hloan.consAnon_to_pushAnon, hpre⟩
+                  have hhidOut :
+                      Env.HiddenWf Γ ((Ω₁.update i_l out_new).pushAnon v_dest) := by
+                    have hhid₁ : Env.HiddenWf Γ (Env.consAnon v_rv Ω₁) :=
+                      hinv₁.core.hiddenWf
+                    have hraw : (Ω₁.update i_l out_new).toBC = Ω_r₀ := by
+                      simpa using hΩ₂
+                    have hbc₁ : BCEnvAvoids Γ.hidden (Ω₁.update i_l out_new).toBC := by
+                      rw [hraw]
+                      exact BCEnvAvoids.of_substSymbols (σ := ν) (hback ▸ hΩr₂)
+                    have hout : (Ω₁.update i_l out_new).outFrames = Ω₁.outFrames :=
+                      (EnvWrite.base hlook_new hwrite_new rfl).outFrames_eq_of_curFrame
+                        (Env.lt_curFrame_length_of_findVarPos hfindOut)
+                    have h3 : ∀ x w, (BC.Binder.named x, w) ∈ Ω₁.bindings →
+                        w.toBC.lifetimes ∩ Γ.hidden = ∅ := fun x w hm =>
+                      hhid₁.2.2 x w (by
+                        rw [Env.bindings_consAnon]
+                        exact List.mem_cons_of_mem _ hm)
+                    exact hhid₁.swapInto (EnvRead.base hlook_dest hread_dest.toRead)
+                      (EnvWrite.base hlook_new hwrite_new rfl)
+                      (Env.namedAvoid_of_toBC hout h3 hbc₁)
                   exact ⟨⟨
                     Env.WellFormedAndLive.pushAnon_of_consAnon
                       hwfRestored,
@@ -382,7 +429,7 @@ theorem assign_sim_realization_of_namespace
                         (.base hfind hlook_dest hpe)
                         hclosed₁.tail_consAnon
                         (EnvWrite.base hlook_new
-                          hwrite_new rfl)) _⟩,
+                          hwrite_new rfl)) _, hhidOut⟩,
                     hclosedOut,
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
@@ -394,6 +441,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
     {P : Env → Prop}
     (hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
+      BCEnvAvoids Γ.hidden Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
       (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
@@ -402,15 +450,17 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
-    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed)
+    (hseal : Γ.sealed = false) :
     Env.SimInvariant D Δ Γ [] Ω →
-    ∀ Out, BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out → P Ω →
+    ∀ Out, BC.EvalStmt D Δ.toBC Γ.toBC Ω.toBC s Out → P Ω →
       (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
         Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω') ∨
         EvalStmt D Δ Γ Ω n s .abort := by
   intro hinv Out hbc hP
   have hchoose₀ : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols id) (rvalueWithSymbols id rv) τ Ω_r' →
+      BCEnvAvoids Γ.hidden Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
       (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
@@ -418,12 +468,12 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
         P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv := by
     simpa only [Env.toBCWithSymbols_id, Value.toBCWithSymbols_id,
       rvalueWithSymbols_eq_self] using @hchoose
-  have hbc₀ : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols id)
+  have hbc₀ : BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols id)
       (statementWithSymbols id s) Out := by
     simpa only [hs, Env.toBCWithSymbols_id, statementWithSymbols,
       rvalueWithSymbols_eq_self] using hbc
   rcases assign_sim_realization_of_namespace Function.injective_id hchoose₀ hfinish
-      hs hsym hD hinv Out hbc₀ hP with ⟨Ω', he, hi, hm, hP'⟩ | habort
+      hs hsym hD hseal hinv Out hbc₀ hP with ⟨Ω', he, hi, hm, hP'⟩ | habort
   · exact Or.inl ⟨Ω', he, hi, hP'⟩
   · exact Or.inr habort
 
@@ -443,28 +493,29 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
     (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
     StmtSim D Δ Γ n Ω s := by
-  intro ν hinj hinv Out hbc
+  intro ν hinj hseal hinv Out hbc
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbols
   have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols ν :=
     Ω.toBCWithSymbols_congr_of_symbols hη
-  have hbcη : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols η)
+  have hbcη : BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols η)
       (statementWithSymbols η s) Out := by
     simpa only [hs, hinput, statementWithSymbols, rvalueWithSymbols_eq_self] using hbc
   have hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) (rvalueWithSymbols η rv) τ Ω_r' →
+      BCEnvAvoids Γ.hidden Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → True →
       (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧ True) ∨
         EvalRvAbort D Δ Γ Ω rv := by
-    intro Ω rv τ Ω_r' hb hsymrv hi hp
+    intro Ω rv τ Ω_r' hb hH hsymrv hi hp
     rw [rvalueWithSymbols_eq_self] at hb
-    rcases rvalue_sim_of_permutation η hb hi hsymrv with ⟨Ω', v, he, hi', hb', ht⟩ | habort
+    rcases rvalue_sim_of_permutation η hb hH hi hsymrv with ⟨Ω', v, he, hi', hb', ht⟩ | habort
     · exact Or.inl ⟨Ω', v, he, hi', hb', ht, trivial⟩
     · exact Or.inr habort
   rcases assign_sim_realization_of_namespace
     (P := fun _ => True) η.injective hchoose (fun _ _ _ _ => trivial)
-    hs hsym hD hinv Out hbcη trivial with ⟨Ω', he, hi, hm, hp⟩ | habort
+    hs hsym hD hseal hinv Out hbcη trivial with ⟨Ω', he, hi, hm, hp⟩ | habort
   · exact ⟨_, he, hi⟩
   · exact ⟨.abort, habort, trivial⟩
 

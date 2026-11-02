@@ -169,7 +169,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow he | resLoan he | cyclicResLoan he => cases he
       | fieldTuple he => cases he
       | fieldAdt he => cases he
-  | @adt v w T n cons αs τs τs' vs ws hv ht hlen hann hs hw ih =>
+  | @adt v w T n cons αs τs τs' vs ηs τ_h_0? ws hv ht hlen hann hs hw ih =>
       intro Pi ℓ τ hr
       subst hv; subst hw
       cases hr with
@@ -248,7 +248,7 @@ theorem EnvToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨⟨i, Q⟩, α₀, τ₀, α, τ_s, .base hv hs⟩
 
 theorem Env.WellFormedAndLive.noSharedBorrowFor_emptyLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hl : EnvRead Ω_r π (.shrLoan vis ℓ none v)) : Ω_l.NoSharedBorrowFor ℓ := by
@@ -263,7 +263,7 @@ private def moveShape (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value 
   | .resLoan .. | .cyclicResLoan .. => False
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => moveShape D Δ Γ v
   | .var _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => moveShape D Δ Γ v
-  | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, moveShape D Δ Γ v
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ => ∀ v ∈ vs, moveShape D Δ Γ v
   | .mutLoan .. => False
   | .cyclicMutLoan _ _ _ α τ_f _ =>
       α = none ∧ BC.Forgettable D Δ.toBC Γ ∅ false τ_f
@@ -275,7 +275,7 @@ private def moveShape (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value 
 private def wrapperSafe (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
   | .var _ v | .fakeMutLoan _ v => wrapperSafe D Δ Γ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => wrapperSafe D Δ Γ v
-  | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, wrapperSafe D Δ Γ v
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ => ∀ v ∈ vs, wrapperSafe D Δ Γ v
   | .shrLoan _ _ α v => α = none → wrapperSafe D Δ Γ v
   | .bot (some v) _ =>
       moveShape D Δ Γ v
@@ -295,7 +295,7 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   simp only [BC.ForgetHead] at hh
   exact hh.2.1
 
-private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ v := by
@@ -381,7 +381,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp only [moveShape]
       intro w hwmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem
-      exact forgotten_shape hD (Values.WellFormed.get hw.2.1 i hi)
+      exact forgotten_shape hD (Values.WellFormed.get hw.1 i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) (hs i hi)
   | bot hv =>
       rename_i ov τ
@@ -393,7 +393,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           exact forgotten_shape hD hw.2.2.1 hal hw.1
 termination_by sizeOf v
 
-private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) :
     wrapperSafe D Δ Γ v := by
@@ -445,7 +445,7 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [wrapperSafe]
       intro w hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-      exact safe_of_wf hD (Values.WellFormed.get hw.2.1 i hi)
+      exact safe_of_wf hD (Values.WellFormed.get hw.1 i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | bot ov τ =>
       cases ov with
@@ -1012,7 +1012,7 @@ private theorem read_write_smaller {v old : Value} {P : PathElems} (hr : Read v 
       intro new hs
       subst hv; subst hp
       obtain ⟨out, hw, ht⟩ := ih new hs
-      refine ⟨.adt _ _ _ _ _ (List.set _ _ out), .fieldAdt rfl hg rfl rfl hw, ?_⟩
+      refine ⟨.adt _ _ _ _ _ (List.set _ _ out) _ _, .fieldAdt rfl hg rfl rfl hw, ?_⟩
       have hsize := list_set_size_lt hg ht
       simp only [Value.adt.sizeOf_spec]
       omega
@@ -1326,7 +1326,7 @@ private theorem moveable_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : En
         (by simp [Value.pathToLLBC, hg])
       exact ih _ (List.getElem_mem hi') hf hEnv hr₀ hl₀ hπ₀
         (he.get hi' hi)
-  | @adt Ω v T tag cons αs τs vs hv hm ih =>
+  | @adt Ω v T tag cons αs τs vs ηs τ_h_0? hv hm ih =>
       intro Γ Ω_l π π_l w hf hEnv hr hl hπ he
       subst hv
       rw [ToLLBC.cases_iff] at he
@@ -1451,7 +1451,7 @@ def MoveShape := moveShape
 def WrapperSafe := wrapperSafe
 def Facts := CutFacts
 
-theorem wrapperSafe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
+theorem wrapperSafe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
     (hal : v.AllValidLifetimes Γ) : WrapperSafe D Δ Γ v :=
   safe_of_wf hD hw hal
@@ -1561,7 +1561,7 @@ def Mutable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop
     | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u =>
         Mutable D Δ Γ u
     | .resLoan _ _ _ _ _ u _ _ _ _ _ => Mutable D Δ Γ u
-    | .tuple vs | .adt _ _ _ _ _ vs => ∀ u ∈ vs, Mutable D Δ Γ u
+    | .tuple vs | .adt _ _ _ _ _ vs _ _ => ∀ u ∈ vs, Mutable D Δ Γ u
     | _ => True
 termination_by sizeOf v
 
@@ -1621,7 +1621,7 @@ theorem Mutable.botSome_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hs := h.wrapper
   simpa only [WrapperSafe, wrapperSafe, MoveShape] using hs
 
-theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
+theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
     (hal : v.AllValidLifetimes Γ) : Mutable D Δ Γ v := by
   rw [Mutable.eq_def]
@@ -1656,7 +1656,7 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
   | adt T tag cons αs τs vs =>
       intro u hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-      exact Mutable.of_wf hD (Values.WellFormed.get hw.2.1 i hi)
+      exact Mutable.of_wf hD (Values.WellFormed.get hw.1 i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | bot ov τ =>
       cases ov with
@@ -1753,7 +1753,7 @@ structure MutableEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
   crl : ∀ {π vis ℓ Α_c β₀ β τ_f τs v},
     EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) → Mutable D Δ Γ v
 
-theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hEnv : MutableEnv D Δ Γ Ω) (hp : PlaceEval Γ Ω π v P k v' π') :
     k = .mut → Mutable D Δ Γ v → Mutable D Δ Γ v' := by
@@ -1829,7 +1829,7 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       rw [Mutable.eq_def] at hm
       exact ih hk (hm.2 _ (List.mem_of_getElem? hg))
 
-theorem MutableEnv.place {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem MutableEnv.place {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {π : Path} {v : Value}
     (h : MutableEnv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π) : Mutable D Δ Γ v := by
   cases hp with
@@ -1839,11 +1839,11 @@ def Copied : Value → Prop
   | .ifThenElse _ _ v _ _ => Copied v
   | .lit .. | .shrBorrow .. | .fnPtr .. => True
   | .var _ v => Copied v
-  | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, Copied v
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ => ∀ v ∈ vs, Copied v
   | _ => False
 termination_by v => sizeOf v
 
-theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') : Copied v' := by
   induction h with
   | literalValue hv hv' => subst hv'; simp [Copied]
@@ -1862,7 +1862,7 @@ theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro u hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
       exact ih i (by omega)
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc _ _ _ _ _ ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' ηs τ_h_0? hv hv' hlen hc _ _ _ _ _ _ ih =>
       subst hv'
       simp only [Copied]
       intro u hm
@@ -2033,7 +2033,7 @@ theorem read_leaf_self {v u : Value} {P : PathElems}
       rw [hl] at hg
       cases hg
 
-theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (hc : Copy D Δ Γ v v') :
     ∀ {Q ℓ α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ β₀ σ₀ β σ) := by
@@ -2106,7 +2106,7 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih i hiv hu
               exact ⟨.field i :: R, β₀, σ₀, β, σ,
                 .fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl hb⟩
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc _ _ _ _ _ ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' ηs τ_h_0? hv hv' hlen hc _ _ _ _ _ _ ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       cases Q with
@@ -2170,8 +2170,8 @@ theorem Mutable.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs : Li
 
 theorem Mutable.adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {tag : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value}
-    (h : ∀ v ∈ vs, Mutable D Δ Γ v) : Mutable D Δ Γ (.adt T tag cons αs τs vs) := by
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
+    (h : ∀ v ∈ vs, Mutable D Δ Γ v) : Mutable D Δ Γ (.adt T tag cons αs τs vs ηs τ_h_0?) := by
   rw [Mutable.eq_def]
   refine ⟨?_, h⟩
   simp only [wrapperSafe]

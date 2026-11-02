@@ -386,21 +386,24 @@ theorem BCValueAllFrozenDeep.fieldTypes
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hc : c < T_d.constructors.length)
+    (hc : c < T_d.constructors.length) (hex : T_d.ctorExists c = [])
     (hα : T_d.lifetimes.length = αs.length)
     (hf : BCValueAllFrozenDeep Γ (.adt T (αs.map BC.LftVar.ofOpt) τs)) :
-    ∀ υ ∈ T_d.fieldTypes c αs τs, BCValueAllFrozenDeep Γ υ := by
+    ∀ υ ∈ T_d.fieldTypes c αs τs [], BCValueAllFrozenDeep Γ υ := by
   simp only [BCValueAllFrozenDeep] at hf
   intro υ hυ
-  change υ ∈ (T_d.ctor c).types.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) at hυ
+  rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hυ
   obtain ⟨ρ, hρ, rfl⟩ := List.mem_map.mp hυ
   have hbound := ((hD.consistent hT).1 _ (BC.TypeDecl.ctor_mem hc) _ hρ).1
+  have hbnd : ∀ a ∈ ρ.allLifetimes, a ∈ T_d.boundLifetimes := fun a ha => by
+    have hex' : (T_d.ctor c).exists = [] := hex
+    simpa only [hex', List.toFinset_nil, Finset.union_empty] using hbound ha
   have hnone := (hD.consistent hT).2.1 _ (BC.TypeDecl.ctor_mem hc) _ hρ
   have hcl : ρ.Closed := by
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hρ
     exact ((hD.wellFormedCtors hT).types (BC.TypeDecl.ctor_mem hc) i hi).closed
   exact BCValueAllFrozenDeep.substDecl hnone hcl
-    (fun a ha => hf.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hα))) hf.2
+    (fun a ha => hf.1 _ (T_d.lftArg_mem (hbnd a ha) (by simpa using hα))) hf.2
 
 /-- Constructor fields chosen at the original frozen arguments are themselves
     strongly frozen. Declaration consistency rules out empty or unbound field
@@ -410,24 +413,27 @@ theorem BCValueAllFrozenDeep.constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hc : c < T_d.constructors.length)
+    (hc : c < T_d.constructors.length) (hex : T_d.ctorExists c = [])
     (hwf : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ)
     (hf : BCValueAllFrozenDeep Γ (.adt T (αs.map BC.LftVar.ofOpt) τs)) :
-    BCValueAllFrozenDeep Γ (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+    BCValueAllFrozenDeep Γ (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
   simp only [BCValueAllFrozenDeep] at hf ⊢
   obtain ⟨⟨T_d', hT', hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hwf
   have heq := hT.unique hT'
   subst T_d'
   intro υ hυ
-  change υ ∈ (T_d.ctor c).types.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) at hυ
+  rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hυ
   obtain ⟨ρ, hρ, rfl⟩ := List.mem_map.mp hυ
   have hbound := ((hD.consistent hT).1 _ (BC.TypeDecl.ctor_mem hc) _ hρ).1
+  have hbnd : ∀ a ∈ ρ.allLifetimes, a ∈ T_d.boundLifetimes := fun a ha => by
+    have hex' : (T_d.ctor c).exists = [] := hex
+    simpa only [hex', List.toFinset_nil, Finset.union_empty] using hbound ha
   have hnone := (hD.consistent hT).2.1 _ (BC.TypeDecl.ctor_mem hc) _ hρ
   have hcl : ρ.Closed := by
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hρ
     exact ((hD.wellFormedCtors hT).types (BC.TypeDecl.ctor_mem hc) i hi).closed
   exact BCValueAllFrozenDeep.substDecl hnone hcl
-    (fun a ha => hf.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hα))) hf.2
+    (fun a ha => hf.1 _ (T_d.lftArg_mem (hbnd a ha) (by simpa using hα))) hf.2
 
 /-- A shared-loan erasure keeps strong frozenness: it only drops shared loans and
     unfolds single-constructor ADTs at their own arguments. -/
@@ -471,9 +477,9 @@ theorem BCValueAllFrozenDeep.snapErasure
       intro hf
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ih hf
-  | unfold hd hone hlenα hlen _ ih =>
+  | unfold hd hone hex hlenα hlen _ ih =>
       intro hf
-      have hfields := BCValueAllFrozenDeep.fieldTypes (c := 0) hD hd (by omega) hlenα.symm hf
+      have hfields := BCValueAllFrozenDeep.fieldTypes (c := 0) hD hd (by omega) hex hlenα.symm hf
       simp only [BCValueAllFrozenDeep]
       intro y hy
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy

@@ -41,7 +41,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .cyclicResLoan _ _ _ β₀ β _ _ v => [β₀, β] ++ v.endingLifetimes hard
   | .cyclicResBorrow _ _ β₀ β _ _ _ _ => β₀ :: (if hard then [] else β.toList)
   | .box v => v.endingLifetimes hard
-  | .adt _ _ _ _ _ vs => Values.endingLifetimes hard vs
+  | .adt _ _ _ _ _ vs ηs _ => (if hard then [] else ηs) ++ Values.endingLifetimes hard vs
   | .bot none _ => []
   | .bot (some v) _ => v.endingLifetimes hard
   | .fnPtr .. => []
@@ -85,7 +85,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
       BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v.NoHardPendingIn Γ
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
   | .box v => v.NoHardPendingIn Γ
-  | .adt _ _ _ _ _ vs => Values.NoHardPendingIn Γ vs
+  | .adt _ _ _ _ _ vs _ _ => Values.NoHardPendingIn Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPendingIn Γ
   | .fnPtr .. => True
@@ -254,7 +254,7 @@ private theorem optional_eq_all_live (Γ : BC.LftCtx) (α : Option Lifetime) :
     (∀ β, α = some β → BC.LftLive Γ β) ↔ BC.LftLiveOpt Γ α := by
   simpa using option_all_live Γ α
 
-private theorem Values.endingLifetimes_live_of (Γ : BC.LftCtx) (vs : List Value)
+private theorem Values.endingLifetimes_live_of (Γ : LftCtx) (vs : List Value)
     (h : ∀ v ∈ vs,
       (v.NoHardPendingIn Γ ↔ ∀ α ∈ v.endingLifetimes true, BC.LftLive Γ α) ∧
       (v.noLifetimeFor Γ ↔ ∀ α ∈ v.endingLifetimes false, BC.LftLive Γ α)) :
@@ -270,7 +270,7 @@ private theorem Values.endingLifetimes_live_of (Γ : BC.LftCtx) (vs : List Value
       simp [Values.NoHardPendingIn, Values.endingLifetimes, hv.1, hv.2, hvs.1, hvs.2,
         or_imp, forall_and]
 
-theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
+theorem Value.endingLifetimes_live (Γ : LftCtx) (v : Value) :
     (v.NoHardPendingIn Γ ↔ ∀ α ∈ v.endingLifetimes true, BC.LftLive Γ α) ∧
     (v.noLifetimeFor Γ ↔ ∀ α ∈ v.endingLifetimes false, BC.LftLive Γ α) := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
@@ -350,15 +350,16 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
             ih (sizeOf w) (by
               simp only [Value.box.sizeOf_spec] at hsize
               omega) w rfl
-      | adt T n? cons αs τs vs =>
-          simp only [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes]
-          apply Values.endingLifetimes_live_of
-          intro w hw
-          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
-          exact ih (sizeOf vs[i]) (by
-            have hlt := Values.getElem_sizeOf_lt vs i hi
-            simp only [Value.adt.sizeOf_spec] at hsize
-            omega) vs[i] rfl
+      | adt T n? cons αs τs vs ηs =>
+          simp only [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
+            ↓reduceIte, List.nil_append, Bool.false_eq_true, List.mem_append, or_imp, forall_and]
+          have hvs := Values.endingLifetimes_live_of Γ vs (fun w hw => by
+            obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+            exact ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hi
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega) vs[i] rfl)
+          exact ⟨hvs.1, by rw [hvs.2]; exact and_comm⟩
       | bot inner τ =>
           cases inner with
           | none =>
@@ -371,7 +372,8 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
 
 @[simp] theorem Value.hardCountIn_eq_zero_iff_noHard {Γ : BC.LftCtx} {v : Value} :
     v.hardCountIn Γ = 0 ↔ v.NoHardPendingIn Γ :=
-  Value.hardCountIn_eq_zero.trans (Value.endingLifetimes_live Γ v).1.symm
+  Value.hardCountIn_eq_zero.trans
+    (Value.endingLifetimes_live { toLftCtx := Γ, hidden := ∅ } v).1.symm
 
 @[simp] theorem Values.hardCountIn_eq_zero {Γ : BC.LftCtx} {vs : List Value} :
     Values.hardCountIn Γ vs = 0 ↔ Values.NoHardPendingIn Γ vs := by
@@ -590,7 +592,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
             w.hardCountIn Γ
       | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => if ¬ BC.LftLive Γ β₀ then 1 else 0
       | .box w => w.hardCountIn Γ
-      | .adt _ _ _ _ _ vs => Values.hardCountIn Γ vs
+      | .adt _ _ _ _ _ vs _ _ => Values.hardCountIn Γ vs
       | .bot none _ => 0
       | .bot (some w) _ => w.hardCountIn Γ
       | .fnPtr .. => 0 := by
@@ -702,7 +704,7 @@ open Classical
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_adt :
-    (Value.adt T n? cons αs τs vs).hardCountIn Γ = Values.hardCountIn Γ vs :=
+    (Value.adt T n? cons αs τs vs ηs τ_h_0?).hardCountIn Γ = Values.hardCountIn Γ vs :=
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_bot_none :

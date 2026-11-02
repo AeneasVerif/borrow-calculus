@@ -67,14 +67,14 @@ theorem Env.cyclicSnapshotPrefix_frameLength
           exact (Env.curFrame_bindings_length_update _ _ _).trans ih
 
 private theorem closedCycles_of_invariant
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Ω.ClosedCycles := by
   simpa only [Env.consAnonList_nil] using hinv.closedCycles
 
 /-- Fixed source bounds remain available when preparing a later binding:
     its entire physical value is still the original source value. -/
 theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)
@@ -109,7 +109,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           exact ⟨href.trans htail, hi'⟩
 
 theorem Env.SimInvariant.cyclicSnapshotPrefix_views
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)
@@ -188,12 +188,12 @@ theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : V
   | adt T n cons αs τs vs =>
       cases cons with
       | true =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis,
+          simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis, Bool.true_or,
             SnapTable.realizeFields_of_not bases _ (.inl rfl)]
           refine hlist A vs (fun i hi => ?_)
           have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
           exact Value.cyclicSnapshot_spineVis bases A vs[i]
-      | false => simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis]
+      | false => simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
   | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
@@ -236,7 +236,7 @@ theorem Env.cyclicSnapshot_bindings
     All replacements refer to the same source snapshot. This is not an
     assertion that any fixed number of passes suffices for matching. -/
 theorem Env.SimInvariant.cyclicSnapshot_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       Ω.SnapshotTable D Δ Γ bases ∧

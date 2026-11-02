@@ -28,7 +28,7 @@ theorem InitialViews.cyclicBorrow_back
   h.invert_back
 
 theorem InitialViews.hasType
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w)
     (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
@@ -37,7 +37,7 @@ theorem InitialViews.hasType
 /-- Source-environment checks for each target binding suffice for global
     linkage after initial refinements. Only local target WF is assumed. -/
 theorem Env.InitialViews.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)

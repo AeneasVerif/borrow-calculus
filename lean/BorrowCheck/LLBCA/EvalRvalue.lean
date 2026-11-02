@@ -22,7 +22,7 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftLive LftGe Operand Rvalue BinOp UnOp)
+open BorrowCheck.BC (LftLive LftGe Operand Rvalue BinOp UnOp)
 
 /-! ### Loan freshness
 
@@ -64,8 +64,9 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
       {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value},
-      v = .adt T n cons αs? τs vs →
+      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+      {τ_h_0? : Option BC.Value},
+      v = .adt T n cons αs? τs vs ηs τ_h_0? →
       (∀ w ∈ vs, Moveable D Δ Ω w) →
       Moveable D Δ Ω v
   /-- Moveable-MutableBorrow -/
@@ -208,16 +209,20 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-Adt: the copy may get any well-formed header justified by the
       copied fields (BC may copy an ADT through a shared view whose
-      annotations differ from the value's). -/
+      annotations differ from the value's). The copy has the empty hidden list and
+      no pin (hidden lists must stay distinct); a folded value is copied only with
+      an empty list. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))}
-      {τs τs' : List BC.Value} {υs υs' : List Value},
-      v = .adt T n cons αs? τs υs →
-      v' = .adt T n cons' αs'? τs' υs' →
+      {τs τs' : List BC.Value} {υs υs' : List Value} {ηs : List Lifetime}
+      {τ_h_0? : Option BC.Value},
+      v = .adt T n cons αs? τs υs ηs τ_h_0? →
+      v' = .adt T n cons' αs'? τs' υs' [] none →
       (hlen : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length),
         Copy D Δ Γ υs[k] υs'[k]) →
+      (cons = false → ηs = []) →
       D.HasTypeDecl T T_d →
       (cons' = true ↔ αs'? = none) →
       (hlenτ : τs.length = τs'.length) →
@@ -226,8 +231,10 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
         ∃ αs', αs'? = some αs' ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
+        T_d.ctorExists n = [] ∧
         BC.Value.AllValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
-        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
+        -- `σ` has no entry for the existential lifetimes (there is none)
+        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' [] = τf →
           ∀ k (hk : k < υs'.length) (hk' : k < τf.length),
             HasType D Δ Γ ∅ υs'[k] τf[k]) →
       Copy D Δ Γ v v'
@@ -347,7 +354,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env}
       {T_d : BC.TypeDecl},
       op = .cons T n τargs ops →
-      v = .adt T n true none τargs υs →
+      v = .adt T n true none τargs υs [] none →
       D.HasTypeDecl T T_d →
       -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
       -- below does not imply on its own
@@ -374,7 +381,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
             Ωs[k + 1])) →
       -- the field values are compatible with the declared (instantiated)
       -- field types of the constructor
-      T_d.fieldTypes n T_d.emptyLftArgs τargs = τf →
+      T_d.fieldTypes n T_d.emptyLftArgs τargs (T_d.emptyExistsArgs n) = τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
       EvalOp D Δ Γ Ω op v Ω'

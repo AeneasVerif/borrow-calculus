@@ -279,7 +279,7 @@ private theorem hwrap_toBC {v v' : Value} {S : PathElems}
     v'.toBC = v.toBC :=
   hw.toBC_congr hr (by simp only [Value.toBC])
 
-private theorem SharedSubtypeVT.hwrap_combine {Γ : BC.LftCtx} {c : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.hwrap_combine {Γ : LftCtx} {c : Value} {τ : BC.Value}
     (hc : SharedSubtypeVT D Δ Γ c τ)
     (ih : ∀ {S : PathElems} {c' : Value}, S ≠ [] → Read c S cur →
       Write c S (.shrLoan false ℓ' βw cur) c' → SharedSubtypeVT D Δ Γ c' τ)
@@ -296,7 +296,7 @@ private theorem SharedSubtypeVT.hwrap_combine {Γ : BC.LftCtx} {c : Value} {τ :
     | _ => simp_all
   · exact ih hS hr hw
 
-private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {S : PathElems} {v' : Value}, S ≠ [] → Read v S cur →
       Write v S (.shrLoan false ℓ' βw cur) v' → SharedSubtypeVT D Δ Γ v' τ := by
@@ -570,16 +570,16 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
   | shrLoanRight hτ _ ih =>
       intro S v' hS hr hw
       exact .shrLoanRight hτ (ih hS hr hw)
-  | adt hv hτ hD hlenα hlenτ hcompτ hn hf hlen hall ih =>
+  | adt hv hτ hD hlenα hlenτ hcompτ hn hex hf hlen hall ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | @fieldAdt _ _ _ υ_f υ' _ _ _ _ _ υs i _ Pi hv' hget hp hout hi =>
+      | @fieldAdt _ _ _ υ_f υ' _ _ _ _ _ υs _ _ i _ Pi hv' hget hp hout hi =>
           cases hv'
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
-          refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hf (by simpa using hlen)
+          refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hex hf (by simpa using hlen)
             (fun j hj hj' => ?_)
           by_cases hji : j = i
           · subst hji
@@ -592,16 +592,26 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj) hj'
       | _ => simp_all
-  | cons hv hτ hlenτ hcompτ hlen hall ih =>
+  | adtExists hv hτ hd hn hne hs =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | @fieldAdt _ _ _ υ_f υ' _ _ _ _ _ υs i _ Pi hv' hget hp hout hi =>
+      | fieldAdt hv' _ _ hout _ =>
+          cases hv'
+          subst hout
+          exact .adtExists rfl hτ hd hn hne hs
+      | _ => simp_all
+  | cons hv hτ hlenτ hcompτ hcons hlen hall ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldAdt _ _ _ υ_f υ' _ _ _ _ _ υs _ _ i _ Pi hv' hget hp hout hi =>
           cases hv'
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
-          refine .cons rfl hτ hlenτ hcompτ (by simpa using hlen) (fun j hj => ?_)
+          refine .cons rfl hτ hlenτ hcompτ hcons (by simpa using hlen) (fun j hj => ?_)
           by_cases hji : j = i
           · subst hji
             simp only [List.getElem_set_self]
@@ -648,7 +658,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
 
 /-- Shared subtyping is insensitive to a hidden shared loan wrapped anywhere
     inside the value. -/
-theorem SharedSubtypeVT.hwrap {Γ : BC.LftCtx} {v v' : Value} {τ : BC.Value}
+theorem SharedSubtypeVT.hwrap {Γ : LftCtx} {v v' : Value} {τ : BC.Value}
     {S : PathElems} (h : SharedSubtypeVT D Δ Γ v τ) (hr : Read v S cur)
     (hw : Write v S (.shrLoan false ℓ' βw cur) v') : SharedSubtypeVT D Δ Γ v' τ :=
   hwrap_combine h (fun hS hr hw => h.hwrap_aux hS hr hw) hr hw
@@ -932,7 +942,7 @@ theorem EnvRead.hw_child {Ω₀ : Env} {π : Path} {v c : Value} {e : PathElem}
     (hr : EnvRead Ω₀ π v) (hc : v.childAt e = some c) : EnvRead Ω₀ (π ++ [e]) c :=
   EnvRead.append (π₀ := π.projs) hr (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
 
-theorem HwCorr.fwd_elim {Γ : BC.LftCtx} {Ω₁ : Env} {π π_e ρ : Path} {v v₁ : Value}
+theorem HwCorr.fwd_elim {Γ : LftCtx} {Ω₁ : Env} {π π_e ρ : Path} {v v₁ : Value}
     {Ps : Projs} {k : Capa} (hk : k ≠ .mut)
     (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁)
     (hsame : ∀ {ρ : Path}, Env.NestedPath i P π ρ → Env.NotAboveCut i P π →
@@ -1171,7 +1181,7 @@ theorem Env.hwrap_crl_back {ρ : Path} {vis : Bool} {ℓ : LoanId}
 
 /-- Forward transport of a place evaluation through the wrap: the walk crosses
     the inserted hidden loan with `enterSharedLoan`. -/
-theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps : Projs}
+theorem PlaceEval.hwrap_fwd {Γ : LftCtx} {π π_e : Path} {v w : Value} {Ps : Projs}
     {k : Capa} (h : PlaceEval Γ Ω π v Ps k w π_e) :
     k ≠ .mut → ∀ {ρ : Path} {v₁ : Value}, HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁ →
       ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧
@@ -1407,7 +1417,7 @@ theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps 
               exact hg
         | base h1 _ => exact (hS h1).elim
         | _ => simp only [reduceCtorEq] at *
-  | @fieldAdt _ _ _ _ _ _ _ _ _ _ υs f _ _ _ hv hg hP _ ih =>
+  | @fieldAdt _ _ _ _ _ _ _ _ _ _ υs _ _ f _ _ _ hv hg hP _ ih =>
       intro hk ρ v₁ hc
       subst hv
       refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
@@ -1415,7 +1425,7 @@ theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps 
         exact ⟨w₁, ρ_e, hne, .fieldAdt rfl hg hP hp⟩
       · subst hπ
         cases hw with
-        | @fieldAdt _ _ _ _ c₁ _ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
+        | @fieldAdt _ _ _ _ c₁ _ _ _ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
             cases h1
             subst h4
             by_cases hj : f = f'
@@ -1435,7 +1445,7 @@ theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps 
 
 /-- Backward transport of a place evaluation through the wrap: the walk drops
     the `enterSharedLoan` step through the inserted hidden loan. -/
-theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Value} {Ps : Projs}
+theorem PlaceEval.hwrap_back {Γ : LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Value} {Ps : Projs}
     {k : Capa}
     (hfreshB : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
@@ -1746,7 +1756,7 @@ theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Valu
                 exact ⟨w, π_e, hne, .fieldTuple rfl hg hP hp⟩
           | base h1 _ => exact (hS h1).elim
           | _ => simp only [reduceCtorEq] at *
-  | @fieldAdt _ _ _ _ _ _ _ _ _ _ υs f _ _ _ hv hg hP _ ih =>
+  | @fieldAdt _ _ _ _ _ _ _ _ _ _ υs _ _ f _ _ _ hv hg hP _ ih =>
       intro π v hc hrd
       subst hv
       cases hc with
@@ -1758,7 +1768,7 @@ theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Valu
       | above hπ hρ hS hPeq hw hr =>
           subst hπ hρ
           cases hw with
-          | @fieldAdt _ _ _ _ c₁ _ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
+          | @fieldAdt _ _ _ _ c₁ _ _ _ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
               subst h1
               cases h4
               by_cases hj : f = f'
@@ -1788,7 +1798,7 @@ private theorem Value.hwrap_loanId_mem {v : Value} {ℓ : LoanId}
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
 
-theorem HasType.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem HasType.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v v' : Value} {τ : BC.Value} (heq : v'.toBC = v.toBC)
     (h : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α v' τ := by
   unfold HasType at *
@@ -1805,7 +1815,7 @@ theorem CompatType.hwrap_congr {D : BC.DeclCtx} {v v' : Value} {τ : BC.Value}
     value sits — including inside the retained content of dead and cyclic
     borrows. The caller supplies the binding-local facts (`hwfOut`, `halOut`);
     every cross-value obligation of `Env.WellFormed` is transported here. -/
-theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {P : PathElems} {root cur out : Value}
     {ℓ' : LoanId} {βw : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)

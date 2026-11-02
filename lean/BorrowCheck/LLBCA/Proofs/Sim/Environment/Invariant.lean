@@ -18,6 +18,9 @@ public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NoSelfList
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenListsWf
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
@@ -30,7 +33,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftLive LftLe)
+open BorrowCheck.BC (LftLive LftLe)
 
 /-! ### Relation between a mutable loan and its mutable borrow -/
 
@@ -432,11 +435,354 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>
       simp [Value.mutBorrowId]
 
+/-- Held values are anonymous: they add no named binding. -/
+theorem Env.consAnonList_named_mem {held : List Value} {Ω : Env} {x : String} {v : Value} :
+    (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω).bindings ↔
+      (BC.Binder.named x, v) ∈ Ω.bindings := by
+  induction held with
+  | nil => rfl
+  | cons w held ih =>
+      simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons, Prod.mk.injEq,
+        reduceCtorEq, false_and, false_or]
+      exact ih
+
+/-- `hidden_wf(Γ, Ω)` transfers to an environment `Ω'` whose reads are reads of
+    `Ω` along an injective path map `g`, and whose named bindings are named
+    bindings of `Ω`. -/
+theorem Env.HiddenWf.transfer {Γ : LftCtx} {Ω Ω' : Env} (g : Path → Path)
+    (hg : Function.Injective g) (h : Env.HiddenWf Γ Ω)
+    (hread : ∀ {π v}, EnvRead Ω' π v → EnvRead Ω (g π) v)
+    (hnamed : ∀ x v, (BC.Binder.named x, v) ∈ Ω'.bindings →
+      (BC.Binder.named x, v) ∈ Ω.bindings) :
+    Env.HiddenWf Γ Ω' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨h1, ?_, ?_⟩
+  · intro π T n cons αs τs υs ηs τ_h_0? hr
+    obtain ⟨hsub, hnd, hdis⟩ := h2 _ _ _ _ _ _ _ _ _ (hread hr)
+    refine ⟨hsub, hnd, ?_⟩
+    intro π' T' n' cons' αs' τs' υs' ηs' τ'_h_0? hr' hne
+    exact hdis _ _ _ _ _ _ _ _ _ (hread hr') (fun he => hne (hg he))
+  · intro x v hm
+    exact h3 x v (hnamed x v hm)
+
+/-- `hidden_wf` only depends on the hidden lists read in the environment (and on the
+    named bindings): it transfers along any map of the ADT reads that keeps the hidden
+    lists and is injective on the paths of these reads. -/
+theorem Env.HiddenWf.transferLists {Γ : LftCtx} {Ω Ω' : Env} (g : Path → Path)
+    (h : Env.HiddenWf Γ Ω)
+    (hread : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      EnvRead Ω' π (.adt T n cons αs? τs υs ηs τ_h_0?) →
+      ∃ T₀ n₀ cons₀ αs₀ τs₀ υs₀ τ₀, EnvRead Ω (g π) (.adt T₀ n₀ cons₀ αs₀ τs₀ υs₀ ηs τ₀))
+    (hg : ∀ {π π' : Path} {T T' : String} {n n' : Nat} {c c' : Bool}
+      {a a' : Option (List (Option Lifetime))} {t t' : List BC.Value} {u u' : List Value}
+      {η η' : List Lifetime} {p p' : Option BC.Value},
+      EnvRead Ω' π (.adt T n c a t u η p) → EnvRead Ω' π' (.adt T' n' c' a' t' u' η' p') →
+      g π = g π' → π = π')
+    (hnamed : ∀ x v, (BC.Binder.named x, v) ∈ Ω'.bindings →
+      v.toBC.lifetimes ∩ Γ.hidden = ∅) :
+    Env.HiddenWf Γ Ω' := by
+  obtain ⟨h1, h2, -⟩ := h
+  refine ⟨h1, ?_, hnamed⟩
+  intro π T n cons αs τs υs ηs τ_h_0? hr
+  obtain ⟨T₀, n₀, c₀, a₀, t₀, u₀, p₀, hr₀⟩ := hread hr
+  obtain ⟨hsub, hnd, hdis⟩ := h2 _ _ _ _ _ _ _ _ _ hr₀
+  refine ⟨hsub, hnd, ?_⟩
+  intro π' T' n' cons' αs' τs' υs' ηs' τ'_h_0? hr' hne
+  obtain ⟨T₁, n₁, c₁, a₁, t₁, u₁, p₁, hr₁⟩ := hread hr'
+  exact hdis _ _ _ _ _ _ _ _ _ hr₁ (fun he => hne (hg hr' hr he))
+
+/-- A write of a value containing no ADT preserves `hidden_wf`, provided the named bindings
+    still mention no hidden lifetime in BC. -/
+theorem Env.HiddenWf.write_noAdt {Γ : LftCtx} {Ω Ω' : Env} {p : Path} {new : Value}
+    (h : Env.HiddenWf Γ Ω) (hw : EnvWrite Ω p new Ω')
+    (hnew : ∀ S T n cons αs? τs υs ηs τ_h_0?,
+      ¬ Read new S (.adt T n cons αs? τs υs ηs τ_h_0?))
+    (hnamed : ∀ x v, (BC.Binder.named x, v) ∈ Ω'.bindings →
+      v.toBC.lifetimes ∩ Γ.hidden = ∅) :
+    Env.HiddenWf Γ Ω' := by
+  refine h.transferLists id ?_ (fun _ _ he => he) hnamed
+  intro π T n cons αs? τs υs ηs τ_h_0? hr
+  rcases hw.read_cases hr with ⟨-, hr₀⟩ | ⟨S, -, hS⟩ | ⟨S, -, hS, old, hold, hwold⟩
+  · exact ⟨_, _, _, _, _, _, _, hr₀⟩
+  · exact absurd hS (hnew _ _ _ _ _ _ _ _ _)
+  · obtain ⟨υs₀, rfl⟩ := hwold.adt_out_inv hS rfl
+    exact ⟨_, _, _, _, _, _, _, hold⟩
+
+/-- Pushing an anonymous value containing no ADT preserves `hidden_wf`. -/
+theorem Env.HiddenWf.consAnon {Γ : LftCtx} {Ω : Env} {w : Value}
+    (h : Env.HiddenWf Γ Ω)
+    (hw : ∀ S T n cons αs? τs υs ηs τ_h_0?,
+      ¬ Read w S (.adt T n cons αs? τs υs ηs τ_h_0?)) :
+    Env.HiddenWf Γ (Env.consAnon w Ω) := by
+  refine h.transferLists (fun π => ⟨π.pos - 1, π.projs⟩) ?_ ?_ ?_
+  · intro π T n cons αs? τs υs ηs τ_h_0? hr
+    cases hr with
+    | base hl hr =>
+        rcases π with ⟨_ | k, P⟩
+        · simp only [Env.lookup, Env.consAnon] at hl
+          cases hl
+          exact absurd hr (hw _ _ _ _ _ _ _ _ _)
+        · refine ⟨_, _, _, _, _, _, _, .base ?_ hr⟩
+          change ((Env.consAnon w Ω).bindings[k + 1]?).map Prod.snd = _ at hl
+          rw [Env.bindings_consAnon, List.getElem?_cons_succ] at hl
+          exact hl
+  · intro π π' T n c a t u η p T' n' c' a' t' u' η' p' hr hr' he
+    have hpos : ∀ {π : Path} {T : String} {n : Nat} {c : Bool}
+        {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+        {η : List Lifetime} {p : Option BC.Value},
+        EnvRead (Env.consAnon w Ω) π (.adt T n c a t u η p) → π.pos ≠ 0 := by
+      intro π T n c a t u η p hr h0
+      cases hr with
+      | base hl hr =>
+          rw [h0] at hl
+          simp only [Env.lookup, Env.bindings_consAnon, List.getElem?_cons_zero,
+            Option.map_some, Option.some.injEq] at hl
+          subst hl
+          exact hw _ _ _ _ _ _ _ _ _ hr
+    have h1 := hpos hr
+    have h2 := hpos hr'
+    obtain ⟨pos, P⟩ := π
+    obtain ⟨pos', P'⟩ := π'
+    dsimp only at h1 h2
+    simp only [Path.mk.injEq] at he ⊢
+    exact ⟨by omega, he.2⟩
+  · intro x v hm
+    rw [Env.bindings_consAnon] at hm
+    rcases List.mem_cons.mp hm with he | hm
+    · cases he
+    · exact h.2.2 x v hm
+
+/-- Pushing an anonymous leaf value that is not an ADT preserves `hidden_wf`. -/
+theorem Env.HiddenWf.consAnon_leaf {Γ : LftCtx} {Ω : Env} {w : Value}
+    (h : Env.HiddenWf Γ Ω) (hleaf : ∀ e, w.childAt e = none)
+    (hna : ∀ T n c a t u η p, w ≠ .adt T n c a t u η p) :
+    Env.HiddenWf Γ (Env.consAnon w Ω) := by
+  refine h.consAnon ?_
+  intro S T n c a t u η p hr
+  cases S with
+  | nil => exact hna _ _ _ _ _ _ _ _ (hr.det (.base rfl rfl)).symm
+  | cons e S =>
+      rw [Read.cons_iff] at hr
+      obtain ⟨child, hchild, -⟩ := hr
+      rw [hleaf e] at hchild
+      cases hchild
+
+private theorem Read.bot_none_not_adt {τ : BC.Value} {S : PathElems} {T : String} {n : Nat}
+    {c : Bool} {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+    {η : List Lifetime} {p : Option BC.Value} :
+    ¬ Read (.bot none τ) S (.adt T n c a t u η p) := by
+  intro hr
+  cases S with
+  | nil => cases hr.det (.base rfl rfl)
+  | cons e S =>
+      rw [Read.cons_iff] at hr
+      obtain ⟨child, hchild, -⟩ := hr
+      cases e with
+      | var | deref | loan | bot | cycle | field _ | ifThenElse =>
+        simp [Value.childAt] at hchild
+
+/-- Moving the value at `π` out (leaving `⊥` there) and pushing it as an anonymous
+    value preserves `hidden_wf`: the hidden lists move with the value. -/
+theorem Env.HiddenWf.move {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
+    (h : Env.HiddenWf Γ Ω) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.bot none τ) Ω') :
+    Env.HiddenWf Γ (Env.consAnon v Ω') := by
+  obtain ⟨pos, P⟩ := π
+  -- an ADT read of `Ω'` is an ADT read of `Ω` with the same hidden list
+  have hback : ∀ {π' : Path} {T : String} {n : Nat} {c : Bool}
+      {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+      {η : List Lifetime} {p : Option BC.Value},
+      EnvRead Ω' π' (.adt T n c a t u η p) →
+      ∃ u₀, EnvRead Ω π' (.adt T n c a t u₀ η p) := by
+    intro π' T n c a t u η p hr'
+    rcases hw.read_cases hr' with ⟨-, hr₀⟩ | ⟨S, -, hS⟩ | ⟨S, -, hS, old, hold, hwold⟩
+    · exact ⟨_, hr₀⟩
+    · exact absurd hS Read.bot_none_not_adt
+    · obtain ⟨u₀, rfl⟩ := hwold.adt_out_inv hS rfl
+      exact ⟨u₀, hold⟩
+  -- no ADT is read at or below `π` in `Ω'`
+  have hbelow : ∀ {S : PathElems} {T : String} {n : Nat} {c : Bool}
+      {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+      {η : List Lifetime} {p : Option BC.Value},
+      ¬ EnvRead Ω' ⟨pos, P ++ S⟩ (.adt T n c a t u η p) :=
+    fun hr' => Read.bot_none_not_adt ((hw.read_append).mp hr')
+  refine h.transferLists
+    (fun π' => if π'.pos = 0 then ⟨pos, P ++ π'.projs⟩ else ⟨π'.pos - 1, π'.projs⟩)
+    ?_ ?_ ?_
+  · intro π' T n c a t u η p hr'
+    cases hr' with
+    | base hl hr' =>
+        rcases π' with ⟨_ | k, S⟩
+        · simp only [Env.lookup, Env.consAnon] at hl
+          cases hl
+          exact ⟨_, _, _, _, _, _, _, by simpa using hr.append hr'⟩
+        · have hr'' : EnvRead Ω' ⟨k, S⟩ (.adt T n c a t u η p) := by
+            refine .base ?_ hr'
+            change ((Env.consAnon v Ω').bindings[k + 1]?).map Prod.snd = _ at hl
+            rw [Env.bindings_consAnon, List.getElem?_cons_succ] at hl
+            exact hl
+          obtain ⟨u₀, hr₀⟩ := hback hr''
+          exact ⟨_, _, _, _, _, _, _, by simpa using hr₀⟩
+  · intro π₁ π₂ T n c a t u η p T' n' c' a' t' u' η' p' hr₁ hr₂ he
+    have hpos : ∀ {k : Nat} {S : PathElems} {T : String} {n : Nat} {c : Bool}
+        {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+        {η : List Lifetime} {p : Option BC.Value},
+        EnvRead (Env.consAnon v Ω') ⟨k + 1, S⟩ (.adt T n c a t u η p) →
+        EnvRead Ω' ⟨k, S⟩ (.adt T n c a t u η p) := by
+      intro k S T n c a t u η p hr'
+      cases hr' with
+      | base hl hr' =>
+          refine .base ?_ hr'
+          change ((Env.consAnon v Ω').bindings[k + 1]?).map Prod.snd = _ at hl
+          rw [Env.bindings_consAnon, List.getElem?_cons_succ] at hl
+          exact hl
+    rcases π₁ with ⟨_ | k₁, S₁⟩
+    · rcases π₂ with ⟨_ | k₂, S₂⟩
+      · simp only [↓reduceIte, Path.mk.injEq, List.append_cancel_left_eq, true_and] at he
+        rw [he]
+      · simp only [↓reduceIte, Nat.add_one_ne_zero, Path.mk.injEq] at he
+        obtain ⟨hk, hS⟩ := he
+        have h₂ := hpos hr₂
+        simp only [Nat.add_sub_cancel] at hk
+        rw [← hk, ← hS] at h₂
+        exact (hbelow h₂).elim
+    · rcases π₂ with ⟨_ | k₂, S₂⟩
+      · simp only [↓reduceIte, Nat.add_one_ne_zero, Path.mk.injEq] at he
+        obtain ⟨hk, hS⟩ := he
+        have h₁ := hpos hr₁
+        simp only [Nat.add_sub_cancel] at hk
+        rw [hk, hS] at h₁
+        exact (hbelow h₁).elim
+      · simp only [Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, Path.mk.injEq] at he
+        rw [he.1, he.2]
+  · intro x w hm
+    rw [Env.bindings_consAnon] at hm
+    rcases List.mem_cons.mp hm with he | hm
+    · cases he
+    · cases hw with
+      | @base root out hl hwrite hΩ =>
+          subst hΩ
+          obtain ⟨q, hq, hroot⟩ := Option.map_eq_some_iff.mp hl
+          obtain ⟨binder, root'⟩ := q
+          change root' = root at hroot
+          subst root'
+          rw [Env.bindings_update _ _ _ hq] at hm
+          rcases List.mem_or_eq_of_mem_set hm with hm | he
+          · exact h.2.2 x w hm
+          · cases he
+            have hread : Read root P v := by
+              cases hr with
+              | base hl' hr' =>
+                  rw [hl] at hl'
+                  cases hl'
+                  exact hr'
+            have hsub := hwrite.toBC_lifetimes_subset hread
+            have hnew : (Value.bot none τ).toBC.lifetimes = ∅ := by
+              simp [Value.toBC, BC.Value.lifetimes]
+            rw [hnew, Finset.union_empty] at hsub
+            refine Finset.subset_empty.mp ?_
+            rw [← h.2.2 x root (List.mem_of_getElem? hq)]
+            exact Finset.inter_subset_inter_right hsub
+
+/-- `hidden_wf` only depends on the context through its first point and the
+    hidden set. -/
+theorem Env.HiddenWf.ctx {Γ Γ' : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
+    (h1 : Γ'.hidden ⊆ Γ'.live ∧ Γ'.hidden ∩ Γ'.frozen = ∅ ∧
+      ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ'.constraints →
+        α ∉ Γ'.hidden ∧ β ∉ Γ'.hidden)
+    (hhid : Γ'.hidden = Γ.hidden) :
+    Env.HiddenWf Γ' Ω := by
+  obtain ⟨-, h2, h3⟩ := h
+  refine ⟨h1, ?_, ?_⟩
+  · rw [hhid]
+    exact h2
+  · rw [hhid]
+    exact h3
+
+/-- A live lifetime that is the shorter end of no constraint outlives no other
+    lifetime: `η ≤ β` forces `β = η`. -/
+theorem LftCtx.le_eq_of_unconstrained {Γ : LftCtx} {η : Lifetime}
+    (hlive : η ∈ Γ.live)
+    (hfree : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ≠ η)
+    {β : Option Lifetime} (h : BC.LftLe Γ (some η) β) : β = some η := by
+  suffices key : ∀ a b, BC.LftLe Γ a b → a = some η → b = some η from key _ _ h rfl
+  intro a b hab
+  induction hab with
+  | refl he =>
+      intro ha
+      rw [← he, ha]
+  | assum hc =>
+      intro ha
+      cases ha
+      exact absurd rfl (hfree _ _ hc)
+  | trans _ _ ih₁ ih₂ =>
+      intro ha
+      exact ih₂ (ih₁ ha)
+  | deadLe hd =>
+      intro ha
+      subst ha
+      cases hd with
+      | mem hn => exact absurd hlive hn
+
+/-- Under points 1–2 of `hidden_wf`, killing a set of lifetimes disjoint from the hidden
+    set keeps every hidden lifetime live: hidden lifetimes are live and unconstrained. -/
+theorem Env.HiddenListsWf.hidden_live_killSet {Γ : LftCtx} {Ω : Env}
+    (h : Env.HiddenListsWf Γ Ω) {Alpha : Finset Lifetime} (hdisj : Alpha ∩ Γ.hidden = ∅) :
+    ∀ η ∈ Γ.hidden, BC.LftLive (Γ.toLftCtx.killSet Alpha) η := by
+  intro η hη
+  have hlive : η ∈ Γ.live := h.1.1 hη
+  simp only [BC.LftLive, BC.LftCtx.killSet, Finset.mem_filter]
+  refine ⟨hlive, ?_⟩
+  rintro ⟨α, hα, hle⟩
+  have heq := LftCtx.le_eq_of_unconstrained hlive
+    (fun a b hc he => (h.1.2.2 a b hc).1 (he ▸ hη)) hle
+  cases heq
+  have hmem : η ∈ Alpha ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hα, hη⟩
+  simp [hdisj] at hmem
+
+/-- Under `hidden_wf`, killing a set of lifetimes disjoint from the hidden set
+    keeps every hidden lifetime live: hidden lifetimes are live and
+    unconstrained. -/
+theorem Env.HiddenWf.hidden_live_killSet {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
+    {Alpha : Finset Lifetime} (hdisj : Alpha ∩ Γ.hidden = ∅) :
+    ∀ η ∈ Γ.hidden, BC.LftLive (Γ.toLftCtx.killSet Alpha) η :=
+  h.listsWf.hidden_live_killSet hdisj
+
+/-- Points 1–2 of `hidden_wf` survive `kill(Γ, Α)` when `Α` contains no hidden lifetime:
+    the hidden set is unchanged. -/
+theorem Env.HiddenListsWf.killSet {Γ : LftCtx} {Ω : Env} (h : Env.HiddenListsWf Γ Ω)
+    {Alpha : Finset Lifetime} (hdisj : Alpha ∩ Γ.hidden = ∅) :
+    Env.HiddenListsWf (Γ.killSet Alpha) Ω ∧ (Γ.killSet Alpha).hidden = Γ.hidden := by
+  have hlive := h.hidden_live_killSet hdisj
+  have hhid : (Γ.killSet Alpha).hidden = Γ.hidden :=
+    Finset.inter_eq_left.mpr fun η hη => hlive η hη
+  refine ⟨⟨⟨Finset.inter_subset_right, ?_, ?_⟩, hhid ▸ h.2⟩, hhid⟩
+  · rw [hhid, Finset.eq_empty_iff_forall_notMem]
+    intro η hη
+    obtain ⟨hηh, hηf⟩ := Finset.mem_inter.mp hη
+    simp only [LftCtx.killSet, BC.LftCtx.killSet, Finset.mem_filter] at hηf
+    have he : η ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hηh, hηf.1⟩
+    simp [h.1.2.1] at he
+  · intro α β hc
+    simp only [LftCtx.killSet, BC.LftCtx.killSet, Finset.mem_filter] at hc
+    rw [hhid]
+    exact h.1.2.2 α β hc.1
+
+/-- `hidden_wf` survives `kill(Γ, Α)` when `Α` contains no hidden lifetime
+    (Reorg-EndLifetimes): the hidden set is unchanged. -/
+theorem Env.HiddenWf.killSet {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
+    {Alpha : Finset Lifetime} (hdisj : Alpha ∩ Γ.hidden = ∅) :
+    Env.HiddenWf (Γ.killSet Alpha) Ω := by
+  obtain ⟨h12, hhid⟩ := h.listsWf.killSet hdisj
+  exact h12.hiddenWf (by rw [hhid]; exact h.2.2)
+
 /-- The structural simulation invariant, excluding cycle containment and
     counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of
     intermediate operand results; only anonymous bindings in the persistent base
-    `Ω` must be droppable. The last field is the *outer frames are frozen*
-    invariant (`doc/Proofs/llbca.typ`, § Environments). -/
+    `Ω` must be droppable. The last two fields are the *outer frames are frozen*
+    invariant (`doc/Proofs/llbca.typ`, § Environments) and `hidden_wf`
+    (§ Lifetime contexts). -/
 structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   /-- The environment, with the held prefix, is well-formed and live. -/
@@ -445,6 +791,11 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   anonDroppable : Env.AnonDroppable D Δ Γ Ω
   /-- The *outer frames are frozen* invariant. -/
   outerFrozen : Env.OuterFramesFrozen Γ Ω
+  /-- `hidden_wf(Γ, Ω)`: the hidden lifetimes are well formed
+      (`doc/Proofs/llbca.typ`, § Lifetime contexts), the conjunct of `sim_inv`
+      the reference states; the held values are included, as for
+      `wellFormedAndLive`. -/
+  hiddenWf : Env.HiddenWf Γ (Env.consAnonList held Ω)
 
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
@@ -801,7 +1152,7 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
-    The ten conditions are carried as **named fields**, in the order below.
+    The conditions are carried as **named fields**, in the order below.
 
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), relaxed root by root to
@@ -819,6 +1170,11 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
 structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
+  /-- The hidden lifetimes of `Γ` are live (first point of `hidden_wf`). -/
+  hiddenLive : Γ.hidden ⊆ Γ.live
+  /-- The hidden lifetimes of `Γ` survive the killing of `Α` (they are unconstrained, and
+      Reorg-EndLifetimes only ends visible lifetimes). -/
+  hiddenKillLive : ∀ η ∈ Γ.hidden, BC.LftLive (Γ.toLftCtx.killSet Alpha) η
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.NoOutliveFrozen Γ Alpha
   /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`, relaxed root by root to
@@ -842,6 +1198,39 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   cyclicResPairsUnderVar : Env.CyclicResPairsUnderVar Ω
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
   borrowDepAcyclic : Ω.BorrowDepAcyclic
+  /-- Points 1–2 of `hidden_wf(Γ, Ω)`: the hidden lifetimes are live, not frozen and
+      unconstrained, and the hidden lists of `Ω` hold distinct hidden lifetimes
+      (Lean-only, as `hiddenLive`). -/
+  hiddenListsWf : Env.HiddenListsWf Γ Ω
+
+/-- The lifetimes of the hidden lists of the environment stay live in `kill(Γ, Α)`: they are
+    hidden (point 2 of `hidden_wf`) and hidden lifetimes survive the killing. -/
+theorem Env.ReorgInvariant.listsLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {π : Path} {T : String} {n : Nat}
+    {c : Bool} {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+    {ηs : List Lifetime} {p : Option BC.Value} (hr : EnvRead Ω π (.adt T n c a t u ηs p)) :
+    ∀ η ∈ ηs, BC.LftLive (Γ.killSet Alpha) η := fun η hη =>
+  hinv.hiddenKillLive η ((hinv.hiddenListsWf.2 _ _ _ _ _ _ _ _ _ hr).1 (List.mem_toFinset.mpr hη))
+
+/-- The hidden lists of a value read in the environment are live in `kill(Γ, Α)`. -/
+theorem Env.ReorgInvariant.hiddenLists_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {π : Path} {v : Value}
+    (hr : EnvRead Ω π v) : ∀ η ∈ v.hiddenLists, BC.LftLive (Γ.killSet Alpha) η := fun η hη =>
+  hinv.hiddenKillLive η ((hinv.hiddenListsWf.2.read hr).2 hη)
+
+open Classical in
+/-- The lifetimes of the hidden lists of a value read in the environment are unconstrained in
+    `kill(Γ, Α)`. -/
+theorem Env.ReorgInvariant.listsUnconstrained {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {π : Path} {v : Value}
+    (hr : EnvRead Ω π v) : v.ListsUnconstrained (Γ.toLftCtx.killSet Alpha) := by
+  intro x hx
+  have hxh : x ∈ Γ.hidden := (hinv.hiddenListsWf.2.read hr).2 hx
+  refine ⟨hinv.hiddenKillLive x hxh, fun c hc heq => ?_⟩
+  exact (hinv.hiddenListsWf.1.2.2 c.shorter c.longer (Finset.mem_filter.mp hc).1).1 (heq ▸ hxh)
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -888,7 +1277,7 @@ theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hroot.read hinner hwf.declsWf
 
 theorem Env.AllValidLifetimes.read
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.AllValidLifetimes Γ Ω)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.AllValidLifetimes Γ := by
@@ -921,7 +1310,7 @@ def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Strong lifetime validity forbids an SB for a shared loan at the empty lifetime. -/
 theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
     ∀ {π_b : Path} {α₀ : Lifetime} {τ₀ : BC.Value}

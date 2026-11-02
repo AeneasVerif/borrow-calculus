@@ -131,12 +131,12 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ_l, he, repr_annotation hD htype
         (.shrBorrow rfl rfl hc) hτ⟩
-  | @adt v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hshape hshape' hα heqlife hlen hc hchildren hv' =>
+  | @adt v v' T n cons cons' αs αs' ts ts' vs vs' ηs τ_h_0?
+      hv hshape hshape' hα heqlife hcons hlen hc hchildren hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨ts_l, ws, he, ht, hvs⟩ := hr
-      have hargs := hw.2.2
+      have hargs := hw.2.2.1
       refine ⟨ts_l, ws, he, ?_, hchildren.toLLBC hD hw.2.1 hvs⟩
       apply List.forall₂_of_length_eq_of_get (hlen.symm.trans ht.length_eq)
       intro i hi hil

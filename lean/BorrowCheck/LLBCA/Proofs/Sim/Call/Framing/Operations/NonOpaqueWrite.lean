@@ -24,7 +24,7 @@ theorem writeRead_no_var {v w : Value} {P : PathElems} (h : WriteRead v P w) :
 
 /-- A physical path without `var` cannot rewrite an opaque ancestor.
 Only the replacement's actual opaque payloads need to be checked. -/
-theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {new : Value}
+theorem write_var_frozen_no_var {Γ₀ : LftCtx} {Ω Ω' : Env} {π : Path} {new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (hw : EnvWrite Ω π new Ω') (hpath : PathElem.var ∉ π.projs)
@@ -59,7 +59,7 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
     exact List.mem_append_right _ hvar
 
 theorem write_subtype_var_frozen_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
+    {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
     {Α : BC.LftSet} {Λ : Finset LoanId}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 
@@ -212,6 +213,59 @@ theorem Write.hide_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ (Γ : LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC :=
   hwrite.subtype_back hread (fun _ _ => Value.toBC_hidden_subtype_visible) hsw
 
+/-- Hiding a shared loan at a path keeps the hidden lists: `lists(target) = lists(source)`. -/
+theorem Write.hiddenLists_hide {source target u : Value} {P : PathElems} {ℓ : LoanId}
+    {α : Option Lifetime}
+    (hread : Read source P (.shrLoan true ℓ α u))
+    (hwrite : Write source P (.shrLoan false ℓ α u) target) :
+    target.hiddenLists = source.hiddenLists := by
+  apply Value.hiddenLists_congr
+  intro η
+  constructor
+  · rintro ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hη⟩
+    rcases Write.read_cases hwrite hr with ⟨-, hr'⟩ | ⟨S, rfl, hS⟩ |
+        ⟨S, rfl, hSne, old, hold, hw⟩
+    · exact ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr', hη⟩
+    · cases hS with
+      | shrLoan hv hp hinner =>
+          cases hv
+          subst hp
+          exact ⟨P ++ _, T, n, cons, αs?, τs, υs, ηs, τ_h_0?,
+            hread.append (.shrLoan rfl rfl hinner), hη⟩
+      | base _ hv => cases hv
+      | _ => simp_all
+    · obtain ⟨υs₀, rfl⟩ := Write.adt_out_inv hw hSne rfl
+      exact ⟨R, T, n, cons, αs?, τs, υs₀, ηs, τ_h_0?, hold, hη⟩
+  · rintro ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hη⟩
+    by_cases hpre : P <+: R
+    · obtain ⟨S, rfl⟩ := hpre
+      obtain ⟨mid, hmid, hrest⟩ := hr.split
+      obtain rfl := Read.det hmid hread
+      cases hrest with
+      | shrLoan hv hp hinner =>
+          cases hv
+          subst hp
+          exact ⟨P ++ _, T, n, cons, αs?, τs, υs, ηs, τ_h_0?,
+            (Write.readback hwrite).append (.shrLoan rfl rfl hinner), hη⟩
+      | base _ hv => cases hv
+      | _ => simp_all
+    · by_cases hpre' : R <+: P
+      · obtain ⟨S, rfl⟩ := hpre'
+        have hS : S ≠ [] := by
+          rintro rfl
+          exact hpre (by simp)
+        obtain ⟨old, out', hreadOld, hwriteOld, hwriteOuter⟩ := Write.split hwrite
+        obtain rfl := Read.det hr hreadOld
+        cases hwriteOld with
+        | fieldAdt hv _ _ hout _ =>
+            cases hv
+            subst hout
+            exact ⟨R, T, n, cons, αs?, τs, _, ηs, τ_h_0?, Write.readback hwriteOuter, hη⟩
+        | base hP _ => exact absurd hP hS
+        | _ => simp_all
+      · exact ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?,
+          (Write.read_disjoint_value hwrite ⟨hpre, hpre'⟩).mpr hr, hη⟩
+
 /-- Hiding a shared loan at a path preserves frozenness. -/
 theorem Write.hide_frozen {Γ : LftCtx}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
@@ -273,11 +327,12 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | mutBorrow hv ht hi =>
+      | mutBorrow hv hnl hHl hpre ht hi =>
           cases hv
           have hr := hread.after_child rfl
-          exact .mutBorrow rfl (.trans (hw.hide_image hr hsw.2.1 _ ∅) ht)
-            (ih hr hi hsw.2.1 rfl)
+          have hl := Write.hiddenLists_hide hr hw
+          exact .mutBorrow rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
+            ((Write.hide_image hr hw hsw.2.1 _ _).trans hpre) ht (ih hr hi hsw.2.1 rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
@@ -286,10 +341,12 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | resLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | resLoan hv ht hi hf =>
+      | resLoan hv hnl hHl hpre ht hi hf =>
           cases hv
           have hr := hread.after_child rfl
-          exact .resLoan rfl (.trans (hw.hide_image hr hsw.1 _ ∅) ht) (ih hr hi hsw.1 rfl) hf
+          have hl := Write.hiddenLists_hide hr hw
+          exact .resLoan rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
+            ((Write.hide_image hr hw hsw.1 _ _).trans hpre) ht (ih hr hi hsw.1 rfl) hf
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -385,7 +442,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
-  | @fieldAdt source replacement target inner inner' T n cons as args vs i P Q hv hget hp hout hw
+  | @fieldAdt source replacement target inner inner' T n cons as args vs ηs τ_h_0? i P Q hv hget hp
+      hout hw
       ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -518,23 +576,22 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       rw [he] at hc
       exact Values.WellFormed.set hsource hi
         (ih hr hc (by simpa only [Value.alphaAt, hget] using hcov) rfl)
-  | @fieldAdt source replacement target inner inner' T n cons as args vs i P Q hv hget hp hout hw
-      ih =>
+  | @fieldAdt source replacement target inner inner' T n cons as args vs ηs τ_h_0? i P Q hv hget
+      hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
-      obtain ⟨⟨Td, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hsource
+      obtain ⟨hvalues, hτsWf, Td, hT, hshape, hc, hτs, hαs, hηs, hfold, hlenvs, hcompatible,
+        htyped, hpin, hpinNone⟩ := hsource
       have hs := Values.WellFormed.get hvalues i hi
       rw [he] at hs
       have hn := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov) rfl
       have hb := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) Γ
       have hcomp := (hb Α).toCompatRec hD hn.toBC
-      refine ⟨⟨Td, hT, hshape, hαs, hτs, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
-      dsimp only
-      intro types ht
-      obtain ⟨hlen, hcompatible, htyped⟩ := hfields types ht
-      refine ⟨by simpa using hlen, ?_, ?_⟩
-      · intro j hj hj'
+      refine ⟨Values.WellFormed.set hvalues hi hn, hτsWf, Td, hT, hshape, hc, hτs, hαs, hηs, hfold,
+        by simpa using hlenvs, ?_, ?_, hpin, hpinNone⟩
+      · dsimp only
+        intro j hj hj'
         have hj₀ : j < vs.length := by simpa using hj
         by_cases hji : j = i
         · subst j
@@ -542,14 +599,16 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
           rw [he] at hold
           simpa only [List.getElem_set_self, CompatType] using hcomp.trans hold
         · simpa [List.getElem_set, Ne.symm hji] using hcompatible j hj₀ hj'
-      · intro hfalse j hj hj'
+      · intro lfts hfalse
+        dsimp only
+        intro j hj hj'
         have hj₀ : j < vs.length := by simpa using hj
         by_cases hji : j = i
         · subst j
-          have hold := htyped hfalse i hi hj'
+          have hold := htyped lfts hfalse i hi hj'
           rw [he] at hold
           simpa only [List.getElem_set_self, HasType] using BC.Subtype.trans (hb Α) hold
-        · simpa [List.getElem_set, Ne.symm hji] using htyped hfalse j hj₀ hj'
+        · simpa [List.getElem_set, Ne.symm hji] using htyped lfts hfalse j hj₀ hj'
   | ifThenElse hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

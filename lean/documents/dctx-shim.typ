@@ -117,3 +117,30 @@
 #let plProgramInit(d, f, v, se, b) = helpers.plProgramInit(d, f, $(#v : #helpers.tu32)$, se, b)
 #let plEvalProgram(d, n, f, v, out) = helpers.plEvalProgram(d, n, f, $#v : #helpers.tu32$, out)
 #let plProgramValue(v) = $#v : #helpers.tu32$
+
+// Extended lifetime contexts (doc/BC/07-extended-subtyping.typ). The reference
+// leaves the projection `Γ.ctx` implicit where it reads a notion of the
+// underlying lifetime context (`Γ ⊢ α ≤ β`, `Γ.live`, …), and writes `Γ.exists`,
+// `Γ[hide := X]`, `Γ[reveal := X]` and `α^? ∉ Γ.forbidden` inline.
+#let lxctximplicit(g) = g
+#let lxexists(g) = $#g.#helpers.kw("exists")$
+#let lxwithhide(g, x) = helpers.lxwith(g, "hide", x)
+#let lxwithreveal(g, x) = helpers.lxwith(g, "reveal", x)
+#let pnotforbidden(g, a) = $#a in.not #helpers.lforbidden(g)$
+// `LLBCA.Value.NotInHiddenLists α v`: `α^? ∉ lists(v)`, written inline in the reference.
+#let pnotinhiddenlists(a, v) = $#a in.not #helpers.phiddenlists(v)$
+// `BC.LftOptConstraint.leEach α γ⃗`: the constraints `{α^? ≤ γ_l | l}` of
+// ExtForgettable-Cons-Exists, written inline in the reference.
+#let lconstrsle(a, gs) = ${#a <= gamma_l | l}$
+// `BC.TypeDecl.emptyExistsArgs T_d n`: the instantiation `T_d.C_n.exists[l] ↦ ∅`,
+// written inside `σ` in the reference.
+#let dexistsemptyargs(td, n) = $#helpers.ov($emptyset$)$
+// A lifetime context record `{live = …, frozen = …, constraints = …}`
+// (Reorg-Subtype-Exists); the well-formedness proofs of `BC.LftCtx.mk` are not rendered.
+#let lctxrecord(l, f, c) = ${#helpers.kw("live") = #l, thin #helpers.kw("frozen") = #f, thin #helpers.kw("constraints") = #c}$
+
+// LLBCα lifetime contexts (`doc/Proofs/llbca.typ`, § Lifetime contexts). The
+// reference writes the set of constraints `{α^? ≤ η | η ∈ H}` and the record
+// `Γ_1 = {live = …, frozen = …, constraints = …, hidden = …}` inline.
+#let lconstrsleset(a, h) = ${#a <= eta | eta in #h}$
+#let llctxrecordeq(g, l, f, c, h) = $#g = {#helpers.kw("live") = #l, thin #helpers.kw("frozen") = #f, thin #helpers.kw("constraints") = #c, thin #helpers.kw("hidden") = #h}$

@@ -38,15 +38,19 @@ theorem TypeDecl.lftArg_map_of_bound {L L' : Type} {T_d : TypeDecl} {αs : List 
       have hi' : i < αs.length := hlen ▸ hi
       simp [TypeDecl.lftArg, hidx, List.getElem?_eq_getElem hi']
 
-/-- Mapping the lifetimes of `(T_d.fieldTypes n ᾱ τ̄)` is instantiating at the mapped
-    arguments: the declared fields only mention the binders and no `∅`. -/
+/-- Mapping the lifetimes of `(T_d.fieldTypes n ᾱ τ̄ γ̄)` is instantiating at the mapped
+    arguments: the declared fields only mention the binders and the existential lifetimes
+    of the constructor, and no `∅`. -/
 theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} {αs : List (Option Lifetime)}
     (hlen : αs.length = T_d.lifetimes.length) (τs : List Value)
+    {γs : List (Option Lifetime)} (hγ : γs.length = (T_d.ctorExists n).length)
     (g : Option Lifetime → Option Lifetime) :
-    (T_d.fieldTypes n αs τs).map (Value.mapOptLifetimes g) =
-      T_d.fieldTypes n (αs.map g) (τs.map (Value.mapOptLifetimes g)) := by
+    (T_d.fieldTypes n αs τs γs).map (Value.mapOptLifetimes g) =
+      T_d.fieldTypes n (αs.map g) (τs.map (Value.mapOptLifetimes g)) (γs.map g) := by
   simp only [TypeDecl.fieldTypes, List.map_map]
+  rw [TypeDecl.mapIdx_getD_of_length hlen,
+    TypeDecl.mapIdx_getD_of_length (by simpa using hlen)]
   refine List.map_congr_left fun τ hτ => ?_
   have hctor : T_d.ctor n ∈ T_d.constructors ∨ (T_d.ctor n).types = [] := by
     simp only [TypeDecl.ctor]
@@ -60,11 +64,19 @@ theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String
   have hcons := (hD.typeDecl hd).1
   refine Value.substDecl_mapOpt g τ (hcons.2.1 _ hmem τ hτ) (hcons.1 _ hmem τ hτ).1
     (fun x hx => ?_) (fun a => ?_)
-  · rw [TypeDecl.lftArg_map_of_bound (LftVar.mapFree g) (by simpa using hlen) hx]
+  · have hx' : x ∈ (T_d.ctorBinders n).boundLifetimes := by
+      simp only [TypeDecl.boundLifetimes, TypeDecl.ctorBinders, TypeDecl.ctorExists,
+        List.map_append, List.map_map, List.toFinset_append, Finset.mem_union,
+        List.mem_toFinset] at hx ⊢
+      rcases hx with hx | hx
+      · exact .inl hx
+      · exact .inr (by simpa [Function.comp_def] using hx)
+    rw [TypeDecl.lftArg_map_of_bound (LftVar.mapFree g)
+      (by simp [TypeDecl.ctorBinders, hlen, hγ]) hx']
     congr 1
     simp [List.map_map, Function.comp_def, LftVar.mapFree_ofOpt]
   · rw [TypeDecl.tyArg_map_ext]
-    cases T_d.tyArg τs a with
+    cases (T_d.ctorBinders n).tyArg τs a with
     | none => simp [Value.mapOptLifetimes]
     | some v => simp
 
@@ -88,113 +100,6 @@ theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String
     (Value.adt T (αs.map LftVar.ofOpt) τs).mapOptLifetimes g =
       .adt T ((αs.map g).map LftVar.ofOpt) (τs.map (Value.mapOptLifetimes g)) := by
   simp [Value.mapOptLifetimes, List.map_map, Function.comp_def, LftVar.mapFree_ofOpt]
-
-/-- **Compatibility survives any map of the optional free lifetimes**, in a well-formed
-    declaration context (the declared field types mention no `∅`) and for a map sending no
-    lifetime to `∅` (the binders of function pointers are opened at the mapped lifetimes). -/
-theorem Compat.mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
-    (g : Option Lifetime → Option Lifetime) (hg : ∀ x, ∃ y, g (some x) = some y) {a b : Value}
-    (h : Compat D a b) :
-    Compat D (a.mapOptLifetimes g) (b.mapOptLifetimes g) := by
-  induction h with
-  | refl he => subst he; exact .refl rfl
-  | symm _ ih => exact .symm ih
-  | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
-  | tuple h₀ h₁ hlen _ ih =>
-      subst h₀ h₁
-      simp only [Value.mapOptLifetimes]
-      refine .tuple rfl rfl (by simpa using hlen) fun i hi => ?_
-      simpa only [List.getElem_map] using ih i (by simpa using hi)
-  | literalValue h₀ h₁ =>
-      subst h₀ h₁
-      simpa [Value.mapOptLifetimes, Literal.Val.toType] using
-        (Compat.literalValue (D := D) rfl rfl)
-  | mutBorrow h₀ h₁ _ _ ih₁ ih₂ =>
-      subst h₀ h₁
-      simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-      exact .mutBorrow rfl rfl ih₁ ih₂
-  | shrBorrow h₀ h₁ _ ih =>
-      subst h₀ h₁
-      simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-      exact .shrBorrow rfl rfl ih
-  | box h₀ h₁ _ ih =>
-      subst h₀ h₁
-      simp only [Value.mapOptLifetimes]
-      exact .box rfl rfl ih
-  | mutLoan h₀ _ ih =>
-      subst h₀
-      simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-      exact .mutLoan rfl ih
-  | shrLoan h₀ _ ih =>
-      subst h₀
-      simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-      exact .shrLoan rfl ih
-  | resBorrow h₀ _ ih =>
-      subst h₀
-      simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free] at ih ⊢
-      exact .resBorrow rfl ih
-  | resLoan h₀ _ _ _ ih₁ ih₂ ih₃ =>
-      subst h₀
-      simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-      exact .resLoan rfl ih₁ ih₂ ih₃
-  | bot h₀ _ ih =>
-      subst h₀
-      simp only [Value.mapOptLifetimes]
-      exact .bot rfl ih
-  | adt h₀ h₁ hlenα hlen _ ih =>
-      subst h₀ h₁
-      rw [Value.mapOptLifetimes_adt_ofOpt, Value.mapOptLifetimes_adt_ofOpt]
-      refine .adt rfl rfl (by simpa using hlenα) (by simpa using hlen) fun j hj => ?_
-      simpa only [List.getElem_map] using ih j (by simpa using hj)
-  | consAdt h₀ h₁ hd hα hlenτ _ hn hf hlenυ _ ihτ ihυ =>
-      subst h₀ h₁ hf
-      rw [Value.mapOptLifetimes_adt_ofOpt]
-      simp only [Value.mapOptLifetimes]
-      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
-        (fun j hj => ?_) hn (TypeDecl.fieldTypes_mapOpt hD hd hα _ g).symm
-        (by simpa using hlenυ) fun k hk => ?_
-      · simpa only [List.getElem_map] using ihτ j (by simpa using hj)
-      · simpa only [List.getElem_map] using ihυ k (by simpa using hk)
-  | fnPtr h₀ h₁ hγ hγ' hlen hC hC' _ _ ihs ih =>
-      subst h₀ h₁
-      rename_i γs γs'
-      set f : Lifetime → Lifetime := fun x => (g (some x)).getD x with hf
-      have hmap : ∀ l : List Lifetime, (l.map some).map g = (l.map f).map some := by
-        intro l
-        simp only [List.map_map]
-        refine List.map_congr_left fun x _ => ?_
-        obtain ⟨y, hy⟩ := hg x
-        simp [hf, hy]
-      have hcl : ∀ (l : List Lifetime) (C₀ : List LftVarConstraint),
-          LftVarConstraint.Closed (LftVarConstraint.openBody (l.map some) C₀) →
-          LftVarConstraint.Closed (LftVarConstraint.openBody ((l.map f).map some)
-            (LftVarConstraint.mapFree g C₀)) := by
-        intro l C₀ h
-        rw [LftVarConstraint.openBody, LftVarConstraint.closed_openLft_mapFree,
-          LftVarConstraint.closed_openLft_congr (a' := l.map some) (by simp)]
-        exact h
-      have hopen : ∀ (l : List Lifetime) (v : Value),
-          (v.openBody (l.map some)).mapOptLifetimes g =
-            (v.mapOptLifetimes g).openBody ((l.map f).map some) := by
-        intro l v
-        rw [Value.openBody, Value.openBody, Value.mapOptLifetimes_openLft, hmap]
-      simp only [Value.mapOptLifetimes]
-      refine .fnPtr rfl rfl (by simpa using hγ) (by simpa using hγ') (by simpa using hlen)
-        (hcl _ _ hC) (hcl _ _ hC') (fun k hk => ?_) ?_
-      · have h := ihs k (by simpa using hk)
-        rw [hopen, hopen] at h
-        simpa only [List.getElem_map] using h
-      · have h := ih
-        rw [hopen, hopen] at h
-        exact h
-  | symbolic h₀ _ ih =>
-      subst h₀
-      simp only [Value.mapOptLifetimes] at ih ⊢
-      exact .symbolic rfl ih
-  | ifThenElse h₀ _ _ ih₀ ih₁ =>
-      subst h₀
-      simp only [Value.mapOptLifetimes]
-      exact .ifThenElse rfl ih₀ ih₁
 
 /-! ### Renaming the replacing lifetime -/
 
@@ -464,11 +369,19 @@ theorem SubtypeM.fnPtr_replaced {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ### R-stability -/
 
-/-- A replacing map sends no lifetime to `∅`. -/
-theorem LftCtx.substDead_some (Γ : LftCtx) (γ : Lifetime) (x : Lifetime) :
-    ∃ y, Γ.substDead γ (some x) = some y := by
-  obtain ⟨l, hl, -⟩ := Γ.substDead_live_freshBelow γ (some x)
-  exact ⟨l, hl⟩
+/-- The well-formedness of a component of a compared value, read from the
+    well-formedness `h₁`, `h₂` of the endpoints, inverted by the `Value.WellFormedL.*_iff`
+    lemmas. -/
+local macro "wfc " h₁:ident h₂:ident : tactic => `(tactic| first
+  | assumption
+  | (simp only [Value.WellFormedL.tuple_iff, Value.WellFormedL.mutBorrow_iff,
+      Value.WellFormedL.shrBorrow_iff, Value.WellFormedL.mutLoan_iff,
+      Value.WellFormedL.shrLoan_iff, Value.WellFormedL.box_iff,
+      Value.WellFormedL.resLoan_iff, Value.WellFormedL.resBorrow_iff,
+      Value.WellFormedL.bot_iff, Value.WellFormedL.ifThenElse_iff,
+      Value.WellFormedL.adt_iff] at $h₁:ident $h₂:ident
+     try casesm* _ ∧ _
+     solve_by_elim [List.getElem_mem]))
 
 /-- **R-stability** (proof-only): a derivation in the `fnptr` mode in `Γ` gives one between
     the types replaced by `replace_dead(Γ, γ, ·)` in `Γ.freshBelow γ`, at every `Α`, for every
@@ -480,16 +393,17 @@ theorem LftCtx.substDead_some (Γ : LftCtx) (γ : Lifetime) (x : Lifetime) :
 theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Value}
       (h : SubtypeM D Δ Γ Α m τ τ'),
-      (fun Γ _ m τ τ' _ => m = .fnptr → ∀ γ, γ ∉ Γ.live → ∀ Α' : LftSet,
+      (fun Γ _ m τ τ' _ => τ.WellFormedL D Δ → τ'.WellFormedL D Δ → τ.Closed → τ'.Closed →
+        m = .fnptr → ∀ γ, γ ∉ Γ.live → ∀ Α' : LftSet,
         SubtypeM D Δ (Γ.freshBelow γ) Α' .fnptr (τ.mapOptLifetimes (Γ.substDead γ))
           (τ'.mapOptLifetimes (Γ.substDead γ))) Γ Α m τ τ' h := by
-  have hg : ∀ (Γ : LftCtx) (γ : Lifetime) (x : Lifetime),
-      ∃ y, Γ.substDead γ (some x) = some y := LftCtx.substDead_some
   refine @SubtypeM.recAll D Δ
-      (fun Γ _ m τ τ' _ => m = .fnptr → ∀ γ, γ ∉ Γ.live → ∀ Α' : LftSet,
+      (fun Γ _ m τ τ' _ => τ.WellFormedL D Δ → τ'.WellFormedL D Δ → τ.Closed → τ'.Closed →
+        m = .fnptr → ∀ γ, γ ∉ Γ.live → ∀ Α' : LftSet,
         SubtypeM D Δ (Γ.freshBelow γ) Α' .fnptr (τ.mapOptLifetimes (Γ.substDead γ))
           (τ'.mapOptLifetimes (Γ.substDead γ)))
-      (fun Γ m p τ τ' _ => m = .fnptr → ∀ γ, γ ∉ Γ.live →
+      (fun Γ m p τ τ' _ => τ.WellFormedL D Δ → τ'.WellFormedL D Δ → τ.Closed → τ'.Closed →
+        m = .fnptr → ∀ γ, γ ∉ Γ.live →
         SubtypeMV D Δ (Γ.freshBelow γ) .fnptr p (τ.mapOptLifetimes (Γ.substDead γ))
           (τ'.mapOptLifetimes (Γ.substDead γ)))
       (fun _ _ _ _ _ => True)
@@ -504,129 +418,142 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       ?fsymbolic ?fifThenElse
   case refl =>
     intros
-    rename_i h₀ _ _ _ _
+    rename_i h₀ _ _ _ _ _ _ _ _
     subst h₀
     exact .refl rfl
   case transRule =>
     intros
-    rename_i ih₀ ih₁ hm γ hγ Α'
-    exact .transRule (ih₀ hm γ hγ Α') (ih₁ hm γ hγ Α')
+    rename_i h₀ _ ih₀ ih₁ hwA hwB hcA hcB hm γ hγ Α'
+    have hwM := (h₀.wellFormedL_iff hD hcA).mp hwA
+    have hcM := (h₀.closed_iff hD).mp hcA
+    exact .transRule (ih₀ hwA hwM hcA hcM hm γ hγ Α') (ih₁ hwM hwB hcM hcB hm γ hγ Α')
   case literalValue =>
     intros
-    rename_i h₀ h₁ _ γ _ Α'
+    rename_i h₀ h₁ _ _ _ _ _ γ _ Α'
     subst h₀ h₁
     simpa [Value.mapOptLifetimes, Literal.Val.toType] using
       (SubtypeM.literalValue (D := D) (Δ := Δ) (Γ := _) (Α := Α') (m := .fnptr) rfl rfl)
   case mutBorrow =>
     intros
-    rename_i h₀ h₁ hle _ _ ihp ihc hm γ hγ Α'
+    rename_i h₀ h₁ hle _ _ ihp ihc hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-    exact .mutBorrow rfl rfl (LftLe.replaceDead hle γ) (ihp hm γ hγ ∅) (ihc hm γ hγ _)
+    exact .mutBorrow rfl rfl (LftLe.replaceDead hle γ)
+      (ihp (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
+      (ihc (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ _)
   case shrBorrow =>
     intros
-    rename_i h₀ h₁ hle _ ih hm γ hγ Α'
+    rename_i h₀ h₁ hle _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁ hm
     have hsh : SubtypeMode.share .fnptr = .fnptr := by simp [SubtypeMode.share]
-    have ih := ih hsh γ hγ ∅
+    have ih := ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hsh γ hγ ∅
     rw [← hsh] at ih
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
     exact .shrBorrow rfl rfl (LftLe.replaceDead hle γ) ih
   case mutLoan =>
     intros
-    rename_i h₀ h₁ hle _ ih hm γ hγ Α'
+    rename_i h₀ h₁ hle _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-    exact .mutLoan rfl rfl (LftLe.replaceDead hle γ) (ih hm γ hγ Α')
+    exact .mutLoan rfl rfl (LftLe.replaceDead hle γ)
+      (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α')
   case shrLoan =>
     intros
-    rename_i h₀ h₁ hle _ ih hm γ hγ Α'
+    rename_i h₀ h₁ hle _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-    exact .shrLoan rfl rfl (LftLe.replaceDead hle γ) (ih hm γ hγ _)
+    exact .shrLoan rfl rfl (LftLe.replaceDead hle γ)
+      (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ _)
   case resBorrow =>
     intros
-    rename_i h₀ h₁ hα hβ _ _ ihp ihf hm γ hγ Α'
+    rename_i h₀ h₁ hα hβ _ _ ihp ihf hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
     exact .resBorrow rfl rfl (LftLe.replaceDead hα γ) (LftLe.replaceDead hβ γ)
-      (ihp hm γ hγ _) (ihf hm γ hγ ∅)
+     
+        (ihp (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ _)
+        (ihf (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
   case resBorrowActivate =>
     intros
-    rename_i _ _ hne _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case resBorrowRight =>
     intros
-    rename_i h₀ h₁ _ _ _ _
+    rename_i h₀ h₁ _ _ _ _ _ _ _ _
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
     exact .resBorrowRight rfl rfl
   case resLoan =>
     intros
-    rename_i h₀ h₁ hα hβ _ _ _ ihp ihc ihf hm γ hγ Α'
+    rename_i h₀ h₁ hα hβ _ _ _ ihp ihc ihf hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
     exact .resLoan rfl rfl (LftLe.replaceDead hα γ) (LftLe.replaceDead hβ γ)
-      (ihp hm γ hγ ∅) (ihc hm γ hγ _) (ihf hm γ hγ Α')
+     
+        (ihp (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
+        (ihc (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ _)
+        (ihf (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α')
   case resLoanActivate =>
     intros
-    rename_i _ _ hne _ _ _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case resLoanDeadRight =>
     intros
-    rename_i _ _ hne _ _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case shrLoanSubsumed =>
     intros
-    rename_i _ _ hne _ _ _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case box =>
     intros
-    rename_i h₀ h₁ _ ih hm γ hγ Α'
+    rename_i h₀ h₁ _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes]
-    exact .box rfl rfl (ih hm γ hγ Α')
+    exact .box rfl rfl (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α')
   case tuple =>
     intros
-    rename_i h₀ h₁ hlen _ ih hm γ hγ Α'
+    rename_i h₀ h₁ hlen _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes]
     refine .tuple rfl rfl (by simpa using hlen) fun i hi => ?_
-    simpa only [List.getElem_map] using ih i (by simpa using hi) hm γ hγ Α'
+    simpa only [List.getElem_map] using ih i (by simpa using hi)
+      (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α'
   case bot =>
     intros
-    rename_i Γ _ _ _ _ _ _ h₀ h₁ _ hc hbot _ hm γ hγ Α'
+    rename_i Γ _ _ _ _ _ _ h₀ h₁ _ hc hbot _ hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     obtain ⟨τ'', rfl⟩ := hbot hm
-    have hc' := Compat.mapOptLifetimes hD (Γ.substDead γ) (hg _ γ) hc
+    have hc' := Compat.mapOptLifetimes hD (Γ.substDead γ) hc (by wfc hwA hwB) (by wfc hwA hwB)
+      (by lcv_close) (by lcv_close)
     simp only [Value.mapOptLifetimes] at hc' ⊢
     exact .bot rfl rfl (.bot rfl) hc' (fun _ => ⟨_, rfl⟩)
   case mutLoanDeadLeft =>
     intros
-    rename_i _ _ hne _ _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case shrLoanDeadLeft =>
     intros
-    rename_i _ _ hne _ _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case mutLoanRight =>
     intros
-    rename_i _ _ hne _ _ _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case mutLoanSame =>
     intros
-    rename_i h₀ h₁ _ ih hm γ hγ Α'
+    rename_i h₀ h₁ _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-    exact .mutLoanSame rfl rfl (ih hm γ hγ Α')
+    exact .mutLoanSame rfl rfl (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α')
   case shrLoanRight =>
     intros
-    rename_i h₀ h₁ _ ih hm γ hγ Α'
+    rename_i h₀ h₁ _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
-    exact .shrLoanRight rfl rfl (ih hm γ hγ _)
+    exact .shrLoanRight rfl rfl (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ _)
   case adt =>
-    intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' h₀ h₁ hd hlenα hlfts hlenτ _ ih hm γ hγ Α'
+    intro Γ Α m v₀ v₁ T T_d αs αs' τs τs' h₀ h₁ hd hlenα hlfts hlenτ _ ih hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁ hm
     rw [Value.mapOptLifetimes_adt_ofOpt, Value.mapOptLifetimes_adt_ofOpt]
     refine .adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_) (by simpa using hlenτ)
@@ -638,45 +565,65 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
         split
         · rfl
         · rfl
-      have harg := ih j (by simpa using hj) hmode γ hγ
+      have harg := ih j (by simpa using hj)
+        (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hmode γ hγ
       rw [hmode]
       simpa only [List.getElem_map] using harg
   case cons =>
     intros
-    rename_i h₀ h₁ hlenτ hargs hlenυ _ ihυ hm γ hγ Α'
+    rename_i h₀ h₁ hlenτ hargs hlenυ _ ihυ hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
+    have hτw := (Value.WellFormedL.cons_iff.mp hwA).1
+    have hτw' := (Value.WellFormedL.cons_iff.mp hwB).1
+    have hυw := (Value.WellFormedL.cons_iff.mp hwA).2.2
+    have hυw' := (Value.WellFormedL.cons_iff.mp hwB).2.2
     simp only [Value.mapOptLifetimes]
     refine .cons rfl rfl (by simpa using hlenτ) (fun j hj => ?_) (by simpa using hlenυ)
       (fun k hk => ?_)
     · simpa only [List.getElem_map] using
-        Compat.mapOptLifetimes hD _ (hg _ γ) (hargs j (by simpa using hj))
-    · simpa only [List.getElem_map] using ihυ k (by simpa using hk) hm γ hγ Α'
+        Compat.mapOptLifetimes hD _ (hargs j (by simpa using hj))
+          (hτw _ (List.getElem_mem _)) (hτw' _ (List.getElem_mem _)) (by lcv_close) (by lcv_close)
+    · simpa only [List.getElem_map] using ihυ k (by simpa using hk) (hυw _ (List.getElem_mem _))
+        (hυw' _ (List.getElem_mem _)) (by lcv_close) (by lcv_close) hm γ hγ Α'
   case consAdt =>
     intros
-    rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ _ ihυ hm γ hγ Α'
+    rename_i h₀ h₁ hd hα hlenτ hargs hn hex hfields hlenυ _ ihυ hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁ hfields
+    have hτw := (Value.WellFormedL.cons_iff.mp hwA).1
+    have hτw' := (Value.WellFormedL.adt_iff.mp hwB).2
+    have hυw := (Value.WellFormedL.cons_iff.mp hwA).2.2
     rw [Value.mapOptLifetimes_adt_ofOpt]
     simp only [Value.mapOptLifetimes]
-    refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) (fun j hj => ?_) hn
-      (TypeDecl.fieldTypes_mapOpt hD hd hα _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
-    · simpa only [List.getElem_map] using
-        Compat.mapOptLifetimes hD _ (hg _ γ) (hargs j (by simpa using hj))
-    · simpa only [List.getElem_map] using ihυ k (by simpa using hk) hm γ hγ Α'
-  case adtStruct =>
-    intros
-    rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ _ ihυ hm γ hγ Α'
-    subst h₀ h₁ hfields
-    rw [Value.mapOptLifetimes_adt_ofOpt]
-    simp only [Value.mapOptLifetimes]
-    refine .adtStruct rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ)
-      (fun j hj => ?_) (TypeDecl.fieldTypes_mapOpt hD hd hα _ _).symm (by simpa using hlenυ)
+    refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) (fun j hj => ?_) hn hex
+      (TypeDecl.fieldTypes_mapOpt hD hd hα _ (γs := []) (by simp [hex]) _).symm (by simpa using hlenυ)
       (fun k hk => ?_)
     · simpa only [List.getElem_map] using
-        Compat.mapOptLifetimes hD _ (hg _ γ) (hargs j (by simpa using hj))
-    · simpa only [List.getElem_map] using ihυ k (by simpa using hk) hm γ hγ Α'
+        Compat.mapOptLifetimes hD _ (hargs j (by simpa using hj))
+          (hτw _ (List.getElem_mem _)) (hτw' _ (List.getElem_mem _)) (by lcv_close) (by lcv_close)
+    · simpa only [List.getElem_map] using ihυ k (by simpa using hk) (hυw _ (List.getElem_mem _))
+        (TypeDecl.fieldTypes_wellFormedL hD hd hwB k _) (by lcv_close) (by lcv_close) hm γ hγ Α'
+  case adtStruct =>
+    intros
+    rename_i h₀ h₁ hd hα hone hex hlenτ hargs hfields hlenυ _ ihυ hwA hwB hcA hcB hm γ hγ Α'
+    subst h₀ h₁ hfields
+    have hτw := (Value.WellFormedL.adt_iff.mp hwA).2
+    have hτw' := (Value.WellFormedL.cons_iff.mp hwB).1
+    have hυw' := (Value.WellFormedL.cons_iff.mp hwB).2.2
+    rw [Value.mapOptLifetimes_adt_ofOpt]
+    simp only [Value.mapOptLifetimes]
+    refine .adtStruct rfl rfl hd (by simpa using hα) hone hex (by simpa using hlenτ)
+      (fun j hj => ?_) (TypeDecl.fieldTypes_mapOpt hD hd hα _ (γs := []) (by simp [hex]) _).symm
+      (by simpa using hlenυ)
+      (fun k hk => ?_)
+    · simpa only [List.getElem_map] using
+        Compat.mapOptLifetimes hD _ (hargs j (by simpa using hj))
+          (hτw _ (List.getElem_mem _)) (hτw' _ (List.getElem_mem _)) (by lcv_close) (by lcv_close)
+    · simpa only [List.getElem_map] using ihυ k (by simpa using hk)
+        (TypeDecl.fieldTypes_wellFormedL hD hd hwA k _) (hυw' _ (List.getElem_mem _))
+        (by lcv_close) (by lcv_close) hm γ hγ Α'
   case fnPtr =>
     intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ₁ δ n n' C C' τs τs' τ τ' βs ιs hγ₁ hΓ_fb hv₀ hv₁ hlen
-      hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ hm γ hγ Α'
+      hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ hwA hwB hcA hcB hm γ hγ Α'
     subst hΓ_fb hΓ' hΓ₃
     have hγ₁Γ : γ₁ ∉ Γ.live := fun hm' => hγ₁ (by
       simp only [Finset.mem_union]
@@ -686,50 +633,54 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
         .fnptr) hγ₁Γ hγ Α'
   case symbolicElim =>
     intros
-    rename_i _ _ hne hm _ _ _
+    rename_i _ _ hne _ _ _ _ hm _ _ _
     exact absurd hm hne
   case symbolicSubtype =>
     intros
-    rename_i _ _ hne _ _ hm _ _ _
+    rename_i _ _ hne _ _ _ _ _ _ hm _ _ _
     exact absurd hm hne
   case ifThenElse =>
     intros
-    rename_i h₀ h₁ _ _ ih₀ ih₁ hm γ hγ Α'
+    rename_i h₀ h₁ _ _ ih₀ ih₁ hwA hwB hcA hcB hm γ hγ Α'
     subst h₀ h₁
     simp only [Value.mapOptLifetimes]
-    exact .ifThenElse rfl rfl (ih₀ hm γ hγ Α') (ih₁ hm γ hγ Α')
+    exact .ifThenElse rfl rfl
+      (ih₀ (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α')
+      (ih₁ (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ Α')
   case sharedShrLoanLeft =>
     intros
-    rename_i hms _ _ _ _ hm _ _ _
+    rename_i hms _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd (hms.symm.trans hm) (by decide)
   case sharedBot =>
     intros
-    rename_i hms _ _ _ hm _ _ _
+    rename_i hms _ _ _ _ _ _ _ hm _ _ _
     exact absurd (hms.symm.trans hm) (by decide)
   case sharedMutLoanRight =>
     intros
-    rename_i hms _ _ _ _ hm _ _ _
+    rename_i hms _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd (hms.symm.trans hm) (by decide)
   case sharedResLoan =>
     intros
-    rename_i hms _ _ _ _ _ _ _ _ _ hm _ _ _
+    rename_i hms _ _ _ _ _ _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd (hms.symm.trans hm) (by decide)
   case sharedResLoanActivate =>
     intros
-    rename_i hms _ _ _ _ _ hm _ _ _
+    rename_i hms _ _ _ _ _ _ _ _ _ hm _ _ _
     exact absurd (hms.symm.trans hm) (by decide)
   case covariant =>
     intros
-    rename_i _ ih hm γ hγ
-    exact .covariant (ih hm γ hγ ∅)
+    rename_i _ ih hwA hwB hcA hcB hm γ hγ
+    exact .covariant (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
   case contravariant =>
     intros
-    rename_i _ ih hm γ hγ
-    exact .contravariant (ih hm γ hγ ∅)
+    rename_i _ ih hwA hwB hcA hcB hm γ hγ
+    exact .contravariant (ih (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
   case invariant =>
     intros
-    rename_i _ _ ih₀ ih₁ hm γ hγ
-    exact .invariant (ih₀ hm γ hγ ∅) (ih₁ hm γ hγ ∅)
+    rename_i _ _ ih₀ ih₁ hwA hwB hcA hcB hm γ hγ
+    exact .invariant
+      (ih₀ (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
+      (ih₁ (by wfc hwA hwB) (by wfc hwA hwB) (by lcv_close) (by lcv_close) hm γ hγ ∅)
   case fsubtype => intros; trivial
   case fvar => intros; trivial
   case fbox => intros; trivial
@@ -749,24 +700,29 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
   case fsymbolic => intros; trivial
   case fifThenElse => intros; trivial
 
-/-- **R-stability** of a comparison in the `fnptr` mode (`subtypeBlock_fnptr_replaceDead`). -/
+/-- **R-stability** of a comparison in the `fnptr` mode (`subtypeBlock_fnptr_replaceDead`),
+    between closed well-formed values. -/
 theorem SubtypeM.fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ : LftCtx} {Α : LftSet} {τ τ' : Value} (h : SubtypeM D Δ Γ Α .fnptr τ τ') {γ : Lifetime}
-    (hγ : γ ∉ Γ.live) (Α' : LftSet) :
+    {Γ : LftCtx} {Α : LftSet} {τ τ' : Value} (h : SubtypeM D Δ Γ Α .fnptr τ τ')
+    (hw : τ.WellFormedL D Δ) (hw' : τ'.WellFormedL D Δ) (hc : τ.Closed) (hc' : τ'.Closed)
+    {γ : Lifetime} (hγ : γ ∉ Γ.live) (Α' : LftSet) :
     SubtypeM D Δ (Γ.freshBelow γ) Α' .fnptr (τ.mapOptLifetimes (Γ.substDead γ))
       (τ'.mapOptLifetimes (Γ.substDead γ)) :=
-  subtypeBlock_fnptr_replaceDead hD h rfl γ hγ Α'
+  subtypeBlock_fnptr_replaceDead hD h hw hw' hc hc' rfl γ hγ Α'
 
-/-- **R-stability** of a variance-indexed comparison in the `fnptr` mode. -/
+/-- **R-stability** of a variance-indexed comparison in the `fnptr` mode, between closed
+    well-formed values. -/
 theorem SubtypeMV.fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {p : Variance} {τ τ' : Value} (h : SubtypeMV D Δ Γ .fnptr p τ τ')
+    (hw : τ.WellFormedL D Δ) (hw' : τ'.WellFormedL D Δ) (hc : τ.Closed) (hc' : τ'.Closed)
     {γ : Lifetime} (hγ : γ ∉ Γ.live) :
     SubtypeMV D Δ (Γ.freshBelow γ) .fnptr p (τ.mapOptLifetimes (Γ.substDead γ))
       (τ'.mapOptLifetimes (Γ.substDead γ)) := by
   cases h with
-  | covariant h₀ => exact .covariant (h₀.fnptr_replaceDead hD hγ ∅)
-  | contravariant h₀ => exact .contravariant (h₀.fnptr_replaceDead hD hγ ∅)
+  | covariant h₀ => exact .covariant (h₀.fnptr_replaceDead hD hw hw' hc hc' hγ ∅)
+  | contravariant h₀ => exact .contravariant (h₀.fnptr_replaceDead hD hw' hw hc' hc hγ ∅)
   | invariant h₀ h₁ =>
-      exact .invariant (h₀.fnptr_replaceDead hD hγ ∅) (h₁.fnptr_replaceDead hD hγ ∅)
+      exact .invariant (h₀.fnptr_replaceDead hD hw hw' hc hc' hγ ∅)
+        (h₁.fnptr_replaceDead hD hw' hw hc' hc hγ ∅)
 
 end BorrowCheck.BC

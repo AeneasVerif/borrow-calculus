@@ -16,8 +16,9 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value)
+    (ηs : List Lifetime) :
+    (Value.adt T n cons αs τs vs ηs τ_h_0?).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false =>
       cases αs with
@@ -66,7 +67,7 @@ private theorem latest_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 mutual
 /-- Cyclic representation preserves shape, not arbitrary local BC conversion. -/
-theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ_s v w) :
     w.toBC.shape = v.toBC.shape := by
   unfold CyclicRepr at h
@@ -154,7 +155,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_25 => cases h
 termination_by sizeOf v
 
-theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
     {vs ws : List Value} (h : CyclicReprList D Δ Γ_s vs ws) :
     ws.map (fun v => v.toBC.shape) = vs.map (fun v => v.toBC.shape) := by
   cases vs with
@@ -171,7 +172,7 @@ termination_by sizeOf vs
 end
 
 theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γwf : LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -187,7 +188,7 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     is transported explicitly to the typing context, including killed contexts.
     The two actual local WF facts supply compatibility and new-base typing. -/
 theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γ Γwf : LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ_s Γ)
     (hrel : CyclicRepr D Δ Γ_s v w)
@@ -332,33 +333,42 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
       exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hex hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hex hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hΓ hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
-  | cons hv hσ hlenτ hc hlen hs ih =>
+        (Values.WellFormed.get hsrc.1 i (by omega))
+        (Values.WellFormed.get hw.1 i hi)
+  | adtExists hv hσ hT hn hne hs =>
+      rw [hv] at hrel
+      obtain ⟨q, αs', ws, rfl, hq, -⟩ := hrel.invert
+      rcases hq with ⟨rfl, rfl⟩ | ⟨-, rfl, rfl, hex⟩
+      · exact .adtExists rfl hσ hT hn hne hs
+      · exact absurd (hex _ hT) hne
+  | cons hv hσ hlenτ hc hcons hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
-      intro i hi
-      have hri := hr.forall₂.get (by omega) hi
-      exact ih i (by omega) hΓ hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+      refine .cons rfl hσ hlenτ hc ?_ (hlen'.symm.trans hlen) ?_
+      · rcases hq with ⟨rfl, -⟩ | ⟨-, rfl, -⟩
+        · exact hcons
+        · exact Or.inl rfl
+      · intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.1 i (by omega))
+          (Values.WellFormed.get hw.1 i hi)
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨vis', c, rfl, -, hr⟩ := hrel.invert
       exact .shrLoanLeft rfl (ih hΓ hr hsrc.2 hw.2)
   | mutLoanRight hσ hs ih =>
-      exact .mutLoanRight hσ (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hrel hsrc hw)
+      exact .mutLoanRight hσ (ih (hΓ.trans (LftCtx.ctxLe_kill_self _ _)) hrel hsrc hw)
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hΓ hrel hsrc hw)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel

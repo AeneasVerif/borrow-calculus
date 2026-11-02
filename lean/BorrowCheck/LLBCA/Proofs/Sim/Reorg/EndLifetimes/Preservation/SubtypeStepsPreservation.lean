@@ -8,11 +8,11 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 namespace BorrowCheck.LLBCA
 
 theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target) :
     SubtypeSteps D Δ Γ source target := by
-  induction views generalizing Λ source with
+  induction views generalizing Γ Λ source with
   | nil =>
       simp only [subtypedValSequence] at hseq
       subst target
@@ -20,15 +20,15 @@ theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
   | cons τ views ih =>
       simp only [subtypedValSequence] at hseq
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
-      exact .trans (.step hsub) (ih hrest.2)
+      exact .trans (.step hsub) (ih hrest.2).unseal
 
 theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target)
     (huniq : source.SharedLoanUnique) :
     target.SharedLoanUnique := by
-  induction views generalizing Λ source with
+  induction views generalizing Γ Λ source with
   | nil =>
       simp only [subtypedValSequence] at hseq
       subst target
@@ -49,9 +49,9 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     `some 'a ∉ Α₀`, at either mode. -/
 private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
     {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {source target : Value}
+    {Γ Γ' : LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
-    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hEq : Γ.toLftCtx = Γ'.toLftCtx)
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α true) :
     ∃ Α : BC.LftSet, target.WellFormed D Δ Γ' Α true := by
   induction hsteps with
@@ -59,26 +59,26 @@ private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
       exact hwf
   | @step Α₁ Λ w w' hsub =>
       obtain ⟨Α₀, hwf⟩ := hwf
-      exact ⟨Α₀ ∪ Α₁, Value.WellFormed.subtype_of_le hD hΓΓ'
+      exact ⟨Α₀ ∪ Α₁, Value.WellFormed.subtype_of_le hD hΓΓ' (Or.inl hEq)
         (hwf.mono_alpha Finset.subset_union_left)
         (hsub.mono_alpha Finset.subset_union_right)⟩
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf)
 
 private theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {allowDead : Bool} {source target : Value}
+    {Γ Γ' : LftCtx} {allowDead : Bool} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
-    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hEq : Γ.toLftCtx = Γ'.toLftCtx)
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α allowDead) :
     ∃ Α : BC.LftSet, target.WellFormed D Δ Γ' Α true :=
-  hsteps.wellFormed_of_le_true hD hΓΓ' (hwf.imp fun _ hw => hw.to_allowDead)
+  hsteps.wellFormed_of_le_true hD hΓΓ' hEq (hwf.imp fun _ hw => hw.to_allowDead)
 
 private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
-    {Γ Γ' Γwf : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps D Δ Γ source target)
+    {Γ Γ' Γwf : LftCtx} {source target : Value}
+    (hsteps : SubtypeSteps D Δ Γ.seal source target)
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hEq : Γ.toLftCtx = Γwf.toLftCtx)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α true)
     {τ : BC.Value}
@@ -89,29 +89,29 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       exact hview
   | @step Α₁ Λ w w' hsub =>
       obtain ⟨Α₀, hwf⟩ := hwf
-      exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ'
+      exact hview.subtype_of_le hD hΓΓ' hΓwf hEq hWfΓ'
         (hwf.mono_alpha Finset.subset_union_left)
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       have hview₁ := ih₀₁ hwf hview
-      have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwf
+      have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hEq hwf
       exact ih₁₂ hwf₁ hview₁
 
 /-- Shared-view preservation along a chain of subtyping steps, under a context
     weakening. `hwf` is existential in `Α` for the reason recorded on
     `SubtypeSteps.wellFormed_of_le_true`. -/
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
-    {Γ Γ' Γwf : BC.LftCtx} {allowDead : Bool} {source target : Value}
-    (hsteps : SubtypeSteps D Δ Γ source target)
+    {Γ Γ' Γwf : LftCtx} {allowDead : Bool} {source target : Value}
+    (hsteps : SubtypeSteps D Δ Γ.seal source target)
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hEq : Γ.toLftCtx = Γwf.toLftCtx)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ :=
-  hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hWfΓ'
+  hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hEq hWfΓ'
     (hwf.imp fun _ hw => hw.to_allowDead) hview
 end BorrowCheck.LLBCA
 

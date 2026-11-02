@@ -191,8 +191,8 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     {τs μs : List BC.Value}
     (hfn : v.FnPtrShaped) (h : v.toBC = .cons T n τs μs) :
-    (∃ (αs? : Option (List (Option Lifetime))) (vs : List Value),
-      v = .adt T n true αs? τs vs ∧
+    (∃ (αs? : Option (List (Option Lifetime))) (vs : List Value) (ηs : List Lifetime) (τ_h_0? : Option BC.Value),
+      v = .adt T n true αs? τs vs ηs τ_h_0? ∧
       vs.length = μs.length ∧
       ∀ k (hk : k < vs.length) (hk' : k < μs.length),
         vs[k].toBC = μs[k]) ∨
@@ -205,9 +205,9 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     rename_i he
     cases he
   case cons =>
-    intro T' n' αs' τs' vs fields hv hlen hfields hτ
+    intro T' n' αs' τs' vs ηs τ_h_0? fields hv hlen hfields hτ
     obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj hτ
-    exact Or.inl ⟨αs', vs, hv, hlen, fun k hk _ => hfields k hk⟩
+    exact Or.inl ⟨αs', vs, ηs, τ_h_0?, hv, hlen, fun k hk _ => hfields k hk⟩
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)

@@ -9,11 +9,11 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 namespace BorrowCheck.LLBCA
 
 theorem subtypedValSequence.reservedRecords {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords target.reservedRecords := by
-  induction views generalizing Λ source with
+  induction views generalizing Γ Λ source with
   | nil =>
       simp only [subtypedValSequence] at hseq
       subst target
@@ -21,10 +21,10 @@ theorem subtypedValSequence.reservedRecords {Δ : TyVarCtx}
   | cons τ views ih =>
       simp only [subtypedValSequence] at hseq
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
-      exact ReservedRecords.rel_trans hsub.reservedRecords (ih hrest.2)
+      exact ReservedRecords.rel_trans hsub.reservedRecords (ih (Γ := Γ.seal) hrest.2)
 
 structure SequenceLinks
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Λ : Finset LoanId)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Λ : Finset LoanId)
     (source target : Value) : Prop where
   mutLoanTargets : source.MutLoanTargets D Δ Γ target
   mutLoanOrigins : source.MutLoanOrigins D Δ Γ target
@@ -45,7 +45,7 @@ structure SequenceLinks
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords target.reservedRecords
 
 theorem SequenceLinks.cyclicResLoanTarget
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {source target : Value} (h : SequenceLinks D Δ Γ Λ source target)
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {current : Value}

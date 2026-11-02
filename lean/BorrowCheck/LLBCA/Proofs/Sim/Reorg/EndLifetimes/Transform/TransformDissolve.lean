@@ -33,7 +33,7 @@ are the transports that must show the destroyed identifier does not survive and
 
 namespace BorrowCheck.LLBCA
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   {Alpha : Finset Lifetime} {Λ : Finset LoanId}
 
 /-! ## The path relation -/

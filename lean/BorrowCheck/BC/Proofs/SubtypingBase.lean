@@ -239,9 +239,10 @@ theorem Value.shape_substDecl {T_d : TypeDecl}
     resulting field types have argument-independent shapes (see `Value.shape_substDecl`). -/
 theorem TypeDecl.fieldTypes_shape {T_d : TypeDecl} {n : Nat}
     {αs αs' : List (Option Lifetime)} {τs τs' τf : List Value}
+    {γs γs' : List (Option Lifetime)}
     (hτ : τs.map Value.shape = τs'.map Value.shape)
-    (h : T_d.fieldTypes n αs' τs' = τf) :
-    (T_d.fieldTypes n αs τs).map Value.shape = τf.map Value.shape := by
+    (h : T_d.fieldTypes n αs' τs' γs' = τf) :
+    (T_d.fieldTypes n αs τs γs).map Value.shape = τf.map Value.shape := by
   subst h
   simp only [TypeDecl.fieldTypes, List.map_map]
   apply List.map_congr_left
@@ -426,12 +427,12 @@ private theorem SubtypeM.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst he₀; subst he₁
       simpa only [Value.adtArity, hlenτ] using hx
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Value.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ _ hlenτ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Value.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
@@ -1022,7 +1023,7 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case consAdt =>
-      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _
+      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1030,7 +1031,7 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case adtStruct =>
-      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _
+      intros; rename_i he0 he1 _ _ _ _ hlenτ hargs _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1464,12 +1465,12 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ihυ Α'' hΑ''
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hex hfields hlenυ _ ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hex hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hargs hfields hlenυ _ ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hargs hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case fnPtr =>
       intros
@@ -1533,8 +1534,8 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i hv hd hlenτ hn hlenυ _ ih Α'' hΑ''
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Α'' hΑ'')
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Α'' hΑ''
-      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk Α'' hΑ'')
+      intros; rename_i hv hd hlenα hlenτ hone hex hτf _ ih Α'' hΑ''
+      exact .struct hv hd hlenα hlenτ hone hex hτf (fun k hk => ih k hk Α'' hΑ'')
   case fBot => intros; rename_i hv _ _; exact .bot hv
   case fFnPtr => intros; rename_i hv _ _; exact .fnPtr hv
   case fSymbolic => intros; rename_i hv _ _; exact .symbolic hv
@@ -1787,12 +1788,12 @@ theorem SubtypeM.fnptr_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ihυ hm Α''
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ihυ k hk hm Α'')
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ hm Α''
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hex hfields hlenυ _ ihυ hm Α''
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hex hfields hlenυ
         (fun k hk => ihυ k hk hm Α'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ hm Α''
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hargs hfields hlenυ _ ihυ hm Α''
+      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hargs hfields hlenυ
         (fun k hk => ihυ k hk hm Α'')
   case fnPtr =>
       intros
@@ -2007,11 +2008,11 @@ theorem subtypeBlock_mode_mono {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ih m hm
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ih k hk m hm)
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hα hlenτ hargs hn hf hlenυ _ ih m hm
-      exact .consAdt he₀ he₁ hd hα hlenτ hargs hn hf hlenυ (fun k hk => ih k hk m hm)
+      intros; rename_i he₀ he₁ hd hα hlenτ hargs hn hex hf hlenυ _ ih m hm
+      exact .consAdt he₀ he₁ hd hα hlenτ hargs hn hex hf hlenυ (fun k hk => ih k hk m hm)
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hα hone hlenτ hargs hf hlenυ _ ih m hm
-      exact .adtStruct he₀ he₁ hd hα hone hlenτ hargs hf hlenυ (fun k hk => ih k hk m hm)
+      intros; rename_i he₀ he₁ hd hα hone hex hlenτ hargs hf hlenυ _ ih m hm
+      exact .adtStruct he₀ he₁ hd hα hone hex hlenτ hargs hf hlenυ (fun k hk => ih k hk m hm)
   case fnPtr =>
       intros
       rename_i hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hδ hΓ''' hιlen hιlive hC hsat hargs hret _ _ _ _

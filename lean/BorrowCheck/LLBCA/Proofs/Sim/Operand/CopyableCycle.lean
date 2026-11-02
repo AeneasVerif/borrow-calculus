@@ -260,7 +260,7 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
       simpa [PathElem.derefCount] using
         ih hcompD ⟨Α, Values.WellFormed.get hwf i hi⟩
           (Values.AllValidLifetimes.get hal i hi)
-  | @fieldAdt v v' υ_f T n cons αs τs υs f projs Pi hv hlook hQ _ ih =>
+  | @fieldAdt v v' υ_f T n cons αs τs υs ηs _ f projs Pi hv hlook hQ _ ih =>
       /- `Read-Field-Adt`: `.field f` is uncounted, and the field is below a
          copyable type — one of its own fields' views if the ADT is unfolded, an
          instantiated declared field if it is folded. -/
@@ -269,10 +269,10 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
       obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hlook
       subst hget
       obtain ⟨Α, hwf⟩ := hwf
-      have hwfF : υs[f].WellFormed D Δ Γ Α true := Values.WellFormed.get hwf.2.1 f hf
+      have hwfF : υs[f].WellFormed D Δ Γ Α true := Values.WellFormed.get hwf.1 f hf
       have halF : υs[f].AllValidLifetimes Γ :=
         hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hf) rfl (.base rfl rfl))
-      obtain ⟨⟨T_d, hd, hcons, -, -, -, hfields⟩, -, -⟩ := hwf
+      obtain ⟨-, -, T_d, hd, hcons, -, -, -, hηs, -, hlenvs, -, htyped, -⟩ := hwf
       have hbelow : υs[f].toBC.CopyableBelow D Γ Δ.toBC := by
         cases cons with
         | true =>
@@ -283,15 +283,20 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
             | none => exact absurd (hcons.mpr rfl) (by simp)
             | some αs =>
                 simp only [Value.toBC, BC.Value.CopyableD] at hcp
-                obtain ⟨T_d', αs₀, hd', hαs, hfieldsD⟩ := hcp
+                obtain ⟨T_d', αs₀, hd', hαs, hexAll, hfieldsD⟩ := hcp
                 rw [coe_list_ofOpt] at hαs
                 obtain rfl := hd.unique hd'
                 obtain rfl : αs = αs₀ := List.map_injective_iff.mpr
                   (fun _ _ h => BC.LftVar.ofOpt_inj.mp h) hαs
-                simp only [Option.getD_some] at hfields
-                obtain ⟨hlen, -, htyped⟩ := hfields _ rfl
-                have hty : HasType D Δ Γ Α υs[f] (T_d.fieldTypes n αs τs)[f] :=
-                  htyped (by trivial) f hf (by omega)
+                have hηnil : ηs = [] := by
+                  rcases hηs with h | h
+                  · exact h
+                  · rw [hexAll n] at h
+                    exact List.eq_nil_of_length_eq_zero h
+                subst hηnil
+                have hlen := length_eq_fieldTypes hlenvs αs τs []
+                have hty : HasType D Δ Γ Α υs[f] (T_d.fieldTypes n αs τs [])[f] :=
+                  htyped αs ⟨rfl, rfl⟩ f hf (by simp only [List.map_nil]; omega)
                 exact BC.Value.CopyableBelow.of_sharedSubtype (hty : BC.Subtype ..).toShared
                   (hfieldsD n _ (List.getElem_mem _))
       simpa [PathElem.derefCount] using

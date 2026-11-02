@@ -124,8 +124,8 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn ⊢
     exact hn
   case consAdt =>
-    intro Γ _ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs hi hf hlf hs ih hD hsrc
-      n hn
+    intro Γ _ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs hi _ hf hlf hs ih hD
+      hsrc n hn
     subst_vars
     simp only [constructorTag] at hn ⊢
     split at hn
@@ -137,7 +137,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       simpa only [hz] using hn
     · cases hn
   case adtStruct =>
-    intro Γ _ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs hf hlf hs ih hD hsrc n hn
+    intro Γ _ v w T td as ts ts' fields typed hv hw hd hla hone _ hlt hargs hf hlf hs ih hD hsrc n hn
     subst_vars
     have hex : ∃ td', D.HasTypeDecl T td' ∧ td'.constructors.length = 1 :=
       ⟨td, hd, hone⟩
@@ -188,7 +188,7 @@ private def Value.consTransparentChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.cons_transparent
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v child : Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
@@ -211,14 +211,14 @@ private theorem SharedSubtypeVT.cons_transparent
       exact (hn hs.mutLoan_cons_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
-  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
+  | shrLoan | box | botBot | adt | adtExists | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
 
 private theorem SharedSubtypeVT.cml_cons_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String} {c : Nat}
     {τs' fields : List BC.Value}
@@ -232,7 +232,7 @@ private theorem SharedSubtypeVT.cml_cons_future
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
-  | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
+  | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | adtExists | cons | bot
   | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
@@ -240,7 +240,7 @@ private theorem SharedSubtypeVT.cml_cons_future
   | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.conditional_cons
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {s : SymbolId} {b : Bool} {child : Value} {other₀ other : BC.Value}
     {T : String} {c : Nat} {ts fields : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.ifThenElse s b child other₀ other) (.cons T c ts fields)) :
@@ -253,7 +253,7 @@ private theorem SharedSubtypeVT.conditional_cons
   | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv
-  | shrLoan hv | shrLoanLeft hv | box hv | botBot hv | botEnter hv | adt hv | cons hv
+  | shrLoan hv | shrLoanLeft hv | box hv | botBot hv | botEnter hv | adt hv | adtExists hv | cons hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
@@ -262,7 +262,7 @@ private theorem SharedSubtypeVT.conditional_cons
     index. At a cyclic loan, both observations have the actual retained image
     as a shared lower bound; no equality of their selected futures is used. -/
 theorem SharedSubtypeVT.cons_index_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value} {T U : String} {c n : Nat}
     {τs σs fields fields' : List BC.Value}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω π v)
@@ -280,7 +280,7 @@ theorem SharedSubtypeVT.cons_index_eq
       | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
       | shrBorrow | deadShrBorrow
       | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip
-      | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | bot
+      | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | adtExists | bot
       | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
           simp_all only [reduceCtorEq]
       | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
@@ -347,7 +347,7 @@ theorem SharedSubtypeVT.cons_index_eq
       exact BC.SharedSubtype.common_source_cons_index hleft hright hΩ.declsWf hw.toBC_V
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
+  | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | adtExists | bot
   | mutLoanRight | shrLoanRight =>
       simp_all only [reduceCtorEq]
   | fnPtr hv ht => simp only [reduceCtorEq] at ht

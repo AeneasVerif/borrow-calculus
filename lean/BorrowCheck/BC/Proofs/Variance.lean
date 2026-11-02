@@ -974,7 +974,13 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
         (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
     rw [TypeDecl.tyArg_map_ext, TypeDecl.tyArg_map_ext, Option.getD_map_mapOpt,
       Option.getD_map_mapOpt]
-    exact h₀.fnptr_replaceDead hok.decls hγ
+    have hjτ : j < τs.length := hok.len ▸ hj'
+    have hjτ' : j < τs'.length := hok.len' ▸ hj'
+    simp only [TypeDecl.tyArg_getElem hok.nodup hj', List.getElem?_eq_getElem hjτ,
+      List.getElem?_eq_getElem hjτ', Option.getD_some] at h₀ ⊢
+    exact h₀.fnptr_replaceDead hok.decls (hok.args _ (List.getElem_mem _))
+      (hok.args' _ (List.getElem_mem _)) (hok.closed _ (List.getElem_mem _))
+      (hok.closed' _ (List.getElem_mem _)) hγ
   have hγL : ∀ {γ : Lifetime} {A B : Finset Lifetime}, γ ∉ L' ∪ Γ.lifetimes ∪ A ∪ B →
       γ ∉ L' ∪ Γ.lifetimes := fun h hm => h (by
     simp only [Finset.mem_union] at hm ⊢
@@ -1588,6 +1594,65 @@ theorem TypeDecl.tyArg_bridgeSharedAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         (.var (T_d.typeVars[j]).name)) :=
   TypeDecl.tyArg_bridgeAtM hnd hlen (T_d.adtMode · .shared) hj hτ
 
+/-- The binders of a constructor of a consistent declaration have pairwise distinct
+    names: those of the declaration, then its existential lifetimes. -/
+theorem TypeDecl.ctorBinders_lifetimes_nodup {T_d : TypeDecl} (hcons : T_d.Consistent)
+    {n : Nat} (hn : n < T_d.constructors.length) :
+    ((T_d.ctorBinders n).lifetimes.map LftBinder.name).Nodup := by
+  have hC := hcons.2.2.2.1 _ (TypeDecl.ctor_mem hn)
+  simp only [TypeDecl.ctorBinders, TypeDecl.ctorExists, List.map_append, List.map_map]
+  rw [List.nodup_append]
+  refine ⟨hcons.lifetimes_nodup, by simpa [Function.comp_def] using hC.1, ?_⟩
+  intro a ha b hb hab
+  subst hab
+  simp only [List.mem_map, Function.comp_apply] at hb
+  obtain ⟨γ, hγ, rfl⟩ := hb
+  exact hC.2 _ hγ (by simpa [TypeDecl.boundLifetimes] using ha)
+
+/-- `TypeDecl.lftArg_bridge` at the binders of a constructor, whose existential lifetimes
+    are instantiated by the same arguments `γs` on both sides. -/
+theorem TypeDecl.lftArg_bridge_ctorBinders {Γ : LftCtx} {T_d : TypeDecl}
+    (hcons : T_d.Consistent) {n : Nat} (hn : n < T_d.constructors.length)
+    {αs αs' : List (Option Lifetime)} (hlen : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (γs : List (Option Lifetime)) :
+    ∀ l (hl : l < (T_d.ctorBinders n).lifetimes.length),
+      LftComp Γ ((T_d.ctorBinders n).lifetimes[l]).variance
+        ((T_d.ctorBinders n).lftArg (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs)
+          ((T_d.ctorBinders n).lifetimes[l]).name)
+        ((T_d.ctorBinders n).lftArg (T_d.lifetimes.mapIdx (fun i _ => (αs'[i]?).getD none) ++ γs)
+          ((T_d.ctorBinders n).lifetimes[l]).name) := by
+  refine TypeDecl.lftArg_bridge (TypeDecl.ctorBinders_lifetimes_nodup hcons hn) (by simp) ?_
+  intro i hi
+  simp only [List.length_append, List.length_mapIdx] at hi
+  by_cases hi₀ : i < T_d.lifetimes.length
+  · have hv : (T_d.ctorBinders n).lftVariance i = T_d.lftVariance i := by
+      simp [TypeDecl.lftVariance, TypeDecl.ctorBinders, List.getElem?_append_left hi₀]
+    rw [hv, List.getElem_append_left (by simpa using hi₀),
+      List.getElem_append_left (by simpa using hi₀)]
+    simp only [List.getElem_mapIdx]
+    by_cases hia : i < αs.length
+    · rw [List.getElem?_eq_getElem hia, List.getElem?_eq_getElem (hlen ▸ hia)]
+      exact hα i hia
+    · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+      exact LftComp.refl_self
+  · have he : (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs)[i]? =
+        (T_d.lifetimes.mapIdx (fun i _ => (αs'[i]?).getD none) ++ γs)[i]? := by
+      rw [List.getElem?_append_right (by simpa using Nat.le_of_not_lt hi₀),
+        List.getElem?_append_right (by simpa using Nat.le_of_not_lt hi₀)]
+      simp
+    rw [List.getElem?_eq_getElem (by simpa using hi), List.getElem?_eq_getElem (by simpa using hi),
+      Option.some.injEq] at he
+    rw [he]
+    exact LftComp.refl_self
+
+/-- `SubstWfOkC` only reads the type variables of the declaration, which the binders of a
+    constructor keep. -/
+theorem SubstWfOkC.ctorBinders {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
+    {τs τs' : List Value} (h : SubstWfOkC D T_d Δ τs τs') (n : Nat) :
+    SubstWfOkC D (T_d.ctorBinders n) Δ τs τs' :=
+  ⟨h.toSubstWfOk.ctorBinders n, h.argsWF, h.argsWF', h.nodup⟩
+
 theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCall D)
@@ -1598,31 +1663,34 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeMV D Δ Γ (T_d.adtMode j .shared) (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      SharedSubtype D Δ Γ (T_d.fieldTypes n αs τs)[k]
-        ((T_d.fieldTypes n αs' τs')[k]'(by
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ)
+    {γs : List (Option Lifetime)} :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      SharedSubtype D Δ Γ (T_d.fieldTypes n αs τs γs)[k]
+        ((T_d.fieldTypes n αs' τs' γs)[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   intro k hk
   simp only [TypeDecl.fieldTypes, List.length_map] at hk
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨none, []⟩ := by
+    have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
     rw [hempty] at hk
     simp at hk
-  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
-    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
+  have hwf : WfVariance D .covariant (T_d.ctorBinders n) ((T_d.ctor n).types[k]'hk) :=
+    WfVariance.extendLfts (γs := T_d.ctorExists n) _ _ (Nat.lt_succ_self _)
+      (hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
-  have hsh : VarSharedHyp D Δ Γ T_d τs τs' ((T_d.ctor n).types[k]'hk).tyvars :=
-    fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ hτ j hj
+  have hsh : VarSharedHyp D Δ Γ (T_d.ctorBinders n) τs τs'
+      ((T_d.ctor n).types[k]'hk).tyvars :=
+    fun j hj _ => TypeDecl.tyArg_bridgeShared (T_d := T_d) hcons.typeVars_nodup hlenτ hτ j hj
   exact (hwf.substDeclShared (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
-    hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα) hsh
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
+    hok.shape (TypeDecl.lftArg_bridge_ctorBinders hcons hn hlenα hα γs) hsh
+    ((SubstWfOkC.of_positional hok hargs hargs' hcons.typeVars_nodup).ctorBinders n) hwff
     (Value.WellFormed.arityOk hwff)
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
 

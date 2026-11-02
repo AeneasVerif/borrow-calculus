@@ -92,6 +92,17 @@ theorem weak_callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨π₀, v, hr₀, hpath, rfl, rfl⟩
   · intro π ρ ρ' v v' hR hR' hr hr' hn hn'
     exact hR'.symm.trans hR
+  · intro π v hr
+    by_cases hbot : ∃ τ, v = .bot none τ
+    · obtain ⟨τ, rfl⟩ := hbot
+      exact Value.bot_strongAdt.root
+    · have hlocalBottom : ∀ w ∈ locals, ∃ τ, w = .bot none τ := by
+        intro w hw
+        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hw)
+        exact ⟨p.2.subst σ, rfl⟩
+      obtain ⟨π₀, hr₀⟩ := entry_nonbottom_read_origin hsource htarget hlocalBottom ⟨_, rfl⟩
+        (fun τ he => hbot ⟨τ, he⟩) hr
+      exact hsrc.strongAdt hr₀
 
 private theorem bindings_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {xs : List (BC.Binder × Value)} {ys : List (BC.Binder × LLBC.Value)}

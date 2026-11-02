@@ -41,7 +41,7 @@ private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
 /-- Root relocation preserves well-formedness when loan-bearing reads retain
     their paths and symbolic reads and conditional headers have source origins.
     Loan-free extra roots alone do not guarantee symbol agreement. -/
-theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Env.WellFormedAndLive D Δ Γ Ω)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅)

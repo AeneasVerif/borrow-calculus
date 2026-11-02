@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
     separated from inserted caller images. The runtime namespace may already
     differ from the entry namespace, but still agrees on the caller support. -/
 theorem callee_directReorg_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
@@ -27,14 +27,15 @@ theorem callee_directReorg_realization
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
     (hθ : Function.Injective θ)
     (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
+    (hi : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
@@ -43,16 +44,16 @@ theorem callee_directReorg_realization
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
-      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S :=
+      PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
+        (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S :=
   callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
-    hσ hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he
+    hσ hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he
 
 /-- Compose the actual prepared source trace through arbitrary intermediate
     runtime namespaces. Every step retains the full invariant, exact selected
     checking image, frozen payloads, caller frames and fixed support agreement. -/
 theorem callee_reorg_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
@@ -69,14 +70,15 @@ theorem callee_reorg_realization
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
     (hθ : Function.Injective θ)
     (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
+    (hi : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
@@ -85,8 +87,8 @@ theorem callee_reorg_realization
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
-      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S) ∧
+      PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
+        (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S) ∧
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
     (∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
   have key : ∀ {a b : BC.LftCtx × BC.Env},
@@ -96,7 +98,7 @@ theorem callee_reorg_realization
       (∀ p ∈ a.2.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       ∀ (E : Env) (ν : SymbolId → SymbolId),
       Function.Injective ν → NamespaceAgrees S ν₀ ν →
-      Env.SimInvariant D Δ (liftContext Γ a.1 σ.applyLft) [] E →
+      Env.SimInvariant D Δ (Γ.lift a.1 σ.applyLft) [] E →
       BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ a.2) →
       (∀ p ∈ E.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ₀) →
       FrameTransport saved E.outFrames →
@@ -104,8 +106,8 @@ theorem callee_reorg_realization
         BC.Reorg D Δ.toBC (liftContext Γ a.1 σ.applyLft) (E.toBCWithSymbols ν)
           (liftContext Γ b.1 σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ b.2) ∧
-        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ a.1 σ.applyLft) E
-          (liftContext Γ b.1 σ.applyLft) Ω_a' ν₀ S) ∧
+        PreparedReorgFrameResult D Δ Γ₀ (Γ.lift a.1 σ.applyLft) E
+          (Γ.lift b.1 σ.applyLft) Ω_a' ν₀ S) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ b.1.frozen) ∧
       (∀ p ∈ b.2.bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
     intro a b hr
@@ -121,7 +123,7 @@ theorem callee_reorg_realization
         rw [← hbi] at hbB
         obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f⟩ :=
           callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf
-            hσ hΓ₀ hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
+            hσ hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
             (hframe.trans hf_i) hstep
         rw [hbi] at hbc'
         refine ⟨⟨C, hbc.trans hbc', hbC,
@@ -133,7 +135,7 @@ theorem callee_reorg_realization
   exact key he hsig hwΩ E ν hν hagree hi hb hv hsaved
 
 theorem callee_runtime_reorg
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
@@ -150,14 +152,15 @@ theorem callee_runtime_reorg
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
     (hθ : Function.Injective θ)
     (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
+    (hi : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
@@ -166,9 +169,9 @@ theorem callee_runtime_reorg
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
-      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S :=
+      PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
+        (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S :=
   (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
-    hσ hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he).1
+    hσ hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he).1
 
 end BorrowCheck.LLBCA.Call

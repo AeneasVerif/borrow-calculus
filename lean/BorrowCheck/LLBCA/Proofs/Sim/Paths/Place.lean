@@ -136,9 +136,9 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       WriteRead v_i Q out → WriteRead v Pi out
   | fieldAdt : ∀ {v v_i out : Value} {T : String} {n : Nat}
       {cons : Bool} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value}
-      {i : Nat} {Pi Q : PathElems},
-      v = .adt T n cons αs τs vs → vs[i]? = some v_i →
+      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+      {τ_h_0? : Option BC.Value} {i : Nat} {Pi Q : PathElems},
+      v = .adt T n cons αs τs vs ηs τ_h_0? → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
 
@@ -376,7 +376,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
           simp [List.append_assoc],
           .fieldTuple hv hlookup rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
-  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs ηs _ i P Q k
       hv hlookup hP _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
@@ -498,7 +498,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
           rw [hπ]; simp [List.append_assoc],
           .fieldTuple hv hlookup rfl hread⟩
       · exact Or.inr hcyc
-  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k hv hlookup hP _ ih =>
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs ηs _ i P Q k hv hlookup hP _ ih =>
       intro hk
       have hc : _ := hv ▸ hclosed
       rcases ih (hc.child (e := .field i) trivial hlookup) hk with ⟨Pi, hπ, hread⟩ | hcyc
@@ -629,7 +629,7 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc]
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
-  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs ηs _ i P Q k
       hv hlookup hP _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk

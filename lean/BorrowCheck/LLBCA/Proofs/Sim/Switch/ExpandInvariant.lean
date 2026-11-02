@@ -904,8 +904,8 @@ theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       exact .fieldTuple rfl (by simp only [List.getElem?_map, hget, Option.map_some]) rfl hih
   | fieldAdt hv hget hP hin ih =>
       subst hv; subst hP
-      rename_i π₀ π₁ υ_f w₀ T n cons αs τs υs f Q k₀
-      have hc : (Value.adt T n cons αs τs υs).childAt (.field f) = some υ_f := by
+      rename_i π₀ π₁ υ_f w₀ T n cons αs τs υs ηs τ_h_0? f Q k₀
+      have hc : (Value.adt T n cons αs τs υs ηs τ_h_0?).childAt (.field f) = some υ_f := by
         simp only [Value.childAt, hget]
       have hih := ih (hr.step hc)
       rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) hc] at hih
@@ -1131,15 +1131,15 @@ theorem Value.expand_eq_tuple {s : SymbolId} {c : Bool} {y : Value} {vs : List V
 
 theorem Value.expand_eq_adt {s : SymbolId} {c : Bool} {y : Value} {T : String} {n : Nat}
     {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value}
-    (h : y.expandFn s c = .adt T n cons αs? τs vs)
+    {vs : List Value} {ηs : List Lifetime}
+    (h : y.expandFn s c = .adt T n cons αs? τs vs ηs τ_h_0?)
     (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
-    ∃ τs₀ vs₀, y = .adt T n cons αs? τs₀ vs₀ ∧ vs = vs₀.map (Value.expandFn s c) := by
+    ∃ τs₀ vs₀ τ₀?, y = .adt T n cons αs? τs₀ vs₀ ηs τ₀? ∧ vs = vs₀.map (Value.expandFn s c) := by
   cases y with
-  | adt T' n' cons' αs' τs' ws =>
+  | adt T' n' cons' αs' τs' ws ηs' τ'_h_0? =>
       simp only [Value.expandFn, Value.adt.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, -, rfl⟩ := h
-      exact ⟨τs', ws, rfl, rfl⟩
+      obtain ⟨rfl, rfl, rfl, rfl, -, rfl, rfl, -⟩ := h
+      exact ⟨τs', ws, τ'_h_0?, rfl, rfl⟩
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
       simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
@@ -1337,7 +1337,7 @@ theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       subst hv hP
       obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
       rw [← Value.expand_stripGuard] at hx
-      obtain ⟨τs₀, vs₀, hy₀, rfl⟩ := Value.expand_eq_adt hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨τs₀, vs₀, τ₀?, hy₀, rfl⟩ := Value.expand_eq_adt hx.symm (Value.stripGuard_ne s y)
       rw [List.getElem?_map] at hget
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hget
       obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
@@ -1683,6 +1683,96 @@ theorem Env.ClosedCycles.expandFn {Ω : Env} (h : Ω.ClosedCycles) (s : SymbolId
       v_c.expandFn s c, ?_, trPath_prefix hrl (fun _ _ _ _ he => by cases he) rfl hp⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
 
+/-- Simplification keeps the lifetimes `lifetimes_nl` of a BC type or drops some. -/
+theorem _root_.BorrowCheck.BC.Value.lifetimes_expandFn_subset (s : SymbolId) (b : Bool)
+    (τ : BC.Value) : (τ.expandFn s b).lifetimes ⊆ τ.lifetimes := by
+  have hlist : ∀ (τs : List BC.Value),
+      (∀ g ∈ τs, (g.expandFn s b).lifetimes ⊆ g.lifetimes) →
+      (τs.map (BC.Value.expandFn s b)).foldl
+          (fun acc (τ : BC.Value) => acc ∪ τ.lifetimes) (∅ : Finset Lifetime) ⊆
+        τs.foldl (fun acc (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ := by
+    intro τs ih a ha
+    rcases BC.Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨g, hg, hag⟩
+    · simp at ha
+    · obtain ⟨g₀, hg₀, rfl⟩ := List.mem_map.mp hg
+      exact BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨g₀, hg₀, ih g₀ hg₀ hag⟩)
+  induction τ using BC.Value.induct with
+  | symbolic => simp only [BC.Value.expandFn, Finset.Subset.refl]
+  | ifThenElse s' τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.expandFn]
+      split_ifs
+      · exact ih₀.trans (by simp only [BC.Value.lifetimes]; exact Finset.subset_union_left)
+      · exact ih₁.trans (by simp only [BC.Value.lifetimes]; exact Finset.subset_union_right)
+      · simp only [BC.Value.lifetimes]
+        exact Finset.union_subset_union ih₀ ih₁
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union
+          (Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihp) ihc)
+          (Finset.Subset.refl _)) ihf
+  | resBorrow _ _ _ _ ihp ihf =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihp)
+          (Finset.Subset.refl _)) ihf
+  | lit => simp only [BC.Value.expandFn, Finset.Subset.refl]
+  | var => simp only [BC.Value.expandFn, Finset.Subset.refl]
+  | tuple fs ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact hlist fs ih
+  | mutBorrow β p c ihp ihc =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihp) ihc
+  | shrBorrow β τ ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.Subset.refl _) ih
+  | mutLoan β τ ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.Subset.refl _) ih
+  | shrLoan β τ ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.Subset.refl _) ih
+  | box τ ih => simpa only [BC.Value.expandFn, BC.Value.lifetimes] using ih
+  | adt U βs fs ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.Subset.refl _) (hlist fs ih)
+  | cons U n us fs ihu ihf =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact hlist fs ihf
+  | bot τ ih => simp only [BC.Value.expandFn, Finset.Subset.refl]
+  | fnPtr n C fs f ihs ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _)
+        (hlist fs ihs)) ih
+
+/-- Simplification preserves `hidden_wf`: a hidden list read in the simplified
+    environment is read, unchanged, in the original one at a path whose
+    translation is the given one. -/
+theorem Env.HiddenWf.expandFn {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
+    {s : SymbolId} {c : Bool} (hg : Ω.GuardsAgree s c) :
+    Env.HiddenWf Γ (Ω.expandFn s c) := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨h1, ?_, ?_⟩
+  · intro π T n cons αs τs υs ηs τ_h_0? hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τs₀, vs₀, τ₀?, rfl, -⟩ := Value.expand_eq_adt hx.symm hy
+    obtain ⟨hsub, hnd, hdis⟩ := h2 _ _ _ _ _ _ _ _ _ hry
+    refine ⟨hsub, hnd, ?_⟩
+    intro π' T' n' cons' αs' τs' υs' ηs' τ'_h_0? hr' hne
+    obtain ⟨π₁, y₁, hry₁, hx₁, hy₁, rfl⟩ := EnvRead.of_expand hr'
+    obtain ⟨τs₁, vs₁, τ₁?, rfl, -⟩ := Value.expand_eq_adt hx₁.symm hy₁
+    exact hdis _ _ _ _ _ _ _ _ _ hry₁ (fun he => hne (he ▸ rfl))
+  · intro x v hm
+    rw [Env.expand_bindings] at hm
+    obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
+    obtain ⟨x₀, v₀⟩ := q
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [Value.toBC_expand s c v₀ (hg.mem hq)]
+    exact Finset.subset_empty.mp ((Finset.inter_subset_inter_right
+      (BC.Value.lifetimes_expandFn_subset s c _)).trans (h3 x v₀ hq).le)
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -1692,7 +1782,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD := hwal.declsWf
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
@@ -1712,6 +1802,9 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     unfold Value.FrozenLifetimes at hq' ⊢
     rw [Value.eraseHidden_expand, Value.eraseCyclicSets_expand]
     exact Value.AllValidLifetimes.expandFn s c _ hq'
+  · have h := hinv.core.hiddenWf
+    rw [Env.consAnonList_nil] at h ⊢
+    exact h.expandFn hg
   · have h := hinv.closedCycles
     rw [Env.consAnonList_nil] at h ⊢
     exact h.expandFn s c

@@ -87,7 +87,7 @@ theorem InitialViews.visibleViewSpine
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 theorem CyclicRepr.visibleViewSpine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx} {v w out : Value} {P : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : VisibleViewSpine Ξ v P out) :
     ∃ out', VisibleViewSpine Ξ w P out' ∧ CyclicRepr D Δ Γ out out' := by
   induction P generalizing v w with
@@ -171,7 +171,7 @@ theorem CyclicRepr.visibleViewSpine
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 theorem CyclicRepr.visible_spine_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx}
     {v w out out' : Value} {P : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : VisibleViewSpine Ξ v P out)
     (hs' : VisibleViewSpine Ξ w P out') (heq : w.toBC = v.toBC)
@@ -238,7 +238,7 @@ theorem CyclicRepr.visible_spine_image
       have hsv' := hsv i hi hi'
       rw [hv] at hc hs himage hsv'
       exact ih hc hs hs' himage hsv'
-  | @fieldAdt source out child T n cons as args vs i P Q hv hget hp hr ih =>
+  | @fieldAdt source out child T n cons as args vs ηs τ_h_0? i P Q hv hget hp hr ih =>
       subst_vars
       cases cons with
       | false => cases hs
@@ -275,7 +275,7 @@ private theorem image_at {vs ws : List Value} {i : Nat} {v w : Value}
   simpa only [List.getElem?_map, hv, hw, Option.map_some, Option.some.injEq] using hi
 
 theorem CyclicRepr.write_visible_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx}
     {v w out new endpoint : Value} {P : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : VisibleViewSpine Ξ v P endpoint)
     (heq : w.toBC = v.toBC) (hw : Write v P new out) (hsv : CyclicRepr.SpineVis v w) :
@@ -352,7 +352,7 @@ theorem CyclicRepr.write_visible_image
         (CyclicRepr.SpineVis.of_lookup hsv hget hchild)
       refine ⟨_, .fieldTuple rfl hchild rfl rfl hw', ?_⟩
       simp only [Value.toBC, List.map_set, hmap, heq']
-  | @fieldAdt source new target child child' T n cons as args vs i P Q hv hget hp hout hw ih =>
+  | @fieldAdt source new target child child' T n cons as args vs ηs τ_h_0? i P Q hv hget hp hout hw ih =>
       subst_vars
       cases cons with
       | false => cases hs
@@ -379,7 +379,7 @@ theorem CyclicRepr.write_visible_image
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
 
 theorem InitialPreparation.visible_shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
     (h : InitialPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ a₀ initial a current))
@@ -400,7 +400,7 @@ theorem InitialPreparation.visible_shared_spine
       exact hspine
 
 theorem CyclicPreparation.visible_shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
     (h : CyclicPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ a₀ initial a current))
@@ -425,7 +425,7 @@ theorem CyclicPreparation.visible_shared_spine
       exact hspine
 
 theorem MatchPreparation.visible_shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ a₀ initial a current))
@@ -446,7 +446,7 @@ theorem MatchPreparation.visible_shared_spine
       exact ⟨new, hr₁, hs₁, .transRule hb₁ hb₀⟩
 
 theorem Env.CyclicRepr.write_visible_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Ω Ω' out : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx} {Ω Ω' out : Env}
     {π : Path} {endpoint new : Value}
     (h : Env.CyclicRepr D Δ Γ Ω Ω') (hi : Env.BindingImages Ω Ω')
     (hs : ∀ root, Ω.lookup π.pos = some root → VisibleViewSpine Ξ root π.projs endpoint)
@@ -468,7 +468,7 @@ theorem Env.CyclicRepr.write_visible_image
       exact hi.update_both hget hget' htarget
 
 theorem MatchPreparation.write_visible_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' out : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value}
     {a : Option Lifetime} {new : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')

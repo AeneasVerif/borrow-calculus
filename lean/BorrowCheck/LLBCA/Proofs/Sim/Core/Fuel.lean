@@ -98,8 +98,8 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .switchSymbolic hs hdom htrue hfalse haccess hplace hexp (ih m hle hne)
   case «match» =>
       intros
-      rename_i hs hplace hbranch hrefine hbody ih m hle hne
-      exact .match hs hplace hbranch hrefine (ih m hle hne)
+      rename_i hs hreorg hplace hbranch hrefine hbody ih m hle hne
+      exact .match hs hreorg hplace hbranch hrefine (ih m hle hne)
   case loopOutOfFuel =>
       intros
       rename_i _ _ ho _ _ hne
@@ -161,7 +161,7 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hlfts htys hops
         hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o
         hover_frame hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
-        hwrite_dest hΩ'₆ hreorg' ho ih m hle hne
+        hwrite_dest hΩ'₆ hreorg' hΓ'' ho ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
@@ -169,7 +169,7 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
             hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
             hΓ'le hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame hΩ'₄
-            hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'₆ hreorg' ho
+            hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'₆ hreorg' hΓ'' ho
   case callPtrBodyStop =>
       intros
       rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hlfts htys hops

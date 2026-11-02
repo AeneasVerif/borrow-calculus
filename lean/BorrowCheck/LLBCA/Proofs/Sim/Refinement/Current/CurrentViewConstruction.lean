@@ -28,7 +28,7 @@ theorem Env.update_overwrite (Ω : Env) (i : Nat) (v w : Value) :
     when the replacement borrow is locally WF. Compatibility transports the
     enclosing mutable promise and constructor-field layout constraints. -/
 theorem CurrentViewSpine.write_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
@@ -68,7 +68,7 @@ theorem CurrentViewSpine.write_wellFormed
       have hfield := Values.WellFormed.get hsrc i hi
       rw [heq] at hs hfield
       exact Values.WellFormed.set hsrc hi (ih hs hfield rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs τ_h_0? i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       cases cons with
@@ -77,28 +77,25 @@ theorem CurrentViewSpine.write_wellFormed
           obtain ⟨hi, hs⟩ := hspine
           have heq : vs[i] = inner :=
             Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans hget)
-          have hfield := Values.WellFormed.get hsrc.2.1 i hi
+          have hfield := Values.WellFormed.get hsrc.1 i hi
           rw [heq] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CurrentViews.of_write hs hc hw
-          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
-            Values.WellFormed.set hvals hi hchild, hhead⟩
+          obtain ⟨hvals, hτsWf, T_d, hT, hshape, hn, hτlen, hαs, hηs, -, hlenf, hcomp, -, -,
+            hpinNone⟩ := hsrc
+          refine ⟨Values.WellFormed.set hvals hi hchild, hτsWf, T_d, hT, hshape, hn, hτlen, hαs,
+            hηs, fun h => absurd h.1 (by simp), by simpa using hlenf, ?_,
+            fun _ h => absurd h.2 (by simp), fun _ h => absurd h.2.1 (by simp), hpinNone⟩
           dsimp only
-          intro τf hf
-          obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
-          refine ⟨by simpa using hlen, ?_, ?_⟩
-          · intro k hk hk'
-            have hk₀ : k < vs.length := by simpa using hk
-            by_cases hki : k = i
-            · subst k
-              have hold := hcomp i hi hk'
-              rw [heq] at hold
-              have hout := hrel.compatType hD hfield hchild hold
-              simpa only [List.getElem_set_self] using hout
-            · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
-          · intro hfalse
-            cases hfalse
+          intro k hk hk'
+          have hk₀ : k < vs.length := by simpa using hk
+          by_cases hki : k = i
+          · subst k
+            have hold := hcomp i hi hk'
+            rw [heq] at hold
+            have hout := hrel.compatType hD hfield hchild hold
+            simpa only [List.getElem_set_self] using hout
+          · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
   | var hv hPi hout hw ih
   | resLoan hv hPi hout hw ih | activatedResLoan hv hPi hout hw ih
   | activatedResBorrow hv hPi hout hw ih | cyclicResLoan hv hPi hout hw ih
@@ -123,7 +120,7 @@ theorem Read.shrBorrow_eq {ℓ : LoanId} {α₀ : Lifetime}
     current view, the actual current write is a checked refinement. The new
     binding's guards are constructed from source linkage and the strict spine. -/
 theorem EnvWrite.currentRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -184,7 +181,7 @@ theorem EnvWrite.currentRefine
     view has been prepared. The exact BC access/write supplies the current
     bound and lifetime validity; all output invariant obligations are proved. -/
 theorem EnvWrite.current_constructor_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -198,7 +195,8 @@ theorem EnvWrite.current_constructor_refines
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -210,7 +208,7 @@ theorem EnvWrite.current_constructor_refines
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hD hT hc
+    hacc.write_constructor_refinement hD hT hc hex
       (by simpa only [List.length_map] using hlenα.symm) hwr hal.2.2.2 hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive

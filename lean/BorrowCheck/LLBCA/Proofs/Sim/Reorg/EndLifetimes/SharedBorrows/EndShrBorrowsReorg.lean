@@ -31,7 +31,7 @@ def ShrEnvEnd (Γ : BC.LftCtx)
   Relation.ReflTransGen (DirectShrEnvEnd Γ) Ω Ω'
 
 private theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Ω Ω') :
     DirectReorgEnd D Δ Γ Ω Ω' := by
   cases h with
@@ -39,7 +39,7 @@ private theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
       exact .shrBorrowKill hread hdead hwrite
 
 private theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} (h : ShrEnvEnd Γ Ω Ω') :
     ReorgEnd D Δ Γ Ω Ω' := by
   induction h with
@@ -198,17 +198,17 @@ private theorem ShrValueEnd.adt
     {Γ : BC.LftCtx}
     {source target : Value} {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {υs : List Value} {i : Nat}
+    {υs : List Value} {ηs : List Lifetime} {i : Nat}
     (h : ShrValueEnd Γ source target)
     (hlookup : υs[i]? = some source) :
     ShrValueEnd Γ
-      (.adt T n? cons αs τs υs)
-      (.adt T n? cons αs τs (υs.set i target)) := by
+      (.adt T n? cons αs τs υs ηs τ_h_0?)
+      (.adt T n? cons αs τs (υs.set i target) ηs τ_h_0?) := by
   obtain ⟨hi, hget⟩ :=
     List.getElem?_eq_some_iff.mp hlookup
   have hwrapped :=
     h.wrap (e := .field i)
-      (fun v => .adt T n? cons αs τs (υs.set i v))
+      (fun v => .adt T n? cons αs τs (υs.set i v) ηs τ_h_0?)
       (fun {v r Q} hread =>
         Read.fieldAdt rfl
           (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
@@ -292,14 +292,14 @@ private theorem ShrValueEnd.tuple_map_aux
 private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx}
     (f : Value → Value) {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} :
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {ηs : List Lifetime} :
     ∀ (pre values : List Value),
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ values[i] (f values[i])) →
       ShrValueEnd Γ
-        (.adt T n? cons αs τs (pre ++ values))
-        (.adt T n? cons αs τs (pre ++ values.map f)) :=
-  ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs)
+        (.adt T n? cons αs τs (pre ++ values) ηs τ_h_0?)
+        (.adt T n? cons αs τs (pre ++ values.map f) ηs τ_h_0?) :=
+  ShrValueEnd.list_map_aux f (fun vs => Value.adt T n? cons αs τs vs ηs τ_h_0?)
     (fun h hlookup => h.adt hlookup)
 
 private theorem Value.endHardShrBorrows_steps
@@ -402,7 +402,7 @@ private theorem Value.endHardShrBorrows_steps
             exact (ih (sizeOf inner) (by
               simp at hsize ⊢
               omega) inner rfl).bot τ
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs =>
         have hcomponents : ∀ i (hi : i < vs.length),
             ShrValueEnd Γ vs[i]
               (vs[i].endHardShrBorrows Ξ) := by
@@ -415,7 +415,7 @@ private theorem Value.endHardShrBorrows_steps
           Values.endHardShrBorrows_eq_map,
           List.nil_append] using
           ShrValueEnd.adt_map_aux
-            (T := T) (n? := n?) (cons := cons) (αs := αs) (τs := τs)
+            (T := T) (n? := n?) (cons := cons) (αs := αs) (τs := τs) (ηs := ηs)
             (Value.endHardShrBorrows Ξ) [] vs hcomponents
 
 private theorem DirectShrValueEnd.lift
@@ -662,7 +662,7 @@ private theorem Env.endHardShrBorrows_shr
               using hbatch
 
 theorem Env.endHardShrBorrows_reorg {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
+    {Γ : LftCtx} {Ξ : BC.LftCtx}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
     (Ω : Env) :
     ReorgEnd D Δ Γ Ω (Ω.endHardShrBorrows Ξ) :=

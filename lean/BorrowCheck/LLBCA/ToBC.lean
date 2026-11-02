@@ -57,10 +57,10 @@ def Value.toBC : Value → BC.Value
   | .cyclicResLoan true _ _ _ β τ_f τs _ => .mutLoan (some β) (latestFuture τ_f τs)
   | .cyclicResLoan false _ _ _ _ τ_f τs _ => latestFuture τ_f τs
   | .box v => .box v.toBC
-  | .adt Τ n true _ τs vs =>
+  | .adt Τ n true _ τs vs _ _ =>
       .cons Τ n τs (vs.map Value.toBC)
-  | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
-  | .adt Τ _ false none τs _ => .adt Τ [] τs
+  | .adt Τ _ false (some αs) τs _ _ _ => .adt Τ αs τs
+  | .adt Τ _ false none τs _ _ _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
   | .fnPtr f τs τ_fn τ_fn_0 => τ_fn
   | .ifThenElse s b v τ_i_0 τ =>
@@ -73,7 +73,8 @@ set_option linter.unusedVariables false in
     initial views, loans their initial lifetime and base future type, and
     wrappers that are invisible to BC are transparent. Literals keep their
     actual value, the inactive branch of a conditional value uses its
-    pinned initial view, and a function pointer uses its visible type. (The
+    pinned initial view, and a function pointer uses its visible type. A folded
+    value with a non-empty hidden list is viewed through its pinned header. (The
     declaration context `D` is no longer used; it is kept for the existing
     callers.)
 
@@ -105,7 +106,11 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .shrLoan vis ℓ α v => v.sharedCore D
   | .activatedResBorrow α τ_p β τ_f v => v.sharedCore D
   | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore D
-  | .adt T n cons αs τs υs => .cons T n τs (υs.map (Value.sharedCore D))
+  /- A folded value with a non-empty hidden list is viewed through its pinned header only
+     (as SharedSubtype-Adt-Exists), so the pinned views never unfold it. -/
+  | .adt T n false (some αs) τs υs ηs (some τ_h_0) =>
+      if ηs ≠ [] then τ_h_0 else .cons T n τs (υs.map (Value.sharedCore D))
+  | .adt T n cons αs τs υs ηs τ_h_0? => .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
   | .bot (some v) τ => v.sharedCore D
   | .fnPtr _ _ τ_fn τ_fn_0 => τ_fn_0

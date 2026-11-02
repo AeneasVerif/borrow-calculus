@@ -130,17 +130,20 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModComp D v_c v'_c → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
-      {υs υs' : List Value},
-      v = .adt Τ n cons αs? τs υs →
+      {υs υs' : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      v = .adt Τ n cons αs? τs υs ηs τ_h_0? →
       (cons = true ↔ αs? = none) →
       (cons' = true ↔ αs'? = none) →
       (∀ βs? ∈ [αs?, αs'?], ∀ γs, βs? = some γs →
         ∃ T_d, D.HasTypeDecl Τ T_d ∧ γs.length = T_d.lifetimes.length) →
       (∀ αs αs', αs? = some αs → αs'? = some αs' → αs = αs') →
+      /- Changing `cons` folds or unfolds the value: only for constructors without
+         existential lifetimes, outside the hidden discipline of `Subtype-Adt`. -/
+      (cons ≠ cons' → ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n = []) →
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
-      v' = .adt Τ n cons' αs'? τs' υs' →
+      v' = .adt Τ n cons' αs'? τs' υs' ηs τ_h_0? →
       EqModComp D v v'
   | fnPtr : ∀ {v v' : Value} {f : String}
       {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 : BC.Value},

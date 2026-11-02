@@ -5,7 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Code.Operands
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem argument_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem argument_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {m : Nat} {ops ops_l : List BC.Operand}
     {Ωs : Nat → Env} {values : Nat → Value}
     (hm : m = ops.length) (hstart : Ωs 0 = Ω)

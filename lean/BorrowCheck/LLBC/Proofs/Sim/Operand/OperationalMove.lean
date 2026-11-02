@@ -49,7 +49,7 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       exact ih _ (List.getElem_mem hi') hc hEnv
         (hr.append (.fieldTuple rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl)))
         (by simpa using hn) (he.get hi' hi)
-  | @adt Ω v Τ n cons αs τs vs hv hm ih =>
+  | @adt Ω v Τ n cons αs τs vs ηs τ_h_0? hv hm ih =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv
       rw [ToLLBC.cases_iff] at he
@@ -148,7 +148,7 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       subst hv
       exact (hn (hc.cml_has_cycle hr)).elim
 
-theorem Moveable.toLLBC_mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Moveable.toLLBC_mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value}
     {w : LLBC.Value}
     (hm : Moveable D Δ Ω v) (hinv : LLBC.SimInv D Δ Γ Ω)

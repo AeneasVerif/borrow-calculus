@@ -39,8 +39,8 @@ theorem rename_outFrames (σ : Lifetime → Lifetime) (Ω : Env) :
           | frame => rfl
           | binding b v => exact ih
 
-theorem rename_env_var_frozen {Γ₀ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
-    (hfixed : ∀ α ∈ Γ₀.frozen, σ α = α)
+theorem rename_env_var_frozen {Γ₀ : LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
+    (hfixed : ∀ α ∈ Γ₀.hiddenFrozen.frozen, σ α = α)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∀ b ∈ (Ω.substLifetimes σ).bindings, ∀ {P name w},
@@ -87,8 +87,8 @@ theorem fixed_types_of_fixed_env {σ : Lifetime → Lifetime} {Ω : Env}
   exact (Value.toBC_renameLifetimes σ _).symm.trans
     (congrArg Value.toBC hv)
 
-theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
-    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
+theorem rename_frameTransport {Γ : LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
+    (hfixed : ∀ α ∈ Γ.hiddenFrozen.frozen, σ α = α)
     (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimes Γ p.2)
     (ht : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
     FrameTransport Ω (Ω.substLifetimes σ) := by
@@ -112,7 +112,7 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
             (ht p (List.mem_cons_self ..)),
           fun Ξ hp => by
             rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
-            exact rename_preserves_original_validity hfixed
+            exact rename_preserves_original_validity (Γ := Γ.hiddenFrozen) hfixed
               (hv p (List.mem_cons_self ..)) hp⟩
           (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))
             (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
@@ -122,9 +122,9 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
 transport. Layout preservation comes from the SAVED caller's actual fixed
 representation, not an invalid claim about arbitrary current caller layouts. -/
 theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
+    {Γ : LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
+    (hfixed : ∀ α ∈ Γ.hiddenFrozen.frozen, σ α = α)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hsavedFixed : saved.substLifetimes σ = saved) :
     FrameTransport Ω.outFrames (Ω.substLifetimes σ).outFrames := by

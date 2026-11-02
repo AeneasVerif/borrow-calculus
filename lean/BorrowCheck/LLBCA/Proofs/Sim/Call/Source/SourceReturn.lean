@@ -24,7 +24,7 @@ theorem namespace_image_of_layout
     _ = w := BC.Value.substSymbols_id _
 
 theorem return_bound_pullback_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ν₀ ν : SymbolId → SymbolId} {support : Finset SymbolId}
     {x : String} {τ τ_out : BC.Value}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
@@ -61,7 +61,7 @@ theorem return_bound_pullback_namespace
 
 
 theorem callee_subtype_namespace
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {v w : BC.Value}
     (ν : SymbolId → SymbolId) (hν : Function.Injective ν)
@@ -171,7 +171,7 @@ theorem return_bottom_lookup_namespace
 /-- The bindings of the BC image of a simulated environment with held values are well
     formed. -/
 theorem held_namespace_wellFormedV
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedV D Δ.toBC := by
   intro p hp
@@ -187,7 +187,7 @@ theorem held_namespace_wellFormedV
       exact hv.substSymbols ν
 
 theorem held_namespace_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -206,11 +206,11 @@ theorem held_namespace_wellFormed
       exact hv.substSymbols hvc ν
 
 theorem store_held_result_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hvH : v.toBC.lifetimes ∩ Γ.hidden = ∅)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
@@ -253,7 +253,7 @@ theorem store_held_result_namespace
   have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
+    store_held_result hinv hvH hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
   have hback := hwr₀.substSymbols ν
   change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
     ((Ω_r'.substSymbols ρ).substSymbols ν) at hback

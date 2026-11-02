@@ -51,13 +51,59 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
       exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb⟩
   | false =>
-      have hislands := hsu.strictIslands hwt.strictIslands
+      have hislands := hsu.strictIslands hD hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
       have hcombined : Subtype D Δ Γ Α Λ v w.strictView :=
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
         hstrict, hstrict.mutLoanLinked, hmb, hsb⟩
+
+/-- `BC.Subtype.retargetValue` with the LLBCα step derived in the sealed context
+    `Γ.seal` (the plain reflection never folds or unfolds a constructor with
+    existentials); the other properties are those of `Value.Retargets` in `Γ`. -/
+theorem BC.Subtype.retargetValueSeal {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
+    (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') {Ω : Env} {Λ : Finset LoanId} {v : Value}
+    (hto : v.toBC = τ) (hal : Value.AllValidLifetimes Γ v)
+    (hwt : Value.WellFormed D Δ Γ Α v allowDead)
+    (hmutb : v.MutBorrowLinked D Δ Γ Ω) (hshared : v.SharedBorrowLinked D Δ Γ Ω)
+    (hvalid : v.loanSet ⊆ Λ) (hal' : BC.Value.AllValidLifetimes Γ τ')
+    (hD : D.WellFormed) :
+    ∃ target : Value,
+      Subtype D Δ Γ.seal Α Λ v target ∧
+      target.toBC = τ' ∧
+      Value.AllValidLifetimes Γ target ∧
+      Value.WellFormed D Δ Γ Α target allowDead ∧
+      target.MutLoanLinked D Δ Γ ∧
+      target.MutBorrowLinked D Δ Γ Ω ∧
+      target.SharedBorrowLinked D Δ Γ Ω := by
+  have hseq : subtypeSequence D Δ Γ.seal Α τ [τ'] := ⟨hsub, trivial⟩
+  have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ.seal σ := by
+    intro σ hσ
+    simp only [List.mem_singleton] at hσ
+    exact hσ ▸ hal'
+  have hwtS : Value.WellFormed D Δ Γ.seal Α v allowDead := (Value.WellFormed.seal_iff hD).mpr hwt
+  obtain ⟨w, hsteps, he, hw, hl, -⟩ :=
+    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwtS hto hal htargets
+      hseq
+  obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
+  change u = w at htail
+  subst u
+  cases allowDead with
+  | true =>
+      have hwΓ := (Value.WellFormed.seal_iff hD).mp hw
+      obtain ⟨hmb, hsb⟩ := hsu.unseal.linked hmutb hshared
+      exact ⟨w, hsu, heu, hl, hwΓ, hwΓ.mutLoanLinked, hmb, hsb⟩
+  | false =>
+      have hislands := hsu.strictIslands hD hwtS.strictIslands
+      obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
+      have hcombined : Subtype D Δ Γ.seal Α Λ v w.strictView :=
+        .transRule hsu (hcleanup (Λ ∪ v.loanSet))
+      have hstrictΓ := (Value.WellFormed.seal_iff hD).mp hstrict
+      obtain ⟨hmb, hsb⟩ := hcombined.unseal.linked hmutb hshared
+      exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
+        hstrictΓ, hstrictΓ.mutLoanLinked, hmb, hsb⟩
 
 end BorrowCheck.LLBCA
 

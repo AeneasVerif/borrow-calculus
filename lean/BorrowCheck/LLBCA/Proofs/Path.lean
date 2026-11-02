@@ -1456,7 +1456,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
-  | .adt _ _ _ _ _ υs, .field f => υs[f]?
+  | .adt _ _ _ _ _ υs _ _, .field f => υs[f]?
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | _, _ => none
 
@@ -1577,7 +1577,7 @@ theorem Value.sizeOf_childAt {v c : Value} {e : PathElem} (h : v.childAt e = som
               simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]
               omega
       | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs _ =>
       cases e with
       | field i =>
           simp only [Value.childAt] at h
@@ -1608,8 +1608,9 @@ inductive Value.UnfoldedPath : Value → PathElems → Prop where
       v.childAt e = some c →
       (∀ {T : String} {n : Nat} {cons : Bool}
         {αs : Option (List (Option BC.Lifetime))}
-        {τs : List BC.Value} {υs : List Value} {f : Nat},
-        v = .adt T n cons αs τs υs → e = .field f →
+        {τs : List BC.Value} {υs : List Value} {ηs : List BC.Lifetime}
+        {τ_h_0? : Option BC.Value} {f : Nat},
+        v = .adt T n cons αs τs υs ηs τ_h_0? → e = .field f →
         cons = true) →
       Value.UnfoldedPath c Q →
       Value.UnfoldedPath v Pi
@@ -1634,8 +1635,8 @@ theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
     forces the ADT to be a constructor application. -/
 theorem Value.UnfoldedPath.adt_cons {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option BC.Lifetime))}
-    {τs : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
-    (h : Value.UnfoldedPath (.adt T n cons αs τs υs)
+    {τs : List BC.Value} {υs : List Value} {ηs : List BC.Lifetime} {f : Nat} {Q : PathElems}
+    (h : Value.UnfoldedPath (.adt T n cons αs τs υs ηs τ_h_0?)
       (.field f :: Q)) :
     cons = true := by
   cases h with
@@ -1788,7 +1789,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
         | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | deref =>
         cases v with
@@ -1813,7 +1814,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
@@ -1850,7 +1851,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutBorrow _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
         cases v with
@@ -1878,7 +1879,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
         | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ => simp [Value.childAt] at hc
     | cycle =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
@@ -1901,14 +1902,14 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
         | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
         | fnPtr _ _ _ => simp [Value.childAt] at hc
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
-        | adt _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
+        | adt _ _ _ _ _ υs _ => exact Read.fieldAdt rfl hc rfl hr
         | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -2712,7 +2713,7 @@ theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw
               exact EnvRead.base (by rw [Env.lookup_update_ne hpos]; exact hl') hread
 
 
-theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.mono {Γ Γ' : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -2765,7 +2766,7 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
 
 /-- `PlaceEval.mono` needing only the order facts from the capability's
     lifetime, the only ones a place evaluation inspects. -/
-theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.mono_capa {Γ Γ' : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
     (hΓΓ' : ∀ {γ : Lifetime} {α : Option Lifetime}, k = .deref γ →
       BC.LftLe Γ (some γ) α → BC.LftLe Γ' (some γ) α)
@@ -2818,7 +2819,7 @@ theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       exact .fieldAdt hv hlookup hP (ih hΓΓ')
 
 private theorem PlaceEval.deref_mono_aux
-    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa} {α β : Lifetime}
     (hle : BC.LftLe Γ α β)
     (hk : k = .deref β)
@@ -2886,7 +2887,7 @@ private theorem PlaceEval.deref_mono_aux
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP (ih hle hk)
 
-theorem PlaceEval.deref_mono {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.deref_mono {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {α β : Lifetime}
     (hle : BC.LftLe Γ α β)
     (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
@@ -2894,7 +2895,7 @@ theorem PlaceEval.deref_mono {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
   PlaceEval.deref_mono_aux hle rfl h
 
 private theorem PlaceEval.deref_to_immut_aux
-    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa} {β : Lifetime}
     (hk : k = .deref β)
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -2929,7 +2930,7 @@ private theorem PlaceEval.deref_to_immut_aux
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP (ih hk)
 
-theorem PlaceEval.deref_to_immut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.deref_to_immut {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {β : Lifetime}
     (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
     PlaceEval Γ Ω π v P .immut v' π' :=
@@ -3000,7 +3001,7 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
 
 /-- The endpoint of a place evaluation started at a read reads the output. -/
 theorem PlaceEval.read_endpoint
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
+    {Γ : LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
     EnvRead Ω π out := by
   induction hp with
@@ -3037,7 +3038,7 @@ theorem PlaceEval.read_endpoint
       exact ih (hr.append (Read.fieldAdt hv hi rfl (.base rfl rfl)))
 
 /-- Place evaluations compose: a walk followed by a walk from its endpoint. -/
-theorem PlaceEval.then {Γ : BC.LftCtx} {Ω : Env}
+theorem PlaceEval.then {Γ : LftCtx} {Ω : Env}
     {π π' π'' : Path} {v v' out : Value}
     {P Q : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')

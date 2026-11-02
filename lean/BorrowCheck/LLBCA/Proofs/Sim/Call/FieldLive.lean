@@ -47,16 +47,20 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : τs.length = T_d.typeVars.length)
     (hαs : ∀ α ∈ αs, BC.LftLiveNonempty Γ α) (hτs : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
-    (hcl : ∀ τ ∈ τs, τ.ClosedIn []) (n : Nat) :
-    ∀ τ ∈ T_d.fieldTypes n αs τs, τ.AllLiveLifetimes Γ := by
+    (hcl : ∀ τ ∈ τs, τ.ClosedIn []) (n : Nat) (hex : T_d.ctorExists n = []) :
+    ∀ τ ∈ T_d.fieldTypes n αs τs [], τ.AllLiveLifetimes Γ := by
   intro τ hτ
+  rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hτ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [BC.TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some c => simpa using List.mem_of_getElem? hn
-  obtain ⟨hfl, hft⟩ := (hD.consistent hd).1 _ hctor f hf
+  obtain ⟨hfl₀, hft⟩ := (hD.consistent hd).1 _ hctor f hf
+  have hfl : ∀ {α}, α ∈ f.allLifetimes → α ∈ T_d.boundLifetimes := fun hα => by
+    have hex' : (T_d.ctor n).exists = [] := hex
+    simpa [hex'] using hfl₀ hα
   have hfc : f.ClosedIn [] := BC.TypeDecl.ctor_fields_LC hD hd n hf
   have hne : f.noEmptyLifetime := hD.ctor_noEmptyLifetime hd n hf
   let σ : BC.Subst := ⟨fun α => (T_d.lftArg αs α).getD α, fun a => (T_d.tyArg τs a).getD (.var a)⟩

@@ -212,8 +212,8 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         BC.Value.WellFormedV.cons_iff.mp hw
       have hresults := fun k (hk : k < υs.length) => ih k hk (hυs _ (List.getElem_mem hk))
       have hcompat' : ∀ k (hk : k < (T_d.fieldTypes n
-          (List.replicate T_d.lifetimes.length none) τs).length) (hk' : k < υs'.length),
-          BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[k]
+          (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n)).length) (hk' : k < υs'.length),
+          BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n))[k]
             υs'[k] := by
         intro k hk hk'
         exact (hcompat k hk (by omega)).trans (hresults k (by omega)).2
@@ -223,10 +223,10 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
         exact (hresults i (by omega)).1
       · have hfold : ∀ (ws : List BC.Value) (hlw : ws.length = (T_d.fieldTypes n
-            (List.replicate T_d.lifetimes.length none) τs).length),
+            (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n)).length),
             (∀ k (hk : k < (T_d.fieldTypes n
-              (List.replicate T_d.lifetimes.length none) τs).length) (hk' : k < ws.length),
-              BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[k]
+              (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n)).length) (hk' : k < ws.length),
+              BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n))[k]
                 ws[k]) →
             BC.Compat D (.cons T n τs ws)
               (.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs) := by
@@ -576,8 +576,8 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
       have hresults := fun k (hk : k < υs_a.length) =>
         ih k hk (hυs _ (List.getElem_mem (by omega)))
       have hcompat' : ∀ k (hk : k < (T_d.fieldTypes n
-          (List.replicate T_d.lifetimes.length none) τs).length) (hk' : k < υs_a.length),
-          BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[k]
+          (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n)).length) (hk' : k < υs_a.length),
+          BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n))[k]
             υs_a[k] := by
         intro k hk hk'
         exact (hcompat k hk (by omega)).trans (hresults k hk').2
@@ -587,10 +587,10 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
         exact (hresults k hk).1
       · have hfold : ∀ (ws : List BC.Value) (hlw : ws.length = (T_d.fieldTypes n
-            (List.replicate T_d.lifetimes.length none) τs).length),
+            (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n)).length),
             (∀ k (hk : k < (T_d.fieldTypes n
-              (List.replicate T_d.lifetimes.length none) τs).length) (hk' : k < ws.length),
-              BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[k]
+              (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n)).length) (hk' : k < ws.length),
+              BC.Compat D (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs n))[k]
                 ws[k]) →
             BC.Compat D (.cons T n τs ws)
               (.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs) := by

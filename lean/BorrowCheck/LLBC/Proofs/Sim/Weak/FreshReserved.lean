@@ -137,7 +137,21 @@ theorem Env.freshReserved_weak
     · exact ho.elim
     · exact ho.elim
     · exact ht
-  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  have hloanSA : loan.StrongAdt D := by
+    apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by simp [loan] at he)
+    intro e c h
+    cases e with
+    | loan =>
+        simp only [loan, Value.childAt, Option.some.injEq] at h
+        subst h
+        exact hr.strongAdt hs.strongAdt
+    | var | deref | bot | cycle | field | ifThenElse => simp [loan, Value.childAt] at h
+  have hborrowSA : borrow.StrongAdt D :=
+    Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by simp [borrow] at he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
+  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings,
+    Env.consAnon_strongAdt hborrowSA (hw.strongAdt_of_new hs.strongAdt hloanSA),
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro ρ ρ' k u u' hu hu' hi hi'
     have origin : ∀ {q r}, EnvRead (Env.consAnon borrow Ω') q r → r.loanId = some k →
         (q = shiftPath π ∧ k = ℓ) ∨ ∃ q₀ r₀, EnvRead Ω q₀ r₀ ∧ nestPath π q₀ q ∧ r₀.loanId = some k := by
@@ -246,7 +260,7 @@ theorem Env.freshReserved_weak
         exact hs.cyclic_reserved_heads hl₀ hb₀ he_l hm_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.freshMutable_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {p : BC.Value} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hp : p.WellFormed D Δ.toBC)

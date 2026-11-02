@@ -71,8 +71,10 @@ noncomputable def Value.pendingCount
       if (¬ BC.LftLiveOpt Γ α) then 1 else 0
   | .box v => v.pendingCount Γ
   -- The lifetime parameters of an ADT designate no loan or borrow, so only the
-  -- fields can hold a pending obligation (mirrors `Value.noLifetimeFor`).
-  | .adt _ _ _ _ _ vs => Values.pendingCount Γ vs
+  -- fields and the hidden list can hold a pending obligation (mirrors
+  -- `Value.noLifetimeFor`).
+  | .adt _ _ _ _ _ vs ηs _ =>
+      ηs.countP (fun η => decide (¬ BC.LftLive Γ η)) + Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
   | .ifThenElse _ _ v _ _ => v.pendingCount Γ
@@ -89,7 +91,7 @@ noncomputable def Env.pendingCount
   (Ω.bindings.map fun p => p.2.pendingCount Γ).sum
 
 private theorem Values.pendingCount_eq_zero_iff
-    {Γ : BC.LftCtx} {vs : List Value}
+    {Γ : LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       vs[i].pendingCount Γ = 0 ↔ vs[i].noLifetimeFor Γ) :
     Values.pendingCount Γ vs = 0 ↔
@@ -127,7 +129,7 @@ private theorem Values.pendingCount_eq_zero_iff
         exact hall v (List.mem_cons_of_mem head hv)
 
 private theorem Values.noLifetimeFor_noHardPending_of
-    {Γ : BC.LftCtx} {vs : List Value}
+    {Γ : LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       vs[i].noLifetimeFor Γ →
         vs[i].NoHardPendingIn Γ)
@@ -150,7 +152,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         exact hnone v (List.mem_cons_of_mem head hv)
 
 @[simp] theorem Value.pendingCount_eq_zero
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {v : Value},
       v.pendingCount Γ = 0 ↔ v.noLifetimeFor Γ := by
   intro v
@@ -183,8 +185,11 @@ private theorem Values.noLifetimeFor_noHardPending_of
           simp only [Value.depth] at hdepth ⊢
           omega
         · rfl
-    | adt T n? cons αs τs vs =>
-        simp only [Value.pendingCount, Value.noLifetimeFor]
+    | adt T n? cons αs τs vs ηs =>
+        simp only [Value.pendingCount, Value.noLifetimeFor, Nat.add_eq_zero_iff,
+          List.countP_eq_zero, decide_eq_true_eq, not_not]
+        rw [and_comm]
+        refine and_congr ?_ Iff.rfl
         apply Values.pendingCount_eq_zero_iff
         intro i hi
         apply ih vs[i].depth
@@ -287,7 +292,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
               omega) rfl
 
 @[simp] theorem Env.pendingCount_eq_zero
-    {Γ : BC.LftCtx} {Ω : Env} :
+    {Γ : LftCtx} {Ω : Env} :
     Ω.pendingCount Γ = 0 ↔ Ω.noLifetimeFor Γ := by
   cases Ω with
   | mk elems =>
@@ -312,7 +317,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
                   ih.mpr (fun q hq => hall q (Or.inr hq))⟩
 
 private theorem Value.noLifetimeFor_noHardPending
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {v : Value}, v.noLifetimeFor Γ →
       v.NoHardPendingIn Γ := by
   intro v hnone
@@ -358,10 +363,10 @@ private theorem Value.noLifetimeFor_noHardPending
           omega
         · exact hcomponent
         · rfl
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs =>
         simp only [Value.noLifetimeFor] at hnone
         apply Values.noLifetimeFor_noHardPending_of
-          (hnone := hnone)
+          (hnone := hnone.1)
         intro i hi hcomponent
         apply ih vs[i].depth
         · have hlt := Values.getElem_sizeOf_lt vs i hi
@@ -499,6 +504,13 @@ inductive Value.PendingHead
   | deadShrBorrow :
       target = .deadShrBorrow α τ₀ τ →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
+  /-- An ADT value whose hidden list has a dead lifetime: no lifetime-ending step
+      resolves it (hidden lifetimes are never ended). -/
+  | adtHidden : ∀ {T : String} {n : Nat} {cons : Bool}
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+      {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      target = .adt T n cons αs τs vs ηs τ_h_0? →
+      (∃ η ∈ ηs, ¬ BC.LftLive Γ η) → PendingHead Γ target
 
 def Value.PendingHead.InnerFree
     (Γ : BC.LftCtx) : Value → Prop
@@ -600,7 +612,7 @@ private theorem Value.pendingCount_pos_ready_read
         exact ⟨.field i :: Q, r,
           .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr,
           hp, hf⟩
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs =>
         have exists_pos : ∀ xs : List Value,
             0 < Values.pendingCount Γ xs →
             ∃ i, ∃ hi : i < xs.length,
@@ -618,8 +630,14 @@ private theorem Value.pendingCount_pos_ready_read
                   ihList (by simpa [hheadZero] using hxs)
                 exact ⟨i + 1, by simpa using Nat.succ_lt_succ hi,
                   by simpa only [List.getElem_cons_succ] using hpositive⟩
+        by_cases hηs : ∃ η ∈ ηs, ¬ BC.LftLive Γ η
+        · exact ⟨[], _, .base rfl rfl, .adtHidden rfl hηs, trivial⟩
+        have hzero : ηs.countP (fun η => decide (¬ BC.LftLive Γ η)) = 0 := by
+          rw [List.countP_eq_zero]
+          intro η hη hdead
+          exact hηs ⟨η, hη, by simpa using hdead⟩
         obtain ⟨i, hi, hcomponent⟩ :=
-          exists_pos vs (by simpa only [Value.pendingCount] using hpos)
+          exists_pos vs (by simpa only [Value.pendingCount, hzero, Nat.zero_add] using hpos)
         obtain ⟨Q, r, hr, hp, hf⟩ :=
           ih vs[i].depth (by
             have hlt := Values.getElem_sizeOf_lt vs i hi
@@ -830,7 +848,7 @@ private noncomputable def Value.pendingCountAt
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
@@ -950,7 +968,7 @@ private theorem Write.pendingCount_balance
       have hlist := Values.pendingCount_set_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs ηs _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -1096,7 +1114,7 @@ private noncomputable def Value.hardCountAt
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
@@ -1220,7 +1238,7 @@ private theorem Write.hardCount_balance
       have hlist := Values.hardCount_set_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs ηs _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

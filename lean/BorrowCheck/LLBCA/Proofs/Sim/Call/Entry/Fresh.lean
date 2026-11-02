@@ -46,7 +46,7 @@ private theorem extend_get {A B : Type} [DecidableEq A]
   rfl
 
 /-- The actual fresh construction also fixes unbound type variables. -/
-theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
+theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : LftCtx)
     (αs : List Lifetime) (τs : List BC.Value) (Ω : Env)
     (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
     (hlenα : αs.length = f_d.lifetimes.length)
@@ -90,7 +90,7 @@ theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
 
 /-- Signature equations and exact call-site freshness coexist even when actual
     lifetime arguments repeat. Only names outside the signature are injected. -/
-theorem exists_freshSubst (f_d : BC.FunDecl) (Γ : BC.LftCtx)
+theorem exists_freshSubst (f_d : BC.FunDecl) (Γ : LftCtx)
     (αs : List Lifetime) (τs : List BC.Value) (Ω : Env)
     (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
     (hlenα : αs.length = f_d.lifetimes.length)

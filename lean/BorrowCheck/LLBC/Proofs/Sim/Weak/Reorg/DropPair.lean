@@ -45,9 +45,10 @@ private theorem weak_heads_except
     (hback : ∀ {π w}, EnvRead Ω' π w → (w.loanId ≠ none ∨ w.mutBorrowId ≠ none) →
       ∃ v, EnvRead Ω π v ∧
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
-    (hgone : ∀ {π w}, EnvRead Ω' π w → w.loanId ≠ some k ∧ w.mutBorrowId ≠ some k) :
+    (hgone : ∀ {π w}, EnvRead Ω' π w → w.loanId ≠ some k ∧ w.mutBorrowId ≠ some k)
+    (hsa : ∀ {π w}, EnvRead Ω' π w → w.StrongAdtHere D) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, hsa, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by rw [hid]; simp))
     obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr' (.inl (by rw [hid']; simp))
@@ -130,7 +131,8 @@ theorem Env.WeakWellFormed.clear_pair
     (hleafb : ∀ {P r}, Read b P r → (r.loanId ≠ none ∨ r.mutBorrowId ≠ none) → r = b)
     (hleafl : ∀ {P r}, Read l P r → (r.loanId ≠ none ∨ r.mutBorrowId ≠ none) → r = l)
     (hnob : ∀ {P r}, Read b' P r → r.loanId = none ∧ r.mutBorrowId = none)
-    (hnol : ∀ {P r}, Read l' P r → r.loanId = none ∧ r.mutBorrowId = none) :
+    (hnol : ∀ {P r}, Read l' P r → r.loanId = none ∧ r.mutBorrowId = none)
+    (hsab : b'.StrongAdt D) (hsal : l'.StrongAdt D) :
     Ω₂.WeakWellFormed D Δ Γ := by
   have hl₁ := (EnvWrite.read_disjoint hwrite_b hdisj).mpr hl
   have hbindings₁ := hwrite_b.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwb hb hcb
@@ -159,6 +161,7 @@ theorem Env.WeakWellFormed.clear_pair
           · exact hp (hnob hr).2) hr₁ hptr₁
     exact ⟨v₀, hr₀, hloan₀.trans hloan₁, hborrow₀.trans hborrow₁⟩
   refine weak_heads_except (k := ℓ) hs hbindings₂ ?_ hback ?_
+    (hwrite_l.strongAdt_of_new (hwrite_b.strongAdt_of_new hs.strongAdt hsab) hsal)
   · intro π v hr hptr hnloan hnborrow
     obtain ⟨v₁, hr₁, hloan₁, hborrow₁⟩ :=
       read_heads_avoiding hs.declsWf hs.tyVarsWf hbindings₁ (hwrite_b.reverse hb)

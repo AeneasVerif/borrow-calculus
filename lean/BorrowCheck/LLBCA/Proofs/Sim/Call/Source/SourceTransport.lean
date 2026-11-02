@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- Source-body transport obligations. Checking maps are produced by transport;
     no runtime body execution is assumed. -/
-structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
+structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
     (f_d : BC.FunDecl) (σ : BC.Subst) (saved : Env) : Prop where
   /-- Produced from the actual declaration's symbol-free initial environment/body. -/
   entry : ∀ (ν₀ : SymbolId → SymbolId) (runtimeEntry : Env)
@@ -77,7 +77,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -94,8 +94,8 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a'
           (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
-        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-          (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
+        PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
+          (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω_s'.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
       PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
@@ -106,6 +106,10 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   /-- The type arguments of the instantiation are closed (they are well formed
       in the caller), so the instantiation commutes with opening binders. -/
   closed : ∀ a, (σ.ty a).ClosedIn []
+  /-- The hidden lifetimes of the caller are live (first point of `hidden_wf`). -/
+  hiddenLive : Γ.hidden ⊆ Γ.live
+  /-- The hidden lifetimes of the frame base are live in the caller. -/
+  baseHiddenLive : Γ₀.hidden ⊆ Γ.live
 
 private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅ := by
   apply BC.Operand.rec
@@ -211,7 +215,7 @@ theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
 /-- Build every interface from the actual CALL clauses and freshness.
 No runtime statement/block witness is an input to this construction. -/
 theorem callee_sourceTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
@@ -228,7 +232,8 @@ theorem callee_sourceTransport
     (hcopy : ∀ j τ, τs[j]? = some τ → f_d.copyClause j = true → BC.Copyable D Δ.toBC τ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden) :
     SourceTransport D Δ Γ₀ Γ f_d σ saved := by
   have hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ := fun τ hτ => (hlLive τ hτ).allValid
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
@@ -405,7 +410,7 @@ theorem callee_sourceTransport
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
     rw [← instantiateValueWithSymbols_conjugate ν σ η hη q, allValidLifetimes_substSymbols]
     exact hlv Ξ _ ((allValidLifetimes_substSymbols _ Ξ q).mpr hq)
-  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl⟩
+  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl, hΓh, hΓ₀h⟩
   · intro ν₀ runtimeEntry callerContinuation
     obtain ⟨hinputs, hbody⟩ :
         (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
@@ -574,7 +579,7 @@ theorem callee_sourceTransport
       exact hb
     obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
       callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
-        hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
+        hwv hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
     rw [hconj] at hlayout
     exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,
       hs', hwΩ', hprepared'⟩

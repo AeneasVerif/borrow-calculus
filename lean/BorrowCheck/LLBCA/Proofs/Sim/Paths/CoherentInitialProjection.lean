@@ -59,7 +59,7 @@ namespace BorrowCheck.LLBCA
 
 
 theorem EnvRead.project_initial_loan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {pre : Path} {v : Value} {source projected target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hv : SharedSubtypeVT D Δ Γ v source)

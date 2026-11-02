@@ -852,8 +852,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst hPi
           injection hv
           subst_free
-          have hinnerΓ :=
-            hinner.mono (BC.Ctx.Le.kill_dead hdead)
+          have hle := BC.Ctx.Le.kill_dead hdead
+          rw [← LftCtx.toLftCtx_kill] at hle
+          have hinnerΓ := hinner.mono hle
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty haccInner hcap _ hinnerΓ
             P₀ rfl targetInner rfl pre ρ
@@ -885,15 +886,27 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs
-      hv hσ hlenτ hcompat hlen hcomponents ih =>
+  | adtExists hv hσ =>
+      -- As for `SharedSubtype-Adt`: a folded ADT admits no projection in BC.
+      subst hv
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs ηs τ_h_0? μs
+      hv hσ hlenτ hcompat hcons hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
       have hvals : Values.AllValidLifetimes Γ₁ vs := by
         cases βs with
-        | none => exact hal
-        | some βs => exact hal.2.2
+        | none => exact hal.1
+        | some βs => exact hal.2.2.1
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi

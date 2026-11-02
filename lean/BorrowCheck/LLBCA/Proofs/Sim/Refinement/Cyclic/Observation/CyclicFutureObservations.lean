@@ -20,7 +20,7 @@ private theorem lower_member {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Recover any old chosen future observation. This does not assert target
     ordinary-chain validity or retained-payload typing. -/
-theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value}
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
@@ -36,7 +36,7 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   exact .cyclicMutLoan rfl hm'
     (BC.SubtypeM.transRule (.mutLoan rfl rfl (.refl rfl) hs) hview)
 
-theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :
     subtypeSequence D Δ Γ Α τ (List.replicate n τ) := by
   induction n with
@@ -46,7 +46,7 @@ theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Repeating a lower new base preserves each old observation and makes the
     ordinary chain reflexive at every index. Choosing and typing that new
     base against the actual retained payload remains a separate obligation. -/
-theorem cyclic_future_uniform {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem cyclic_future_uniform {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {τ_f τ'_f : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed) (hw' : τ'_f.WellFormed D Δ.toBC)
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)

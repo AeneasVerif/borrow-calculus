@@ -82,7 +82,7 @@ def Value.Endable
   /- Folded fields are omitted from BC. The folded BC type checks whole-ADT
      forgettability if a direct lifetime is dead, otherwise endability of the
      forget-selected type arguments. -/
-  | .adt T _ cons αs? τs vs =>
+  | .adt T _ cons αs? τs vs _ _ =>
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ
       else

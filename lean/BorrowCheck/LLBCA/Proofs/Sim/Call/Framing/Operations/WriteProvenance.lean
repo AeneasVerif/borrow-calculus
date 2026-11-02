@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem binding_var_frozen_iff {Γ : BC.LftCtx} {Ω : Env} :
+theorem binding_var_frozen_iff {Γ : LftCtx} {Ω : Env} :
     (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ) ↔
       (∀ {π name w}, EnvRead Ω π (.var name w) → w.Frozen Γ) := by
   constructor
@@ -49,7 +49,7 @@ private theorem nonempty_write_var {source new w : Value}
 /-- A write preserves original opaque provenance if it preserves frozenness
 when performed inside an opaque payload and introduces no unfrozen payload.
 Strict ancestors, descendants and disjoint reads are handled separately. -/
-theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem write_var_frozen_at {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ)
@@ -91,7 +91,7 @@ theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
     exact Value.Frozen.write hrootFrozen hinner hwrite (hf hvar)
 
 /-- Whole-value Frozen transport implies the path-conditional write premise. -/
-theorem write_var_frozen {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem write_var_frozen {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ)
@@ -101,7 +101,7 @@ theorem write_var_frozen {Γ : BC.LftCtx} {Ω Ω' : Env}
     ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ :=
   write_var_frozen_at hvars hr hw hnew (fun _ => hf)
 
-theorem consAnon_var_frozen {Γ : BC.LftCtx} {Ω : Env} {v : Value}
+theorem consAnon_var_frozen {Γ : LftCtx} {Ω : Env} {v : Value}
     (hv : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ)
     (hΩ : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ) :
@@ -116,7 +116,7 @@ theorem consAnon_var_frozen {Γ : BC.LftCtx} {Ω : Env} {v : Value}
 /-- Actual moves preserve original payload provenance in both the residual
 environment and the selected value, which remains held at the endpoint. -/
 theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
+    {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :

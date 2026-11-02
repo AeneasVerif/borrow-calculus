@@ -50,7 +50,7 @@ theorem BlockCodeSimulation.fixed
   h (BC.Block.subst Δ.layoutSubst b) rfl
 
 theorem OutcomeToLLBC.state_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {r : BC.Result} {Γ : BC.LftCtx} {Ω : Env} {o_l : LLBC.Outcome}
+    {r : BC.Result} {Γ : LftCtx} {Ω : Env} {o_l : LLBC.Outcome}
     (h : OutcomeToLLBC D Δ (.state r Γ Ω) o_l) :
     ∃ Ω_l, o_l = .state r Ω_l ∧ EnvToLLBC D Δ Ω Ω_l := by
   cases h with

@@ -72,9 +72,10 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
-  | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
-      Τ' = Τ ∧ n'? = n? ∧ τs' = τs ∧
-      ((q' = q ∧ αs' = αs) ∨ (q = false ∧ q' = true ∧ αs' = none)) ∧
+  | .adt Τ n? q αs τs vs ηs τ_h_0?, .adt Τ' n'? q' αs' τs' vs' ηs' τ'_h_0? =>
+      Τ' = Τ ∧ n'? = n? ∧ τs' = τs ∧ ηs' = ηs ∧ τ'_h_0? = τ_h_0? ∧
+      ((q' = q ∧ αs' = αs) ∨
+        (q = false ∧ q' = true ∧ αs' = none ∧ ∀ T_d, D.HasTypeDecl Τ T_d → T_d.ctorExists n? = [])) ∧
       CyclicReprList D Δ Γ vs vs'
   | .cyclicMutLoan vis ℓ Α_c α τ_f τ_s, .cyclicMutLoan vis' ℓ' Α_c' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ Α_c' = Α_c ∧ α' = α ∧

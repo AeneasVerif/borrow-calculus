@@ -392,7 +392,9 @@ def typeDecl (e : Expr) : MetaM PTypeDecl := do
   let ctors ← if ← isListLit args[3]! then
       some <$> (← list args[3]!).mapM fun c => do
         let (_, cArgs) ← head c
-        let fs ← (← list cArgs[1]!).mapM fun f => do
+        unless (← list cArgs[1]!).isEmpty do
+          throwError "#bc_print: existential lifetimes are not supported by the syntax{indentExpr c}"
+        let fs ← (← list cArgs[2]!).mapM fun f => do
           let (_, fArgs) ← head f
           return { name := ← (← option fArgs[0]!).mapM str, ty := ← value fArgs[1]! : PField }
         return { name := ← (← option cArgs[0]!).mapM str, fields := fs : PCtor }

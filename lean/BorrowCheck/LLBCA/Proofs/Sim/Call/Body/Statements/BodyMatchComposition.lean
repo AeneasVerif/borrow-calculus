@@ -17,8 +17,9 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (hd : D.HasTypeDecl T T_d)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hex : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b → T_d.ctorExists k = [])
     (hwrites : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
-      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
+      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs [])) (Ωs k))
     (hbranches : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
       (∀ q ∈ (Ωs k).bindings, q.2.WellFormedV D f_d.tyVarCtx) →
       ∃ Out_k, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
@@ -38,8 +39,8 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     intro k b hb
     have hk := hbounds k (BC.PartialMap.mem_of_getElem? hb)
     exact envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
-      (.consAdt rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl rfl) hk rfl rfl
-        (fun _ _ => .refl rfl))
+      (.consAdt rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl rfl) hk
+        (by simp [BC.TypeDecl.emptyExistsArgs, hex k b hb]) rfl (fun _ _ => .refl rfl))
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
       (∀ b : BC.Block, branches[k]? = some b →
         BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
@@ -64,14 +65,28 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   have ha' := envAccess_subst_lift hm ha
   simp only [substCapa, BC.Value.subst, hL, BC.LftVar.map_map_ofOpt_rename] at ha'
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
-  · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs)
-      rfl ha' hd ?_ ?_ ?_ ?_ ?_
+  have hext : (liftContext Γ Ξ σ.applyLft).extend [] [] = liftContext Γ Ξ σ.applyLft := by
+    cases liftContext Γ Ξ σ.applyLft
+    simp [BC.LftCtx.extend, BC.LftCtx.killSet]
+  · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs) (γs := fun _ => [])
+      (Γs := fun _ => liftContext Γ Ξ σ.applyLft)
+      rfl ha' hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · intro k hk
       rw [substCtorBranches_eq_map] at hk
       exact hbounds k (BC.PartialMap.mem_map.mp hk)
     · intro n hn
       rw [substCtorBranches_eq_map]
       exact BC.PartialMap.mem_map.mpr (hcover n hn)
+    · intro k b hb
+      rw [substCtorBranches_eq_map] at hb
+      obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
+      simp [BC.Fresh, hex k b₀ hb₀]
+    · intro k b hb
+      exact hext.symm
+    · intro k b hb hne
+      rw [substCtorBranches_eq_map] at hb
+      obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
+      exact absurd (hex k b₀ hb₀) hne
     · intro k b hb
       rw [substCtorBranches_eq_map] at hb
       obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb

@@ -89,16 +89,16 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst he; subst hP; subst hout
       simp only [Value.WeakWellFormed] at hv ⊢
       exact hv.set (ih (hv.get hg) hn (hr.after_child (by simp [Value.childAt, hg])) hc)
-  | @fieldAdt v new out vi vi' T tag cons αs ts vs i P Q he hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs ts vs ηs τ_h_0? i P Q he hg hP hout hw ih =>
       subst he; subst hP; subst hout
-      obtain ⟨hheader, hvs, htype⟩ := hv
+      obtain ⟨hheader, hvs, htype, hpinWf, hpinNone⟩ := hv
       have hchild := hvs.get hg
       have hread : Read vi Q old := hr.after_child (by simp [Value.childAt, hg])
       have hchild' := ih hchild hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
       obtain ⟨Td, hd, hshape, hα, ht, hindex, hfields⟩ := hheader
-      refine ⟨⟨Td, hd, hshape, hα, ht, hindex, ?_⟩, hvs.set hchild', htype⟩
+      refine ⟨⟨Td, hd, hshape, hα, ht, hindex, ?_⟩, hvs.set hchild', htype, hpinWf, hpinNone⟩
       dsimp only
       intro τf he
       obtain ⟨hlen, hf⟩ := hfields τf he
@@ -112,6 +112,102 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [hget] at hbefore
         simpa only [List.getElem_set_self] using replace_compatible hbefore hcomp
       · simpa only [List.getElem_set, if_neg (Ne.symm hji)] using hf j hjv hjf
+
+/-- A write keeps `Value.StrongAdtHere` at the root: below the root, the root keeps its
+    constructor, and an ADT root keeps its header, hidden list and pin. -/
+theorem Value.StrongAdtHere.of_write {D : BC.DeclCtx} {a b x : Value} {Q : PathElems}
+    (hw : Write a Q x b) (hx : x.StrongAdtHere D) (h : a.StrongAdtHere D) :
+    b.StrongAdtHere D := by
+  intro T n cons αs? τs vs ηs τ_h_0? hb
+  cases hw with
+  | base hp ho =>
+      subst ho
+      exact hx _ _ _ _ _ _ _ _ hb
+  | fieldAdt hv hg hp ho =>
+      subst hv ho
+      cases hb
+      obtain ⟨h₁, h₂, h₃⟩ := h _ _ _ _ _ _ _ _ rfl
+      refine ⟨h₁, h₂, fun αs τ_h_0 hα hc hη hτ => ?_⟩
+      subst hα hc
+      simpa only [Value.toBC] using h₃ αs τ_h_0 rfl rfl hη hτ
+  | ifThenElse hv hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho
+  | shrLoan hv hp ho | activatedResBorrow hv hp ho | activatedResLoan hv hp ho
+  | resLoan hv hp ho | cyclicResLoan hv hp ho | fieldTuple hv hg hp ho =>
+      subst ho
+      cases hb
+
+/-- Copies satisfy `Value.StrongAdt`: Copy-Adt produces the empty hidden list and no pin,
+    and folds only constructors without existential lifetimes. -/
+theorem Copy.strongAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
+    (hcopy : Copy D Δ Γ v out) : out.StrongAdt D := by
+  have hnotAdt : ∀ w : Value, (∀ T n c a t u ηs p, w ≠ .adt T n c a t u ηs p) →
+      w.StrongAdtHere D :=
+    fun w hw T n c a t u ηs p he => absurd he (hw T n c a t u ηs p)
+  have hleaf : ∀ w : Value, (∀ T n c a t u ηs p, w ≠ .adt T n c a t u ηs p) →
+      (∀ e, w.childAt e = none) → w.StrongAdt D :=
+    fun w hw hl => Value.ReadProperty.of_children (hnotAdt w hw)
+      (fun e c h => by rw [hl e] at h; cases h)
+  induction hcopy with
+  | var hv hout _ _ ih =>
+      subst hv hout
+      refine Value.ReadProperty.of_children
+        (hnotAdt _ (fun _ _ _ _ _ _ _ _ he => by cases he)) ?_
+      intro e c h
+      cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact ih
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | lit hv hout | literalValue hv hout | shrBorrow hv hout | fnPtr hv hout
+  | symbolicElim hv hout =>
+      subst hout
+      exact hleaf _ (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => match e with
+          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
+  | tuple hv hout hlen _ ih =>
+      subst hout
+      refine Value.ReadProperty.of_children
+        (hnotAdt _ (fun _ _ _ _ _ _ _ _ he => by cases he)) ?_
+      intro e c h
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at h
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp h
+          exact ih i (by omega)
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  | adt hv hout hlen _ _ hd _ _ _ hfold ih =>
+      subst hout
+      refine Value.ReadProperty.of_children ?_ ?_
+      · intro T n c a t u ηs p he
+        cases he
+        refine ⟨fun h => (h rfl).elim, fun hc T_d hT hne => ?_,
+          fun _ _ _ _ hne => (hne rfl).elim⟩
+        obtain ⟨_, -, -, -, hex, -⟩ := hfold hc
+        obtain rfl := hd.unique hT
+        exact (hne hex).elim
+      · intro e c h
+        cases e with
+        | field i =>
+            simp only [Value.childAt] at h
+            obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp h
+            exact ih i (by omega)
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
+  | ifThenElseSkip _ _ ih => exact ih
+  | ifThenElse hv hout _ _ _ ih =>
+      subst hout
+      refine Value.ReadProperty.of_children
+        (hnotAdt _ (fun _ _ _ _ _ _ _ _ he => by cases he)) ?_
+      intro e c h
+      cases e with
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact ih
+      | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h
 
 theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {new old : Value}
@@ -136,7 +232,7 @@ theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           · rw [he]
             exact hout
 
-theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
@@ -155,7 +251,18 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact hv
     · exact hb p he
   constructor
-  · refine ⟨hs.1.declsWf, hs.1.tyVarsWf, hb', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨hs.1.declsWf, hs.1.tyVarsWf, hb', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro π u hu
+      by_cases hbot : u = .bot none τ
+      · subst hbot
+        intro _ _ _ _ _ _ _ _ he
+        cases he
+      · obtain ⟨source, before, -, hread, he | ⟨Q, hwrite⟩⟩ :=
+          OperandPreservation.relocated_read_origin hp.read_at_output hw hu hbot
+        · subst he
+          exact hs.1.strongAdt hread
+        · exact Value.StrongAdtHere.of_write hwrite
+            (fun _ _ _ _ _ _ _ _ he => by cases he) (hs.1.strongAdt hread)
     · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
       obtain ⟨ρ₀, u₀, hrel₀, hs₀, hi₀⟩ :=
         RawRelocation.backward (K := fun u => u.loanId = some ℓ) hp.read_at_output hw hr₀ hid₀
@@ -255,7 +362,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact hs.1.crlCrbCompat hl₀ hb₀
   · exact Env.ClosedCycles.move_operand hs.2 hp hw
 
-theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     ∀ {Q ℓ α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ α₀ τ₀ α τ) →
@@ -337,7 +444,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | var => simp [Value.childAt] at hg
           | cycle => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc _ _ _ _ _ ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' _ _ hv hv' hlen hc _ _ _ _ _ _ ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       cases Q with
@@ -413,16 +520,24 @@ private theorem read_added_noId {Ω : Env} {v u : Value} {π : Path} {ℓ : Loan
 private theorem Env.WeakWellFormed.cons_ownerFree
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v' : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
+    (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ) (hsa : v'.StrongAdt D)
     (hloan : ∀ {P w}, Read v' P w → w.loanId = none)
     (hborrow : ∀ {P w}, Read v' P w → w.mutBorrowId = none) :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with rfl | hp
     · exact hw'
     · exact hs.bindingsWf p hp
+  · intro π u hu
+    obtain ⟨i, P⟩ := π
+    cases i with
+    | zero =>
+        have h := hsa
+        rw [Value.StrongAdt, Value.ReadProperty] at h
+        exact h (consAnon_envRead_zero.mp hu)
+    | succ i => exact hs.strongAdt (consAnon_envRead_succ.mp hu)
   · intro π₀ π₁ ℓ u₀ u₁ h₀ h₁ hi₀ hi₁
     obtain ⟨ρ₀, rfl, hs₀⟩ := read_added_noId Value.loanId hloan hi₀ h₀
     obtain ⟨ρ₁, rfl, hs₁⟩ := read_added_noId Value.loanId hloan hi₁ h₁
@@ -460,20 +575,20 @@ private theorem Env.WeakWellFormed.cons_ownerFree
 theorem Env.WeakWellFormed.cons_copied
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v' : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
+    (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ) (hsa : v'.StrongAdt D)
     (hcopied : OperandSafety.Copied v') :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ :=
-  hs.cons_ownerFree hw' (fun h => (hcopied.read h).loanId)
+  hs.cons_ownerFree hw' hsa (fun h => (hcopied.read h).loanId)
     (fun h => (hcopied.read h).mutBorrowId)
 
-theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v') :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
   have hw := hs.read hr
   have howners : ∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none :=
     (OperandPreservation.copy_runtime_guards hc).2
-  exact hs.cons_ownerFree (hc.weak_preserves_value hs.declsWf hw).1
+  exact hs.cons_ownerFree (hc.weak_preserves_value hs.declsWf hw).1 hc.strongAdt
     (fun h => (howners h).1) (fun h => (howners h).2)
 
 theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -482,23 +597,35 @@ theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hv : (Value.shrBorrow ℓ α₀ τ₀ α τ).WeakWellFormed D Δ) :
     (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω).WeakWellFormed D Δ Γ := by
-  exact hs.cons_copied hv (OperandSafety.copied_shrBorrow _ _ _ _ _)
+  have hsa : (Value.shrBorrow ℓ α₀ τ₀ α τ).StrongAdt D :=
+    Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (fun e c h => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.childAt] at h)
+  exact hs.cons_copied hv hsa (OperandSafety.copied_shrBorrow _ _ _ _ _)
 
 theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {vs : List Value} {agg : Value}
     (hs : (Env.consAnonList vs.reverse Ω).WeakWellFormed D Δ Γ)
-    (hw : agg.WeakWellFormed D Δ) (hloan : agg.loanId = none)
+    (hw : agg.WeakWellFormed D Δ) (hsa : agg.StrongAdtHere D) (hloan : agg.loanId = none)
     (hborrow : agg.mutBorrowId = none)
     (hfields : ∀ i (hi : i < vs.length), Read agg [.field i] vs[i])
     (hback : ∀ {π u}, EnvRead (Env.consAnon agg Ω) π u → u ≠ agg →
       ∃ ρ, TupleStackCorr vs.length π ρ ∧ EnvRead (Env.consAnonList vs.reverse Ω) ρ u) :
     (Env.consAnon agg Ω).WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with rfl | hp
     · exact hw
     · exact hs.bindingsWf p (mem_consAnonList_of_mem hp)
+  · intro π u hu
+    by_cases hroot : u = agg
+    · subst hroot
+      exact hsa
+    · obtain ⟨ρ, -, hρ⟩ := hback hu hroot
+      exact hs.strongAdt hρ
   · intro π₀ π₁ ℓ u₀ u₁ hr₀ hr₁ hid₀ hid₁
     obtain ⟨ρ₀, hrel₀, hs₀⟩ := hback hr₀ (by intro he; subst u₀; rw [hloan] at hid₀; cases hid₀)
     obtain ⟨ρ₁, hrel₁, hs₁⟩ := hback hr₁ (by intro he; subst u₁; rw [hloan] at hid₁; cases hid₁)
@@ -548,7 +675,7 @@ theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem Env.WeakWellFormed.recontextualize {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω : Env} (hs : Ω.WeakWellFormed D Δ Γ)
     (hΔ : TyVarCtx.WellFormed D Δ Γ') : Ω.WeakWellFormed D Δ Γ' := by
-  exact ⟨hs.declsWf, hΔ, hs.bindingsWf, hs.loanUnique, hs.borrowUnique,
+  exact ⟨hs.declsWf, hΔ, hs.bindingsWf, hs.strongAdt, hs.loanUnique, hs.borrowUnique,
     hs.mlToMb, hs.mbToMl, hs.cmlToCmb, hs.cmbToCml, hs.rlRbCompat, hs.crlCrbCompat⟩
 
 end BorrowCheck.LLBCA

@@ -67,7 +67,7 @@ def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
     destination — well formed and valid in the caller's context, with the
     instantiated output type of `f` as BC view under the symbol map `ν`. -/
-def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
     (v : Value) : Prop :=
   v.WellFormed D Δ Γ ∅ ∧ v.AllValidLifetimes Γ ∧
@@ -219,7 +219,7 @@ private theorem callerTransport_chain {Ωs : List Env} {n : Nat}
 
 /-- Evaluating an operand only moves values out (writing `⊥`): the named
     bindings of the current frame keep the validity of their erased view. -/
-theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') : CallerTransport Ω Ω' := by
   induction h with

@@ -15,6 +15,12 @@ theorem Value.ReadProperty.root {P : Value → Prop} {v : Value}
   rw [Value.ReadProperty] at h
   exact h (.base rfl rfl)
 
+theorem Value.ReadProperty.imp {P Q : Value → Prop} {v : Value}
+    (h : v.ReadProperty P) (hPQ : ∀ w, P w → Q w) : v.ReadProperty Q := by
+  rw [Value.ReadProperty] at h ⊢
+  intro R w hr
+  exact hPQ w (h hr)
+
 theorem Value.ReadProperty.child {P : Value → Prop} {v c : Value} {e : PathElem}
     (h : v.ReadProperty P) (hc : v.childAt e = some c) : c.ReadProperty P := by
   rw [Value.ReadProperty] at h ⊢

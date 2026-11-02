@@ -11,7 +11,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.EnlargeCycle
 namespace BorrowCheck.LLBCA
 
 private theorem Env.resolveReserved_identity_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
@@ -48,7 +48,23 @@ private theorem Env.resolveReserved_identity_weak
   have hbindings₁ := hwl.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnLoan hl hcLoan
   have hbindings₂ := hwb.weak_bindings hs.declsWf hs.tyVarsWf hbindings₁ hnBorrow hb₁ hcBorrow
   have hfuture := hs.crlCrbCompat hl hb
+  have hcurSA : current.StrongAdt D := by
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+    intro Q w hq
+    exact hs.strongAdt (hl.append (.cyclicResLoan rfl rfl hq))
+  have hmutSA : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).StrongAdt D := by
+    apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+    intro e c h
+    cases e with
+    | deref =>
+        simp only [Value.childAt, Option.some.injEq] at h
+        subst h
+        exact hcurSA
+    | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
   refine ⟨hs.declsWf, hs.tyVarsWf, hbindings₂,
+    hwb.strongAdt_of_new (hwl.strongAdt_of_new hs.strongAdt
+      (Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl))) hmutSA,
     Env.resolveReserved_loanUnique hs.loanUnique hl hdisj hwl hwb
       (views := []) (Αs := ∅) rfl hlinks,
     Env.resolveReserved_borrowUnique hs.borrowUnique hl hb hdisj hwl hwb hlinks,
@@ -120,7 +136,7 @@ private theorem Env.resolveReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1 hwb'.1 hwb'.2.1
 
 theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   cases h with
   | resBorrowKeep hr hd hl hw =>
@@ -245,10 +261,10 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hloanEq
       subst hfutureEq
       subst hwrapEq
-      exact Env.activateReserved_weak hs hl hb hdisj hseq hwl hwb
+      exact Env.activateReserved_weak hs hl hb hdisj hseq.of_seal hwl hwb
   | cyclicResBorrowMutReturn hl hb hd hcut hsp hsrc houter hsf hβ hv hw =>
       subst hv
-      exact Env.reservedReturn_weak hs hl hb hcut hsp hsf hw
+      exact Env.reservedReturn_weak hs hl hb hcut hsp.of_seal hsf hw
   | deadMutBorrow hr hw => exact hw.weak_deadMutBorrow hs hr
   | deadShrBorrow hr hw => exact hw.weak_deadShrBorrow hs hr
   | shrBorrowKeep hr hd hl hw => exact hw.weak_shrBorrow_keep hs hr
@@ -264,12 +280,12 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutBorrowKeep hr hw => exact hw.weak_cyclicMutBorrow_keep hs hr
   | cyclicMutLoan hr hd hw => exact hw.weak_cyclicMutLoan_end hs hr
   | virtualMutLoan hr hd hα hsrc houter hseq hw =>
-      exact hs.virtual_giveBack hr hseq hw
+      exact hs.virtual_giveBack hr hseq.of_seal hw
   | fakeMutLoan hr hd hw => exact hw.weak_fakeMutLoan_end hs hr
   | enlargeCyclicSets he => exact hs.enlargeCyclicSets he
 
 theorem ReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   induction h with
   | refl => exact hs

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 
 @[expose] public section
 
@@ -20,22 +21,43 @@ theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/
-theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
   simpa only [HasType, h.toBC_eq] using ht
 
+/-- Initial-view changes keep the hidden lists. -/
+theorem InitialViews.hiddenLists_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : v.hiddenLists = w.hiddenLists := by
+  apply Value.hiddenLists_congr
+  intro η
+  constructor
+  · rintro ⟨Pi, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hη⟩
+    obtain ⟨s, hs, hrel⟩ := h.read hr
+    obtain ⟨ds, rfl, -⟩ := hrel.invert
+    exact ⟨Pi, T, n, cons, αs?, τs, ds, ηs, τ_h_0?, hs, hη⟩
+  · rintro ⟨Pi, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hη⟩
+    obtain ⟨r, hr', hrel⟩ := h.read_back hr
+    obtain ⟨cs, rfl, -⟩ := hrel.invert_back
+    exact ⟨Pi, T, n, cons, αs?, τs, cs, ηs, τ_h_0?, hr', hη⟩
+
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
 theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {v w : Value}
+    {Γ_s Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v w : Value}
     (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   cases hf with
-  | resLoan hv ht hc hf =>
+  | resLoan hv hnl hHl hpre ht hc hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .resLoan rfl (hr.hasType_exact ht) (hr.forgettable hc) hf
+      have hpre' := hpre
+      rw [← hr.toBC_eq] at hpre'
+      refine .resLoan rfl ?_ ?_ hpre' ht (hr.forgettable hc) hf
+      · rw [Value.NotInHiddenLists, ← hr.hiddenLists_eq]
+        exact hnl
+      · rw [← hr.hiddenLists_eq]
+        exact hHl
   | resBorrow hv hf =>
       subst v
       rw [h.invert]
@@ -68,7 +90,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       rw [h.invert]
       exact .fnPtr rfl
-  | @tuple Α inside v vs hv hf =>
+  | @tuple _ Α inside v vs hv hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
@@ -76,10 +98,16 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | mutBorrow hv hs hf =>
+  | mutBorrow hv hnl hHl hpre hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .mutBorrow rfl (by simpa only [hr.toBC_eq] using hs) (hr.forgettable hf)
+      have hpre' := hpre
+      rw [← hr.toBC_eq] at hpre'
+      refine .mutBorrow rfl ?_ ?_ hpre' hs (hr.forgettable hf)
+      · rw [Value.NotInHiddenLists, ← hr.hiddenLists_eq]
+        exact hnl
+      · rw [← hr.hiddenLists_eq]
+        exact hHl
   | deadMutBorrow hv hf =>
       subst v
       rw [h.invert]
@@ -112,7 +140,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       exact .shrBorrow rfl
-  | @deadShrBorrow Α inside v β τ c hv =>
+  | @deadShrBorrow _ Α inside v β τ c hv =>
       subst v
       rw [h.invert]
       exact .deadShrBorrow rfl
@@ -120,7 +148,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
+  | @adt _ Α inside v T T_d n cons αs τs vs ηs τ_h_0? hv hT hα hτ hc hlen hfold hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
@@ -128,7 +156,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | @bot Α inside v c τ hv =>
+  | @bot _ Α inside v c τ hv =>
       subst v
       cases c with
       | none =>
@@ -151,7 +179,7 @@ decreasing_by
 mutual
 /-- Compose initial changes using the final value's actual local WF to justify
     shared-subtype transitivity at each changed annotation. -/
-theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v mid w : Value}
     (hD : D.WellFormed) (h : InitialViews D Δ Γ v mid)
     (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γ Α allowDead) :
@@ -221,7 +249,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt T n cons αs τs cs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
       obtain ⟨es, rfl, hr'⟩ := h'.invert
-      exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
+      exact ⟨rfl, hr.trans hD hr' hw.1⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       have heq := h.invert
       subst mid
@@ -246,7 +274,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨rfl, hr.trans hD hr' hw.1⟩
 termination_by sizeOf v
 
-theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ms ws : List Value}
     (hD : D.WellFormed) (h : InitialViewsList D Δ Γ vs ms)
     (h' : InitialViewsList D Δ Γ ms ws) (hw : Values.WellFormed D Δ Γ Α ws allowDead) :

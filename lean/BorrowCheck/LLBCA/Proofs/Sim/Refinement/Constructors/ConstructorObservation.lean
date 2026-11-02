@@ -223,7 +223,7 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.constructor_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {Α : BC.LftSet} {allow : Bool} {e : PathElem} {child : Value},
       v.preparationChild = some (e, child) →
@@ -305,7 +305,7 @@ theorem SharedSubtypeVT.constructor_child
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
-  | box hv ht hs ih | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | box hv ht hs ih | adtExists hv | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | fnPtr hv =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
@@ -323,7 +323,7 @@ theorem SharedSubtypeVT.constructor_child
       simp only [Value.preparationChild, reduceCtorEq] at hdesc
 
 theorem SharedSubtypeVT.cml_constructor_base
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {future : BC.Value}
       {suffix : List BC.Value} {Α : BC.LftSet} {allow : Bool},
@@ -376,7 +376,7 @@ theorem SharedSubtypeVT.cml_constructor_base
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
-  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | adtExists hv | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih | fnPtr hv =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
@@ -398,7 +398,7 @@ def Value.reservedViewBase : Value → Option BC.Value
   | .cyclicResBorrow _ _ β₀ _ f₀ _ p _ => some (.mutBorrow (some β₀) f₀ p)
   | _ => none
 
-theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {τ : BC.Value} {Α : BC.LftSet} {allow : Bool}
     (he : v.reservedViewBase = some τ) (hw : v.WellFormed D Δ Γ Α allow) :
     SharedSubtypeVT D Δ Γ v τ := by
@@ -417,7 +417,7 @@ theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow | adt | bot | fnPtr => cases he
 
 theorem SharedSubtypeVT.reserved_constructor_base
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {base : BC.Value} {Α : BC.LftSet} {allow : Bool},
       v.reservedViewBase = some base → v.WellFormed D Δ Γ Α allow →
@@ -473,7 +473,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
-  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | adtExists hv | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
   | resLoan hv hge hle hc hs hm hb ih | cyclicResLoan hv hle hm hs
   | activatedResLoan hv ht hd hc hs hp ih | activatedResBorrow hv ht hs ih
@@ -489,7 +489,7 @@ private def Value.reservedEntryChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.constructor_reserved_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {child : Value}, v.reservedEntryChild = some child →
       v.AllValidLifetimes Γ → τ.AllValidLifetimes Γ → τ.ConstructorHead →
@@ -560,7 +560,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
-  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | adtExists hv | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
   | resBorrow hv hle hge hm hc hs | cyclicResLoan hv hle hm hs
   | cyclicResBorrow hv ht hge hm hc hs | fnPtr hv =>
@@ -569,7 +569,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       cases he
 
 private theorem SharedSubtypeVT.conditional_constructor_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {s b child pin other}, v = .ifThenElse s b child pin other →
       τ.AllValidLifetimes Γ → τ.ConstructorHead →
@@ -604,7 +604,7 @@ private theorem SharedSubtypeVT.conditional_constructor_child
       intro s b child pin other he hl hh
       cases ht
       exact hh.elim
-  | lit hv | var hv | tuple hv | box hv | adt hv | cons hv
+  | lit hv | var hv | tuple hv | box hv | adt hv | adtExists hv | cons hv
   | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
@@ -621,7 +621,7 @@ private theorem SharedSubtypeVT.conditional_constructor_child
     transparent continuation. This does not claim arbitrary shared-view
     determinism or a reverse image bound. -/
 theorem PlaceEval.constructor_observation_forward
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
@@ -1168,7 +1168,7 @@ private def activatedChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.activated_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {child}, activatedChild v = some child →
       τ.AllValidLifetimes Γ → τ.ConstructorHead → τ.WellFormed D Δ.toBC →
@@ -1233,7 +1233,7 @@ private theorem SharedSubtypeVT.activated_child
   | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | shrLoanLeft hv hs ih
   | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
-  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih | cons hv ht hlenτ hc hlen hs ih
+  | adtExists hv | adt hv ht hd hα hlenτ hc hi hf hlen hs ih | cons hv ht hlenτ hc hlen hs ih
   | resLoan hv hge hle hc hs hm hb ih | resBorrow hv hle hge hm hc hs
   | cyclicResLoan hv hle hm hs | cyclicResBorrow hv ht hge hm hc hs | fnPtr hv =>
       intro child he hl hh htw
@@ -1241,7 +1241,7 @@ private theorem SharedSubtypeVT.activated_child
       simp only [activatedChild, reduceCtorEq] at he
 
 theorem SharedSubtypeVT.activatedResLoan_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α β : Option Lifetime} {p c f target : BC.Value} {v : Value}
     (h : SharedSubtypeVT D Δ Γ (.activatedResLoan α p c β f v) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead)
@@ -1250,7 +1250,7 @@ theorem SharedSubtypeVT.activatedResLoan_constructor
   h.activated_child rfl hl hh htw
 
 theorem SharedSubtypeVT.activatedResBorrow_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α β : Option Lifetime} {p f target : BC.Value} {v : Value}
     (h : SharedSubtypeVT D Δ Γ (.activatedResBorrow α p β f v) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead)

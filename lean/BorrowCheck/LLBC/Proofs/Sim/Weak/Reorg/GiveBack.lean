@@ -22,7 +22,7 @@ private theorem write_held {Ω Ω' : Env} {π : Path} {v w : Value}
         Nat.add_comm, shiftPath] using h.consAnonList (held := [w])
 
 theorem Env.WeakWellFormed.giveBack_extracted
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {P : PathElems} {b bHole bDead l v vf returned : Value}
     {ℓ : LoanId} {Α : BC.LftSet} {ts : List BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hb : EnvRead Ω π_b b) (hl : EnvRead Ω π_l l)
@@ -36,6 +36,7 @@ theorem Env.WeakWellFormed.giveBack_extracted
     (hdead : bDead.WeakWellFormed D Δ)
     (hdeadCompat : BC.Compat D b.toBC bDead.toBC)
     (hdeadNoPtrs : ∀ {Q r}, Read bDead Q r → r.loanId = none ∧ r.mutBorrowId = none)
+    (hdeadSA : bDead.StrongAdt D)
     (hwrite_b : EnvWrite Ω π_b bDead Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet v ts vf)
     (hwrap : ∀ Λ, Subtype D Δ Γ ∅ Λ vf returned)
@@ -73,6 +74,7 @@ theorem Env.WeakWellFormed.giveBack_extracted
     hrefined.clear_pair hbHole hlHeld hbid hlid (shift_disjoint hdisj)
       (write_held hwrite_bHole) (write_held hloanErase) hdead hlBot
       (hbCompat.symm.trans hdeadCompat) hlCompat hleafb hleafl hdeadNoPtrs hlNoPtrs
+      hdeadSA Value.bot_strongAdt
   have hreturned : (Env.consAnon returned Ωclear).WeakWellFormed D Δ Γ :=
     hcleared.subtype_root (i := 0) rfl (hwrap _) (Finset.Subset.refl _)
   have hretWF : returned.WeakWellFormed D Δ := hreturned.bindingsWf (.anon, returned) (by simp)
@@ -117,7 +119,7 @@ theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
       | ifThenElse => simp [Value.childAt] at hu
 
 theorem Env.WeakWellFormed.mutBorrow_giveBack
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
     {α β : Option Lifetime} {tp₀ tp tf : BC.Value} {ts : List BC.Value}
     {vc vf : Value} {Α : BC.LftSet}
@@ -131,6 +133,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
   have hcore := hv.2.1.sharedCore_compat
+    ((hb.append (Read.derefMutBorrow rfl rfl (.base rfl rfl))).strongAdt hs.strongAdt)
   have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC).WeakWellFormed D Δ :=
     ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBCWF, hv.2.2.2.1, hv.2.2.2.2, hcore,
       hcore.wf_bwd hs.declsWf hv.2.1.toBCWF⟩
@@ -139,7 +142,8 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl
     (fun hr hp => hr.pointer_leaf_mutBorrow_bot hp)
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
-    hdead ?_ ?_ hwb hseq ?_ ?_ hwl
+    hdead ?_ ?_ (Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) hwb hseq ?_ ?_ hwl
   · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC hv.toBC_closed hdead.toBC_closed
       (by simp [Value.toBC, BC.Value.shape])
   · intro Q r hr
@@ -154,7 +158,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     | true => simp [Value.toBC, BC.Value.shape, hseq.latest_toBC]
 
 theorem Env.WeakWellFormed.cyclicBorrow_giveBack
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {tp₀ tp tc₀ tc tf : BC.Value} {ts : List BC.Value} {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
@@ -173,7 +177,8 @@ theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     (Write.cyclicMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl
     (fun hr hp => hr.pointer_leaf_cyclicBorrow_bot hp)
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
-    hdead ?_ ?_ hwb hseq ?_ ?_ hwl
+    hdead ?_ ?_ (Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) hwb hseq ?_ ?_ hwl
   · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC hv.toBC_closed hdead.toBC_closed
       (by simp [Value.toBC, BC.Value.shape])
   · intro Q r hr

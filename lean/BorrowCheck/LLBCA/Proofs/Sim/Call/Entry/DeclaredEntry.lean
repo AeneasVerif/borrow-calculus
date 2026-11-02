@@ -18,7 +18,7 @@ theorem declaredEnv_eq (f_d : BC.FunDecl) (σ : BC.Subst) :
         [(BC.outVar, BC.Value.bot (f_d.output.subst σ))]⟩ := by
   simp [declaredEnv, BC.FunDecl.env, List.map_reverse, Function.comp_def, BC.Value.subst]
 
-theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} (Ω : Env)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ)) :
@@ -77,7 +77,7 @@ theorem withCurFrame_pushCallFrame {Ω_c Ω : Env}
 
 /-- Widen the actual arguments to the declared input image while preserving
     the exact caller suffix and the full strict invariant and acyclicity. -/
-theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))

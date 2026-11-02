@@ -125,12 +125,13 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | fieldAdt : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' υ_f υ'_f : Value} {P Q : Projs}
       {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {υs : List Value} {f : Nat} {τ_n : BC.Value},
-      v = .adt T n true αs τs υs →
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value} {f : Nat}
+      {τ_n : BC.Value},
+      v = .adt T n true αs τs υs ηs τ_h_0? →
       P = BC.Proj.field f :: Q →
       υs[f]? = some υ_f →
       UpdateView D Δ Γ Α Λ υ_f Q τ_n υ'_f →
-      v' = .adt T n true αs τs (υs.set f υ'_f) →
+      v' = .adt T n true αs τs (υs.set f υ'_f) ηs τ_h_0? →
       UpdateView D Δ Γ Α Λ v P τ_n v'
 
 /-- View update at a place: `𝒟, Δ, Γ, Ω ⊢ p ← τ_n ⇒ Ω'` (UpdateView-Place). -/

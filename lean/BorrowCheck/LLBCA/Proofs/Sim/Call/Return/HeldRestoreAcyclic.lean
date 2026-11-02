@@ -29,8 +29,8 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
       exact .single (.loan hread' hb hi ht hn)
 
 private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {v : Value} (x : String)
-    (hi : Env.SimInvariant D Δ Γ [v] Ω) :
+    {Γ : LftCtx} {Ω : Env} {v : Value} (x : String)
+    (hi : Env.SimInvariant D Δ Γ [v] Ω) (hvH : v.toBC.lifetimes ∩ Γ.hidden = ∅) :
     Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
   let target : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have he : ∀ i, (Env.consAnon v Ω).lookup i = target.lookup i := by
@@ -69,9 +69,23 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hconditional : ∀ {π s b w τ_i_0 τ}, EnvRead target π (.ifThenElse s b w τ_i_0 τ) →
       ∃ π₀ w₀ τ₀_i_0 τ₀, EnvRead (Env.consAnon v Ω) π₀ (.ifThenElse s b w₀ τ₀_i_0 τ₀) :=
     fun hr => ⟨_, _, _, _, read_lookup_eq (fun i => (he i).symm) hr⟩
+  have hhid : Env.HiddenWf Γ target := by
+    obtain ⟨h1, h2, h3⟩ := hi.core.hiddenWf
+    have hread : ∀ {π w}, EnvRead target π w → EnvRead (Env.consAnon v Ω) π w :=
+      fun hr => read_lookup_eq (fun i => (he i).symm) hr
+    refine ⟨h1, fun π T n cons αs τs υs ηs τ_h_0? hr => ?_, fun y w hm => ?_⟩
+    · obtain ⟨hsub, hnd, hdis⟩ := h2 _ _ _ _ _ _ _ _ _ (hread hr)
+      exact ⟨hsub, hnd, fun π' T' n' cons' αs' τs' υs' ηs' τ'_h_0? hr' hne =>
+        hdis _ _ _ _ _ _ _ _ _ (hread hr') hne⟩
+    · change (BC.Binder.named y, w) ∈ (BC.Binder.named x, v) :: Ω.bindings at hm
+      rcases List.mem_cons.mp hm with heq | hm
+      · cases heq
+        exact hvH
+      · exact h3 y w (by simpa only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons,
+          Prod.mk.injEq, reduceCtorEq, false_and, false_or] using hm)
   refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback
       hsymbol hconditional,
-    ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
+    ?_, hi.core.outerFrozen, hhid⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
     acyclic_relocate id hi.borrowDepAcyclic hback⟩
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm
@@ -86,7 +100,7 @@ private theorem read_binding_shift {Ω : Env} {b : Binder} {v : Value}
   cases hr with
   | base hl hw => exact .base hl hw
 
-private theorem place_named_shift {Γ : BC.LftCtx} {Ω : Env} {x : String}
+private theorem place_named_shift {Γ : LftCtx} {Ω : Env} {x : String}
     {v old : Value} {p : BC.Place} {π : Path}
     (hx : x ≠ p.var) (hp : Place Γ Ω p .mut old π) :
     Place Γ ⟨.binding (.named x) v :: Ω.elems⟩ p .mut old ⟨π.pos + 1, π.projs⟩ := by
@@ -127,9 +141,9 @@ assignment-restoration theorem. The auxiliary named-root move is
 only a proof instance; the actual CALL trace still writes directly after pop.
 Every auxiliary binding is removed by proved graph read-origin transport. -/
 theorem held_moveable_write_acyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
-    (hi : Env.SimInvariant D Δ Γ [v] Ω)
+    (hi : Env.SimInvariant D Δ Γ [v] Ω) (hvH : v.toBC.lifetimes ∩ Γ.hidden = ∅)
     (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
@@ -139,7 +153,7 @@ theorem held_moveable_write_acyclic
     intro he
     have hl := congrArg String.length he
     simp [x] at hl
-  have hi₀ := named_result_source x hi
+  have hi₀ := named_result_source x hi hvH
   let E : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have hf : E.findVarPos x = some 0 := by
     rw [findVarPos_cons]

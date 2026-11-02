@@ -168,7 +168,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
     simp only [Value.expandFn, Value.toBC, BC.Value.expandFn,
       ih (fun hr => h (.derefBox rfl rfl hr))]
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs τ_h_0? ih h
     cases cons with
     | true =>
         simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, List.map_map,
@@ -330,83 +330,83 @@ theorem BCValueAllFrozenDeep.expandFn (s : SymbolId) (b : Bool)
     · simp only [BC.Value.expandFn, hs, ↓reduceIte, BCValueAllFrozenDeep]
       exact ⟨ihl h.1, ihr h.2⟩
 
-theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Value) :
-    v.Frozen Γ → (v.expandFn s b).Frozen Γ := by
+theorem Value.FrozenIn.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Value) :
+    v.FrozenIn Γ → (v.expandFn s b).FrozenIn Γ := by
   apply Value.rec
-    (motive_1 := fun v => v.Frozen Γ → (v.expandFn s b).Frozen Γ)
-    (motive_2 := fun vs => Values.Frozen Γ vs →
-      Values.Frozen Γ (vs.map (Value.expandFn s b)))
-    (motive_3 := fun ov => ∀ v, ov = some v → v.Frozen Γ → (v.expandFn s b).Frozen Γ)
+    (motive_1 := fun v => v.FrozenIn Γ → (v.expandFn s b).FrozenIn Γ)
+    (motive_2 := fun vs => Values.FrozenIn Γ vs →
+      Values.FrozenIn Γ (vs.map (Value.expandFn s b)))
+    (motive_3 := fun ov => ∀ v, ov = some v → v.FrozenIn Γ → (v.expandFn s b).FrozenIn Γ)
     (t := v)
   case lit =>
     intros
-    simp only [Value.expandFn, Value.Frozen]
+    simp only [Value.expandFn, Value.FrozenIn]
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b τ_fn h.2.1,
       BCValueAllFrozenDeep.expandFn s b τ_fn_0 h.2.2⟩
   case var =>
     intro a v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ih h
   case tuple =>
     intro vs ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ih h
   case mutLoan =>
     intro vis ℓ α₀ α f ts h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expandFn s b f h.2.2.1,
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) h.2.2.2⟩
   case mutBorrow =>
     intro ℓ α₀ α p₀ p v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expandFn s b p₀ h.2.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.2.1, ih h.2.2.2.2⟩
   case deadMutBorrow =>
     intro α p₀ p c₀ c h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b p₀ h.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c₀ h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c h.2.2.2.2⟩
   case cyclicMutLoan =>
     intro vis ℓ _ α f ts h
-    simp only [Value.Frozen] at h
+    simp only [Value.FrozenIn] at h
   case cyclicMutBorrow =>
     intro ℓ _ β p₀ p c₀ c v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b p₀ h.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c₀ h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c h.2.2.2.2.1, ih h.2.2.2.2.2⟩
   case virtualMutLoan =>
     intro α₀ α v f ts ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, ih h.2.2.1, BCValueAllFrozenDeep.expandFn s b f h.2.2.2.1,
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) h.2.2.2.2⟩
   case fakeMutLoan =>
     intro α v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, ih h.2⟩
   case shrLoan =>
     intro vis ℓ α v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, ih h.2⟩
   case shrBorrow =>
     intro ℓ α₀ τ₀ α τ h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b τ₀ h.2.1, h.2.2.1,
       BCValueAllFrozenDeep.expandFn s b τ h.2.2.2⟩
   case deadShrBorrow =>
     intro α τ₀ τ h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b τ₀ h.2.1,
       BCValueAllFrozenDeep.expandFn s b τ h.2.2⟩
   case resBorrow =>
     intro res ℓ α₀ α p ts β₀ β f₀ f h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b f₀ h.2.2.2.2.2.1,
@@ -414,73 +414,82 @@ theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Va
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) h.2.2.2.2.2.2.2⟩
   case activatedResBorrow =>
     intro α p β f v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, ih h.2.2.1, BCValueAllFrozenDeep.expandFn s b p h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b f h.2.2.2.2⟩
   case cyclicResBorrow =>
     intro ℓ _ β₀ β f₀ f p ts h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expandFn s b f₀ h.2.2.1,
       BCValueAllFrozenDeep.expandFn s b f h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.2.2.1,
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) h.2.2.2.2.2⟩
   case resLoan =>
     intro res ℓ α₀ α p v vis β₀ β f ts ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ih h.2.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b p h.2.2.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b f h.2.2.2.2.2.2.1,
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) h.2.2.2.2.2.2.2⟩
   case activatedResLoan =>
     intro α p c β f v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, ih h.2.2.1, BCValueAllFrozenDeep.expandFn s b p h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c h.2.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b f h.2.2.2.2.2⟩
   case cyclicResLoan =>
     intro vis ℓ _ β₀ β f ts v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ⟨h.1, h.2.1, ih h.2.2.1, BCValueAllFrozenDeep.expandFn s b f h.2.2.2.1,
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) h.2.2.2.2⟩
   case box =>
     intro v ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
     exact ih h
   case adt =>
-    intro T n cons αs ts vs ih h
-    simp only [Value.expandFn, Value.Frozen] at h ⊢
-    refine ⟨ih h.1, ?_⟩
-    intro hc
-    subst hc
-    obtain ⟨αs', hαs, hl, ht⟩ := h.2 rfl
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    exact ⟨αs', hαs, hl, forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) ht⟩
+    intro T n cons αs ts vs ηs τ_h_0? ih h
+    simp only [Value.expandFn, Value.FrozenIn] at h ⊢
+    refine ⟨ih h.1, h.2.1, ?_, ?_⟩
+    · intro hc
+      subst hc
+      obtain ⟨αs', hαs, hl, ht⟩ := h.2.2.1 rfl
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      exact ⟨αs', hαs, hl, forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expandFn s b τ) ht⟩
+    · intro hc hne τ hτ
+      subst hc
+      simp only [Bool.false_eq_true, ↓reduceIte, Option.mem_def, Option.map_eq_some_iff] at hτ
+      obtain ⟨τ₀, hτ₀, rfl⟩ := hτ
+      exact BCValueAllFrozenDeep.expandFn s b τ₀ (h.2.2.2 rfl hne τ₀ hτ₀)
   case bot =>
     intro ov τ ih h
     cases ov with
-    | none => simp only [Value.expandFn, Value.Frozen]
+    | none => simp only [Value.expandFn, Value.FrozenIn]
     | some v =>
-        simp only [Value.expandFn, Value.Frozen] at h ⊢
+        simp only [Value.expandFn, Value.FrozenIn] at h ⊢
         exact ih v rfl h
   case ifThenElse =>
     intro s' b' v τ_i_0 τ ih h
-    simp only [Value.Frozen] at h
+    simp only [Value.FrozenIn] at h
     by_cases hs : s = s'
     · subst s'
       simpa only [Value.expandFn, ↓reduceIte] using ih h.1
-    · simp only [Value.expandFn, hs, ↓reduceIte, Value.Frozen]
+    · simp only [Value.expandFn, hs, ↓reduceIte, Value.FrozenIn]
       exact ⟨ih h.1, BCValueAllFrozenDeep.expandFn s b τ_i_0 h.2.1,
         BCValueAllFrozenDeep.expandFn s b τ h.2.2⟩
   case nil => intro h; exact h
   case cons =>
     intro v vs ih iht h
-    simp only [Values.Frozen, List.map_cons] at h ⊢
+    simp only [Values.FrozenIn, List.map_cons] at h ⊢
     exact ⟨ih h.1, iht h.2⟩
   case none => intro v hv; cases hv
   case some =>
     intro v ih w hw
     cases hw
     exact ih
+
+theorem Value.Frozen.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool) (v : Value) :
+    v.Frozen Γ → (v.expandFn s b).Frozen Γ :=
+  Value.FrozenIn.expandFn s b v
 
 theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool)
     (v : Value) : v.AllValidLifetimes Γ → (v.expandFn s b).AllValidLifetimes Γ := by
@@ -583,17 +592,24 @@ theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bo
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
     exact ih h
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs τ_h_0? ih h
     cases αs with
     | none =>
         simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        exact ih h
+        exact ⟨ih h.1, h.2⟩
     | some αs =>
         simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        refine ⟨h.1, ?_, ih h.2.2⟩
-        cases cons with
-        | true => simpa only [↓reduceIte] using h.2.1
-        | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hτs ts h.2.1
+        refine ⟨h.1, ?_, ih h.2.2.1, h.2.2.2.1, ?_⟩
+        · cases cons with
+          | true => simpa only [↓reduceIte] using h.2.1
+          | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hτs ts h.2.1
+        · intro τ hpin
+          cases cons with
+          | true => exact h.2.2.2.2 τ (by simpa only [↓reduceIte] using hpin)
+          | false =>
+              simp only [Bool.false_eq_true, ↓reduceIte, Option.map_eq_some_iff] at hpin
+              obtain ⟨τ₀, hτ₀, rfl⟩ := hpin
+              exact hτ τ₀ (h.2.2.2.2 τ₀ hτ₀)
   case bot =>
     intro ov τ ih h
     cases ov with
@@ -867,7 +883,7 @@ theorem Env.GuardsAgree.outFrames {s : SymbolId} {c : Bool} {Ω : Env}
   exact List.mem_append_right _ hm
 
 /-- Simplification keeps every opaque payload frozen. -/
-theorem Env.varPayloads_expand {Γ₀ : BC.LftCtx} {s : SymbolId} {c : Bool} {Ω : Env}
+theorem Env.varPayloads_expand {Γ₀ : LftCtx} {s : SymbolId} {c : Bool} {Ω : Env}
     (hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) :
     ∀ q ∈ (Ω.expandFn s c).bindings, ∀ {P name w},
       Read q.2 P (.var name w) → w.Frozen Γ₀ := by

@@ -6,10 +6,32 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- The base frozen-or-hidden lifetimes are frozen in the callee context. -/
+theorem lift_hiddenFrozen {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) :
+    Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ).hiddenFrozen.frozen := by
+  intro α ha
+  refine Finset.mem_union_left _ (liftContext_caller_frozen Γ Ξ σ ?_)
+  rcases Finset.mem_union.mp ha with ha | ha
+  · exact hΓ₀ ha
+  · exact hΓ₀h ha
+
+/-- Renaming the callee context by a lift of a source renaming which fixes the caller. -/
+theorem lift_substLifetimes {Γ : LftCtx} {Ξ : BC.LftCtx} {σ ρ ρ' : Lifetime → Lifetime}
+    (hcomm : ∀ α, ρ' (σ α) = σ (ρ α)) (hfixed : ∀ α ∈ Γ.live, ρ' α = α)
+    (hΓh : Γ.hidden ⊆ Γ.live) :
+    LftCtx.substLifetimes ρ' (Γ.lift Ξ σ) = Γ.lift (BC.LftCtx.substLifetimes ρ Ξ) σ := by
+  have hb := liftContext_substLifetimes Γ Ξ σ ρ ρ' hcomm hfixed
+  have hh : Γ.hidden.image ρ' = Γ.hidden := by
+    calc
+      _ = Γ.hidden.image id := Finset.image_congr (fun α ha => hfixed α (hΓh ha))
+      _ = Γ.hidden := by simp
+  simp only [LftCtx.substLifetimes, LftCtx.lift, hb, hh]
+
 /-- Realize an actual source-body rename, choosing its lifted map and
 discharging saved-caller identity from the actual CALL freshness witness. -/
 theorem callee_rename_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -17,14 +39,14 @@ theorem callee_rename_realization
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hinv : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
-    ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
-      (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
+    ReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) Ω
+      (Γ.lift (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
     exists_renaming_lift_framed hσlft hfresh hinj (fun α ha => hfixed α (hsig α ha))
@@ -34,11 +56,11 @@ theorem callee_rename_realization
     · exact hcaller α ha
     · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
       rw [hcomm β, hfixed β hb]
-  have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
-    fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
+  have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
+    lift_hiddenFrozen hΓ₀ hΓ₀h
   have hresult := reorganization_rename_frameTransport hinv hvars hf₀ hinj' hfixLift
-    hsaved hretained
-  have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
+    (fun α ha => hcaller α (hΓh ha)) hsaved hretained
+  have hcontext := lift_substLifetimes (Ξ := Ξ) hcomm hcaller hΓh
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
   rw [hcontext, himage, himages] at hresult
@@ -47,7 +69,7 @@ theorem callee_rename_realization
 /-- Source collapse may identify an off-signature name with a signature
 image. Its real lift still fixes every saved caller lifetime and layout. -/
 theorem callee_collapse_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
@@ -55,15 +77,15 @@ theorem callee_collapse_realization
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hinv : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
-    ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
-      (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
+    ReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) Ω
+      (Γ.lift (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   have ha : α ∉ f_d.lifetimes := fun h => hnot (hsig α h)
   let ρ' : Lifetime → Lifetime := fun γ => if γ = σ.applyLft α then σ.applyLft β else γ
@@ -91,15 +113,15 @@ theorem callee_collapse_realization
       exact hnot ((off_signature_subst_unique hσlft hfresh ha he) ▸ hg)
   have hm := liftContext_source_morphism hσlft hfresh
     (fun γ hg => Ξ.frozenLive (hsig γ hg))
-  have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
-    fun γ hγ => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ hγ)
+  have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
+    lift_hiddenFrozen hΓ₀ hΓ₀h
   have hmap' : ρ' (σ.applyLft α) = σ.applyLft β := by simp only [ρ', if_pos rfl]
   have hfix' : ∀ γ ≠ σ.applyLft α, ρ' γ = γ :=
     fun γ hg => if_neg hg
   have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfresh ha
   have hresult := reorganization_collapse_frameTransport hinv hvars hf₀ hmap'
     ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hsaved hretained
-  have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
+  have hcontext := lift_substLifetimes (Ξ := Ξ) hcomm hcaller hΓh
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
   rw [hcontext, himage, himages] at hresult

@@ -17,7 +17,7 @@ def VisibleViewSpine (Γ : BC.LftCtx) : Value → PathElems → Value → Prop
   | .fakeMutLoan a c, .loan :: P, leaf => BC.LftDead Γ a ∧ VisibleViewSpine Γ c P leaf
   | .resLoan true _ _ _ _ c _ _ _ _ _, .loan :: P, leaf => VisibleViewSpine Γ c P leaf
   | .tuple vs, .field i :: P, leaf => ∃ hi : i < vs.length, VisibleViewSpine Γ vs[i] P leaf
-  | .adt _ _ true _ _ vs, .field i :: P, leaf => ∃ hi : i < vs.length, VisibleViewSpine Γ vs[i] P leaf
+  | .adt _ _ true _ _ vs _ _, .field i :: P, leaf => ∃ hi : i < vs.length, VisibleViewSpine Γ vs[i] P leaf
   | _, _, _ => False
 
 theorem VisibleViewSpine.toWriteRead

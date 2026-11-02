@@ -367,12 +367,33 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- The BC context `Γ.freshBelow γ` with the hidden lifetimes of `Γ`. -/
+noncomputable def LftCtx.freshBelow (Γ : LftCtx) (γ : Lifetime) : LftCtx where
+  toLftCtx := Γ.toLftCtx.freshBelow γ
+  hidden := Γ.hidden
+
+/-- The BC context `Γ.freshBelowOn γ S` with the hidden lifetimes of `Γ`. -/
+noncomputable def LftCtx.freshBelowOn (Γ : LftCtx) (γ : Lifetime) (S : Finset Lifetime) :
+    LftCtx where
+  toLftCtx := Γ.toLftCtx.freshBelowOn γ S
+  hidden := Γ.hidden
+
+private theorem mem_toBC_live_of {Γ : LftCtx} {α : Lifetime} (h : α ∈ Γ.live)
+    (hn : α ∉ Γ.hidden) : BC.LftLive Γ.toBC α := by
+  simp only [BC.LftLive, LftCtx.toBC, bcLftCtxRecord]
+  split
+  · exact Finset.mem_sdiff.mpr ⟨h, hn⟩
+  · exact h
+
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
-    and place it below every live lifetime. The environment is unchanged. -/
-theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
+    and place it below every live lifetime. The environment is unchanged. Without
+    hidden lifetimes, every live lifetime is visible (`Reorg-AddConstraint`). -/
+theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hH : Γ.hidden = ∅)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
+  have hhid : Γ.hidden ⊆ Γ.live := hinv.core.hiddenWf.1.1
+  have hγlive : γ ∉ Γ.live := BC.LftCtx.fresh_iff.mp hfresh
   have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
       Reorg D Δ Γ Ω (Γ.freshBelowOn γ S) Ω ∧
         Env.SimInvariant D Δ (Γ.freshBelowOn γ S) [] Ω := by
@@ -380,7 +401,9 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     induction S using Finset.induction_on with
     | empty =>
         intro _
-        rw [BC.LftCtx.freshBelowOn_empty]
+        have he : Γ.freshBelowOn γ ∅ = Γ.addLive γ := by
+          simp only [LftCtx.freshBelowOn, BC.LftCtx.freshBelowOn_empty, LftCtx.addLive]
+        rw [he]
         exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
           Env.SimInvariant.addLive hfresh hinv⟩
     | insert l S _ ih =>
@@ -388,27 +411,44 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
         have hS : S ⊆ Γ.live := fun x hx => hsub (Finset.mem_insert_of_mem hx)
         obtain ⟨hr, hi⟩ := ih hS
-        rw [BC.LftCtx.freshBelowOn_insert hl hS]
-        have hγ : BC.LftLive (Γ.freshBelowOn γ S) γ := Finset.mem_insert_self _ _
-        have hl' : BC.LftLive (Γ.freshBelowOn γ S) l :=
-          Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)
+        have hγ : BC.LftLive (Γ.freshBelowOn γ S).toBC γ :=
+          mem_toBC_live_of (Finset.mem_insert_self _ _) (fun h => hγlive (hhid h))
+        have hl' : BC.LftLive (Γ.freshBelowOn γ S).toBC l := by
+          by_cases hlh : l ∈ Γ.hidden
+          · rw [hH] at hlh
+            exact absurd hlh (Finset.notMem_empty l)
+          · exact mem_toBC_live_of (Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)) hlh
+        have he : Γ.freshBelowOn γ (insert l S) =
+            (Γ.freshBelowOn γ S).addConstraint ⟨γ, l⟩ hγ hl' := by
+          simp only [LftCtx.freshBelowOn, LftCtx.addConstraint, BC.LftCtx.freshBelowOn_insert hl hS]
+        rw [he]
         exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
           hi.addConstraint hγ hl'⟩
   have h := hstep Γ.live (subset_refl _)
-  rwa [BC.LftCtx.freshBelowOn_live] at h
+  have he : Γ.freshBelowOn γ Γ.live = Γ.freshBelow γ := by
+    simp only [LftCtx.freshBelowOn, LftCtx.freshBelow, BC.LftCtx.freshBelowOn_live]
+  rwa [he] at h
 
 /-- **Ending the fresh lifetime of `Eval-CallPtr-Body-Return`.** The BC image
     does not mention `γ`, so it is its own end point, and the named bindings
     satisfy the relaxed endability of the pipeline. -/
-theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γ : Lifetime} {Ω : Env}
-    (hγ : γ ∉ Γ.live)
+    (hγ : γ ∉ Γ.live) (hhid : Γ.hidden ⊆ Γ.live) (hseal : Γ.sealed = false)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hk := BC.LftCtx.killSet_freshBelow hγ
+  have hctx : (Γ.freshBelow γ).killSet {γ} = Γ := by
+    obtain ⟨Γb, H, s⟩ := Γ
+    simp only at hseal hhid hk ⊢
+    subst hseal
+    simp only [LftCtx.killSet, LftCtx.freshBelow, hk, Finset.inter_eq_left.mpr hhid]
+  have hdisj : {γ} ∩ (Γ.freshBelow γ).hidden = ∅ := by
+    simp only [LftCtx.freshBelow]
+    exact Finset.singleton_inter_of_notMem (fun h => hγ (hhid h))
   have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
     intro p hp
     obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
@@ -419,12 +459,12 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     | named x =>
         simp only [Option.some.injEq] at he
         exact he ▸ hv
+  have hkL : ((Γ.freshBelow γ).killSet {γ}).toLftCtx = Γ.toLftCtx := by rw [hctx]
   obtain ⟨Ω', hreorg, hinv', hto⟩ :=
-    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.noOutliveFrozen_freshBelow hγ)
-      (by rw [hk]; exact hendable)
-      (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
-        hwfBC)
-  have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
+    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.noOutliveFrozen_freshBelow hγ) hdisj
+      (by rw [hctx]; exact hendable)
+      (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf
+        (by rw [hkL]; exact hnone) hwfBC)
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩
 

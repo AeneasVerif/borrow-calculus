@@ -34,7 +34,7 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       (hops : ops.length = vs.length) →
       (hfields : vs.length = (T_d.ctor n).fields.length) →
       (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs[k]) →
-      T_d.fieldTypes n T_d.emptyLftArgs τs = τ_f →
+      T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n) = τ_f →
       (hlen : vs.length = τ_f.length) →
       (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
       v = .adt T n τs vs →

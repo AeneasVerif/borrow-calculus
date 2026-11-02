@@ -468,16 +468,16 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk))
         (hww _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case sConsAdt =>
-    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hcl₀
+    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hex hf hlenv hv ih hw hw' hcl₀
         hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hw'
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := n) (γs := []) hD hd hw'
     fin2
-    refine m_sConsAdt (Α := Α) (τf := (T_d.fieldTypes n αs us).map (Value.sanitize [])) rfl rfl hd
+    refine m_sConsAdt (Α := Α) (τf := (T_d.fieldTypes n αs us []).map (Value.sanitize [])) rfl rfl hd
       (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_)
-      hn
-      (TypeDecl.sanitize_fieldTypes hD hd n αs us).symm (by simpa using hlenv)
+      hn hex
+      (TypeDecl.sanitize_fieldTypes hD hd n αs us []).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -489,15 +489,15 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk)) (harity k (hlenv ▸ hk)) (by lcv_close) (by lcv_close)
   case sAdtStruct =>
-    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
+    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hex hlent ht hf hlenv hv ih
       hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw'
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) hD hd hw
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) (γs := []) hD hd hw
     fin2
-    refine m_sAdtStruct (Α := Α) (τf := (T_d.fieldTypes 0 αs ts).map (Value.sanitize [])) rfl rfl hd
-      (by simpa using hlenα) hone (by simpa using hlent) (fun j hj => ?_)
-      (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts).symm (by simpa using hlenv)
+    refine m_sAdtStruct (Α := Α) (τf := (T_d.fieldTypes 0 αs ts []).map (Value.sanitize [])) rfl rfl hd
+      (by simpa using hlenα) hone hex (by simpa using hlent) (fun j hj => ?_)
+      (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts []).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -792,16 +792,16 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk))
         (hww _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case consAdt =>
-    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hcl₀
+    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hex hf hlenv hv ih hw hw' hcl₀
         hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hw'
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := n) (γs := []) hD hd hw'
     fin2
-    refine m_consAdt (τf := (T_d.fieldTypes n αs us).map (Value.sanitize [])) rfl rfl hd
+    refine m_consAdt (τf := (T_d.fieldTypes n αs us []).map (Value.sanitize [])) rfl rfl hd
       (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_)
-      hn
-      (TypeDecl.sanitize_fieldTypes hD hd n αs us).symm (by simpa using hlenv)
+      hn hex
+      (TypeDecl.sanitize_fieldTypes hD hd n αs us []).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -813,15 +813,15 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk)) (harity k (hlenv ▸ hk)) (by lcv_close) (by lcv_close)
   case adtStruct =>
-    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
+    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hex hlent ht hf hlenv hv ih
       hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw'
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) hD hd hw
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) (γs := []) hD hd hw
     fin2
-    refine m_adtStruct (τf := (T_d.fieldTypes 0 αs ts).map (Value.sanitize [])) rfl rfl hd
-      (by simpa using hlenα) hone (by simpa using hlent) (fun j hj => ?_)
-      (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts).symm (by simpa using hlenv)
+    refine m_adtStruct (τf := (T_d.fieldTypes 0 αs ts []).map (Value.sanitize [])) rfl rfl hd
+      (by simpa using hlenα) hone hex (by simpa using hlent) (fun j hj => ?_)
+      (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts []).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -1072,16 +1072,16 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk))
         (hww _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case fnConsAdt =>
-    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hcl₀
+    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hex hf hlenv hv ih hw hw' hcl₀
         hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hw'
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := n) (γs := []) hD hd hw'
     fin2
-    refine m_fnConsAdt (τf := (T_d.fieldTypes n αs us).map (Value.sanitize [])) rfl rfl hd
+    refine m_fnConsAdt (τf := (T_d.fieldTypes n αs us []).map (Value.sanitize [])) rfl rfl hd
       (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_)
-      hn
-      (TypeDecl.sanitize_fieldTypes hD hd n αs us).symm (by simpa using hlenv)
+      hn hex
+      (TypeDecl.sanitize_fieldTypes hD hd n αs us []).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -1094,15 +1094,15 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk)) (harity k (hlenv ▸ hk)) (by
           lcv_close) (by lcv_close)
   case fnAdtStruct =>
-    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
+    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hex hlent ht hf hlenv hv ih
       hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw'
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) hD hd hw
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) (γs := []) hD hd hw
     fin2
-    refine m_fnAdtStruct (τf := (T_d.fieldTypes 0 αs ts).map (Value.sanitize [])) rfl rfl hd
-      (by simpa using hlenα) hone (by simpa using hlent) (fun j hj => ?_)
-      (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts).symm (by simpa using hlenv)
+    refine m_fnAdtStruct (τf := (T_d.fieldTypes 0 αs ts []).map (Value.sanitize [])) rfl rfl hd
+      (by simpa using hlenα) hone hex (by simpa using hlent) (fun j hj => ?_)
+      (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts []).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -1281,13 +1281,14 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact fun _ _ => ih k hk (hwv _ (List.getElem_mem hk)) (by lcv_close)
   case fStruct =>
-    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hw hcl₀
+    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hex hefields hf ih hw hcl₀
     subst he; subst hefields
-    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) hD hd hw
+    have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) (γs := []) hD hd hw
     fin1
-    refine m_fStruct (τf := (T_d.fieldTypes 0 αs ts).map (Value.sanitize [])) rfl hd
+    refine m_fStruct (τf := (T_d.fieldTypes 0 αs ts []).map (Value.sanitize [])) rfl hd
       (by simpa only [List.length_map] using hlenα) (by simpa only [List.length_map] using hlenτ)
-      hone (TypeDecl.sanitize_fieldTypes hD hd _ _ _).symm (fun k hk => ?_) (fun k hk => ?_)
+      hone hex (TypeDecl.sanitize_fieldTypes hD hd _ _ _ _).symm (fun k hk => ?_)
+      (fun k hk => ?_)
       hws hls
     · simp only [List.length_map] at hk
       simp only [List.getElem_map]

@@ -607,13 +607,13 @@ private theorem TypeDecl.ctor_fields_LC' {D : DeclCtx} (hD : D.WellFormed)
 /-- The field types of a declared constructor commute with sanitizing. -/
 theorem TypeDecl.sanitize_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat) (αs : List (Option Lifetime))
-    (τs : List Value) :
-    (T_d.fieldTypes n αs τs).map (Value.sanitize []) =
-      T_d.fieldTypes n αs (τs.map (Value.sanitize [])) := by
+    (τs : List Value) (γs : List (Option Lifetime)) :
+    (T_d.fieldTypes n αs τs γs).map (Value.sanitize []) =
+      T_d.fieldTypes n αs (τs.map (Value.sanitize [])) γs := by
   simp only [TypeDecl.fieldTypes, List.map_map]
   refine List.map_congr_left (fun f hf => ?_)
   simp only [Function.comp_apply]
-  rw [Value.sanitize_substDecl T_d f [] (αs.map LftVar.ofOpt) τs
+  rw [Value.sanitize_substDecl (T_d.ctorBinders n) f [] _ τs
     (TypeDecl.ctor_fields_LC' hD hd n hf), LftVar.map_sanitize_ofOpt]
 
 /-! ### Well-formedness and compatibility -/
@@ -676,7 +676,7 @@ theorem Compat.sanitize_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
       simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
       refine .consAdt rfl rfl hd hlenα (by simpa using hlenτ) (fun j hj => by
           simp only [List.getElem_map]; exact ihτ j (by simpa using hj)) hn
-        (TypeDecl.sanitize_fieldTypes hD hd _ _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
+        (TypeDecl.sanitize_fieldTypes hD hd _ _ _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
       simp only [List.getElem_map]
       exact ihυ k (by simpa using hk)
   | @fnPtr _ _ n n' C C' τs τs' τ τ' γs γs' h₀ h₁ hγ hγ' hlen hC hC' _ _ ihs ih =>
@@ -772,7 +772,7 @@ theorem Value.WellFormedL.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       obtain ⟨hτs, ⟨T_d, hd, hlenτ, hm, hlen, hcomp⟩, hυs⟩ := h
       simp only [Value.sanitize]
       have hf := TypeDecl.sanitize_fieldTypes hD hd m
-        (List.replicate T_d.lifetimes.length none) τs
+        (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs m)
       rw [Value.WellFormedL.cons_iff]
       refine ⟨?_, ⟨T_d, hd, by simpa using hlenτ, hm, ?_, ?_⟩, ?_⟩
       · simp only [List.mem_map]
@@ -780,7 +780,8 @@ theorem Value.WellFormedL.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         exact ihτ τ hτ (hτs τ hτ)
       · rw [← hf]; simpa using hlen
       · intro k hk hk'
-        have hk₀ : k < (T_d.fieldTypes m (List.replicate T_d.lifetimes.length none) τs).length := by
+        have hk₀ : k < (T_d.fieldTypes m (List.replicate T_d.lifetimes.length none) τs
+            (T_d.emptyExistsArgs m)).length := by
           rw [← hf] at hk; simpa using hk
         simp only [← hf, List.getElem_map]
         exact Compat.sanitize_nil hD (hcomp k hk₀ (by simpa using hk'))

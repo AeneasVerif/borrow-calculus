@@ -4,7 +4,8 @@
 A type declaration binds a list of lifetimes and a list of type variables, each
 annotated with a _variance_, and consists in a list of constructors (with
 optional names, hence notation $C^?$), where
-every constructor has a list of fields (that also have optional names: $x^?$).
+every constructor binds a list of existential lifetimes and has a list of fields
+(that also have optional names: $x^?$).
 A #kw("where") block gathers the constraints that the lifetime and type
 variables must satisfy (the lifetime constraints, and the _forgettability_ clauses).
 It also has an optional moveability clause (if it is present, it means the type is
@@ -16,8 +17,9 @@ constructor.
 $
   #kw("type") thin Tau chevron.l #ov($alpha^#kw("variance")$),
     #ov($a^#kw("variance")$) chevron.r
-    &= C^?_0 (#ov($x^?_k : tau_k$)) | C^?_1 (#ov($x^?_k : tau_k$)) | ...
-      | C^?_m (#ov($x^?_k : tau_k$)) \
+    &= C^?_0 chevron.l #ov($gamma$) chevron.r (#ov($x^?_k : tau_k$))
+      | C^?_1 chevron.l #ov($gamma$) chevron.r (#ov($x^?_k : tau_k$)) | ...
+      | C^?_m chevron.l #ov($gamma$) chevron.r (#ov($x^?_k : tau_k$)) \
   & #grid(
     columns: (auto, auto),
     column-gutter: 1em,
@@ -97,7 +99,8 @@ Given a type declaration $T_d$ we write:
   $#dfield($#dcons($T_d$, $n$)$, "fields")$ for its list of fields (a list of
   pairs $(x^?_k : tau_k)$ of an optional field name and a type) and
   $#dconsfield($T_d$, $n$, $k$)$ its $k$-th field (or its type, when
-  clear from the context).
+  clear from the context), and $#dconsexists($T_d$, $n$)$ for its existential lifetimes
+  ($#dconsexistsat($T_d$, $n$, $l$)$ is the $l$-th one).
   Constructor and field names are used for presentation only (and pretty-printing
   in the Lean mechanization): in the rules and // nit-ok: mechanization-in-reference
   definitions, constructors and fields are referred to by index.
@@ -126,13 +129,15 @@ $#dtyvarctxwith($T_d$, "copy")$) for $#dtyvarctx($T_d$)$ extended with the
 relevant moveability (resp. copyability) constraints (if the clause is present).
 
 We also write, for a declaration $T_d$ instantiated at the arguments
-$#ov($alpha^?_i$)$ and $#ov($tau_j$)$,
+$#ov($alpha^?_i$)$ and $#ov($tau_j$)$, and the existential lifetimes of its $n$-th
+constructor instantiated at $#ov($gamma^?_l$)$,
 $
-  #dfieldtypes($T_d$, $n$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$) &::=
+  #dfieldtypes($T_d$, $n$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $#ov($gamma^?_l$)$) &::=
     #tsubst($sigma$, $#dfield(dcons($T_d$, $n$), "fields")$) \
   #text(style: "italic")[where] quad sigma &=
     {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
-      #dat($T_d$, "typeVars", $j$) |-> tau_j}
+      #dat($T_d$, "typeVars", $j$) |-> tau_j,
+      #dconsexistsat($T_d$, $n$, $l$) |-> gamma^?_l}
 $
 for the *instantiated* types of the fields of the $n$-th constructor of $T_d$.
 
@@ -156,7 +161,12 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 
 - all the free lifetimes and type variables referred to by the constructor fields and by
   the clauses (including the lifetime constraints) are bound in
+  $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$,
+  except that the fields of a constructor may also refer to its existential lifetimes;
+- the existential lifetimes of every constructor are pairwise distinct and distinct
+  from the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
+- the lifetime constraints do not mention existential lifetimes;
 - no empty lifetime appears in the constructor fields;
 - no symbolic identifier occurs in the type declaration, including signature,
   constructor fields or clauses, ignoring layout annotations;
@@ -347,23 +357,28 @@ declared as requiring moveability are moveable).
 
 == Well-formed copyability conditions
 
-If the type declaration $T_d$ has a copy clause $C$, then we require that for every
-constructor $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that
-constructor:
+If the type declaration $T_d$ has a copy clause $C$, then we require that every
+constructor $#dcons($T_d$, $n$)$ has no existential lifetimes and that for every declared
+field $tau_k$ of that constructor:
 $
+#dconsexists($T_d$, $n$) = [] quad quad
 #pcopyable($cal(D)$, $#dtyvarctxwith($T_d$, "copy")$, $tau_k$)
 $
 (all the fields of all the constructors are copyable, assuming that the variables
-declared as requiring copyability are copyable).
+declared as requiring copyability are copyable). Copying a value would duplicate the
+lifetimes it hides.
 
 == Well-formed forgettability conditions
 
-Posing
-$Gamma := #dfield($T_d$, "lifetimes") union
-  #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
-$#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
+For every constructor
+$#dcons($T_d$, $n$)$, posing
+$Gamma_n := #dfield($T_d$, "lifetimes") union #dconsexists($T_d$, $n$) union
+#dfield($T_d$, "lifetimeConstraints")$ (the lifetimes bound in the signature
+and the existential lifetimes of the constructor are live and satisfy the expected
+constraints), we require
+that for every declared field $tau_k$ of that constructor:
 $
-#jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$, $Gamma$, $emptyset$, $#kw("false")$, $tau_k$)
+#jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$, $Gamma_n$, $emptyset$, $#kw("false")$, $tau_k$)
 $
 (all the fields of all the constructors are forgettable,
 assuming that the selected type variables are themselves forgettable, and
@@ -406,12 +421,55 @@ forall n thin k. quad #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) subset.
   {#dat($T_d$, "typeVars", $j$) | #dat($T_d$, "call", $j$)}
 $
 
+== Well-formed existential lifetimes
+
+We restrict the use of existential lifetimes to borrows and loans: we
+forbid their use inside ADT arguments or function pointers.
+
+We write $#prestrictedlfts($tau$)$ for the free lifetimes of $tau$ that occur in a function
+pointer, in a lifetime or type argument of an ADT, in the promised type of a mutable
+borrow, or in the promised or future type of a reserved borrow or reserved loan, layout
+annotations excluded
+($#plftsnl($dot$)$ is defined in @sec-extended-subtyping):
+#[
+  #show math.equation: set block(breakable: true)
+$
+& #prestrictedlfts($tau_"lit"$) = #prestrictedlfts($a$) = emptyset \
+& #prestrictedlfts($#tbot($tau$)$) = #prestrictedlfts($#tsymb($s$, $tau_"lit"$)$) = emptyset \
+& #prestrictedlfts($(#ov($tau_i$))$) = union.big_i #prestrictedlfts($tau_i$) \
+& #prestrictedlfts($#tbox($tau$)$) = #prestrictedlfts($#tshrb($ell^?$, $tau$)$) = #prestrictedlfts($tau$) \
+& #prestrictedlfts($#tmutl($ell^?$, $tau$)$) = #prestrictedlfts($#tshrl($ell^?$, $tau$)$)
+  = #prestrictedlfts($tau$) \
+& #prestrictedlfts($#tmutb($ell^?$, $tau_p$, $tau_c$)$)
+  = #plftsnl($tau_p$) union #prestrictedlfts($tau_c$) \
+& #prestrictedlfts($#tresb($ell^?$, $tau_p$, $ell'^?$, $tau_f$)$)
+  = #plftsnl($tau_p$) union #plftsnl($tau_f$) \
+& #prestrictedlfts($#tresl($ell^?$, $tau_p$, $tau_c$, $ell'^?$, $tau_f$)$) \
+& quad = #plftsnl($tau_p$) union #prestrictedlfts($tau_c$) union #plftsnl($tau_f$) \
+& #prestrictedlfts($#tite($s$, $tau_0$, $tau_1$)$)
+  = #prestrictedlfts($tau_0$) union #prestrictedlfts($tau_1$) \
+& #prestrictedlfts($#tadt[$Tau$][$#ov($ell^?_i$)$][$#ov($tau_j$)$]$) =
+  #plfts($#ov($ell^?_i$)$) union union.big_j #plftsnl($tau_j$) \
+& #prestrictedlfts($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
+  = union.big_k #prestrictedlfts($upsilon_k$) \
+& #prestrictedlfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) \
+& quad = #plftsnl($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
+$
+]
+We require that no existential lifetime of a constructor occur at these positions in its
+fields:
+$
+forall n thin k. quad {#dconsexists($T_d$, $n$)} inter
+  #prestrictedlfts($#dconsfield($T_d$, $n$, $k$)$) = emptyset
+$
+
 == Well-formed type declaration
 
 Finally, a type declaration is *well formed*, written
 $#pwfdecl($cal(D)$, $T_d$)$, when it satisfies all the conditions above:
 consistency, well-formed constructors, well-formed variance conditions, well-formed
-moveability conditions, well-formed copyability conditions, well-formed forgettability conditions and well-formed callability conditions.
+moveability conditions, well-formed copyability conditions, well-formed forgettability conditions,
+well-formed callability conditions and well-formed existential lifetimes.
 
 #info[
 The rules above (and some of the ADT rules of the previous sections) are a

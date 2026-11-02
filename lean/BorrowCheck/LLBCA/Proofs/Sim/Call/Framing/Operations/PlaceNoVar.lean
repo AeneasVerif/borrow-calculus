@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.SharedFre
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
+theorem read_no_var_of_not_frozen {Γ : LftCtx} {v r : Value} {P : PathElems}
     (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.Frozen Γ)
     (hn : ¬ r.Frozen Γ) (hr : Read v P r) : PathElem.var ∉ P := by
   intro hm
@@ -35,7 +35,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | activatedResBorrow hs hp hi => cases hp
 
 theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
+    {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω)
     (hn : ¬ v.Frozen Γ) (hr : EnvRead Ω π v) : PathElem.var ∉ π.projs := by
   cases hr with
@@ -45,9 +45,9 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun hr' => var_payload_frozen_of_wf (hw.bindingsWf _ hb) hr' hw.declsWf) hn hr
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    {Γ : LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
-    (hw : Env.WellFormed D Δ Γ Ω)
+    (hw : Env.WellFormed D Δ Γ Ω) (hhidLive : Γ.hidden ⊆ Γ.live)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
     PathElem.var ∉ π.projs := by
   have hv := Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf
@@ -59,14 +59,17 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
   simp only [Value.Frozen] at hf
   cases β with
   | none => exact hf.1
-  | some β => exact hd.not_live (Γ.frozenLive hf.1)
+  | some β =>
+      rcases Finset.mem_union.mp hf.1 with h | h
+      · exact hd.not_live (Γ.frozenLive h)
+      · exact hd.not_live (hhidLive h)
 
 /-- A writable place in a closed-cycle environment never enters an opaque
 payload. Reserved-borrow jumps follow an actual source read back to its owner,
 whose retained-current path prefixes that source path. -/
-theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ Ω) (hhidLive : Γ.hidden ⊆ Γ.live) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P k v' π')
     (hr : EnvRead Ω π v)
     (hsrc : PathElem.var ∉ π.projs)
@@ -116,7 +119,7 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan hs hb h ih =>
       intro hr hsrc himm hderef
       exact ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-        (by simpa using cyclic_borrow_read_no_var hw hb) himm hderef
+        (by simpa using cyclic_borrow_read_no_var hw hhidLive hb) himm hderef
   | enterVirtualBottom hs h ih =>
       intro hr hsrc himm hderef
       cases hs
@@ -160,13 +163,14 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [← he]
       exact List.mem_append_left _ hm
 
-theorem place_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem place_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {π : Path} {k : Capa}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles) (hp : Place Γ Ω p k v π)
+    (hw : Env.WellFormed D Δ Γ Ω) (hhidLive : Γ.hidden ⊆ Γ.live) (hc : Ω.ClosedCycles)
+    (hp : Place Γ Ω p k v π)
     (himm : k ≠ .immut) (hderef : ∀ α, k ≠ .deref α) :
     PathElem.var ∉ π.projs := by
   cases hp with
   | base hf hl hp =>
-      exact placeEval_no_var hw hc hp (.base hl (.base rfl rfl)) (by simp) himm hderef
+      exact placeEval_no_var hw hhidLive hc hp (.base hl (.base rfl rfl)) (by simp) himm hderef
 
 end BorrowCheck.LLBCA.Call

@@ -149,7 +149,7 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
           have hk' : k < ops.length := by simpa using hk
           simpa [υs_a] using (hspec k hk').1
         · rw [← hf, fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty)]
-          simp [BC.TypeDecl.emptyLftArgs]
+          simp [BC.TypeDecl.emptyLftArgs, BC.TypeDecl.emptyExistsArgs]
         · intro k hk
           have hk' : k < ops.length := by simpa [υs_a] using hk
           simpa [υs_a] using hcompat_a k hk'

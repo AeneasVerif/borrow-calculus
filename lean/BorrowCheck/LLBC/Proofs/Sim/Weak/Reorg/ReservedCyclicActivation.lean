@@ -83,7 +83,60 @@ theorem Env.activateCyclic_weak
   have hb := hwrite.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwRoot hloan
     (.refl hrootImage.symm)
   have hborrowEnv := hloan.append (.resLoan rfl rfl hborrow)
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  have hcurSA : current.StrongAdt D := by
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+    intro Q w hq
+    exact hs.strongAdt (hloan.append (.resLoan rfl rfl hq))
+  have hcycSA : (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b).StrongAdt D :=
+    Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
+  have hnbSA : (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b).StrongAdt D := by
+    cases res_b with
+    | false => exact hcycSA
+    | true =>
+        apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+        intro e c h
+        cases e with
+        | loan =>
+            simp only [↓reduceIte, Value.childAt, Option.some.injEq] at h
+            subst h
+            exact hcycSA
+        | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  have hcutSA := hcut.strongAdt hcurSA hnbSA
+  have hinnerSA : (Value.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l
+      cut).StrongAdt D := by
+    apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+    intro e c h
+    cases e with
+    | loan =>
+        simp only [Value.childAt, Option.some.injEq] at h
+        subst h
+        exact hcutSA
+    | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  have hrootSA : (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).StrongAdt D := by
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+    intro Q w hw
+    by_cases h₁ : w = .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+    · subst w
+      intro _ _ _ _ _ _ _ _ he
+      cases he
+    by_cases h₂ : w = .fakeMutLoan none
+        (.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut)
+    · subst w
+      intro _ _ _ _ _ _ _ _ he
+      cases he
+    obtain ⟨R, -, hi⟩ := Read.reservedLoanActivation_payload
+      (inner := .cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut) hw h₁ h₂
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def] at hinnerSA
+    exact hinnerSA hi
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, hwrite.strongAdt_of_new hs.strongAdt hrootSA,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' k v v' hr hr' hi hi'
     obtain ⟨ρ, u, hu, hid, hpath⟩ :=
       activation_owner_origin hloan hborrow hcut hto hwrite (side := true) hr hi

@@ -495,13 +495,16 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
       Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega)))
-    (h : T_d.fieldTypes n αs τs = τf) :
-    ∃ _hlenf : τf.length = (T_d.fieldTypes n (endLftArgs Γ αs) τs').length,
+    {γs : List (Option Lifetime)}
+    (h : T_d.fieldTypes n αs τs γs = τf) :
+    ∃ _hlenf : τf.length =
+        (T_d.fieldTypes n (endLftArgs Γ αs) τs' (endLftArgs Γ γs)).length,
       ∀ k (hk : k < τf.length),
         Value.EndLifetimes D Γ τf[k]
-          ((T_d.fieldTypes n (endLftArgs Γ αs) τs')[k]'(by omega)) := by
+          ((T_d.fieldTypes n (endLftArgs Γ αs) τs' (endLftArgs Γ γs))[k]'(by omega)) := by
   subst h
-  simp only [TypeDecl.fieldTypes]
+  have hnone : Γ.endLft none = none := by simp [LftCtx.endLft]
+  simp only [TypeDecl.fieldTypes, endLftArgs_eq_map]
   refine ⟨by simp, fun k hk => ?_⟩
   have hk' : k < (T_d.ctor n).types.length := by simpa using hk
   have hmemC : T_d.ctor n ∈ T_d.constructors := by
@@ -510,8 +513,28 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     | none => rw [hn] at hk'; simp at hk'
     | some C => simpa using List.mem_of_getElem? hn
   simp only [List.getElem_map]
-  exact Value.substDecl_endLifetimes hok hann hlen hends _
+  have hres := Value.substDecl_endLifetimes (T_d := T_d.ctorBinders n)
+    (αs := T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs) (hok.ctorBinders n)
+    ⟨hann.len, hann.argsWF, hann.vars⟩ hlen hends _
     (hctors.types hmemC k hk').toLayoutBound (hctors.types hmemC k hk')
+  rwa [endLftArgs_eq_map, List.map_append (f := Γ.endLft),
+    ← TypeDecl.mapIdx_getD_map T_d αs hnone] at hres
+
+/-- `TypeDecl.fieldTypes_endLifetimes` at no existential lifetime. -/
+theorem TypeDecl.fieldTypes_endLifetimes_nil {Δ : TyVarCtx} {T_d : TypeDecl}
+    {Γ : LftCtx} {n : Nat}
+    {αs : List (Option Lifetime)} {τs τs' τf : List Value}
+    (hctors : T_d.WellFormedCtors D) (hok : SubstWfOk D T_d Δ τs τs')
+    (hann : AnnOk D T_d T_d.tyVarCtx Δ τs')
+    (hlen : τs.length = τs'.length)
+    (hends : ∀ j (hj : j < τs.length),
+      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega)))
+    (h : T_d.fieldTypes n αs τs [] = τf) :
+    ∃ _hlenf : τf.length = (T_d.fieldTypes n (endLftArgs Γ αs) τs' []).length,
+      ∀ k (hk : k < τf.length),
+        Value.EndLifetimes D Γ τf[k]
+          ((T_d.fieldTypes n (endLftArgs Γ αs) τs' [])[k]'(by omega)) :=
+  TypeDecl.fieldTypes_endLifetimes hctors hok hann hlen hends h
 
 end BorrowCheck.BC
 

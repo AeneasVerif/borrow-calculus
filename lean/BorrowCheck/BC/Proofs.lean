@@ -12,6 +12,7 @@ public import BorrowCheck.BC.Proofs.SubstId
 public import BorrowCheck.BC.Proofs.SubtypingRename
 public import BorrowCheck.BC.Proofs.LftMorph
 public import BorrowCheck.BC.Proofs.FnPtrInst
+public import BorrowCheck.BC.Proofs.LayoutAvoid
 public import BorrowCheck.BC.Proofs.SubtypingCollapse
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
@@ -25,6 +26,7 @@ public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.BC.Proofs.SigRename
 public import BorrowCheck.BC.Proofs.EndRename
 public import BorrowCheck.BC.Proofs.EndCongr
+public import BorrowCheck.BC.Proofs.EndLifetimesNl
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.WFReopen
@@ -37,6 +39,16 @@ public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.ForgetInversion
+public import BorrowCheck.BC.Proofs.ExtSubtypingErase
+public import BorrowCheck.BC.Proofs.ExtSubtypingCollapse
+public import BorrowCheck.BC.Proofs.ExtSubtypingWellFormed
+public import BorrowCheck.BC.Proofs.LayoutEquivalentSubstDecl
+public import BorrowCheck.BC.Proofs.ExtSubtypingLayout
+public import BorrowCheck.BC.Proofs.ExtSubtypingLayoutTransport
+public import BorrowCheck.BC.Proofs.ExtSubtypingLayoutEx
+public import BorrowCheck.BC.Proofs.ExtSubtypingLayoutLeft
+public import BorrowCheck.BC.Proofs.ExtSubtypingAddLive
+public import BorrowCheck.BC.Proofs.ExtSubtypingHideGrow
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.MoveTransport
 public import BorrowCheck.BC.Proofs.CopyTransport

@@ -57,7 +57,8 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
-      ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.frozenOnly σ)
+      ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.hiddenFrozen.frozenOnly σ)
+    (hhidLive : Γ.hidden ⊆ Γ.live)
     (hseq : subtypeSequence D Δ Γk Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γk Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
@@ -69,8 +70,11 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
       (P → Value.FrozenLifetimes Γ v') := by
   by_cases hP : P
   · obtain ⟨hfv, hfτs⟩ := hfrozen hP
-    have hl : ∀ α, BC.LftLive Γ.frozenOnly α → BC.LftLive Γ α :=
-      fun _ h => Γ.frozenLive h
+    have hl : ∀ α, BC.LftLive Γ.hiddenFrozen.frozenOnly α → BC.LftLive Γ α := by
+      intro α h
+      rcases Finset.mem_union.mp h with h | h
+      · exact Γ.frozenLive h
+      · exact hhidLive h
     have hH := Value.AllValidLifetimesH.of_frozen hvalid hfv
     obtain ⟨v', hs, he, hw, hv, hc⟩ := (transportSubtypeBackwardCoreH hD hΛ hwf hH hl
       hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ)).2 hΛ₀ hfτs hseq
@@ -94,7 +98,8 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
-      ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.frozenOnly σ)
+      ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.hiddenFrozen.frozenOnly σ)
+    (hhidLive : Γ.hidden ⊆ Γ.live)
     (hseq : subtypeSequence D Δ Γk Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γk Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
@@ -105,7 +110,7 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
         v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
       (P → Value.FrozenLifetimes Γ v') := by
   obtain ⟨v', hs, he, hw, hv, hc, hf⟩ :=
-    transportSubtypeSequenceBackwardFrozen hD hΛ₀ hΛ hwf hto hvalid hallτs hfrozen hseq
+    transportSubtypeSequenceBackwardFrozen hD hΛ₀ hΛ hwf hto hvalid hallτs hfrozen hhidLive hseq
   have hlive := Value.hardCountIn_eq_zero.mp (Value.hardCountIn_eq_zero_iff_noHard.mpr hnh)
   refine ⟨v', hs, he, hw, hv, ?_, hf⟩
   intro Alpha hdead
@@ -120,7 +125,7 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
   exact Nat.le_trans hb (Nat.zero_le _)
 
 theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)

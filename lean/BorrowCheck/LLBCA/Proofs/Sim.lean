@@ -4,6 +4,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCContext
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.HiddenWrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.OfBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Fuel
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Helpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion

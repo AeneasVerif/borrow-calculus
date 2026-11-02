@@ -98,7 +98,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | resLoan hv hw => subst hv; subst hw; rfl
   | activatedResLoan hv hw => subst hv; subst hw; rfl
   | cyclicResLoan hv hw => subst hv; subst hw; rfl
-  | adt hv _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | adt hv _ _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
   | bot hv _ _ hw => subst hv; subst hw; rfl
   | ifThenElse hv hw => subst hv; subst hw; rfl
 
@@ -106,14 +106,17 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {Ω Ω' : Env} (hs : Ω.WeakWellFormed D Δ Γ)
     (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     obtain ⟨i, hi, he⟩ := List.getElem_of_mem hp
     have hl : Ω'.lookup i = some p.2 := by
       simp only [Env.lookup, List.getElem?_eq_getElem hi, he, Option.map_some]
     obtain ⟨v, hv, hr⟩ :=
       (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl)).raw_repr_back hR
-    exact (hr.weak_compat hs.declsWf (hs.read hv)).1
+    exact (hr.weak_compat hs.declsWf (hs.read hv) (hs.strongAdt_read hv)).1
+  · intro π v hr
+    obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
+    exact hR₀.strongAdtHere hs.declsWf (hs.read h₀) (hs.strongAdt_read h₀)
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨v₁, h₁, hR₁⟩ := hr'.raw_repr_back hR
@@ -146,7 +149,8 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have hA₁ := hRb.cyclicSet?_eq
     obtain ⟨A₁, tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
     obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
-    have hcomp := (hchild.weak_compat hs.declsWf (hs.read hb).2.2.1).2
+    have hcomp := (hchild.weak_compat hs.declsWf (hs.read hb).2.2.1
+      ((hs.strongAdt_read hb).child (e := .cycle) rfl)).2
     exact ⟨π_b, β, tp₀, tp', tc₀, tc', vc', hb', hcomp.symm.trans (hc.trans htf)⟩
   · intro π ℓ Α_c β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
@@ -158,7 +162,8 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have hA₁ := hRl.cyclicSet?_eq
     obtain ⟨A₁, tf', ts', rfl, htf, hts⟩ := hRl.invert
     obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
-    have hcomp := (hchild.weak_compat hs.declsWf (hs.read h₀).2.2.1).2
+    have hcomp := (hchild.weak_compat hs.declsWf (hs.read h₀).2.2.1
+      ((hs.strongAdt_read h₀).child (e := .cycle) rfl)).2
     exact ⟨π_l, vis, α, tf', ts', hl', hcomp.symm.trans (hc.trans htf)⟩
 
   · intro π_l π_b res res_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ α_l β_b β_l

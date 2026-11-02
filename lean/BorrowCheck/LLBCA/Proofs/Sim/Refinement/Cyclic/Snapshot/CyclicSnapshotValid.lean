@@ -23,7 +23,7 @@ private theorem Values.AllValidLifetimes.of_forall_getElem {Γ : BC.LftCtx} {vs 
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
-private theorem SuffixStep.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx}
+private theorem SuffixStep.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {Γ' : BC.LftCtx}
     {b : BC.Value} {τs τs' : List BC.Value} (hs : SuffixStep D Γ b τs τs')
     (hb : b.AllValidLifetimes Γ') (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ') :
     ∀ τ ∈ τs', τ.AllValidLifetimes Γ' := by
@@ -37,7 +37,7 @@ private theorem SuffixStep.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ'
 
 /-- Realization keeps every lifetime valid: it only appends erased views and replaces
     annotations by erasures. -/
-theorem Value.Realized.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx}
+theorem Value.Realized.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {Γ' : BC.LftCtx}
     {s d : Value} (h : Value.Realized D Γ s d) (hs : s.AllValidLifetimes Γ') : d.AllValidLifetimes Γ' := by
   induction h with
   | refl he =>
@@ -47,14 +47,14 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : B
       subst hv hw
       exact Values.AllValidLifetimes.of_forall_getElem fun i hi =>
         ih i (by omega) (Values.AllValidLifetimes.get hs i (by omega))
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs τ_h_0? hv hw hlen _ ih =>
       subst hv hw
       have hf : ∀ (hvs : Values.AllValidLifetimes Γ' vs), Values.AllValidLifetimes Γ' ws :=
         fun hvs => Values.AllValidLifetimes.of_forall_getElem fun i hi =>
           ih i (by omega) (Values.AllValidLifetimes.get hvs i (by omega))
       cases αs with
-      | none => exact hf hs
-      | some αs => exact ⟨hs.1, hs.2.1, hf hs.2.2⟩
+      | none => exact ⟨hf hs.1, hs.2⟩
+      | some αs => exact ⟨hs.1, hs.2.1, hf hs.2.2.1, hs.2.2.2⟩
   | box hv hw _ ih =>
       subst hv hw
       exact ih hs
@@ -104,7 +104,7 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} (hD : D.WellFormed) {Γ Γ' : B
       exact ⟨hs.1, hs.2.1, hs.2.2.1, he.allValidLifetimes hD Γ' hs.2.2.2.1, hs.2.2.2.2⟩
 
 /-- Realization commutes with the erasure of the cyclic sets. -/
-theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
+theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
     (h : Value.Realized D Γ s d) : Value.Realized D Γ s.eraseCyclicSets d.eraseCyclicSets := by
   have hlen : ∀ vs : List Value, (Values.eraseCyclicSets vs).length = vs.length := by
     intro vs
@@ -195,7 +195,7 @@ theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : 
 
 /-- Realization keeps the lifetimes of the BC image valid. -/
 theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
-    {Γ Γ' : BC.LftCtx} {s d : Value} (h : Value.Realized D Γ s d) (hs : s.toBC.AllValidLifetimes Γ') :
+    {Γ : LftCtx} {Γ' : BC.LftCtx} {s d : Value} (h : Value.Realized D Γ s d) (hs : s.toBC.AllValidLifetimes Γ') :
     d.toBC.AllValidLifetimes Γ' := by
   have hlatest : ∀ {b : BC.Value} {τs τs' : List BC.Value}, SuffixStep D Γ b τs τs' →
       (latestFuture b τs).AllValidLifetimes Γ' → (latestFuture b τs').AllValidLifetimes Γ' := by
@@ -215,7 +215,7 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
       refine BC.Values.allValidLifetimes_of_getElem (by simp [hlen]) (fun i hi hx => ?_) hs
       simpa only [List.getElem_map] using ih i (by simpa using hi)
         (by simpa only [List.getElem_map] using hx)
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs τ_h_0? hv hw hlen _ ih =>
       subst hv hw
       cases cons with
       | true =>
@@ -352,7 +352,7 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} (hD : D.WellFormed)
 /-- Realization keeps every lifetime of the erased view valid: a shared loan it hides
     loses its lifetime in the erasure. -/
 theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} (hD : D.WellFormed)
-    {Γ Γ' : BC.LftCtx} {s d : Value} (h : Value.Realized D Γ s d)
+    {Γ : LftCtx} {Γ' : BC.LftCtx} {s d : Value} (h : Value.Realized D Γ s d)
     (hs : s.eraseHiddenLoanLifetimes.AllValidLifetimes Γ') :
     d.eraseHiddenLoanLifetimes.AllValidLifetimes Γ' := by
   have hlist : ∀ {vs ws : List Value} (hlen : vs.length = ws.length),
@@ -376,15 +376,15 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} (hD : D.WellFormed)
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact hlist hlen ih hs
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs τ_h_0? hv hw hlen _ ih =>
       subst hv hw
       cases αs with
       | none =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-          exact hlist hlen ih hs
+          exact ⟨hlist hlen ih hs.1, hs.2⟩
       | some αs =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-          exact ⟨hs.1, hs.2.1, hlist hlen ih hs.2.2⟩
+          exact ⟨hs.1, hs.2.1, hlist hlen ih hs.2.2.1, hs.2.2.2⟩
   | box hv hw _ ih =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
@@ -514,6 +514,10 @@ structure Value.SnapshotLives (Γ : BC.LftCtx) (bases : SnapTable) (v : Value) :
   erase : ∀ F x y, x.AllValidLifetimes Γ → (bases.erase F x y).AllValidLifetimes Γ
   /-- The declarations of the realizations are well formed. -/
   declsWf : bases.decls.WellFormed
+  /-- No folded ADT value lacks its lifetime arguments. -/
+  folded : ∀ {P : PathElems} {T : String} {n : Nat} {τs : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+    Read v P (.adt T n false none τs vs ηs τ_h_0?) → False
 
 theorem Value.SnapshotLives.subread
     {Γ : BC.LftCtx} {bases : SnapTable} {v c : Value} {P : PathElems}
@@ -524,6 +528,7 @@ theorem Value.SnapshotLives.subread
   crb hc := h.crb (hr.append hc)
   erase := h.erase
   declsWf := h.declsWf
+  folded hc := h.folded (hr.append hc)
 
 private theorem replicate_allValid {Γ : BC.LftCtx} {σ : BC.Value} {n : Nat}
     (h : σ.AllValidLifetimes Γ) : ∀ τ ∈ List.replicate n σ, τ.AllValidLifetimes Γ := by
@@ -807,26 +812,48 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact vs[i].cyclicSnapshot_image_allValid_eh _ (Values.AllValidLifetimes.get_eh_ecs hal i hi)
         (hb.subread (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs τ_h_0? =>
       have hfields : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
-      simp only [Bool.or_true, Value.toBC, BC.Value.AllValidLifetimes_cons,
-          ← BC.Values.allValidLifetimes_iff]
-      rw [BC.Values.allValidLifetimes_iff]
-      intro x hx
-      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hx
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hd
-      have hi₀ : i < vs.length := by
-        simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
-      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
-      rw [SnapTable.realizeFields_getElem, Values.cyclicSnapshot_get bases true A vs i hi₀]
-      exact (bases.realizeAt_realized true A T n cons αs τs i _).toBC_allValid hb.declsWf
-        (vs[i].cyclicSnapshot_image_allValid_eh _
-          (Values.AllValidLifetimes.get_eh_ecs hfields i hi₀)
-          (hb.subread (.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))))
+        | none => exact hal.1
+        | some αs => exact hal.2.2.1
+      have hexposed : (BC.Value.cons T n τs ((bases.realizeFields true A T n
+          (cons || !ηs.isEmpty) αs τs (Values.cyclicSnapshot bases true A vs)).map
+            Value.toBC)).AllValidLifetimes Γ := by
+        rw [BC.Value.AllValidLifetimes_cons]
+        intro x hx
+        obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hx
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hd
+        have hi₀ : i < vs.length := by
+          simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+        rw [SnapTable.realizeFields_getElem, Values.cyclicSnapshot_get bases true A vs i hi₀]
+        exact (bases.realizeAt_realized true A T n (cons || !ηs.isEmpty) αs τs i _).toBC_allValid
+          hb.declsWf
+          (vs[i].cyclicSnapshot_image_allValid_eh _
+            (Values.AllValidLifetimes.get_eh_ecs hfields i hi₀)
+            (hb.subread (.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))))
+      cases cons with
+      | true =>
+          simpa only [Bool.true_or, Value.toBC] using hexposed
+      | false =>
+          cases hη : ηs.isEmpty with
+          | true =>
+              simpa only [Bool.false_or, Bool.and_true, hη, Value.toBC] using hexposed
+          | false =>
+              cases αs with
+              | none => exact (hb.folded (.base rfl rfl)).elim
+              | some αs =>
+                  simp only [Bool.false_or, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
+                    Value.toBC, hη]
+                  rw [BC.Value.AllValidLifetimes_adt]
+                  refine ⟨?_, hal.2.1⟩
+                  intro α hα
+                  simp only [List.bind_eq_flatMap, List.pure_def, List.mem_flatMap,
+                    List.mem_singleton] at hα
+                  obtain ⟨a, ha, rfl⟩ := hα
+                  exact BC.LftLiveOptV_ofOpt.mpr (hal.1 a ha)
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -950,11 +977,15 @@ theorem Value.cyclicSnapshot_allValid
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact cs[i].cyclicSnapshot_allValid hidden _ (Values.AllValidLifetimes.get hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs τ_h_0? =>
       have hfields : Values.AllValidLifetimes Γ cs := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
+        | none => exact hal.1
+        | some αs => exact hal.2.2.1
+      have hηs : ∀ η ∈ ηs, BC.LftLive Γ η := by
+        cases αs with
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.1
       have hout : Values.AllValidLifetimes Γ (Values.cyclicSnapshot bases hidden A cs) := by
         apply Values.snapshot_allValid
         intro i hi
@@ -962,13 +993,13 @@ theorem Value.cyclicSnapshot_allValid
         exact cs[i].cyclicSnapshot_allValid hidden _ (Values.AllValidLifetimes.get hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       have hout' := bases.realizeFields_allValid hb.declsWf (hidden := hidden) (A := A) (T := T)
-        (n := n) (cons := cons) (αs := αs) (τs := τs) hout
+        (n := n) (cons := cons || !ηs.isEmpty) (αs := αs) (τs := τs) hout
       dsimp only
       split
-      · exact hout'
+      · exact ⟨hout', hηs⟩
       · cases αs with
-        | none => exact hout'
-        | some αs => exact ⟨hal.1, hal.2.1, hout'⟩
+        | none => exact ⟨hout', hηs⟩
+        | some αs => exact ⟨hal.1, hal.2.1, hout', hal.2.2.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1085,11 +1116,15 @@ theorem Value.cyclicSnapshot_allValid_ecs
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact cs[i].cyclicSnapshot_allValid_ecs hidden _ (Values.AllValidLifetimes.get_ecs hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs τ_h_0? =>
       have hfields : Values.AllValidLifetimes Γ (Values.eraseCyclicSets cs) := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
+        | none => exact hal.1
+        | some αs => exact hal.2.2.1
+      have hηs : ∀ η ∈ ηs, BC.LftLive Γ η := by
+        cases αs with
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.1
       have hout : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.cyclicSnapshot bases hidden A cs)) := by
         apply Values.snapshot_allValid_ecs
@@ -1099,13 +1134,13 @@ theorem Value.cyclicSnapshot_allValid_ecs
           (Values.AllValidLifetimes.get_ecs hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       have hout' := bases.realizeFields_allValid_ecs hb.declsWf (hidden := hidden) (A := A) (T := T)
-        (n := n) (cons := cons) (αs := αs) (τs := τs) hout
+        (n := n) (cons := cons || !ηs.isEmpty) (αs := αs) (τs := τs) hout
       dsimp only
       split
-      · exact hout'
+      · exact ⟨hout', hηs⟩
       · cases αs with
-        | none => exact hout'
-        | some αs => exact ⟨hal.1, hal.2.1, hout'⟩
+        | none => exact ⟨hout', hηs⟩
+        | some αs => exact ⟨hal.1, hal.2.1, hout', hal.2.2.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1227,12 +1262,16 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       exact cs[i].cyclicSnapshot_allValid_eh_ecs hidden _
         (Values.AllValidLifetimes.get_eh_ecs hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs τ_h_0? =>
       have hfields : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes cs)) := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
+        | none => exact hal.1
+        | some αs => exact hal.2.2.1
+      have hηs : ∀ η ∈ ηs, BC.LftLive Γ η := by
+        cases αs with
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.1
       have hout : Values.AllValidLifetimes Γ (Values.eraseCyclicSets
           (Values.eraseHiddenLoanLifetimes (Values.cyclicSnapshot bases hidden A cs))) := by
         apply Values.snapshot_allValid_eh_ecs
@@ -1242,13 +1281,13 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
           (Values.AllValidLifetimes.get_eh_ecs hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       have hout' := bases.realizeFields_allValid_eh_ecs hb.declsWf (hidden := hidden) (A := A) (T := T)
-        (n := n) (cons := cons) (αs := αs) (τs := τs) hout
+        (n := n) (cons := cons || !ηs.isEmpty) (αs := αs) (τs := τs) hout
       dsimp only
       split
-      · exact hout'
+      · exact ⟨hout', hηs⟩
       · cases αs with
-        | none => exact hout'
-        | some αs => exact ⟨hal.1, hal.2.1, hout'⟩
+        | none => exact ⟨hout', hηs⟩
+        | some αs => exact ⟨hal.1, hal.2.1, hout', hal.2.2.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1260,7 +1299,7 @@ decreasing_by
     validity in ANY source lifetime set, including the frozen-only context of
     outer frames: the rollback views are erasures, which keep validity. -/
 theorem Value.snapshot_lives_of_partners
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value} (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ)
     (hal : v.AllValidLifetimes Γ')
@@ -1278,20 +1317,24 @@ theorem Value.snapshot_lives_of_partners
   crb hr := (hb.crb hr).1.allValidLifetimes hD Γ' (hal.read hr).2.2.2.2.2.1
   erase F x y hx := (hb.erase F x y).allValidLifetimes hD Γ' hx
   declsWf := hb.decls ▸ hD
+  folded hr := by
+    obtain ⟨T_d, -, hshape, -⟩ := (hw.read hr).1
+    exact absurd (hshape.mpr rfl) Bool.false_ne_true
 
 /-- The fields of an ADT value have valid lifetimes when the value has. -/
 theorem Value.AllValidLifetimes.adt_fields {Γ : BC.LftCtx} {T : String} {n : Nat}
     {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} (h : (Value.adt T n cons αs? τs vs).AllValidLifetimes Γ) :
+    {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
+    (h : (Value.adt T n cons αs? τs vs ηs τ_h_0?).AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by
   cases αs? with
-  | none => exact h
-  | some αs => exact h.2.2
+  | none => exact h.1
+  | some αs => exact h.2.2.1
 
 /-- The table entries a snapshot of `v` materializes have valid lifetimes when
     `v` has: the bases come with their validity, and the views are erasures. -/
 theorem Value.SnapshotBounds.lives
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value} (hD : D.WellFormed)
     (hb : v.SnapshotBounds D Δ Γ Α bases) :
     v.SnapshotLives Γ bases where
@@ -1302,10 +1345,11 @@ theorem Value.SnapshotBounds.lives
   crb hr := (hb.crb hr).1.allValidLifetimes hD Γ (hb.live.read hr).2.2.2.2.2.1
   erase F x y hx := (hb.erase F x y).allValidLifetimes hD Γ hx
   declsWf := hb.decls ▸ hD
+  folded := hb.folded
 
 /-- The snapshot of a value within its bounds has valid lifetimes. -/
 theorem Value.SnapshotBounds.snapshot_allValid
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value} (hD : D.WellFormed)
     (hb : v.SnapshotBounds D Δ Γ Α bases) (hidden : Bool) (A : BC.LftSet) :
     (v.cyclicSnapshot bases hidden A).AllValidLifetimes Γ :=

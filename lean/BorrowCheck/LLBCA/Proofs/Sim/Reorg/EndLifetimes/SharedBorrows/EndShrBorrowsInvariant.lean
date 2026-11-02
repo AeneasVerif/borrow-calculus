@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 namespace BorrowCheck.LLBCA
 
 structure Value.EndHardShrResult
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (Ξ : BC.LftCtx)
     (source : Value) (allowDead : Bool := false) : Prop where
   wellFormed :
@@ -33,7 +33,7 @@ private theorem Values.endHardShrBorrows_eq_map
       simp only [Values.endHardShrBorrows, List.map_cons, ih]
 
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       Value.WellFormed D Δ Γ Α vs[i] allowDead) :
     Values.WellFormed D Δ Γ Α vs allowDead := by
@@ -47,13 +47,13 @@ private theorem Values.WellFormed.of_get {Δ : TyVarCtx}
           rw [List.getElem_cons_succ] at hsucc
           exact hsucc)
 
-theorem Value.Frozen.endHardShrBorrows_eq
+theorem Value.FrozenIn.endHardShrBorrows_eq
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx} {v : Value}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
-    (hfrozen : v.Frozen Γ) :
+    (hfrozen : v.FrozenIn Γ) :
     v.endHardShrBorrows Ξ = v := by
   have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
-      v.Frozen Γ → v.endHardShrBorrows Ξ = v := by
+      v.FrozenIn Γ → v.endHardShrBorrows Ξ = v := by
     intro n
     induction n with
     | zero =>
@@ -77,7 +77,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
             simp only [Value.endHardShrBorrows]
             rw [ih (by simp_all; omega) hfrozen.2.2.1]
         | var name inner =>
-            change inner.Frozen Γ at hfrozen
+            change inner.FrozenIn Γ at hfrozen
             simp only [Value.endHardShrBorrows]
             congr 1
             apply ih ?_ hfrozen
@@ -91,7 +91,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
               Values.endHardShrBorrows_eq_map]
             congr 1
             have listKey : ∀ vs : List Value,
-                Values.Frozen Γ vs →
+                Values.FrozenIn Γ vs →
                 sizeOf (Value.tuple vs) < n + 1 →
                 vs.map (Value.endHardShrBorrows Ξ) = vs := by
               intro vs
@@ -139,7 +139,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
             cases inner with
             | none => rfl
             | some inner =>
-                change inner.Frozen Γ at hfrozen
+                change inner.FrozenIn Γ at hfrozen
                 simp only [Value.endHardShrBorrows]
                 congr 2
                 apply ih ?_ hfrozen
@@ -155,7 +155,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
               Values.endHardShrBorrows_eq_map]
             congr 1
             have listKey : ∀ vs : List Value,
-                Values.Frozen Γ vs →
+                Values.FrozenIn Γ vs →
                 sizeOf (Value.tuple vs) < n + 1 →
                 vs.map (Value.endHardShrBorrows Ξ) = vs := by
               intro vs
@@ -171,6 +171,20 @@ theorem Value.Frozen.endHardShrBorrows_eq
             exact listKey vs hfrozen.1
               (by simp at hsize ⊢; omega)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
+
+theorem Value.Frozen.endHardShrBorrows_eq
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {v : Value}
+    (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
+    (hhidLive : Γ.hidden ⊆ Γ.live)
+    (hfrozen : v.Frozen Γ) :
+    v.endHardShrBorrows Ξ = v := by
+  refine Value.FrozenIn.endHardShrBorrows_eq (fun α hα => ?_) hfrozen
+  cases hdead α hα with
+  | mem hn =>
+      refine .mem fun hl => hn ?_
+      rcases Finset.mem_union.mp hl with h | h
+      · exact h
+      · exact hhidLive h
 
 private theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
     {vs : List Value}
@@ -273,7 +287,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
             exact ih (v := inner) (sizeOf inner) (by
               simp at hsize ⊢
               omega) hvalid rfl
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs τ_h_0? =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
         have hfields : Values.AllValidLifetimes Γ
@@ -288,14 +302,15 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
                 (hvalid.read (.fieldAdt rfl (List.getElem?_eq_getElem hiSource)
                   rfl (.base rfl rfl))) rfl)
         cases αs with
-        | none => exact hfields
-        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hfields⟩
+        | none => exact ⟨hfields, hvalid.2⟩
+        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hfields, hvalid.2.2.2.1, hvalid.2.2.2.2⟩
 
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
+    {Γ : LftCtx} {Ξ : BC.LftCtx}
     (hD : D.WellFormed)
-    (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α)) :
+    (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
+    (hhidLive : Γ.hidden ⊆ Γ.live) :
     ∀ {Α : BC.LftSet} {allowDead : Bool} {v : Value},
       v.WellFormed D Δ Γ Α allowDead → ∀ {Γv : BC.LftCtx}, v.AllValidLifetimes Γv →
       Value.EndHardShrResult D Δ Γ Α Ξ v allowDead := by
@@ -396,7 +411,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hwrapWf : (Value.var name inner).WellFormed D Δ Γ Α allowDead := hwf
         obtain ⟨_, _, _, _, hfrozen, _⟩ := hwf
         have heq :=
-          Value.Frozen.endHardShrBorrows_eq hdead hfrozen
+          Value.Frozen.endHardShrBorrows_eq hdead hhidLive hfrozen
         change inner.endHardShrBorrows Ξ = inner at heq
         have hwhole :
             (Value.var name inner).endHardShrBorrows Ξ =
@@ -498,7 +513,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (inner.endHardShrBorrows Ξ) τ_f :=
           BC.Subtype.trans
               ((hinner.subtypeBack.mono
-                (BC.Ctx.Le.kill_self Γ _)).of_empty_alpha)
+                (LftCtx.ctxLe_kill_self Γ _)).of_empty_alpha)
               hwf.2.2.1
         /- The virtual mutable loan states forgettability at `∅` while its
            well formedness sits at the ambient `Α`, and
@@ -624,18 +639,18 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.bot τ hwf.to_allowDead
                 htargetWf.to_allowDead⟩
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs τ_h_0? =>
         have hvsAdt : Values.AllValidLifetimes Γv vs := by
           cases αs with
-          | none => exact hval
-          | some _ => exact hval.2.2
+          | none => exact hval.1
+          | some _ => exact hval.2.2.1
         have hresults : ∀ i (hi : i < vs.length),
             Value.EndHardShrResult D Δ Γ Α Ξ vs[i] allowDead := by
           intro i hi
           exact ih (sizeOf vs[i]) (by
             have hlt := Values.getElem_sizeOf_lt vs i hi
             simp at hsize
-            omega) (Values.WellFormed.get hwf.2.1 i hi)
+            omega) (Values.WellFormed.get hwf.1 i hi)
               (Values.AllValidLifetimes.get hvsAdt i hi) rfl
         have hfieldsWf :
             Values.WellFormed D Δ Γ Α
@@ -646,35 +661,34 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (hresults i hiSource).wellFormed)
         have htargetWf :
             (Value.adt T n? cons αs τs
-              (vs.map (Value.endHardShrBorrows Ξ))).WellFormed
+              (vs.map (Value.endHardShrBorrows Ξ)) ηs τ_h_0?).WellFormed
               D Δ Γ Α allowDead := by
-          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
-            hnnlt, hctor⟩, _, hwfa⟩ := hwf
-          simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
-            hfieldsWf, hwfa⟩
-          · intro τf hτf
-            obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
-            refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
-              fun hconsFalse k hk hk' => ?_⟩
-            · have hkSource : k < vs.length := by simpa using hk
-              have hset :
-                  (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
-                    vs[k].endHardShrBorrows Ξ := by
-                simp only [List.getElem_map]
-              rw [hset]
-              exact (hresults k hkSource).shared.compatType hD
-                (hcompat k hkSource hk')
-            · have hkSource : k < vs.length := by simpa using hk
-              have hsub_v :=
-                htyped hconsFalse k hkSource hk'
-              have hset :
-                  (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
-                    vs[k].endHardShrBorrows Ξ := by
-                simp only [List.getElem_map]
-              rw [hset]
-              have hback := (hresults k hkSource).subtypeBack
-              exact BC.Subtype.trans hback.of_empty_alpha hsub_v
+          obtain ⟨-, hτsWf, T_d, hd, hshape, hn, hτ, hα, hηs, hfold, hlenf, hcompat, htyped,
+            hpin, hpinNone⟩ := hwf
+          refine ⟨hfieldsWf, hτsWf, T_d, hd, hshape, hn, hτ, hα, hηs, hfold,
+            by simpa using hlenf, ?_, ?_, hpin, hpinNone⟩
+          · dsimp only
+            intro k hk hk'
+            have hkSource : k < vs.length := by simpa using hk
+            have hset :
+                (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
+                  vs[k].endHardShrBorrows Ξ := by
+              simp only [List.getElem_map]
+            rw [hset]
+            exact (hresults k hkSource).shared.compatType hD
+              (hcompat k hkSource hk')
+          · intro αs' hαs'
+            dsimp only
+            intro k hk hk'
+            have hkSource : k < vs.length := by simpa using hk
+            have hsub_v := htyped αs' hαs' k hkSource hk'
+            have hset :
+                (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
+                  vs[k].endHardShrBorrows Ξ := by
+              simp only [List.getElem_map]
+            rw [hset]
+            have hback := (hresults k hkSource).subtypeBack
+            exact BC.Subtype.trans hback.of_empty_alpha hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

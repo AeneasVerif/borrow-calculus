@@ -17,7 +17,7 @@ private theorem copy_list_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨w' :: ws', .cons hc hcs, .cons ht hts⟩
 
 /-- Copy preserves arbitrary supplied target layouts, including the SB view adjustment. -/
-theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (hΔc : Δ.TypesClosed) (h : Copy D Δ Γ v v') :
     D.WellFormed → ∀ {w : LLBC.Value},
       v.WeakWellFormed D Δ → ToLLBC D Δ v w →
@@ -91,8 +91,8 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact hcopies.get hi (by simpa only [← hcopies.length_eq] using hi)
       · rw [ToLLBC.cases_iff]
         exact ⟨ws', rfl, hrels⟩
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc hd hshape' hlenτ
-      hcompat hfold ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' ηs τ_h_0? hv hv' hlen hc hnil hd
+      hshape' hlenτ hcompat hfold ih =>
       intro hD w hw he
       subst hv; subst hv'
       rw [ToLLBC.cases_iff] at he
@@ -111,7 +111,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         apply List.forall₂_of_length_eq_of_get (hlenτ.symm.trans hτs.length_eq)
         intro j hj hj₁
         have hj₀ : j < τs.length := by omega
-        have harity := (hw.2.2 _ (List.getElem_mem hj₀)).toL.arityOk
+        have harity := (hw.2.2.1 _ (List.getElem_mem hj₀)).toL.arityOk
         exact (Call.compat_layout hD harity (hcompat j hj₀)).symm.trans
           (hτs.get hj₀ hj₁)
       refine ⟨.adt T n τs₁ ws', .adt rfl rfl hcopies.length_eq ?_, ?_⟩
@@ -151,7 +151,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ih hD hw.2.1 he
 
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
+    {Γ : LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hc : Copy D Δ Γ v v') (he : ToLLBC D Δ v w) :
     ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by

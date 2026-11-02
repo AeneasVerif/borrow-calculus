@@ -22,8 +22,8 @@ theorem Outcome.SimWithSymbols.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
   | outOfFuel => trivial
   | abort => trivial
   | state r Γ' Ω' =>
-      obtain ⟨hinv, σ', hinj, hmem⟩ := h
-      exact ⟨hinv, σ', hinj, hOut hmem⟩
+      obtain ⟨hseal, hinv, σ', hinj, hmem⟩ := h
+      exact ⟨hseal, hinv, σ', hinj, hOut hmem⟩
 
 /-- Specialize the universally quantified input namespace to identity. -/
 theorem StmtSim.withSymbols_id {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -53,7 +53,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     {τs : List Value} (hd : D.HasTypeDecl T T_d)
     (hlen : τs.length = T_d.typeVars.length)
     (hmv : Value.isMoveable D Δ (.adt T (αs.map LftVar.ofOpt) τs))
-    (n : Nat) {σ : Value} (hσ : σ ∈ T_d.fieldTypes n αs τs) :
+    (n : Nat) {γs : List (Option Lifetime)} {σ : Value} (hσ : σ ∈ T_d.fieldTypes n αs τs γs) :
     σ.isMoveable D Δ := by
   obtain ⟨_, T_dm, C, hdm, hmove, hsel⟩ := Value.isMoveable_adt.mp hmv
   rw [hdm.unique hd] at hmove
@@ -66,10 +66,10 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : f.isMoveable D T_d.tyVarCtxMove :=
     hwfT.2.2.2.1 C hmove _ hctor f hf
-  refine Value.isMoveable_substDecl hlen ?_ f hdecl
+  refine Value.isMoveable_substDecl (T_d := T_d.ctorBinders n) hlen ?_ f hdecl
   intro j hj hjmove hj'
-  simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, Set.mem_union,
-    Set.mem_ofPred_eq] at hjmove
+  simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, TypeDecl.ctorBinders,
+    Set.mem_union, Set.mem_ofPred_eq] at hjmove hj ⊢
   rcases hjmove with ⟨_, _, _, heq⟩ | ⟨i, hi, C', hmove', hC', heq⟩
   · injection heq with _ hc
     simp at hc
@@ -77,7 +77,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     rw [hmove] at hmove'
     injection hmove' with hCC
     subst hCC
-    have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.1 hi hj hname.symm
+    have hij : i = j := getElem_name_inj hwfT.1.typeVars_nodup hi hj hname.symm
     subst hij
     exact hsel i hj' hC'
 
@@ -550,7 +550,7 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact fun k hk =>
               Or.inl ⟨_, (hfields k hk).toSubtype,
                 hmv _ (List.getElem_mem (by omega))⟩
-        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ hn hfeq hlenυ hfields =>
+        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ hn _ hfeq hlenυ hfields =>
             injection he₀ with hT hn' hτ heμ
             subst hT; subst hn'; subst hτ; subst heμ; subst he₁
             obtain rfl := hd.unique hdg
@@ -579,6 +579,117 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
               (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
         | tuple he | adt he | adtStruct he | adtStructAdt he
+        | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
+            exact absurd he (by simp)
+  exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
+
+/-- **Folded-ADT inversion** at a constructor with existential lifetimes. A folded ADT
+    below a moveable type is forgettable, or every declared field type of the
+    constructor `n`, at any instantiation `γ⃗` of its existential lifetimes, has a
+    moveable super-type. Subtype-Adt-Struct and its round trip do not apply, since they
+    need a constructor without existential lifetimes. -/
+theorem Subtype.isMoveable_inv_adt {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {T : String} {αs : List (Option Lifetime)}
+    {τs : List Value} {τ₀ : Value} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
+    (hlenτ : τs.length = T_d.typeVars.length) {n : Nat} (hn : n < T_d.constructors.length) (hex : T_d.ctorExists n ≠ [])
+    (h : SubtypeTF D Δ Γ Α (.adt T (αs.map LftVar.ofOpt) τs) τ₀) (hmv : τ₀.isMoveable D Δ) :
+    Forgettable D Δ Γ Α false (.adt T (αs.map LftVar.ofOpt) τs) ∨
+      ∀ (γs : List (Option Lifetime)) k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+        ∃ ρ, Subtype D Δ Γ Α (T_d.fieldTypes n αs τs γs)[k] ρ ∧ ρ.isMoveable D Δ := by
+  have key : ∀ nn, ∀ {τ : Value}, sizeOf τ < nn →
+      SubtypeTF D Δ Γ Α (.adt T (αs.map LftVar.ofOpt) τs) τ → τ.isMoveable D Δ →
+      Forgettable D Δ Γ Α false (.adt T (αs.map LftVar.ofOpt) τs) ∨
+        ∀ (γs : List (Option Lifetime)) k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+          ∃ ρ, Subtype D Δ Γ Α (T_d.fieldTypes n αs τs γs)[k] ρ ∧ ρ.isMoveable D Δ := by
+    intro nn
+    induction nn with
+    | zero => intro τ hs; omega
+    | succ nn ih =>
+        intro τ hs h hmv
+        cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | fnPtr he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
+        | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
+        | resLoanRight he _ _ _ hsub =>
+            subst he
+            simp only [Value.isMoveable_resLoan] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (Value.isMoveable_mutLoan.mpr ⟨hmv.2.1, hmv.2.2⟩)
+        | resBorrowRight he hsub =>
+            subst he
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (.mutBorrow rfl)
+        | refl he =>
+            subst he
+            exact Or.inr fun γs k hk => ⟨_, .refl rfl,
+              TypeDecl.fieldTypes_isMoveable hD hd hlenτ hmv n (List.getElem_mem hk)⟩
+        | bot he _ hf _ _ =>
+            subst he
+            exact Or.inl hf
+        | @adt _ _ _ _ _ _ _ αs' _ τs' he₀ he₁ hdg hlenα hα hlenτ' hτ hcall hwf' hwf =>
+            injection he₀ with hT heα heτ
+            rw [LftVar.map_ofOpt_inj] at heα
+            subst hT heα heτ he₁
+            obtain rfl := hd.unique hdg
+            have hargs : ∀ v ∈ τs, v.WellFormed D Δ := by
+              intro v hv
+              obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+              exact hwf j hj
+            have hargs' : ∀ v ∈ τs', v.WellFormed D Δ := by
+              intro v hv
+              obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+              exact hwf' j hj
+            have hok : SubstWfOk D T_d Δ τs τs' :=
+              ⟨hD, hlenτ.symm, hlenτ.symm.trans hlenτ', fun v hv => (hargs v hv).toL,
+                fun v hv => (hargs' v hv).toL,
+                List.ext_getElem (by simpa using hlenτ') fun j hj _ => by
+                  simp only [List.getElem_map]
+                  exact (hτ j (by simpa using hj)).toSubtypeV.toShape,
+                fun v hv => (hargs v hv).closed, fun v hv => (hargs' v hv).closed⟩
+            refine Or.inr fun γs k hk => ⟨_, TypeDecl.fieldTypes_subtype (γs := γs)
+              (hD.consistent hd) (hD.wfVarianceCond hd) (hD.wellFormedCtors hd) (hD.wfCall hd)
+              hok hlenα hα hlenτ' (fun j hj => ?_) hargs hargs' k hk, ?_⟩
+            · unfold TypeDecl.adtMode
+              split
+              · exact hcall j hj ‹_›
+              · exact (hτ j hj).toSubtypeV
+            · exact TypeDecl.fieldTypes_isMoveable hD hd (hlenτ'.symm.trans hlenτ) hmv n
+                (List.getElem_mem _)
+        | adtStruct he₀ he₁ hdg _ hone hex0 =>
+            injection he₀ with hT
+            subst hT
+            obtain rfl := hd.unique hdg
+            exact absurd (by rw [show n = 0 by omega]; exact hex0) hex
+        | adtStructAdt he₀ he₁ hdg hone hex0 =>
+            injection he₀ with hT
+            subst hT
+            obtain rfl := hd.unique hdg
+            exact absurd (by rw [show n = 0 by omega]; exact hex0) hex
+        | mutLoanRight he heτ hsub _ =>
+            subst he; subst heτ
+            simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
+            obtain ⟨hnone, hmv'⟩ := hmv
+            subst hnone
+            simp only [LftCtx.kill] at hsub
+            exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
+        | mutLoanSame he heτ hsub =>
+            subst he; subst heτ
+            simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv
+            obtain ⟨_, hmv'⟩ := hmv
+            exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv'
+        | shrLoanRight he heτ hsub =>
+            subst he; subst heτ
+            simp only [Value.isMoveable_shrLoan, LftVar.monadLift_eq_none] at hmv
+            obtain ⟨hnone, hmv'⟩ := hmv
+            subst hnone
+            exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
+        | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
+        | tuple he | cons he | consAdt he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv

@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 
 namespace BorrowCheck.LLBCA
 
-def Value.HasTypeTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def Value.HasTypeTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (source target : Value) : Prop :=
   ∀ {τ : BC.Value}, HasType D Δ Γ ∅ source τ → HasType D Δ Γ ∅ target τ
 
@@ -32,7 +32,7 @@ theorem ReservedDescriptor.RelR.trans_types {D Δ Γ a b c}
 
 /-- Proof-only endpoint transport allowing relocation between bindings.
     Occurrence/path uniqueness is a separate obligation, not assumed here. -/
-structure Env.ReservedEndpointTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure Env.ReservedEndpointTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (source target : Env) : Prop where
   origin : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
     ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧

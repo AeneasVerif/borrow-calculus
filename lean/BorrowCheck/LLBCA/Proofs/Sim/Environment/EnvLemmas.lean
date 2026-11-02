@@ -35,7 +35,7 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : PathElems} {r : Va
   · intro h
     exact .base rfl h
 
-theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
+theorem PlaceEval.mapEnv {Γ : LftCtx} {Ω Ω' : Env} (f : Path → Path)
     (happend : ∀ (π : Path) (e : PathElem), f (π ++ [e]) = f π ++ [e])
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → EnvRead Ω' (f π) (.shrLoan vis ℓ α v))
@@ -104,7 +104,7 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
 /-- Place evaluation transported backwards along a path relation `R old new`
     compatible with extension: every jump target of the new environment is
     related to a jump target of the old one. -/
-theorem PlaceEval.mapEnvRel {Γ : BC.LftCtx} {Ω Ω' : Env} (R : Path → Path → Prop)
+theorem PlaceEval.mapEnvRel {Γ : LftCtx} {Ω Ω' : Env} (R : Path → Path → Prop)
     (happend : ∀ {π₀ π : Path} (e : PathElem), R π₀ π → R (π₀ ++ [e]) (π ++ [e]))
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω' π (.shrLoan vis ℓ α v) →
@@ -289,7 +289,7 @@ def Env.CycleFreePath (Ω : Env) (π : Path) : Prop :=
 
 /-- Actual restricted place evaluation supplies the ownership-safe path
     certificate and the complete two-family closure of its selected value. -/
-theorem Place.cycleSafe {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.cycleSafe {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {k : Capa} {v : Value} {π : Path}
     (hp : Place Γ Ω p k v π) (hc : Ω.ClosedCycles)
     (hk : k ≠ .immut ∧ ∀ α, k ≠ .deref α) :
@@ -305,17 +305,17 @@ theorem Place.cycleSafe {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
       subst r
       exact hs
 
-theorem Place.cycleFreePath {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.cycleFreePath {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path} (hp : Place Γ Ω p .mut v π) (hc : Ω.ClosedCycles) :
     Ω.CycleFreePath π :=
   (hp.cycleSafe hc ⟨(by intro h; cases h), (by intro α h; cases h)⟩).1
 
-theorem Place.noShrDeref_cycleFreePath {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.noShrDeref_cycleFreePath {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path} (hp : Place Γ Ω p .noShrDeref v π) (hc : Ω.ClosedCycles) :
     Ω.CycleFreePath π :=
   (hp.cycleSafe hc ⟨(by intro h; cases h), (by intro α h; cases h)⟩).1
 
-theorem Place.closedCycles {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.closedCycles {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path} (hp : Place Γ Ω p .mut v π) (hc : Ω.ClosedCycles) :
     v.ClosedCycles :=
   (hp.cycleSafe hc ⟨(by intro h; cases h), (by intro α h; cases h)⟩).2
@@ -366,7 +366,7 @@ def shiftPath : Path → Path
   obtain ⟨i, P⟩ := π
   rfl
 
-theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
+theorem PlaceEval.consAnon {Γ : LftCtx} {Ω : Env} {v₀ v v' : Value}
     {π π' : Path} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ (Env.consAnon v₀ Ω) (shiftPath π) v P k v' (shiftPath π') :=
@@ -384,7 +384,7 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     either visible (`≥ γ` by `sbToSl`) or hidden and then subsumed by the index
     (well-formedness); a cyclic jump resets the index to the stored set, which
     covers `γ` by the hypothesis `hjump` applied to the walk so far. -/
-theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {γ : Lifetime} (hlive : BC.LftLive Γ γ)
     {π_s : Path} {ℓ_s : LoanId} {g' : Lifetime} {v_s : Value}

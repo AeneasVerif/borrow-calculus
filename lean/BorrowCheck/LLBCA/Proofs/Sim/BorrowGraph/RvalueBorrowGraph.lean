@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
 
 namespace BorrowCheck.LLBCA
 
-theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
+theorem PlaceEval.read_at_output {Γ : LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω π v P k v' π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' v' := by
@@ -59,13 +59,13 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
       subst hv
       exact ih (hr.append (.fieldAdt rfl hget rfl (.base rfl rfl)))
 
-theorem Place.read_at_output {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.read_at_output {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {k : Capa} {v : Value} {π : Path} (hp : Place Γ Ω p k v π) :
     EnvRead Ω π v := by
   cases hp with
   | base hfind hlookup hp => exact hp.read_at_output (.base hlookup (.base rfl rfl))
 
-theorem Copy.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Copy D Δ Γ v w) :
     w.BorrowBound R := by
   apply w.borrowBound_of_reads
@@ -106,7 +106,7 @@ private theorem evalFields_borrowBound {R : LoanId → LoanId → Prop}
 
 /-- Actual operand evaluation only removes, relocates, copies, or retargets
     existing zero-distance dependency edges. -/
-theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} {R : LoanId → LoanId → Prop}
     (he : EvalOp D Δ Γ Ω op v Ω') (hb : Ω.BorrowBound R) :
     (Env.consAnon v Ω').BorrowBound R := by

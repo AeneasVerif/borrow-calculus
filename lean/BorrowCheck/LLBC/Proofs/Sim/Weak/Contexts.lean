@@ -27,6 +27,7 @@ theorem Env.WeakWellFormed.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     declsWf := h.declsWf
     tyVarsWf := h.tyVarsWf.mono h.declsWf hle
     bindingsWf := h.bindingsWf
+    strongAdt := h.strongAdt
     loanUnique := h.loanUnique
     borrowUnique := h.borrowUnique
     mlToMb := h.mlToMb
@@ -45,12 +46,14 @@ theorem Env.WeakWellFormed.same_lookups {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Ω.WeakWellFormed D Δ Γ)
     (he : ∀ i, Ω.lookup i = Ω'.lookup i) : Ω'.WeakWellFormed D Δ Γ := by
   have hback := fun i => (he i).symm
-  refine ⟨h.declsWf, h.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨h.declsWf, h.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hp
     have hl : Ω'.lookup i = some p.2 := by
       simp only [Env.lookup, List.getElem?_eq_getElem hi, hget, Option.map_some]
     exact h.read (EnvRead.base (π := ⟨i, []⟩) ((he i).trans hl) (.base rfl rfl))
+  · intro π v hr
+    exact h.strongAdt (hr.same_lookups hback)
   · intro π π' ℓ v v' hr hr' hid hid'
     exact h.loanUnique (hr.same_lookups hback) (hr'.same_lookups hback) hid hid'
   · intro π π' ℓ v v' hr hr' hid hid'
@@ -118,7 +121,7 @@ theorem Env.WeakWellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (h : Ω.WeakWellFormed D Δ Γ) (hg : BC.NoOutliveFrozen Γ Alpha) :
     Ω.WeakWellFormed D Δ (Γ.killSet Alpha) :=
-  ⟨h.declsWf, h.tyVarsWf.killSet hg, h.bindingsWf, h.loanUnique, h.borrowUnique,
+  ⟨h.declsWf, h.tyVarsWf.killSet hg, h.bindingsWf, h.strongAdt, h.loanUnique, h.borrowUnique,
     h.mlToMb, h.mbToMl, h.cmlToCmb, h.cmbToCml, h.rlRbCompat, h.crlCrbCompat⟩
 
 end BorrowCheck.LLBCA

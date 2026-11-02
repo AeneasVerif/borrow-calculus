@@ -41,7 +41,7 @@ def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
       BC.LftDead Γ α ∧ CurrentViewSpine Γ v Pi w
   | .tuple vs, .field f :: Pi, w =>
       ∃ h : f < vs.length, CurrentViewSpine Γ vs[f] Pi w
-  | .adt _ _ true _ _ vs, .field f :: Pi, w =>
+  | .adt _ _ true _ _ vs _ _, .field f :: Pi, w =>
       ∃ h : f < vs.length, CurrentViewSpine Γ vs[f] Pi w
   | _, _, _ => False
 

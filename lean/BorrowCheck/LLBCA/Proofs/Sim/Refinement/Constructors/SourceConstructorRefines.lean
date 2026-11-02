@@ -155,14 +155,14 @@ theorem SourceConstructorRefines.of_currentStep
     (hl : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
     (hwf : source.WellFormed D Δ) :
     SourceConstructorRefines D Γ source target := by
-  obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
+  obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, hex, ha, hwrite⟩ := h
   generalize hleaf : Value.adt T (αs.map LftVar.ofOpt) τs = leaf at ha
   generalize hcap : Capa.immut = k at ha
   induction ha generalizing target with
   | base hQ hv hPi =>
       subst hv; subst hPi; subst hleaf
       rw [hwrite.nil_inv]
-      exact .legacy (.fold hT hc)
+      exact .legacy (.fold hT hc hex)
   | derefBox hv hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv

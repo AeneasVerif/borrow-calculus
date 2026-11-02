@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
+public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 
 /-! # Wrapping a value in place in a fresh hidden shared loan
@@ -83,10 +84,10 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       vs[i]? = some c → HiddenWrapPath c P r →
       HiddenWrapPath (.tuple vs) (.field i :: P) r
   | adt : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value} {i : Nat} {c r : Value}
-      {P : PathElems},
+      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
+      {i : Nat} {c r : Value} {P : PathElems},
       vs[i]? = some c → HiddenWrapPath c P r →
-      HiddenWrapPath (.adt T n cons αs τs vs) (.field i :: P) r
+      HiddenWrapPath (.adt T n cons αs τs vs ηs τ_h_0?) (.field i :: P) r
 
 theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
     (h : HiddenWrapPath v P r) : Read v P r := by
@@ -192,10 +193,10 @@ theorem Write.inv_fieldTuple {vs : List Value} {i : Nat} {P : PathElems}
 
 theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {i : Nat} {P : PathElems}
-    {new out : Value} (h : Write (.adt T n cons αs τs vs) (.field i :: P) new out) :
+    {vs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value} {i : Nat} {P : PathElems}
+    {new out : Value} (h : Write (.adt T n cons αs τs vs ηs τ_h_0?) (.field i :: P) new out) :
     ∃ c c', vs[i]? = some c ∧ Write c P new c' ∧
-      out = .adt T n cons αs τs (vs.set i c') := by
+      out = .adt T n cons αs τs (vs.set i c') ηs τ_h_0? := by
   cases h with
   | fieldAdt hv hl hp hout hw =>
       cases hv
@@ -206,6 +207,51 @@ theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
       exact ⟨_, _, hl, hw, hout⟩
   | _ => simp_all
 
+/-- Wrapping a sub-value into a shared loan keeps the hidden lists. -/
+theorem Write.hiddenLists_shrLoanWrap {root out v_a : Value} {Pi : PathElems}
+    {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
+    (hread : Read root Pi v_a) (hwrite : Write root Pi (.shrLoan vis ℓ β v_a) out) :
+    out.hiddenLists = root.hiddenLists := by
+  apply Value.hiddenLists_congr
+  intro η
+  constructor
+  · rintro ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hη⟩
+    rcases Write.read_cases hwrite hr with ⟨-, hr'⟩ | ⟨S, rfl, hS⟩ |
+        ⟨S, rfl, hSne, old, hold, hw⟩
+    · exact ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr', hη⟩
+    · cases hS with
+      | shrLoan hv hp hinner =>
+          cases hv
+          subst hp
+          exact ⟨Pi ++ _, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hread.append hinner, hη⟩
+      | base _ hv => cases hv
+      | _ => simp_all
+    · obtain ⟨υs₀, rfl⟩ := Write.adt_out_inv hw hSne rfl
+      exact ⟨R, T, n, cons, αs?, τs, υs₀, ηs, τ_h_0?, hold, hη⟩
+  · rintro ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hη⟩
+    by_cases hpre : Pi <+: R
+    · obtain ⟨S, rfl⟩ := hpre
+      obtain ⟨mid, hmid, hrest⟩ := hr.split
+      obtain rfl := Read.det hmid hread
+      exact ⟨Pi ++ (.loan :: S), T, n, cons, αs?, τs, υs, ηs, τ_h_0?,
+        (Write.readback hwrite).append (.shrLoan rfl rfl hrest), hη⟩
+    · by_cases hpre' : R <+: Pi
+      · obtain ⟨S, rfl⟩ := hpre'
+        have hS : S ≠ [] := by
+          rintro rfl
+          exact hpre (by simp)
+        obtain ⟨old, out', hreadOld, hwriteOld, hwriteOuter⟩ := Write.split hwrite
+        obtain rfl := Read.det hr hreadOld
+        cases hwriteOld with
+        | fieldAdt hv _ _ hout _ =>
+            cases hv
+            subst hout
+            exact ⟨R, T, n, cons, αs?, τs, _, ηs, τ_h_0?, Write.readback hwriteOuter, hη⟩
+        | base hP _ => exact absurd hP hS
+        | _ => simp_all
+      · exact ⟨R, T, n, cons, αs?, τs, υs, ηs, τ_h_0?,
+          (Write.read_disjoint_value hwrite ⟨hpre, hpre'⟩).mpr hr, hη⟩
+
 /-- Forgettability survives the wrap: a hidden shared loan is forgotten by
     forgetting its content, and the BC image under every borrow is unchanged. -/
 theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -215,7 +261,7 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hwrite : Write root Pi (.shrLoan false ℓ β v_a) out)
     (hf : Forgettable D Δ Γ Α ins root) :
     Forgettable D Δ Γ Α ins out := by
-  induction hpath generalizing Α ins out with
+  induction hpath generalizing Γ Α ins out with
   | base =>
       cases hwrite with
       | base _ hout =>
@@ -269,11 +315,16 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           subst hp
           subst hout
           cases hf with
-          | mutBorrow he hsub hin =>
+          | mutBorrow he hnl hHl hpre hsub hin =>
               cases he
-              refine .mutBorrow rfl ?_ (ih hw hin)
-              rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
-              exact hsub
+              have hlists := Write.hiddenLists_shrLoanWrap hinner.read hw
+              have hpre' := hpre
+              rw [← hw.toBC_congr hinner.read (by simp only [Value.toBC])] at hpre'
+              refine .mutBorrow rfl ?_ ?_ hpre' hsub (ih hw hin)
+              · rw [Value.NotInHiddenLists, hlists]
+                exact hnl
+              · rw [hlists]
+                exact hHl
           | _ => simp_all
       | _ => simp_all
   | fakeMutLoan hinner ih =>
@@ -310,11 +361,16 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           subst hp
           subst hout
           cases hf with
-          | resLoan he hsub hin hbc =>
+          | resLoan he hnl hHl hpre hsub hin hbc =>
               cases he
-              refine .resLoan rfl ?_ (ih hw hin) hbc
-              rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
-              exact hsub
+              have hlists := Write.hiddenLists_shrLoanWrap hinner.read hw
+              have hpre' := hpre
+              rw [← hw.toBC_congr hinner.read (by simp only [Value.toBC])] at hpre'
+              refine .resLoan rfl ?_ ?_ hpre' hsub (ih hw hin) hbc
+              · rw [Value.NotInHiddenLists, hlists]
+                exact hnl
+              · rw [hlists]
+                exact hHl
           | _ => simp_all
       | _ => simp_all
   | virtualMutLoan hinner ih =>
@@ -400,7 +456,7 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
       | _ => simp_all
-  | @adt T n cons αs τs vs i c r P hlookup hinner ih =>
+  | @adt T n cons αs τs vs ηs τ_h_0? i c r P hlookup hinner ih =>
       obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldAdt hwrite
       subst hout
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
@@ -595,7 +651,7 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         Values.WellFormed.get (by simpa only [Value.WellFormed] using hwfRoot) _ hi
       rw [hget] at hcompRoot
       exact ih hw hcompRoot (by simpa only [Value.alphaAt, hlookup] using hjust)
-  | @adt T n cons αs τs vs i c r P hlookup hinner ih =>
+  | @adt T n cons αs τs vs ηs τ_h_0? i c r P hlookup hinner ih =>
       obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldAdt hwrite
       subst hout
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
@@ -603,26 +659,30 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hc : target.toBC = vs[i].toBC := by
         rw [hget]
         exact hiddenWrap_toBC hinner hw
-      obtain ⟨⟨T_d, hd, hcons, hαs, hτs, hn, hall⟩, hvs, hτwf⟩ := hwfRoot
-      refine ⟨⟨T_d, hd, hcons, hαs, hτs, hn, fun τf hτf => ?_⟩,
-        Values.WellFormed.set hvs hi ?_, hτwf⟩
-      · obtain ⟨hlen, hcompat, hfold⟩ := hall τf hτf
-        refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hc' k hk hk' => ?_⟩
-        · by_cases hki : k = i
-          · subst k
-            simp only [List.getElem_set_self]
-            exact (hcompat i hi hk').hwrap_congr hc
-          · simp only [List.getElem_set_ne (fun h => hki h.symm)]
-            exact hcompat k (by simpa using hk) hk'
-        · by_cases hki : k = i
-          · subst k
-            simp only [List.getElem_set_self]
-            exact (hfold hc' i hi hk').hwrap_congr hc
-          · simp only [List.getElem_set_ne (fun h => hki h.symm)]
-            exact hfold hc' k (by simpa using hk) hk'
+      obtain ⟨hvs, hτwf, T_d, hd, hcons, hn, hτs, hαs, hηs, hfold, hlenf, hcompat, htype, hpin,
+        hpinNone⟩ := hwfRoot
+      refine ⟨Values.WellFormed.set hvs hi ?_, hτwf, T_d, hd, hcons, hn, hτs, hαs, hηs, hfold,
+        by simpa using hlenf, ?_, ?_, hpin, hpinNone⟩
       · have hcompRoot := Values.WellFormed.get hvs _ hi
         rw [hget] at hcompRoot
         exact ih hw hcompRoot (by simpa only [Value.alphaAt, hlookup] using hjust)
+      · dsimp only
+        intro k hk hk'
+        by_cases hki : k = i
+        · subst k
+          simp only [List.getElem_set_self]
+          exact (hcompat i hi hk').hwrap_congr hc
+        · simp only [List.getElem_set_ne (fun h => hki h.symm)]
+          exact hcompat k (by simpa using hk) hk'
+      · intro αs' hαs'
+        dsimp only
+        intro k hk hk'
+        by_cases hki : k = i
+        · subst k
+          simp only [List.getElem_set_self]
+          exact (htype αs' hαs' i hi hk').hwrap_congr hc
+        · simp only [List.getElem_set_ne (fun h => hki h.symm)]
+          exact htype αs' hαs' k (by simpa using hk) hk'
 
 private theorem Write.hiddenWrap_source_mutBorrow
     {source new : Value} {Pi : PathElems}

@@ -224,18 +224,19 @@ theorem Access.write_constructor_refinement
     {αs : List (Option Lifetime)} {τs : List Value}
     (ha : Access Γ source P k (.adt T (αs.map LftVar.ofOpt) τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hex : T_d.ctorExists c = [])
     (hlenα : αs.length = T_d.lifetimes.length)
-    (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
+    (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) target)
     (hl : source.AllValidLifetimes Γ)
     (hwf : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
   ha.write_shared_refinement
-    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
-      (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
+    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc hex rfl rfl
+      (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs [])[i]'hi from rfl)))
     (fun h => BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
       (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT
         (fun _ hα => LftLiveOptV_ofOpt.mp (h.unfoldStep.1 _ (List.mem_map_of_mem hα)))
-        h.unfoldStep.2 c (τ := τ) hτ)))
+        h.unfoldStep.2 c (γs := []) (by simp) (τ := τ) hτ)))
     hw hl hwf
 
 end BorrowCheck.BC

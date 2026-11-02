@@ -126,7 +126,7 @@ def Value.PendingFutureValid (Γ : BC.LftCtx) : Value → Prop
 def Env.PendingFuturesValid (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {π v}, EnvRead Ω π v → v.PendingFutureValid Γ
 
-theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
+theorem Value.NoHardPendingIn.pendingFutureValid {Γ : LftCtx} {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true) :
     v.PendingFutureValid Γ := by
   cases v with
@@ -142,13 +142,13 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr => trivial
 
-theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
+theorem Value.NoHardPendingIn.pendingFuturesValid {Γ : LftCtx} {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)
     {Q : PathElems} {w : Value} (hr : Read v Q w) (hD : D.WellFormed := by assumption) :
     w.PendingFutureValid Γ :=
   (hn.read hr).pendingFutureValid (hw.read_at hr)
 
-theorem Env.AllNoHard.pendingFuturesValid {Ω : Env} (hn : Ω.AllNoHard Γ)
+theorem Env.AllNoHard.pendingFuturesValid {Γ : LftCtx} {Ω : Env} (hn : Ω.AllNoHard Γ)
     (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid Γ := by
   intro π v hr
   exact (hn.read hr).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf)
@@ -305,7 +305,7 @@ theorem DirectSimpleEnd.pendingFuturesValid (h : DirectSimpleEnd Γ Ω Ω')
       exact hw.pendingFuturesValid hr hh
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
 theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
     DirectReorgEnd D Δ Γ Ω Ω' := by
   cases h with
@@ -414,7 +414,7 @@ theorem DirectSimpleEnd.allValid
     context, in particular at the frozen one
     (`doc/Proofs/llbca.typ`, § Environments). -/
 theorem DirectSimpleEnd.outerFramesFrozen
-    {Γ Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
     (hfrozen : Env.OuterFramesFrozen Γ' Ω) :
@@ -539,7 +539,7 @@ theorem SimpleReorgEnd.allValid
   | tail hprefix hlast ih =>
       exact hlast.allValid ih
 theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Ω Ω') :
     ReorgEnd D Δ Γ Ω Ω' := by
   induction h with
@@ -547,12 +547,110 @@ theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
   | tail hsteps hstep ih =>
       exact ih.trans (.single hstep.toDirect)
 
+/-- An ADT read after overwriting a non-ADT value by a non-ADT value with the same children
+    is an ADT read before, with the same hidden list. -/
+private theorem EnvWrite.adtRead_back_sameChildren {Ω Ω' : Env} {π q : Path} {old new : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
+    (hna : ∀ T n c a t u η p, new ≠ .adt T n c a t u η p)
+    (hch : ∀ e, new.childAt e = old.childAt e)
+    {T : String} {n : Nat} {c : Bool} {a : Option (List (Option Lifetime))}
+    {t : List BC.Value} {u : List Value} {ηs : List Lifetime} {p : Option BC.Value}
+    (hq : EnvRead Ω' q (.adt T n c a t u ηs p)) :
+    ∃ T₀ n₀ c₀ a₀ t₀ u₀ p₀, EnvRead Ω q (.adt T₀ n₀ c₀ a₀ t₀ u₀ ηs p₀) := by
+  rcases hw.adtRead_cases hq with ⟨-, u₀, hq₀⟩ | ⟨S, rfl, hS⟩
+  · exact ⟨_, _, _, _, _, _, _, hq₀⟩
+  · cases S with
+    | nil => exact absurd (hS.det (.base rfl rfl)).symm (hna _ _ _ _ _ _ _ _)
+    | cons e S =>
+        obtain ⟨child, hchild, hrest⟩ := Read.cons_iff.mp hS
+        rw [hch e] at hchild
+        obtain ⟨pos, P⟩ := π
+        exact ⟨_, _, _, _, _, _, _, hr.append (Read.cons_iff.mpr ⟨child, hchild, hrest⟩)⟩
+
+/-- A simple ending step keeps the hidden lists: its ADT reads are ADT reads before it. -/
+private theorem DirectSimpleEnd.adtRead_back {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω') {q : Path} {T : String} {n : Nat} {c : Bool}
+    {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+    {ηs : List Lifetime} {p : Option BC.Value}
+    (hq : EnvRead Ω' q (.adt T n c a t u ηs p)) :
+    ∃ T₀ n₀ c₀ a₀ t₀ u₀ p₀, EnvRead Ω q (.adt T₀ n₀ c₀ a₀ t₀ u₀ ηs p₀) := by
+  cases h with
+  | resLoanKeep hr _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | resBorrowKeep hr _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | cyclicResBorrowKeep hr _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | activatedResLoan hr _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | activatedResBorrow hr _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | deadMutBorrow hr _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | deadShrBorrow hr _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | shrBorrowKeep hr _ _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | shrLoan hr _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | mutBorrowKeep hr _ _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | cyclicMutBorrowKeep hr _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | fakeMutLoan hr _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+  | cyclicMutLoan hr _ _ hw =>
+      exact EnvWrite.adtRead_back_sameChildren hr hw (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hq
+
 private theorem Env.simpleEndStep
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
     (hall : Env.AllValidLifetimes Γ Ω)
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))
     (hfuture : Ω.PendingFuturesValid (Γ.killSet Alpha))
+    (hlists : ∀ {π : Path} {T : String} {n : Nat} {c : Bool}
+      {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+      {ηs : List Lifetime} {p : Option BC.Value},
+      EnvRead Ω π (.adt T n c a t u ηs p) → ∀ η ∈ ηs, BC.LftLive (Γ.killSet Alpha) η)
     (hpos : 0 < Ω.pendingCount (Γ.killSet Alpha)) :
     ∃ Ω',
       DirectSimpleEnd (Γ.killSet Alpha) Ω Ω' ∧
@@ -864,13 +962,21 @@ private theorem Env.simpleEndStep
               simp only [Value.pendingCount]
               rw [if_neg h0, if_pos h1]
               omega)⟩
+  | adtHidden hr hdead =>
+      subst hr
+      obtain ⟨η, hη, hd⟩ := hdead
+      exact absurd (hlists hread η hη) hd
 
 theorem Env.simpleEndRun
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
     (hall : Env.AllValidLifetimes Γ Ω)
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))
-    (hfuture : Ω.PendingFuturesValid (Γ.killSet Alpha)) :
+    (hfuture : Ω.PendingFuturesValid (Γ.killSet Alpha))
+    (hlists : ∀ {π : Path} {T : String} {n : Nat} {c : Bool}
+      {a : Option (List (Option Lifetime))} {t : List BC.Value} {u : List Value}
+      {ηs : List Lifetime} {p : Option BC.Value},
+      EnvRead Ω π (.adt T n c a t u ηs p) → ∀ η ∈ ηs, BC.LftLive (Γ.killSet Alpha) η) :
     ∃ Ω',
       SimpleReorgEnd (Γ.killSet Alpha) Ω Ω' ∧
       Env.AllValidLifetimes Γ Ω' ∧
@@ -885,10 +991,12 @@ theorem Env.simpleEndRun
     · have hpos : 0 < Ω.pendingCount (Γ.killSet Alpha) :=
         Nat.pos_of_ne_zero hz
       obtain ⟨Ω₁, hstep, hall₁, hhard₁, hlt⟩ :=
-        Env.simpleEndStep hall hhard hfuture hpos
+        Env.simpleEndStep hall hhard hfuture hlists hpos
       obtain ⟨Ω', hsteps, hall', hhard', hnone⟩ :=
         ih (Ω₁.pendingCount (Γ.killSet Alpha)) (by omega)
-          hall₁ hhard₁ (hstep.pendingFuturesValid hfuture) rfl
+          hall₁ hhard₁ (hstep.pendingFuturesValid hfuture) (fun hq η hη => by
+            obtain ⟨_, _, _, _, _, _, _, hq₀⟩ := hstep.adtRead_back hq
+            exact hlists hq₀ η hη) rfl
       exact ⟨Ω',
         Relation.ReflTransGen.trans
           (Relation.ReflTransGen.single hstep) hsteps,

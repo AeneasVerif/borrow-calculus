@@ -101,16 +101,14 @@ theorem Value.cyclicSnapshot_toBC
         exact cs[i].cyclicSnapshot_toBC bases _
           (hh.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+      simp only [Value.cyclicSnapshot, Bool.false_and, Bool.or_false, Bool.and_false,
+        Bool.false_eq_true, ↓reduceIte,
+        SnapTable.realizeFields_of_not _ _ (Or.inr (Or.inl rfl))]
       cases cons with
       | false =>
           cases αs with
-          | none | some αs =>
-              simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
-                Bool.false_eq_true, ↓reduceIte, Value.toBC]
-      | true =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
-            Bool.false_eq_true, ↓reduceIte, Value.toBC,
-            SnapTable.realizeFields_of_not _ _ (Or.inl rfl), hm]
+          | none | some αs => simp only [Value.toBC]
+      | true => simp only [Value.toBC, hm]
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -121,7 +119,7 @@ decreasing_by
 /-- A fully checked hidden preparation exists for every source binding, with
     the original BC environment and the complete counted invariant preserved. -/
 theorem Env.SimInvariant.hiddenCyclicSnapshot
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :

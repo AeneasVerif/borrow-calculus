@@ -24,14 +24,29 @@ theorem LftCtxWellFormed.live_eq_of_le {Γ Γ' : BC.LftCtx}
     exact BC.LftLe.not_le_none hα (hle.2.2 _ _ (.deadLe (.mem hdead)))
   · exact hle.1
 
+/-- The fixed-point context of BC's `Eval-Loop` as an LLBCα context: the hidden
+    lifetimes are those of the entry context (LLBCα `Γ ≤ Γ_f` keeps them). -/
+def LftCtx.loopCtx (Γ : LftCtx) (Γ_f : BC.LftCtx) : LftCtx where
+  toLftCtx := Γ_f
+  hidden := Γ.hidden
+
+/-- The first point of `hidden_wf` at the fixed-point context of a loop, when the
+    fixed point neither freezes nor constrains a hidden lifetime. -/
+theorem LftCtx.loopCtx_hidden {Γ : LftCtx} {Γ_f : BC.LftCtx} (hle : BC.LftCtx.Le Γ Γ_f)
+    (hhid : Γ.hidden ⊆ Γ.live)
+    (hΓfH : Γ.hidden ∩ Γ_f.frozen = ∅ ∧
+      ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ_f.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
+    (Γ.loopCtx Γ_f).HiddenCtxWf :=
+  ⟨fun α hα => hle.1 α (hhid hα), hΓfH⟩
+
 /-- The guarded BC entry has an actual checked LLBCα subtype realization at
     the source context, with the exact image and counted acyclicity. Context
     transport is separate: the operational subtype premise uses source Γ. -/
 theorem Env.exists_loop_entry_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Γ_f : BC.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hle : Γ.Le Γ_f)
+    (hle : BC.LftCtx.Le Γ Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁,
@@ -64,30 +79,30 @@ theorem Outcome.Sim.lift
       subst o'
       trivial
   | state r Γ Ω =>
-      obtain ⟨hinv, σ, hσ, hmem⟩ := h
+      obtain ⟨hseal, hinv, σ, hσ, hmem⟩ := h
       cases r with
       | unit => cases hlift
       | «return» =>
           simp only [Outcome.lift, Option.some.injEq] at hlift
           subst o'
-          exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+          exact ⟨hseal, hinv, σ, hσ, _, hmem, rfl⟩
       | «break» n =>
           cases n with
           | zero =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+              exact ⟨hseal, hinv, σ, hσ, _, hmem, rfl⟩
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+              exact ⟨hseal, hinv, σ, hσ, _, hmem, rfl⟩
       | «continue» n =>
           cases n with
           | zero => cases hlift
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+              exact ⟨hseal, hinv, σ, hσ, _, hmem, rfl⟩
 
 end BorrowCheck.LLBCA
 

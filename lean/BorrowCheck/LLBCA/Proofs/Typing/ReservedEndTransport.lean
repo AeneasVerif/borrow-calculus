@@ -13,21 +13,21 @@ def ReservedDescriptor.stableKey (d : ReservedDescriptor) :=
     ordinary subtype, a transformation may change the retained CRL current. The
     stored cyclic set is kept, so paired endpoints keep sharing it. -/
 def ReservedDescriptor.RelR (R : Value → Value → Prop)
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (a b : ReservedDescriptor) : Prop :=
   a.stableKey = b.stableKey ∧ BC.Subtype D Δ.toBC Γ ∅ b.contract a.contract ∧
     Option.Rel R a.fixedCurrent b.fixedCurrent ∧ a.cycleSet = b.cycleSet
 
 def ReservedRecord.RelR (R : Value → Value → Prop)
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (a b : ReservedRecord) : Prop :=
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (a b : ReservedRecord) : Prop :=
   a.1.borrowTrace = b.1.borrowTrace ∧ ReservedDescriptor.RelR R D Δ Γ a.2 b.2
 
 def Value.ReservedRecordsR (R : Value → Value → Prop)
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v w : Value) : Prop :=
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v w : Value) : Prop :=
   List.Forall₂ (ReservedRecord.RelR R D Δ Γ) v.reservedRecords w.reservedRecords
 
 theorem ReservedDescriptor.RelR.of_rel {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a b : ReservedDescriptor}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : ReservedDescriptor}
     (hrefl : ∀ v, R v v) (h : ReservedDescriptor.Rel D Δ Γ a b) :
     ReservedDescriptor.RelR R D Δ Γ a b := by
   have hk := h.1
@@ -43,19 +43,19 @@ theorem ReservedDescriptor.RelR.of_rel {R : Value → Value → Prop}
           | some v => exact .some (hrefl v)
 
 theorem Value.ReservedRecordsR.of_subtype {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v w : Value} (hrefl : ∀ v, R v v) (h : Subtype D Δ Γ Α Λ v w) :
     Value.ReservedRecordsR R D Δ Γ v w := by
   have hs := h.reservedRecords
   exact hs.imp (fun _ _ h => ⟨h.1, ReservedDescriptor.RelR.of_rel hrefl h.2⟩)
 
 theorem Value.ReservedRecordsR.refl {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (hrefl : ∀ v, R v v) (v : Value) :
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hrefl : ∀ v, R v v) (v : Value) :
     Value.ReservedRecordsR R D Δ Γ v v :=
   Value.ReservedRecordsR.of_subtype (Α := ∅) (Λ := ∅) hrefl (.refl rfl)
 
 theorem Value.ReservedRecordsR.trans {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w u : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w u : Value}
     (htrans : ∀ {a b c}, R a b → R b c → R a c)
     (h : Value.ReservedRecordsR R D Δ Γ v w)
     (h' : Value.ReservedRecordsR R D Δ Γ w u) :
@@ -87,7 +87,7 @@ theorem Value.ReservedRecordsR.trans {R : Value → Value → Prop}
   exact chain h h'
 
 theorem ReservedDescriptor.RelR.map {R S : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a b : ReservedDescriptor}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : ReservedDescriptor}
     (h : ReservedDescriptor.RelR R D Δ Γ a b) (hm : ∀ {v w}, R v w → S v w) :
     ReservedDescriptor.RelR S D Δ Γ a b := by
   refine ⟨h.1, h.2.1, ?_, h.2.2.2⟩
@@ -99,13 +99,13 @@ theorem ReservedDescriptor.RelR.map {R S : Value → Value → Prop}
   | some hr => exact .some (hm hr)
 
 theorem Value.ReservedRecordsR.map {R S : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : Value.ReservedRecordsR R D Δ Γ v w) (hm : ∀ {v w}, R v w → S v w) :
     Value.ReservedRecordsR S D Δ Γ v w := by
   exact h.imp (fun _ _ h => ⟨h.1, h.2.map hm⟩)
 
 theorem ReservedRecords.relR_prefix {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {rs ss : List ReservedRecord}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {rs ss : List ReservedRecord}
     (h : List.Forall₂ (ReservedRecord.RelR R D Δ Γ) rs ss) (e : PathElem) :
     List.Forall₂ (ReservedRecord.RelR R D Δ Γ) (ReservedRecords.prefix e rs) (ReservedRecords.prefix e ss) := by
   induction h with
@@ -117,7 +117,7 @@ theorem ReservedRecords.relR_prefix {R : Value → Value → Prop}
           simpa [PathElems.borrowTrace, List.filterMap_cons, PathElem.borrowTrace?] using h.1
 
 theorem Value.ReservedRecordsR.wrap {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w source target : Value} {e : PathElem}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w source target : Value} {e : PathElem}
     (h : Value.ReservedRecordsR R D Δ Γ v w)
     (hs : source.reservedRecords = ReservedRecords.prefix e v.reservedRecords)
     (ht : target.reservedRecords = ReservedRecords.prefix e w.reservedRecords) :
@@ -127,7 +127,7 @@ theorem Value.ReservedRecordsR.wrap {R : Value → Value → Prop}
   exact ReservedRecords.relR_prefix h e
 
 theorem ReservedRecords.relR_append {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {as bs cs ds : List ReservedRecord}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {as bs cs ds : List ReservedRecord}
     (h : List.Forall₂ (ReservedRecord.RelR R D Δ Γ) as bs)
     (h' : List.Forall₂ (ReservedRecord.RelR R D Δ Γ) cs ds) :
     List.Forall₂ (ReservedRecord.RelR R D Δ Γ) (as ++ cs) (bs ++ ds) := by
@@ -136,7 +136,7 @@ theorem ReservedRecords.relR_append {R : Value → Value → Prop}
   | cons h hs ih => exact .cons h ih
 
 theorem ReservedRecords.relR_prefix_left {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {rs ss : List ReservedRecord} {e : PathElem}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {rs ss : List ReservedRecord} {e : PathElem}
     (h : List.Forall₂ (ReservedRecord.RelR R D Δ Γ) rs ss) (he : e.borrowTrace? = none) :
     List.Forall₂ (ReservedRecord.RelR R D Δ Γ) (ReservedRecords.prefix e rs) ss := by
   induction h with
@@ -145,7 +145,7 @@ theorem ReservedRecords.relR_prefix_left {R : Value → Value → Prop}
       exact .cons ⟨by simpa [PathElems.borrowTrace, List.filterMap_cons, he] using h.1, h.2⟩ ih
 
 theorem ReservedRecords.relR_prefix_right {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {rs ss : List ReservedRecord} {e : PathElem}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {rs ss : List ReservedRecord} {e : PathElem}
     (h : List.Forall₂ (ReservedRecord.RelR R D Δ Γ) rs ss) (he : e.borrowTrace? = none) :
     List.Forall₂ (ReservedRecord.RelR R D Δ Γ) rs (ReservedRecords.prefix e ss) := by
   induction h with
@@ -154,7 +154,7 @@ theorem ReservedRecords.relR_prefix_right {R : Value → Value → Prop}
       exact .cons ⟨by simpa [PathElems.borrowTrace, List.filterMap_cons, he] using h.1, h.2⟩ ih
 
 theorem Values.reservedRecords_relR {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs ws : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {vs ws : List Value}
     (hlen : vs.length = ws.length)
     (h : ∀ i (hi : i < vs.length), Value.ReservedRecordsR R D Δ Γ vs[i] ws[i]) (offset : Nat) :
     List.Forall₂ (ReservedRecord.RelR R D Δ Γ) (Values.reservedRecords offset vs)
@@ -172,11 +172,11 @@ theorem Values.reservedRecords_relR {R : Value → Value → Prop}
             (ih (by simpa using hlen) (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi)) (offset + 1))
 
 def Env.ReservedRecordsRelR (R : Value → Value → Prop)
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   ∀ i, Option.Rel (Value.ReservedRecordsR R D Δ Γ) (Ω.lookup i) (Ω'.lookup i)
 
 theorem Env.ReservedRecordsRelR.lookup {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω') {i : Nat} {v : Value}
     (hl : Ω.lookup i = some v) :
     ∃ w, Ω'.lookup i = some w ∧ Value.ReservedRecordsR R D Δ Γ v w := by
@@ -190,7 +190,7 @@ theorem Env.ReservedRecordsRelR.lookup {R : Value → Value → Prop}
       | some hr => exact ⟨w, rfl, hr⟩
 
 theorem Env.ReservedRecordsRelR.lookup_back {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω') {i : Nat} {w : Value}
     (hl : Ω'.lookup i = some w) :
     ∃ v, Ω.lookup i = some v ∧ Value.ReservedRecordsR R D Δ Γ v w := by
@@ -204,7 +204,7 @@ theorem Env.ReservedRecordsRelR.lookup_back {R : Value → Value → Prop}
       | some hr => exact ⟨v, rfl, hr⟩
 
 theorem Value.ReservedRecordsR.origin {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w node : Value} {P : PathElems} {d : ReservedDescriptor}
     (hs : Value.ReservedRecordsR R D Δ Γ v w)
     (hr : Read w P node) (hd : node.reservedDescriptor = some d) :
@@ -220,7 +220,7 @@ theorem Value.ReservedRecordsR.origin {R : Value → Value → Prop}
   exact ⟨_, source, _, hr₀, hd₀, hp.2, hp.1⟩
 
 theorem Value.ReservedRecordsR.target {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w node : Value} {P : PathElems} {d : ReservedDescriptor}
     (hs : Value.ReservedRecordsR R D Δ Γ v w)
     (hr : Read v P node) (hd : node.reservedDescriptor = some d) :
@@ -236,7 +236,7 @@ theorem Value.ReservedRecordsR.target {R : Value → Value → Prop}
   exact ⟨_, target, _, hr₁, hd₁, hp.2, hp.1⟩
 
 theorem Env.ReservedRecordsRelR.origin {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω') {π : Path} {v : Value}
     {d : ReservedDescriptor} (hr : EnvRead Ω' π v) (hd : v.reservedDescriptor = some d) :
     ∃ ρ source d₀, EnvRead Ω ρ source ∧ source.reservedDescriptor = some d₀ ∧
@@ -248,7 +248,7 @@ theorem Env.ReservedRecordsRelR.origin {R : Value → Value → Prop}
       exact ⟨⟨π.pos, Q⟩, source, d₀, .base hl₀ hr₀, hd₀, hrel, rfl, ht⟩
 
 theorem Env.ReservedRecordsRelR.target {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω') {π : Path} {v : Value}
     {d : ReservedDescriptor} (hr : EnvRead Ω π v) (hd : v.reservedDescriptor = some d) :
     ∃ ρ target d₁, EnvRead Ω' ρ target ∧ target.reservedDescriptor = some d₁ ∧
@@ -260,11 +260,11 @@ theorem Env.ReservedRecordsRelR.target {R : Value → Value → Prop}
       exact ⟨⟨π.pos, Q⟩, target, d₁, .base hl₁ hr₁, hd₁, hrel, rfl, ht⟩
 
 theorem ReservedDescriptor.RelR.loan {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a b : ReservedDescriptor}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : ReservedDescriptor}
     (h : RelR R D Δ Γ a b) : a.loan = b.loan := congrArg (fun k => k.2.1) h.1
 
 theorem ReservedDescriptor.RelR.side {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a b : ReservedDescriptor}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : ReservedDescriptor}
     (h : RelR R D Δ Γ a b) {loanSide : Bool} (hb : b.Side loanSide) : a.Side loanSide := by
   have he : a.family = b.family := congrArg Prod.fst h.1
   simpa only [ReservedDescriptor.Side, ← he] using hb
@@ -280,7 +280,7 @@ theorem ReservedDescriptor.eq_of_stableKey {d : ReservedDescriptor} {family : Na
       rfl
 
 theorem Env.ReservedRecordsRelR.unique {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω') (loanSide : Bool)
     (huniq : ∀ {π ρ v w ℓ}, EnvRead Ω π v → EnvRead Ω ρ w →
       v.reservedSideId loanSide = some ℓ → w.reservedSideId loanSide = some ℓ → ρ = π)
@@ -347,7 +347,7 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
   | some hr => exact ⟨_, rfl, hr⟩
 
 theorem Env.ReservedRecordsRelR.resLoan_origin {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
@@ -362,7 +362,7 @@ theorem Env.ReservedRecordsRelR.resLoan_origin {R : Value → Value → Prop}
   exact ⟨ρ, r, visₜ, a, d.contract, w, b, ss, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.resLoan_target {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
@@ -377,7 +377,7 @@ theorem Env.ReservedRecordsRelR.resLoan_target {R : Value → Value → Prop}
   exact ⟨ρ, r, visₜ, a, d.contract, w, b, ss, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.resBorrow_origin {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {res : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
     {p g f : BC.Value} {ts : List BC.Value}
@@ -392,7 +392,7 @@ theorem Env.ReservedRecordsRelR.resBorrow_origin {R : Value → Value → Prop}
   exact ⟨ρ, r, a, ss, b, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.resBorrow_target {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {res : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
     {p g f : BC.Value} {ts : List BC.Value}
@@ -407,7 +407,7 @@ theorem Env.ReservedRecordsRelR.resBorrow_target {R : Value → Value → Prop}
   exact ⟨ρ, r, a, ss, b, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.cyclicResLoan_origin {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {c : Value}
@@ -423,7 +423,7 @@ theorem Env.ReservedRecordsRelR.cyclicResLoan_origin {R : Value → Value → Pr
   exact ⟨ρ, v, b, ss, c₀, hs, hR, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.cyclicResLoan_target {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {c : Value}
@@ -439,7 +439,7 @@ theorem Env.ReservedRecordsRelR.cyclicResLoan_target {R : Value → Value → Pr
   exact ⟨ρ, v, b, ss, c₁, hs, hR, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.cyclicResBorrow_origin {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime} {β : Option Lifetime}
     {g f p : BC.Value} {ts : List BC.Value}
@@ -455,7 +455,7 @@ theorem Env.ReservedRecordsRelR.cyclicResBorrow_origin {R : Value → Value → 
   exact ⟨ρ, b, ss, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.cyclicResBorrow_target {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime} {β : Option Lifetime}
     {g f p : BC.Value} {ts : List BC.Value}

@@ -19,7 +19,7 @@ private theorem Read.weakActivation_leaf {leaf v : Value} {P : PathElems}
       rw [hleaf e] at hc
       cases hc
 
-theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
   · constructor
@@ -40,7 +40,7 @@ theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).cyclicLinks
 
 theorem Env.activateReserved_identity_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
@@ -201,7 +201,57 @@ theorem Env.activateReserved_identity_weak
       exact ⟨π, b', p'₀, p', c'₀, c', body', ht,
         BC.Compat.ofShapeRec (ht.weak_value hb₂).2.2.1.toBC (hs.read hr).2.2.1.toBC
           (ht.weak_value hb₂).2.2.1.toBC_closed (hs.read hr).2.2.1.toBC_closed hshape⟩
+  have hcurSA : current.StrongAdt D := by
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+    intro Q w hw
+    exact hs.strongAdt (hloan.append (.resLoan rfl rfl hw))
+  have hrootSA : (if res then Value.activatedResLoan α_l p_l current.toBC β_l
+      (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
+      else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).StrongAdt D := by
+    rw [Value.StrongAdt, Value.ReadProperty.eq_def]
+    intro Q w hw
+    by_cases h₁ : w = .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
+    · subst w
+      intro _ _ _ _ _ _ _ _ he
+      cases he
+    by_cases h₂ : w = .fakeMutLoan none (.mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l)
+    · subst w
+      intro _ _ _ _ _ _ _ _ he
+      cases he
+    obtain ⟨R, -, hi⟩ := Read.reservedLoanActivation_payload
+      (inner := .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l) hw h₁ h₂
+    have he := hi.weakActivation_leaf (by
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    subst w
+    intro _ _ _ _ _ _ _ _ he
+    cases he
+  have hmutSA : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).StrongAdt D := by
+    apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+    intro e c h
+    cases e with
+    | deref =>
+        simp only [Value.childAt, Option.some.injEq] at h
+        subst h
+        exact hcurSA
+    | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  have hborrowSA : (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.mutBorrow ℓ β₀ β_b f_b_0 f_b current)
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b current).StrongAdt D := by
+    cases res_b with
+    | false => exact hmutSA
+    | true =>
+        apply Value.ReadProperty.of_children (fun _ _ _ _ _ _ _ _ he => by cases he)
+        intro e c h
+        cases e with
+        | loan =>
+            simp only [↓reduceIte, Value.childAt, Option.some.injEq] at h
+            subst h
+            exact hmutSA
+        | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
   refine ⟨hs.declsWf, hs.tyVarsWf, hb₂,
+    hwBorrow.strongAdt_of_new (hwLoan.strongAdt_of_new hs.strongAdt hrootSA) hborrowSA,
     Env.activateReserved_loanUnique_of_unique hloan hdisj hlinks hwLoan hwBorrow hs.loanUnique hshared,
     Env.activateReserved_borrowUnique_of_unique hloan hborrow hdisj hlinks hwLoan hwBorrow hs.borrowUnique,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -263,7 +313,7 @@ theorem Env.activateReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.activateReserved_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current returned : Value}
