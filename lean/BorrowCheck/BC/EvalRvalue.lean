@@ -227,14 +227,15 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalOp D Δ Γ Ω op τ Ω' →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-MutableBorrow -/
-  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_c τ_p π} {α : Lifetime},
+  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_c τ_p π} {α β : Lifetime},
       rv = .mutBorrow p →
       EnvAccess Γ Ω p .mut τ_c π →
       Compat D τ_p τ_c →
       Value.AllValidLifetimes Γ τ_p →
-      LftLive Γ α →
+      LftLive Γ β →
+      LftGe Γ (some α) (some β) →
       EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
-      τ = .mutBorrow (some α) τ_p τ_c →
+      τ = .mutBorrow (some β) τ_p τ_c →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-ReservedBorrow -/
   | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_p τ_c τ_f π}
@@ -251,13 +252,14 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       name is occupied here by the judgement's result-type index `τ` (bound via the
       `τ = …` equality premise, per the no-dependent-index convention), so the accessed type
       is named `τ_a` (likewise in `Rv-SharedBorrow-Borrow` and `Rv-SharedBorrow-Loan`). -/
-  | shrBorrowFresh : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a π} {α : Lifetime},
+  | shrBorrowFresh : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a π} {α β : Lifetime},
       rv = .shrBorrow p →
       EnvAccess Γ Ω p .noShrDeref τ_a π →
-      LftLive Γ α →
+      LftLive Γ β →
+      LftGe Γ (some α) (some β) →
       Value.AllValidLifetimes Γ τ_a →
       EnvWrite Ω π (.shrLoan (some α) τ_a) Ω' →
-      τ = .shrBorrow (some α) τ_a →
+      τ = .shrBorrow (some β) τ_a →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
   | shrBorrowBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_l τ_a π_b Pi P}
@@ -273,14 +275,15 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p}
-      {α : Lifetime}
+      {α β : Lifetime}
       {τ_l τ_a π Pi P},
       rv = .shrBorrow (p ++ P) →
       EnvAccess Γ Ω p .noShrDeref (.shrLoan (some α) τ_l) π →
-      LftLive Γ α →
-      Access Γ τ_l P (.deref α) τ_a Pi →
+      LftLive Γ β →
+      LftGe Γ (some α) (some β) →
+      Access Γ τ_l P (.deref β) τ_a Pi →
       Value.AllValidLifetimes Γ τ_a →
-      τ = .shrBorrow (some α) τ_a →
+      τ = .shrBorrow (some β) τ_a →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-BoolNot -/

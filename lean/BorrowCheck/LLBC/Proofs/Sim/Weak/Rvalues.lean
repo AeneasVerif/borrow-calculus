@@ -15,7 +15,7 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (Env.consAnon v Ω').ClosedCycles := by
   cases h with
   | op hrv hop => exact hop.closed_preserves hc
-  | mutBorrow hrv hp hcompat hvalid hα hfresh hw hv =>
+  | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw Value.ClosedCycles.mutLoan hn).consAnon
@@ -24,7 +24,7 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw (Value.ClosedCycles.resLoan hv) hn).consAnon Value.ClosedCycles.resBorrow
-  | shrBorrowFresh hrv hp hα hs hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hs hvalid hfresh hw hv =>
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw (Value.ClosedCycles.shrLoan hv) hn).consAnon Value.ClosedCycles.shrBorrow
@@ -33,7 +33,7 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets he ⟨hs, hc⟩).2
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       exact (hc₁.wrap hread hw).consAnon Value.ClosedCycles.shrBorrow
-  | shrBorrowLoan hrv he hp hα hproj hv' hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hv' hvalid hfresh hw hv =>
       subst hv
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets he ⟨hs, hc⟩).2
       have hread := hproj.read_at_output
@@ -115,8 +115,8 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   have hb := hs.bindingsWf
   cases h with
   | op hrv hop => exact hop.weak_bindings_preserves hD hΔ hb
-  | mutBorrow hrv hp hcompat hvalid hα hfresh hw hv =>
-      rename_i p vc tp π ℓ α
+  | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
+      rename_i p vc tp π ℓ α β
       subst hv
       have hvc := hp.read_at_output.weak_value hb
       have htp : tp.WellFormed D Δ.toBC := hcompat.wf_bwd hD hvc.toBCWF
@@ -140,8 +140,8 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
       apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
       exact ⟨hpf, htp, htf, .refl rfl, htf, by simp⟩
-  | shrBorrowFresh hrv hp hα hview hvalid hfresh hw hv =>
-      rename_i p va τ π ℓ α
+  | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
+      rename_i p va τ π ℓ α β
       subst hv
       have hva := hp.read_at_output.weak_value hb
       have hτ := hview.wellFormed_weak hD hva
@@ -162,15 +162,15 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         exact .refl rfl
       exact WeakOperands.bindings_cons
         (hw.weak_bindings hD hΔ hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowLoan hrv he hp hα hproj hview hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
       subst hv
       have hb := (Env.WeakWellFormed.enlargeCyclicSets he hs).bindingsWf
-      rename_i p v_l v_a τ_c π π' α ℓ ℓ' P
+      rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       have hread := hproj.read_at_output
         (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hread.weak_value hb
       have hτ := hview.wellFormed_weak hD hva
-      have hcomp : BC.Compat D v_a.toBC (Value.shrLoan false ℓ' (some α) v_a).toBC := by
+      have hcomp : BC.Compat D v_a.toBC (Value.shrLoan false ℓ' (some β) v_a).toBC := by
         simp only [Value.toBC]
         exact .refl rfl
       exact WeakOperands.bindings_cons
@@ -256,7 +256,7 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.1 hs.2⟩
   cases h with
-  | mutBorrow hrv hp hc hvalid hα hfresh hw hv =>
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
       subst hv
       exact Env.freshMutable_weak hs.1 hp.read_at_output
         (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hc

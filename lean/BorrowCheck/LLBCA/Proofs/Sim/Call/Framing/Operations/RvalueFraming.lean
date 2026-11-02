@@ -549,20 +549,20 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
         rvOp_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
-  | mutBorrow hrv hacc hcompat hwfτ hα hwr hτ =>
+  | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hα hwr
+        rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
-  | shrBorrowFresh hrv hacc hα hal_c hwr hτ =>
+  | shrBorrowFresh hrv hacc hβ hαβ hal_c hwr hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowFresh_sim_of_permutation η hinv hacc hα (.refl rfl) hal_c hwr
+        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl rfl) hal_c hwr
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
@@ -574,13 +574,13 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
-  | shrBorrowLoan hrv hacc hα hproj hal_c hτ hΩ =>
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowLoan_sim_of_permutation η hinv hacc hα hproj (.refl rfl) hal_c
+        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | boolNot hrv ho hτ =>

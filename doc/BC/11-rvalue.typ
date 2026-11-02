@@ -40,9 +40,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       name: [Rv-MutableBorrow],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
       $#jcompat($cal(D)$, $tau_p$, $tau_c$) quad #jallvalid($Gamma$, $tau_p$)$,
-      $Gamma tack.r alpha$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau_p$][$tau_c$]$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -61,10 +61,10 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
-      $Gamma tack.r alpha$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jallvalid($Gamma$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -81,10 +81,10 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       name: [Rv-SharedBorrow-Loan],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$,
           $#tshrl($alpha$, $tau_l$)$, $pi$)$,
-      $Gamma tack.r alpha$,
-      $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($alpha$)$, $tau$, $pi'$)$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+      $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
       $#jallvalid($Gamma$, $tau$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$alpha$][$tau$]$, $Omega$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau$]$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -178,6 +178,17 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
   ),
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>
+
+#info[
+In rules _Rv-MutableBorrow_, _Rv-SharedBorrow-Fresh_ and _Rv-SharedBorrow-Loan_, we
+don't actually need to use different lifetimes for the borrow and the loan: we could
+use the same lifetime then shorten the lifetime of the borrow through subtyping (see
+Reorg-Subtype). We write the rules this way to make them more convenient,
+and to make them consistent with _Rv-SharedBorrow-Borrow_, which on
+its side requires allowing to use a shorter lifetime for the fresh borrow
+(because we need to start from potentially an outer shared loan, and we need
+the lifetime to be short enough to allow dereferencing inner (mutable) borrows).
+]
 
 Creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) is somewhat
 different from calling a function (_Eval-Call_, @sec-statements): we

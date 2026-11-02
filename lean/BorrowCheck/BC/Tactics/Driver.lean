@@ -10,12 +10,10 @@
     a crate with external declarations; `bc_borrow_checks h using f₁, …` with
     one theorem `fᵢ : ∀ hwf, f_d.BorrowChecks 𝒟 hwf` per function, each proved
     from `bc_function` (which reduces it to the `WPBlock` goal of `f_d`).
-  - `bc_step`, `bc_step with 'α`, `bc_step with 'α 'β`: evaluate the next
-    statement. The lifetimes are those chosen by the borrow rules: a mutable
-    borrow, a fresh shared borrow and a shared borrow of a shared loan take the
-    single lifetime `α` of the loan (`bc_step with 'α`, or `with 'α 'α`); a shared
-    reborrow takes the lifetime `α` of the shared borrow and the reborrow lifetime
-    `β ≤ α`; a reserved borrow takes `α ≤ β` (`α` the activation lifetime). A plain
+  - `bc_step`, `bc_step with 'α 'β`: evaluate the next statement. The lifetimes
+    are those chosen by the borrow rules (loan lifetime `α`, then borrow lifetime
+    `β`): a mutable or shared borrow needs `β ≤ α` (one lifetime for both
+    usually), a reserved borrow `α ≤ β` (`α` the activation lifetime). A plain
     `bc_step` on a finished block leaves it (or rejoins at a join); `bc_step
     with` first leaves the finished blocks, then evaluates the next assignment.
     `bc_drop 'α` evaluates the borrow `_dk = &mut p` of a drop, promising
@@ -625,26 +623,15 @@ def lftTerm (stx : Syntax) : TacticM Term := do
 /-- Evaluate an assignment's rvalue with explicit borrow lifetimes; with `bot`,
     a mutable borrow promising `⊥(τ)` (the borrow passed to `drop_glue`). -/
 def rvWith (g : MVarId) (lfts : Array Term) (bot : Bool := false) : TacticM Unit := do
-  -- the rules taking the single lifetime of the loan (`with 'α`, or `with 'α 'α`)
-  -- interleaved with those taking two lifetimes, in the order they are tried
   let rules : List Term ← match lfts with
-    | #[α] =>
-      if bot then pure [← `(EvalRv.mutBorrow (α := $α) (τ_c := ?τ_c) (τ_p := Value.bot ?τ_c))]
-      else pure [← `(EvalRv.mutBorrow (α := $α)),
-        ← `(EvalRv.shrBorrowFresh (α := $α)),
-        ← `(EvalRv.shrBorrowLoan (α := $α))]
     | #[α, β] =>
-      let same := α.raw.structEq β.raw
-      if bot then
-        if same then pure [← `(EvalRv.mutBorrow (α := $α) (τ_c := ?τ_c) (τ_p := Value.bot ?τ_c))]
-        else pure []
-      else
-        let one (r : List Term) : List Term := if same then r else []
-        pure (one [← `(EvalRv.mutBorrow (α := $α)), ← `(EvalRv.shrBorrowFresh (α := $α))] ++
-          [← `(EvalRv.shrBorrowBorrow (α := $α) (β := $β))] ++
-          one [← `(EvalRv.shrBorrowLoan (α := $α))] ++
-          [← `(EvalRv.resBorrow (α := $α) (β := $β))])
-    | _ => throwError "bc_step: `with` takes one or two lifetimes"
+      if bot then pure [← `(EvalRv.mutBorrow (α := $α) (β := $β) (τ_c := ?τ_c) (τ_p := Value.bot ?τ_c))]
+      else pure [← `(EvalRv.mutBorrow (α := $α) (β := $β)),
+        ← `(EvalRv.shrBorrowFresh (α := $α) (β := $β)),
+        ← `(EvalRv.shrBorrowBorrow (α := $α) (β := $β)),
+        ← `(EvalRv.shrBorrowLoan (α := $α) (β := $β)),
+        ← `(EvalRv.resBorrow (α := $α) (β := $β))]
+    | _ => throwError "bc_step: `with` takes the loan and the borrow lifetimes"
   let mut msgs : Array MessageData := #[]
   for r in rules do
     let s ← saveState
@@ -660,9 +647,7 @@ def rvWith (g : MVarId) (lfts : Array Term) (bot : Bool := false) : TacticM Unit
     catch e =>
       msgs := msgs.push m!"{r}: {e.toMessageData}"
       s.restore
-  throwError "bc_step: no borrow rule applies with these lifetimes (a mutable borrow, a fresh \
-    shared borrow and a shared borrow of a loan take the single lifetime of the loan: \
-    `with 'α`):{indentD (MessageData.joinSep msgs.toList "\n")}"
+  throwError "bc_step: no borrow rule applies with these lifetimes:{indentD (MessageData.joinSep msgs.toList "\n")}"
 
 /-- `Ω` with the variables `xs` set to `⊥`. -/
 def Env.forget (Ω : Env) (xs : List String) : Env :=

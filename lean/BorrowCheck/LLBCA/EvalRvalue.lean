@@ -397,15 +397,16 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p π ℓ} {α : Lifetime},
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p π ℓ} {α β : Lifetime},
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
       BC.Compat D τ_p v_c.toBC →
       BC.Value.AllValidLifetimes Γ τ_p →
-      LftLive Γ α →
+      LftLive Γ β →
+      LftGe Γ α β →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω' →
-      v = .mutBorrow ℓ α (some α) τ_p τ_p v_c →
+      v = .mutBorrow ℓ α (some β) τ_p τ_p v_c →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value itself is stored in the new shared loan,
       and the shared subtyping is taken directly from it, exactly as in
@@ -414,15 +415,16 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       loan identifier is fresh for the whole environment (`ℓ ∉ Ω`); since `v_a` is read
       out of `Ω`, that already gives `ℓ ∉ v_a`. -/
   | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_a τ_c π ℓ}
-      {α : Lifetime},
+      {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
-      LftLive Γ α →
+      LftLive Γ β →
+      LftGe Γ α β →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
-      v = .shrBorrow ℓ α τ_c (some α) τ_c →
+      v = .shrBorrow ℓ β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: reborrow a sub-value of an existing shared borrow. The
       borrow's stored view `τ₀` is *not* projected: BC has no projection into a folded
@@ -449,17 +451,18 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       value is wrapped in a fresh hidden shared loan `ℓ'`, which the new borrow points
       to. -/
   | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
-      {Γ Ω rv v Ω' Ω₁ p v_l v_a τ_c π π' α ℓ ℓ' P},
+      {Γ Ω rv v Ω' Ω₁ p v_l v_a τ_c π π' α β ℓ ℓ' P},
       rv = .shrBorrow (p ++ P) →
       EnlargeCyclicSets Γ Ω Ω₁ →
       Place Γ Ω₁ p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
-      LftLive Γ α →
-      PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref α) v_a π' →
+      LftLive Γ β →
+      LftGe Γ α β →
+      PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
-      EnvWrite Ω₁ π' (.shrLoan false ℓ' (some α) v_a) Ω' →
-      v = .shrBorrow ℓ' α τ_c (some α) τ_c →
+      EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
+      v = .shrBorrow ℓ' β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
       {Γ Ω rv v Ω' p v_c τ_p τ_f π ℓ} {α β : Lifetime},

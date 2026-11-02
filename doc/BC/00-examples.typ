@@ -97,7 +97,7 @@ At some point I considered using promised and current types for shared borrows i
 
 == Borrow/loan lifetimes
 
-A fresh borrow is created with the lifetime of its loan, but the reorganization that follows can shorten the lifetime of the borrow through subtyping, and it is actually useful to do so
+In practice when creating a borrow we do not have to use the same lifetime for the borrow and the loan, and it is actually useful to do not so
 (more programs are accepted):
 
 *Example:* mutable borrow

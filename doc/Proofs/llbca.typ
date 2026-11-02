@@ -2772,24 +2772,25 @@ Rvalue evaluation may also give back #oabort.
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
       $#jcompat($cal(D)$, $tau_p$, $#tobc($v_c$)$)
         quad #jallvalid($Gamma$, $tau_p$)$,
-      $Gamma tack.r alpha
+      $Gamma tack.r beta
+        quad Gamma tack.r alpha >= beta
         quad ell in.not Omega$,
       $#jwrite($Omega$, $pi$,
         $#avml($#kw("true")$, $ell$, $alpha$, $alpha$, $tau_p$, $[]$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$,
-        $#avmb($ell$, $alpha$, $alpha$, $tau_p$, $tau_p$, $v_c$)$, $Omega'$)$,
+        $#avmb($ell$, $alpha$, $beta$, $tau_p$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $v$, $pi$)$,
-      $Gamma tack.r alpha$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell in.not Omega$,
       $#jwrite($Omega$, $pi$, $#avsl($#lltrue$, $ell$, $alpha$, $v$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$,
-        $#avsb($ell$, $alpha$, $tau_c$, $alpha$, $tau_c$)$,
+        $#avsb($ell$, $beta$, $tau_c$, $beta$, $tau_c$)$,
         $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -2817,15 +2818,15 @@ Rvalue evaluation may also give back #oabort.
       $#jenlargecyc($Gamma$, $Omega$, $Omega_1$)$,
       $#jplaceg($Gamma$, $Omega_1$, $p$, $#knoshrderef$,
         $#avsl($#lltrue$, $ell$, $alpha$, $v_l$)$, $pi$)$,
-      $Gamma tack.r alpha$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplaceval($Gamma$, $Omega_1$, $pi pconcat [ploan]$, $v_l$, $P$,
-        $#kderef($alpha$)$, $v$, $pi'$)$,
+        $#kderef($beta$)$, $v$, $pi'$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell' in.not Omega_1
-        quad #jwrite($Omega_1$, $pi'$, $#avsl($#llfalse$, $ell'$, $alpha$, $v$)$, $Omega'$)$,
+        quad #jwrite($Omega_1$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$,
-        $#avsb($ell'$, $alpha$, $tau_c$, $alpha$, $tau_c$)$,
+        $#avsb($ell'$, $beta$, $tau_c$, $beta$, $tau_c$)$,
         $Omega'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,

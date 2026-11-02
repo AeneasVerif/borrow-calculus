@@ -351,8 +351,8 @@ theorem wpBlock_dropGlue {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {Ω :
   have hdk₁ : Ω₁.findVarPos dk = some j := by rw [Env.update_findVarPos]; exact hdk
   have hv_dk₁ : Ω₁.lookup j = some v_dk := by rw [Env.update_lookup, hv_dk]; simp [hij']
   refine wpBlock_cons Relation.ReflTransGen.refl ?_
-  refine wpStmt_assign (EvalRv.mutBorrow (α := α) (τ_p := .bot τ) rfl
-    (EnvAccess.base hx hv_x hacc rfl) hcompat_x (.bot rfl) hαΓ₂
+  refine wpStmt_assign (EvalRv.mutBorrow (α := α) (β := α) (τ_p := .bot τ) rfl
+    (EnvAccess.base hx hv_x hacc rfl) hcompat_x (.bot rfl) hαΓ₂ (LftLe.refl rfl)
     (EnvWrite.base hv_x hwrite rfl) rfl)
     (envAccess_var hdk₁ hv_dk₁) hforget_dk hcompat_dk (envWrite_var hv_dk₁) ?_
   rw [SeqPost.unit]

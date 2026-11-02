@@ -11,11 +11,11 @@ theorem borrowChecks' : decls.BorrowChecks := by
   bc_borrow_checks
   -- x = 0
   bc_step
-  -- p = &mut x: the loan and the borrow have lifetime 'a
+  -- p = &mut x: the loan has lifetime 'a, the borrow a shorter lifetime 'b ≤ 'a
   bc_fresh 'a
-  bc_step with 'a
-  -- reorganization: the borrow is given a shorter lifetime 'b ≤ 'a by subtyping
-  bc_reorg with 'a 'b where 'b <= 'a { p : &'b mut u32 }
+  bc_fresh 'b
+  bc_constraint 'b 'a
+  bc_step with 'a 'b
   -- *p = 1
   bc_step
   -- end 'b, then 'a: x recovers its value

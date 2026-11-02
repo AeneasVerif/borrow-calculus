@@ -2,8 +2,7 @@
   Regression tests of the features of the borrow-checking tactics used by the
   examples (`BorrowCheck/Examples`): reborrows through shared borrows, tuples
   and constructors, `bc_forget`, assertions, reserved borrows, matches on ADTs,
-  generic calls, Reorg-CollapseLifetimes (`bc_collapse`), loops, and
-  single-lifetime borrows (`bc_step with 'a`).
+  generic calls, Reorg-CollapseLifetimes (`bc_collapse`), and loops.
 -/
 import BorrowCheck.BC
 import BorrowCheck.BC.Syntax.Elab
@@ -243,50 +242,6 @@ end
 
 example : Loop.decls.BorrowChecks := by
   bc_borrow_checks
-  bc_run
-
-/-! ### Single-lifetime borrows: `with 'a` (the borrow gets the lifetime of its
-loan; two distinct lifetimes are rejected for a mutable borrow, a fresh shared
-borrow and a shared borrow of a loan) -/
-
-crate OneLft begin
-  fn ex() {
-    let x: u32;
-    let y: u32;
-    let p: &'a mut u32;
-    let q: &'a u32;
-    let r: &'a u32;
-
-    x = 0u32;
-    y = 0u32;
-    p = &mut x;
-    q = &y;
-    r = &y;
-    @out = ();
-    return;
-  }
-end
-
-example : OneLft.decls.BorrowChecks := by
-  bc_borrow_checks
-  bc_step
-  bc_step
-  bc_fresh 'a
-  bc_fresh 'b
-  bc_constraint 'b 'a
-  -- p = &mut x (Rv-MutableBorrow)
-  fail_if_success bc_step with 'a 'b
-  bc_step with 'a
-  -- q = &y (Rv-SharedBorrow-Fresh)
-  bc_fresh 'c
-  fail_if_success bc_step with 'c 'b
-  bc_step with 'c
-  -- r = &y, with the two-lifetime form `'c 'c`
-  fail_if_success bc_step with 'c 'b
-  bc_step with 'c 'c
-  bc_step
-  bc_end 'a 'b 'c
-  bc_clean
   bc_run
 
 end TacticFeatureTests

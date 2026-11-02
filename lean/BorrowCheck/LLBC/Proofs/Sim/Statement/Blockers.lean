@@ -19,12 +19,12 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   cases h with
   | op hrv hop =>
       exact (hop.weak_preserves hs).1.1
-  | mutBorrow hrv hp hc hvalid hα hfresh hw hv =>
-      exact ((EvalRv.mutBorrow rfl hp hc hvalid hα hfresh hw hv).mutBorrow_weak_preserves hs).1
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
+      exact ((EvalRv.mutBorrow rfl hp hc hvalid hβ hα hfresh hw hv).mutBorrow_weak_preserves hs).1
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact ((EvalRv.resBorrow rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw
           hv).resBorrow_weak_preserves hs).1
-  | shrBorrowFresh hrv hp hα hview hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
@@ -38,7 +38,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowLoan hrv he hp hα hproj hview hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hr := hp.read_at_output
