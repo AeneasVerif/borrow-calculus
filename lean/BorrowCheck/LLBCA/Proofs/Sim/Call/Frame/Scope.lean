@@ -331,12 +331,12 @@ theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
 theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | op he hop => exact scope_op hop
-  | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
+  | mutBorrow he hp hc hv hb hf hw ho => exact scope_write hw
   | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
-  | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
+  | shrBorrowFresh he hp hb hs hv hf hw ho => exact scope_write hw
   | shrBorrowBorrow he hc hp hr hl hg hpe hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
-  | shrBorrowLoan he hc hp hl hg hpe hs hv hf hw ho =>
+  | shrBorrowLoan he hc hp hl hpe hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
   | boolNot he hop ht hv => exact scope_op hop
   | binOpArith he h₁ ht₁ h₂ ht₂ hab hv => exact (scope_op h₂).trans (scope_op h₁)

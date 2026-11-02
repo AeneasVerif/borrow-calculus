@@ -342,11 +342,11 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | op hrv hop =>
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       exact hop.borrowBound @hbase
-  | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv =>
+  | mutBorrow hrv hp hcompat hvalid hlive hfresh hw hv =>
       subst hv
       intro id n hd
       exact ha.borrow_mutable hp.read_at_output hfresh hw hu hd
-  | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hlive hshared hvalid hfresh hw hv =>
       subst hv
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
@@ -364,7 +364,7 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       apply hbase.write hw hread
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hbase.read hread
-  | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv hc hp hlive hpe hshared hvalid hfresh hw hv =>
       subst hv
       have hbase : Env.BorrowBound _ _ := hbase.enlargeCyclicSets hc
       have hread := hpe.read_at_output

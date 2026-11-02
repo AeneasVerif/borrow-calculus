@@ -40,9 +40,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       name: [Rv-MutableBorrow],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
       $#jcompat($cal(D)$, $tau_p$, $tau_c$) quad #jallvalid($Gamma$, $tau_p$)$,
-      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+      $Gamma tack.r alpha$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau_p$][$tau_c$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -61,10 +61,10 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
-      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+      $Gamma tack.r alpha$,
       $#jallvalid($Gamma$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau$]$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -81,10 +81,10 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       name: [Rv-SharedBorrow-Loan],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$,
           $#tshrl($alpha$, $tau_l$)$, $pi$)$,
-      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
+      $Gamma tack.r alpha$,
+      $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($alpha$)$, $tau$, $pi'$)$,
       $#jallvalid($Gamma$, $tau$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau$]$, $Omega$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$alpha$][$tau$]$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

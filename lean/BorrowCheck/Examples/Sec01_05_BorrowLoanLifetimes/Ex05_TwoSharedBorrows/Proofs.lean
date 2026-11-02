@@ -11,15 +11,15 @@ theorem borrowChecks' : decls.BorrowChecks := by
   bc_borrow_checks
   -- x = 0
   bc_step
-  -- p0 = &x: fresh shared loan of lifetime 'a, borrow of lifetime 'b ≤ 'a
+  -- p0 = &x: fresh shared loan of lifetime 'a, borrow of lifetime 'a
   bc_fresh 'a
-  bc_fresh 'b
-  bc_constraint 'b 'a
-  bc_step with 'a 'b
-  -- p1 = &x: borrow from the existing shared loan, with lifetime 'c ≤ 'a
-  bc_fresh 'c
-  bc_constraint 'c 'a
-  bc_step with 'a 'c
+  bc_step with 'a
+  -- reorganization: p0 is given a shorter lifetime 'b ≤ 'a by subtyping
+  bc_reorg with 'a 'b where 'b <= 'a { p0 : &'b u32 }
+  -- p1 = &x: borrow from the existing shared loan, with lifetime 'a
+  bc_step with 'a
+  -- reorganization: p1 is given a shorter lifetime 'c ≤ 'a by subtyping
+  bc_reorg with 'a 'b 'c where 'b <= 'a, 'c <= 'a { p1 : &'c u32 }
   -- @out = ()
   bc_step
   -- end the borrows ('b, 'c), then the loan ('a)

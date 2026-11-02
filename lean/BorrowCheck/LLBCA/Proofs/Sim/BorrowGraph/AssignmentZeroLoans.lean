@@ -280,10 +280,10 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases he with
   | resBorrow hr hp ha hb hc hf hl hw hv hf' hwrite hout => subst hout; rfl
   | op hrv hop => exact hop.zeroLoans hwf hal hc
-  | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
-  | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
+  | mutBorrow hrv hp hcompat hvalid hlive hfresh hw hv
+  | shrBorrowFresh hrv hp hlive hshared hvalid hfresh hw hv
   | shrBorrowBorrow hrv hc hp hl hlive hge hpe hshared hvalid hfresh hw hv
-  | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv
+  | shrBorrowLoan hrv hc hp hlive hpe hshared hvalid hfresh hw hv
   | boolNot hrv hop hview hv
   | binOpArith hrv hop₁ hview₁ hop₂ hview₂ hab hv
   | binOpCmp hrv hop₁ hview₁ hop₂ hview₂ hv

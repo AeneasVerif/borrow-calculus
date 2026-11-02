@@ -316,11 +316,9 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       obtain ⟨τ_a, hop', happ, -, -⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       simp only [BC.Rvalue.subst]
       exact ⟨τ_a, .op rfl hop', happ⟩
-  | mutBorrow he ha hc hvalidP hb hge hwrite hτ =>
+  | mutBorrow he ha hc hvalidP hb hwrite hτ =>
       subst he; subst hτ
       apply hex
-      obtain ⟨α', hα', -⟩ := BC.LftLe.live_right hge _ rfl hb
-      obtain rfl := Option.some.inj hα'
       have hwc := envAccess_wellFormed hw ha
       have hcp := (hc.closed_iff hD).mpr hwc.closed
       have hwp : _ := (hc.wellFormedL_iff hD hcp).mpr hwc.toL
@@ -328,7 +326,7 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       simp only [substCapa] at ha'
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
       refine .mutBorrow rfl ha' (compat_subst_of_closed hD hcl hwp.arityOk hc)
-        (hvalid _ hvalidP) (hlive _ hb) (hm.le hge) ?_ rfl
+        (hvalid _ hvalidP) (hlive _ hb) ?_ rfl
       simpa only [BC.Value.subst, Option.map_some, hL, BC.LftVar.rename] using
         envWrite_subst (σ := σ) hwrite
   | resBorrow he hτ ha hα hβ hge hpc hpf hpLive hfLive hwrite =>
@@ -346,15 +344,13 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         (hvalid _ hpLive) (hvalid _ hfLive) ?_
       simpa only [BC.Value.subst, Option.map_some, hL, BC.LftVar.rename] using
         envWrite_subst (σ := σ) hwrite
-  | shrBorrowFresh he ha hb hge hvalidC hwrite hτ =>
+  | shrBorrowFresh he ha hb hvalidC hwrite hτ =>
       subst he; subst hτ
       apply hex
-      obtain ⟨α', hα', -⟩ := BC.LftLe.live_right hge _ rfl hb
-      obtain rfl := Option.some.inj hα'
       have ha' := envAccess_subst hm hlive ha
       simp only [substCapa] at ha'
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
-      refine .shrBorrowFresh rfl ha' (hlive _ hb) (hm.le hge)
+      refine .shrBorrowFresh rfl ha' (hlive _ hb)
         (hvalid _ hvalidC) ?_ rfl
       simpa only [BC.Value.subst, Option.map_some, hL, BC.LftVar.rename] using
         envWrite_subst (σ := σ) hwrite
@@ -370,7 +366,7 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
       exact .shrBorrowBorrow rfl ha' (hlive _ hb) (hm.le hge) hp'
         (hvalid _ hvalidC) rfl rfl
-  | shrBorrowLoan he ha hb hge hproj hvalidC hτ hout =>
+  | shrBorrowLoan he ha hb hproj hvalidC hτ hout =>
       subst he; subst hτ; subst hout
       apply hex
       have ha' := envAccess_subst hm hlive ha
@@ -378,7 +374,7 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       have hp' := access_subst hm hlive hproj
       simp only [substCapa] at hp'
       simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
-      exact .shrBorrowLoan rfl ha' (hlive _ hb) (hm.le hge) hp'
+      exact .shrBorrowLoan rfl ha' (hlive _ hb) hp'
         (hvalid _ hvalidC) rfl rfl
   | boolNot he hop hτ =>
       subst he; subst hτ

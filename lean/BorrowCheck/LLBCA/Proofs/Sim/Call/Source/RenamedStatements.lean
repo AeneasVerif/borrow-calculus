@@ -344,7 +344,7 @@ theorem evalRv_wellFormed
   | op hrv hop =>
       subst hrv
       exact evalOp_wellFormed hD hop hw
-  | mutBorrow hrv ha hc hl hb hge hwrite hτ =>
+  | mutBorrow hrv ha hc hl hb hwrite hτ =>
       subst hrv; subst hτ
       have hwc := envAccess_wellFormed hw ha
       have hwpF := hc.wf_bwd hD hwc.toWF
@@ -358,7 +358,7 @@ theorem evalRv_wellFormed
       refine ⟨BC.Value.WellFormedV.resBorrow_iff.mpr ⟨hpf, hwpF.toV, hwfF.toV, trivial,
         trivial⟩, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
           (.resLoan (α := some _) (β := some _) rfl hpc (hpc.symm.trans hpf) (.refl rfl))⟩
-  | shrBorrowFresh hrv ha hb hge hl hwrite hτ =>
+  | shrBorrowFresh hrv ha hb hl hwrite hτ =>
       subst hrv; subst hτ
       have hwa := envAccess_wellFormed hw ha
       exact ⟨BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩,
@@ -369,7 +369,7 @@ theorem evalRv_wellFormed
       have hwl := (BC.Value.WellFormedV.shrBorrow_iff.mp (envAccess_wellFormed hw ha)).1
       have hwa := read_wellFormed (access_read hproj) hwl
       exact ⟨BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hwa, trivial⟩, hw⟩
-  | shrBorrowLoan hrv ha hb hge hproj hl hτ hΩ =>
+  | shrBorrowLoan hrv ha hb hproj hl hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       have hwl := (BC.Value.WellFormedV.shrLoan_iff.mp (envAccess_wellFormed hw ha)).1
       have hwa := read_wellFormed (access_read hproj) hwl
@@ -450,7 +450,7 @@ theorem evalRv_renameSymbols_layout
         evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
       simp only [rvalueWithSymbols]
       exact ⟨τ_a, Ω_a', .op rfl he, hτ, hΩ⟩
-  | mutBorrow hrv ha hc hl hb hge hwrite hτ =>
+  | mutBorrow hrv ha hc hl hb hwrite hτ =>
       subst hrv; subst hτ
       obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
       have hwc := envAccess_wellFormed hw ha
@@ -463,7 +463,7 @@ theorem evalRv_renameSymbols_layout
       simp only [BC.Value.substSymbols] at hwriteρ
       obtain ⟨Ω_a', hwrite', hΩ⟩ := hr.write (.refl rfl) hwriteρ
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
-      exact ⟨_, Ω_a', .mutBorrow rfl ha' hc' hl' hb hge hwrite' rfl,
+      exact ⟨_, Ω_a', .mutBorrow rfl ha' hc' hl' hb hwrite' rfl,
         .mutBorrow rfl rfl (.refl rfl) hv, hΩ⟩
   | resBorrow hrv hτ ha hα hβ hge hpc hpf hlp hlf hwrite =>
       subst hrv; subst hτ
@@ -483,14 +483,14 @@ theorem evalRv_renameSymbols_layout
         (compat_substSymbolsV hpf hwp hwf ρ)
         ((allValidLifetimes_substSymbols ρ _ _).mpr hlp)
         ((allValidLifetimes_substSymbols ρ _ _).mpr hlf) hwrite', .refl rfl, hΩ⟩
-  | shrBorrowFresh hrv ha hb hge hl hwrite hτ =>
+  | shrBorrowFresh hrv ha hb hl hwrite hτ =>
       subst hrv; subst hτ
       obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
       have hwriteρ := hwrite.substSymbols ρ
       simp only [BC.Value.substSymbols] at hwriteρ
       obtain ⟨Ω_a', hwrite', hΩ⟩ := hr.write (.shrLoan rfl rfl hv) hwriteρ
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
-      exact ⟨_, Ω_a', .shrBorrowFresh rfl ha' hb hge
+      exact ⟨_, Ω_a', .shrBorrowFresh rfl ha' hb
         ((hv.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbols ρ _ _).mpr hl))
         hwrite' rfl, .shrBorrow rfl rfl hv, hΩ⟩
   | shrBorrowBorrow hrv ha hb hge hproj hl hτ hΩ =>
@@ -503,14 +503,14 @@ theorem evalRv_renameSymbols_layout
       exact ⟨_, Ω_a, .shrBorrowBorrow rfl ha' hb hge hproj'
         ((hwrel.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbols ρ _ _).mpr hl))
         rfl rfl, .shrBorrow rfl rfl hwrel, hr⟩
-  | shrBorrowLoan hrv ha hb hge hproj hl hτ hΩ =>
+  | shrBorrowLoan hrv ha hb hproj hl hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       obtain ⟨v, ha', hv⟩ := hr.access (ha.substSymbols ρ)
       simp only [BC.Value.substSymbols] at hv
       obtain ⟨u, rfl, hu⟩ := hv.shrLoan_right
       obtain ⟨w, hproj', hwrel⟩ := hu.access (hproj.substSymbols ρ)
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
-      exact ⟨_, Ω_a, .shrBorrowLoan rfl ha' hb hge hproj'
+      exact ⟨_, Ω_a, .shrBorrowLoan rfl ha' hb hproj'
         ((hwrel.allValidLifetimes Γ).mpr ((allValidLifetimes_substSymbols ρ _ _).mpr hl))
         rfl rfl, .shrBorrow rfl rfl hwrel, hr⟩
   | boolNot hrv hop hτ =>

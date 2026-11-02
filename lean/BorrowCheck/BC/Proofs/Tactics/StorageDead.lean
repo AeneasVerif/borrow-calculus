@@ -617,8 +617,8 @@ theorem wpBlock_storageDead {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₂ : LftCtx} {�
   have hxk₁ : Ω₁.findVarPos xk = some j := by rw [Env.update_findVarPos]; exact hxk
   have hv_xk₁ : Ω₁.lookup j = some v_xk := by rw [Env.update_lookup, hv_xk]; simp [hij']
   refine wpBlock_cons Relation.ReflTransGen.refl ?_
-  refine wpStmt_assign (EvalRv.mutBorrow (α := α) (β := α) (τ_p := .bot τ) rfl
-    (envAccess_var hx hτ_x) hcompat_x (.bot rfl) hαΓ₂ (LftLe.refl rfl) (envWrite_var hτ_x) rfl)
+  refine wpStmt_assign (EvalRv.mutBorrow (α := α) (τ_p := .bot τ) rfl
+    (envAccess_var hx hτ_x) hcompat_x (.bot rfl) hαΓ₂ (envWrite_var hτ_x) rfl)
     (envAccess_var hxk₁ hv_xk₁) hforget_xk hcompat_xk (envWrite_var hv_xk₁) ?_
   rw [SeqPost.unit]
   -- `_uk = f::<αs, τ>(move _xk)`
