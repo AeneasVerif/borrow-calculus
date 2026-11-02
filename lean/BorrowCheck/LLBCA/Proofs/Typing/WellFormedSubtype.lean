@@ -144,6 +144,32 @@ theorem SubtypeMonoHyp.forget {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     (hs : Subtype D Δ Γ Α Λ v w) : ForgetMonoHyp Γ Γ' w :=
   (h.step hs).imp_right (fun hU x hx => hU x (Finset.mem_union_left _ hx))
 
+/-- A ghost step keeps well-formedness: the new ghost type is compatible with the old one
+    and well formed, and it is its own pin. -/
+theorem GhostStep.wellFormed {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {v v' : Value} (hstep : GhostStep D Δ Γ₀ v v')
+    (hwf : v.WellFormed D Δ Γ Α allowDead) : v'.WellFormed D Δ Γ Α allowDead := by
+  cases hstep
+  case deadMutBorrow hv hv' hc _ hwf' =>
+    subst hv hv'
+    obtain ⟨hpc, hdead, hwfP, _, hsub, _, _⟩ := hwf
+    exact ⟨hpc.trans hc, hdead, hwfP, hwf', hsub, BC.SubtypeM.refl rfl, hwf'⟩
+  case cyclicMutBorrow hv hv' hc _ hwf' =>
+    subst hv hv'
+    obtain ⟨hpc, hdead, hcv, hin, hwfP, _, hsub, _, _⟩ := hwf
+    exact ⟨hpc.trans hc, hdead, hcv.trans hc, hin, hwfP, hwf', hsub, BC.SubtypeM.refl rfl, hwf'⟩
+  case activatedResLoan hv hv' hc _ hwf' =>
+    subst hv hv'
+    obtain ⟨hdead, hr, hin, hty⟩ := hwf
+    rw [BC.Value.WellFormed.resLoan_iff] at hr
+    refine ⟨hdead, ?_, hin, hty⟩
+    rw [BC.Value.WellFormed.resLoan_iff]
+    exact ⟨hr.1.trans hc, hr.2.1, hr.2.2.1, hwf', hr.2.2.2.2⟩
+  case ifThenElse hv hv' hc _ hwf' =>
+    subst hv hv'
+    obtain ⟨hin, _, hcv, _, _⟩ := hwf
+    exact ⟨hin, hwf', hcv.trans hc, BC.SubtypeM.refl rfl, hwf'⟩
+
 /-- `Value.WellFormed.subtype_of_le` with the derivation's index `Α` decoupled
     from the well-formedness index `Αw`: `Α` need only retarget into `Αw` in
     the weaker context. -/
@@ -171,6 +197,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     intros
     subst_vars
     assumption
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep hΓΓ' hH Αw hret hwf
+    exact hstep.wellFormed hwf
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓΓ' hH Αw hret hwf
     exact ih₁₂ hΓΓ' (hH.step h₀₁) Αw hret (ih₀₁ hΓΓ' hH Αw hret hwf)
@@ -277,7 +306,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨BC.Compat.trans (hpromise.toCompatRec hD hwfP'.toL)
         (BC.Compat.trans hpc (hcurrent.toCompatRec hD hwfC.toL)),
       BC.LftDead.leDead hdead (hΓΓ'.lftLe hα),
-      BC.Subtype.trans hsubV (hcurrent.mono hΓΓ'),
+      BC.Compat.trans hsubV (hcurrent.toCompatRec hD hwfC.toL),
       hwfInner, hwfP', hwfC',
       BC.Subtype.trans (hpromise.mono hΓΓ') hsub,
       BC.SubtypeM.transRule hshr ((hcurrent.mono hΓΓ').toSharedRec),
@@ -657,7 +686,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨hs.wf_fwd hD hwf.1, ih hΓΓ' (hH.child (e := .loan) rfl) Αw hret hwf.2.1,
       (ht.mono hΓΓ').retarget_alpha hret⟩
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' l α β p c f hv hf hd hi ht ih hΓΓ' hH Αw hret hwf
+    intro Γ Α Λ v v' l α β p c f hv hd hi ht ih hΓΓ' hH Αw hret hwf
     subst v
     exact ih hΓΓ' (hH.child (e := .loan) rfl) Αw hret hwf.2.2.1
   case activatedResBorrowLeft =>

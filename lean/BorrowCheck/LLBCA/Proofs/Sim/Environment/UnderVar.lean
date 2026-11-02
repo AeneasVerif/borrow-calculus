@@ -66,7 +66,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff] at hw
       exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-        (emptyWf_of_hasType h.declsWf hlocal.2.2.2.1.toBC hlocal.2.2.1 hw.2.2)
+        ((BC.Compat.wellFormedL_iff h.declsWf hlocal.2.2.1 (by lcv_close)).mpr hw.2.2)
   | virtualMutLoan hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv

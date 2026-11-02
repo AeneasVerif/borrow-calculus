@@ -40,6 +40,21 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v v' _ => v'.namespaceAtoms ⊆ v.namespaceAtoms)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.namespaceAtoms, List.Subset.refl]
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.namespaceAtoms, List.Subset.refl]
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.namespaceAtoms, List.Subset.refl]
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.namespaceAtoms, List.Subset.refl]
   case refl =>
     intros
     subst_vars

@@ -301,7 +301,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ v := by
   have hsm := hf.structMoveable_of_wellFormed hD hw hal
   cases hf with
-  | ifThenElse hv hi ho =>
+  | ifThenElse hv hi =>
       subst hv
       simp only [moveShape]
       exact forgotten_shape hD hw.1 hal.1 hi
@@ -321,7 +321,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact forgotten_shape hD (Values.WellFormed.get hw i hi)
         (Values.AllValidLifetimes.get hal i hi) (hs i hi)
   | mutBorrow hv => subst hv; simp only [moveShape]
-  | deadMutBorrow hv hbc =>
+  | deadMutBorrow hv =>
       subst hv
       simp only [moveShape]
   | mutLoan hv hbc =>

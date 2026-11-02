@@ -15,6 +15,141 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftDead LftGe LftLe)
 
+/-- `ghost_view(𝒟, v, τ)`: `τ` is `toBC(v)` in which ghost types (the currents of dead and
+    cyclic mutable borrows and of activated reserved loans, and the BC branches of
+    if-then-else values) may be replaced by compatible types. -/
+@[rules "LLBCα ghost views", "GhostView", typst "pghostview" [true, true, true] false]
+inductive GhostView (D : BC.DeclCtx) : Value → BC.Value → Prop where
+  /-- GhostView-Refl -/
+  | refl : ∀ {source : Value} {target : BC.Value},
+      target = source.toBC →
+      GhostView D source target
+  /-- GhostView-Box -/
+  | box : ∀ {source : Value} {target : BC.Value} {v : Value} {τ : BC.Value},
+      source = .box v →
+      target = .box τ →
+      GhostView D v τ →
+      GhostView D source target
+  /-- GhostView-DeadMutableBorrow -/
+  | deadMutBorrow : ∀ {source : Value} {target : BC.Value} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_c : BC.Value},
+      source = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
+      target = .mutBorrow α τ_p τ'_c →
+      BC.Compat D τ_c τ'_c →
+      GhostView D source target
+  /-- GhostView-CyclicMutableBorrow -/
+  | cyclicMutBorrow : ∀ {source : Value} {target : BC.Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_c : BC.Value} {v_c : Value},
+      source = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      target = .mutBorrow α τ_p τ'_c →
+      BC.Compat D τ_c τ'_c →
+      GhostView D source target
+  /-- GhostView-ActivatedReservedLoan -/
+  | activatedResLoan : ∀ {source : Value} {target : BC.Value} {α β : Option Lifetime} {τ_p τ_c τ'_c τ_f : BC.Value} {v_l : Value},
+      source = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      target = .resLoan α τ_p τ'_c β τ_f →
+      BC.Compat D τ_c τ'_c →
+      GhostView D source target
+  /-- GhostView-IfThenElse-True -/
+  | ifThenElseTrue : ∀ {source : Value} {target : BC.Value} {s : SymbolId} {v : Value} {τ_i_0 τ τ' τ_v : BC.Value},
+      source = .ifThenElse s true v τ_i_0 τ →
+      target = .ifThenElse s τ_v τ' →
+      GhostView D v τ_v →
+      BC.Compat D τ τ' →
+      GhostView D source target
+  /-- GhostView-IfThenElse-False -/
+  | ifThenElseFalse : ∀ {source : Value} {target : BC.Value} {s : SymbolId} {v : Value} {τ_i_0 τ τ' τ_v : BC.Value},
+      source = .ifThenElse s false v τ_i_0 τ →
+      target = .ifThenElse s τ' τ_v →
+      GhostView D v τ_v →
+      BC.Compat D τ τ' →
+      GhostView D source target
+  /-- GhostView-MutableBorrow -/
+  | mutBorrow : ∀ {source : Value} {target : BC.Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+      source = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
+      target = .mutBorrow α τ_p τ_c →
+      GhostView D v_c τ_c →
+      GhostView D source target
+  /-- GhostView-ReservedLoan -/
+  | resLoan : ∀ {source : Value} {target : BC.Value} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {vis : Bool}
+      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      source = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      target = .resLoan α τ_p τ_c β (latestFuture τ_f τs) →
+      GhostView D v_c τ_c →
+      GhostView D source target
+  /-- GhostView-FakeMutableLoan -/
+  | fakeMutLoan : ∀ {source : Value} {target : BC.Value} {α : Option Lifetime} {v : Value} {τ : BC.Value},
+      source = .fakeMutLoan α v →
+      target = .mutLoan α τ →
+      GhostView D v τ →
+      GhostView D source target
+  /-- GhostView-SharedLoan -/
+  | shrLoan : ∀ {source : Value} {target : BC.Value} {ℓ : LoanId} {α : Option Lifetime} {v : Value} {τ : BC.Value},
+      source = .shrLoan true ℓ α v →
+      target = .shrLoan α τ →
+      GhostView D v τ →
+      GhostView D source target
+  /-- GhostView-SharedLoan-Hidden -/
+  | shrLoanHidden : ∀ {source : Value} {target : BC.Value} {ℓ : LoanId} {α : Option Lifetime} {v : Value} {τ : BC.Value},
+      source = .shrLoan false ℓ α v →
+      target = τ →
+      GhostView D v τ →
+      GhostView D source target
+  /-- GhostView-Tuple -/
+  | tuple : ∀ {source : Value} {target : BC.Value} {vs : List Value} {τs : List BC.Value},
+      source = .tuple vs →
+      target = .tuple τs →
+      (hlen : vs.length = τs.length) →
+      (∀ i (hi : i < vs.length), GhostView D vs[i] τs[i]) →
+      GhostView D source target
+  /-- GhostView-Adt -/
+  | adt : ∀ {source : Value} {target : BC.Value} {T : String} {n : Nat} {αs? : Option (List (Option Lifetime))}
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {τ_h_0? : Option BC.Value}
+      {κs : List BC.Value},
+      source = .adt T n true αs? τs υs ηs τ_h_0? →
+      target = .cons T n τs κs →
+      (hlen : υs.length = κs.length) →
+      (∀ k (hk : k < υs.length), GhostView D υs[k] κs[k]) →
+      GhostView D source target
+
+/-- `ghost_step(𝒟, Δ, Γ, v, v')`: `v'` is `v` with its ghost type replaced by a
+    compatible, valid and well-formed type, which also becomes its pin (if any). -/
+@[rules "LLBCα ghost steps", "GhostStep", typst "pghoststep" [true, true, true, true, true] false]
+inductive GhostStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+  /-- GhostStep-DeadMutableBorrow -/
+  | deadMutBorrow : ∀ {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_c : BC.Value},
+      source = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
+      target = .deadMutBorrow α τ_p_0 τ_p τ'_c τ'_c →
+      BC.Compat D τ_c τ'_c →
+      τ'_c.AllValidLifetimes Γ →
+      τ'_c.WellFormed D Δ.toBC →
+      GhostStep D Δ Γ source target
+  /-- GhostStep-CyclicMutableBorrow -/
+  | cyclicMutBorrow : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_c : BC.Value} {v_c : Value},
+      source = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      target = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ'_c τ'_c v_c →
+      BC.Compat D τ_c τ'_c →
+      τ'_c.AllValidLifetimes Γ →
+      τ'_c.WellFormed D Δ.toBC →
+      GhostStep D Δ Γ source target
+  /-- GhostStep-ActivatedReservedLoan -/
+  | activatedResLoan : ∀ {α β : Option Lifetime} {τ_p τ_c τ'_c τ_f : BC.Value} {v_l : Value},
+      source = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      target = .activatedResLoan α τ_p τ'_c β τ_f v_l →
+      BC.Compat D τ_c τ'_c →
+      τ'_c.AllValidLifetimes Γ →
+      τ'_c.WellFormed D Δ.toBC →
+      GhostStep D Δ Γ source target
+  /-- GhostStep-IfThenElse -/
+  | ifThenElse : ∀ {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ τ' : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
+      target = .ifThenElse s b v τ' τ' →
+      BC.Compat D τ τ' →
+      τ'.AllValidLifetimes Γ →
+      τ'.WellFormed D Δ.toBC →
+      GhostStep D Δ Γ source target
+
 mutual
 /-- `Γ ⊢ valid(v)` — every inspected lifetime is empty or live in `Γ`.
     Bottom and unfolded constructor layout annotations are ignored. -/
@@ -532,6 +667,12 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
+  /-- Subtype-Ghost -/
+  | ghost : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+      {v v' : Value},
+      Γ.sealed = false →
+      GhostStep D Δ Γ v v' →
+      Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -712,7 +853,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      BC.Forgettable D Δ.toBC Γ ∅ false (.mutBorrow α τ_p τ_c) →
       LftDead Γ α →
       Subtype D Δ Γ Α Λ v_l v' →
       v'.toBC = .mutLoan β τ_f →
@@ -909,7 +1049,6 @@ inductive Forgettable :
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c →
-      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-MutableLoan -/
   | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -927,16 +1066,12 @@ inductive Forgettable :
       BC.Forgettable D Δ.toBC Γ Α inside
         (.mutLoan β (latestFuture τ_f τ_seq)) →
       Forgettable D Δ Γ Α inside v
-  /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
-      so this matches BC's `Forgettable-MutableBorrow` at the empty
-      lifetime. The obligation uses the stored current type `τ_c`, not a new
-      conversion of the retained value. -/
+  /-- Forgettable-CyclicMutableBorrow: as a dead mutable borrow, a cyclic mutable
+      borrow has no premise on its ghost current. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
-      BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
-      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true τ_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -1000,13 +1135,18 @@ inductive Forgettable :
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {H : Finset Lifetime},
+      {τ_p κ_c τ_c τ_f : BC.Value} {τs : List BC.Value} {H V : Finset Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      Value.NotInHiddenLists α v_c → H ⊆ v_c.hiddenLists →
-      BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_c →
-      BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill α) H ∅ ∅) ∅ .regular
-        τ_c τ_p →
-      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α H))
+      Value.NotInHiddenLists α v_c →
+      V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
+        optionalLifetimeSet α) = ∅ →
+      H ⊆ v_c.hiddenLists ∪ V → Value.LocalVis H v_c → GhostView D v_c κ_c →
+      BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill α) ∅
+        κ_c τ_c →
+      BC.ExtSubtype D Δ.toBC
+        (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill α) H ∅ ∅)
+        ∅ .regular τ_c τ_p →
+      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α (H \ V)))
         (BC.LftSet.filterLe Γ α Α) true v_c →
       BC.Forgettable D Δ.toBC Γ Α inside
         (.mutLoan β (latestFuture τ_f τs)) →
@@ -1015,7 +1155,7 @@ inductive Forgettable :
       {Α : BC.LftSet} {inside : Bool} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      BC.Forgettable D Δ.toBC Γ Α inside (.resLoan α τ_p τ_c β τ_f) →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan β τ_f) →
       Forgettable D Δ Γ Α inside v_l →
       Forgettable D Δ Γ Α inside v
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1050,18 +1190,25 @@ inductive Forgettable :
         Forgettable D Δ Γ Α inside vs[i]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-MutableBorrow: the structural counterpart of BC's
-      ExtForgettable-MutableBorrow (without reveal): the content may be subtyped, then
-      folded with some lifetimes `H` of its hidden lists, and is forgettable assuming that
-      these lifetimes outlive the borrow (as in ExtForgettable-Cons-Exists). -/
+      ExtForgettable-MutableBorrow (without reveal): the content, read through a ghost view,
+      may be subtyped, then folded with some lifetimes `H` of its hidden lists or of a set `V`
+      of fresh lifetimes, in a context without the constraints on the lifetimes of its hidden
+      lists, and is forgettable assuming that the lifetimes of `H ∖ V` outlive the borrow
+      (as in ExtForgettable-Cons-Exists). -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c : BC.Value} {H : Finset Lifetime},
+      {τ_p_0 τ_p κ_c τ_c : BC.Value} {H V : Finset Lifetime},
       v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
-      Value.NotInHiddenLists β v_c → H ⊆ v_c.hiddenLists →
-      BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_c →
-      BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill β) H ∅ ∅) ∅ .regular
-        τ_c τ_p →
-      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β H))
+      Value.NotInHiddenLists β v_c →
+      V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
+        optionalLifetimeSet β) = ∅ →
+      H ⊆ v_c.hiddenLists ∪ V → Value.LocalVis H v_c → GhostView D v_c κ_c →
+      BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) ∅
+        κ_c τ_c →
+      BC.ExtSubtype D Δ.toBC
+        (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) H ∅ ∅)
+        ∅ .regular τ_c τ_p →
+      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β (H \ V)))
         (BC.LftSet.filterLe Γ β Α) true v_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
@@ -1095,7 +1242,6 @@ inductive Forgettable :
       {inside : Bool} {source v : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
       source = .ifThenElse s b v τ_i_0 τ →
       Forgettable D Δ Γ Α inside v →
-      BC.Forgettable D Δ.toBC Γ Α inside τ →
       Forgettable D Δ Γ Α inside source
 
 end
@@ -1164,6 +1310,25 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
+attribute [docRule "Ghost"] Subtype.ghost
+attribute [docRule "Refl"] GhostView.refl
+attribute [docRule "Box"] GhostView.box
+attribute [docRule "DeadMutableBorrow"] GhostView.deadMutBorrow
+attribute [docRule "CyclicMutableBorrow"] GhostView.cyclicMutBorrow
+attribute [docRule "ActivatedReservedLoan"] GhostView.activatedResLoan
+attribute [docRule "IfThenElse-True"] GhostView.ifThenElseTrue
+attribute [docRule "IfThenElse-False"] GhostView.ifThenElseFalse
+attribute [docRule "MutableBorrow"] GhostView.mutBorrow
+attribute [docRule "ReservedLoan"] GhostView.resLoan
+attribute [docRule "FakeMutableLoan"] GhostView.fakeMutLoan
+attribute [docRule "SharedLoan"] GhostView.shrLoan
+attribute [docRule "SharedLoan-Hidden"] GhostView.shrLoanHidden
+attribute [docRule "Tuple"] GhostView.tuple
+attribute [docRule "Adt"] GhostView.adt
+attribute [docRule "DeadMutableBorrow"] GhostStep.deadMutBorrow
+attribute [docRule "CyclicMutableBorrow"] GhostStep.cyclicMutBorrow
+attribute [docRule "ActivatedReservedLoan"] GhostStep.activatedResLoan
+attribute [docRule "IfThenElse"] GhostStep.ifThenElse
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow

@@ -1159,7 +1159,9 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hclosed₁' : Env.ClosedCycles Ω₁ := by
     simpa [Env.consAnonList] using hclosed₁
   obtain ⟨hwf', hanon', hfrozen', hclosed', hto⟩ :=
-    hiddenWrap_preserves hwf₁ hanon₁ hfrozen₁ hclosed₁' hlook hpath hjust hβ hfreshΩ hwrite
+    hiddenWrap_preserves hwf₁ hanon₁ hfrozen₁ hclosed₁' hlook hpath
+      (hhid₁.listsUnconstrained (π := ⟨π'.pos, []⟩) (.base hlook (.base rfl rfl)))
+      hjust hβ hfreshΩ hwrite
   let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     hrel_c.wellFormedWF hwf.declsWf hwf_out
@@ -1266,7 +1268,9 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hwrite : EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a)
       (Ω₁.update π'.pos out) := .base hlook hw rfl
   obtain ⟨hwf', hanon', hfrozen', hclosed', hto'⟩ :=
-    hiddenWrap_preserves hwf₁ hanon₁ hfrozen₁ hclosed₁' hlook hpath hjust hβ hfreshΩ hwrite
+    hiddenWrap_preserves hwf₁ hanon₁ hfrozen₁ hclosed₁' hlook hpath
+      (hhid₁.listsUnconstrained (π := ⟨π'.pos, []⟩) (.base hlook (.base rfl rfl)))
+      hjust hβ hfreshΩ hwrite
   let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     hrel_c.wellFormedWF hwf.declsWf hwf_out

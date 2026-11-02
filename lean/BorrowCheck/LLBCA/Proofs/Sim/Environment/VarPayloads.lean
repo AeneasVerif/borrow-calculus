@@ -86,6 +86,21 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v v' _ => varPayloads v' = varPayloads v)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [varPayloads]
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [varPayloads]
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [varPayloads]
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [varPayloads]
   case refl => intros; subst_vars; rfl
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ hs ht ihs iht

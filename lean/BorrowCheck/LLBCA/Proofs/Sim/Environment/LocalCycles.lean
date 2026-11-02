@@ -580,6 +580,21 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     intros
     subst_vars
     assumption
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep h
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact Value.ClosedCycles.deadMutBorrow
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact h.cyclicMutBorrow_congr
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      exact .activatedResLoan (h.child (e := .loan) trivial rfl)
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      exact .ifThenElse (h.child (e := .ifThenElse) trivial rfl)
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)

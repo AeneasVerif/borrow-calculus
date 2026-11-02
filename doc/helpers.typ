@@ -850,6 +850,16 @@
 #let phiddenstep(g, c, e, c2, e2) = $#box[#raw("hidden_step")] (#g, #c, #e, #c2, #e2)$
 /// LLBCα: well-formed hidden lifetimes
 #let phiddenwf(g, o) = $#box[#raw("hidden_wf")] (#g, #o)$
+/// LLBCα: Γ without the constraints that have an endpoint in L
+#let ldropc(g, l) = $(#g without #l)$
+/// LLBCα: τ is a ghost view of v (toBC(v) with ghost types replaced by compatible types)
+#let pghostview(dctx, v, t) = $#box[#raw("ghost_view")] (#dctx, #v, #t)$
+/// LLBCα: v' is v with a ghost type replaced (Subtype-Ghost)
+#let pghoststep(dctx, delta, g, v, v2) = $#box[#raw("ghost_step")] (#dctx, #delta, #g, #v, #v2)$
+/// LLBCα: lifetimes at the positions of v counted by local_vis
+#let pvislfts(v) = $#box[#raw("vis_lfts")] (#v)$
+/// LLBCα: the lifetimes of H listed in v occur only inside the listing ADT values
+#let plocalvis(h, v) = $#box[#raw("local_vis")] (#h, #v)$
 
 #let avbox(v) = $#kw("Box") #v$
 

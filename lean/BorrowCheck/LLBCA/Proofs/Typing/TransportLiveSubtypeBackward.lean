@@ -1529,15 +1529,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have h := (hwf.weak hD).toBC_closed
                     simp only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] at h
                     exact h.2.2.1
-                  have hforgetα : BC.Forgettable D Δ.toBC Γ ∅ false (.mutBorrow a p c) :=
-                    .mutBorrow rfl
-                      (by
-                        simpa only [BC.LftCtx.kill_eq_of_dead hwf.1] using
-                          BC.Subtype.trans hce₀ hcurrent.1)
-                      (BC.Subtype.forgettable_leftRecCS hce₀ hcurrent.2).change_alpha_inside
                   have hfirst : Subtype D Δ Γ Α Λ
                       (.activatedResLoan a p c b f inner) middle :=
-                    .activatedResLoanLeft rfl hforgetα hwf.1 hs he'
+                    .activatedResLoanLeft rfl hwf.1 hs he'
                   have hrc₀ : middle.resTrueCount ≤ k := by
                     simp only [Value.resTrueCount] at hk
                     omega

@@ -81,9 +81,9 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget

@@ -576,12 +576,19 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .var _ v => v.EndableDying D Δ Γ Α
   | .tuple vs => Values.EndableDying D Δ Γ Α vs
   /- As in Forgettable-MutableBorrow, the content of a dying mutable borrow may be
-     subtyped, then folded with some lifetimes `H` of its hidden lists. -/
+     read through a ghost view, subtyped, then folded with some lifetimes `H` of its
+     hidden lists or of a set `V` of fresh lifetimes. -/
   | .mutBorrow _ α₀ _ _ τ_p v_c =>
       (LftDead Γ (some α₀) →
-        ∃ H τ_c, H ⊆ v_c.hiddenLists ∧ BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_c ∧
-          BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk Γ H ∅ ∅) ∅ .regular
-            τ_c τ_p) ∧
+        ∃ V H κ_c τ_c,
+          V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes) = ∅ ∧
+          H ⊆ v_c.hiddenLists ∪ V ∧
+          GhostView D v_c κ_c ∧
+          BC.Subtype D Δ.toBC ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) ∅
+            κ_c τ_c ∧
+          BC.ExtSubtype D Δ.toBC
+            (BC.ExtLftCtx.mk ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) H ∅ ∅)
+            ∅ .regular τ_c τ_p) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .deadMutBorrow .. => True
   | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
@@ -606,13 +613,20 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)
   /- As for a dying mutable borrow, the content of a dying reserved loan may be
-     subtyped, then folded with some lifetimes `H` of its hidden lists. -/
+     read through a ghost view, subtyped, then folded with some lifetimes `H` of its
+     hidden lists or of a set `V` of fresh lifetimes. -/
   | .resLoan res _ α₀ α τ_p v_c _ β₀ _ τ_f τs =>
       (res = true ∧ LftDead Γ (some α₀) →
-        ∃ H τ_c, H ⊆ v_c.hiddenLists ∧ BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_c ∧
-          BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk Γ H ∅ ∅) ∅ .regular
-            τ_c τ_p ∧
-          Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α H)) ∅ true
+        ∃ V H κ_c τ_c,
+          V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes) = ∅ ∧
+          H ⊆ v_c.hiddenLists ∪ V ∧
+          Value.LocalVis H v_c ∧ GhostView D v_c κ_c ∧
+          BC.Subtype D Δ.toBC ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) ∅
+            κ_c τ_c ∧
+          BC.ExtSubtype D Δ.toBC
+            (BC.ExtLftCtx.mk ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) H ∅ ∅)
+            ∅ .regular τ_c τ_p ∧
+          Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α (H \ V))) ∅ true
             v_c) ∧
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)

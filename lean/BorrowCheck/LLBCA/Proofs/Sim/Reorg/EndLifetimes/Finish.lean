@@ -2450,10 +2450,9 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | ifThenElse hv hfi hfo =>
+      | ifThenElse hv hfi =>
           cases hv
           exact .ifThenElse rfl (ih hfi hnone hwf.1 (by ww_close) hvv.1 hΑ)
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hfo hwf.2.1 ho)
       | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv
       | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
       | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -2552,10 +2551,10 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       | activatedResLoan hv hbc hfi =>
           cases hv
           refine .activatedResLoan rfl ?_ (ih hfi hnone.2.2 hwf.2 (by ww_close) hvv.2.2.1 hΑ)
-          exact Forgettable.endLifetimesCtx_alphaRecL hD hctx hΑ hbc
-            (by simpa only [Value.toBC] using hwf.1)
-            (.resLoan rfl rfl (BC.endLifetime_eq_self' hnone.1).symm
-              (BC.endLifetime_eq_self' hnone.2.1).symm hp hc hf)
+          obtain ⟨-, -, -, -, hwf_f, -, hcl⟩ := BC.Value.WellFormed.resLoan_iff.mp hww.1
+          exact Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hbc
+            (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hwf_f, hcl⟩)
+            (BC.Value.EndLifetimes.mutLoan_valid hnone.2.1 hf)
       | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
       | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -2653,15 +2652,9 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | deadMutBorrow hv hbc =>
+      | deadMutBorrow hv =>
           cases hv
-          have hwfmb :
-              BC.Value.WellFormed D Δ.toBC (BC.Value.mutBorrow α τ_p τ_c) :=
-            BC.Value.WellFormed.mutBorrow_iff.mpr
-              ⟨hwf.1, hwf.2.1, hwf.2.2.1, by simp [BC.LftVar.ClosedIn]⟩
           exact .deadMutBorrow rfl
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hbc hwfmb
-              (BC.Value.EndLifetimes.mutBorrow_valid hnone hp hc))
       | _ => simp only [reduceCtorEq] at *
   | cyclicMutLoan hsource htarget hf hlen hs =>
       rename_i vis ℓ α τ_f τ'_f τs τs'
@@ -2689,13 +2682,9 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | cyclicMutBorrow hv hsub hbc =>
+      | cyclicMutBorrow hv =>
           cases hv
           exact .cyclicMutBorrow rfl
-            (Subtype.endLifetimesCtx_alphaRec hD hctx hΑempty hsub
-              hwf.2.2.1 hc hp)
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑempty hbc.change_alpha_inside
-              hwf.2.2.1 hc).change_alpha_inside
       | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
@@ -3228,10 +3217,10 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hcurrentWf :=
           ih (hΑvalid _) (htoValid hvalid.2.1 hwf.2.2.2.1) hnone.2 hvalid.2.2.2.2.2.2
         /- A cyclic mutable borrow is a dead borrow whose retained value is
-           typed at `τ_c`, so the typing is transported along `hc`. -/
-        have htype :=
-          HasType.endLifetimesCtx hD hctx hΑempty hwf.2.2.1
-            hwf.2.2.2.1.bcWellFormed hnone.2 hcurrent hc
+           compatible with `τ_c`, so the compatibility is transported along `hc`. -/
+        have htype : CompatType D current' τ'_c :=
+          BC.Compat.endLifetimesRec hD hwf.2.2.1 (bcwf hwf.2.2.2.1.bcWellFormed).toL
+            (hcurrent.toBC hnone.2) hc
         exact ⟨hwf.1.endLifetimesRec hD hwf.2.2.2.2.1.toL hp hc, hdead',
           htype, hcurrentWf,
           hp.wf_fwd hD hwf.2.2.2.2.1,

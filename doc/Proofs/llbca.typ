@@ -58,7 +58,7 @@ $tau_(l i t)$ otherwise. The optional pair $(s, #kw("vis"))^?$ stores an identit
 $#kw("vis")$ controls whether we toBC should retain it.
 In $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, $b$ records
 which conditional branch contains the actual value $v$; $tau$ is the other
-branch's BC type and $tau_(i,0)$ its initial view, unchanged by subtyping
+branch's BC type and $tau_(i,0)$ its initial view, unchanged by subtyping except Subtype-Ghost
 (well-formed values satisfy $tau_(i,0) ssubtype tau$). We overload $#symbof($v$)$ to collect symbolic identifiers
 in #llbca values. We show an excerpt of the rules here:
 $
@@ -168,11 +168,13 @@ The mutable view requires dead $alpha$; it does not move the current value.
 An ended mutable loan is represented by $#avfml($emptyset$, $v$)$. A dead
 mutable borrow $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$ retains its
 optional lifetime and exact BC promise/current types, together with pinned
-initial promise/current views $tau_(p,0)$ and $tau_(c,0)$, unchanged by subtyping;
+initial promise/current views $tau_(p,0)$ and $tau_(c,0)$, unchanged by subtyping
+except Subtype-Ghost;
 cyclic mutable borrows carry the same pins. A dead shared borrow
 $#avdsb($alpha^?$, $tau_0$, $tau$)$ similarly retains its optional lifetime and
 exact BC type, together with a pinned initial view $tau_0$. Well-formed values
-satisfy $tau_p <= tau_(p,0)$ and $tau_(c,0) ssubtype tau_c$ (DMB, CMB), and
+satisfy $tau_p <= tau_(p,0)$ and $tau_(c,0) ssubtype tau_c$ (DMB, CMB),
+$#jcompat($cal(D)$, $v_c$, $tau_c$)$ (CMB), and
 $tau_0 ssubtype tau$ (DSB). A retained nonempty
 lifetime is temporary during lifetime-ending reorganization and is replaced
 by $emptyset$ before that phase completes.
@@ -340,7 +342,10 @@ hidden lifetimes are ordinary live lifetimes; $#lkill($Gamma$, $Alpha$)$ and
 $#lextend($Gamma$, $#ov($beta$)$, $cal(C)$)$ keep the hidden lifetimes which are still live.
 It also carries a flag $#lsealed($Gamma$)$, set by $#lseal($Gamma$)$ and unset by the other operations
 on contexts: as in BC, subtyping below a shared loan (in $#lseal($Gamma$)$) neither folds, unfolds
-nor hides the existential lifetimes of constructors.
+nor hides the existential lifetimes of constructors, and it does not replace ghost types
+(Subtype-Ghost).
+We write $#ldropc($Gamma$, $L$)$ for $Gamma$ without the constraints that have an endpoint in $L$,
+and $#laddlivev($Gamma$, $V$)$ for $Gamma$ with the additional live lifetimes $V$.
 BC sees:
 $
   #tobc($Gamma$) ::= {#kw("live") = Gamma.#kw("live") without #lhidden($Gamma$), thin
@@ -1692,7 +1697,7 @@ $
       $Lambda union loansOf(v)$, $v'$, $tau_s$, $v_f$).
 $
 Only the first step is in $Gamma$: as in BC's future updates, the following ones neither fold,
-unfold nor hide existential lifetimes.
+unfold nor hide existential lifetimes, nor replace ghost types.
 The intermediate values of a sequence are valid in _some_ lifetime context: the
 BC types they store are closed outside their layout annotations. They are not constrained otherwise; this is what lets
 shared views be transported along the sequence (the view of an intermediate
@@ -1714,6 +1719,59 @@ $
   & or (not #kw("cons") and #kw("cons")' and #ov($eta'$) = [] and {#ov($eta$)} inter #lhidden($Gamma$) = emptyset
       and (#ov($eta$) != [] arrow.r.double not #lsealed($Gamma$)))
 $
+
+The *ghost types* are the currents of dead and cyclic mutable borrows and of activated reserved
+loans, and the BC branches of if-then-else values.
+Outside shared loans, Subtype-Ghost may replace a ghost type by a compatible type, which also becomes its pin (if any):
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostStep-DeadMutableBorrow],
+      $#jcompat($cal(D)$, $tau_c$, $tau'_c$)
+        quad #jallvalid($Gamma$, $tau'_c$)
+        quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau'_c$)$,
+      $#pghoststep($cal(D)$, $Delta$, $Gamma$,
+        $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$,
+        $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau'_c$, $tau'_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostStep-CyclicMutableBorrow],
+      $#jcompat($cal(D)$, $tau_c$, $tau'_c$)
+        quad #jallvalid($Gamma$, $tau'_c$)
+        quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau'_c$)$,
+      $#pghoststep($cal(D)$, $Delta$, $Gamma$,
+        $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
+        $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau'_c$, $tau'_c$, $v_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostStep-ActivatedReservedLoan],
+      $#jcompat($cal(D)$, $tau_c$, $tau'_c$)
+        quad #jallvalid($Gamma$, $tau'_c$)
+        quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau'_c$)$,
+      $#pghoststep($cal(D)$, $Delta$, $Gamma$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#avarl($alpha^?$, $tau_p$, $tau'_c$, $beta^?$, $tau_f$, $v_l$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostStep-IfThenElse],
+      $#jcompat($cal(D)$, $tau$, $tau'$)
+        quad #jallvalid($Gamma$, $tau'$)
+        quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau'$)$,
+      $#pghoststep($cal(D)$, $Delta$, $Gamma$,
+        $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$,
+        $#avite($s$, $b$, $v$, $tau'$, $tau'$)$)$,
+    ) $),
+  ),
+  caption: [#llbca ghost steps],
+)
 
 #[
   #show figure: set block(breakable: true)
@@ -1771,6 +1829,13 @@ $
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
         $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau'_p$, $tau_(c,0)$, $tau'_c$, $v_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Ghost],
+      $not #lsealed($Gamma$)
+        quad #pghoststep($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -1964,9 +2029,7 @@ $
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Subtype-ActivatedReservedLoan-Left],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#kw("false")$,
-        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-        quad Gamma tack.r #ldead($alpha^?$)$,
+      $Gamma tack.r #ldead($alpha^?$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $v_l$, $[#tmutl($beta^?$, $tau_f$)]$, $v$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
@@ -2159,6 +2222,188 @@ In Forgettable-MutableBorrow and Forgettable-ReservedLoan, as in BC's ExtForgett
 (without reveal), the content may be subtyped, then folded with some lifetimes $H$ of its hidden lists, and is
 forgettable assuming that these lifetimes outlive the borrow (as in ExtForgettable-Cons-Exists).
 As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#phiddenlists($v_c$)$.
+The kill-step reads the ghost types of the content up to compatibility (through a ghost view), may
+also bind lifetimes of a set $V$ of fresh lifetimes, and does not use the constraints on the
+lifetimes of $#phiddenlists($v_c$)$; the forgotten ghost types themselves have no premise.
+
+A *ghost view* $#pghostview($cal(D)$, $v$, $tau$)$ is $#tobc($v$)$ in which ghost types may be replaced
+by compatible types:
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [GhostView-Refl],
+      $$,
+      $#pghostview($cal(D)$, $v$, $#tobc($v$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-Box],
+      $#pghostview($cal(D)$, $v$, $tau$)$,
+      $#pghostview($cal(D)$, $#avbox($v$)$, $#tbox($tau$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-DeadMutableBorrow],
+      $#jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
+      $#pghostview($cal(D)$,
+        $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$,
+        $#tmutb($alpha^?$, $tau_p$, $tau'_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-CyclicMutableBorrow],
+      $#jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
+      $#pghostview($cal(D)$,
+        $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
+        $#tmutb($alpha^?$, $tau_p$, $tau'_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-ActivatedReservedLoan],
+      $#jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
+      $#pghostview($cal(D)$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#tresl($alpha^?$, $tau_p$, $tau'_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-IfThenElse-True],
+      $#pghostview($cal(D)$, $v$, $tau_v$)
+        quad #jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#pghostview($cal(D)$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$,
+        $#tite($s$, $tau_v$, $tau'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-IfThenElse-False],
+      $#pghostview($cal(D)$, $v$, $tau_v$)
+        quad #jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#pghostview($cal(D)$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$,
+        $#tite($s$, $tau'$, $tau_v$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-MutableBorrow],
+      $#pghostview($cal(D)$, $v_c$, $tau_c$)$,
+      $#pghostview($cal(D)$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-ReservedLoan],
+      $#pghostview($cal(D)$, $v_c$, $tau_c$)$,
+      $#pghostview($cal(D)$,
+        $#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
+    ) $),
+    $ #nrule(
+      name: [GhostView-FakeMutableLoan],
+      $#pghostview($cal(D)$, $v$, $tau$)$,
+      $#pghostview($cal(D)$, $#avfml($alpha^?$, $v$)$, $#tmutl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-SharedLoan],
+      $#pghostview($cal(D)$, $v$, $tau$)$,
+      $#pghostview($cal(D)$, $#avsl($#lltrue$, $ell$, $alpha^?$, $v$)$, $#tshrl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-SharedLoan-Hidden],
+      $#pghostview($cal(D)$, $v$, $tau$)$,
+      $#pghostview($cal(D)$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-Tuple],
+      $forall i. quad #pghostview($cal(D)$, $v_i$, $tau_i$)$,
+      $#pghostview($cal(D)$, $(#ov($v_i$))$, $(#ov($tau_i$))$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GhostView-Adt],
+      $#ov($upsilon_k$).#kw("length") = #ov($kappa_k$).#kw("length")
+        quad forall k. quad #pghostview($cal(D)$, $upsilon_k$, $kappa_k$)$,
+      $#pghostview($cal(D)$,
+        avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$),
+        $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($kappa_k$)$)$)$,
+    ) $),
+  ),
+  caption: [#llbca ghost views],
+)
+
+The lifetimes $#pvislfts($v$)$ of $v$ counted by $#plocalvis($H$, $v$)$ are those of the
+positions shown by $#tobc($v$)$, except ghost types, pins and layout annotations, together with those of the
+values retained by activated reserved borrows and loans:
+#[
+  #show math.equation: set block(breakable: true)
+$
+  & #pvislfts($#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$) = #pvislfts($#avvar($a$, $v$)$)
+    = #pvislfts($#avbot($v^?$, $tau$)$) ::= emptyset \
+  & #pvislfts($(#ov($v_i$))$) ::= union.big_i #pvislfts($v_i$) \
+  & #pvislfts($#avml($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    = #pvislfts($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) \
+  & quad ::= {alpha} union #plftsnl($#platest($tau_f$, $tau_s$)$) \
+  & #pvislfts($#avml($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    = #pvislfts($#avcml($#llfalse$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$) = \
+  & quad #pvislfts($#avcrl($#llfalse$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$) = \
+  & quad #pvislfts($#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#llfalse$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$)
+    ::= #plftsnl($#platest($tau_f$, $tau_s$)$) \
+  & #pvislfts($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
+    ::= #plfts($alpha^?$) union #plftsnl($tau_p$) union #pvislfts($v_c$) \
+  & #pvislfts($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)
+    = #pvislfts($#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$) \
+  & quad ::= #plfts($alpha^?$) union #plftsnl($tau_p$) \
+  & #pvislfts($#avcml($#lltrue$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$)
+    ::= #plfts($alpha^?$) union #plftsnl($#platest($tau_f$, $tau_s$)$) \
+  & #pvislfts($#avfml($alpha^?$, $v$)$) = #pvislfts($#avsl($#lltrue$, $ell$, $alpha^?$, $v$)$)
+    ::= #plfts($alpha^?$) union #pvislfts($v$) \
+  & #pvislfts($#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$) = #pvislfts($#avbox($v$)$)
+    = #pvislfts($#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$) ::= #pvislfts($v$) \
+  & #pvislfts($#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    = #pvislfts($#avdsb($alpha^?$, $tau_0$, $tau$)$)
+    ::= #plfts($alpha^?$) union #plftsnl($tau$) \
+  & #pvislfts($#avrb($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$) \
+  & quad ::= {alpha} union #plftsnl($#platest($tau_p$, $tau_s$)$) union #plfts($beta^?$)
+      union #plftsnl($tau_f$) \
+  & #pvislfts($#avrb($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$) = \
+  & quad #pvislfts($#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
+    ::= #plfts($beta^?$) union #plftsnl($tau_f$) union #plftsnl($#platest($tau_p$, $tau_s$)$) \
+  & #pvislfts($#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$) \
+  & quad ::= #plfts($alpha^?$) union #plftsnl($tau_p$) union #plfts($beta^?$) union #plftsnl($tau_f$)
+      union #pvislfts($v_b$) \
+  & #pvislfts($#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
+  & quad ::= #plfts($alpha^?$) union #plftsnl($tau_p$) union #pvislfts($v_c$) union #plfts($beta^?$)
+      union #plftsnl($#platest($tau_f$, $tau_s$)$) \
+  & #pvislfts($#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#lltrue$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
+  & quad ::= #plfts($beta^?$) union #plftsnl($#platest($tau_f$, $tau_s$)$) \
+  & #pvislfts($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$) \
+  & quad ::= #plfts($alpha^?$) union #plftsnl($tau_p$) union #plfts($beta^?$) union #plftsnl($tau_f$)
+      union #pvislfts($v_l$) \
+  & #pvislfts($#avcrl($#lltrue$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+    ::= {beta} union #plftsnl($#platest($tau_f$, $tau_s$)$) \
+  & #pvislfts($#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= union.big_k #pvislfts($upsilon_k$) \
+  & #pvislfts($#avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?$)$))$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= #plftsnl($#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$) \
+  & #pvislfts($#avadt($Tau$, $n$, $#llfalse$, $#pnone$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= #plftsnl($#tadt($Tau$, $[]$, $#ov($tau$)$)$) \
+  & #pvislfts($#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$) ::= #plftsnl($tau_"fn"$)
+$
+]
+The lifetimes of $H$ listed in $v$ occur only inside the ADT values that list them:
+$
+  #plocalvis($H$, $v$) ::= & forall eta in H, Pi, w. thin
+    #jreadty($v$, $Pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    and eta in #ov($eta$) \
+  & quad and #jwritety($v$, $Pi$, $()$, $w$) arrow.r.double eta in.not #pvislfts($w$)
+$
 
 #[
   #show figure: set block(breakable: true)
@@ -2181,8 +2426,7 @@ As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#
     ) $,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+      $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avdmb($beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)$,
     ) $,
@@ -2202,8 +2446,7 @@ As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#
     ) $,
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $cal(D), #tobc($Delta$), Gamma, emptyset tack.r tau_c <= tau_p$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $tau_c$)$,
+      $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
     ) $,
@@ -2275,14 +2518,19 @@ As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $alpha^? in.not #phiddenlists($v_c$) quad H subset.eq #phiddenlists($v_c$)$,
-      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $alpha^?$)$, $emptyset$,
-        $#tobc($v_c$)$, $tau_c$)$,
+      $alpha^? in.not #phiddenlists($v_c$)
+        quad V inter (#plfts($Gamma$) union #plfts($v_c$) union #plfts($tau_p$) union #plfts($alpha^?$))
+          = emptyset$,
+      $H subset.eq #phiddenlists($v_c$) union V
+        quad #plocalvis($H$, $v_c$)
+        quad #pghostview($cal(D)$, $v_c$, $kappa_c$)$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($(#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$))$, $alpha^?$)$, $emptyset$,
+        $kappa_c$, $tau_c$)$,
       $#jxsubtype($cal(D)$, $#tobc($Delta$)$,
-        $#lxquad($#lkill($Gamma$, $alpha^?$)$, $H$, $emptyset$, $emptyset$)$,
+        $#lxquad($#lkill($(#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$))$, $alpha^?$)$, $H$, $emptyset$, $emptyset$)$,
         $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
       $#jforgetv($cal(D)$, $Delta$,
-        $#lextendc($Gamma$, ${alpha^? <= eta | eta in H}$)$,
+        $#lextendc($Gamma$, ${alpha^? <= eta | eta in H without V}$)$,
         $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $Alpha$, $#kw("inside")$,
@@ -2295,7 +2543,7 @@ As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#
     $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+        $#tmutl($beta^?$, $tau_f$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_l$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)$,
@@ -2337,14 +2585,19 @@ As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $beta^? in.not #phiddenlists($v_c$) quad H subset.eq #phiddenlists($v_c$)$,
-      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $beta^?$)$, $emptyset$,
-        $#tobc($v_c$)$, $tau_c$)$,
+      $beta^? in.not #phiddenlists($v_c$)
+        quad V inter (#plfts($Gamma$) union #plfts($v_c$) union #plfts($tau_p$) union #plfts($beta^?$))
+          = emptyset$,
+      $H subset.eq #phiddenlists($v_c$) union V
+        quad #plocalvis($H$, $v_c$)
+        quad #pghostview($cal(D)$, $v_c$, $kappa_c$)$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($(#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$))$, $beta^?$)$, $emptyset$,
+        $kappa_c$, $tau_c$)$,
       $#jxsubtype($cal(D)$, $#tobc($Delta$)$,
-        $#lxquad($#lkill($Gamma$, $beta^?$)$, $H$, $emptyset$, $emptyset$)$,
+        $#lxquad($#lkill($(#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$))$, $beta^?$)$, $H$, $emptyset$, $emptyset$)$,
         $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
       $#jforgetv($cal(D)$, $Delta$,
-        $#lextendc($Gamma$, ${beta^? <= eta | eta in H}$)$,
+        $#lextendc($Gamma$, ${beta^? <= eta | eta in H without V}$)$,
         $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
@@ -2371,7 +2624,6 @@ As BC's $beta^? in.not #lforbidden($Gamma$)$, the borrow's lifetime is not in $#
     $ #nrule(
       name: [Forgettable-IfThenElse],
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $),),
@@ -3654,7 +3906,8 @@ back. Whether a borrow dies is decided by its concrete lifetimes only ($alpha_0$
 $beta_0$); the definition is used with $Gamma$ the killed context. As in the
 local well-formedness, $Alpha$ is the set of enclosing shared loans. BC types are never entered.
 As in Forgettable-MutableBorrow, the content of a dying mutable borrow or reserved loan may be
-subtyped, then folded with some lifetimes $H$ of its hidden lists.
+read through a ghost view, subtyped, then folded with some lifetimes $H$ of its hidden lists or of a
+set $V$ of fresh lifetimes.
 #[
   #show math.equation: set block(breakable: true)
 $
@@ -3666,10 +3919,13 @@ $
     ::= forall i, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_i$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) \
   & quad ::= ((Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      exists H, tau_c. thin H subset.eq #phiddenlists($v_c$)
-      and #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_c$) \
+      exists V, H, kappa_c, tau_c. \
+  & quad quad quad V inter (#plfts($Gamma$) union #plfts($v_c$) union #plfts($tau_p$)) = emptyset
+      and H subset.eq #phiddenlists($v_c$) union V \
+  & quad quad quad and #pghostview($cal(D)$, $v_c$, $kappa_c$) \
+  & quad quad quad and #jsubtype($cal(D)$, $#tobc($Delta$)$, $#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$)$, $emptyset$, $kappa_c$, $tau_c$) \
   & quad quad quad and #jxsubtype($cal(D)$, $#tobc($Delta$)$,
-        $#lxquad($Gamma$, $H$, $emptyset$, $emptyset$)$,
+        $#lxquad($#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$)$, $H$, $emptyset$, $emptyset$)$,
         $emptyset$, $#mregular$, $tau_c$, $tau_p$)) \
   & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)
@@ -3713,13 +3969,17 @@ $
       $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
   & quad ::= ((#kw("res") and Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      (exists H, tau_c. thin H subset.eq #phiddenlists($v_c$)
-        and #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_c$) \
+      (exists V, H, kappa_c, tau_c. \
+  & quad quad quad quad V inter (#plfts($Gamma$) union #plfts($v_c$) union #plfts($tau_p$)) = emptyset
+        and H subset.eq #phiddenlists($v_c$) union V \
+  & quad quad quad quad and #plocalvis($H$, $v_c$)
+        and #pghostview($cal(D)$, $v_c$, $kappa_c$) \
+  & quad quad quad quad and #jsubtype($cal(D)$, $#tobc($Delta$)$, $#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$)$, $emptyset$, $kappa_c$, $tau_c$) \
   & quad quad quad quad and #jxsubtype($cal(D)$, $#tobc($Delta$)$,
-        $#lxquad($Gamma$, $H$, $emptyset$, $emptyset$)$,
+        $#lxquad($#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_c$)$)$, $V$)$, $H$, $emptyset$, $emptyset$)$,
         $emptyset$, $#mregular$, $tau_c$, $tau_p$) \
   & quad quad quad quad and #jforgetv($cal(D)$, $Delta$,
-      $#lextendc($Gamma$, ${alpha^? <= eta | eta in H}$)$,
+      $#lextendc($Gamma$, ${alpha^? <= eta | eta in H without V}$)$,
       $emptyset$, $#kw("true")$, $v_c$))) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
       #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)) \

@@ -65,6 +65,35 @@ theorem Subtype.strongAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : B
     intro Γ Α Λ v v' he hw hs
     subst he
     exact hs
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep hw hs
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact strongAdt_leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      refine strongAdt_unary (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e c he => ?_)
+        (hs.child (e := .cycle) rfl)
+      cases e with
+      | cycle => exact (Option.some.inj he).symm
+      | var | deref | loan | bot | field | ifThenElse => cases he
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      refine strongAdt_unary (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e c he => ?_)
+        (hs.child (e := .loan) rfl)
+      cases e with
+      | loan => exact (Option.some.inj he).symm
+      | var | deref | cycle | bot | field | ifThenElse => cases he
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      refine strongAdt_unary (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e c he => ?_)
+        (hs.child (e := .ifThenElse) rfl)
+      cases e with
+      | ifThenElse => exact (Option.some.inj he).symm
+      | var | deref | loan | cycle | bot | field => cases he
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hw hs
     exact ih₁₂ (h₀₁.weak_compat hD hw).1 (ih₀₁ hw hs)
@@ -402,7 +431,7 @@ theorem Subtype.strongAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : B
     | loan => exact (Option.some.inj he).symm
     | var | deref | cycle | bot | field | ifThenElse => cases he
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' l α β p c f hv hf hd hi ht ih hw hs
+    intro Γ Α Λ v v' l α β p c f hv hd hi ht ih hw hs
     subst hv
     simp only [Value.WeakWellFormed] at hw
     exact ih hw.2.1 (hs.child (e := .loan) rfl)

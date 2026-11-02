@@ -109,7 +109,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ,
+      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1,
         value_wf_restore hD hΓ hΓ' (hH.read (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
           (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
           h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1.mono hΓ,

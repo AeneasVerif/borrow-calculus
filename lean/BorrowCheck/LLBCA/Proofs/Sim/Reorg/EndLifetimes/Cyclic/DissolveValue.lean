@@ -909,13 +909,14 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (hf : Forgettable D Δ Γ Α inside v) (hval : v.AllValidLifetimes Γv) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) := by
   cases hf with
-  | @ifThenElse _ Α inside source inner s b τ_i_0 τ hv hc ht =>
+  | @ifThenElse _ Α inside source inner s b τ_i_0 τ hv hc =>
       subst hv
       exact .ifThenElse rfl
         (ihf (sizeOf inner) (by simp at hsize; omega) hwf.1
           (fun hr => hunique (.ifThenElse rfl rfl hr))
-          (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hc hval.1) ht
-  | @resLoan _ Α inside source current res vis ℓ a₀ b₀ α β p τ_c f ss H hv hnl hHl hpre hty hc hfuture =>
+          (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hc hval.1)
+  | @resLoan _ Α inside source current res vis ℓ a₀ b₀ α β p κ_c τ_c f ss H V hv hnl hV hHl hloc
+      hgv hpre hty hc hfuture =>
       subst hv
       -- TODO(selfref): O7 Forgettable-ReservedLoan is preserved by `Value.dissolveAt` the loan's current value `x`, keeping the hide set `H ⊆ lists(x)` (rule changed, `reports/selfref-i1i2.md`): the plain prefix composes with `toBC(x') ≤ toBC(x)` (`Subtype.kill_mono`); missing are (1) `H ⊆ lists(x')`, true when the lists grow but false when they shrink through the ghost type of a dead/cyclic borrow below `x` (report §2, owner decision), (2) `β^? ∉ lists(x')` (no self-list for the new lists), and (3) the inner forgettability in `Γ ∪ {β^? ≤ η | η ∈ H}`, which needs the induction generalised over these contexts (and the replacement's forgettability supplied by every caller in them).
       sorry
@@ -962,13 +963,14 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
             (List.getElem?_eq_getElem hiSource) rfl hread⟩))
         rfl (hcomponents i hiSource) (Values.AllValidLifetimes.get hval i hiSource)
       simpa only [List.getElem_map] using hstep
-  | @mutBorrow _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p τ_c H hv hnl hHl hpre hsub hinner =>
+  | @mutBorrow _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p κ_c τ_c H V hv hnl hV hHl hloc hgv hpre hsub
+      hinner =>
       subst hv
       -- TODO(selfref): O7 Forgettable-MutableBorrow is preserved by `Value.dissolveAt` the borrowed content `x`, keeping the hide set `H ⊆ lists(x)` (rule changed, `reports/selfref-i1i2.md`): the plain prefix composes with `toBC(x') ≤ toBC(x)` (`Subtype.kill_mono`); missing are (1) `H ⊆ lists(x')`, true when the lists grow but false when they shrink through the ghost type of a dead/cyclic borrow below `x` (report §2, owner decision), (2) `β^? ∉ lists(x')` (no self-list for the new lists), and (3) the inner forgettability in `Γ ∪ {β^? ≤ η | η ∈ H}`, which needs the induction generalised over these contexts (and the replacement's forgettability supplied by every caller in them).
       sorry
-  | deadMutBorrow hv hbc =>
+  | deadMutBorrow hv =>
       subst hv
-      exact .deadMutBorrow rfl hbc
+      exact .deadMutBorrow rfl
   | mutLoan hv hbc =>
       subst hv
       simp only [Value.dissolveAt]
@@ -995,16 +997,13 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         | true => exact .fakeMutLoan rfl hallow hrestored
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
         exact .cyclicMutLoan rfl hbc
-  | @cyclicMutBorrow _ _ _ _ inner ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hv hsub hbc =>
+  | @cyclicMutBorrow _ _ _ _ inner ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hv =>
       subst hv
       by_cases hℓ : ℓ = ℓ₀
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
-        refine .deadMutBorrow rfl ?_
-        exact BC.Forgettable.mutBorrow rfl
-          (hsub.mono (BC.Ctx.Le.kill_self Γ none))
-          hbc.change_alpha_inside
+        exact .deadMutBorrow rfl
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
-        exact .cyclicMutBorrow rfl hsub hbc
+        exact .cyclicMutBorrow rfl
   | @virtualMutLoan _ _ _ _ inner β₀ β τ'_f τ's hv hbc hinner =>
       subst hv
       simp only [Value.dissolveAt]
@@ -1359,7 +1358,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               simp only [Value.dissolveAt, hℓ, ↓reduceIte]
             rw [heq]
             exact ⟨⟨hwf.1, hwf.2.1,
-                HasType.ofSubtypeBack_alpha hsub₀ hwf.2.2.1,
+                (hsub₀.toCompatRec hD hinner.1.toBC hinner.1.toBC_closed).trans hwf.2.2.1,
                 hinner.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
               .refl (by simp only [Value.toBC])⟩
       | virtualMutLoan α₀ α inner τ'_f τ's =>

@@ -639,6 +639,57 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro Γ Α Λ v v' he hm w hr hweak
     subst v'
     exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
+  case ghost =>
+    intro Γ Α Λ v v' hsealed hstep hm w hr hweak
+    have hs' : Subtype D Δ Γ Α Λ v v' := .ghost hsealed hstep
+    cases hstep
+    case deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c τ'_c hv hv' hc _ _ =>
+      subst hv hv'
+      have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+        simpa only [Value.toBC] using hm.root.layout.bcWf
+      have hcm : BC.Compat D (BC.Value.mutBorrow α τ_p τ_c) (BC.Value.mutBorrow α τ_p τ'_c) :=
+        BC.Compat.mutBorrow rfl rfl (.refl rfl) hc
+      have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk hcm
+      have hr' : ToLLBC D Δ (.deadMutBorrow α τ_p_0 τ_p τ'_c τ'_c) w := by
+        rw [ToLLBC.cases_iff] at hr
+        obtain ⟨τ_w, rfl, hAnn⟩ := hr
+        exact .deadMutBorrow rfl (hσ.symm.trans hAnn) rfl
+      exact subtype_result hs' hD hweak hm hr hr' (ValueChange.refl D Λ w)
+        (fun hg => by simp [Value.childAt] at hg)
+    case cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c τ'_c vi hv hv' hc _ _ =>
+      subst hv hv'
+      have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+        simpa only [Value.toBC] using hm.root.layout.bcWf
+      have hcm : BC.Compat D (BC.Value.mutBorrow α τ_p τ_c) (BC.Value.mutBorrow α τ_p τ'_c) :=
+        BC.Compat.mutBorrow rfl rfl (.refl rfl) hc
+      have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk hcm
+      have hr' : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ'_c τ'_c vi) w := by
+        rw [ToLLBC.cases_iff] at hr
+        obtain ⟨τ_w, wi, rfl, hAnn, hri⟩ := hr
+        exact .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hri rfl
+      refine subtype_result hs' hD hweak hm hr hr' (ValueChange.refl D Λ w) ?_
+      intro e u hg
+      have he : u = vi := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+    case activatedResLoan α β τ_p τ_c τ'_c τ_f v_l hv hv' _ _ _ =>
+      subst hv hv'
+      have hr' : ToLLBC D Δ (.activatedResLoan α τ_p τ'_c β τ_f v_l) w :=
+        ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+      refine subtype_result hs' hD hweak hm hr hr' (ValueChange.refl D Λ w) ?_
+      intro e u hg
+      have he : u = v_l := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm.read (.activatedResLoan rfl rfl (.base rfl rfl))
+    case ifThenElse s b c τ_i_0 τ τ' hv hv' _ _ _ =>
+      subst hv hv'
+      have hr' : ToLLBC D Δ (.ifThenElse s b c τ' τ') w :=
+        ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+      refine subtype_result hs' hD hweak hm hr hr' (ValueChange.refl D Λ w) ?_
+      intro e u hg
+      have he : u = c := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm.read (.ifThenElse rfl rfl (.base rfl rfl))
   case literalValue =>
     intro Γ Α Λ v v' lit hv hv' hm w hr hweak
     subst v; subst v'
@@ -801,7 +852,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst u
     exact hm'
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub htarget ih hm w hr hweak
+    intro Γ Α Λ v v' vl α β p c f hv hd hsub htarget ih hm w hr hweak
     subst v
     exact ih (hm.read (.activatedResLoan rfl rfl (.base rfl rfl)))
       (ToLLBC.cases_iff.mp hr) hweak.2.1

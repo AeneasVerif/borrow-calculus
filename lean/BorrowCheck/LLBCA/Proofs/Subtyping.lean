@@ -95,6 +95,9 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case literalValue =>
     intros
     exact .literalValue (by assumption) (by assumption)
+  case ghost =>
+    intro Γ Α Λ' v v' hseal hstep Λ hΛ
+    exact .ghost hseal hstep
   case mutBorrow =>
     intros
     subst_vars
@@ -258,7 +261,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by aesop) (by assumption)
   case activatedResLoanLeft =>
     intros
-    exact .activatedResLoanLeft (by assumption) (by assumption) (by assumption)
+    exact .activatedResLoanLeft (by assumption) (by assumption)
       (by aesop) (by assumption)
   case activatedResBorrowLeft =>
     intros

@@ -188,6 +188,21 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
   case fnPtr =>
     intros
     trivial
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutBorrowViews]
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutBorrowViews]
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutBorrowViews]
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutBorrowViews]
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₀.trans ih₁
@@ -241,7 +256,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub ht ih
+    intro Γ Α Λ v v' vl α β p c f hv hd hsub ht ih
     subst v
     simpa only [Value.mutBorrowViews] using ih
   case activatedResLoanRight =>

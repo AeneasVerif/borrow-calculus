@@ -377,6 +377,21 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep hb
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact hb
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact hb
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      exact hb
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      exact hb
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; trivial
   case ifThenElse =>

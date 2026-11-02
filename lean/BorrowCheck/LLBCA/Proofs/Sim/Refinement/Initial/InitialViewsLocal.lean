@@ -48,16 +48,16 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   cases hf with
-  | resLoan hv hnl hHl hpre ht hc hf =>
+  | resLoan hv hnl hV hHl hloc hgv hpre ht hc hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      have hpre' := hpre
-      rw [← hr.toBC_eq] at hpre'
-      refine .resLoan rfl ?_ ?_ hpre' ht (hr.forgettable hc) hf
+      obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.initialViews hr rfl rfl rfl rfl)
+        (KillStep.intro hV hHl hloc hgv hpre ht)
+      refine Forgettable.resLoan_of_killStep ?_ hk' ?_ hf
       · rw [Value.NotInHiddenLists, ← hr.hiddenLists_eq]
         exact hnl
-      · rw [← hr.hiddenLists_eq]
-        exact hHl
+      · rw [hHV]
+        exact hr.forgettable hc
   | resBorrow hv hf =>
       subst v
       rw [h.invert]
@@ -98,20 +98,20 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | mutBorrow hv hnl hHl hpre hs hf =>
+  | mutBorrow hv hnl hV hHl hloc hgv hpre hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      have hpre' := hpre
-      rw [← hr.toBC_eq] at hpre'
-      refine .mutBorrow rfl ?_ ?_ hpre' hs (hr.forgettable hf)
+      obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.initialViews hr rfl rfl rfl rfl)
+        (KillStep.intro hV hHl hloc hgv hpre hs)
+      refine Forgettable.mutBorrow_of_killStep ?_ hk' ?_
       · rw [Value.NotInHiddenLists, ← hr.hiddenLists_eq]
         exact hnl
-      · rw [← hr.hiddenLists_eq]
-        exact hHl
-  | deadMutBorrow hv hf =>
+      · rw [hHV]
+        exact hr.forgettable hf
+  | deadMutBorrow hv =>
       subst v
       rw [h.invert]
-      exact .deadMutBorrow rfl hf
+      exact .deadMutBorrow rfl
   | mutLoan hv hf =>
       subst v
       rw [h.invert]
@@ -120,10 +120,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       rw [h.invert]
       exact .cyclicMutLoan rfl hf
-  | cyclicMutBorrow hv hs hf =>
+  | cyclicMutBorrow hv =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .cyclicMutBorrow rfl hs hf
+      exact .cyclicMutBorrow rfl
   | virtualMutLoan hv hloan hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -165,10 +165,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some c =>
           obtain ⟨d, rfl, hr⟩ := h.invert
           exact .bot rfl
-  | ifThenElse hv hc ht =>
+  | ifThenElse hv hc =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .ifThenElse rfl (hr.forgettable hc) ht
+      exact .ifThenElse rfl (hr.forgettable hc)
 termination_by sizeOf v
 decreasing_by
   all_goals

@@ -45,7 +45,7 @@ inductive Value where
   | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → BC.Value → Value → Value
   /-- Dead mutable borrow `DMB α? τ_(p,0) τ_(c,0) (τ_p | τ_c)`: `τ_(p,0)` and
       `τ_(c,0)` are the pinned initial promise/current views, unchanged by
-      subtyping. -/
+      subtyping except Subtype-Ghost (which replaces `τ_(c,0)`). -/
   | deadMutBorrow :
       Option Lifetime → BC.Value → BC.Value → BC.Value → BC.Value → Value
   /-- Cyclic mutable loan `CML vis ℓ Α_c α? τ_f τs`: the loan half of a *cyclic*
@@ -144,7 +144,7 @@ inductive Value where
   | fnPtr : String → List BC.Value → BC.Value → BC.Value → Value
   /-- Conditional value `if s : b (v, τ_(i,0), τ)`: `b` records which branch
       contains `v`; `τ` is the other branch's BC type and `τ_(i,0)` its pinned
-      initial view, unchanged by subtyping. -/
+      initial view, unchanged by subtyping except Subtype-Ghost. -/
   | ifThenElse : SymbolId → Bool → Value → BC.Value → BC.Value → Value
   deriving Inhabited
 
@@ -212,7 +212,8 @@ def Value.mutBorrowId : Value → Option LoanId
   | .cyclicResBorrow ℓ _ _ _ _ _ _ _ => some ℓ
   | _ => none
 
-/-- The singleton set of an optional lifetime, or the empty set for `none`. -/
+/-- `lifetimes(α^?)`: the singleton set of an optional lifetime, or the empty set for `none`. -/
+@[typst "plfts" [true] false]
 def optionalLifetimeSet : Option Lifetime → Finset Lifetime
   | none => ∅
   | some α => {α}

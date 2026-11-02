@@ -32,7 +32,7 @@ theorem Forgettable.overwritable_of_wellFormed
         intro v π hsize hwf hal hc hr hf
         cases hf with
         | fnPtr hv => exact .fnPtr hv
-        | resLoan hv _ _ hpre hf ht hfuture =>
+        | resLoan hv _ _ _ _ _ hpre hf ht hfuture =>
             subst hv
             exact (((bcForgettable_mutLoanLatest_inv hEnv.declsWf hwf.2.2.2.2.2.2.2.2.2.2.1
               hwf.2.2.2.2.2.2.2.2.2.2.2 hfuture).1.leDead hwf.2.1).not_live hal.2.2.1).elim
@@ -71,7 +71,7 @@ theorem Forgettable.overwritable_of_wellFormed
         | lit hv =>
             subst hv
             exact .lit rfl
-        | @ifThenElse _ _ _ source inner s b τ_i_0 τ hv hi hτ =>
+        | @ifThenElse _ _ _ source inner s b τ_i_0 τ hv hi =>
             subst hv
             have hread : Read (.ifThenElse s b inner τ_i_0 τ) _ inner :=
               .ifThenElse rfl rfl (.base rfl rfl)
@@ -93,7 +93,7 @@ theorem Forgettable.overwritable_of_wellFormed
         | mutBorrow hv hsub hinner =>
             subst hv
             exact .mutBorrow rfl
-        | deadMutBorrow hv hbc =>
+        | deadMutBorrow hv =>
             subst hv
             exact .deadMutBorrow rfl
         | mutLoan hv hbc =>
@@ -105,7 +105,7 @@ theorem Forgettable.overwritable_of_wellFormed
             obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hread, hpre⟩ := hc.1 (Read.base rfl rfl)
             have hlen := hpre.length_le
             simp at hlen
-        | cyclicMutBorrow hv hsub hbc =>
+        | cyclicMutBorrow hv =>
             subst hv
             exact .cyclicMutBorrow rfl
         | virtualMutLoan hv hbc hinner =>

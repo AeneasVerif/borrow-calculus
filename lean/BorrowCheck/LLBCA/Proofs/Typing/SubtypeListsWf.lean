@@ -655,9 +655,12 @@ theorem Subtype.listsKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst hv'
     exact keep_unary rfl rfl (fun _ _ h => childAt_activatedResBorrow' h) (ih hs)
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' l α β p c f hv hf hd hi ht ih hs
+    intro Γ Α Λ v v' l α β p c f hv hd hi ht ih hs
     subst hv
     exact Value.ListsKept.child_left (e := .loan) rfl (ih hs)
+  case ghost =>
+    intro Γ Α Λ v v' hf _ hs
+    exact absurd (hf.symm.trans hs) (by decide)
   case activatedResBorrowLeft =>
     intro Γ Α Λ v v' b α β p f hv hd hi ht ih hs
     subst hv

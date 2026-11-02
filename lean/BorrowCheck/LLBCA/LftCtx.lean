@@ -28,7 +28,8 @@ open BorrowCheck.BC (Lifetime LftConstraint LftOptConstraint LftLive)
 
     The flag `Γ.sealed` is set by `seal(Γ)` (below a shared loan) and unset by the
     other operations on contexts: as in BC, subtyping in a sealed context neither
-    folds, unfolds nor hides the existential lifetimes of constructors. -/
+    folds, unfolds nor hides the existential lifetimes of constructors, nor replaces
+    ghost types (Subtype-Ghost). -/
 structure LftCtx extends BC.LftCtx where
   /-- The hidden lifetimes. -/
   hidden : Finset Lifetime
@@ -121,6 +122,28 @@ noncomputable def LftOptConstraint.leSet (α : Option Lifetime) (H : Finset Life
 @[typst "laddlive" [true, true] false]
 def LftCtx.addLive (Γ : LftCtx) (α : Lifetime) : LftCtx where
   toLftCtx := Γ.toLftCtx.addLive α
+  hidden := Γ.hidden
+
+/-- `Γ ∖ L`: `Γ` without the constraints that have an endpoint in `L` (the kill-step
+    contexts of Forgettable-MutableBorrow, Forgettable-ReservedLoan and `endable_dying`). -/
+@[typst "ldropc" [true, true] false]
+def LftCtx.dropConstraints (Γ : LftCtx) (L : Finset Lifetime) : LftCtx where
+  live := Γ.live
+  frozen := Γ.frozen
+  constraints := Γ.constraints.filter (fun c => c.shorter ∉ L ∧ c.longer ∉ L)
+  frozenLive := Γ.frozenLive
+  liveValid := fun c hc => Γ.liveValid c (Finset.mem_filter.mp hc).1
+  hidden := Γ.hidden
+
+/-- `Γ ∪ {V}`: `Γ` with the additional live lifetimes `V`. -/
+@[typst "laddlivev" [true, true] false]
+def LftCtx.addLiveSet (Γ : LftCtx) (V : Finset Lifetime) : LftCtx where
+  live := Γ.live ∪ V
+  frozen := Γ.frozen
+  constraints := Γ.constraints
+  frozenLive := fun _ hα => Finset.mem_union_left _ (Γ.frozenLive hα)
+  liveValid := fun c hc =>
+    ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1, Finset.mem_union_left _ (Γ.liveValid c hc).2⟩
   hidden := Γ.hidden
 
 /-- `Γ ∪ {α ≤ β}`: `Γ` with the additional constraint `α ≤ β` between lifetimes

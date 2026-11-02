@@ -39,10 +39,10 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
@@ -67,10 +67,10 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
@@ -85,89 +85,24 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.mutBorrow ℓ β₀ β τ_p_0 τ_p v)) :
-    ∃ H τ_c, H ⊆ v.hiddenLists ∧ BC.Subtype D Δ.toBC (Γ.kill β) ∅ v.toBC τ_c ∧
-        BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill β) H ∅ ∅) ∅ .regular
-          τ_c τ_p ∧
-      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β H)) ∅ true v := by
+    ∃ H V, Value.NotInHiddenLists β v ∧ KillStep D Δ Γ β v τ_p H V ∧
+      Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β (H \ V))) ∅ true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
-  | mutBorrow htarget _ hHl hpre hsub hinner =>
+  | mutBorrow htarget hnl hV hHl hloc hgv hpre hsub hinner =>
       injection htarget with _ _ hβ _ hp hv
       subst hβ
       subst hp
       subst hv
-      exact ⟨_, _, hHl, hpre, hsub, hinner.change_alpha_inside⟩
+      exact ⟨_, _, hnl, KillStep.intro hV hHl hloc hgv hpre hsub, hinner.change_alpha_inside⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
-  | virtualMutLoan htarget hbc hinner => simp at htarget
-  | fakeMutLoan htarget hallow hinner => simp at htarget
-  | shrLoan htarget hallow hinner => simp at htarget
-  | shrBorrow htarget => simp at htarget
-  | deadShrBorrow htarget => simp at htarget
-  | box htarget hinner => simp at htarget
-  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
-  | bot htarget => simp at htarget
-  | fnPtr htarget => simp at htarget
-
-theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c)) :
-    BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) := by
-  cases h with
-  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
-  | deadMutBorrow htarget hbc =>
-      injection htarget with hβ hp₀ hp hc₀ hc
-      subst hβ
-      subst hp
-      subst hc
-      exact hbc
-  | var htarget hconstraint => simp at htarget
-  | lit htarget => simp at htarget
-  | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hsub hinner => simp at htarget
-  | mutLoan htarget hbc => simp at htarget
-  | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
-  | virtualMutLoan htarget hbc hinner => simp at htarget
-  | fakeMutLoan htarget hallow hinner => simp at htarget
-  | shrLoan htarget hallow hinner => simp at htarget
-  | shrBorrow htarget => simp at htarget
-  | deadShrBorrow htarget => simp at htarget
-  | box htarget hinner => simp at htarget
-  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
-  | bot htarget => simp at htarget
-  | fnPtr htarget => simp at htarget
-
-theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
-    (h : Forgettable D Δ Γ Α inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
-    BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p ∧
-      BC.Forgettable D Δ.toBC Γ Α true τ_c := by
-  cases h with
-  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
-  | cyclicMutBorrow htarget hsub hbc =>
-      injection htarget with _ _ hβ hp₀ hp hc₀ hc _
-      subst hβ
-      subst hp
-      subst hc
-      exact ⟨hsub, hbc.change_alpha_inside⟩
-  | var htarget hconstraint => simp at htarget
-  | lit htarget => simp at htarget
-  | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
-  | mutLoan htarget hbc => simp at htarget
-  | cyclicMutLoan htarget hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
@@ -199,10 +134,10 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
   | shrBorrow htarget => simp at htarget
@@ -228,10 +163,10 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
   | shrBorrow htarget => simp at htarget
@@ -261,10 +196,10 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrBorrow htarget => simp at htarget
@@ -289,10 +224,10 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
@@ -332,10 +267,10 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hbc => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hbc => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget hbc hinner => simp at htarget
   | fakeMutLoan htarget hallow hinner => simp at htarget
   | shrLoan htarget hallow hinner => simp at htarget
@@ -348,11 +283,11 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : LftCtx}
 private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
     (h : Forgettable D Δ Γ Α inside (.ifThenElse s b v τ_i_0 τ)) :
-    Forgettable D Δ Γ Α inside v ∧ BC.Forgettable D Δ.toBC Γ Α inside τ := by
+    Forgettable D Δ Γ Α inside v := by
   cases h with
-  | ifThenElse hv hc ht =>
+  | ifThenElse hv hc =>
       cases hv
-      exact ⟨hc, ht⟩
+      exact hc
   | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
   | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -1289,9 +1224,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               (D := D) (Δ := Δ.toBC) (Γ := Γ.killSet Alpha) (Α := Α)
               (s := s) rfl rfl hpres.subtype (.refl rfl)
       · intro Α' inside hside hf
-        obtain ⟨hc, ht⟩ := hf.ifThenElse_inv
         exact .ifThenElse rfl
-          (hpres.forgettable (hside.descend (fun h => h.1)) hc) ht
+          (hpres.forgettable (hside.descend (fun h => h.1)) hf.ifThenElse_inv)
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
       intro hwf hend hr hnw hnf hne hnfr hns hsv hnv
       subst hs; subst hp; subst ht
@@ -1533,10 +1467,9 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         (fun hhidden => by simp at hhidden)
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
         hnewSubtype hsv.2.2.2.2.2.2 hnv
-      have houtType : HasType D Δ (Γ.killSet Alpha) ∅ out τ_c :=
-        HasType.ofSubtypeBack
-          (Value.write_subtype_back hreadInner hinner hnewSubtype
-            hsourceWf.2.2.2.1.annotationsWf) hsourceWf.2.2.1
+      have houtType : CompatType D out τ_c :=
+        (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC hpres.wellFormed.toBC_closed).trans
+          hsourceWf.2.2.1
       refine
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType, hpres.wellFormed,
             hsourceWf.2.2.2.2.1, hsourceWf.2.2.2.2.2⟩,
@@ -1545,8 +1478,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             exact hsourceEndable hvisible,
           .refl (by simp [Value.toBC]), ?_⟩
       intro Α' inside hside hf
-      obtain ⟨hsub_cf, hbc_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
-      exact .cyclicMutBorrow rfl hsub_cf hbc_cf.change_alpha_inside
+      exact .cyclicMutBorrow rfl
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget

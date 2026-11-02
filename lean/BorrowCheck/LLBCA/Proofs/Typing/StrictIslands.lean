@@ -148,6 +148,21 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := hs)
     (motive_1 := fun Γ _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep h
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial

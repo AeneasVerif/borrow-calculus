@@ -196,6 +196,21 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst_vars
     simp only [Value.CyclicBaseShape]
   case fnPtr => intros; trivial
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep h
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.CyclicBaseShape]
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simpa only [Value.CyclicBaseShape] using h
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      simpa only [Value.CyclicBaseShape] using h
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      simpa only [Value.CyclicBaseShape] using h
   case ifThenElse =>
     intro Γ Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih h
     subst source; subst target
@@ -243,7 +258,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub ht ih h
+    intro Γ Α Λ v v' vl α β p c f hv hd hsub ht ih h
     subst v
     simp only [Value.CyclicBaseShape] at h
     exact ih h

@@ -187,6 +187,21 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
   case fnPtr =>
     intros
     trivial
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep Q
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutLoanView]
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutLoanView]
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutLoanView]
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.mutLoanView]
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ Q
     exact (ih₀ Q).trans (ih₁ Q)
@@ -240,7 +255,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub ht ih Q
+    intro Γ Α Λ v v' vl α β p c f hv hd hsub ht ih Q
     subst v
     simpa only [Value.mutLoanView] using ih Q
   case activatedResLoanRight =>

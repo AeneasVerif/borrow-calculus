@@ -10,6 +10,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.HiddenLists
+public import BorrowCheck.LLBCA.Proofs.GhostStep
 public import BorrowCheck.LLBCA.Subtyping
 
 @[expose] public section
@@ -50,6 +51,10 @@ theorem Subtype.hiddenLists_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ v v' _ => v'.hiddenLists ⊆ v.hiddenLists ∪ Γ.hidden)
     (motive_2 := fun _ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    rw [hstep.hiddenLists_eq]
+    exact Finset.subset_union_left
   case refl =>
     intros
     subst_vars
@@ -267,7 +272,7 @@ theorem Subtype.hiddenLists_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     rw [Value.hiddenLists_activatedResBorrow, Value.hiddenLists_activatedResBorrow]
     exact ih
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' l α β p c f hv hf hd hi ht ih
+    intro Γ Α Λ v v' l α β p c f hv hd hi ht ih
     subst hv
     rw [Value.hiddenLists_activatedResLoan]
     exact ih

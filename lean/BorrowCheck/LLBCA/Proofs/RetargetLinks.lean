@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.GhostStep
 public import BorrowCheck.LLBCA.Proofs.Typing.LoanWrapper
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 
@@ -270,6 +271,14 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanTargets D Δ Γ target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep _
+    constructor
+    intro _ _ _ _ _ _ _ hr
+    rcases hstep.read_fwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.MutLoanTargets.refl.read hr'
+    · subst hw
+      exact absurd hstep.isHolder.1 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -1098,6 +1107,14 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanOrigins D Δ Γ target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep _
+    constructor
+    intro _ _ _ _ _ _ _ hr
+    rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.MutLoanOrigins.refl.read hr'
+    · subst hw
+      exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -1929,6 +1946,14 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutBorrowTargets D Δ Γ target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep _
+    constructor
+    intro _ _ _ _ _ _ _ hr
+    rcases hstep.read_fwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.MutBorrowTargets.refl.read hr'
+    · subst hw
+      exact absurd hstep.isHolder.1 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -2717,6 +2742,14 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     (motive_1 := fun Γ _ _ source target _ =>
       source.MutBorrowOrigins target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    constructor
+    intro _ _ _ _ _ _ _ hr
+    rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.MutBorrowOrigins.refl.read hr'
+    · subst hw
+      exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -3489,6 +3522,14 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     (motive_1 := fun Γ _ Λ source target _ =>
       source.SharedLoanOriginsOrFresh Λ target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    constructor
+    intro _ _ _ _ _ hr
+    rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.SharedLoanOriginsOrFresh.refl.read hr'
+    · subst hw
+      exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -4804,6 +4845,31 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ => source.CyclicLinks target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro _ _ _ _ _ _ _ hr
+      rcases hstep.read_fwd hr with hr' | ⟨rfl, hw⟩
+      · exact Value.CyclicLinks.refl.loanTarget hr'
+      · subst hw
+        exact absurd hstep.isHolder.1 (by simp [Value.IsGhostHolder])
+    · intro _ _ _ _ _ _ _ hr
+      rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+      · exact Value.CyclicLinks.refl.loanOrigin hr'
+      · subst hw
+        exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
+    · intro _ _ _ _ _ _ _ _ _ hr
+      rcases hstep.read_fwd hr with hr' | ⟨rfl, hw⟩
+      · exact Value.CyclicLinksR.borrowTarget Value.CyclicLinks.refl hr'
+      · subst hw
+        obtain ⟨τ', rfl⟩ := hstep.cyclicMutBorrow_src
+        exact ⟨[], _, _, _, _, _, _, .base rfl rfl, rfl, rfl⟩
+    · intro _ _ _ _ _ _ _ _ _ hr
+      rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+      · exact Value.CyclicLinksR.borrowOrigin Value.CyclicLinks.refl hr'
+      · subst hw
+        obtain ⟨σ_0, σ, rfl⟩ := hstep.cyclicMutBorrow_tgt
+        exact ⟨[], _, _, _, _, _, _, .base rfl rfl, rfl, rfl⟩
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars

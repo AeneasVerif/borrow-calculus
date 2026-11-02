@@ -170,6 +170,14 @@ theorem Value.hiddenLists_eraseCyclicSets (v : Value) :
 
 /-! ### Forgettability ignores stored cyclic sets -/
 
+/-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan only depends on the content
+    up to its stored cyclic sets, after a re-choice of the fresh set `V`. -/
+theorem KillStep.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {β : Option Lifetime} {c u : Value} {τ_p : BC.Value} {H V : Finset Lifetime}
+    (hk : KillStep D Δ Γ β c τ_p H V) (hu : u.eraseCyclicSets = c.eraseCyclicSets) :
+    ∃ V' H', H' \ V' = H \ V ∧ KillStep D Δ Γ β u τ_p H' V' :=
+  KillStep.move (.eraseCyclicSets hu rfl rfl rfl rfl) hk
+
 private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) :
@@ -181,6 +189,7 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets →
         Forgettable D Δ Γ Α inside v')
   case literalValue => intros; trivial
+  case ghost => intros; trivial
   case fnPtr => intros; trivial
   case fnPtr =>
       intro Γ Α inside v f τs τ_fn τ_fn_0 hv v' he
@@ -190,10 +199,10 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
   case ifThenElse =>
-      intro Γ Α inside source c s b τ_i_0 τ hv hf hτ ih v' he
+      intro Γ Α inside source c s b τ_i_0 τ hv hf ih v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_ifThenElse_of_eraseCyclicSets he
-      exact .ifThenElse rfl (ih _ hu) hτ
+      exact .ifThenElse rfl (ih _ hu)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -238,11 +247,11 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       subst hv
       exact .lit (Value.eq_lit_of_eraseCyclicSets he)
   case deadMutBorrow =>
-      intro Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hf v' he
+      intro Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv v' he
       subst hv
       obtain rfl := Value.eq_deadMutBorrow_of_eraseCyclicSets
         (by simpa only [Value.eraseCyclicSets] using he)
-      exact .deadMutBorrow rfl hf
+      exact .deadMutBorrow rfl
   case mutLoan =>
       intro Γ Α inside v vis ℓ β₀ β τ_f τs hv hf v' he
       subst hv
@@ -253,10 +262,10 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       obtain ⟨Α', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets he
       exact .cyclicMutLoan rfl hf
   case cyclicMutBorrow =>
-      intro Γ Α inside v c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hv hs hf v' he
+      intro Γ Α inside v c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hv v' he
       subst hv
       obtain ⟨Α', u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets he
-      exact .cyclicMutBorrow rfl hs hf
+      exact .cyclicMutBorrow rfl
   case virtualMutLoan =>
       intro Γ Α inside v c β₀ β τ_f τs hv hf hc ih v' he
       subst hv
@@ -297,13 +306,18 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       obtain ⟨Α', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets he
       exact .cyclicResBorrow rfl hf
   case resLoan =>
-      intro Γ Α inside v c res vis ℓ α₀ β₀ α β τ_p τ_c τ_f τs H hv hnl hHl hpre hs hc hf ih v' he
+      intro Γ Α inside v c res vis ℓ α₀ β₀ α β τ_p κ_c τ_c τ_f τs H V hv hnl hV hHl hloc hgv
+        hpre hs hc hf ih v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_resLoan_of_eraseCyclicSets he
       have hl : u.hiddenLists = c.hiddenLists := by
         rw [← Value.hiddenLists_eraseCyclicSets u, hu, Value.hiddenLists_eraseCyclicSets]
-      exact .resLoan rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-        (by rwa [Value.toBC_eq_of_eraseCyclicSets hu]) hs (ih _ hu) hf
+      obtain ⟨V', H', hHV, hk'⟩ :=
+        KillStep.of_eraseCyclicSets (KillStep.intro hV hHl hloc hgv hpre hs) hu
+      refine Forgettable.resLoan_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl) hk'
+        ?_ hf
+      rw [hHV]
+      exact ih _ hu
   case activatedResLoan =>
       intro Γ Α inside v c α β τ_p τ_c τ_f hv hf hc ih v' he
       subst hv
@@ -331,13 +345,17 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
       exact .tuple rfl (fun i hi => ih i (by omega) _ (hget i hi (by omega)))
   case mutBorrow =>
-      intro Γ Α inside v c ℓ β₀ β τ_p_0 τ_p τ_c H hv hnl hHl hpre hs hc ih v' he
+      intro Γ Α inside v c ℓ β₀ β τ_p_0 τ_p κ_c τ_c H V hv hnl hV hHl hloc hgv hpre hs hc ih
+        v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he
       have hl : u.hiddenLists = c.hiddenLists := by
         rw [← Value.hiddenLists_eraseCyclicSets u, hu, Value.hiddenLists_eraseCyclicSets]
-      exact .mutBorrow rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-        (by rwa [Value.toBC_eq_of_eraseCyclicSets hu]) hs (ih _ hu)
+      obtain ⟨V', H', hHV, hk'⟩ :=
+        KillStep.of_eraseCyclicSets (KillStep.intro hV hHl hloc hgv hpre hs) hu
+      refine Forgettable.mutBorrow_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl) hk' ?_
+      rw [hHV]
+      exact ih _ hu
   case adt =>
       intro Γ Α inside v T T_d n cons αs τs vs ηs τ_h_0? hv hd hcons hlenτ hn hlenvs hfold hc ih v' he
       subst hv

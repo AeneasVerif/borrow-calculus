@@ -475,8 +475,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hcurrent := ih (sizeOf current) (by
           simp at hsize ⊢
           omega) hwf.2.2.2.1 hval.2.2.2.2.2.2 rfl
-        have htype :=
-          HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2.1
+        have htype : CompatType D (current.endHardShrBorrows Ξ) τ_c :=
+          (hcurrent.subtypeBack.toCompatRec hD hcurrent.wellFormed.toBC
+            hcurrent.wellFormed.toBC_closed).trans hwf.2.2.1
         have htargetWf :
             (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=

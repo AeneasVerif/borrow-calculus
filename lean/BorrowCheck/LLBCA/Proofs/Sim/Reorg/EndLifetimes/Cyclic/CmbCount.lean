@@ -123,6 +123,22 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact Nat.le_refl _
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      simp only [Value.cmbCount]
+      exact Nat.le_refl _
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      exact Nat.le_refl _
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      exact Nat.le_refl _
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars

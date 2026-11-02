@@ -54,7 +54,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
-      exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
+      exact ⟨hc, hty,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
   | virtualMutLoan α₀ α v tf ts =>

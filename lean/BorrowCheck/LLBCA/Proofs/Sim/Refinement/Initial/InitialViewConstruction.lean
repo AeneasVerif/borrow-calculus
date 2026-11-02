@@ -76,7 +76,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
+      exact ⟨hsrc.1, hsrc.2.1, hrel.compatType_exact hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | resLoan hv hPi hout hw ih =>
       subst_vars

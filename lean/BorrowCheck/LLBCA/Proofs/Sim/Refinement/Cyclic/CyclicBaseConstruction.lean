@@ -341,13 +341,15 @@ private theorem Write.rebase_cyclicBase_forgettable_core
       have hr := hread.after_child rfl
       cases hf with
       | ifThenElse hv => cases hv
-      | mutBorrow hv hnl hHl hpre hext hi =>
+      | mutBorrow hv hnl hV hHl hloc hgv hpre hext hi =>
           cases hv
           have hl := Write.hiddenLists_rebase_cyclicBase hr hw
           have hc := hsw.child (e := .deref) rfl
-          refine .mutBorrow rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-            ((hw.rebase_cyclicBase_image hr (hs.mono (LftCtx.ctxLe_kill_self Γ _)) hc ∅).trans
-              hpre) hext ?_
+          obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.rebaseCyclicBase hr hw hs hc rfl rfl rfl rfl)
+            (KillStep.intro hV hHl hloc hgv hpre hext)
+          refine Forgettable.mutBorrow_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl)
+            hk' ?_
+          rw [hHV]
           exact ih hr hc rfl (hs.mono (LftCtx.ctxLe_self_extendC Γ _)) hi
       | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -360,13 +362,15 @@ private theorem Write.rebase_cyclicBase_forgettable_core
       have hr := hread.after_child rfl
       cases hf with
       | ifThenElse hv => cases hv
-      | resLoan hv hnl hHl hpre hext hi hfut =>
+      | resLoan hv hnl hV hHl hloc hgv hpre hext hi hfut =>
           cases hv
           have hl := Write.hiddenLists_rebase_cyclicBase hr hw
           have hc := hsw.child (e := .loan) rfl
-          refine .resLoan rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-            ((hw.rebase_cyclicBase_image hr (hs.mono (LftCtx.ctxLe_kill_self Γ _)) hc ∅).trans
-              hpre) hext ?_ hfut
+          obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.rebaseCyclicBase hr hw hs hc rfl rfl rfl rfl)
+            (KillStep.intro hV hHl hloc hgv hpre hext)
+          refine Forgettable.resLoan_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl)
+            hk' ?_ hfut
+          rw [hHV]
           exact ih hr hc rfl (hs.mono (LftCtx.ctxLe_self_extendC Γ _)) hi
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -378,7 +382,7 @@ private theorem Write.rebase_cyclicBase_forgettable_core
       intro Γ Α inside hs hf
       cases hf with
       | ifThenElse hv => cases hv
-      | cyclicMutBorrow hv ht hf => cases hv; exact .cyclicMutBorrow rfl ht hf
+      | cyclicMutBorrow hv => cases hv; exact .cyclicMutBorrow rfl
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -507,10 +511,10 @@ private theorem Write.rebase_cyclicBase_forgettable_core
       subst_vars
       intro Γ Α inside hs hf
       cases hf with
-      | ifThenElse hv hc ht =>
+      | ifThenElse hv hc =>
           cases hv
           exact .ifThenElse rfl
-            (ih (hread.after_child rfl) (hsw.child (e := .ifThenElse) rfl) rfl hs hc) ht
+            (ih (hread.after_child rfl) (hsw.child (e := .ifThenElse) rfl) rfl hs hc)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv
@@ -595,8 +599,9 @@ theorem Write.rebase_cyclicBase_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hb := hw.rebase_cyclicBase_image hr hs (hsource.2.2.2.1.weak hD)
-      exact ⟨hsource.1, hsource.2.1, .trans (hb ∅) hsource.2.2.1,
-        ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl, hsource.2.2.2.2⟩
+      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl
+      exact ⟨hsource.1, hsource.2.1, (hb ∅).toCompatRec hD hc'.toBC |>.trans hsource.2.2.1,
+        hc', hsource.2.2.2.2⟩
   | resLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

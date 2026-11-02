@@ -4955,6 +4955,37 @@
 
 #figure(
 [
+  #align(center, $ #nrule(
+      name: [GhostStep-DeadMutableBorrow],
+      $#jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau'_(c)$) quad #pwellformed($D$, $#tobc($Delta$)$, $tau'_(c)$)$,
+      $#pghoststep($D$, $Delta$, $Gamma$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau'_(c)$, $tau'_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostStep-CyclicMutableBorrow],
+      $#jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau'_(c)$) quad #pwellformed($D$, $#tobc($Delta$)$, $tau'_(c)$)$,
+      $#pghoststep($D$, $Delta$, $Gamma$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau'_(c)$, $tau'_(c)$, $v_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostStep-ActivatedReservedLoan],
+      $#jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau'_(c)$) quad #pwellformed($D$, $#tobc($Delta$)$, $tau'_(c)$)$,
+      $#pghoststep($D$, $Delta$, $Gamma$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $#avarl($alpha^?$, $tau_(p)$, $tau'_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostStep-IfThenElse],
+      $#jcompat($D$, $tau$, $tau'$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau'$) quad #pwellformed($D$, $#tobc($Delta$)$, $tau'$)$,
+      $#pghoststep($D$, $Delta$, $Gamma$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, $#avite($s$, $b$, $v$, $tau'$, $tau'$)$)$,
+    ) $)
+],
+  caption: [LLBCα ghost steps],
+)
+
+#v(2em)
+
+#figure(
+[
   #grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -5111,7 +5142,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-ActivatedReservedLoan-Left],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) quad #jlftdead($#lxctximplicit($Gamma$)$, $alpha^?$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_(l)$, $v'$)$, $#tobc($v'$) = #tmutl($beta^?$, $tau_(f)$)$),
+      $#jlftdead($#lxctximplicit($Gamma$)$, $alpha^?$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_(l)$, $v'$) quad #tobc($v'$) = #tmutl($beta^?$, $tau_(f)$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $v'$)$,
     ) $)
   #v(1.4em)
@@ -5223,8 +5254,120 @@
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $v'$) quad #jsubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $tau$, $tau'$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, $#avite($s$, $b$, $v'$, $tau_(i,0)$, $tau'$)$)$,
     ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Subtype-Ghost],
+      $not (#lsealed($Gamma$)) quad #pghoststep($D$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $v'$)$,
+    ) $,
+  )
 ],
   caption: [LLBCα subtyping rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [GhostView-Refl],
+      $$,
+      $#pghostview($D$, $"source"$, $#tobc($"source"$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-Box],
+      $#pghostview($D$, $v$, $tau$)$,
+      $#pghostview($D$, $#tbox($v$)$, $#tbox($tau$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostView-DeadMutableBorrow],
+      $#jcompat($D$, $tau_(c)$, $tau'_(c)$)$,
+      $#pghostview($D$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$, $#tmutb($alpha^?$, $tau_(p)$, $tau'_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostView-CyclicMutableBorrow],
+      $#jcompat($D$, $tau_(c)$, $tau'_(c)$)$,
+      $#pghostview($D$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#tmutb($alpha^?$, $tau_(p)$, $tau'_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostView-ActivatedReservedLoan],
+      $#jcompat($D$, $tau_(c)$, $tau'_(c)$)$,
+      $#pghostview($D$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $#tresl($alpha^?$, $tau_(p)$, $tau'_(c)$, $beta^?$, $tau_(f)$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [GhostView-IfThenElse-True],
+      $#pghostview($D$, $v$, $tau_(v)$) quad #jcompat($D$, $tau$, $tau'$)$,
+      $#pghostview($D$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau_(v)$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-IfThenElse-False],
+      $#pghostview($D$, $v$, $tau_(v)$) quad #jcompat($D$, $tau$, $tau'$)$,
+      $#pghostview($D$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'$, $tau_(v)$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostView-MutableBorrow],
+      $#pghostview($D$, $v_(c)$, $tau_(c)$)$,
+      $#pghostview($D$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostView-ReservedLoan],
+      $#pghostview($D$, $v_(c)$, $tau_(c)$)$,
+      $#pghostview($D$, $#avrl($#lltrue$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [GhostView-FakeMutableLoan],
+      $#pghostview($D$, $v$, $tau$)$,
+      $#pghostview($D$, $#avfml($alpha^?$, $v$)$, $#tmutl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-SharedLoan],
+      $#pghostview($D$, $v$, $tau$)$,
+      $#pghostview($D$, $#avsl($#lltrue$, $ell$, $alpha^?$, $v$)$, $#tshrl($alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-SharedLoan-Hidden],
+      $#pghostview($D$, $v$, $tau$)$,
+      $#pghostview($D$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [GhostView-Tuple],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\(tau s\)$, $forall i < #kw("len")\("vs"\), #pghostview($D$, $"vs"_(i)$, $tau s_(i)$)$),
+      $#pghostview($D$, $#ttuple($"vs"$)$, $#ttuple($tau s$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [GhostView-Adt],
+      $#kw("len")\(upsilon s\) = #kw("len")\(kappa s\) quad forall k < #kw("len")\(upsilon s\), #pghostview($D$, $upsilon s_(k)$, $kappa s_(k)$)$,
+      $#pghostview($D$, $#avadt($T$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$, $tau_(h,0)^?$)$, $#tcons($T$, $n$, $tau s$, $kappa s$)$)$,
+    ) $)
+],
+  caption: [LLBCα ghost views],
 )
 
 #v(2em)
@@ -5247,7 +5390,7 @@
     ) $,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
-      $#jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
+      $$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avdmb($beta^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$))$)$,
     ) $,
     $ #nrule(
@@ -5264,7 +5407,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $#jsubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $emptyset$, $tau_(c)$, $tau_(p)$) quad #jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $#lltrue$, $tau_(c)$)$,
+      $$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$))$)$,
     ) $)
   #v(1.4em)
@@ -5331,13 +5474,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#pnotinhiddenlists($alpha^?$, $v_(c)$) quad H subset.eq #phiddenlists($v_(c)$) quad #jsubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($#lkill($Gamma$, $alpha^?$)$)$, $emptyset$, $#tobc($v_(c)$)$, $tau_(c)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxquad($#lxctximplicit($#lkill($Gamma$, $alpha^?$)$)$, $H$, $emptyset$, $emptyset$)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $#lextendc($Gamma$, $#lconstrsleset($alpha^?$, $H$)$)$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $#lltrue$, $v_(c)$) quad #jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#pnotinhiddenlists($alpha^?$, $v_(c)$) quad V inter (#fsetunion($#fsetunion($#fsetunion($#plfts($#lxctximplicit($Gamma$)$)$, $#plfts($v_(c)$)$)$, $#plfts($tau_(p)$)$)$, $#plfts($alpha^?$)$)) = emptyset quad H subset.eq #fsetunion($#phiddenlists($v_(c)$)$, $V$)$, $#plocalvis($H$, $v_(c)$) quad #pghostview($D$, $v_(c)$, $kappa_(c)$) quad #jsubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($#lkill($#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_(c)$)$)$, $V$)$, $alpha^?$)$)$, $emptyset$, $kappa_(c)$, $tau_(c)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxquad($#lxctximplicit($#lkill($#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_(c)$)$)$, $V$)$, $alpha^?$)$)$, $H$, $emptyset$, $emptyset$)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $#lextendc($Gamma$, $#lconstrsleset($alpha^?$, $H without V$)$)$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $#lltrue$, $v_(c)$)$, $#jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$))$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
-      $#jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $"inside"$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_(l)$)$,
+      $#jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $"inside"$, $#tmutl($beta^?$, $tau_(f)$)$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_(l)$)$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$))$)$,
     ) $)
   #v(1.4em)
@@ -5375,7 +5518,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#pnotinhiddenlists($beta^?$, $v_(c)$) quad H subset.eq #phiddenlists($v_(c)$) quad #jsubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($#lkill($Gamma$, $beta^?$)$)$, $emptyset$, $#tobc($v_(c)$)$, $tau_(c)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxquad($#lxctximplicit($#lkill($Gamma$, $beta^?$)$)$, $H$, $emptyset$, $emptyset$)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $#lextendc($Gamma$, $#lconstrsleset($beta^?$, $H$)$)$, $#plftfilter($#lxctximplicit($Gamma$)$, $beta^?$, $Α$)$, $#lltrue$, $v_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#pnotinhiddenlists($beta^?$, $v_(c)$) quad V inter (#fsetunion($#fsetunion($#fsetunion($#plfts($#lxctximplicit($Gamma$)$)$, $#plfts($v_(c)$)$)$, $#plfts($tau_(p)$)$)$, $#plfts($beta^?$)$)) = emptyset quad H subset.eq #fsetunion($#phiddenlists($v_(c)$)$, $V$)$, $#plocalvis($H$, $v_(c)$) quad #pghostview($D$, $v_(c)$, $kappa_(c)$) quad #jsubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($#lkill($#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_(c)$)$)$, $V$)$, $beta^?$)$)$, $emptyset$, $kappa_(c)$, $tau_(c)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxquad($#lxctximplicit($#lkill($#laddlivev($#ldropc($Gamma$, $#phiddenlists($v_(c)$)$)$, $V$)$, $beta^?$)$)$, $H$, $emptyset$, $emptyset$)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $#lextendc($Gamma$, $#lconstrsleset($beta^?$, $H without V$)$)$, $#plftfilter($#lxctximplicit($Gamma$)$, $beta^?$, $Α$)$, $#lltrue$, $v_(c)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$))$)$,
     ) $)
   #v(1.4em)
@@ -5394,7 +5537,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-IfThenElse],
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v$) quad #jforgetbc($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $Α$, $"inside"$, $tau$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v$)$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $,
   )

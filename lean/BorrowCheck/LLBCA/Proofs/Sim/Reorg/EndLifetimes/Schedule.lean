@@ -473,10 +473,10 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
       exact hcomponents i hi
   | lit htarget => cases htarget
   | mutBorrow htarget hsub hinner => cases htarget
-  | deadMutBorrow htarget hinner => cases htarget
+  | deadMutBorrow htarget => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
-  | cyclicMutBorrow htarget hsub => cases htarget
+  | cyclicMutBorrow htarget => cases htarget
   | virtualMutLoan htarget houter hinner => cases htarget
   | fakeMutLoan htarget hallow hinner => cases htarget
   | shrLoan htarget hallow hinner => cases htarget
@@ -508,10 +508,10 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | tuple htarget hcomponents => cases htarget
   | lit htarget => cases htarget
   | mutBorrow htarget hsub hinner => cases htarget
-  | deadMutBorrow htarget hinner => cases htarget
+  | deadMutBorrow htarget => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
-  | cyclicMutBorrow htarget hsub => cases htarget
+  | cyclicMutBorrow htarget => cases htarget
   | virtualMutLoan htarget houter hinner => cases htarget
   | fakeMutLoan htarget hallow hinner => cases htarget
   | shrLoan htarget hallow hinner => cases htarget
@@ -2251,7 +2251,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
-            | mutBorrow htarget _ _ hpre hsub hforgetInner =>
+            | mutBorrow htarget _ _ _ _ _ _ _ hforgetInner =>
                 injection htarget
                 subst_vars
                 exact .forgettable rfl (Forgettable.of_extendC hforgetInner)
@@ -2270,42 +2270,12 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
  hwhole)
   | @cyclicMutBorrow v target v_c k Α_c β σ_p_0 σ_p σ_c_0 σ_c projs Pi
       hvalue hP hinner ih =>
-      /- `Read-CyclicMutableBorrow`: BC does not see the retained value, but the
-         borrow *stores* its current type `σ_c`, `Value.WellFormed` types the
-         retained value at it, and each of the three forms of evidence at the
-         borrow yields an endable source for `σ_c` — endability because
-         `Value.Endable`'s clause is BC's own on the projection, whose recursion
-         into the current type is unconditional; forgettability because
-         `Forgettable-CyclicMutableBorrow` states its obligation directly on
-         `σ_c`; and an endable source because BC's projection is
-         `mut_borrow β σ_p σ_c`. -/
       subst_vars
       have henv' := henv.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      have hcurrentSource : BCValueEndableSource D Δ Γ Alpha σ_c := by
-        cases hevidence with
-        | endable heq hend =>
-            subst_vars
-            simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at hend
-            exact Or.inl ⟨∅, σ_c, .refl rfl, (BC.Value.Endable_mutBorrow.mp hend).2,
-              hvalid.2.2.2.2.2.1⟩
-        | forgettable heq hforget =>
-            subst_vars
-            cases hforget with
-            | cyclicMutBorrow htarget hsub hforgetInner =>
-                injection htarget
-                subst_vars
-                exact BCValueEndableSource_of_forgettable hforgetInner
-            | _ => simp only [reduceCtorEq] at *
-        | source heq hsource =>
-            subst_vars
-            exact BCValueEndableSource_mutBorrow_current
-              hinv.wellFormed.declsWf
-              (by simpa only [Value.toBC] using hwf.toBC)
-              (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-              (by simpa [Value.toBC] using hsource)
-      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
-        (Value.EndableEvidence.of_hasType hwf.2.2.1 (BC.SubtypeM.refl rfl) hcurrentSource)
+      refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2 ?_
+      -- TODO(selfref): design G (falsifiers §1.3, #19): endable evidence for the retained value `v_c` of a cyclic mutable borrow. Forgettable-CyclicMutableBorrow has no premise and the well-formedness conjunct is only `D ⊢ v_c ~ τ_c`, so none of the three forms of evidence at the borrow reaches `v_c`. The scheduler cannot avoid this read for an unbroken cycle (ReorgEnd-CyclicMutableBorrow needs `disjoint(π_b, π_l)`), and a CML conjunct `HasType(v_c, τ_f)` needs an endable source for `τ_f`, only available through `v_c` itself; a CMB conjunct `forgettable(v_c)` is not preservable (a leaked cycle may retain a value of a type variable without `forget`, report-proof-g2.md G2-1); missing is a typing link `HasType(v_c, τ_c)` kept by a content-subtyping rule for cyclic mutable borrows instead of Subtype-Ghost (rule and invariant change, owner decision).
+      sorry
   | virtualMutLoan hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append

@@ -599,15 +599,18 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         have hbw' := hbw.toBC.toWF hbw.toBC_closed
         simp only [Value.toBC] at hbw'
         obtain ⟨hs, hc⟩ := hf.mutBorrow_inv hD hbw'
-        apply Forgettable.mutBorrow rfl
-          (killStep (Value.noSelfList_obligation (.mutBorrow ℓ β₀ β_b f_b_0 f_b out)))
-          (Finset.empty_subset _)
-        · rw [LftCtx.toLftCtx_kill]
-          simpa only [HasType, hto] using hs
-        · rw [LftCtx.toLftCtx_kill]
-          exact killStep_ext _
-        · exact ((transportForgettableBackward hD hwout houtVal hto
-            hc.change_alpha_inside).extendC_leSet_empty β_b).change_alpha_inside
+        obtain ⟨hns, hfree⟩ := Value.noSelfList_obligation (.mutBorrow ℓ β₀ β_b f_b_0 f_b out)
+          (Γ.killSet Alpha).toLftCtx
+        have hfc : out.ListsFree (Γ.killSet Alpha).toLftCtx :=
+          hfree.read (.derefMutBorrow rfl rfl (.base rfl rfl))
+        refine .mutBorrow rfl (killStep hns) (Finset.empty_inter _) (Finset.empty_subset _)
+          (Value.LocalVis.empty _) (.refl rfl)
+          (by rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc, LftCtx.toLftCtx_kill]
+              simpa only [hto] using hs)
+          (by rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc]; exact killStep_ext _) ?_
+        rw [Finset.sdiff_self]
+        exact ((transportForgettableBackward hD hwout houtVal hto
+          hc.change_alpha_inside).extendC_leSet_empty β_b).change_alpha_inside
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv

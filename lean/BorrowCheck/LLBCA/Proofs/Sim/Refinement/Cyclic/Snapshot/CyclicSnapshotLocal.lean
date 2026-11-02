@@ -296,11 +296,15 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he
       | adt he | ifThenElse he | fnPtr he =>
           cases he
-      | mutBorrow he hnl hHl hpre hext hc =>
+      | mutBorrow he hnl hV hHl hloc hgv hpre hext hc =>
           cases he
           have hl := hr.hiddenLists_eq
-          exact .mutBorrow rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-            ((hr.toBC_le Δ.toBC hD hws.2.1.toBCWF _ ∅).trans hpre) hext (ih hws.2.1 hc)
+          obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.realized hr hws.2.1 rfl rfl rfl rfl)
+            (KillStep.intro hV hHl hloc hgv hpre hext)
+          refine Forgettable.mutBorrow_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl)
+            hk' ?_
+          rw [hHV]
+          exact ih hws.2.1 hc
   | shrLoan hv hw hvis _ ih =>
       subst hv hw
       intro Γ' Α inside hws hf
@@ -327,11 +331,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he
       | mutBorrow he | adt he | fnPtr he =>
           cases he
-      | ifThenElse he hc ht =>
+      | ifThenElse he hc =>
           cases he
-          refine .ifThenElse rfl (ih hws.1 hc)
-            (BC.Forgettable.of_subtype
-              (hτ.le Δ.toBC hD hws.2.1 _ _) ht)
+          exact .ifThenElse rfl (ih hws.1 hc)
   | mutLoan hv hw hs =>
       subst hv hw
       intro Γ' Α inside hws hf
@@ -387,11 +389,13 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
       | adt he | ifThenElse he | fnPtr he =>
           cases he
-      | resLoan he hnl hHl hpre hext hc hb =>
+      | resLoan he hnl hV hHl hloc hgv hpre hext hc hb =>
           cases he
           have hl := hr.hiddenLists_eq
-          exact .resLoan rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-            ((hr.toBC_le Δ.toBC hD hws.1.toBCWF _ ∅).trans hpre) hext (ih hws.1 hc)
+          obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.realized hr hws.1 rfl rfl rfl rfl)
+            (KillStep.intro hV hHl hloc hgv hpre hext)
+          refine Forgettable.resLoan_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl)
+            hk' (by rw [hHV]; exact ih hws.1 hc)
             (BC.Forgettable.of_subtype
               (.mutLoan rfl rfl (.refl rfl)
                 (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.2.2.2.2.1 hws.2.2.2.2.2) _ _)) hb)
@@ -453,8 +457,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       | activatedResLoan he hb hc =>
           cases he
           exact .activatedResLoan rfl (BC.Forgettable.of_subtype
-            (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-              (.refl rfl)
+            (.mutLoan rfl rfl (.refl rfl)
               (hf'.le Δ.toBC hD (BC.Value.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1 _ _)) hb) hc
   | activatedResBorrow hv hw hp =>
       subst hv hw
@@ -1055,17 +1058,17 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   have hctx := hb.ctx
   subst hctx
   cases hf with
-  | @ifThenElse _ Α_f inside source child s b τ_i_0 τ he hc ht =>
+  | @ifThenElse _ Α_f inside source child s b τ_i_0 τ he hc =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .ifThenElse rfl
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.1 hw.1
           (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))
-          (hs.mono (Value.sizeOf_childAt (e := .ifThenElse) rfl)) hfr.1 hΓf hc) ht
-  | resLoan he hnl hHl hpre hsub hf hfuture =>
+          (hs.mono (Value.sizeOf_childAt (e := .ifThenElse) rfl)) hfr.1 hΓf hc)
+  | resLoan he hnl hV hHl hloc hgv hpre hsub hf hfuture =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      rename_i c res vis ℓ α₀ β₀ α β p τ_c f ts H
+      rename_i c res vis ℓ α₀ β₀ α β p κ_c τ_c f ts H V
       have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
       have hlt := Value.sizeOf_childAt (v := .resLoan res ℓ α₀ α p c vis β₀ β f ts)
         (e := .loan) rfl
@@ -1073,10 +1076,11 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (BC.LftSet.filterLe bases.ctx (some α₀) Α)
       have hr := c.cyclicSnapshot_repr_of hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc (hs.mono hlt)
       have ho := (hs.child (e := .loan) rfl hv.2.2.2.1 hbc hidden).1
-      have hlow := (hr.toBC_subtype (Α := ∅) ho (hv.2.2.2.1.weak hD)).mono
-        (hΓf.trans (LftCtx.ctxLe_kill_self Γ_f α))
-      refine .resLoan rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-        (hlow.trans hpre) hsub ?_ hfuture
+      obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.cyclicRepr hr ho (hv.2.2.2.1.weak hD) rfl rfl rfl rfl)
+        (KillStep.intro hV hHl hloc hgv hpre hsub)
+      refine Forgettable.resLoan_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl) hk' ?_
+        hfuture
+      rw [hHV]
       exact Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc
         (hs.mono hlt) hfr.2.2.2.2.1 (hΓf.trans (LftCtx.ctxLe_self_extendC Γ_f _)) hf
   | @resBorrow _ Α_f inside res_b v ℓ a₀ α b₀ β p f₀ f ts he hf =>
@@ -1138,15 +1142,11 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           cases β with
           | some β => exact htype
           | none =>
-              have hbw := hv.toBC.toWF hv.toBC_closed
-              simp only [Value.toBC] at hbw
-              have hh := htype.forgetHead hD hbw
-              simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hh
               have he := hb.erase Α (l.cyclicSnapshot bases true Α).toBC f
               have hlw := (hw.2.2.1.weak hD).toBCWF
               have hfe := BC.Forgettable.of_subtype
                 (he.le hD hlw _ _) (hfl.toBC hw.2.2.1)
-              exact .resLoan rfl (.mutBorrow rfl hh.1.1 hh.1.2) (.mutLoan rfl hfe (.inr .empty))
+              exact .mutLoan rfl hfe (.inr .empty)
   | activatedResBorrow he htype hf =>
       subst v
       rename_i u α β p f
@@ -1191,7 +1191,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (hs.mono (Value.sizeOf_childAt (e := .field i)
           (by simp only [Value.childAt, List.getElem?_eq_getElem hi₀])))
         (Values.FrozenIn.get hfr i hi₀) hΓf (hf i hi₀)
-  | @mutBorrow _ Α_f inside v c ℓ β₀ β τ_p_0 τ_p τ_c H heq hnl hHl hpre hsub hf =>
+  | @mutBorrow _ Α_f inside v c ℓ β₀ β τ_p_0 τ_p κ_c τ_c H V heq hnl hV hHl hloc hgv hpre hsub hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       have hbc := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
@@ -1200,24 +1200,24 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (BC.LftSet.filterLe bases.ctx (some β₀) Α)
       have hr := c.cyclicSnapshot_repr_of hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc (hs.mono hlt)
       have ho := (hs.child (e := .deref) rfl hv.2.2.2.1 hbc hidden).1
-      have hlow := (hr.toBC_subtype (Α := ∅) ho (hv.2.2.2.1.weak hD)).mono
-        (hΓf.trans (LftCtx.ctxLe_kill_self Γ_f β))
-      refine .mutBorrow rfl (by rw [Value.NotInHiddenLists, hl]; exact hnl) (by rw [hl]; exact hHl)
-        (hlow.trans hpre) hsub ?_
+      obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.cyclicRepr hr ho (hv.2.2.2.1.weak hD) rfl rfl rfl rfl)
+        (KillStep.intro hV hHl hloc hgv hpre hsub)
+      refine Forgettable.mutBorrow_of_killStep (by rw [Value.NotInHiddenLists, hl]; exact hnl) hk' ?_
+      rw [hHV]
       exact Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc
         (hs.mono hlt) hfr.2.2.2.2 (hΓf.trans (LftCtx.ctxLe_self_extendC Γ_f _)) hf
-  | deadMutBorrow heq hf =>
+  | deadMutBorrow heq =>
       subst v
-      exact .deadMutBorrow (by rw [Value.cyclicSnapshot]) hf
+      exact .deadMutBorrow (by rw [Value.cyclicSnapshot])
   | mutLoan heq hf =>
       subst v
       exact .mutLoan (by rw [Value.cyclicSnapshot]) hf
   | cyclicMutLoan heq hf =>
       subst v
       exact hfr.elim
-  | cyclicMutBorrow heq hsub hf =>
+  | cyclicMutBorrow heq =>
       subst v
-      exact .cyclicMutBorrow (by rw [Value.cyclicSnapshot]) hsub hf
+      exact .cyclicMutBorrow (by rw [Value.cyclicSnapshot])
   | virtualMutLoan heq hloan hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -1488,9 +1488,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hc := c.cyclicSnapshot_wellFormed_of true hD hv.2.2.2.1 hbc (fun _ => rfl)
         (hs.mono hlt)
       have hr := c.cyclicSnapshot_repr_of true hD hv.2.2.2.1 hc hbc (hs.mono hlt)
-      have ht : HasType D Δ bases.ctx ∅ (c.cyclicSnapshot bases true Α_c) τ_c :=
-        (hr.toBC_subtype_empty (hs.child (e := .cycle) rfl hv.2.2.2.1 hbc true).1
-          (hv.2.2.2.1.weak hD)).trans hv.2.2.1
+      have ht := hr.compatType hD hv.2.2.2.1 hc hv.2.2.1
       exact ⟨hv.1, hv.2.1, ht, hc, hv.2.2.2.2⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       have hbc := hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl))

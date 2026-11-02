@@ -94,6 +94,37 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ _ _ v v' _ =>
       v.ReadProperty (rootLinked D Δ Γ Ω) → v'.ReadProperty (rootLinked D Δ Γ Ω))
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep h
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      apply h.map_children
+      · trivial
+      · intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      apply h.map_children
+      · trivial
+      · intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      apply h.map_children
+      · trivial
+      · intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      apply h.map_children
+      · trivial
+      · intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h

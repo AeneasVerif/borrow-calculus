@@ -117,6 +117,39 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Γ Α Λ v v' he hw
     subst v'
     exact ⟨hw, .refl rfl⟩
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep hw
+    cases hstep
+    case deadMutBorrow hv hv' hc _ hwf' =>
+      subst hv hv'
+      exact ⟨⟨hw.1.trans hc, hw.2.1, hwf', hw.2.2.2.1, hw.2.2.2.2.1, .refl rfl, hwf'⟩,
+        by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl (.refl rfl) hc⟩
+    case cyclicMutBorrow hv hv' hc _ hwf' =>
+      subst hv hv'
+      exact ⟨⟨hw.1.trans hc, hw.2.1.trans hc, hw.2.2.1, hw.2.2.2.1, hwf', hw.2.2.2.2.2.1,
+        hw.2.2.2.2.2.2.1, .refl rfl, hwf'⟩,
+        by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl (.refl rfl) hc⟩
+    case activatedResLoan α β τ_p τ_c τ'_c τ_f v_l hv hv' hc _ hwf' =>
+      subst hv hv'
+      have hr := hw.1
+      rw [BC.Value.WellFormed.resLoan_iff] at hr
+      have hcf := hr.1.symm.trans hr.2.1
+      have hnew : BC.Compat D (Value.activatedResLoan α τ_p τ'_c β τ_f v_l).toBC τ_c := by
+        simpa only [Value.toBC] using
+          BC.Compat.resLoan rfl (hr.1.trans hc) (hc.symm.trans hcf) hc.symm
+      refine ⟨⟨?_, hw.2.1, hw.2.2⟩, ?_⟩
+      · rw [BC.Value.WellFormed.resLoan_iff]
+        exact ⟨hr.1.trans hc, hr.2.1, hr.2.2.1, hwf', hr.2.2.2.2⟩
+      · simpa only [Value.toBC] using BC.Compat.resLoan rfl hr.1 hcf hnew.symm
+    case ifThenElse s b inner τ_i_0 τ τ' hv hv' hc _ hwf' =>
+      subst hv hv'
+      have hnew : (Value.ifThenElse s b inner τ' τ').WeakWellFormed D Δ :=
+        ⟨hw.1, hwf', hw.2.2.1.trans hc, .refl rfl, hwf'⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hw.toBC hnew.toBC hw.toBC_closed hnew.toBC_closed ?_⟩
+      cases b with
+      | false =>
+          simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
+      | true => simp only [Value.toBC, ↓reduceIte, BC.Value.shape]
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hw
     obtain ⟨hm, hc₀⟩ := ih₀ hw
@@ -275,7 +308,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨⟨hs.wf_fwd hD hw.1, hb, ht.wf_compat hD hb.toBCWF⟩,
       by simpa only [Value.toBC] using hs.wf_compat hD hw.1⟩
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' l α β p c f hv hf hd hi ht ih hw
+    intro Γ Α Λ v v' l α β p c f hv hd hi ht ih hw
     subst v
     obtain ⟨hn, hc⟩ := ih hw.2.1
     have hr := hw.1

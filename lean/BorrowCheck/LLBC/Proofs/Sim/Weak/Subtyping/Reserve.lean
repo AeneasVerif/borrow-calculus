@@ -52,6 +52,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro Γ Α Λ v w f τs τ_fn τ'_fn τ_fn_0 n C' τs' τ' hv hw hshape hs
     exact .fnPtr hv hw hshape hs
   case fnPtr => intros; trivial
+  case ghost =>
+    intro Γ Α Λ v v' hs hstep
+    exact .ghost hs hstep
   case symbolicElim =>
     intro Γ Α Λ v w s lv hv hw
     exact .symbolicElim hv hw
@@ -109,9 +112,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst v; subst v'
     exact .activatedResLoan rfl rfl hmeta hd ih ht
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub ht ih
+    intro Γ Α Λ v v' vl α β p c f hv hd hsub ht ih
     subst v
-    exact .activatedResLoanLeft rfl hf hd ih ht
+    exact .activatedResLoanLeft rfl hd ih ht
   case activatedResLoanRight =>
     intro Γ Α Λ v v' α β p c f hv hd hpc hcf ht
     exact .activatedResLoanRight hv hd hpc hcf ht

@@ -12,6 +12,10 @@ public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Subtyping
+public import BorrowCheck.LLBCA.Proofs.GhostStep
+public import BorrowCheck.LLBCA.Proofs.KillStepMove
+public import BorrowCheck.LLBCA.Proofs.KillStepRechoose
+public import BorrowCheck.LLBCA.Proofs.KillStepWrite
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.LLBCA.Proofs.Typing

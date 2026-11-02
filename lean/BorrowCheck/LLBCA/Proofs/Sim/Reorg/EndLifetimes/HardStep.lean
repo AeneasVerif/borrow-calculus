@@ -532,9 +532,9 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget _ => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
-  | deadMutBorrow htarget _ => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | cyclicMutLoan htarget _ => simp at htarget
-  | cyclicMutBorrow htarget _ _ => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | virtualMutLoan htarget _ _ => simp at htarget
   | fakeMutLoan htarget _ _ => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
@@ -566,10 +566,10 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | lit htarget => simp at htarget
   | tuple htarget _ => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
-  | deadMutBorrow htarget _ => simp at htarget
+  | deadMutBorrow htarget => simp at htarget
   | mutLoan htarget _ => simp at htarget
   | cyclicMutLoan htarget _ => simp at htarget
-  | cyclicMutBorrow htarget _ _ => simp at htarget
+  | cyclicMutBorrow htarget => simp at htarget
   | fakeMutLoan htarget _ _ => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
@@ -1314,7 +1314,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) ∅ true :=
       ⟨hretainedCompat.symm, .empty,
-        BC.SubtypeM.refl rfl, hv'Wf,
+        BC.Compat.refl rfl, hv'Wf,
         hborrowWf.2.2.2.2, (hv'Wf.weak hD).toBCWF, hborrowWf.2.2.1, hcoreShared, hcoreWf⟩
     have hcmbEnd :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).Endable D Δ (Γ.killSet Alpha) →

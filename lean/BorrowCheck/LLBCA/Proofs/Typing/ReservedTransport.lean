@@ -162,6 +162,21 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
     (motive_2 := fun _ _ _ _ _ => True)
   case refl => intros; subst_vars; exact ReservedRecords.refl _
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact .nil
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact ReservedRecords.refl _
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      exact ReservedRecords.refl _
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      exact ReservedRecords.refl _
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ReservedRecords.trans ih₀ ih₁

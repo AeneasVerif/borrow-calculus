@@ -6,6 +6,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Expand
+public import BorrowCheck.LLBCA.Proofs.GhostStep
+public import BorrowCheck.LLBCA.Proofs.KillStepMove
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ExpandSubtyping
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
@@ -63,17 +65,6 @@ private theorem lc_bind (a : Option Lifetime) (A : List Nat) :
 local macro "lc_opt" : tactic =>
   `(tactic| first | exact lc_bind _ _ | exact lc_ofOpt _ _ | trivial)
 
-/-- Simplification preserves extended subtyping (the kill-steps of
-    Forgettable-MutableBorrow and Forgettable-ReservedLoan), as
-    `BC.Subtype.expandRec`. -/
-theorem _root_.BorrowCheck.BC.ExtSubtype.expandRec {D : BC.DeclCtx} (hD : D.WellFormed)
-    {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.SubtypeMode} {v w : BC.Value}
-    (s : SymbolId) (b : Bool) (h : BC.ExtSubtype D Δ Γ Α m v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.Closed) :
-    BC.ExtSubtype D Δ Γ Α m (v.expandFn s b) (w.expandFn s b) := by
-  -- TODO(selfref): O7 `BC.ExtSubtype` is preserved by simplification `expandFn` (as `BC.Subtype.expandRec`, through `Subtype.expand_of_compat`); no `ExtSubtype` metatheory exists yet.
-  sorry
-
 /-- `lists(v)` only depends on the hidden lists of the ADT values read in `v`. -/
 theorem Value.hiddenLists_congr {v w : Value}
     (h : ∀ η, (∃ (Pi : PathElems) (T : String) (n : Nat) (cons : Bool)
@@ -122,6 +113,14 @@ theorem Value.hiddenLists_expandFn (s : SymbolId) (b : Bool) (v : Value) :
     simp only [Value.expandFn] at hr'
     exact ⟨_, _, _, _, _, _, _, _, _, hr', hη⟩
 
+/-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan transported along the
+    simplification `expandFn s c` of the content and of the promise. -/
+theorem KillStep.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (s : SymbolId) (c : Bool)
+    {Γ : LftCtx} {β : Option Lifetime} {w : Value} {τ_p : BC.Value} {H V : Finset Lifetime}
+    (hk : KillStep D Δ Γ β w τ_p H V) (hw : w.WeakWellFormed D Δ) (hg : w.GuardsAgree s c) :
+    ∃ V' H', H' \ V' = H \ V ∧ KillStep D Δ Γ β (w.expandFn s c) (τ_p.expandFn s c) H' V' :=
+  KillStep.move (.expandFn hw hg rfl rfl rfl rfl rfl) hk
+
 /-- **Simplification preserves LLBCα forgettability.** -/
 theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value}
@@ -149,19 +148,10 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           subst he
           simp only [Value.expandFn]
           exact .lit rfl
-      | deadMutBorrow he hbc =>
+      | deadMutBorrow he =>
           subst he
-          rename_i β p₀ p q₀ q
-          simp only [Value.WeakWellFormed] at hw
-          have hwf : (BC.Value.mutBorrow β p q).WellFormedL D Δ.toBC :=
-            BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toL, hw.2.2.1.toL⟩
-          simp only [Value.AllValidLifetimes] at hv
-          have hlc : (BC.Value.mutBorrow β p q).Closed :=
-            ⟨by lc_opt, hw.2.1.closed, hw.2.2.1.closed⟩
-          have hbc' := hbc.expandRec hD s c hwf (by lcv_close)
-          simp only [BC.Value.expandFn] at hbc'
           simp only [Value.expandFn]
-          exact .deadMutBorrow rfl hbc'
+          exact .deadMutBorrow rfl
       | mutLoan he hbc =>
           subst he
           rename_i vis ℓ β₀ β f ts
@@ -192,14 +182,10 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .cyclicMutLoan rfl hbc'
-      | cyclicMutBorrow he hsub hbc =>
+      | cyclicMutBorrow he =>
           subst he
-          simp only [Value.WeakWellFormed] at hw
-          simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn]
           exact .cyclicMutBorrow rfl
-            (hsub.expandRec hD s c hw.2.2.2.2.1.toL (by lcv_close))
-            (hbc.expandRec hD s c hw.2.2.2.2.1.toL (by lcv_close))
       | virtualMutLoan he hbc hin =>
           subst he
           rename_i w β₀ β f ts
@@ -281,23 +267,16 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .cyclicResBorrow rfl hbc'
-      | resLoan he hnl hHl hpre hsub hin hbc =>
+      | resLoan he hnl hV hHl hloc hgv hpre hsub hin hbc =>
           subst he
-          rename_i w res vis ℓ α₀ β₀ α β p τ_c f ts H
+          rename_i w res vis ℓ α₀ β₀ α β p κ_c τ_c f ts H V
           have hnl' : Value.NotInHiddenLists α (w.expandFn s c) := by
             rw [Value.NotInHiddenLists, Value.hiddenLists_expandFn s c w]
             exact hnl
-          have hHl' : H ⊆ (w.expandFn s c).hiddenLists := by
-            rw [Value.hiddenLists_expandFn s c w]
-            exact hHl
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hcw : w.toBC.Closed := by lcv_close
-          have hpre' := hpre.expandRec hD s c hw.1.toBC hcw
-          rw [← Value.toBC_expand s c w hgw] at hpre'
-          have hsub' := hsub.expandRec hD s c ((hpre.wellFormedL_iff hD hcw).mp hw.1.toBC)
-            ((hpre.closed_iff hD).mp hcw)
+          obtain ⟨V', H', hHV, hk⟩ := (KillStep.intro hV hHl hloc hgv hpre hsub).expandFn s c hw.1 hgw
           have hwf : (BC.Value.mutLoan β (latestFuture f ts)).WellFormedL D Δ.toBC :=
             BC.Value.WellFormedL.mutLoan_iff.mpr
               (latestFuture_wellFormed hw.2.2.2.2.1.toL (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).toL))
@@ -308,12 +287,16 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           have hin' := ih (by simp at hsz; omega) hin hw.1 hv.2.2.2.2.1 hgw
-          exact .resLoan rfl hnl' hHl' hpre' hsub' hin' hbc'
+          rw [← hHV] at hin'
+          exact Forgettable.resLoan_of_killStep hnl' hk hin' hbc'
       | activatedResLoan he hbc hin =>
           subst he
           simp only [Value.WeakWellFormed] at hw
           simp only [Value.AllValidLifetimes] at hv
-          have hbc' := hbc.expandRec hD s c hw.1.toL (by lcv_close)
+          have hr := hw.1
+          rw [BC.Value.WellFormed.resLoan_iff] at hr
+          have hbc' := hbc.expandRec hD s c
+            (BC.Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2.1.toL) (by lcv_close)
           simp only [BC.Value.expandFn] at hbc'
           simp only [Value.expandFn]
           exact .activatedResLoan rfl hbc'
@@ -364,26 +347,20 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simpa only [List.getElem_map] using
             ih (by simp only [Value.tuple.sizeOf_spec] at hsz; omega) (hin i hi) hwi hvi
               (hg.child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi]))
-      | mutBorrow he hnl hHl hpre hsub hin =>
+      | mutBorrow he hnl hV hHl hloc hgv hpre hsub hin =>
           subst he
-          rename_i w ℓ β₀ β p₀ p τ_c H
+          rename_i w ℓ β₀ β p₀ p κ_c τ_c H V
           have hnl' : Value.NotInHiddenLists β (w.expandFn s c) := by
             rw [Value.NotInHiddenLists, Value.hiddenLists_expandFn s c w]
             exact hnl
-          have hHl' : H ⊆ (w.expandFn s c).hiddenLists := by
-            rw [Value.hiddenLists_expandFn s c w]
-            exact hHl
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .deref) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hcw : w.toBC.Closed := by lcv_close
-          have hpre' := hpre.expandRec hD s c hw.2.1.toBC hcw
-          rw [← Value.toBC_expand s c w hgw] at hpre'
-          have hsub' := hsub.expandRec hD s c ((hpre.wellFormedL_iff hD hcw).mp hw.2.1.toBC)
-            ((hpre.closed_iff hD).mp hcw)
+          obtain ⟨V', H', hHV, hk⟩ := (KillStep.intro hV hHl hloc hgv hpre hsub).expandFn s c hw.2.1 hgw
           have hin' := ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.2.2 hgw
+          rw [← hHV] at hin'
           simp only [Value.expandFn]
-          exact .mutBorrow rfl hnl' hHl' hpre' hsub' hin'
+          exact Forgettable.mutBorrow_of_killStep hnl' hk hin'
       | adt he hd hshape hlenτ hn hlenvs hfold hin =>
           subst he
           rename_i T T_d n cons αs ts vs ηs τ_h_0?
@@ -425,7 +402,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
             simpa only [List.getElem_map] using
               ih (by simp only [Value.adt.sizeOf_spec] at hsz; omega) (hin k hk) hwk hvk
                 (hg.child (e := .field k) (by simp only [Value.childAt, List.getElem?_eq_getElem hk]))
-      | ifThenElse he hin hbc =>
+      | ifThenElse he hin =>
           subst he
           rename_i w s' b τ_i_0 τ
           simp only [Value.WeakWellFormed] at hw
@@ -437,7 +414,6 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
               ih (by simp at hsz; omega) hin hw.1 hv.1 hgw
           · simp only [Value.expandFn, hs, ↓reduceIte]
             exact .ifThenElse rfl (ih (by simp at hsz; omega) hin hw.1 hv.1 hgw)
-              (hbc.expandRec hD s c hw.2.1.toL (by lcv_close))
   exact key _ (Nat.lt_succ_self _) hf hw hv hg
 
 theorem subtypeSequence.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
@@ -693,7 +669,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
           exact ⟨BC.Compat.expandFn s c hpw hqw hcp, hdead,
-            HasType.expandFn hD s c (hww.weak hD) hgw hht,
+            hht.expandFn s c (hww.weak hD) hqw.toL (wf_lcv hqw) hgw,
             ih (by simp at hsz; omega) hww hv.2.2.2.2.2.2 hgw, hτ hpw, hτ hqw,
             hsub.expandRec hD s c hpw.toL (by lcv_close),
             hshr.expandRec hD s c hc₀w.toL (by lcv_close), hτ hc₀w⟩

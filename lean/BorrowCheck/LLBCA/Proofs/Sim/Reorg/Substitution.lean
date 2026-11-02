@@ -2051,36 +2051,49 @@ theorem SubstListsOk.of_subset {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {v 
     (h : SubstListsOk σ Γ v) (hs : w.hiddenLists ⊆ v.hiddenLists) : SubstListsOk σ Γ w :=
   ⟨fun x hx => h.1 x (hs hx), h.2.of_subset hs⟩
 
-/-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan along `σ`: the plain prefix,
-    `σ(β^?) ∉ lists(σ(v_c))`, the hide set `σ(H) ⊆ lists(σ(v_c))`, the extended step and the
-    inner forgettability. -/
+/-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan along `σ`, after a re-choice
+    of the fresh set `V`. -/
+theorem KillStep.substLifetimes {Δ : TyVarCtx}
+    (σ : Lifetime → Lifetime) {Γ : LftCtx} [hc : LftSubstCompat σ Γ.toLftCtx]
+    {β : Option Lifetime} {v_c : Value} {H V : Finset Lifetime} {τ_p : BC.Value}
+    (hok : SubstListsOk σ Γ.toLftCtx v_c) (hnl : Value.NotInHiddenLists β v_c)
+    (hk : KillStep D Δ Γ β v_c τ_p H V) :
+    ∃ V' H', H' \ V' = (H \ V).image σ ∧
+      KillStep D Δ (LftCtx.substLifetimesTight σ Γ) (β.map σ) (v_c.substLifetimes σ)
+        (τ_p.substLifetimes σ) H' V' :=
+  KillStep.move (.substLifetimes hc hok.1 hok.2 hnl rfl rfl rfl rfl rfl) hk
+
+/-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan along `σ`:
+    `σ(β^?) ∉ lists(σ(v_c))`, the kill-step and the inner forgettability. -/
 private theorem Forgettable.substLifetimes_killStep {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) {Γ : LftCtx} [hc : LftSubstCompat σ Γ.toLftCtx]
-    {Α : BC.LftSet} {β : Option Lifetime} {v_c : Value} {H : Finset Lifetime}
-    {τ_c τ_p : BC.Value}
+    {Α : BC.LftSet} {β : Option Lifetime} {v_c : Value} {H V : Finset Lifetime}
+    {τ_p : BC.Value}
     (hok : SubstListsOk σ Γ.toLftCtx v_c) (hnl : Value.NotInHiddenLists β v_c)
-    (hHl : H ⊆ v_c.hiddenLists)
-    (hsub : BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_c)
-    (hext : BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill β) H ∅ ∅) ∅ .regular τ_c τ_p)
-    (ih : ∀ hc' : LftSubstCompat σ (Γ.extendC (LftOptConstraint.leSet β H)).toLftCtx,
-      SubstListsOk σ (Γ.extendC (LftOptConstraint.leSet β H)).toLftCtx v_c →
+    (hk : KillStep D Δ Γ β v_c τ_p H V)
+    (ih : ∀ hc' : LftSubstCompat σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx,
+      SubstListsOk σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx v_c →
       Forgettable D Δ
-        (@LftCtx.substLifetimesTight σ (Γ.extendC (LftOptConstraint.leSet β H)) hc')
+        (@LftCtx.substLifetimesTight σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))) hc')
         ((BC.LftSet.filterLe Γ β Α).image (Option.map σ)) true (v_c.substLifetimes σ)) :
     Value.NotInHiddenLists (β.map σ) (v_c.substLifetimes σ) ∧
-    H.image σ ⊆ (v_c.substLifetimes σ).hiddenLists ∧
-    BC.Subtype D Δ.toBC ((LftCtx.substLifetimesTight σ Γ).kill (β.map σ)) ∅
-      (v_c.substLifetimes σ).toBC (τ_c.substLifetimes σ) ∧
-    BC.ExtSubtype D Δ.toBC
-      (BC.ExtLftCtx.mk ((LftCtx.substLifetimesTight σ Γ).kill (β.map σ)) (H.image σ) ∅ ∅) ∅
-      .regular (τ_c.substLifetimes σ) (τ_p.substLifetimes σ) ∧
+    (∃ V' H', H' \ V' = (H \ V).image σ ∧
+      KillStep D Δ (LftCtx.substLifetimesTight σ Γ) (β.map σ) (v_c.substLifetimes σ)
+        (τ_p.substLifetimes σ) H' V') ∧
     Forgettable D Δ ((LftCtx.substLifetimesTight σ Γ).extendC
-        (LftOptConstraint.leSet (β.map σ) (H.image σ)))
+        (LftOptConstraint.leSet (β.map σ) ((H \ V).image σ)))
       (BC.LftSet.filterLe (LftCtx.substLifetimesTight σ Γ) (β.map σ) (Α.image (Option.map σ)))
       true (v_c.substLifetimes σ) := by
+  have hks := KillStep.substLifetimes σ hok hnl hk
   obtain ⟨hinj, hU⟩ := hok
   have hlists := Value.hiddenLists_substLifetimes σ v_c
-  have hL : ∀ η ∈ H, η ∈ Γ.toLftCtx.live := fun η hη => (hU η (hHl hη)).1
+  have hHl : H \ V ⊆ v_c.hiddenLists := by
+    intro η hη
+    obtain ⟨hηH, hηV⟩ := Finset.mem_sdiff.mp hη
+    rcases Finset.mem_union.mp (hk.2.1 hηH) with hl | hv
+    · exact hl
+    · exact absurd hv hηV
+  have hL : ∀ η ∈ H \ V, η ∈ Γ.toLftCtx.live := fun η hη => (hU η (hHl hη)).1
   have hUσ : (v_c.substLifetimes σ).ListsUnconstrained
       (LftCtx.substLifetimesTight σ Γ).toLftCtx := by
     intro x hx
@@ -2096,26 +2109,17 @@ private theorem Forgettable.substLifetimes_killStep {Δ : TyVarCtx}
     · simp only [Option.map_some, Option.some.injEq] at ha
       have hby := hinj y hy b (ha.trans hya.symm)
       exact hnl b rfl (hby ▸ hy)
-  refine ⟨hnlσ, by rw [hlists]; exact Finset.image_subset_image hHl, ?_, ?_, ?_⟩
-  · simpa only [Finset.image_empty, HasType] using HasType.substLifetimes_kill σ (Α := ∅) hsub
-  · have hUk : ∀ x ∈ H, (Γ.kill β).toLftCtx.Unconstrained x := by
-      intro x hx
-      rw [LftCtx.toLftCtx_kill]
-      exact (hU.kill hnl) x (hHl hx)
-    have h' := BC.ExtSubtype.substLifetimesTight (Ξ := (Γ.kill β).toLftCtx)
-      (fun x hx => hinj x (hHl hx)) hUk hext
-    rw [← LftCtx.toLftCtx_substLifetimesTight_kill]
-    exact h'
-  · have hE : LftSubstCompat σ (Γ.extendC (LftOptConstraint.leSet β H)).toLftCtx :=
-      LftSubstCompat.extend_leSet hL
-    have hokE : SubstListsOk σ (Γ.extendC (LftOptConstraint.leSet β H)).toLftCtx
-        v_c := ⟨hinj, hU.extendLeSet hnl _⟩
-    have hf := ih hE hokE
-    have hU' : (v_c.substLifetimes σ).ListsUnconstrained
-        ((LftCtx.substLifetimesTight σ Γ).extendC
-          (LftOptConstraint.leSet (β.map σ) (H.image σ))).toLftCtx :=
-      hUσ.extendLeSet hnlσ _
-    exact (hf.mono_lists (BC.Ctx.Le.substLifetimesTight_extend_leSet hL) hU').change_alpha_inside
+  refine ⟨hnlσ, hks, ?_⟩
+  have hE : LftSubstCompat σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx :=
+    LftSubstCompat.extend_leSet hL
+  have hokE : SubstListsOk σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx
+      v_c := ⟨hinj, hU.extendLeSet hnl _⟩
+  have hf := ih hE hokE
+  have hU' : (v_c.substLifetimes σ).ListsUnconstrained
+      ((LftCtx.substLifetimesTight σ Γ).extendC
+        (LftOptConstraint.leSet (β.map σ) ((H \ V).image σ))).toLftCtx :=
+    hUσ.extendLeSet hnlσ _
+  exact (hf.mono_lists (BC.Ctx.Le.substLifetimesTight_extend_leSet hL) hU').change_alpha_inside
 
 private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
@@ -2140,25 +2144,27 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
       subst hv
       simp only [Value.substLifetimes]
       exact .fnPtr rfl
+  case ghost => intros; trivial
   case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
     intros; trivial
   case ifThenElse =>
-    intro Γ Α inside source child s b τ_i_0 τ hv hc ht ih hcσ hok
+    intro Γ Α inside source child s b τ_i_0 τ hv hc ih hcσ hok
     subst hv
     simp only [Value.substLifetimes]
     exact .ifThenElse rfl (ih hcσ (hok.of_subset Value.hiddenLists_ifThenElse.ge))
-      (BC.Forgettable.substLifetimes σ ht)
   case resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
   | activatedResLoanLeft | activatedResBorrowLeft | activatedResLoanRight | activatedResBorrowRight =>
     intros; trivial
   case resLoan =>
-    intro Γ Α inside v v_c res vis ℓ α₀ β₀ α β τ_p τ_c τ_f τs H hv hnl hHl hsub hext hforget hbc
-      ih hcσ hok
+    intro Γ Α inside v v_c res vis ℓ α₀ β₀ α β τ_p κ_c τ_c τ_f τs H V hv hnl hV hHl hloc hgv
+      hsub hext hforget hbc ih hcσ hok
     subst hv
-    obtain ⟨hnlσ, hHσ, hsub', hext', hforget'⟩ := Forgettable.substLifetimes_killStep σ
-      (hok.of_subset Value.hiddenLists_resLoan.ge) hnl hHl hsub hext ih
+    obtain ⟨hnlσ, ⟨V', H', hHV, hk'⟩, hforget'⟩ := Forgettable.substLifetimes_killStep σ
+      (hok.of_subset Value.hiddenLists_resLoan.ge) hnl
+      (KillStep.intro hV hHl hloc hgv hsub hext) ih
+    rw [← hHV] at hforget'
     simp only [Value.substLifetimes]
-    exact .resLoan rfl hnlσ hHσ hsub' hext' hforget' (by
+    exact Forgettable.resLoan_of_killStep hnlσ hk' hforget' (by
       simpa [BC.Value.substLifetimes, BC.LftVar.rename,
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hbc)
@@ -2245,19 +2251,20 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
       have hcomponent := ih i hi' hcσ (hok.of_subset (Value.hiddenLists_tuple_get i hi'))
       simpa only [List.getElem_map] using hcomponent)
   case mutBorrow =>
-    intro Γ Α inside v v_c ℓ β₀ β τ_p_0 τ_p τ_c H hv hnl hHl hsub hext hforget ih hcσ hok
+    intro Γ Α inside v v_c ℓ β₀ β τ_p_0 τ_p κ_c τ_c H V hv hnl hV hHl hloc hgv hsub hext hforget
+      ih hcσ hok
     subst hv
-    obtain ⟨hnlσ, hHσ, hsub', hext', hforget'⟩ := Forgettable.substLifetimes_killStep σ
-      (hok.of_subset Value.hiddenLists_mutBorrow.ge) hnl hHl hsub hext ih
+    obtain ⟨hnlσ, ⟨V', H', hHV, hk'⟩, hforget'⟩ := Forgettable.substLifetimes_killStep σ
+      (hok.of_subset Value.hiddenLists_mutBorrow.ge) hnl
+      (KillStep.intro hV hHl hloc hgv hsub hext) ih
+    rw [← hHV] at hforget'
     simp only [Value.substLifetimes]
-    exact .mutBorrow rfl hnlσ hHσ hsub' hext' hforget'
+    exact Forgettable.mutBorrow_of_killStep hnlσ hk' hforget'
   case deadMutBorrow =>
-    intro Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hforget hcσ hok
+    intro Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hcσ hok
     subst hv
-    have hforget' := BC.Forgettable.substLifetimes σ hforget
     simp only [Value.substLifetimes]
-    exact .deadMutBorrow rfl (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-        BC.LftVar.map_rename_ofOpt] using hforget')
+    exact .deadMutBorrow rfl
   case mutLoan =>
     intro Γ Α inside v vis ℓ β₀ β τ_f τs hv hforget hcσ hok
     subst hv
@@ -2275,13 +2282,10 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hforget)
   case cyclicMutBorrow =>
-    intro Γ Α inside v v_c ℓ A β τ_p_0 τ_p τ_c_0 τ_c hv hsub hforgetC hcσ hok
+    intro Γ Α inside v v_c ℓ A β τ_p_0 τ_p τ_c_0 τ_c hv hcσ hok
     subst hv
-    have hsub' := BC.Subtype.substLifetimes σ hsub
-    simp only [Finset.image_empty] at hsub'
     simp only [Value.substLifetimes]
-    exact .cyclicMutBorrow rfl hsub'
-      (BC.Forgettable.substLifetimes σ hforgetC).change_alpha_inside
+    exact .cyclicMutBorrow rfl
   case virtualMutLoan =>
     intro Γ Α inside v v_inner β₀ β τ_f τs hv hforget _ ih hcσ hok
     subst hv
@@ -3670,10 +3674,10 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
             simp only [Value.substLifetimes, Value.WellFormed,
               ] at h ⊢
-            have hty := HasType.substLifetimes σ h.2.2.1
+            have hty : CompatType D (v.substLifetimes σ) (τ_c.substLifetimes σ) := by
+              simpa only [CompatType, Value.toBC_substLifetimes] using BC.Compat.substLifetimes σ h.2.2.1
             have hinner := ih v Α_c _ (by simp_all; omega) hval.2.2.2.2.2.2
               (hok.of_subset Value.hiddenLists_cyclicMutBorrow.ge) h.2.2.2.1
-            simp only [Finset.image_empty] at hty
             exact ⟨BC.Compat.substLifetimes σ h.1,
               BC.LftDead.substLifetimesTight σ h.2.1,
               hty,

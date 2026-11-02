@@ -66,6 +66,13 @@ private theorem Env.ReorgInvariant.headSource
   (hinv.endableEvidence_of_deadReal hr hd hreal hnh).toSource hinv.wellFormed.declsWf hwf
     (hinv.allValid.read hr)
 
+/-- The kill-step context of `endable_dying` with `V = ∅` is the context itself, by the
+    hidden-list freedom of `Value.noSelfList_obligation`. -/
+private theorem Value.killStepCtx_empty_of_obligation (Γ : LftCtx) (v : Value) :
+    ((Γ.dropConstraints v.hiddenLists).addLiveSet ∅).toLftCtx = Γ.toLftCtx := by
+  rw [LftCtx.toLftCtx_addLiveSet_empty,
+    LftCtx.toLftCtx_dropConstraints_of_free (Value.noSelfList_obligation v Γ.toLftCtx).2]
+
 /-- The give-back obligation of a dying mutable borrow. -/
 private theorem Env.ReorgInvariant.mutBorrow_giveBack
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -120,12 +127,17 @@ private theorem Value.endableDying_of_read
       | false =>
           simp only [Value.toBC] at hs
           exact EndableSource.of_source hs
-  | .mutBorrow _ _ _ _ _ w, _, hr, hwf => by
+  | .mutBorrow _ _ _ _ τ_p w, _, hr, hwf => by
       simp only [Value.EndableDying]
       refine ⟨fun hd => ?_, Value.endableDying_of_read hinv w
         (EnvRead.child hr (.derefMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.1⟩
       obtain ⟨π, hr⟩ := hr
-      exact ⟨∅, _, Finset.empty_subset _, hinv.mutBorrow_giveBack hr hd, killStep_ext _⟩
+      have hctx := Value.killStepCtx_empty_of_obligation (Γ.killSet Alpha) w
+      refine ⟨∅, ∅, w.toBC, τ_p, Finset.empty_inter _, Finset.empty_subset _, .refl rfl, ?_, ?_⟩
+      · rw [hctx]
+        exact hinv.mutBorrow_giveBack hr hd
+      · rw [hctx]
+        exact killStep_ext _
   | .deadMutBorrow .., _, _, _ => by simp only [Value.EndableDying]
   | .cyclicMutLoan .., _, _, _ => by simp only [Value.EndableDying]
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, _, hr, hwf => by
@@ -174,7 +186,7 @@ private theorem Value.endableDying_of_read
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       simp only [Value.toBC, BCValueChildSources] at hc
       exact EndableSource.of_source hc
-  | .resLoan res _ _ αl _ w vis _ _ _ _, _, hr, hwf => by
+  | .resLoan res _ _ αl τ_p w vis _ _ _ _, _, hr, hwf => by
       simp only [Value.EndableDying]
       have hrest := Value.endableDying_of_read hinv w
         (EnvRead.child hr (.resLoan rfl rfl (.base rfl rfl))) hwf.2.2.2.1
@@ -183,7 +195,15 @@ private theorem Value.endableDying_of_read
       · obtain ⟨hres, hd⟩ := h
         subst hres
         have h := hinv.pending_resLoan_current hr hd
-        exact ⟨∅, _, Finset.empty_subset _, h.1, killStep_ext _, h.2.extendC_leSet_empty _⟩
+        have hctx := Value.killStepCtx_empty_of_obligation (Γ.killSet Alpha) w
+        refine ⟨∅, ∅, w.toBC, τ_p, Finset.empty_inter _, Finset.empty_subset _,
+          Value.LocalVis.empty _, .refl rfl, ?_, ?_, ?_⟩
+        · rw [hctx]
+          exact h.1
+        · rw [hctx]
+          exact killStep_ext _
+        · rw [Finset.sdiff_self]
+          exact h.2.extendC_leSet_empty _
       · have hs := hinv.headSource hr hwf hd (fun hf => hf.2.2.1) (fun h => h.2)
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs

@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.LLBCA.Proofs.Typing.HideSubsumed
+public import BorrowCheck.LLBCA.Proofs.KillStepMove
 
 @[expose] public section
 
@@ -92,92 +93,12 @@ theorem Values.Exposed.of_get {vs : List Value} (h : ∀ i (hi : i < vs.length),
 
 /-! ### One realization step -/
 
-/-- An annotation is replaced by one of its erasures. -/
-def AnnotStep (D : BC.DeclCtx) (Γ : LftCtx) (x x' : BC.Value) : Prop :=
-  ∃ F, BC.SnapErasure D Γ F x x'
-
-/-- A view sequence is kept, or extended by one erasure of its latest view. -/
-def SuffixStep (D : BC.DeclCtx) (Γ : LftCtx) (b : BC.Value) (τs τs' : List BC.Value) :
-    Prop :=
-  τs' = τs ∨ ∃ e, τs' = τs ++ [e] ∧ AnnotStep D Γ (latestFuture b τs) e
-
 theorem AnnotStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {x : BC.Value} : AnnotStep D Γ x x :=
   ⟨∅, .refl⟩
 
 theorem SuffixStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs : List BC.Value} :
     SuffixStep D Γ b τs τs :=
   Or.inl rfl
-
-/-- One realization of a guided erasure: the value keeps its skeleton, its
-    identifiers and its payloads; it may append one erased view to the suffix of
-    each (cyclic, virtual) mutable loan, (cyclic) reserved loan and (cyclic)
-    reserved borrow, replace the future of an activated reserved loan, the promise
-    of an activated reserved borrow and the alternative of a conditional by an
-    erasure, and hide visible shared loans. Payloads invisible to BC are kept. -/
-inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Prop where
-  | refl : ∀ {v w : Value}, w = v → Value.Realized D Γ v w
-  | tuple : ∀ {v w : Value} {vs ws : List Value},
-      v = .tuple vs → w = .tuple ws →
-      (hlen : vs.length = ws.length) →
-      (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
-      Value.Realized D Γ v w
-  | box : ∀ {v w c c' : Value},
-      v = .box c → w = .box c' → Value.Realized D Γ c c' → Value.Realized D Γ v w
-  | fakeMutLoan : ∀ {v w c c' : Value} {α : Option Lifetime},
-      v = .fakeMutLoan α c → w = .fakeMutLoan α c' → Value.Realized D Γ c c' →
-      Value.Realized D Γ v w
-  | mutBorrow : ∀ {v w c c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p c → w = .mutBorrow ℓ α₀ α τ_p_0 τ_p c' →
-      Value.Realized D Γ c c' → Value.Realized D Γ v w
-  | shrLoan : ∀ {v w c c' : Value} {vis vis' : Bool} {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan vis ℓ α c → w = .shrLoan vis' ℓ α c' →
-      (vis' = vis ∨ vis' = false) → Value.Realized D Γ c c' → Value.Realized D Γ v w
-  | adt : ∀ {v w : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value}
-      {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
-      v = .adt T n cons αs τs vs ηs τ_h_0? → w = .adt T n cons αs τs ws ηs τ_h_0? →
-      (hlen : vs.length = ws.length) →
-      (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
-      Value.Realized D Γ v w
-  | ifThenElse : ∀ {v w c c' : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ τ' : BC.Value},
-      v = .ifThenElse s b c τ_i_0 τ → w = .ifThenElse s b c' τ_i_0 τ' →
-      Value.Realized D Γ c c' → AnnotStep D Γ τ τ' → Value.Realized D Γ v w
-  | mutLoan : ∀ {v w : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs τs' : List BC.Value},
-      v = .mutLoan vis ℓ α₀ α τ_f τs → w = .mutLoan vis ℓ α₀ α τ_f τs' →
-      SuffixStep D Γ τ_f τs τs' → Value.Realized D Γ v w
-  | virtualMutLoan : ∀ {v w c : Value} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs τs' : List BC.Value},
-      v = .virtualMutLoan α₀ α c τ_f τs → w = .virtualMutLoan α₀ α c τ_f τs' →
-      SuffixStep D Γ τ_f τs τs' → Value.Realized D Γ v w
-  | cyclicMutLoan : ∀ {v w : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value},
-      v = .cyclicMutLoan vis ℓ Α_c α τ_f τs → w = .cyclicMutLoan vis ℓ Α_c α τ_f τs' →
-      SuffixStep D Γ τ_f τs τs' → Value.Realized D Γ v w
-  | resLoan : ∀ {v w c c' : Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-      {α β : Option Lifetime} {p f : BC.Value} {ts ts' : List BC.Value},
-      v = .resLoan res ℓ α₀ α p c vis β₀ β f ts →
-      w = .resLoan res ℓ α₀ α p c' vis β₀ β f ts' →
-      Value.Realized D Γ c c' → SuffixStep D Γ f ts ts' → Value.Realized D Γ v w
-  | cyclicResLoan : ∀ {v w c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β₀ β : Lifetime} {f : BC.Value} {ts ts' : List BC.Value},
-      v = .cyclicResLoan vis ℓ Α_c β₀ β f ts c → w = .cyclicResLoan vis ℓ Α_c β₀ β f ts' c →
-      SuffixStep D Γ f ts ts' → Value.Realized D Γ v w
-  | resBorrow : ∀ {v w : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-      {β : Option Lifetime} {p f₀ f : BC.Value} {ts ts' : List BC.Value},
-      v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f → w = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f →
-      SuffixStep D Γ p ts ts' → Value.Realized D Γ v w
-  | cyclicResBorrow : ∀ {v w : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-      {β : Option Lifetime} {f₀ f p : BC.Value} {ts ts' : List BC.Value},
-      v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts → w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' →
-      SuffixStep D Γ p ts ts' → Value.Realized D Γ v w
-  | activatedResLoan : ∀ {v w u : Value} {α β : Option Lifetime} {p c f f' : BC.Value},
-      v = .activatedResLoan α p c β f u → w = .activatedResLoan α p c β f' u →
-      AnnotStep D Γ f f' → Value.Realized D Γ v w
-  | activatedResBorrow : ∀ {v w u : Value} {α β : Option Lifetime} {p p' f : BC.Value},
-      v = .activatedResBorrow α p β f u → w = .activatedResBorrow α p' β f u →
-      AnnotStep D Γ p p' → Value.Realized D Γ v w
 
 /-! ### Existence of a realization -/
 

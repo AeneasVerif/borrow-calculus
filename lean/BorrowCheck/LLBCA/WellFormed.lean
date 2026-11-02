@@ -76,24 +76,22 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ Γ Α τ_f τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+  | .cyclicMutBorrow _ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c =>
       /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
          to arbitrary *compatible* types, so no subtyping relation between them
          is preserved. The typing link is cross-value and lives in
-         `Env.WellFormed.cmbToCml`: `v` is typed at the matching cyclic mutable
+         `Env.WellFormed.cmbToCml`: `v_c` is typed at the matching cyclic mutable
          loan's base future type. -/
       BC.Compat D τ_p τ_c ∧
-      BC.LftDead Γ β ∧
-      /- Subtyping, not mere compatibility: `Subtype-CyclicMutableBorrow` moves
-         `τ_c` covariantly and leaves `v` alone, so `v.toBC ≤ τ_c ≤ τ'_c`
-         survives the step. Note this subsumes the `CompatType` conjunct that
-         the mutable-borrow clause above carries. -/
-      HasType D Δ Γ ∅ v τ_c ∧
-      /- `v` is the *borrowed* value the cyclic pair retains in place, and
+      BC.LftDead Γ α ∧
+      /- Only compatibility: the current `τ_c` is a ghost type, which
+         `Subtype-Ghost` may replace by any compatible type. -/
+      CompatType D v_c τ_c ∧
+      /- `v_c` is the *borrowed* value the cyclic pair retains in place, and
          `Subtype-CyclicMutableBorrow` leaves it untouched, so the enclosing
          `Α` is dropped: the content is checked under the set `Α_c` stored in
          the cyclic pair. -/
-      v.WellFormed D Δ Γ Α_c true ∧
+      v_c.WellFormed D Δ Γ Α_c true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       -- the pinned initial views bound the current ones, as for `DMB`
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧

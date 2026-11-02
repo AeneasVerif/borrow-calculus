@@ -2581,8 +2581,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       have hpayload := hshared.activatedBorrow_payload_aux hD rfl hwf
       exact .activatedResBorrowSkip rfl
         (ih hΓwf hEq hsealed fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf.2.1 hpayload)
+    case ghost =>
+      intro Γ Α Λ v v' hf _ _ _ hs
+      exact absurd (hf.symm.trans hs) (by decide)
     case activatedResLoanLeft =>
-      intro Γ Α Λ v v' l α β p c f hv hf hd hi ht ih
+      intro Γ Α Λ v v' l α β p c f hv hd hi ht ih
         hΓwf hEq hsealed fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v
       exact ih hΓwf hEq hsealed fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf.2.2.1

@@ -20,6 +20,7 @@ public import BorrowCheck.BC.Proofs.LftMorph
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
 public import BorrowCheck.LLBCA.Proofs.ExtSubtypeTransport
+public import BorrowCheck.LLBCA.Proofs.KillStepRechoose
 
 @[expose] public section
 
@@ -1531,9 +1532,10 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fnPtr => intros; trivial
   case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
-      intros; rename_i he hv ht ih Α' hΑ
-      exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha_of_inside hΑ)
+      intros; rename_i he hv ih Α' hΑ
+      exact .ifThenElse he (ih Α' hΑ)
   case refl => intros; trivial
+  case ghost => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -1582,12 +1584,12 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case mutBorrow =>
     -- the inner premise sits at `inside = true`, where the index is inert
     intros
-    rename_i hv hnl hHl hpre hsub _ ih _ _
-    exact .mutBorrow hv hnl hHl hpre hsub (ih _ (fun _ _ => Or.inl rfl))
+    rename_i hv hnl hV hHl hloc hgv hpre hsub _ ih _ _
+    exact .mutBorrow hv hnl hV hHl hloc hgv hpre hsub (ih _ (fun _ _ => Or.inl rfl))
   case deadMutBorrow =>
     intros
-    rename_i hv hbc _ hΑ''
-    exact .deadMutBorrow hv (hbc.change_alpha_of_inside hΑ'')
+    rename_i hv _ _
+    exact .deadMutBorrow hv
   case mutLoan =>
     intros
     rename_i hv hbc _ hΑ''
@@ -1597,10 +1599,9 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rename_i hv hbc _ hΑ''
     exact .cyclicMutLoan hv (hbc.change_alpha_of_inside hΑ'')
   case cyclicMutBorrow =>
-    -- the BC premise sits at `inside = true`, where the index is inert
     intros
-    rename_i hv hsub hbc _ _
-    exact .cyclicMutBorrow hv hsub hbc.change_alpha_inside
+    rename_i hv _ _
+    exact .cyclicMutBorrow hv
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih Α'' hΑ''
@@ -1644,8 +1645,9 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .deadShrBorrow hv
   case resLoan =>
     intros
-    rename_i hv hnl hHl hpre ht _ hbc ih Α'' hΑ''
-    exact .resLoan hv hnl hHl hpre ht (ih _ (fun _ _ => Or.inl rfl)) (hbc.change_alpha_of_inside hΑ'')
+    rename_i hv hnl hV hHl hloc hgv hpre ht _ hbc ih Α'' hΑ''
+    exact .resLoan hv hnl hV hHl hloc hgv hpre ht (ih _ (fun _ _ => Or.inl rfl))
+      (hbc.change_alpha_of_inside hΑ'')
   case resBorrow =>
     intros
     rename_i hv hf Α'' hΑ''
@@ -2052,6 +2054,39 @@ theorem ForgetMonoHyp.killStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
     exact hs
   · exact hU.extSubtype_kill_mono hΓΓ' hnl hHl hs
 
+/-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan transported along
+    lifetime-context weakening: the fresh set `V` is re-chosen for the target context,
+    keeping the content binders `H ∖ V`. -/
+theorem Forgettable.killStep_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {v_c : Value} {β : Option Lifetime} {τ_p κ_c τ_c : BC.Value} {H V : Finset Lifetime}
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hM : ForgetMonoHyp Γ Γ' v_c) (hnl : Value.NotInHiddenLists β v_c)
+    (hV : V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
+      optionalLifetimeSet β) = ∅)
+    (hHl : H ⊆ v_c.hiddenLists ∪ V) (hloc : Value.LocalVis H v_c)
+    (hgv : GhostView D v_c κ_c)
+    (hpre : BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) ∅
+      κ_c τ_c)
+    (hsub : BC.ExtSubtype D Δ.toBC
+      (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) H ∅ ∅)
+      ∅ .regular τ_c τ_p) :
+    ∃ V' H' κ'_c τ'_c,
+      V' ∩ (Γ'.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
+        optionalLifetimeSet β) = ∅ ∧
+      H' ⊆ v_c.hiddenLists ∪ V' ∧ H' \ V' = H \ V ∧ Value.LocalVis H' v_c ∧
+      GhostView D v_c κ'_c ∧
+      BC.Subtype D Δ.toBC (((Γ'.dropConstraints v_c.hiddenLists).addLiveSet V').kill β) ∅
+        κ'_c τ'_c ∧
+      BC.ExtSubtype D Δ.toBC
+        (BC.ExtLftCtx.mk (((Γ'.dropConstraints v_c.hiddenLists).addLiveSet V').kill β) H' ∅ ∅)
+        ∅ .regular τ'_c τ_p := by
+  have hk : KillStep D Δ Γ β v_c τ_p H V := ⟨hV, hHl, hloc, κ_c, τ_c, hgv, hpre, hsub⟩
+  obtain ⟨V', H', hHV, hk'⟩ : ∃ V' H', H' \ V' = H \ V ∧ KillStep D Δ Γ' β v_c τ_p H' V' := by
+    rcases hM with heq | hU
+    · exact ⟨V, H, rfl, hk.congr_ctx heq⟩
+    · exact hk.mono hΓΓ' hU hnl
+  obtain ⟨hV', hHl', hloc', κ'_c, τ'_c, hgv', hpre', hsub'⟩ := hk'
+  exact ⟨V', H', κ'_c, τ'_c, hV', hHl', hHV, hloc', hgv', hpre', hsub'⟩
+
 /-- LLBCα forgettability is preserved by lifetime-context weakening, under
     `ForgetMonoHyp`. -/
 theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
@@ -2063,6 +2098,7 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     (motive_1 := fun _ _ _ _ _ _ => True)
     (motive_2 := fun Γ Α inside v _ =>
       ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' → ForgetMonoHyp Γ Γ' v → Forgettable D Δ Γ' Α inside v)
+  case ghost => intros; trivial
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
@@ -2116,10 +2152,9 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .fnPtr hv
   case ifThenElse =>
     intros
-    rename_i he hv ht ih Γ' hΓΓ' hH
+    rename_i he hv ih Γ' hΓΓ' hH
     subst he
     exact .ifThenElse rfl (ih _ hΓΓ' (hH.read (.ifThenElse rfl rfl (.base rfl rfl))))
-      (ht.mono hΓΓ')
   case tuple =>
     intros
     rename_i hv _ ih Γ' hΓΓ' hH
@@ -2128,16 +2163,18 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
       (hH.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))))
   case mutBorrow =>
     intros
-    rename_i hv hnl hHl hpre hsub _ ih Γ' hΓΓ' hH
+    rename_i hv hnl hV hHl hloc hgv hpre hsub _ ih Γ' hΓΓ' hH
     subst hv
     have hHc := hH.read (.derefMutBorrow rfl rfl (.base rfl rfl))
-    exact .mutBorrow rfl hnl hHl (hpre.mono (LftCtx.ctxLe_kill hΓΓ' _))
-      (hHc.killStep hΓΓ' hnl hHl hsub)
-      (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl _)).change_alpha_inside
+    obtain ⟨V', H', κ'_c, τ'_c, hV', hHl', hHV, hloc', hgv', hpre', hsub'⟩ :=
+      Forgettable.killStep_mono hΓΓ' hHc hnl hV hHl hloc hgv hpre hsub
+    refine .mutBorrow rfl hnl hV' hHl' hloc' hgv' hpre' hsub' ?_
+    rw [hHV]
+    exact (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl _)).change_alpha_inside
   case deadMutBorrow =>
     intros
-    rename_i hv hbc Γ' hΓΓ' _
-    exact .deadMutBorrow hv (hbc.mono hΓΓ')
+    rename_i hv _ _ _
+    exact .deadMutBorrow hv
   case mutLoan =>
     intros
     rename_i hv hbc Γ' hΓΓ' _
@@ -2148,8 +2185,8 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .cyclicMutLoan hv (hbc.mono hΓΓ')
   case cyclicMutBorrow =>
     intros
-    rename_i hv hsub hbc Γ' hΓΓ' _
-    exact .cyclicMutBorrow hv (hsub.mono hΓΓ') (hbc.mono hΓΓ').change_alpha_inside
+    rename_i hv _ _ _
+    exact .cyclicMutBorrow hv
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih Γ' hΓΓ' hH
@@ -2200,13 +2237,14 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .bot hv
   case resLoan =>
     intros
-    rename_i hv hnl hHl hpre ht hi hf ih Γ' hΓΓ' hH
+    rename_i hv hnl hV hHl hloc hgv hpre ht hi hf ih Γ' hΓΓ' hH
     subst hv
     have hHc := hH.read (.resLoan rfl rfl (.base rfl rfl))
-    exact .resLoan rfl hnl hHl (hpre.mono (LftCtx.ctxLe_kill hΓΓ' _))
-      (hHc.killStep hΓΓ' hnl hHl ht)
-      (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl _)).change_alpha_inside
-      (hf.mono hΓΓ')
+    obtain ⟨V', H', κ'_c, τ'_c, hV', hHl', hHV, hloc', hgv', hpre', ht'⟩ :=
+      Forgettable.killStep_mono hΓΓ' hHc hnl hV hHl hloc hgv hpre ht
+    refine .resLoan rfl hnl hV' hHl' hloc' hgv' hpre' ht' ?_ (hf.mono hΓΓ')
+    rw [hHV]
+    exact (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl _)).change_alpha_inside
   case resBorrow =>
     intros
     rename_i hv hf Γ' hΓΓ' _
@@ -2854,6 +2892,10 @@ private theorem Subtype.unseal_aux {Δ : TyVarCtx} {Γ' : LftCtx}
     (motive_1 := fun Γ Α Λ source target _ =>
       ∀ Γ₀ : LftCtx, Γ = Γ₀.seal → Subtype D Δ Γ₀ Α Λ source target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' hseal hstep Γ₀ hΓ
+    subst hΓ
+    simp [LftCtx.seal] at hseal
   case fnPtr =>
     intro Γ Α Λ source target f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hs ht hshape hsub Γ₀ hΓ
     subst hΓ
@@ -2906,9 +2948,9 @@ private theorem Subtype.unseal_aux {Δ : TyVarCtx} {Γ' : LftCtx}
     subst hΓ
     exact .activatedResBorrow hs ht hb (ih _ rfl) hty
   case activatedResLoanLeft =>
-    intro Γ Α Λ source target l α β p c f hs hf hd hl he ih Γ₀ hΓ
+    intro Γ Α Λ source target l α β p c f hs hd hl he ih Γ₀ hΓ
     subst hΓ
-    exact .activatedResLoanLeft hs hf hd (ih _ rfl) he
+    exact .activatedResLoanLeft hs hd (ih _ rfl) he
   case activatedResBorrowLeft =>
     intro Γ Α Λ source target b α β p f hs hd hl he ih Γ₀ hΓ
     subst hΓ
@@ -3389,7 +3431,7 @@ theorem Value.WellFormed.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lft
               hwf.2.2.2.1, hwf.2.2.2.2⟩
         | cyclicMutBorrow _ _ _ _ _ _ _ v =>
             exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
-              hwf.2.2.1.mono hΓΓ',
+              hwf.2.2.1,
               ih (Value.hiddenLists_cyclicMutBorrow ▸ hS) (fun h => absurd h (by simp)) hwf.2.2.2.1
                 (by simp_all; omega),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hΓΓ',
@@ -3661,6 +3703,21 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ _ _ v v' _ =>
       v.MutLoansLive Γ → v'.MutLoansLive Γ)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ _ Λ v v' _ hstep h
+    cases hstep
+    case deadMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
+    case cyclicMutBorrow hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
+    case activatedResLoan hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
+    case ifThenElse hv hv' _ _ _ =>
+      subst hv hv'
+      exact h
   case fnPtr => intros; subst_vars; trivial
   case fnPtr => intros; trivial
   case literalValue => intros; subst_vars; trivial

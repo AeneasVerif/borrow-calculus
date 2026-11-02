@@ -266,8 +266,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | activatedResLoan hv hm hi =>
             cases hv
             refine .activatedResLoan rfl ?_ hi
-            rw [endLftOpt_coe, endLftOpt_coe]
-            exact bcForgettable_normalize_reservedLoan hm
+            rw [endLftOpt_coe]
+            exact bcForgettable_normalize_loan hm
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -367,10 +367,10 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
-        | resLoan hv _ hHl hpre ht hc hl =>
+        | resLoan hv _ hV hHl hloc hgv hpre ht hc hl =>
             cases hv
-            rw [LftCtx.toLftCtx_kill, BC.LftCtx.kill_eq_of_dead hd] at hpre ht
-            exact .resLoan rfl (fun _ h => nomatch h) hHl hpre ht
+            exact Forgettable.resLoan_of_killStep (fun _ h => nomatch h)
+              (KillStep.of_dead hd (KillStep.intro hV hHl hloc hgv hpre ht))
               (Forgettable.of_toLftCtx_eq
                 (by rw [LftCtx.toLftCtx_extendC, LftOptConstraint.extend_leSet_none])
                 (Forgettable.of_extendC hc)).change_alpha_inside hl
@@ -494,9 +494,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Forgettable D Δ (Γ.killSet Alpha) Α inside
               (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) := by
         intro Α inside hf
-        exact .deadMutBorrow rfl (.subtype
-          (.mutBorrow (α := none) rfl rfl (.deadLe hdead) (.refl rfl) (.refl rfl))
-          (Forgettable.deadMutBorrow_inv hf))
+        exact .deadMutBorrow rfl
       have hnewEnd :
           (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).Endable
             D Δ (Γ.killSet Alpha) →
@@ -730,10 +728,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Forgettable D Δ (Γ.killSet Alpha) Α inside
               (.mutBorrow ℓ α₀ none τ_p_0 τ_p current) := by
         intro Α inside hf
-        obtain ⟨H, τ_c, hHl, hpre_cf, hsub_cf, hinner_cf⟩ :=
-          Forgettable.mutBorrow_inv hf
-        rw [LftCtx.toLftCtx_kill, BC.LftCtx.kill_eq_of_dead hdead] at hpre_cf hsub_cf
-        exact .mutBorrow rfl (fun _ h => nomatch h) hHl hpre_cf hsub_cf
+        obtain ⟨H, V, -, hk, hinner_cf⟩ := Forgettable.mutBorrow_inv hf
+        exact Forgettable.mutBorrow_of_killStep (fun _ h => nomatch h) (KillStep.of_dead hdead hk)
           (Forgettable.of_toLftCtx_eq
             (by rw [LftCtx.toLftCtx_extendC, LftOptConstraint.extend_leSet_none])
             (Forgettable.of_extendC hinner_cf))
@@ -794,8 +790,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Forgettable D Δ (Γ.killSet Alpha) Α inside
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) := by
         intro Α inside hf
-        obtain ⟨hsub_cf, hbc_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
-        exact .cyclicMutBorrow rfl hsub_cf hbc_cf.change_alpha_inside
+        exact .cyclicMutBorrow rfl
       have hnewEnd :
           (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).Endable
             D Δ (Γ.killSet Alpha) →

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.GhostStep
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
@@ -81,6 +82,9 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ Α Λ source target _ =>
       ∀ Α' : BC.LftSet, Α ⊆ Α' → Subtype D Δ Γ Α' Λ source target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' hseal hstep Α' _
+    exact .ghost hseal hstep
   case fnPtr =>
     intro Γ Α Λ source target f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hs ht hshape hsub Α' hΑ
     exact .fnPtr hs ht hshape hsub
@@ -122,8 +126,8 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     intro Γ Α Λ source target b b' α α' β β' p p' f f' hs ht hb hl hty ih Α' hΑ
     exact .activatedResBorrow hs ht (hb.mono_alpha hΑ) (ih Α' hΑ) (hty.mono_alpha hΑ)
   case activatedResLoanLeft =>
-    intro Γ Α Λ source target l α β p c f hs hf hd hl he ih Α' hΑ
-    exact .activatedResLoanLeft hs hf hd (ih Α' hΑ) he
+    intro Γ Α Λ source target l α β p c f hs hd hl he ih Α' hΑ
+    exact .activatedResLoanLeft hs hd (ih Α' hΑ) he
   case activatedResBorrowLeft =>
     intro Γ Α Λ source target b α β p f hs hd hl he ih Α' hΑ
     exact .activatedResBorrowLeft hs hd (ih Α' hΑ) he
@@ -778,6 +782,14 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.SharedBorrowOrigins D Δ Γ target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep _
+    constructor
+    intro _ _ _ _ _ _ hr
+    rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.SharedBorrowOrigins.refl.read hr'
+    · subst hw
+      exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -854,7 +866,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field | ifThenElse => cases he
   case activatedResLoanLeft =>
-    intro Γ Α Λ source target l α β p c f hs hf hd hl he ih hwfS
+    intro Γ Α Λ source target l α β p c f hs hd hl he ih hwfS
     subst hs
     exact (ih hwfS.2.2.1).loanLeft rfl
   case activatedResBorrowLeft =>
@@ -1509,6 +1521,14 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     (motive_1 := fun Γ _ _ source target _ =>
       source.SharedLoanTargets D Δ Γ target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep
+    constructor
+    intro _ _ _ _ _ hr hus
+    rcases hstep.read_fwd hr with hr' | ⟨rfl, hw⟩
+    · exact Value.SharedLoanTargets.refl.read hr' hus
+    · subst hw
+      exact absurd hstep.isHolder.1 (by simp [Value.IsGhostHolder])
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -1584,7 +1604,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field | ifThenElse => cases he
   case activatedResLoanLeft =>
-    intro Γ Α Λ source target l α β p c f hs hf hd hl he ih
+    intro Γ Α Λ source target l α β p c f hs hd hl he ih
     subst hs
     apply ih.loanRight
     · intros; simp
@@ -2203,6 +2223,31 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     (motive_1 := fun Γ _ _ source target _ =>
       source.PlaceEvalTargetsSameEnv D Δ Γ Ω target)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' hseal hstep
+    constructor
+    intro π π_out P capa out he hcap pre'
+    cases he with
+    | base hP ho =>
+        subst hP; subst ho
+        exact ⟨_, pre', .base rfl rfl, .step (.ghost (Α := Α) (Λ := Λ) hseal hstep)⟩
+    | ifThenElse hv he =>
+        subst hv
+        obtain ⟨τ', rfl⟩ := hstep.ifThenElse_src
+        obtain ⟨π', he'⟩ := he.rebase (pre' ++ [PathElem.ifThenElse])
+        exact ⟨_, π', .ifThenElse rfl he', .refl⟩
+    | enterActivatedResLoan hv hi =>
+        subst hv
+        obtain ⟨τ', rfl⟩ := hstep.activatedResLoan_src
+        obtain ⟨π', hi'⟩ := hi.rebase (pre' ++ [PathElem.loan])
+        exact ⟨_, π', .enterActivatedResLoan rfl hi', .refl⟩
+    | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+    | enterSharedLoan hv | enterVirtualMutLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterActivatedResBorrow hv | cyclicResBorrow hv
+    | fieldTuple hv | fieldAdt hv =>
+        subst hv
+        exact absurd hstep.isHolder.1 (by simp [Value.IsGhostHolder])
   case literalValue =>
     intro Γ Α Λ source target lit hs ht
     subst hs; subst ht
@@ -2388,14 +2433,14 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
     | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoanLeft =>
-    intro Γ Α Λ source target l α β p c f hs hf hd hl he ih
+    intro Γ Α Λ source target l α β p c f hs hd hl he ih
     subst hs
     constructor
     intro π π_out P capa out hpe hcap pre'
     cases hpe with
     | base hP ho =>
         subst hP; subst ho
-        exact ⟨_, pre', .base rfl rfl, .step (.activatedResLoanLeft rfl hf hd hl he)⟩
+        exact ⟨_, pre', .base rfl rfl, .step (.activatedResLoanLeft rfl hd hl he)⟩
     | enterActivatedResLoan hv hi =>
         cases hv
         exact ih.eval hi hcap pre'
@@ -3285,6 +3330,15 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     (motive_1 := fun Γ _ _ source target _ =>
       source.SharedLoanUnique → target.SharedLoanUnique)
     (motive_2 := fun Γ _ _ _ _ => True)
+  case ghost =>
+    intro Γ Α Λ v v' _ hstep hu _ _ _ _ _ _ _ _ _ hr hr₂
+    rcases hstep.read_bwd hr with hr' | ⟨rfl, hw⟩
+    · rcases hstep.read_bwd hr₂ with hr₂' | ⟨rfl, hw₂⟩
+      · exact hu hr' hr₂'
+      · subst hw₂
+        exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
+    · subst hw
+      exact absurd hstep.isHolder.2 (by simp [Value.IsGhostHolder])
   case fnPtr =>
     intro Γ Α Λ source target f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hs ht hshape hsub hu
     subst ht
@@ -3368,7 +3422,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field | ifThenElse => cases he
   case activatedResLoanLeft =>
-    intro Γ Α Λ source target l α β p c f hs hf hd hl he ih hu
+    intro Γ Α Λ source target l α β p c f hs hd hl he ih hu
     subst hs
     exact ih (hu.loanChild rfl)
   case activatedResBorrowLeft =>

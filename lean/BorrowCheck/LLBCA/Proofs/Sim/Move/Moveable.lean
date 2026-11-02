@@ -167,11 +167,11 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | fnPtr hv =>
             subst hv
             simp only [Value.StructMoveable]
-        | ifThenElse hv hi ht =>
+        | ifThenElse hv hi =>
             subst hv
             simp only [Value.StructMoveable]
             exact ih (by simp at hsize ⊢; omega) hwf.1 hal.1 hi
-        | resLoan hv _ _ hpre hf ht hc =>
+        | resLoan hv _ _ _ _ _ hpre hf ht hc =>
             subst hv
             exact absurd hal.2.2.1 ((bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2.2.2 hc).1.leDead hwf.2.1).not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>
@@ -211,7 +211,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | mutBorrow hv _ _ =>
             subst hv
             simp only [Value.StructMoveable]
-        | deadMutBorrow hv hbc =>
+        | deadMutBorrow hv =>
             rename_i α τ_p τ_c ov
             subst hv
             simp only [Value.StructMoveable]
@@ -244,7 +244,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv
             exact absurd hal.2.1
               (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hbc).1.not_live
-        | cyclicMutBorrow hv _ =>
+        | cyclicMutBorrow hv =>
             subst hv
             simp only [Value.StructMoveable]
         | cyclicMutLoan hv hbc =>
