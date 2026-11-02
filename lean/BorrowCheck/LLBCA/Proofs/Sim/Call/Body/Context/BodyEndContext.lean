@@ -87,8 +87,7 @@ theorem liftContext_noOutliveFrozen {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.NoOutliveFrozen Ξ Alpha) :
     BC.NoOutliveFrozen (liftContext Γ Ξ σ.applyLft) (Alpha.image σ.applyLft) := by
-  intro ⟨α, ha, hd⟩
-  apply hd.not_live
+  intro α ha
   apply (liftContext_kill_live_iff hσ hfresh hsig hgroup α).mpr
   rcases Finset.mem_union.mp ha with ha | ha
   · exact (liftContext_live _ _ _ α).mpr (Or.inl ha)

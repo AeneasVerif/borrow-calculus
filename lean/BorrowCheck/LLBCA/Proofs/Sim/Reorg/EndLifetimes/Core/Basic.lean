@@ -50,7 +50,7 @@ theorem BC.NoOutliveFrozen.predecessor_not_seed
       BC.LftDead (Γ.killSet {c.longer}) (some c.shorter) ∧
       c.shorter ∉ ({c.longer} : Finset Lifetime) := by
   refine ⟨?_, (Γ.liveValid c hc).1, ?_, ?_⟩
-  · rintro ⟨α, hα, hd⟩
+  · intro α hα
     simp [hfrozen] at hα
   · exact .mem (fun hlive =>
       (Finset.mem_filter.mp hlive).2

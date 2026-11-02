@@ -19,8 +19,7 @@ theorem killSet_empty (Γ : BC.LftCtx) : Γ.killSet ∅ = Γ := by
 
 theorem noOutliveFrozen_empty (Γ : BC.LftCtx) : BC.NoOutliveFrozen Γ ∅ := by
   rw [BC.NoOutliveFrozen, killSet_empty]
-  rintro ⟨α, hα, hdead⟩
-  exact hdead.not_live (Γ.frozenLive hα)
+  exact fun α hα => Γ.frozenLive hα
 
 mutual
 /-- `endable_dying` only constrains heads whose concrete lifetime is dead, and

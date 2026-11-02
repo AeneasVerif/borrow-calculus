@@ -20,15 +20,12 @@ theorem NoOutliveFrozen.killSet_frozen {Γ : LftCtx} {Alpha : Finset Lifetime}
   · intro hα
     refine ⟨hα, ?_⟩
     intro hpre
-    apply hctx
-    refine ⟨α, hα, .mem ?_⟩
-    exact fun hlive => (Finset.mem_filter.mp hlive).2 hpre
+    exact (Finset.mem_filter.mp (hctx α hα)).2 hpre
 
 theorem NoOutliveFrozen.frozen_live {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : NoOutliveFrozen Γ Alpha) {α : Lifetime} (hα : α ∈ Γ.frozen) :
-    LftLive (Γ.killSet Alpha) α := by
-  by_contra hn
-  exact hctx ⟨α, hα, .mem hn⟩
+    LftLive (Γ.killSet Alpha) α :=
+  hctx α hα
 
 @[simp] theorem LftCtx.endLft_none (Γ : LftCtx) : Γ.endLft none = none := by
   simp [LftCtx.endLft, LftDead.empty]

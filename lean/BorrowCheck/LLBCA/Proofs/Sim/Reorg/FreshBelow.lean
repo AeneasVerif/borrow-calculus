@@ -125,12 +125,10 @@ theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ
 
 theorem LftCtx.noOutliveFrozen_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
     NoOutliveFrozen (Γ.freshBelow γ) {γ} := by
-  rintro ⟨α, hα, hdead⟩
-  have hα' : α ∈ ((Γ.freshBelow γ).killSet {γ}).live := by
-    rw [LftCtx.killSet_freshBelow hγ]
-    exact Γ.frozenLive hα
-  cases hdead with
-  | mem hn => exact hn hα'
+  intro α hα
+  change α ∈ ((Γ.freshBelow γ).killSet {γ}).live
+  rw [LftCtx.killSet_freshBelow hγ]
+  exact Γ.frozenLive hα
 
 /-- BC `End` is the identity on an environment none of whose lifetimes ends. -/
 theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

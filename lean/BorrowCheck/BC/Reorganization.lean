@@ -853,7 +853,7 @@ def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     themselves be live or downward closed. -/
 @[typst "pnooutlivefrozen" [true, true] false]
 def NoOutliveFrozen (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
-  ¬ ∃ α, α ∈ Γ.frozen ∧ LftDead (Γ.killSet Alpha) (some α)
+  ∀ α, α ∈ Γ.frozen → LftLive (Γ.killSet Alpha) α
 
 
 /-- Pointwise recursive endability of a BC environment. -/

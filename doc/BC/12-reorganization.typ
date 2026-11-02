@@ -14,9 +14,9 @@ outlives a frozen lifetime, meaning we are allowed to end this set of lifetimes
 (we are not allowed to end frozen lifetimes):
 $
 #pnooutlivefrozen($Gamma$, $Alpha$) ::=
-  exists.not alpha, thin
-    (Gamma tack.r #lfrozen($alpha$)) and
-    (#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha$)).
+  forall alpha, thin
+    (Gamma tack.r #lfrozen($alpha$)) arrow.r.double
+    #jlftlive($#lkill($Gamma$, $Alpha$)$, $alpha$).
 $
 
 *Definition ($#box[#raw("end")]$ on lifetimes and constraints):* $#pendc($Gamma$, $alpha^?$)$
