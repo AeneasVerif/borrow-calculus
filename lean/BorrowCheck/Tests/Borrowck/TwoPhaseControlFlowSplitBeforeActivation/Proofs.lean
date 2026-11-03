@@ -21,34 +21,18 @@ theorem borrowChecks_main' (ext : Externals) :
   -- _r0 = maybe::<'static>(); match _r0
   bc_step
   bc_step
-  · -- Ok: _4 = move _r0.0; _c1 = move _4; if _c1: the branches are checked
-    -- separately (no join), each up to the return
+  · -- Ok: _4 = move _r0.0; _c1 = move _4
     bc_step
     bc_step
     bc_step
-    bc_step
+    -- if _c1, joined: p ↦ &'_5 mut i32 borrows a at '_5 or b at '_2 ('_5 ≤ '_2)
+    bc_join with '_2 '_5 where '_5 <= '_2
+      { a : mut_loan '_5 i32, b : mut_loan '_2 i32, p : &'_5 mut i32, _u3 : ⊥(()),
+        _x2 : ⊥(&'_x2 mut &'_2 mut i32) }
     · -- p = &mut a, with lifetime '_5 (the lifetime argument of the call)
       bc_fresh '_5
       bc_step with '_5 '_5
-      bc_step
-      -- storage_dead _4; _7 = move p; _r5 = use_::<'static, &'_5 mut i32>(move _7);
-      -- match _r5
-      bc_storage_dead
-      bc_step
-      bc_step
-      bc_step
-      · -- Ok: _6 = move _r5.0; end '_5
-        bc_step
-        bc_step
-        bc_end '_5
-        bc_clean
-        -- storage_dead _7, _6 ('_3 live again), p ('_1 live again), b, a;
-        -- @out = Ok(move _0)
-        bc_run
-      · -- Panic: end '_5
-        bc_end '_5
-        bc_clean
-        bc_run
+      bc_step                   -- end of the branch: rejoin
     · -- _5 = &mut b ('_2), p = &mut *_5 ('_5 ≤ '_2)
       bc_fresh '_2
       bc_step with '_2 '_2
@@ -57,8 +41,8 @@ theorem borrowChecks_main' (ext : Externals) :
       bc_constraint '_5 '_2
       -- storage_dead _5 (its loan of '_5 is dead when '_2 ends)
       bc_storage_dead
-      bc_step
-      -- storage_dead _4; _7 = move p; _r5 = use_::<'static, &'_5 mut i32>(move _7);
+      bc_step                   -- end of the branch: rejoin
+    · -- storage_dead _4; _7 = move p; _r5 = use_::<'static, &'_5 mut i32>(move _7);
       -- match _r5
       bc_storage_dead
       bc_step
@@ -69,8 +53,8 @@ theorem borrowChecks_main' (ext : Externals) :
         bc_step
         bc_end '_5 '_2
         bc_clean
-        -- storage_dead _7, _6 ('_3 live again), p ('_1 live again), b, a;
-        -- @out = Ok(move _0)
+        -- storage_dead _7, _6 ('_3 live again); _0 = (); storage_dead p
+        -- ('_1 live again), b, a; @out = Ok(move _0)
         bc_run
       · -- Panic: end '_5 and '_2
         bc_end '_5 '_2

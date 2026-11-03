@@ -20,7 +20,12 @@ theorem borrowChecks_foo' (ext : Externals) :
   bc_step
   bc_fresh '_23
   bc_step
-  bc_step                       -- match x
+  -- match x, joined: x ↦ Foo and z ↦ ⊥ (in X its borrow of x.0 ends first: z is
+  -- never read afterwards), '_20 '_23 live
+  bc_join with '_20 '_23
+    { x : Foo, z : ⊥(Option<&'_23 u32>), _u1 : ⊥(()),
+      _x0 : ⊥(&'_x0 mut &'_15 u32), _x2 : ⊥(&'_x2 mut Option<&'_13 u32>),
+      _x3 : ⊥(&'_x3 mut &'_12 u32) }
   · -- X: foo_4 = &x.0, with lifetime '_26
     bc_fresh '_26
     bc_step with '_26 '_26
@@ -33,44 +38,43 @@ theorem borrowChecks_foo' (ext : Externals) :
     bc_step
     bc_storage_dead             -- storage_dead(_5)
     bc_storage_dead             -- storage_dead(foo_4)
-    bc_step                     -- end of the branch
-    bc_step                     -- match x: X
-    bc_step                     -- _0 = ()
-    bc_storage_dead             -- storage_dead(z)
-    bc_storage_dead             -- storage_dead(y)
-    -- the loan of x.0 ends; storage_dead(x); @out = Ok(move _0)
-    bc_end '_26
+    -- the loan of x.0 ends (z is never read again); x ↦ Foo::X(u32)
+    bc_end '_15 '_26
     bc_clean
-    bc_storage_dead
-    bc_step
-    -- the remaining lifetimes end; return
-    bc_end '_4 '_10 '_12 '_13 '_15 '_20 '_23
-    bc_step
-  · bc_step                     -- Y: end of the branch
-    bc_step                     -- match x: Y
-    bc_step                     -- end of the branch
-    -- foo_7 = &mut x.0, with lifetime '_29
-    bc_fresh '_29
-    bc_step with '_29 '_29
-    bc_step                     -- _9 = move foo_7
-    bc_step                     -- _8 = Some::<'_29>(move _9)
-    bc_storage_dead             -- storage_dead(_9)
-    -- y = move _8: y (holding None) is first folded into Option<&'_20 mut u32>
-    bc_reorg with '_19 '_20 '_23 '_29 { y : Option<&'_20 mut u32> }
-    bc_step
-    bc_storage_dead             -- storage_dead(_8)
-    bc_step                     -- _0 = ()
-    bc_storage_dead             -- storage_dead(foo_7)
-    bc_storage_dead             -- storage_dead(z)
-    bc_storage_dead             -- storage_dead(y)
-    -- the loan of x.0 ends; storage_dead(x); @out = Ok(move _0)
-    bc_end '_29
-    bc_clean
-    bc_storage_dead
-    bc_step
-    -- the remaining lifetimes end; return
-    bc_end '_4 '_10 '_16 '_17 '_19 '_20 '_23
-    bc_step
+    bc_step                     -- end of the branch: rejoin
+  · bc_step                     -- Y: end of the branch: rejoin
+  · bc_step                     -- match x
+    · bc_step                   -- X: _0 = ()
+      bc_storage_dead           -- storage_dead(z)
+      bc_storage_dead           -- storage_dead(y)
+      bc_storage_dead           -- storage_dead(x)
+      bc_step                   -- @out = Ok(move _0)
+      -- the remaining lifetimes end; return
+      bc_end '_20 '_23
+      bc_step
+    · bc_step                   -- Y: end of the branch
+      -- foo_7 = &mut x.0, with lifetime '_29
+      bc_fresh '_29
+      bc_step with '_29 '_29
+      bc_step                   -- _9 = move foo_7
+      bc_step                   -- _8 = Some::<'_29>(move _9)
+      bc_storage_dead           -- storage_dead(_9)
+      -- y = move _8: y (holding None) is first folded into Option<&'_20 mut u32>
+      bc_reorg with '_20 '_23 '_29 { y : Option<&'_20 mut u32> }
+      bc_step
+      bc_storage_dead           -- storage_dead(_8)
+      bc_step                   -- _0 = ()
+      bc_storage_dead           -- storage_dead(foo_7)
+      bc_storage_dead           -- storage_dead(z)
+      bc_storage_dead           -- storage_dead(y)
+      -- the loan of x.0 ends; storage_dead(x); @out = Ok(move _0)
+      bc_end '_29
+      bc_clean
+      bc_storage_dead
+      bc_step
+      -- the remaining lifetimes end; return
+      bc_end '_20 '_23
+      bc_step
 
 set_option maxHeartbeats 4000000 in
 theorem borrowChecks_main' (ext : Externals) :

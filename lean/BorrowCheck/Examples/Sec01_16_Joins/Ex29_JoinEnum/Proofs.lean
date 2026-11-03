@@ -33,24 +33,20 @@ theorem borrowChecks' : decls.BorrowChecks := by
     bc_step with 'b 'b
     bc_step
     bc_step
-  · -- after the join, evaluated once: match e (Eval-Match-Adt), one goal per
-    -- variant
-    bc_step
-    · -- e holds Left(&'a1 mut u32): *e.0 = 2
+  · -- after the join, evaluated once: match e (Eval-Match-Adt), with the join:
+    -- the lifetimes and constraints of the first join, e ↦ ⊥(E<'a1, 'b1, u32>)
+    bc_join with 'a 'a0 'a1 'b 'b0 'b1
+        where 'a1 <= 'a, 'a <= 'a1, 'a0 <= 'a1, 'a1 <= 'a0, 'b1 <= 'b, 'b <= 'b1, 'b0 <= 'b1, 'b1 <= 'b0
+      { e : ⊥(E<'a1, 'b1, u32>) }
+    · -- e holds Left(&'a1 mut u32): *e.0 = 2; at the join, e is not used anymore
+      -- and is forgotten into ⊥(E<'a1, 'b1, u32>) (Subtype-Bot)
       bc_step
       bc_step
-      -- end 'a, 'a0 and 'a1 (x recovers its value); @out = ()
-      bc_end 'a 'a0 'a1
-      bc_clean
-      bc_step
-      -- end 'b, 'b0 and 'b1 before returning
-      bc_end 'b 'b0 'b1
-      bc_clean
-      bc_run
-    · -- e holds Right(&'b1 mut u32): *e.0 = 3
+    · -- e holds Right(&'b1 mut u32): *e.0 = 3; symmetrically
       bc_step
       bc_step
-      -- end 'a, 'a0 and 'a1; @out = ()
+    · -- after the join, evaluated once: end 'a, 'a0 and 'a1 (x recovers its
+      -- value); @out = ()
       bc_end 'a 'a0 'a1
       bc_clean
       bc_step

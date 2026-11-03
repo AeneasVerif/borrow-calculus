@@ -17,14 +17,14 @@ theorem borrowChecks_reborrow' (ext : Externals) :
   -- b = &mut *a, with lifetime 'b: a holds &'_s0 mut ⌊'b mut u8⌋
   bc_fresh 'b
   bc_step with 'b 'b
-  -- _5 = true; _c0 = move _5; if _c0: the branches are checked separately
-  -- (no join), each up to the return
-  bc_step
-  bc_step
-  bc_step
+  bc_step                       -- _5 = true
+  bc_step                       -- _c0 = move _5
+  -- if _c0, joined: 'b has ended or been fused with '_s0, b is forgotten and
+  -- _4 reborrows *a at '_s0
+  bc_join { a : &'_s0 mut (u8 | mut_loan '_s0 u8), b : ⊥(&'_s0 mut u8), _4 : &'_s0 mut u8,
+    _x1 : ⊥(&'_x1 mut &'_6 mut u8), _u2 : ⊥(()) }
   · -- then: b is returned (reborrowed): 'b is equal to '_s0 and fused with it
-    -- (Reorg-CollapseLifetimes); every reborrow below has the lifetime '_s0, so
-    -- that the loans in the dying references are dead when they are forgotten
+    -- (Reorg-CollapseLifetimes)
     bc_constraint 'b '_s0
     bc_constraint '_s0 'b
     bc_collapse 'b '_s0
@@ -32,21 +32,16 @@ theorem borrowChecks_reborrow' (ext : Externals) :
     bc_step with '_s0 '_s0
     bc_step with '_s0 '_s0
     bc_storage_dead
-    bc_step                     -- leave the branch
-    -- _2 = &mut *_4, storage_dead(_5), storage_dead(b)
-    bc_step with '_s0 '_s0
-    bc_storage_dead
-    bc_storage_dead
-    -- _0 = &mut *_2, storage_dead(_4), storage_dead(_2), storage_dead(a),
-    -- @out = Ok(move _0)
-    bc_step with '_s0 '_s0
-    bc_run
+    bc_step                     -- end of the branch: rejoin
   · -- else: end 'b (b is dead in this branch: the conditional control flow
     -- rejected by NLL), then _4 = &mut *a
     bc_end 'b
     bc_clean
     bc_step with '_s0 '_s0
-    bc_step                     -- leave the branch
+    bc_step                     -- end of the branch: rejoin
+  · -- after the if, from the join; every reborrow below has the lifetime
+    -- '_s0, so that the loans in the dying references are dead when they are
+    -- forgotten
     -- _2 = &mut *_4, storage_dead(_5), storage_dead(b)
     bc_step with '_s0 '_s0
     bc_storage_dead

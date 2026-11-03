@@ -29,14 +29,14 @@ theorem borrowChecks_test' :
     (BorrowCheck.BC.DirectReorg.subtype rfl ?_ ?_) ?_
   · bc_solve
   · bc_solve
-  -- match (*f).0
-  bc_step
-  · -- None: panic
-    bc_run
+  -- match (*f).0, joined: f ↦ &'_s0 mut Foo
+  bc_join { f : &'_s0 mut Foo }
+  · bc_step                     -- None: end of the branch: rejoin
   · -- Some: match (*f).1
     bc_step
-    · -- None: panic
-      bc_run
+    · -- None: end of the branch
+      bc_step
+      bc_step                   -- end of the branch: rejoin
     · -- Some: left_2 = &mut (*f).0.0, with loan and borrow lifetime 'a
       bc_fresh 'a
       bc_step with 'a 'a
@@ -61,18 +61,14 @@ theorem borrowChecks_test' :
         (BorrowCheck.BC.DirectReorg.subtype rfl ?_ ?_) ?_
       · bc_solve
       · bc_solve
-      -- match (**left_2).0
-      bc_step
-      · -- None: end 'a 'b, panic
-        bc_end 'a 'b
-        bc_clean
-        bc_run
+      -- match (**left_2).0, joined: left_2 ↦ &'a mut Box<Foo>, 'a 'b live
+      bc_join with 'a 'b { left_2 : &'a mut Box<Foo> }
+      · bc_step                 -- None: end of the branch: rejoin
       · -- Some: match (**left_2).1
         bc_step
-        · -- None: end 'a 'b, panic
-          bc_end 'a 'b
-          bc_clean
-          bc_run
+        · -- None: end of the branch
+          bc_step
+          bc_step               -- end of the branch: rejoin
         · -- Some: left_4 = &mut (**left_2).0.0, with loan and borrow lifetime 'c
           bc_fresh 'c
           bc_step with 'c 'c
@@ -85,6 +81,12 @@ theorem borrowChecks_test' :
           bc_end 'a 'b
           bc_clean
           bc_run
+      · -- after the match: end 'a 'b, panic
+        bc_end 'a 'b
+        bc_clean
+        bc_run
+  · -- after the match: panic
+    bc_run
 
 set_option maxHeartbeats 4000000 in
 theorem borrowChecks_main' :

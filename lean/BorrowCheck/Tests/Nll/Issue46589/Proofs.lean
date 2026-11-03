@@ -64,7 +64,10 @@ theorem borrowChecks_trigger_bug' (ext : Externals) :
     bc_step
     bc_storage_dead             -- storage_dead(_7)
     bc_end '_14                 -- the lifetime of the type of _7
-    bc_step                     -- match _6 (the branches are checked separately)
+    -- match _6, joined: in both branches *other holds a loan of '_24, and _5
+    -- reborrows it at 'e ≤ '_24
+    bc_join with '_24 '_4 '_6 'e where '_24 <= 'static, 'e <= '_24
+      { _5 : &'e mut Foo, _6 : ⊥(Option<&'_24 mut Foo>) }
     · -- None: _6 holds no borrow of '_24, which can end: the loan of '_24
       -- in **other is dead (Polonius accepts this case, NLL rejects it)
       bc_end '_24
@@ -89,27 +92,12 @@ theorem borrowChecks_trigger_bug' (ext : Externals) :
         bc_constraint 'e '_27
         bc_storage_dead
         bc_end '_16             -- the lifetime of the type of _9
-        bc_step                 -- end of the branch
-        bc_fresh 'f
-        bc_step with 'f 'f      -- _4 = &mut *_5
-        -- *other = move _4: overwriting *other requires its loan of '_27 to
-        -- be dead when '_6 ends: '_27 ≤ '_6
-        bc_constraint '_27 '_6
-        bc_step
-        bc_storage_dead         -- storage_dead(_4)
-        bc_end '_7              -- the lifetime of the type of _4
-        bc_storage_dead         -- storage_dead(_6)
-        bc_end '_12             -- the lifetime of the type of _6
-        -- storage_dead(_5) while *other reborrows *_5: 'f ≤ 'e
-        bc_constraint 'f 'e
-        bc_storage_dead
-        bc_end '_8              -- the lifetime of the type of _5
-        bc_step                 -- c = move other
-        bc_step                 -- _0 = ()
-        -- the borrows of *self end
-        bc_end '_4 '_6 '_27 'e 'f
-        bc_clean
-        bc_run                  -- storage_dead(c, _3, other, self); @out = Ok(move _0)
+        -- '_24 has ended, so it is fresh again: rename '_27 into '_24
+        bc_fresh '_24
+        bc_constraint '_24 '_27
+        bc_constraint '_27 '_24
+        bc_collapse '_27 '_24
+        bc_step                 -- end of the branch: rejoin
       · bc_end '_27 '_4 '_6     -- Panic
         bc_clean
         bc_run
@@ -121,27 +109,28 @@ theorem borrowChecks_trigger_bug' (ext : Externals) :
       bc_constraint 'e '_24
       bc_storage_dead
       bc_end '_15               -- the lifetime of the type of s
-      bc_step                   -- end of the branch
+      bc_step                   -- end of the branch: rejoin
+    · -- after the match, from the join
       bc_fresh 'f
-      bc_step with 'f 'f      -- _4 = &mut *_5
+      bc_step with 'f 'f        -- _4 = &mut *_5
       -- *other = move _4: overwriting *other requires its loan of '_24 to
       -- be dead when '_6 ends: '_24 ≤ '_6
       bc_constraint '_24 '_6
       bc_step
-      bc_storage_dead         -- storage_dead(_4)
-      bc_end '_7              -- the lifetime of the type of _4
-      bc_storage_dead         -- storage_dead(_6)
-      bc_end '_12             -- the lifetime of the type of _6
+      bc_storage_dead           -- storage_dead(_4)
+      bc_end '_7                -- the lifetime of the type of _4
+      bc_storage_dead           -- storage_dead(_6)
+      bc_end '_12               -- the lifetime of the type of _6
       -- storage_dead(_5) while *other reborrows *_5: 'f ≤ 'e
       bc_constraint 'f 'e
       bc_storage_dead
-      bc_end '_8              -- the lifetime of the type of _5
-      bc_step                 -- c = move other
-      bc_step                 -- _0 = ()
+      bc_end '_8                -- the lifetime of the type of _5
+      bc_step                   -- c = move other
+      bc_step                   -- _0 = ()
       -- the borrows of *self end
       bc_end '_4 '_6 '_24 'e 'f
       bc_clean
-      bc_run                  -- storage_dead(c, _3, other, self); @out = Ok(move _0)
+      bc_run                    -- storage_dead(c, _3, other, self); @out = Ok(move _0)
   · bc_end '_24 '_4 '_6         -- Panic
     bc_clean
     bc_run
