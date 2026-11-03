@@ -697,8 +697,7 @@ is forbidden in the $#mfnptr$ mode.
 ] <info-dead-right>
 
 #info[
-`Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-RightForget` used to be
-inconsistent (in regular mode). More precisely, the original version of `Subtype-MutableLoan-RightForget`
+The original version of `Subtype-MutableLoan-RightForget`
 did not require the original type to be forgettable, allowing the following
 counterexample:
 ```
@@ -713,6 +712,16 @@ mutable borrow that we then forget (it would be equivalent to create a mutable
 borrow that we then put in an anonymous variable before forgetting it, modulo
 the fact that the current rule can be applied anywhere, including inside a
 shared loan).
+
+At some point, we also allowed assuming mutable loan lifetimes are dead
+when subtping loans. This is unsound for similar reasons.
+```
+Subtype-MutableLoan
+  Gamma |- alpha <= beta
+  Gamma.kill beta |- tau <= tau'
+  -----
+  Gamma |- mut_loan alpha tau <= mut_loan beta tau'
+```
 ]
 
 #info[
