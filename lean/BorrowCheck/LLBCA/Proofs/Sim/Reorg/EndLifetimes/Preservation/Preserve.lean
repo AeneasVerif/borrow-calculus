@@ -770,17 +770,22 @@ private theorem Value.HardCovered.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (hchild : n.childAt e = some c) (hchild' : n'.childAt e = some c')
     (hother : ∀ e' c'', n'.childAt e' = some c'' → e' ≠ e → n.childAt e' = some c'')
     (hc : c.HardCovered D Δ Γ → c'.HardCovered D Δ Γ)
-    (hn : n.HardCovered D Δ Γ) : n'.HardCovered D Δ Γ := by
+    (hn : n.HardCovered D Δ Γ)
+    (hedge : n.unkeptEdge = n'.unkeptEdge := by
+      funext e
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl) : n'.HardCovered D Δ Γ := by
   cases hn with
   | source hsub hend hvalid => exact .source (hsrc.trans hsub) hend hvalid
   | node hh hch =>
-      refine .node (hhead hh) fun e' c'' hc'' => ?_
+      refine .node (hhead hh) fun e' c'' hc'' hk => ?_
       by_cases he : e' = e
       · subst he
         rw [hchild'] at hc''
         cases hc''
-        exact hc (hch _ c hchild)
+        exact hc (hch _ c hchild fun hu => hk (hu.transfer (congrFun hedge _) hchild'))
       · exact hch e' c'' (hother e' c'' hc'' he)
+          fun hu => hk (hu.transfer (congrFun hedge _) hc'')
 
 /-- **Writes keep a value covered by endable sources**, when the written value is
     BC-below the one it replaces and is itself covered whenever the replaced value is
@@ -789,7 +794,8 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {old : Value} :
     ∀ {root root' : Value} {P : PathElems} {new : Value}, Write root P new root' →
       BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC →
-      (old.HardHeadLive Γ → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γ) →
+      (old.HardHeadLive Γ →
+        (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c → c.HardCovered D Δ Γ) →
         new.HardCovered D Δ Γ) →
       Read root P old → root.AnnotationsWf D Δ.toBC → root.HardCovered D Δ Γ →
       root'.HardCovered D Δ Γ := by
@@ -1979,7 +1985,8 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewCovered :
       old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
+        c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       PathElem.var ∈ π.projs →
@@ -2131,7 +2138,8 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewCovered :
       old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
+        c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
     (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
@@ -2186,7 +2194,8 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewCovered :
       old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
+        c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
@@ -2221,7 +2230,8 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewCovered :
       old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
+        c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →

@@ -83,9 +83,17 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact hvH
       · exact h3 y w (by simpa only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons,
           Prod.mk.injEq, reduceCtorEq, false_and, false_or] using hm)
+  have hlists : target.hiddenLists ⊆ (Env.consAnonList [v] Ω).hiddenLists := by
+    intro η hη
+    obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists.mp hη
+    obtain ⟨q, hq, heq⟩ := hsource p hp
+    exact Env.mem_hiddenLists.mpr ⟨q, hq, heq ▸ hηp⟩
   refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback
       hsymbol hconditional,
-    ?_, hi.core.outerFrozen, hhid⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
+    ?_, hi.core.outerView.of_subset (subset_refl _)
+      (Finset.sdiff_subset_sdiff (subset_refl _) hlists) (fun _ _ hm => hm),
+    hi.core.outerKept.of_subset (subset_refl _)
+      (Finset.sdiff_subset_sdiff (subset_refl _) hlists) (fun _ _ hm => hm), hhid⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
     acyclic_relocate id hi.borrowDepAcyclic hback⟩
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm

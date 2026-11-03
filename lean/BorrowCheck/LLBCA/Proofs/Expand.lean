@@ -538,6 +538,66 @@ theorem Value.InitsFrozen.expandFn {Γ : BC.LftCtx} {X : Finset Lifetime} (s : S
   | resLoan hv hα hβ _ ih => subst hv; simp only [Value.expandFn]; exact .resLoan rfl hα hβ ih
   | cyclicResLoan hv hβ => subst hv; simp only [Value.expandFn]; exact .cyclicResLoan rfl hβ
 
+/-- Simplification keeps `inits_kept`: it never changes a loan, a borrow or a hidden list
+    of `v`. -/
+theorem Value.InitsKept.expandFn {Γ : BC.LftCtx} {X : Finset Lifetime} (s : SymbolId)
+    (b : Bool) {v : Value} (h : v.InitsKept Γ X) : (v.expandFn s b).InitsKept Γ X := by
+  induction h with
+  | lit hv => subst hv; simp only [Value.expandFn]; exact .lit rfl
+  | var hv => subst hv; simp only [Value.expandFn]; exact .var rfl
+  | @bot _ _ v? _ hv =>
+      subst hv
+      cases v? with
+      | none => simp only [Value.expandFn]; exact .bot rfl
+      | some w => simp only [Value.expandFn]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Value.expandFn]; exact .fnPtr rfl
+  | deadMutBorrow hv => subst hv; simp only [Value.expandFn]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv => subst hv; simp only [Value.expandFn]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv => subst hv; simp only [Value.expandFn]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv => subst hv; simp only [Value.expandFn]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv => subst hv; simp only [Value.expandFn]; exact .cyclicResBorrow rfl
+  | shrBorrow hv => subst hv; simp only [Value.expandFn]; exact .shrBorrow rfl
+  | tuple hv _ ih =>
+      subst hv
+      simp only [Value.expandFn]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa using hi)
+  | adt hv _ ih =>
+      subst hv
+      simp only [Value.expandFn, ↓reduceIte]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk)
+  | adtFolded hv _ ih =>
+      subst hv
+      simp only [Value.expandFn, Bool.false_eq_true, ↓reduceIte]
+      refine .adtFolded rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk)
+  | box hv _ ih => subst hv; simp only [Value.expandFn]; exact .box rfl ih
+  | fakeMutLoan hv _ ih => subst hv; simp only [Value.expandFn]; exact .fakeMutLoan rfl ih
+  | shrLoan hv _ ih => subst hv; simp only [Value.expandFn]; exact .shrLoan rfl ih
+  | @ifThenElse _ _ _ s' _ _ _ hv _ ih =>
+      subst hv
+      by_cases hs : s = s'
+      · simp only [Value.expandFn, hs, ↓reduceIte]
+        subst hs
+        exact ih
+      · simp only [Value.expandFn, hs, ↓reduceIte]
+        exact .ifThenElse rfl ih
+  | activatedResBorrow hv _ ih =>
+      subst hv; simp only [Value.expandFn]; exact .activatedResBorrow rfl ih
+  | activatedResLoan hv _ ih =>
+      subst hv; simp only [Value.expandFn]; exact .activatedResLoan rfl ih
+  | mutBorrow hv hα _ ih => subst hv; simp only [Value.expandFn]; exact .mutBorrow rfl hα ih
+  | mutLoan hv hα => subst hv; simp only [Value.expandFn]; exact .mutLoan rfl hα
+  | virtualMutLoan hv hα₀ hα =>
+      subst hv; simp only [Value.expandFn]; exact .virtualMutLoan rfl hα₀ hα
+  | resBorrow hv hα hβ => subst hv; simp only [Value.expandFn]; exact .resBorrow rfl hα hβ
+  | resLoan hv hα hβ _ ih => subst hv; simp only [Value.expandFn]; exact .resLoan rfl hα hβ ih
+  | cyclicResLoan hv hβ => subst hv; simp only [Value.expandFn]; exact .cyclicResLoan rfl hβ
+
 theorem Value.Frozen.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool) (v : Value) :
     v.Frozen Γ → (v.expandFn s b).Frozen Γ :=
   Value.FrozenIn.expandFn s b v

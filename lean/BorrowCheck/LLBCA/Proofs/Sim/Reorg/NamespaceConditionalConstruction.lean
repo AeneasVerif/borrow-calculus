@@ -794,8 +794,14 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     | base hl hi =>
         exact conditional_write_wellFormed hinv.core.wellFormedAndLive hl (hm _ hl)
           hw (hu _ hl) hn hflag hcompat hlive hτ
+  have hlists : (Value.ifThenElse s b v τ τ).hiddenLists ⊆ Ω.hiddenLists := by
+    rw [Value.hiddenLists_ifThenElse]
+    exact hr.hiddenLists_subset
   refine ⟨⟨hwf, Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw,
-    Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw, ?_⟩, ?_, ?_⟩
+    Env.OuterFramesViewFrozen.write_place (by simpa only [Env.consAnonList_nil] using
+      hinv.core.outerView) hp hinv.closedCycles hw hlists,
+    Env.OuterFramesInitsKept.write_place (by simpa only [Env.consAnonList_nil] using
+      hinv.core.outerKept) hp hinv.closedCycles hw hlists, ?_⟩, ?_, ?_⟩
   · have hhid : Env.HiddenWf Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
     have hout := hw.outFrames_eq_of_curFrame

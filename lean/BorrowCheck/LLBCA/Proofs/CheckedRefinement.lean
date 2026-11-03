@@ -17,7 +17,9 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- Check one complete replacement against the source `Ω`. The root is strict;
-    named payloads retain their stronger frozen check through `WellFormed`. -/
+    named payloads retain their stronger frozen check through `WellFormed`. A root outside
+    the current frame keeps the framing rule (`doc/Proofs/llbca.typ`, § Environments): if the
+    replaced value satisfies its three conditions at `hidden(Γ) ∖ lists(Ω)`, so does `v'`. -/
 @[typst "pcheckbinding" [true, true, true, true, true, true] false]
 def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (i : Nat) (v' : Value) : Prop :=
@@ -27,7 +29,11 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     v'.MutBorrowLinked D Δ Γ Ω ∧
     v'.SharedBorrowLinked D Δ Γ Ω ∧
     (b = .anon → Forgettable D Δ Γ ∅ false v') ∧
-    (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ)
+    (Ω.curFrame.bindings.length ≤ i →
+      v.toBC.lifetimes ⊆ Γ.frozen → v.InitsFrozen Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists) →
+      v.InitsKept Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists) →
+      v'.toBC.lifetimes ⊆ Γ.frozen ∧ v'.InitsFrozen Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists) ∧
+        v'.InitsKept Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists))
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/

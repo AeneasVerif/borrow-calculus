@@ -1135,6 +1135,8 @@
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
 /// inits_frozen(Γ, X, v): the initial lifetimes of the visible loans and borrows of v are frozen
 #let pinitsfrozen(gamma, x, value) = $#box[#raw("inits_frozen")] thin (#gamma, #x, #value)$
+/// inits_kept(Γ, X, v): the initial lifetimes of the loans and borrows of v that inherit their typing are frozen or in X
+#let pinitskept(gamma, x, value) = $#box[#raw("inits_kept")] thin (#gamma, #x, #value)$
 /// shell(v): v is a box, a tuple, a constructor application or a fake mutable loan
 #let pshell(value) = $#box[#raw("shell")] (#value)$
 

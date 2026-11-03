@@ -514,7 +514,9 @@ theorem Env.SimInvariant.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {held : List
         { toWellFormed := h.core.wellFormedAndLive.toWellFormed.tyVarExt hΔ hwfΔ
           allLive := h.core.wellFormedAndLive.allLive }
       anonDroppable := fun hb ha => (h.core.anonDroppable hb ha).tyVarExt hΔ
-      outerFrozen := h.core.outerFrozen }
+      outerView := h.core.outerView
+      outerKept := h.core.outerKept
+      hiddenWf := h.core.hiddenWf }
   closedCycles := h.closedCycles
   borrowDepAcyclic := h.borrowDepAcyclic
 

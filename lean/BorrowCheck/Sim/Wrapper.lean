@@ -71,13 +71,15 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
 /-- The LLBCα wrapper environment satisfies the BC → LLBCα simulation invariant. -/
 theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     LLBCA.Env.SimInvariant D LLBCA.TyVarCtx.empty BC.LftCtx.empty [] wrapperLLBCAEnv := by
-  refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
+  refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
     wrapperLLBCAEnv_borrowDepAcyclic⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm
-  · intro p hp
-    simp [wrapperLLBCAEnv, LLBCA.Env.outFrames, LLBCA.Env.bindings] at hp
+  · intro x v hm
+    simp [wrapperLLBCAEnv, LLBCA.Env.outFrames, LLBCA.Env.bindings] at hm
+  · intro x v hm
+    simp [wrapperLLBCAEnv, LLBCA.Env.outFrames, LLBCA.Env.bindings] at hm
   · refine ⟨⟨Finset.empty_subset _, Finset.empty_inter _,
       fun α β _ => ⟨Finset.notMem_empty α, Finset.notMem_empty β⟩⟩, ?_, ?_⟩
     · intro π T n cons αs τs υs ηs τ_h_0? hr

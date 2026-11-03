@@ -596,7 +596,29 @@ theorem call_frozen_induction_step
             apply Finset.eq_empty_of_forall_notMem
             intro z hz
             exact hav z (Finset.mem_inter.mp hz).2 (Finset.mem_inter.mp hz).1
+          /- TODO(selfref): the residual premise of the call simulation, `Env.CallResidual`:
+             every named binding of the caller's current frame satisfies
+             `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`, `Ω` with the held arguments.
+             In `freeze(Γ)` every live lifetime visible in `toBC(Γ)` is frozen, so the residual
+             is exactly the BC-dead borrows (current lifetime `∅`) whose initial
+             lifetime is neither frozen nor an unlisted hidden lifetime, and which the detach
+             steps of the insertion policy do not handle: either their kill-step fails at the
+             call, or the detach policy excludes them (initial lifetime in an enclosing
+             shared-loan set, or a loan typed by an enclosing value). BC's Eval-Call and
+             Eval-CallPtr do not check `endable` on the caller frame, so the premise is not
+             derivable (`reports/verify-bc-unsound.md`). With the BC premise
+             `endable(𝒟, Δ, Γ, Ω_m)` on Eval-Call and Eval-CallPtr, the kill-step of every
+             BC-dead borrow of the caller holds at the call, so the residual should become
+             provable by ending each such borrow before the call through Reorg-EndDeadBorrow
+             (`reports/detach-blocker-investigation.md` §3.1; a `DMB` passes `inits_kept`
+             unconditionally), or through the detach where it applies. This also needs
+             Reorg-EndDeadBorrow (not yet a LLBCα rule) or the detach steps in the Lean
+             LLBCα reorganization, and the insertion policy applying them before the call. -/
+          have hres : Env.CallResidual Γ ((List.range f_d.inputs.length).map values).reverse
+              (Ωls ops.length) := by
+            sorry
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared hargsAvoid
+            hres
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
                 HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
@@ -903,26 +925,56 @@ theorem call_frozen_induction_step
                 rcases Finset.mem_union.mp hx with h | h
                 · exact Finset.mem_union_left _ (hf h)
                 · exact hfh (Finset.mem_union_right _ h)
-              -- the outer frames, frozen in `Γ` and valid after the call, are frozen in `Γ ◁ Γ_b`
-              have hoΓ : Env.OuterFramesFrozen Γ Ω_r.popFrame := by
-                unfold Env.OuterFramesFrozen
-                rw [popFrame_outFrames]
-                exact hframe_r.outerFramesFrozen hargInv.core.outerFrozen
-              have hoΓt : Env.OuterFramesFrozen (Γ.retake Γ_b) Ω_r.popFrame := by
-                intro q hq
-                have hqb : q ∈ (Env.consAnonList [v_out] Ω_r.popFrame).bindings := by
-                  rw [Env.bindings_consAnonList]
-                  refine List.mem_append_right _ ?_
+              -- the framing rule at `Γ ◁ Γ_b` for the caller's outer frames
+              have hhid_r := hi_r.core.hiddenWf
+              have hframeOut : FrameTransport
+                  (Env.consAnonList (List.map values (List.range ops.length)).reverse
+                    (Ωls ops.length)).outFrames
+                  (Env.consAnonList [v_out] Ω_r.popFrame).outFrames := by
+                rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList, popFrame_outFrames]
+                exact hframe_r.outFrames
+              have hsubB : ∀ (x : String) (w : Value),
+                  (.named x, w) ∈ (Env.consAnonList [v_out] Ω_r.popFrame).outFrames.bindings →
+                  (.named x, w) ∈ (Env.consAnonList [v_out] Ω_r).outFrames.bindings := by
+                intro x w hm
+                rw [Env.outFrames_consAnonList, popFrame_outFrames] at hm
+                rw [Env.outFrames_consAnonList, Env.bindings_eq_curFrame_append (Ω := Ω_r.outFrames)]
+                exact List.mem_append_right _ (by rwa [← Env.outFrames_bindings])
+              have hdisX : (Γ.hidden \ (Env.consAnonList (List.map values (List.range ops.length)).reverse
+                  (Ωls ops.length)).hiddenLists) ∩ Γ_b.frozen = ∅ := by
+                apply Finset.eq_empty_of_forall_notMem
+                intro x hx
+                obtain ⟨hxh, hxf⟩ := Finset.mem_inter.mp hx
+                have hxh' := (Finset.mem_sdiff.mp hxh).1
+                have hxl : x ∈ Γ_b.live \ Γ_b.hidden := hwb.record.1 hxf
+                rcases hliveB x (Finset.mem_sdiff.mp hxl).1 with hb | hv
+                · exact (Finset.mem_sdiff.mp hxl).2 hb
+                · exact (Finset.mem_sdiff.mp hv).2 hxh'
+              have hdisL : ∀ (x : String) (w : Value),
+                  (.named x, w) ∈ (Env.consAnonList [v_out] Ω_r).outFrames.bindings →
+                  w.hiddenLists ∩ Γ_b.frozen = ∅ := by
+                intro x w hm
+                have hmem : (BC.Binder.named x, w) ∈ (Env.consAnonList [v_out] Ω_r).bindings := by
                   rw [Env.bindings_eq_curFrame_append]
                   exact List.mem_append_right _ (by rwa [← Env.outFrames_bindings])
-                have hvq := Value.AllValidLifetimes.eraseHidden_ecs
-                  (Value.AllValidLifetimes.eraseCyclicSets
-                    (hipop.core.wellFormedAndLive.allLive q hqb))
-                refine Value.AllValidLifetimes.monoLive ?_
-                  (runtime_valid_intersection _ (hoΓ q hq) hvq)
-                intro x hx
-                obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hx
-                exact hfrozenMap x h1 h2
+                have hsub := hhid_r.hiddenLists_subset_of_mem hmem
+                apply Finset.eq_empty_of_forall_notMem
+                intro y hy
+                obtain ⟨hy₁, hy₂⟩ := Finset.mem_inter.mp hy
+                have hm' : y ∈ Γ_b.hidden ∩ Γ_b.frozen := Finset.mem_inter.mpr ⟨hsub hy₁, hy₂⟩
+                rw [hhid_r.1.2.1] at hm'
+                exact Finset.notMem_empty y hm'
+              have hXt : Γ_b.hidden \ (Env.consAnonList [v_out] Ω_r).hiddenLists ⊆
+                  (Γ.retake Γ_b).hidden \ (Env.consAnonList [v_out] Ω_r.popFrame).hiddenLists := by
+                refine Finset.sdiff_subset_sdiff (subset_refl _) ?_
+                intro η hη
+                rcases Env.mem_hiddenLists_consAnonList.mp hη with ⟨w, hw, hηw⟩ | hηΩ
+                · exact Env.mem_hiddenLists_consAnonList.mpr (Or.inl ⟨w, hw, hηw⟩)
+                · exact Env.mem_hiddenLists_consAnonList.mpr
+                    (Or.inr (Env.hiddenLists_popFrame_subset Ω_r hηΩ))
+              obtain ⟨hviewT, hkeptT⟩ := Env.OuterFrames.return_framing
+                hargInv.core.outerView hargInv.core.outerKept hi_r.core.outerView
+                hi_r.core.outerKept hframeOut hsubB hΓtL.2.1 hdisX hdisL hXt
               have htyT : TyVarCtx.WellFormed D Δ (Γ.retake Γ_b) := by
                 have hty₀ := hi.core.wellFormedAndLive.tyVarsWf
                 refine hty₀.withLifetimes (fun ht => BC.Value.AllFrozen.mono ?_ (hty₀.frozen ht))
@@ -933,7 +985,7 @@ theorem call_frozen_induction_step
                 · rw [LftCtx.retake_frozenOnly Γ_b hΓw hdisjV]
                   exact hty₀.forget hc
               obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-                restore_call_return_framed_of hle_b hcon_b htyT hv_r hvΓt hframe_r hoΓt hi_r hd_r
+                restore_call_return_framed_of hle_b hcon_b htyT hv_r hvΓt hframe_r hviewT hkeptT hi_r hd_r
                   (hipop.core.hiddenWf.ctx hΓtw rfl)
               have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by
                 rw [Env.toBCWithSymbols, hreturn_image]

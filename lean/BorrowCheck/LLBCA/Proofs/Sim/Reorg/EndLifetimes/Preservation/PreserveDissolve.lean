@@ -256,6 +256,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
   have hfakeCovered :
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).HardHeadLive (Γ.killSet Alpha) →
       (∀ e c, (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).childAt e = some c →
+        ¬ Value.UnkeptChild (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) e c →
         c.HardCovered D Δ (Γ.killSet Alpha)) →
       (if vis then Value.fakeMutLoan α_l restored else restored).HardCovered D Δ
         (Γ.killSet Alpha) := by
@@ -350,21 +351,12 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
-    /- **The one lifetime-ending step whose preservation of the *outer frames
-       are frozen* invariant is not available locally.** Unlike
-       `ReorgEnd-MutableBorrow-Kill`, which carries a target-dead initial anchor on
-       *both* the borrow and the loan and can therefore never fire on a frozen
-       value, `ReorgEnd-CyclicMutableBorrow` is guarded only on the borrow side
-       (target death of β, and `β = ∅` is compatible with source-frozen lifetimes), while
-       the value it writes back into the cyclic *loan* is derived from the
-       borrow's retained value. The caller supplies the conclusion;
-       `Env.ReorgInvariant.dissolve` discharges it by splitting on the loan's
-       frame: inside the current frame the write is invisible to the invariant
-       (`Env.OuterFramesFrozen.envWrite_of_lt`), and outside it
-       `Env.CyclicPairsSameFrame` puts the partner borrow outside too, so
-       `Env.ReorgInvariant.restore_cyclicMutBorrow_at` hands back a *frozen*
-       restored value. See `doc/Proofs/llbca.typ`, § Environments. -/
-    (hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂)
+    /- The framing rule and `Env.OuterCycleTargetsUnkept` after the two writes, supplied by
+       the caller (`Env.ReorgInvariant.dissolve_checked`): the owner is rewritten in place,
+       the target's place is a framing-rule write position. -/
+    (hview₂ : Env.OuterFramesViewFrozen Γ Ω₂)
+    (hkept₂ : Env.OuterFramesInitsKept Γ Ω₂)
+    (hcycles₂ : Env.OuterCycleTargetsUnkept Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r)
     (hkept : Value.ListsKept v_c restored) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
@@ -491,18 +483,9 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.dissolve_noHardShrBorrow (Γ' := Γ.killSet Alpha)
       hborrow hwrite_b hwrite_l hlinks hnosb
-  /- The dissolved pair is itself the witness that the two written places lie on
-     the same side of the frame boundary. -/
-  have hpairs₂ : Env.CyclicPairsSameFrame Ω₂ := by
-    have hsame := hinv.cyclicPairsSameFrame.1 hloan hborrow
-    refine Env.CyclicPairsSameFrame.envWrite₂
-      hinv.cyclicPairsSameFrame hinv.wellFormed hwf₂ hwrite_b hwrite_l ?_
-    by_cases hπ : π_l.pos < Ω.curFrame.bindings.length
-    case pos => exact Or.inl ⟨hsame.mp hπ, hπ⟩
-    case neg => exact Or.inr ⟨fun hb => hπ (hsame.mpr hb), hπ⟩
   exact ⟨⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocal₂.endable,
-    hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable, hpairs₂,
+    hvalid₂, hview₂, hkept₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
+    hwf₂, hlocal₂.anonDroppable, hcycles₂,
     Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
       hborrow hwrite_b ((hwrite_b.read_disjoint hdisj.symm).mpr hloan) hwrite_l
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow (by

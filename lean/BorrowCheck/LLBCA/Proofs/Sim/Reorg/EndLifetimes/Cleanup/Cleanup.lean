@@ -406,58 +406,275 @@ theorem DirectSimpleEnd.allValid
           (Value.cyclicMutLoan vis ℓ Α_c none τ_f τs).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
-/-- **The *outer frames are frozen* invariant survives a simple end step.**
+private theorem hiddenLists_leaf_sub {Ω : Env} {v : Value} (hc : ∀ e, v.childAt e = none)
+    (hnadt : ∀ (T : String) (n : Nat) (cons : Bool) (αs? : Option (List (Option Lifetime)))
+      (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (τ_h_0? : Option BC.Value),
+      v ≠ .adt T n cons αs? τs υs ηs τ_h_0?) :
+    v.hiddenLists ⊆ Ω.hiddenLists := by
+  rw [Value.hiddenLists_eq_empty_of_leaf hc hnadt]
+  exact Finset.empty_subset _
 
-    Every `DirectSimpleEnd` rule replaces one or two dead optional lifetimes by `∅` and
-    rebuilds the value out of its own components, so — exactly as for
-    `DirectSimpleEnd.allValid` — it preserves `all_valid_lifetimes` at *any*
-    context, in particular at the frozen one
-    (`doc/Proofs/llbca.typ`, § Environments). -/
-theorem DirectSimpleEnd.outerFramesFrozen
-    {Γ Γ' : LftCtx}
-    {Ω Ω' : Env}
-    (h : DirectSimpleEnd Γ Ω Ω')
-    (hfrozen : Env.OuterFramesFrozen Γ' Ω) :
-    Env.OuterFramesFrozen Γ' Ω' := by
+private theorem freeLifetimes_endLftOpt (Γ : BC.LftCtx) (α : Option Lifetime) :
+    BC.LftVar.freeLifetimes (endLftOpt Γ α) ⊆ BC.LftVar.freeLifetimes α := by
+  unfold endLftOpt
+  split
+  · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  · exact subset_refl _
+
+/-- **The framing rule across a simple end step**, which drops a dead current lifetime to
+    `∅` in any frame: the BC view loses that lifetime, the initial lifetimes and the lists are
+    unchanged. -/
+theorem DirectSimpleEnd.outerFramesView {Γ' : LftCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω') (hframe : Env.OuterFramesViewFrozen Γ' Ω) :
+    Env.OuterFramesViewFrozen Γ' Ω' := by
   cases h with
-  | resLoanKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
-      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, trivial, hs.2.2⟩)
-  | resBorrowKeep hr hd hl hw =>
-      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩)
-  | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
-      exact hfrozen.envWrite hr hw (fun hs => ⟨LftCtx.endLft_valid hs.1, LftCtx.endLft_valid hs.2.1, hs.2.2⟩)
-  | deadMutBorrow hread hmem hwrite =>
-      rename_i π α τ_p τ_c inner
-      refine hfrozen.envWrite hread hwrite (fun hold => ?_)
-      exact ⟨trivial, hold.2.1, hold.2.2⟩
-  | deadShrBorrow hread hmem hwrite =>
-      rename_i π α τ inner
-      refine hfrozen.envWrite hread hwrite (fun hold => ?_)
-      exact ⟨trivial, hold.2⟩
-  | shrBorrowKeep hread hmem hdead hlive hwrite =>
-      rename_i π ℓ α₀ τ₀ α τ
-      exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩)
-  | shrLoan hread hmem hdead hwrite =>
-      rename_i π vis ℓ α v
-      exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨by rw [ite_self]; trivial, hold.2⟩)
-  | mutBorrowKeep hread hmem hdead hlive hwrite =>
-      rename_i π ℓ α₀ α τ_p v
-      exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩)
-  | cyclicMutBorrowKeep hread hmem hwrite =>
-      rename_i π ℓ Α_c β τ_p τ_c v
-      exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩)
-  | fakeMutLoan hread hmem hdead hwrite =>
-      rename_i π α v
-      exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2⟩)
-  | cyclicMutLoan hread hmem hdead hwrite =>
-      rename_i π vis ℓ α τ_f τs
-      exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2⟩)
+  | @resLoanKeep π res vis ℓ α₀ α p c β₀ β f ts hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_resLoan]; exact (Value.hiddenLists_resLoan ▸
+          hr.hiddenLists_subset)) ?_ (fun hi => ?_)
+      · cases res with
+        | true => simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes,
+            BC.LftVar.toFree?]
+        | false =>
+            cases vis with
+            | true => simp [Value.toBC]
+            | false => simp [Value.toBC]
+      · obtain ⟨hα₀, hβ₀, hc⟩ := hi.resLoan_inv
+        exact .resLoan rfl hα₀ hβ₀ hc
+  | @resBorrowKeep π res ℓ α₀ α p ts β₀ β f₀ f hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) ?_ (fun hi => ?_)
+      · cases res with
+        | true =>
+            simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes,
+              BC.LftVar.toFree?]
+            exact Finset.insert_subset_insert _
+              (Finset.union_subset_union (subset_refl _) Finset.subset_union_right)
+        | false => simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes,
+            BC.LftVar.toFree?]
+      · obtain ⟨hα₀, hβ₀⟩ := hi.resBorrow_inv
+        exact .resBorrow rfl hα₀ hβ₀
+  | cyclicResBorrowKeep hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) ?_ (fun _ => .cyclicResBorrow rfl)
+      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  | @activatedResLoan π α p c β f v hr _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_activatedResLoan]; exact (Value.hiddenLists_activatedResLoan ▸
+          hr.hiddenLists_subset)) ?_ (fun _ => .activatedResLoan rfl)
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (freeLifetimes_endLftOpt Γ α) (subset_refl _))
+        (subset_refl _)) (freeLifetimes_endLftOpt Γ β)) (subset_refl _)
+  | @activatedResBorrow π α p β f v hr _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_activatedResBorrow];
+            exact (Value.hiddenLists_activatedResBorrow ▸ hr.hiddenLists_subset)) ?_
+        (fun _ => .activatedResBorrow rfl)
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (freeLifetimes_endLftOpt Γ α) (subset_refl _)) (freeLifetimes_endLftOpt Γ β))
+        (subset_refl _)
+  | deadMutBorrow hr _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) ?_ (fun _ => .deadMutBorrow rfl)
+      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  | deadShrBorrow hr _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) ?_ (fun _ => .deadShrBorrow rfl)
+      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  | shrBorrowKeep hr _ _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) ?_ (fun _ => .shrBorrow rfl (Or.inl rfl))
+      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  | @shrLoan π vis ℓ α v hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_shrLoan]; exact (Value.hiddenLists_shrLoan ▸
+          hr.hiddenLists_subset)) ?_ (fun hi => .shrLoan rfl hi.shrLoan_inv)
+      cases vis with
+      | true => simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+      | false => simp [Value.toBC]
+  | mutBorrowKeep hr _ _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_mutBorrow]; exact (Value.hiddenLists_mutBorrow ▸
+          hr.hiddenLists_subset)) ?_ (fun hi => ?_)
+      · simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+      · obtain ⟨hα, hc⟩ := hi.mutBorrow_inv
+        refine .mutBorrow rfl ?_ hc
+        rcases hα with hf | ⟨-, hx⟩
+        · exact Or.inl hf
+        · exact Or.inr ⟨rfl, hx⟩
+  | cyclicMutBorrowKeep hr _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_cyclicMutBorrow]; exact (Value.hiddenLists_cyclicMutBorrow ▸
+          hr.hiddenLists_subset)) ?_ (fun _ => .cyclicMutBorrow rfl)
+      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  | fakeMutLoan hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_fakeMutLoan]; exact (Value.hiddenLists_fakeMutLoan ▸
+          hr.hiddenLists_subset)) ?_ (fun hi => .fakeMutLoan rfl hi.fakeMutLoan_inv)
+      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+  | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) ?_ (fun _ => .cyclicMutLoan rfl)
+      cases vis with
+      | true => simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+      | false => simp [Value.toBC]
+
+/-- `DirectSimpleEnd.outerFramesView` for the third conjunct of the framing rule. -/
+theorem DirectSimpleEnd.outerFramesKept {Γ' : LftCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω') (hframe : Env.OuterFramesInitsKept Γ' Ω) :
+    Env.OuterFramesInitsKept Γ' Ω' := by
+  cases h with
+  | resLoanKeep hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_resLoan]; exact (Value.hiddenLists_resLoan ▸
+          hr.hiddenLists_subset)) (fun hi => ?_)
+      obtain ⟨hα₀, hβ₀, hc⟩ := hi.resLoan_inv
+      exact .resLoan rfl hα₀ hβ₀ hc
+  | resBorrowKeep hr _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) (fun hi => ?_)
+      obtain ⟨hα₀, hβ₀⟩ := hi.resBorrow_inv
+      exact .resBorrow rfl hα₀ hβ₀
+  | cyclicResBorrowKeep hr _ _ hw =>
+      exact hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) (fun _ => .cyclicResBorrow rfl)
+  | activatedResLoan hr _ hw =>
+      exact hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_activatedResLoan]; exact (Value.hiddenLists_activatedResLoan ▸
+          hr.hiddenLists_subset)) (fun hi => .activatedResLoan rfl hi.activatedResLoan_inv)
+  | activatedResBorrow hr _ hw =>
+      exact hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_activatedResBorrow];
+            exact (Value.hiddenLists_activatedResBorrow ▸ hr.hiddenLists_subset))
+        (fun hi => .activatedResBorrow rfl hi.activatedResBorrow_inv)
+  | deadMutBorrow hr _ hw =>
+      exact hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) (fun _ => .deadMutBorrow rfl)
+  | deadShrBorrow hr _ hw =>
+      exact hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) (fun _ => .deadShrBorrow rfl)
+  | shrBorrowKeep hr _ _ _ hw =>
+      exact hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) (fun _ => .shrBorrow rfl)
+  | shrLoan hr _ _ hw =>
+      exact hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_shrLoan]; exact (Value.hiddenLists_shrLoan ▸
+          hr.hiddenLists_subset)) (fun hi => .shrLoan rfl hi.shrLoan_inv)
+  | mutBorrowKeep hr _ _ _ hw =>
+      refine hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_mutBorrow]; exact (Value.hiddenLists_mutBorrow ▸
+          hr.hiddenLists_subset)) (fun hi => ?_)
+      obtain ⟨hα, hc⟩ := hi.mutBorrow_inv
+      exact .mutBorrow rfl hα hc
+  | cyclicMutBorrowKeep hr _ hw =>
+      exact hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_cyclicMutBorrow]; exact (Value.hiddenLists_cyclicMutBorrow ▸
+          hr.hiddenLists_subset)) (fun _ => .cyclicMutBorrow rfl)
+  | fakeMutLoan hr _ _ hw =>
+      exact hframe.envWrite_node hr hw
+        (by rw [Value.hiddenLists_fakeMutLoan]; exact (Value.hiddenLists_fakeMutLoan ▸
+          hr.hiddenLists_subset)) (fun hi => .fakeMutLoan rfl hi.fakeMutLoan_inv)
+  | cyclicMutLoan hr _ _ hw =>
+      exact hframe.envWrite_node hr hw
+        (hiddenLists_leaf_sub (fun e => by
+          cases e with | var | loan | cycle | deref | field | bot | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ _ _ he => Value.noConfusion he)) (fun _ => .cyclicMutLoan rfl)
+
+/-- `Env.OuterCycleTargetsUnkept` across a simple end step: every step rewrites a node in
+    place, with the same children. -/
+theorem DirectSimpleEnd.outerCycleTargets {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω') (hframe : Env.OuterCycleTargetsUnkept Ω) :
+    Env.OuterCycleTargetsUnkept Ω' := by
+  cases h with
+  | resLoanKeep hr _ _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | resLoan hv hP hk' => cases hv; exact .resLoan rfl hP hk'
+      | _ => simp only [reduceCtorEq] at *
+  | resBorrowKeep hr _ _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | _ => simp only [reduceCtorEq] at *
+  | cyclicResBorrowKeep hr _ _ hw =>
+      exact hframe.envWrite_node hr hw (fun hf => absurd hf.not_target (by simp))
+  | activatedResLoan hr _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | activatedResLoan hv hP hk' => cases hv; exact .activatedResLoan rfl hP hk'
+      | _ => simp only [reduceCtorEq] at *
+  | activatedResBorrow hr _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | activatedResBorrow hv hP hk' => cases hv; exact .activatedResBorrow rfl hP hk'
+      | _ => simp only [reduceCtorEq] at *
+  | deadMutBorrow hr _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | _ => simp only [reduceCtorEq] at *
+  | deadShrBorrow hr _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | _ => simp only [reduceCtorEq] at *
+  | shrBorrowKeep hr _ _ _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | _ => simp only [reduceCtorEq] at *
+  | shrLoan hr _ _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | shrLoan hv hP hk' => cases hv; exact .shrLoan rfl hP hk'
+      | _ => simp only [reduceCtorEq] at *
+  | mutBorrowKeep hr _ _ _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | derefMutBorrow hv hP hk' => cases hv; exact .derefMutBorrow rfl hP hk'
+      | _ => simp only [reduceCtorEq] at *
+  | cyclicMutBorrowKeep hr _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | _ => simp only [reduceCtorEq] at *
+  | fakeMutLoan hr _ _ hw =>
+      refine hframe.envWrite_node hr hw (fun hf => hf.of_sameShape (by simp) ?_)
+      intro e P w hk
+      cases hk with
+      | fakeMutLoan hv hP hk' => cases hv; exact .fakeMutLoan rfl hP hk'
+      | _ => simp only [reduceCtorEq] at *
+  | cyclicMutLoan hr _ _ hw =>
+      exact hframe.envWrite_node hr hw (fun hf => absurd hf.not_target (by simp))
 
 /-- A simple end step drops a lifetime to `∅` and never introduces a new loan or
     borrow, so it cannot create a hard obligation. This is what lets

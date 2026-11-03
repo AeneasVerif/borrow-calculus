@@ -1805,6 +1805,20 @@ theorem Env.OuterFramesViewFrozen.expandFn {Γ : LftCtx} {Ω : Env} {s : SymbolI
   rw [Value.toBC_expand s c v₀ (hg.outFrames hq)]
   exact (BC.Value.lifetimes_expandFn_subset s c _).trans hview
 
+/-- `Env.OuterFramesViewFrozen.expandFn` for the third conjunct of the framing rule (no
+    guard agreement is needed: `inits_kept` does not read the BC view). -/
+theorem Env.OuterFramesInitsKept.expandFn {Γ : LftCtx} {Ω : Env} {s : SymbolId} {c : Bool}
+    (h : Env.OuterFramesInitsKept Γ Ω) :
+    Env.OuterFramesInitsKept Γ (Ω.expandFn s c) := by
+  intro x v hm
+  rw [Env.expand_outFrames, Env.expand_bindings] at hm
+  obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
+  obtain ⟨x₀, v₀⟩ := q
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  rw [Env.hiddenLists_expandFn]
+  exact (h x v₀ hq).expandFn s c
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -1814,7 +1828,9 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD := hwal.declsWf
-  refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, Env.OuterFramesViewFrozen.expandFn hinv.core.outerView hg,
+    Env.OuterFramesInitsKept.expandFn hinv.core.outerKept, ?_⟩,
+    ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
@@ -1827,13 +1843,6 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
     exact (hinv.core.anonDroppable hq hb).expandFn hD s c
       ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)
-  · intro p hp
-    rw [Env.expand_outFrames, Env.expand_bindings] at hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    have hq' := hinv.core.outerFrozen q hq
-    unfold Value.FrozenLifetimes at hq' ⊢
-    rw [Value.eraseHidden_expand, Value.eraseCyclicSets_expand]
-    exact Value.AllValidLifetimes.expandFn s c _ hq'
   · have h := hinv.core.hiddenWf
     rw [Env.consAnonList_nil] at h ⊢
     exact h.expandFn hg

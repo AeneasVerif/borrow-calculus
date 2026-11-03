@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.InitsKept
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 
@@ -102,34 +103,8 @@ theorem Env.AnonDroppable.write_place {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : En
               hget hb hmem hanon
           · exact hanon
 
-/-- **The *outer frames are frozen* invariant survives a write through a place.**
-
-    A place evaluated from a source-level variable resolves its base with
-    `Env.findVarPos`, which stops at the first `Frame` (`Place-Base`,
-    `doc/Proofs/llbca.typ`, § Environments), so the written position addresses a
-    binding of the current frame and the outer frames are left untouched. The
-    frozen two-family cycle closure prevents mutable evaluation from escaping
-    its root through either cyclic representation. -/
-theorem Env.OuterFramesFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
-    {p : BC.Place} {v nv : Value} {π : Path}
-    (hfrozen : Env.OuterFramesFrozen Γ Ω)
-    (hpl : Place Γ Ω p .mut v π)
-    (hclosed : Env.ClosedCycles Ω)
-    (hwr : EnvWrite Ω π nv Ω') :
-    Env.OuterFramesFrozen Γ Ω' := by
-  have hfindOut := hpl.findVarPos_of_closed hclosed
-  cases hpl with
-  | @base pos v_root hfind hlook hpe =>
-      cases hwr with
-      | @base old out hlook_w hwrite hΩ =>
-          subst hΩ
-          have hpos : π.pos = pos := Option.some.inj (hfindOut.symm.trans hfind)
-          rw [hpos]
-          exact hfrozen.update_of_lt
-            (Env.lt_curFrame_length_of_findVarPos hfind)
-
-/-- The framing-rule counterpart of `Env.OuterFramesFrozen.write_place`, for a write that
-    lists no new hidden lifetime. -/
+/-- The framing rule across a write at a mutable place, for a write that lists no new hidden
+    lifetime. -/
 theorem Env.OuterFramesViewFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v nv : Value} {π : Path}
     (hfrozen : Env.OuterFramesViewFrozen Γ Ω)
@@ -148,6 +123,27 @@ theorem Env.OuterFramesViewFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
           have hpos : π.pos = pos := Option.some.inj (hfindOut.symm.trans hfind)
           rw [hpos] at hsub ⊢
           exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind) hsub
+
+/-- `Env.OuterFramesViewFrozen.write_place` for the third conjunct of the framing rule. -/
+theorem Env.OuterFramesInitsKept.write_place {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v nv : Value} {π : Path}
+    (hkept : Env.OuterFramesInitsKept Γ Ω)
+    (hpl : Place Γ Ω p .mut v π)
+    (hclosed : Env.ClosedCycles Ω)
+    (hwr : EnvWrite Ω π nv Ω')
+    (hlists : nv.hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesInitsKept Γ Ω' := by
+  have hsub := hwr.hiddenLists_subset_of hlists
+  have hfindOut := hpl.findVarPos_of_closed hclosed
+  cases hpl with
+  | @base pos v_root hfind hlook hpe =>
+      cases hwr with
+      | @base old out hlook_w hwrite hΩ =>
+          subst hΩ
+          have hpos : π.pos = pos := Option.some.inj (hfindOut.symm.trans hfind)
+          rw [hpos] at hsub ⊢
+          exact hkept.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind) hsub
 
 private theorem wf_consAnon_scalar {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -232,11 +228,13 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = lv.toType := by
-  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := hinv
   refine ⟨Ω, .lit none ⟨false, lv⟩, EvalOp.lit rfl rfl rfl, ?_, rfl,
     (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Literal.Val.toType, BC.Value.substSymbols])⟩
-  refine ⟨⟨?_, hanon, hfrozen,
+  refine ⟨⟨?_, hanon,
+    Env.OuterFramesViewFrozen.consHeld hview _ (Value.hiddenLists_lit_subset _ _ _),
+    Env.OuterFramesInitsKept.consHeld hkept _ (Value.hiddenLists_lit_subset _ _ _),
     hhid.consAnon_leaf (by intro e; simp [Value.childAt]) (by intros; simp)⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
@@ -260,12 +258,14 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = .lit (.val lv) := by
-  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := hinv
   refine ⟨Ω, .lit none ⟨true, lv⟩, EvalOp.literalValue rfl rfl rfl, ?_, rfl,
     (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Value.substSymbols])⟩
   exact ⟨⟨by simpa [Env.consAnonList] using
-    wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon, hfrozen,
+    wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon,
+    Env.OuterFramesViewFrozen.consHeld hview _ (Value.hiddenLists_lit_subset _ _ _),
+    Env.OuterFramesInitsKept.consHeld hkept _ (Value.hiddenLists_lit_subset _ _ _),
     hhid.consAnon_leaf (by intro e; simp [Value.childAt]) (by intros; simp)⟩,
     hclosed.consAnon Value.ClosedCycles.lit,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
@@ -307,7 +307,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
         ((Ω_r'.substSymbols ρ).substSymbols ν) := by
       simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hwr₀.substSymbols ν
     exact hw.det hwr
-  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
     access_toBC_mut_held_supported hwf hclosed.tail_consAnonList hacc₀
@@ -342,13 +342,18 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
   have hto_env :=
     envWrite_toBC hpl hacc_full hwl hwr_full (by simp only [Value.toBC])
       hclosed (hmut.consAnonList (held := held)) (hup.consAnonList (held := held))
+  have hlt := Env.lt_curFrame_length_of_findVarPos (hpl.findVarPos_of_closed hclosed)
+  have hbot : (Value.bot none τ).hiddenLists ⊆ (Env.consAnonList held Ω).hiddenLists :=
+    Value.hiddenLists_botNone_subset _ _
+  have hvl := (place_envRead hpl).hiddenLists_subset
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν⟩
   · refine ⟨⟨wf_move_relocate hwf rfl hcompat.symm hwτ hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (hmut.consAnonList (held := held)) (BC.PathElems.bot_not_mem_toLLBCA Pi),
       hanon.write_place hpl_base hclosed.tail_consAnonList hwl_base,
-      hfrozen.write_place hpl_base hclosed.tail_consAnonList hwl_base,
+      Env.OuterFramesViewFrozen.writeHold hview hwl hlt hbot hvl,
+      Env.OuterFramesInitsKept.writeHold hkept hwl hlt hbot hvl,
       Env.HiddenWf.move hhid (place_envRead hpl) hwl⟩, ?_,
       hacyc.move_relocate (hmut.consAnonList (held := held)) hwl⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwl
@@ -1146,7 +1151,6 @@ theorem Copy.frozenValue_of_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hview : BCValueAllFrozenDeep Γ.toLftCtx target.toBC := hto ▸ bcCopy_frozenDeep hcp hτ
   exact ⟨hview, hc.initsFrozen_of_frozenDeep hview⟩
 
-
 private theorem ToBC.frozenDeep
     {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (hto : v.toBC = τ) (hfrozen : v.Frozen Γ) :
@@ -1341,7 +1345,6 @@ private theorem bcCopy_live_frozen {Δ : BC.TyVarCtx} {a b : BC.Value}
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
         exact (ih i (by omega)).2 Γ (h _ (List.getElem_mem (by omega)))
 
-
 private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {s : SymbolId} {b : Bool} {inner : Value} {τ_i_0 τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon inner Ω))
@@ -1493,7 +1496,6 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx}
   | fnPtr hv => cases hv
   | bot ht | mutLoanRight ht | shrLoanRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
-
 
 private theorem Value.SharedCopyFrozenResult.ifThenElse
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ρ : Path}
@@ -2799,6 +2801,13 @@ theorem Copy.nilLists {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           exact ih
       | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h
 
+/-- A value whose hidden lists are all empty lists no hidden lifetime. -/
+theorem Value.NilLists.hiddenLists_eq {w : Value} (h : w.NilLists) : w.hiddenLists = ∅ := by
+  refine Finset.eq_empty_of_forall_notMem fun η hη => ?_
+  obtain ⟨S, T, n, c, a, t, u, ηs, p, hr, hm⟩ := Value.mem_hiddenLists.mp hη
+  rw [h S T n c a t u ηs p hr] at hm
+  simp at hm
+
 /-- Pushing an anonymous value whose ADTs all have empty hidden lists preserves
     `hidden_wf`. -/
 theorem Env.HiddenWf.consAnon_nilLists {Γ : LftCtx} {Ω : Env} {w : Value}
@@ -2901,7 +2910,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy D Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := hinv
   have haccFull :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
         p .immut τ π := by
@@ -2916,7 +2925,11 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   refine ⟨Ω, target,
     EvalOp.copy rfl hpl hcopy rfl,
     ?_, rfl, htoTarget⟩
-  refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen,
+  refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon,
+      Env.OuterFramesViewFrozen.consHeld hview _
+        (by rw [hcopy.nilLists.hiddenLists_eq]; exact Finset.empty_subset _),
+      Env.OuterFramesInitsKept.consHeld hkept _
+        (by rw [hcopy.nilLists.hiddenLists_eq]; exact Finset.empty_subset _),
       by simpa [Env.consAnonList] using hhid.consAnon_nilLists hcopy.nilLists⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow⟩
   exact Env.ClosedCycles.consAnon (w := target) hclosed
@@ -3138,7 +3151,8 @@ theorem operand_sim_held_realization_of_namespace
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon, hfrozen, hhidStack⟩, hclosedStack, hacycFinal⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hviewS, hkeptS, hhidStack⟩, hclosedStack,
+        hacycFinal⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -3175,7 +3189,16 @@ theorem operand_sim_held_realization_of_namespace
       refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
           (by simp [henvLast]) hlenVals hevals
-      · refine ⟨⟨?_, hanon, hfrozen, by simpa [Env.consAnonList] using hhidTuple⟩, ?_, ?_⟩
+      · have hlists : (Env.consAnonList (Value.tuple vals :: held) cur).hiddenLists ⊆
+            (Env.consAnonList (vals.reverse ++ held) cur).hiddenLists := by
+          refine Env.hiddenLists_consAnonList_mono (fun v hv => ?_)
+          rcases List.mem_cons.mp hv with rfl | hv
+          · exact Value.hiddenLists_tuple_subset (fun i hi => Env.hiddenLists_held_subset
+              (List.mem_append_left _ (List.mem_reverse.mpr (List.getElem_mem hi))))
+          · exact Env.hiddenLists_held_subset (List.mem_append_right _ hv)
+        refine ⟨⟨?_, hanon, Env.OuterFramesViewFrozen.consAnonList hviewS rfl hlists,
+          Env.OuterFramesInitsKept.consAnonList hkeptS rfl hlists,
+          by simpa [Env.consAnonList] using hhidTuple⟩, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfTuple
         · exact hclosedTuple
         · exact Env.BorrowDepAcyclic.tuple_of_stack
@@ -3343,7 +3366,8 @@ theorem operand_sim_held_realization_of_namespace
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon, hfrozen, hhidStack⟩, hclosedStack, hacycFinal⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hviewS, hkeptS, hhidStack⟩, hclosedStack,
+        hacycFinal⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -3414,7 +3438,17 @@ theorem operand_sim_held_realization_of_namespace
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
-      · refine ⟨⟨?_, hanon, hfrozen, by simpa [Env.consAnonList] using hhidAdt⟩, ?_, ?_⟩
+      · have hlists : (Env.consAnonList (Value.adt T n true none τargs vals [] none :: held)
+              cur).hiddenLists ⊆ (Env.consAnonList (vals.reverse ++ held) cur).hiddenLists := by
+          refine Env.hiddenLists_consAnonList_mono (fun v hv => ?_)
+          rcases List.mem_cons.mp hv with rfl | hv
+          · exact Value.hiddenLists_adt_subset (fun η hη => by simp at hη)
+              (fun i hi => Env.hiddenLists_held_subset
+                (List.mem_append_left _ (List.mem_reverse.mpr (List.getElem_mem hi))))
+          · exact Env.hiddenLists_held_subset (List.mem_append_right _ hv)
+        refine ⟨⟨?_, hanon, Env.OuterFramesViewFrozen.consAnonList hviewS rfl hlists,
+          Env.OuterFramesInitsKept.consAnonList hkeptS rfl hlists,
+          by simpa [Env.consAnonList] using hhidAdt⟩, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfCons
         · exact hclosedAdt
         · exact Env.BorrowDepAcyclic.cons_of_stack

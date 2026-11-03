@@ -411,18 +411,51 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     hinv.preserve_giveBack_local_dead hborrow hloan hdisj hα₀ hαPending
       htoCurrent htoCore hwrite_b htoRestored hrestoredWf
       hrestoredEndable hα_l hwrite_l hvalid₂
-  /- Neither write can touch an outer frame: both initial anchors are
-     target-dead, whereas endability keeps every source-frozen name live.
-     See `doc/Proofs/llbca.typ`, § Environments. -/
-  have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
-    hinv.outerFrozen.envWrite hborrow hwrite_b
-      (fun hold => (hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hold.1)).elim)
+  /- The framing rule across the two writes: by `Env.framingWritePos_of_dying` both dying
+     places are framing-rule write positions (the borrow's in `Ω`, the loan's in `Ω₁`), and
+     the result lists no new hidden lifetime (`doc/Proofs/llbca.typ`, § Environments). -/
   have hloanRead₁ : EnvRead Ω₁ π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
-  have hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂ :=
-    hfrozen₁.envWrite hloanRead₁ hwrite_l
-      (fun hold => (hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hold.1)).elim)
+  have hdmbLists : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).hiddenLists = ∅ :=
+    Value.hiddenLists_eq_empty_of_noAdt (Value.noAdt_deadMutBorrow _ _ _ _ _)
+  have hposB : Env.FramingWritePos Ω π_b :=
+    Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hinv.outerKept
+      hinv.hiddenListsWf hborrow (fun _ hY => hY.mutBorrow_inv.1) hα₀.not_live
+  have hkept₁ : Env.OuterFramesInitsKept Γ Ω₁ :=
+    hinv.outerKept.envWrite_framing hwrite_b (by rw [hdmbLists]; exact Finset.empty_subset _)
+      hposB
+  have hhw₁ : Env.HiddenListsWf Γ Ω₁ :=
+    ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.write_kept hborrow hwrite_b
+      (Value.ListsKept.of_leaf rfl (fun e => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl))⟩
+  have hposL : Env.FramingWritePos Ω₁ π_l :=
+    Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hkept₁ hhw₁ hloanRead₁
+      (fun _ hY => hY.mutLoan_inv) hα₀.not_live
+  have hcurRead : EnvRead Ω (π_b ++ [PathElem.deref]) current :=
+    hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))
+  have hresLists : restored.hiddenLists ⊆ Ω.hiddenLists :=
+    (hkept (hinv.hiddenListsWf.2.read hcurRead).1).2.trans hcurRead.hiddenLists_subset
+  have hlists₂ : Ω₂.hiddenLists ⊆ Ω.hiddenLists := by
+    intro η hη
+    rcases Finset.mem_union.mp (hwrite_l.hiddenLists_subset hη) with h | h
+    · rcases Finset.mem_union.mp (hwrite_b.hiddenLists_subset h) with h' | h'
+      · exact h'
+      · rw [hdmbLists] at h'
+        exact absurd h' (Finset.notMem_empty _)
+    · cases vis with
+      | false => exact hresLists h
+      | true =>
+          rw [if_pos rfl, Value.hiddenLists_fakeMutLoan] at h
+          exact hresLists h
+  have hview₂ : Env.OuterFramesViewFrozen Γ Ω₂ :=
+    hinv.outerView.envWrite₂_framing hwrite_b hposB hwrite_l hposL hlists₂
+  have hkept₂ : Env.OuterFramesInitsKept Γ Ω₂ :=
+    hinv.outerKept.envWrite₂_framing hwrite_b hposB hwrite_l hposL hlists₂
+  have hcycles₂ : Env.OuterCycleTargetsUnkept Ω₂ :=
+    (hinv.outerCycleTargetsUnkept.envWrite_framing hwrite_b hposB).envWrite_framing
+      hwrite_l hposL
   have hsourceWf :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hloanWf :=
@@ -580,23 +613,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.giveBack_noHardShrBorrow (Γ' := Γ.killSet Alpha)
       hborrow hwrite_b hwrite_l hlinks hnosb
-  have hborrowCur : π_b.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame
-      hinv.outerFrozen hborrow hout
-    exact hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hfrozen.1)
-  have hloanCur : π_l.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame
-      hinv.outerFrozen hloan hout
-    exact hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hfrozen.1)
-  have hpairs₂ : Env.CyclicPairsSameFrame Ω₂ :=
-    Env.CyclicPairsSameFrame.envWrite₂
-      hinv.cyclicPairsSameFrame hinv.wellFormed hwf₂ hwrite_b hwrite_l
-      (Or.inl ⟨hborrowCur, hloanCur⟩)
   exact ⟨⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocal₂.endable,
-    hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable, hpairs₂,
+    hvalid₂, hview₂, hkept₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
+    hwf₂, hlocal₂.anonDroppable, hcycles₂,
     Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
       hborrow hwrite_b ((hwrite_b.read_disjoint hdisj.symm).mpr hloan) hwrite_l
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow

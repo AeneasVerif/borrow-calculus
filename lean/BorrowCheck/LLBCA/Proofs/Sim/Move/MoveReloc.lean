@@ -137,30 +137,6 @@ theorem Value.AllValidLifetimes.write {Γ : BC.LftCtx} {w w' nt : Value}
           rw [hget] at hal_i
           exact ⟨hα, hτ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt), hη⟩
 
-/-- **The *outer frames are frozen* invariant transports across an environment
-    write.** The written binding is the root of the path; if it lies outside the
-    current frame it was frozen, hence so was the value read at the path, and
-    the rule-specific hypothesis `hnew` turns that into frozenness of the value
-    written back. See `doc/Proofs/llbca.typ`, § Environments. -/
-theorem Env.OuterFramesFrozen.envWrite {Γ : LftCtx} {Ω Ω' : Env}
-    {π : Path} {old new : Value}
-    (h : Env.OuterFramesFrozen Γ Ω)
-    (hread : EnvRead Ω π old)
-    (hwrite : EnvWrite Ω π new Ω')
-    (hnew : Value.FrozenLifetimes Γ old → Value.FrozenLifetimes Γ new) :
-    Env.OuterFramesFrozen Γ Ω' := by
-  cases hread with
-  | @base root hlook hreadValue =>
-      cases hwrite with
-      | @base root' out hlook' hwriteValue hΩ =>
-          have hroot : root' = root :=
-            Option.some.inj (hlook'.symm.trans hlook)
-          subst hroot
-          subst hΩ
-          refine h.update hlook (fun hfrozenRoot => ?_)
-          exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue.eraseHidden.eraseCyclicSets
-            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue.eraseHidden.eraseCyclicSets))
-
 /-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
     shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
     some index works, it preserves the ambient one. The mutable-borrow step

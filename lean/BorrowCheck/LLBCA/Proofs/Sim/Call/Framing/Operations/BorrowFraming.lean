@@ -119,13 +119,11 @@ theorem hiddenWrap_framed {Γ₀ : LftCtx} {Ω Ω' : Env} {π : Path} {v : Value
       (read_payloads_var_frozen hvars hr (by simp [varPayloads]))
       (fun h => ⟨Or.inl rfl, h⟩))
 
-/-- A write that changes neither the BC image nor the erased value of the
+/-- A write that changes neither the BC image nor the initial-lifetime checks of the
 overwritten value transports every binding. -/
 theorem erasedEq_write_frameTransport {Ω Ω' : Env} {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hbc : new.toBC = old.toBC)
-    (he : new.eraseHiddenLoanLifetimes.eraseCyclicSets =
-      old.eraseHiddenLoanLifetimes.eraseCyclicSets) :
+    (hbc : new.toBC = old.toBC) (hin : InitsTransport old new) :
     FrameTransport Ω Ω' := by
   cases hw with
   | @base root target hl hwr hΩ =>
@@ -147,10 +145,12 @@ theorem erasedEq_write_frameTransport {Ω Ω' : Env} {π : Path} {old new : Valu
           · subst i
             simp only [List.getElem_set_self]
             rw [(List.getElem?_eq_some_iff.mp hg).2]
-            refine ⟨rfl, hwr.toBC_congr hrd hbc, fun Ξ hv => ?_⟩
-            exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
-              (he ▸ Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets)
-          · simp [Ne.symm hpos]
+            exact ⟨rfl, fun _ _ => ⟨hwr.toBC_congr hrd hbc, ⟨fun F X =>
+              ⟨fun h => h.write_node hrd hwr fun h' => (hin.inits F _).1 h',
+                fun h => h.write_node hrd hwr fun h' => (hin.inits F _).2 h'⟩,
+              fun S h => h.write_node hrd hwr fun h' => hin.heads S h'⟩⟩⟩
+          · rw [List.getElem_set_ne (Ne.symm hpos)]
+            exact BindingTransport.refl _
 
 /-- Enlarging stored cyclic sets transports every binding. -/
 theorem enlargeCyclicSets_frameTransport {Γ : LftCtx} {Ω Ω' : Env}
@@ -166,9 +166,18 @@ theorem enlargeCyclicSets_frameTransport {Γ : LftCtx} {Ω Ω' : Env}
         | true => simp [Value.toBC]
         | false => simp [Value.toBC]
       exact (erasedEq_write_frameTransport hb hwb (by simp [Value.toBC])
-        (by simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets])).trans
+        ⟨fun _ _ => ⟨fun _ => .cyclicMutBorrow rfl, fun _ => .cyclicMutBorrow rfl⟩,
+          fun _ h => Value.KeptHeadsIn.of_unkept_children (fun x hx => h [] _ (.base rfl rfl) x hx)
+          fun e c hc => .of_unkeptEdge hc (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp_all [Value.childAt, Value.unkeptEdge])⟩).trans
         (erasedEq_write_frameTransport (hwb.enlargeMut_loan_read hb hl) hwl hbc
-          (by simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]))
+          ⟨fun _ _ => ⟨fun _ => .cyclicMutLoan rfl, fun _ => .cyclicMutLoan rfl⟩,
+            fun _ h => Value.KeptHeadsIn.of_leaf (fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun x hx => h [] _ (.base rfl rfl) x hx)⟩)
   | @reserved π_l π_b vis _ _ _ _ _ _ _ _ _ _ _ _ _ _ hl hb _ _ hwl hwb =>
       have hbc : ∀ {ℓ A A' β₀ β τ_f τs v},
           (Value.cyclicResLoan vis ℓ A' β₀ β τ_f τs v).toBC =
@@ -177,10 +186,20 @@ theorem enlargeCyclicSets_frameTransport {Γ : LftCtx} {Ω Ω' : Env}
         | true => simp [Value.toBC]
         | false => simp [Value.toBC]
       exact (erasedEq_write_frameTransport hl hwl hbc
-        (by simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets])).trans
+        ⟨fun _ _ => ⟨fun h => .cyclicResLoan rfl h.cyclicResLoan_inv,
+          fun h => .cyclicResLoan rfl h.cyclicResLoan_inv⟩,
+          fun _ h => Value.KeptHeadsIn.of_unkept_children (fun x hx => h [] _ (.base rfl rfl) x hx)
+          fun e c hc => .of_unkeptEdge hc (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp_all [Value.childAt, Value.unkeptEdge])⟩).trans
         (erasedEq_write_frameTransport (hwl.enlargeRes_borrow_read hl hb) hwb
           (by simp [Value.toBC])
-          (by simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]))
+          ⟨fun _ _ => ⟨fun _ => .cyclicResBorrow rfl, fun _ => .cyclicResBorrow rfl⟩,
+            fun _ h => Value.KeptHeadsIn.of_leaf (fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+          (fun x hx => h [] _ (.base rfl rfl) x hx)⟩)
 
 /-- Enlarging stored cyclic sets keeps original opaque provenance: the
 rewritten values have the same payloads and the same frozenness. -/

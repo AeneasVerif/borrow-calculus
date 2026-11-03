@@ -365,9 +365,10 @@ private theorem source_statement_step
           have hnotOut := hsaved.toBC_symbols_not_mem hnotSaved
           have hsaved' : FrameTransport saved (E.expandFn s_r c).outFrames := by
             rw [Env.expand_outFrames]
-            have hnot : ∀ q ∈ saved.bindings, s_r ∉ q.2.toBC.symbols :=
-              fun q hq hm => hnotSaved (Env.symbols_of_mem hq
-                (Value.toBC_symbols_subset q.2 hm))
+            have hnot : ∀ (x : String) (v : Value), (.named x, v) ∈ saved.bindings →
+                s_r ∉ v.toBC.symbols :=
+              fun x v hq hm => hnotSaved (Env.symbols_of_mem hq
+                (Value.toBC_symbols_subset v hm))
             exact hsaved.expandFn hnot hguardsOut
           have hf' : FrameTransport E.outFrames (E.expandFn s_r c).outFrames := by
             rw [Env.expand_outFrames]

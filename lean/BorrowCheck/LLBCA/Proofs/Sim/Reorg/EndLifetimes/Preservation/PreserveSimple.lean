@@ -145,7 +145,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewCovered :
       old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
+        c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
@@ -213,11 +214,11 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   have hend' := hstep.endTarget hend
   have hvalid' := hstep.allValid hinv.allValid
   exact ⟨⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocalPres.endable,
-    hvalid', hstep.outerFramesFrozen hinv.outerFrozen,
+    hvalid', hstep.outerFramesView hinv.outerView,
+    hstep.outerFramesKept hinv.outerKept,
     ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
-    Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite,
+    hstep.outerCycleTargets hinv.outerCycleTargetsUnkept,
     hstep.cyclicResPairsUnderVar hinv.cyclicResPairsUnderVar hinv.wellFormed
       Finset.inter_subset_right hwf',
     (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
@@ -254,10 +255,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (BC.Subtype.trans hw.2.2.2 (.mutLoan rfl rfl (le_normalizeL β) (.refl rfl)))
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.activatedResLoan hread hmem hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw).unseal) ?_ ?_ (fun h => h) ?_ hsub ?_
       · intro Α inside hf
@@ -312,10 +316,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.refl rfl)))
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.activatedResBorrow hread hmem hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw).unseal) ?_ ?_ (fun h => h) ?_ hsub ?_
       · intro Α inside hf
@@ -358,10 +365,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           hw.2.2.2.2.2.2.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.resLoanKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw).unseal) ?_ ?_ (fun h => h) ?_ hsub ?_
       · intro Α inside hf
@@ -410,7 +420,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (subtypeSequence.seal_iff.mpr hw.2.2.2.2.1) (.refl rfl) hw.2.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
+        (hnewCovered := Value.HardCovered.of_head id (fun _ _ h => by simp [Value.childAt] at h)
+          (fun _ _ h => by simp [Value.childAt] at h))
         (.resBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw).unseal) ?_ ?_ (fun h => h) ?_ hsub ?_
       · intro Α inside hf
@@ -451,7 +462,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (.refl rfl) (subtypeSequence.seal_iff.mpr hw.2.2.2.2.1)
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
+        (hnewCovered := Value.HardCovered.of_head id (fun _ _ h => by simp [Value.childAt] at h)
+          (fun _ _ h => by simp [Value.childAt] at h))
         (.cyclicResBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw).unseal) ?_ ?_ (fun h => h) ?_ hsub ?_
       · intro Α inside hf
@@ -532,7 +544,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
+        (hnewCovered := Value.HardCovered.of_head id (fun _ _ h => by simp [Value.childAt] at h)
+          (fun _ _ h => by simp [Value.childAt] at h))
         (.deadMutBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | deadShrBorrow hread hmem hwrite =>
@@ -584,7 +597,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simpa only [Value.toBC] using
           BC.SubtypeM.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
+        (hnewCovered := Value.HardCovered.of_head id (fun _ _ h => by simp [Value.childAt] at h)
+          (fun _ _ h => by simp [Value.childAt] at h))
         (.deadShrBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
@@ -631,7 +645,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead Finset.inter_subset_right
           hfrozen.2.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
+        (hnewCovered := Value.HardCovered.of_head id (fun _ _ h => by simp [Value.childAt] at h)
+          (fun _ _ h => by simp [Value.childAt] at h))
         (.shrBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | shrLoan hread hmem hdead hwrite =>
@@ -705,10 +720,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         · exact ⟨Or.inl hvis, hfrozen.2⟩
         · exact (frozenOpt_not_dead Finset.inter_subset_right hα hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.shrLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
@@ -766,10 +784,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | deref => exact h
           | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | cyclicMutBorrowKeep hread hmem hwrite =>
@@ -825,10 +846,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | cycle => exact h
           | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.cyclicMutBorrowKeep hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | fakeMutLoan hread hmem hdead hwrite =>
@@ -874,10 +898,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
-        (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
+        (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
           cases e with
           | loan => exact h
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+          (fun e _ h hk hu => hk (hu.transfer (by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl) h)))
         (.fakeMutLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
   | cyclicMutLoan hread hmem hdead hwrite =>
@@ -936,7 +963,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewCovered := Value.HardCovered.of_head
           (fun _ => by simp only [Value.HardHeadLive, BC.LftLiveOpt])
-          fun _ _ h => by simp [Value.childAt] at h)
+          (fun _ _ h => by simp [Value.childAt] at h) (fun _ _ h => by simp [Value.childAt] at h))
         (.cyclicMutLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd
         (fun _ => by simp only [Value.NoHardPendingIn, BC.LftLiveOpt]) hnewFrozen hsub hback

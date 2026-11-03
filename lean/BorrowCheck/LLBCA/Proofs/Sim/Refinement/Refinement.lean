@@ -35,21 +35,8 @@ theorem EnvWrite.root_eq {Ω Ω' : Env} {i : Nat} {v v' : Value}
     Ω' = Ω.update i v' :=
   hwrite.det (.base hlook (.base rfl rfl) rfl)
 
-/-- A checked root replacement respects the frozen outer frames, whether the
-    selected binding lies in the current frame or an outer frame. -/
-theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
-    (h : CheckBinding D Δ Γ Ω i v') (hlook : Ω.lookup i = some v)
-    (hf : Env.OuterFramesFrozen Γ Ω) :
-    Env.OuterFramesFrozen Γ (Ω.update i v') := by
-  by_cases hi : i < Ω.curFrame.bindings.length
-  · exact hf.update_of_lt hi
-  · obtain ⟨b, old, hget, hwf, hal, hmb, hsb, hforget, hfrozen⟩ := h
-    exact hf.update hlook (fun _ => hfrozen (Nat.le_of_not_gt hi))
-
-/-- `CheckBinding.outerFramesFrozen` for the framing rule: a root replacement that lists no new
-    hidden lifetime respects it, provided an outer root is replaced by a value satisfying it
-    (the outer-frame clause of `CheckBinding` restated in the framing-rule vocabulary). -/
+/-- The framing rule survives a root replacement that lists no new hidden lifetime, provided an
+    outer root is replaced by a value satisfying it. -/
 theorem Env.OuterFramesViewFrozen.checkedUpdate {Γ : LftCtx} {Ω : Env} {i : Nat}
     {v v' : Value} (hlook : Ω.lookup i = some v) (hf : Env.OuterFramesViewFrozen Γ Ω)
     (hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists)
@@ -59,6 +46,59 @@ theorem Env.OuterFramesViewFrozen.checkedUpdate {Γ : LftCtx} {Ω : Env} {i : Na
   by_cases hi : i < Ω.curFrame.bindings.length
   · exact hf.update_of_lt hi hlists
   · exact hf.update hlook hlists (fun _ _ _ _ => hnew (Nat.le_of_not_gt hi))
+
+/-- `Env.OuterFramesViewFrozen.checkedUpdate` for the third conjunct of the framing rule. -/
+theorem Env.OuterFramesInitsKept.checkedUpdate {Γ : LftCtx} {Ω : Env} {i : Nat}
+    {v v' : Value} (hlook : Ω.lookup i = some v) (hf : Env.OuterFramesInitsKept Γ Ω)
+    (hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists)
+    (hnew : Ω.curFrame.bindings.length ≤ i →
+      v'.InitsKept Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists)) :
+    Env.OuterFramesInitsKept Γ (Ω.update i v') := by
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · exact hf.update_of_lt hi hlists
+  · exact hf.update hlook hlists (fun _ _ _ => hnew (Nat.le_of_not_gt hi))
+
+/-- A checked root replacement that lists no new hidden lifetime respects the framing rule,
+    whether the selected binding lies in the current frame or an outer frame. -/
+theorem CheckBinding.outerFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
+    (h : CheckBinding D Δ Γ Ω i v') (hlook : Ω.lookup i = some v)
+    (hview : Env.OuterFramesViewFrozen Γ Ω) (hkept : Env.OuterFramesInitsKept Γ Ω)
+    (hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesViewFrozen Γ (Ω.update i v') ∧
+      Env.OuterFramesInitsKept Γ (Ω.update i v') := by
+  obtain ⟨b, old, hget, -, -, -, -, -, hfr⟩ := h
+  have hlookOld : Ω.lookup i = some old := by
+    simp only [Env.lookup, hget, Option.map_some]
+  have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
+  subst old
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · exact ⟨hview.update_of_lt hi hlists, hkept.update_of_lt hi hlists⟩
+  · have hge := Nat.le_of_not_gt hi
+    refine ⟨hview.update hlook hlists fun x hm hv hf => ?_,
+      hkept.update hlook hlists fun x hm hk => ?_⟩
+    · obtain ⟨h₁, h₂, -⟩ := hfr hge hv hf (hkept x v hm)
+      exact ⟨h₁, h₂⟩
+    · obtain ⟨hv, hf⟩ := hview x v hm
+      exact (hfr hge hv hf hk).2.2
+
+/-- An environment whose every ADT read comes back to an ADT read of `Ω` with the same hidden
+    list lists no new hidden lifetime. -/
+theorem Env.hiddenLists_subset_of_adtReads {Ω Ω' : Env} (g : Path → Path)
+    (hread : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      EnvRead Ω' π (.adt T n cons αs? τs υs ηs τ_h_0?) →
+      ∃ T₀ n₀ cons₀ αs₀ τs₀ υs₀ τ₀, EnvRead Ω (g π) (.adt T₀ n₀ cons₀ αs₀ τs₀ υs₀ ηs τ₀)) :
+    Ω'.hiddenLists ⊆ Ω.hiddenLists := by
+  intro η hη
+  obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists.mp hη
+  obtain ⟨Q, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hm⟩ := Value.mem_hiddenLists.mp hηp
+  obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hp
+  have hl : Ω'.lookup i = some p.2 := by
+    simp only [Env.lookup, List.getElem?_eq_getElem hi, hget, Option.map_some]
+  obtain ⟨_, _, _, _, _, _, _, hr₀⟩ := hread (π := ⟨i, Q⟩) (.base hl hr)
+  exact hr₀.hiddenLists_subset (Value.mem_hiddenLists_adt hm)
 
 /-- A checked root replacement supplies local guards for every output binding;
     all outgoing pointers here are still checked against the source. -/
@@ -85,11 +125,11 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact ⟨hwf', hal, hmb, hsb, hforget⟩
 
 /-- The per-step fact of a refinement step from `Ω` to `Ω'` that the generators do not
-    provide: `hidden_wf` is preserved. The construction sites establish it from the hidden
-    lists kept or dropped binding-wise and the named BC views of `Ω'` avoiding the hidden
-    lifetimes (`Env.HiddenWf.of_kept`). Proof-only. -/
+    provide: `hidden_wf` is preserved and no new hidden lifetime is listed. The construction
+    sites establish it from the hidden lists kept or dropped binding-wise and the named BC
+    views of `Ω'` avoiding the hidden lifetimes (`Env.HiddenWf.of_kept`). Proof-only. -/
 def DirectRefine.HiddenSafe (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
-  Env.HiddenWf Γ Ω → Env.HiddenWf Γ Ω'
+  Env.HiddenWf Γ Ω → Env.HiddenWf Γ Ω' ∧ Ω'.hiddenLists ⊆ Ω.hiddenLists
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. This includes anonymous and outer-frame bindings. -/
@@ -108,20 +148,23 @@ theorem DirectRefine.physical_preserves
   have hclosed : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
-  have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
-  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen⟩ := hcheck
+  have hhid : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  have hΩ := hwrite.root_eq hlook
+  subst Ω'
+  obtain ⟨hhid', hlists⟩ := hsafe hhid
+  obtain ⟨hview, hkept⟩ := hcheck.outerFrames hlook
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerView)
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerKept) hlists
+  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, -⟩ := hcheck
   have hlookOld : Ω.lookup i = some old := by
     simp only [Env.lookup, hget, Option.map_some]
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
   subst old
   have hbindings :=
     RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
-  have hΩ := hwrite.root_eq hlook
-  subst Ω'
-  have hhid : Env.HiddenWf Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
   exact hbindings.simInvariant_of_permissive_hiddenWf hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf (hsafe hhid)
+    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hview hkept hhid'
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -173,7 +216,17 @@ theorem DirectRefine.initial_preserves
   have henv := hroot.initialViews hlook (InitialViews.of_write hread hsub hwrite)
   have hΩ := hroot.root_eq hlook
   subst Ω'
-  have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
+  have hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists := by
+    refine Env.hiddenLists_subset_of_adtReads id fun hr => ?_
+    cases hr with
+    | base hlook' hread' =>
+        obtain ⟨v₀, hlook₀, hrel⟩ := henv.lookup_back hlook'
+        obtain ⟨r, hr', hrel'⟩ := hrel.read_back hread'
+        obtain ⟨cs, rfl, -⟩ := hrel'.invert_back
+        exact ⟨_, _, _, _, _, cs, _, .base hlook₀ hr'⟩
+  obtain ⟨hview, hkept⟩ := hcheck.outerFrames hlook
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerView)
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerKept) hlists
   have hguards := hcheck.bindings hwf hinv.core.anonDroppable
   have hwf' := henv.wellFormed hwf.toWellFormed
     (fun p hp => (hguards p hp).1)
@@ -181,7 +234,9 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf, ?_⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, by simpa only [Env.consAnonList_nil] using hview,
+    by simpa only [Env.consAnonList_nil] using hkept, ?_⟩, ?_,
+    henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -257,7 +312,14 @@ theorem DirectRefine.current_preserves
   have henv := hroot.currentViews hlook (CurrentViews.of_write hspine hc hwrite)
   have hΩ := hroot.root_eq hlook
   subst Ω'
-  have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
+  have hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists := by
+    refine Env.hiddenLists_subset_of_adtReads id fun hr => ?_
+    obtain ⟨r, hr', hrel⟩ := henv.read_back hr
+    obtain ⟨cs, rfl, -⟩ := hrel.symm.adt
+    exact ⟨_, _, _, _, _, cs, _, hr'⟩
+  obtain ⟨hview, hkept⟩ := hcheck.outerFrames hlook
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerView)
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerKept) hlists
   have hguards := hcheck.bindings hwf hinv.core.anonDroppable
   have hwf' := henv.wellFormed hwf.toWellFormed
     (fun p hp => (hguards p hp).1)
@@ -265,7 +327,9 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf, ?_⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, by simpa only [Env.consAnonList_nil] using hview,
+    by simpa only [Env.consAnonList_nil] using hkept, ?_⟩, ?_,
+    henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -315,14 +379,23 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq
   subst old
-  have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
+  have hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists := by
+    refine Env.hiddenLists_subset_of_adtReads id fun hr => ?_
+    obtain ⟨r, hr', hrel⟩ := henv.read_back hr
+    obtain ⟨q, αs₀, cs, rfl, -, -⟩ := hrel.invert_back
+    exact ⟨_, _, q, αs₀, _, cs, _, hr'⟩
+  obtain ⟨hview, hkept⟩ := hcheck.outerFrames hlook
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerView)
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerKept) hlists
   have hguards := hcheck.bindings hwf hinv.core.anonDroppable
   have hpairs' := CyclicPairs.update_bindings hwf.toWellFormed hclosed hget hpairs
   have hwf' := henv.wellFormed_of_currentForget hwf.toWellFormed
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf, ?_⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, by simpa only [Env.consAnonList_nil] using hview,
+    by simpa only [Env.consAnonList_nil] using hkept, ?_⟩, ?_,
+    henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -368,11 +441,15 @@ theorem DirectRefine.cyclic_hiddenSafe
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq
   subst old
-  refine hhid.transferLists id ?_ (fun _ _ he => he) (hhid.named_update hget hlft)
-  intro π T n cons αs? τs υs ηs τ_h_0? hr
-  obtain ⟨r, hr', hrel'⟩ := henv.read_back hr
-  obtain ⟨q, αs₀, cs, rfl, -, -⟩ := hrel'.invert_back
-  exact ⟨T, n, q, αs₀, τs, cs, τ_h_0?, hr'⟩
+  refine ⟨hhid.transferLists id ?_ (fun _ _ he => he) (hhid.named_update hget hlft),
+    Env.hiddenLists_subset_of_adtReads id fun hr => ?_⟩
+  · intro π T n cons αs? τs υs ηs τ_h_0? hr
+    obtain ⟨r, hr', hrel'⟩ := henv.read_back hr
+    obtain ⟨q, αs₀, cs, rfl, -, -⟩ := hrel'.invert_back
+    exact ⟨T, n, q, αs₀, τs, cs, τ_h_0?, hr'⟩
+  · obtain ⟨r, hr', hrel'⟩ := henv.read_back hr
+    obtain ⟨q, αs₀, cs, rfl, -, -⟩ := hrel'.invert_back
+    exact ⟨_, _, q, αs₀, _, cs, _, hr'⟩
 
 /-- A write of a value without ADT whose BC view adds no lifetime to the BC view of the
     overwritten value preserves `hidden_wf`. -/
@@ -396,7 +473,12 @@ theorem EnvWrite.leaf_hiddenSafe {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old n
       have hsubset := hw.toBC_lifetimes_subset_of (S := ∅) hr
         (by simpa only [Finset.union_empty] using hlft)
       rw [Finset.union_empty] at hsubset
-      exact hhid.update_of_subset hget (hw.listsKept_noAdt hnew) hsubset
+      refine ⟨hhid.update_of_subset hget (hw.listsKept_noAdt hnew) hsubset, ?_⟩
+      intro η hη
+      rcases Finset.mem_union.mp (Env.hiddenLists_update_subset Ω π.pos out hη) with h | h
+      · exact h
+      · obtain ⟨hlw, -⟩ := hhid.listsWf.2.read (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl))
+        exact Env.hiddenLists_subset_of_lookup hlook ((hw.listsKept_noAdt hnew hlw).2 h)
 
 private theorem values_closed_of_mem {τs : List BC.Value} {τ : BC.Value}
     (hc : BC.Values.ClosedIn [] τs) (hm : τ ∈ τs) : τ.Closed := by
@@ -515,7 +597,7 @@ theorem DirectRefine.preserves
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hhid : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
-  have hnamed := (hsafe hhid).2.2
+  have hnamed := (hsafe hhid).1.2.2
   cases h with
   | physical hlook hs hc hw =>
       exact DirectRefine.physical_preserves hinv hlook hs hc hw hsafe

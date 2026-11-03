@@ -105,13 +105,35 @@ theorem store_held_result
                 have hcons : Env.ClosedCycles (Env.consAnon old (Ω.update i_l new)) :=
                   Env.ClosedCycles.consAnon hclosedUpdated hclosedOld
                 simpa only [Env.pushAnon, Env.consAnon] using hcons
+              obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
+              have hlistsD : ((Ω.update i_l new).pushAnon old).hiddenLists ⊆
+                  (Env.consAnonList [v] Ω).hiddenLists := by
+                intro η hη
+                obtain ⟨q, hq, hηq⟩ := Env.mem_hiddenLists.mp hη
+                rw [Env.bindings_pushAnon] at hq
+                rcases List.mem_cons.mp hq with rfl | hq
+                · exact Env.mem_hiddenLists_consAnonList.mpr
+                    (Or.inr ((place_envRead hp).hiddenLists_subset hηq))
+                · rcases Finset.mem_union.mp
+                    (hwrite.hiddenLists_subset (Env.mem_hiddenLists.mpr ⟨q, hq, hηq⟩)) with h | h
+                  · exact Env.mem_hiddenLists_consAnonList.mpr (Or.inr h)
+                  · exact Env.mem_hiddenLists_consAnonList.mpr (Or.inl ⟨v, by simp, h⟩)
+              have hXD : Γ.hidden \ (Env.consAnonList [v] Ω).hiddenLists ⊆
+                  Γ.hidden \ ((Ω.update i_l new).pushAnon old).hiddenLists :=
+                Finset.sdiff_subset_sdiff (subset_refl _) hlistsD
+              have hmemD : ∀ (x : String) (w : Value),
+                  (.named x, w) ∈ ((Ω.update i_l new).pushAnon old).outFrames.bindings →
+                  (.named x, w) ∈ (Env.consAnonList [v] Ω).outFrames.bindings := by
+                intro x w hm
+                rw [hout] at hm
+                rwa [Env.outFrames_consAnonList]
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
                   Env.AnonDroppable.pushAnon
                     (Env.AnonDroppable.write_place hinv.core.anonDroppable hp
                       hclosed.tail_consAnon hwrite) hforget,
-                  Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
-                    hclosed.tail_consAnon hwrite) _,
+                  hinv.core.outerView.of_subset (subset_refl _) hXD hmemD,
+                  hinv.core.outerKept.of_subset (subset_refl _) hXD hmemD,
                   by
                     have hhid₁ : Env.HiddenWf Γ (Env.consAnon v Ω) := hinv.core.hiddenWf
                     have h3 : ∀ x w, (BC.Binder.named x, w) ∈ Ω.bindings →
@@ -123,7 +145,6 @@ theorem store_held_result
                       (Env.namedAvoid_update_union h3 hlook
                         (hwrite_new.toBC_lifetimes_subset hread.toRead) hvH)⟩,
                   hclosedOut, hacyc⟩
-              obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩
               simpa using himage

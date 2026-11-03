@@ -143,28 +143,6 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
       · exact ending_preserves_var_frozen havoid hs.2 (hf p (List.mem_cons_self ..)) hr
       · exact ih (fun r hr => hf r (List.mem_cons_of_mem _ hr)) q hq hr
 
-/-- Original outer-frame validity survives actual metadata ending. It is
-separate from the stronger frozen-payload predicate used for type variables. -/
-theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
-    {Ω Ω' : Env}
-    (he : Env.EndLifetimes D Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
-    (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω' := by
-  have hp := Env.forall₂_outFrames_bindings Ω.elems Ω'.elems he.1 he.2
-  have hn : ∀ p ∈ Ω.outFrames.bindings, p.2.noLifetimeFor Ξ :=
-    fun p hp => hnone p (Env.mem_bindings_of_mem_outFrames hp)
-  unfold Env.OuterFramesFrozen at hf ⊢
-  generalize Ω.outFrames.bindings = bs at hp hf hn
-  generalize Ω'.outFrames.bindings = bs' at hp ⊢
-  induction hp with
-  | nil => intro p hp; simp at hp
-  | @cons p p' bs bs' hs ht ih =>
-      intro q hq
-      rcases List.mem_cons.mp hq with rfl | hq
-      · exact ending_preserves_frozenLifetimes (hn p (List.mem_cons_self ..)) hs.2
-          (hf p (List.mem_cons_self ..))
-      · exact ih (fun r hr => hf r (List.mem_cons_of_mem _ hr))
-          (fun r hr => hn r (List.mem_cons_of_mem _ hr)) q hq
-
 end BorrowCheck.LLBCA.Call
 
 end

@@ -2900,11 +2900,11 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       h.core.wellFormedAndLive,
     Env.AnonDroppable.addLive hfresh h.core.wellFormedAndLive
       h.core.hiddenWf.listsUnconstrained_of_mem h.core.anonDroppable,
-    /- `Γ.addLive α` grows the live set only, so `Γ.frozen` — the whole content
-       of the *outer frames are frozen* invariant — is untouched
-       (`doc/Proofs/llbca.typ`, § Environments: `Reorg-FreshLifetime` leaves `Ω`
-       alone and only grows `Γ`). -/
-    Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) (fun _ hα => hα) h.core.outerFrozen,
+    /- `Γ.addLive α` grows the live set only, so `Γ.frozen` and the hidden set — the
+       content of the framing rule — are untouched (`doc/Proofs/llbca.typ`,
+       § Environments: `Reorg-FreshLifetime` leaves `Ω` alone and only grows `Γ`). -/
+    Env.OuterFramesViewFrozen.mono (Γ := Γ) (fun _ hα => hα) (fun _ hα => hα) h.core.outerView,
+    Env.OuterFramesInitsKept.mono (Γ := Γ) (fun _ hα => hα) (fun _ hα => hα) h.core.outerKept,
     h.core.hiddenWf.ctx ⟨fun _ hη => Finset.mem_insert_of_mem (h.core.hiddenWf.1.1 hη),
       h.core.hiddenWf.1.2.1, h.core.hiddenWf.1.2.2⟩ rfl⟩,
     h.closedCycles, h.borrowDepAcyclic⟩

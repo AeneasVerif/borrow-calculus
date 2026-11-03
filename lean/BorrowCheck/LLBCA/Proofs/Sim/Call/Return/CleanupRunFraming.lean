@@ -81,7 +81,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
     (hd : Env.AnonDroppable D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hf : Env.OuterFramesFrozen Γ Ω)
+    (hview : Env.OuterFramesViewFrozen Γ Ω) (hkept : Env.OuterFramesInitsKept Γ Ω)
     (hhid : Env.HiddenWf Γ Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -92,14 +92,9 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hretarget := Env.dropDeadHidden_retargets hw
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
-  have houter : Env.OuterFramesFrozen Γ Ω.dropDeadHidden := by
-    intro p hp
-    rw [Env.outFrames_bindings_dropDeadHidden] at hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact Value.AllValidLifetimes.erase_dropDeadHidden (hf q hq)
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariant_of_permissive_hiddenWf hw.declsWf hw hd hc hacyc houter
-      (Env.dropDeadHidden_hiddenWf hw.declsWf hw hhid),
+    hretarget.simInvariant_of_permissive_hiddenWf hw.declsWf hw hd hc hacyc
+      hview.dropDeadHidden hkept.dropDeadHidden (Env.dropDeadHidden_hiddenWf hw.declsWf hw hhid),
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Actual Reorg-EndLifetimes realization with original opaque provenance.
@@ -125,14 +120,16 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hnone hclosed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => LftCtx.hiddenFrozen_killSet_live hgroup hi.hiddenKillLive (hf ha)) hmetadata hvf
-  have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
+  have hview' := Env.OuterFramesViewFrozen.endLifetimes hif.outerView hif.group hnone hmetadata
+    hw'.bindingsWf hw'.allLive
+  have hkept' := Env.OuterFramesInitsKept.endLifetimes hif.outerKept hif.group hnone hmetadata
   have hhid0 : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
   have hhidFin : Env.HiddenWf (Γ.killSet Alpha) Ω_f :=
     ReorgEnd.hiddenWf hsteps (Env.HiddenWf.killSet hhid0 hdisj) (hif.hiddenListsWf.killSet hdisj).1
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hview' hkept'
       (hhidFin.endLifetimes hmetadata hnone hhidFin.1.1) hv'
   have hrun : Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hdisj hi.endableDying rfl hsteps hnone hclosed hmetadata)

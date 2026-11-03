@@ -60,10 +60,12 @@ private theorem Env.ReorgInvariant.headSource
     {π : Path} {v : Value} {Α : BC.LftSet} {a : Lifetime} (hr : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
     (hd : BC.LftDead (Γ.killSet Alpha) (some a))
-    (hreal : v.FrozenLifetimes Γ → a ∈ Γ.hiddenFrozen.frozen)
+    (hcases : π.pos < Ω.curFrame.bindings.length ∨
+      ∃ b root, Ω.bindings[π.pos]? = some (b, root) ∧
+        (b = .anon ∨ ¬ Value.KeptPath root π.projs v))
     (hnh : v.HardHeadLive (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
     BCValueEndableSource D Δ Γ Alpha v.toBC :=
-  (hinv.endableEvidence_of_deadReal hr hd hreal hnh).toSource hinv.wellFormed.declsWf hwf
+  (hinv.endableEvidence_of_deadReal hr hd hcases hnh).toSource hinv.wellFormed.declsWf hwf
     (hinv.allValid.read hr)
 
 /-- The kill-step context of `endable_dying` with `V = ∅` is the context itself, by the
@@ -81,11 +83,9 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v.toBC τ_p := by
   have hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := hd.not_live
-  have hcur : π.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hr hout
-    exact hα₀ (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hfrozen.1)
-  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v,
+  rcases hinv.envRead_endableTargetFact hr
+      (Env.dyingTarget_cases_mutBorrow hinv.group hinv.hiddenKillLive hinv.outerKept
+        hinv.hiddenListsWf hr hα₀) (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v,
       rfl⟩) with
     ⟨α'₀, α', τ'_p_0, τ'_p, current', heq, htype⟩ | ⟨vis', α'₀, α', τ'_f, τs', heq, -⟩
   · injection heq
@@ -115,7 +115,9 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       intro hd
       obtain ⟨π, hr⟩ := hr
-      have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h.1)
+      have hs := hinv.headSource hr hwf hd
+        (Env.dyingTarget_cases hinv.group hinv.hiddenKillLive hinv.outerKept hinv.hiddenListsWf hr
+          (fun _ hY => hY.mutLoan_inv) hd.not_live) (fun h => h.1)
       cases vis with
       | true =>
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf
@@ -162,7 +164,9 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr
       refine ⟨fun hd => ?_, fun hd => hinv.pending_resBorrow_return hr hd⟩
-      have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h.1)
+      have hs := hinv.headSource hr hwf hd
+        (Env.dyingTarget_cases hinv.group hinv.hiddenKillLive hinv.outerKept hinv.hiddenListsWf hr
+          (fun _ hY => hY.resBorrow_inv.1) hd.not_live) (fun h => h.1)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       cases res with
@@ -181,7 +185,8 @@ private theorem Value.endableDying_of_read
       obtain ⟨π, hr⟩ := hr
       intro hd
       refine ⟨hinv.pending_cyclicResBorrow_return hr hd, ?_⟩
-      have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h)
+      have hs := hinv.headSource hr hwf hd
+        (hinv.outerCycleTargetsUnkept.framingWritePos hr (by simp)).dyingCases (fun h => h)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       simp only [Value.toBC, BCValueChildSources] at hc
@@ -204,7 +209,9 @@ private theorem Value.endableDying_of_read
           exact killStep_ext _
         · rw [Finset.sdiff_self]
           exact h.2.extendC_leSet_empty _
-      · have hs := hinv.headSource hr hwf hd (fun hf => hf.2.2.1) (fun h => h.2)
+      · have hs := hinv.headSource hr hwf hd
+          (Env.dyingTarget_cases hinv.group hinv.hiddenKillLive hinv.outerKept hinv.hiddenListsWf hr
+            (fun _ hY => hY.resLoan_inv.2.1) hd.not_live) (fun h => h.2)
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
         cases res with
@@ -230,7 +237,9 @@ private theorem Value.endableDying_of_read
         (EnvRead.child hr (.cyclicResLoan rfl rfl (.base rfl rfl))) hwf.2.2.2.1
       obtain ⟨π, hr⟩ := hr
       refine ⟨fun hd => ?_, hrest⟩
-      have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h.1)
+      have hs := hinv.headSource hr hwf hd
+        (Env.dyingTarget_cases hinv.group hinv.hiddenKillLive hinv.outerKept hinv.hiddenListsWf hr
+          (fun _ hY => hY.cyclicResLoan_inv) hd.not_live) (fun h => h.1)
       cases vis with
       | true =>
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf

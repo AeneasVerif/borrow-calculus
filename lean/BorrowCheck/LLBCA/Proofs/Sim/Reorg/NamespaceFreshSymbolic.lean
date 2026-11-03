@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.InitsKept
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
@@ -246,8 +247,15 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨0, []⟩ (.lit (some (t, true)) lv)
       ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
     .base rfl (.base rfl rfl) rfl
+  have hlt : (⟨0, []⟩ : Path).pos <
+      (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).curFrame.bindings.length := by
+    simp [Env.curFrame, Env.bindings]
+  have hlists : (Value.lit (some (t, true)) lv).hiddenLists ⊆
+      (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).hiddenLists :=
+    Value.hiddenLists_lit_subset _ _ _
   refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
-    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial), ?_⟩, ?_, ?_⟩
+    Env.OuterFramesViewFrozen.envWrite_of_lt hinv.core.outerView hw hlt hlists,
+    Env.OuterFramesInitsKept.envWrite_of_lt hinv.core.outerKept hw hlt hlists, ?_⟩, ?_, ?_⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -695,7 +703,13 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨out, hw, hm', hb⟩ := (hm root hl).replace (new := .lit (some (t, true)) lv)
       have hew : EnvWrite Ω π (.lit (some (t, true)) lv) (Ω.update π.pos out) :=
         .base hl hw rfl
-      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩⟩
+      have hlt : π.pos < Ω.curFrame.bindings.length :=
+        Env.lt_curFrame_length_of_findVarPos hfind
+      have hlists : (Value.lit (some (t, true)) lv).hiddenLists ⊆ Ω.hiddenLists :=
+        Value.hiddenLists_lit_subset _ _ _
+      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_,
+        Env.OuterFramesViewFrozen.envWrite_of_lt hinv.core.outerView hew hlt hlists,
+        Env.OuterFramesInitsKept.envWrite_of_lt hinv.core.outerKept hew hlt hlists, ?_⟩, ?_, ?_⟩⟩
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
           (hm root hl) hw hm' hb htag (hu root hl) hn ht
       · intro b v hmem hbanon
@@ -710,7 +724,6 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         · cases he
           rw [hnamed] at hbanon
           cases hbanon
-      · exact hinv.core.outerFrozen.envWrite (.base hl hread) hew (fun _ => trivial)
       · refine Env.HiddenWf.write_noAdt hinv.core.hiddenWf hew ?_ ?_
         · intro S T n cons αs? τs υs ηs τ_h_0? hr'
           cases hr' with
@@ -1283,8 +1296,16 @@ private theorem namespaceRegression_invariant :
       exact (noConditional hr).elim
     · simp [namespaceRegressionEnv, Env.bindings, Env.AllValidLifetimes,
         Value.AllValidLifetimes]
-  refine ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_⟩
-  rotate_left 2
+  have hview : Env.OuterFramesViewFrozen namespaceRegressionCtx
+      (Env.consAnonList [] namespaceRegressionEnv) := by
+    intro x v hm
+    simp [namespaceRegressionEnv, Env.consAnonList, Env.outFrames, Env.bindings] at hm
+  have hkept : Env.OuterFramesInitsKept namespaceRegressionCtx
+      (Env.consAnonList [] namespaceRegressionEnv) := by
+    intro x v hm
+    simp [namespaceRegressionEnv, Env.consAnonList, Env.outFrames, Env.bindings] at hm
+  refine ⟨⟨hfull, ?_, hview, hkept, ?_⟩, ?_, ?_⟩
+  rotate_left 1
   · refine ⟨⟨by simp [namespaceRegressionCtx], by simp [namespaceRegressionCtx],
       by simp [namespaceRegressionCtx]⟩, ?_, fun _ _ _ => by simp [namespaceRegressionCtx]⟩
     intro π T n cons αs? τs υs ηs τ_h_0? hr
@@ -1293,7 +1314,7 @@ private theorem namespaceRegression_invariant :
     · cases h
     · cases h
     · cases h
-  rotate_right 2
+  rotate_right 1
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,
@@ -1301,9 +1322,6 @@ private theorem namespaceRegression_invariant :
       Prod.mk.injEq, reduceCtorEq, false_and, false_or, true_and] at hm
     subst v
     exact .lit rfl
-  · simp [Env.OuterFramesFrozen, namespaceRegressionEnv, Env.outFrames,
-      Env.bindings, Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes,
-      Value.eraseCyclicSets, Value.AllValidLifetimes]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl

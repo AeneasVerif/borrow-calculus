@@ -171,7 +171,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨⟨hw, hanon, houter, hhid⟩, hc, ha⟩ := hinv
+  obtain ⟨⟨hw, hanon, hview, hkept, hhid⟩, hc, ha⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared hw ha haccHeld
@@ -180,7 +180,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     shared_copy_framed hf hfh hcs hty hw hc ha hvars
       (fun hm => hhid.listsUnconstrained_of_mem hm) hr hrel halτ hcopy
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω :=
-    ⟨⟨by simpa [Env.consAnonList] using hout, hanon, houter,
+    ⟨⟨by simpa [Env.consAnonList] using hout, hanon,
+        hview.consHeld out (by rw [hcopied.nilLists.hiddenLists_eq]; exact Finset.empty_subset _),
+        hkept.consHeld out (by rw [hcopied.nilLists.hiddenLists_eq]; exact Finset.empty_subset _),
         by simpa [Env.consAnonList] using hhid.consAnon_nilLists hcopied.nilLists⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow⟩

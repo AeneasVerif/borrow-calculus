@@ -156,8 +156,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       | false | true =>
           simp [Env.AllValidLifetimes, conditionalFixtureEnv, Env.bindings,
             conditionalFixtureHead, Value.AllValidLifetimes]
-  refine ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_⟩
-  rotate_left 2
+  refine ⟨⟨hfull, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  rotate_left 3
   · refine ⟨⟨by simp [namespaceRegressionCtx], by simp [namespaceRegressionCtx],
       by simp [namespaceRegressionCtx]⟩, ?_, fun _ _ _ => by simp [namespaceRegressionCtx]⟩
     intro π T n cons αs? τs υs ηs τ_h_0? hr
@@ -166,7 +166,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases h
     · cases h
     · cases h
-  rotate_right 2
+  rotate_right 3
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
@@ -174,9 +174,10 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       Prod.mk.injEq, reduceCtorEq, false_and, false_or, true_and] at hm
     subst v
     exact .lit rfl
-  · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames,
-      Env.bindings, Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes,
-      Value.eraseCyclicSets, Value.AllValidLifetimes]
+  · simp [Env.OuterFramesViewFrozen, conditionalFixtureEnv, Env.consAnonList, Env.outFrames,
+      Env.bindings]
+  · simp [Env.OuterFramesInitsKept, conditionalFixtureEnv, Env.consAnonList, Env.outFrames,
+      Env.bindings]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl

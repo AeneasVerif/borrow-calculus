@@ -21,6 +21,7 @@ public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NoSelfList
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenListsWf
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.InitsKept
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
@@ -103,8 +104,8 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Under `Env.ClosedCycles` the loan additionally lies inside that borrow;
       during lifetime-ending reorganization that containment is deliberately
       dropped, because breaking the cycle is exactly what moves the loan out.
-      What survives the whole phase is the weaker
-      `Env.CyclicPairsSameFrame`: the pair stays in one frame.
+      What survives the phase instead is `Env.OuterCycleTargetsUnkept`: in the outer frames
+      the loan stays off the kept paths.
 
       Both halves of the pair store the same lifetime set `Α_c`. -/
   cmlToCmb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
@@ -780,8 +781,8 @@ theorem Env.HiddenWf.killSet {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
 /-- The structural simulation invariant, excluding cycle containment and
     counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of
     intermediate operand results; only anonymous bindings in the persistent base
-    `Ω` must be droppable. The last two fields are the *outer frames are frozen*
-    invariant (`doc/Proofs/llbca.typ`, § Environments) and `hidden_wf`
+    `Ω` must be droppable. The last three fields are the framing rule
+    (`doc/Proofs/llbca.typ`, § Environments) and `hidden_wf`
     (§ Lifetime contexts). -/
 structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
@@ -789,8 +790,11 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   wellFormedAndLive : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω)
   /-- Persistent anonymous bindings are droppable. -/
   anonDroppable : Env.AnonDroppable D Δ Γ Ω
-  /-- The *outer frames are frozen* invariant. -/
-  outerFrozen : Env.OuterFramesFrozen Γ Ω
+  /-- The framing rule (`doc/Proofs/llbca.typ`, § Environments), its first two conjuncts;
+      the held values are included, as for `wellFormedAndLive`. -/
+  outerView : Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω)
+  /-- The framing rule, its third conjunct (`inits_kept`). -/
+  outerKept : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω)
   /-- `hidden_wf(Γ, Ω)`: the hidden lifetimes are well formed
       (`doc/Proofs/llbca.typ`, § Lifetime contexts), the conjunct of `sim_inv`
       the reference states; the held values are included, as for
@@ -811,39 +815,6 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
   borrowDepAcyclic : (Env.consAnonList held Ω).BorrowDepAcyclic
 
-/-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
-    in the same frame.**
-
-    `Env.ClosedCycles` puts the loan *inside* its borrow, hence in the same
-    *binding*, so this holds at the entry of `Reorg-EndLifetimes`
-    (`Env.SimInvariant.toReorgInvariant`). The phase deliberately drops
-    `Env.ClosedCycles` — breaking a cycle is what moves the loan out of its
-    borrow — but every step that moves a value is an environment write, and
-    `Env.CyclicPairsSameFrame.envWrite` shows that a write can never separate a
-    pair: loan and borrow identifiers are unique, so the partner found on the
-    untouched side of the written binding is *the* partner.
-
-    Only the current-frame/outer-frames dichotomy is recorded, which is what
-    the *outer frames are frozen* invariant needs
-    (`doc/Proofs/llbca.typ`, § Environments): it is what lets
-    `ReorgEnd-CyclicMutableBorrow` conclude that when the loan's place lies
-    outside the current frame the borrow's retained value is frozen. -/
-def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
-  (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value}
-    {v_c : Value},
-    EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs) →
-    EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) →
-    (π_l.pos < Ω.curFrame.bindings.length ↔
-      π_b.pos < Ω.curFrame.bindings.length)) ∧
-  (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-    {β_l₀ β_l β_b₀ : Lifetime} {β_b : Option Lifetime}
-    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
-    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β_l₀ β_l τ_f_l τ_s_l v_c) →
-    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β_b₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
-    (π_l.pos < Ω.curFrame.bindings.length ↔
-      π_b.pos < Ω.curFrame.bindings.length))
-
 /-- Actual cyclic reserved partners agree on whether their physical read paths
     enter a type-variable wrapper, independently of frame membership. -/
 def Env.CyclicResPairsUnderVar (Ω : Env) : Prop :=
@@ -853,215 +824,6 @@ def Env.CyclicResPairsUnderVar (Ω : Env) : Prop :=
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
     (PathElem.var ∈ π_l.projs ↔ PathElem.var ∈ π_b.projs)
-
-/-- **A step that leaves one side of the frame boundary untouched cannot
-    separate a cyclic pair.**
-
-    “Untouched side” is a predicate `S` on binding positions that respects the
-    boundary and along which reads transfer both ways. Take the member of the
-    pair that lies on that side: its read transfers back to the source
-    environment, its partner *there* is on the same side by the incoming
-    invariant, so that partner's read transfers forward — and UNICITY of cyclic
-    mutable loans and borrows in the target environment identifies it with the
-    partner we were given. -/
-private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
-    (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
-    (hresp : ∀ {i j : Nat},
-      (i < Ω.curFrame.bindings.length ↔
-        j < Ω.curFrame.bindings.length) → (S i ↔ S j))
-    (htransfer : ∀ {π : Path} {v : Value},
-      S π.pos → (EnvRead Ω' π v ↔ EnvRead Ω π v))
-    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
-    (hloan' : EnvRead Ω' π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs))
-    (hborrow' : EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    (S π_l.pos → S π_b.pos) ∧ (S π_b.pos → S π_l.pos) := by
-  constructor
-  · intro hπ_l
-    obtain ⟨π_b₀, β₀, τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v_c₀, hborrow₀, _⟩ :=
-      hwf.cmlToCmb ((htransfer hπ_l).mp hloan')
-    have hπ_b₀ : S π_b₀.pos :=
-      (hresp (h.1 ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
-    have hpath : π_b₀ = π_b :=
-      hwf'.cmbUnique hborrow' ((htransfer hπ_b₀).mpr hborrow₀)
-    exact hpath ▸ hπ_b₀
-  · intro hπ_b
-    obtain ⟨π_l₀, vis₀, α₀, τ_f₀, τs₀, hloan₀, _⟩ :=
-      hwf.cmbToCml ((htransfer hπ_b).mp hborrow')
-    have hπ_l₀ : S π_l₀.pos :=
-      (hresp (h.1 hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
-    have hpath : π_l₀ = π_l :=
-      hwf'.cmlUnique hloan' ((htransfer hπ_l₀).mpr hloan₀)
-    exact hpath ▸ hπ_l₀
-
-private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
-    (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
-    (hresp : ∀ {i j : Nat},
-      (i < Ω.curFrame.bindings.length ↔ j < Ω.curFrame.bindings.length) → (S i ↔ S j))
-    (htransfer : ∀ {π : Path} {v : Value},
-      S π.pos → (EnvRead Ω' π v ↔ EnvRead Ω π v))
-    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-    {β_l₀ β_l β_b₀ : Lifetime} {β_b : Option Lifetime}
-    {τ_f_l τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value}
-    (hloan' : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_l β_l₀ β_l τ_f_l τ_s_l v_c))
-    (hborrow' : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_b β_b₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b)) :
-    (S π_l.pos → S π_b.pos) ∧ (S π_b.pos → S π_l.pos) := by
-  constructor
-  · intro hπ_l
-    obtain ⟨π_b₀, β₀, τ_f₀₀, τ_f₀, τ_p₀, τs₀, hborrow₀, _⟩ :=
-      hwf.crlToCrb ((htransfer hπ_l).mp hloan')
-    have hπ_b₀ : S π_b₀.pos :=
-      (hresp (h.2 ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
-    have hpath : π_b₀ = π_b :=
-      hwf'.borrowUnique hborrow' ((htransfer hπ_b₀).mpr hborrow₀) rfl rfl
-    exact hpath ▸ hπ_b₀
-  · intro hπ_b
-    obtain ⟨π_l₀, vis₀, β₀, τ_f₀, τs₀, v₀, hloan₀, _⟩ :=
-      hwf.crbToCrl ((htransfer hπ_b).mp hborrow')
-    have hπ_l₀ : S π_l₀.pos :=
-      (hresp (h.2 hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
-    have hpath : π_l₀ = π_l :=
-      hwf'.loanUnique hloan' ((htransfer hπ_l₀).mpr hloan₀) rfl rfl
-    exact hpath ▸ hπ_l₀
-
-/-- **A step that rewrites only one side of the frame boundary preserves
-    `Env.CyclicPairsSameFrame`.**
-
-    Every step of `Reorg-EndLifetimes` rewrites one or two bindings, and by the
-    frame dichotomy (`Env.lt_curFrame_of_envRead_mutBorrow`) or by this very
-    invariant those bindings all lie on the same side of the boundary; reads on
-    the other side are then untouched, which is all
-    `Env.cyclicPairsSameFrame_side` needs. -/
-theorem Env.CyclicPairsSameFrame.of_untouchedSide {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
-    (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
-    (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (huntouched :
-      (∀ {π : Path} {v : Value},
-        ¬ π.pos < Ω.curFrame.bindings.length →
-        (EnvRead Ω' π v ↔ EnvRead Ω π v)) ∨
-      (∀ {π : Path} {v : Value},
-        π.pos < Ω.curFrame.bindings.length →
-        (EnvRead Ω' π v ↔ EnvRead Ω π v))) :
-    Env.CyclicPairsSameFrame Ω' := by
-  constructor
-  · intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs v_c hloan' hborrow'
-    rw [hlen]
-    rcases huntouched with htransfer | htransfer
-    case inl =>
-      obtain ⟨hfwd, hbwd⟩ :=
-        Env.cyclicPairsSameFrame_side
-          (S := fun i => ¬ i < Ω.curFrame.bindings.length)
-          h hwf hwf' (fun hiff => not_congr hiff) htransfer hloan' hborrow'
-      exact not_iff_not.mp ⟨hfwd, hbwd⟩
-    case inr =>
-      obtain ⟨hfwd, hbwd⟩ :=
-        Env.cyclicPairsSameFrame_side
-          (S := fun i => i < Ω.curFrame.bindings.length)
-          h hwf hwf' (fun hiff => hiff) htransfer hloan' hborrow'
-      exact ⟨hfwd, hbwd⟩
-  · intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b τ_f_l τ_f_b₀ τ_f_b τ_p τ_s_l τ_s_b v_c
-      hloan' hborrow'
-    rw [hlen]
-    rcases huntouched with htransfer | htransfer
-    case inl =>
-      obtain ⟨hfwd, hbwd⟩ :=
-        Env.cyclicReservedPairsSameFrame_side
-          (S := fun i => ¬ i < Ω.curFrame.bindings.length)
-          h hwf hwf' (fun hiff => not_congr hiff) htransfer hloan' hborrow'
-      exact not_iff_not.mp ⟨hfwd, hbwd⟩
-    case inr =>
-      obtain ⟨hfwd, hbwd⟩ :=
-        Env.cyclicReservedPairsSameFrame_side
-          (S := fun i => i < Ω.curFrame.bindings.length)
-          h hwf hwf' (fun hiff => hiff) htransfer hloan' hborrow'
-      exact ⟨hfwd, hbwd⟩
-
-/-- **No environment write can separate a cyclic pair.** The written binding
-    lies on one side of the frame boundary; reads on the other side survive the
-    write in both directions. -/
-theorem Env.CyclicPairsSameFrame.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {π : Path} {new : Value}
-    (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
-    (hwrite : EnvWrite Ω π new Ω') :
-    Env.CyclicPairsSameFrame Ω' := by
-  have hlen := hwrite.curFrame_bindings_length
-  have huntouched :
-      (∀ {ρ : Path} {w : Value},
-        ¬ ρ.pos < Ω.curFrame.bindings.length →
-        (EnvRead Ω' ρ w ↔ EnvRead Ω ρ w)) ∨
-      (∀ {ρ : Path} {w : Value},
-        ρ.pos < Ω.curFrame.bindings.length →
-        (EnvRead Ω' ρ w ↔ EnvRead Ω ρ w)) := by
-    by_cases hπ : π.pos < Ω.curFrame.bindings.length
-    case pos =>
-      exact Or.inl (fun {ρ _} hρ =>
-        hwrite.read_disjoint
-          (Path.disjoint_of_pos_ne (fun heq => hρ (heq ▸ hπ))))
-    case neg =>
-      exact Or.inr (fun {ρ _} hρ =>
-        hwrite.read_disjoint
-          (Path.disjoint_of_pos_ne (fun heq => hπ (heq ▸ hρ))))
-  exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf' hlen huntouched
-
-/-- **The two-write form.** `ReorgEnd-MutableBorrow-Kill` and
-    `ReorgEnd-CyclicMutableBorrow` rewrite a borrow and its loan; the hypothesis
-    records that the two places lie on the same side of the frame boundary —
-    for the give-back because both carry a pending lifetime of `Α` and the frame
-    dichotomy applies, for the dissolve because that is exactly what
-    `Env.CyclicPairsSameFrame` says of the pair being dissolved. -/
-theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env} {allowDead : Bool}
-    {π₀ π₁ : Path} {new₀ new₁ : Value}
-    (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf₂ : Env.WellFormed D Δ Γ Ω₂ allowDead)
-    (hwrite₀ : EnvWrite Ω π₀ new₀ Ω₁)
-    (hwrite₁ : EnvWrite Ω₁ π₁ new₁ Ω₂)
-    (hside :
-      (π₀.pos < Ω.curFrame.bindings.length ∧
-        π₁.pos < Ω.curFrame.bindings.length) ∨
-      (¬ π₀.pos < Ω.curFrame.bindings.length ∧
-        ¬ π₁.pos < Ω.curFrame.bindings.length)) :
-    Env.CyclicPairsSameFrame Ω₂ := by
-  have hlen₁ := hwrite₀.curFrame_bindings_length
-  have hlen₂ := hwrite₁.curFrame_bindings_length
-  have huntouched :
-      (∀ {ρ : Path} {w : Value},
-        ¬ ρ.pos < Ω.curFrame.bindings.length →
-        (EnvRead Ω₂ ρ w ↔ EnvRead Ω ρ w)) ∨
-      (∀ {ρ : Path} {w : Value},
-        ρ.pos < Ω.curFrame.bindings.length →
-        (EnvRead Ω₂ ρ w ↔ EnvRead Ω ρ w)) := by
-    rcases hside with ⟨hπ₀, hπ₁⟩ | ⟨hπ₀, hπ₁⟩
-    case inl =>
-      exact Or.inl (fun {ρ _} hρ =>
-        Iff.trans
-          (hwrite₁.read_disjoint
-            (Path.disjoint_of_pos_ne
-              (fun heq => hρ (heq ▸ hπ₁))))
-          (hwrite₀.read_disjoint
-            (Path.disjoint_of_pos_ne (fun heq => hρ (heq ▸ hπ₀)))))
-    case inr =>
-      exact Or.inr (fun {ρ _} hρ =>
-        Iff.trans
-          (hwrite₁.read_disjoint
-            (Path.disjoint_of_pos_ne
-              (fun heq => hπ₁ (heq ▸ hρ))))
-          (hwrite₀.read_disjoint
-            (Path.disjoint_of_pos_ne (fun heq => hπ₀ (heq ▸ hρ)))))
-  exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf₂
-    (hlen₂.trans hlen₁) huntouched
 
 /-- The head of `v` has no hard lifetime dead in `Γ`: the clauses of
     `Value.NoHardPendingIn` on the node itself, without its children. -/
@@ -1078,11 +840,26 @@ def Value.HardHeadLive (Γ : LftCtx) : Value → Prop
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
   | _ => True
 
+theorem Value.hardHeadLive_iff {Γ : LftCtx} {v : Value} :
+    v.HardHeadLive Γ ↔ v.HeadsIn {x | BC.LftLive Γ x} := by
+  cases v with
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      cases α with
+      | none => simp [Value.HardHeadLive, Value.HeadsIn, Value.headLifetimes, BC.LftLiveOpt]
+      | some a => simp [Value.HardHeadLive, Value.HeadsIn, Value.headLifetimes, BC.LftLiveOpt]
+  | mutLoan | mutBorrow | virtualMutLoan | shrBorrow | resLoan | resBorrow | cyclicResLoan
+  | cyclicResBorrow | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | fakeMutLoan | shrLoan
+  | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
+  | ifThenElse =>
+      simp [Value.HardHeadLive, Value.HeadsIn, Value.headLifetimes]
+
 /-- Every node of `v` whose head has a hard lifetime dead in `Γ` lies below a node
     whose BC view is a subtype of an endable type with valid lifetimes (an endable
-    source). The value written at the destination of `Eval-CallPtr-Body-Return`
-    has this shape: it is below the visible output type, all of whose lifetimes
-    are live. -/
+    source), or off the kept paths of `v` (below a `Value.UnkeptChild`, where the
+    evidence comes from the entry's local well-formedness). The value written at the
+    destination of `Eval-CallPtr-Body-Return` has this shape: it is below the visible
+    output type, all of whose lifetimes are live. So have the caller's named bindings,
+    below whose unkept children a give-back of the callee may have written. -/
 inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | source : ∀ {v : Value} {T : BC.Value},
       BC.Subtype D Δ.toBC Γ ∅ v.toBC T →
@@ -1091,7 +868,7 @@ inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Val
       HardCovered D Δ Γ v
   | node : ∀ {v : Value},
       v.HardHeadLive Γ →
-      (∀ e c, v.childAt e = some c → HardCovered D Δ Γ c) →
+      (∀ e c, v.childAt e = some c → ¬ Value.UnkeptChild v e c → HardCovered D Δ Γ c) →
       HardCovered D Δ Γ v
 
 theorem Value.NoHardPendingIn.hardHeadLive {Γ : LftCtx} {v : Value}
@@ -1119,17 +896,22 @@ theorem Value.NoHardPendingIn.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       subst hsize
-      exact .node h.hardHeadLive fun e c hc =>
+      exact .node h.hardHeadLive fun e c hc _ =>
         ih (sizeOf c) (Value.sizeOf_childAt hc) (h.childAt hc) rfl
 
-/-- A rewrite of the head of a node that keeps its children and the liveness of its
-    hard lifetimes keeps it covered through its children. -/
+/-- A rewrite of the head of a node that keeps its children, the liveness of its hard
+    lifetimes, and the unkept status of its kept edges keeps it covered through its kept
+    children. -/
 theorem Value.HardCovered.of_head {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {old new : Value} (hhead : old.HardHeadLive Γ → new.HardHeadLive Γ)
-    (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c) :
-    old.HardHeadLive Γ → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γ) →
+    (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c)
+    (hkept : ∀ e c, new.childAt e = some c → ¬ Value.UnkeptChild new e c →
+      ¬ Value.UnkeptChild old e c) :
+    old.HardHeadLive Γ →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c → c.HardCovered D Δ Γ) →
       new.HardCovered D Δ Γ :=
-  fun hh hc => .node (hhead hh) fun e c h => hc e c (hch e c h)
+  -- A future CMB → MB restore to a kept position would need fresh coverage of the child.
+  fun hh hc => .node (hhead hh) fun e c h hk => hc e c (hch e c h) (hkept e c h hk)
 
 /-- The relaxed endability of the lifetime-ending pipeline: every named binding
     of the current frame is either endable (the reference's `endable`, which is
@@ -1157,17 +939,17 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), relaxed root by root to
     `NoHardPendingIn` (`Env.EndableOrNoHard`), and looks at the named
-    bindings of the *current frame* only. Nothing more is needed: by
-    `outerFrozen` a value outside the current frame has only `∅` or frozen
-    lifetimes, while `group` keeps every frozen lifetime live after killing
-    the predecessors of `Α`. Thus every borrow or loan whose concrete initial
-    lifetime is dead in that target context lives in the current frame
-    (`Env.lt_curFrame_of_envRead_mutBorrow`).
+    bindings of the *current frame* only. Nothing more is needed: by the framing
+    rule (`outerView`, `outerKept`) a borrow or loan outside the current frame whose
+    concrete initial lifetime is dead in that target context lies in an anonymous
+    binding or off the kept path of its named binding (`Env.dyingTarget_cases_mutBorrow`),
+    where its evidence comes from `anonDroppable` or from the entry it lies below.
 
-    `cyclicPairsSameFrame` is *derived*, not assumed: at phase entry it follows
-    from `Env.ClosedCycles`, which the phase then drops, and it is what
-    `outerFrozen` needs to survive `ReorgEnd-CyclicMutableBorrow` — see
-    `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
+    `outerCycleTargetsUnkept` is *derived*, not assumed: at phase entry it follows
+    from `Env.ClosedCycles`, which the phase then drops, and it is what the framing rule
+    needs to survive `ReorgEnd-CyclicMutableBorrow` and the resolution of a cyclic
+    reservation in an outer frame: their writes at the target's place are framing-rule
+    write positions (`Env.FramingWritePos`). -/
 structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- The hidden lifetimes of `Γ` are live (first point of `hidden_wf`). -/
@@ -1182,8 +964,10 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
-  /-- The *outer frames are frozen* invariant. -/
-  outerFrozen : Env.OuterFramesFrozen Γ Ω
+  /-- The framing rule, its first two conjuncts. -/
+  outerView : Env.OuterFramesViewFrozen Γ Ω
+  /-- The framing rule, its third conjunct (`inits_kept`). -/
+  outerKept : Env.OuterFramesInitsKept Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
   bcEnd : ∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
@@ -1191,8 +975,9 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
   /-- Persistent anonymous bindings are droppable. -/
   anonDroppable : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
-  /-- A cyclic loan and its borrow stay in the same frame. -/
-  cyclicPairsSameFrame : Env.CyclicPairsSameFrame Ω
+  /-- The cyclic mutable loans and cyclic reserved borrows of the outer frames lie off the
+      kept paths of their named bindings. -/
+  outerCycleTargetsUnkept : Env.OuterCycleTargetsUnkept Ω
   /-- Matching CRL and CRB reads agree on whether they are under a variable
       wrapper, separately from their current-frame/outer-frame parity. -/
   cyclicResPairsUnderVar : Env.CyclicResPairsUnderVar Ω

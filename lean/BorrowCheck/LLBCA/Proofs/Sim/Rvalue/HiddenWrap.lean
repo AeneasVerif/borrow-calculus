@@ -937,8 +937,8 @@ theorem hiddenWrapSite_cyclicResLoan {Γ : LftCtx} {Ω : Env} {β : Lifetime}
 namespace Call
 
 /-- Wrapping a value in place in a fresh hidden shared loan keeps every
-binding's BC image (hidden loans are invisible) and its erased validity
-(the erased wrapper `SL false ℓ none` carries no lifetime). -/
+binding's BC image (hidden loans are invisible) and its initial-lifetime checks
+(the wrapper has no initial lifetime). -/
 theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
     {ℓ : LoanId} {β : Option Lifetime}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan false ℓ β v) Ω') :
@@ -963,17 +963,19 @@ theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
           · subst i
             simp only [List.getElem_set_self]
             rw [(List.getElem?_eq_some_iff.mp hg).2]
-            refine ⟨rfl, hwr.toBC_congr hrd (by simp only [Value.toBC]), fun Ξ hv => ?_⟩
-            exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
-              ⟨trivial, Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets⟩
-          · simp [Ne.symm hpos]
+            refine ⟨rfl, fun _ _ => ⟨hwr.toBC_congr hrd (by simp only [Value.toBC]),
+              ⟨fun F X => ⟨fun h => h.write_node hrd hwr fun h' => .shrLoan rfl h',
+                fun h => h.write_node hrd hwr fun h' => .shrLoan rfl h'⟩,
+                fun S h => h.write_node hrd hwr fun h' => h'.shrLoan⟩⟩⟩
+          · rw [List.getElem_set_ne (Ne.symm hpos)]
+            exact BindingTransport.refl _
 
 end Call
 
 /-- **The hidden-loan wrap preserves the simulation invariant.** Writing
     `SL false ℓ (some β) v_a` in place of the value `v_a` at `π`, for a fresh
     `ℓ` and a live `β`, keeps the environment well formed and live, its
-    anonymous bindings droppable, its outer frames frozen, its cycles closed,
+    anonymous bindings droppable, the framing rule, its cycles closed,
     and its BC image unchanged — provided the write path is a
     `HiddenWrapPath` and `β` is below a live lifetime of the index the
     well-formedness descent reaches at `π` (the justification the hidden loan
@@ -982,7 +984,8 @@ theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {root v_a : Value} {ℓ : LoanId} {β : Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hanon : Env.AnonDroppable D Δ Γ Ω)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hview : Env.OuterFramesViewFrozen Γ Ω)
+    (hkept : Env.OuterFramesInitsKept Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup π.pos = some root)
     (hpath : HiddenWrapPath root π.projs v_a)
@@ -993,14 +996,19 @@ theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hfresh : Ω.FreshLoan ℓ)
     (hwrite : EnvWrite Ω π (.shrLoan false ℓ (some β) v_a) Ω') :
     Env.WellFormedAndLive D Δ Γ Ω' ∧ Env.AnonDroppable D Δ Γ Ω' ∧
-      Env.OuterFramesFrozen Γ Ω' ∧ Env.ClosedCycles Ω' ∧ Ω'.toBC = Ω.toBC := by
+      Env.OuterFramesViewFrozen Γ Ω' ∧ Env.OuterFramesInitsKept Γ Ω' ∧ Env.ClosedCycles Ω' ∧
+      Ω'.toBC = Ω.toBC := by
   have hreadRoot : Read root π.projs v_a := hpath.read
   have hread : EnvRead Ω π v_a := EnvRead.base hlook hreadRoot
-  have htransport := Call.hiddenWrap_frameTransport hread hwrite
   have hclosed' : Env.ClosedCycles Ω' := Env.ClosedCycles.wrap hclosed hread hwrite
-  have hfrozen' : Env.OuterFramesFrozen Γ Ω' :=
-    Call.binding_validity_outer_frozen htransport.frames
-      (htransport.bindings.imp (fun _ _ hp => hp.2.2)) hfrozen
+  have hlists : (Value.shrLoan false ℓ (some β) v_a).hiddenLists ⊆ Ω.hiddenLists := by
+    rw [Value.hiddenLists_shrLoan]
+    exact hread.hiddenLists_subset
+  have hview' : Env.OuterFramesViewFrozen Γ Ω' :=
+    hview.envWrite_node hread hwrite hlists (by simp only [Value.toBC]; exact subset_refl _)
+      fun h => .shrLoan rfl h
+  have hkept' : Env.OuterFramesInitsKept Γ Ω' :=
+    hkept.envWrite_node hread hwrite hlists fun h => .shrLoan rfl h
   cases hwrite with
   | @base old out hlook' hw hΩ =>
       obtain rfl : old = root := Option.some.inj (hlook'.symm.trans hlook)
@@ -1022,7 +1030,7 @@ theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         fun hb => hpath.forgettable hw hU (hanon (List.mem_of_getElem? hget) hb)
       subst hΩ
       refine ⟨Env.WellFormedAndLive.hwrap hwf hget hreadRoot hw hΛ hwfOut halOut, ?_,
-        hfrozen', hclosed', ?_⟩
+        hview', hkept', hclosed', ?_⟩
       · intro b' v' hmem hAnon
         rw [Env.bindings_update _ _ _ hget] at hmem
         rcases List.mem_or_eq_of_mem_set hmem with h | h

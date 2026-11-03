@@ -94,6 +94,143 @@ theorem Value.cyclicSnapshot_frozenLifetimes
     Value.FrozenLifetimes Γ (v.cyclicSnapshot bases hidden Α) :=
   Value.cyclicSnapshot_erasedValid hidden hD hw hf hbd hp
 
+/-- The pass started outside all retained regions keeps `inits_frozen`: it changes no
+    initial lifetime, and only nodes whose clause has no premise. -/
+theorem Value.cyclicSnapshot_initsFrozen {Γ : BC.LftCtx} {X : Finset Lifetime}
+    {bases : SnapTable} {v : Value} (h : v.InitsFrozen Γ X) :
+    ∀ A, (v.cyclicSnapshot bases false A).InitsFrozen Γ X := by
+  induction h with
+  | lit he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .lit rfl
+  | var he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .var rfl
+  | bot he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .bot rfl
+  | fnPtr he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .fnPtr rfl
+  | deadMutBorrow he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .deadMutBorrow rfl
+  | deadShrBorrow he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .deadShrBorrow rfl
+  | cyclicMutLoan he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow he =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow he =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicResBorrow rfl
+  | activatedResBorrow he =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .activatedResBorrow rfl
+  | activatedResLoan he =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .activatedResLoan rfl
+  | adtFolded he =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_or, Bool.false_and]
+      exact .adtFolded rfl
+  | @tuple _ vs he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot]
+      refine .tuple rfl fun i hi => ?_
+      have hi' : i < vs.length := by simpa only [Values.cyclicSnapshot_length] using hi
+      rw [Values.cyclicSnapshot_get bases false A vs i hi']
+      exact ih i hi' A
+  | @adt _ T n αs? τs υs ηs τ_h_0? he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.true_or]
+      rw [SnapTable.realizeFields_of_not bases _ (Or.inr (Or.inl rfl))]
+      refine .adt rfl fun k hk => ?_
+      have hk' : k < υs.length := by simpa only [Values.cyclicSnapshot_length] using hk
+      rw [Values.cyclicSnapshot_get bases false A υs k hk']
+      exact ih k hk' A
+  | box he _ ih => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .box rfl (ih A)
+  | fakeMutLoan he _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .fakeMutLoan rfl (ih A)
+  | shrLoan he _ ih => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .shrLoan rfl (ih _)
+  | ifThenElse he _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .ifThenElse rfl (ih A)
+  | mutBorrow he hα _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .mutBorrow rfl hα (ih _)
+  | shrBorrow he hα =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+      exact .shrBorrow rfl hα
+  | mutLoan he hα => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .mutLoan rfl hα
+  | virtualMutLoan he hα =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .virtualMutLoan rfl hα
+  | resBorrow he hα hβ =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+      exact .resBorrow rfl hα hβ
+  | resLoan he hα hβ _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]
+      exact .resLoan rfl hα hβ fun hres => ih hres _
+  | cyclicResLoan he hβ =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicResLoan rfl hβ
+
+/-- `Value.cyclicSnapshot_initsFrozen` for `inits_kept`. -/
+theorem Value.cyclicSnapshot_initsKept {Γ : BC.LftCtx} {X : Finset Lifetime}
+    {bases : SnapTable} {v : Value} (h : v.InitsKept Γ X) :
+    ∀ A, (v.cyclicSnapshot bases false A).InitsKept Γ X := by
+  induction h with
+  | lit he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .lit rfl
+  | var he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .var rfl
+  | bot he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .bot rfl
+  | fnPtr he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .fnPtr rfl
+  | deadMutBorrow he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .deadMutBorrow rfl
+  | deadShrBorrow he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .deadShrBorrow rfl
+  | cyclicMutLoan he => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow he =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow he =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicResBorrow rfl
+  | shrBorrow he =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+      exact .shrBorrow rfl
+  | @tuple _ _ vs he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot]
+      refine .tuple rfl fun i hi => ?_
+      have hi' : i < vs.length := by simpa only [Values.cyclicSnapshot_length] using hi
+      rw [Values.cyclicSnapshot_get bases false A vs i hi']
+      exact ih i hi' A
+  | @adt _ _ T n αs? τs υs ηs τ_h_0? he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.true_or]
+      rw [SnapTable.realizeFields_of_not bases _ (Or.inr (Or.inl rfl))]
+      refine .adt rfl fun k hk => ?_
+      have hk' : k < υs.length := by simpa only [Values.cyclicSnapshot_length] using hk
+      rw [Values.cyclicSnapshot_get bases false A υs k hk']
+      exact ih k hk' A
+  | @adtFolded _ _ T n αs? τs υs ηs τ_h_0? he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_or, Bool.false_and]
+      rw [SnapTable.realizeFields_of_not bases _ (Or.inr (Or.inl rfl))]
+      refine .adtFolded rfl fun k hk => ?_
+      have hk' : k < υs.length := by simpa only [Values.cyclicSnapshot_length] using hk
+      rw [Values.cyclicSnapshot_get bases false A υs k hk']
+      exact ih k hk' A
+  | box he _ ih => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .box rfl (ih A)
+  | fakeMutLoan he _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .fakeMutLoan rfl (ih A)
+  | shrLoan he _ ih => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .shrLoan rfl (ih _)
+  | ifThenElse he _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .ifThenElse rfl (ih A)
+  | activatedResBorrow he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      exact .activatedResBorrow rfl (ih A)
+  | activatedResLoan he _ ih =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      exact .activatedResLoan rfl (ih A)
+  | mutBorrow he hα _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .mutBorrow rfl hα (ih _)
+  | mutLoan he hα => intro A; subst he; simp only [Value.cyclicSnapshot]; exact .mutLoan rfl hα
+  | virtualMutLoan he hα₀ hα =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .virtualMutLoan rfl hα₀ hα
+  | resBorrow he hα hβ =>
+      intro A; subst he
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+      exact .resBorrow rfl hα hβ
+  | resLoan he hα hβ _ ih =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]
+      exact .resLoan rfl hα hβ (ih _)
+  | cyclicResLoan he hβ =>
+      intro A; subst he; simp only [Value.cyclicSnapshot]; exact .cyclicResLoan rfl hβ
+
 /-- Every physical cyclic loan is below a retained-payload projection. -/
 def Value.CyclesHidden (v : Value) : Prop :=
   ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) → PathElem.cycle ∈ P
@@ -237,12 +374,11 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       exact hr.forgettable_lower hΩ.declsWf
         (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw hsv
           (hinv.core.anonDroppable hmem hAnon)
-    · intro houter
-      have houtget : Ω.outFrames.bindings[i - Ω.curFrame.bindings.length]? = some (b, v) := by
-        rw [Env.outFrames_bindings]
-        rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-      have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-      exact Value.cyclicSnapshot_frozenLifetimes false hΩ.declsWf (hv.weak hΩ.declsWf) hf hb hp
+    · intro _ hview hfr hkept
+      refine ⟨?_, Value.cyclicSnapshot_initsFrozen hfr _, Value.cyclicSnapshot_initsKept hkept _⟩
+      rw [v.cyclicSnapshot_toBC bases ∅ (Env.ClosedCycles.cyclesHidden (by
+        simpa only [Env.consAnonList_nil] using hinv.closedCycles) hlook)]
+      exact hview
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
   have hpairs' := v.cyclicSnapshot_pairs false hΩ.declsWf hv hb hp hpairs
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases false ∅)

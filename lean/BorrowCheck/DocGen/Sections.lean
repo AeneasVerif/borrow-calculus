@@ -65,7 +65,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.GhostView,
         ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
-        ``LLBCA.Value.InitsFrozen,
+        ``LLBCA.Value.InitsFrozen, ``LLBCA.Value.InitsKept,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
         ``BC.Value.noLifetimeFor,

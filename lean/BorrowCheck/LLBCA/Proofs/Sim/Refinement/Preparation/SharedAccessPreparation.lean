@@ -1320,7 +1320,7 @@ private theorem shared_access_preparation_fuel_supported
                         have hprep₂ : Call.SupportedInitialPreparation D Δ Γ Ω₁ Ω₂ :=
                           ⟨⟨href₂, hw₂.initialViews_at hrborrow₁ hζbelow,
                             hw₂.curFrame_bindings_length⟩,
-                            Call.initial_write_support hlζ hfζ hrborrow₁ hw₂⟩
+                            Call.initial_write_support hfζ hrborrow₁ hw₂⟩
                         exact ⟨Ω₂, ζ, current₁, .initial hprep₂, hw₂.read_written, hbζ⟩
                     obtain ⟨Ω₂, initial₂, current₂, hprep₂, hr₂, hsupport⟩ := hfinish
                     have hctor' :

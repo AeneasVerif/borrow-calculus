@@ -228,6 +228,22 @@ theorem Env.OuterFramesViewFrozen.popFrame_held {Γ : LftCtx} {held : List Value
   rw [Env.outFrames_consAnonList] at hmem ⊢
   exact popFrame_outer_subset Ω hmem
 
+/-- `Env.OuterFramesViewFrozen.popFrame_held` for the third conjunct of the framing rule. -/
+theorem Env.OuterFramesInitsKept.popFrame_held {Γ : LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω)) :
+    Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω.popFrame) := by
+  have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
+      (Env.consAnonList held Ω).bindings.map Prod.snd := by
+    clear h
+    induction held with
+    | nil => exact popFrame_values Ω
+    | cons v held ih => exact congrArg (v :: ·) ih
+  refine h.of_subset (subset_refl _)
+    (Finset.sdiff_subset_sdiff (subset_refl _) (Env.hiddenLists_eq_of_values_eq hv).le) ?_
+  intro x v hmem
+  rw [Env.outFrames_consAnonList] at hmem ⊢
+  exact popFrame_outer_subset Ω hmem
+
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
 theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -252,10 +268,10 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hw' := wellFormed_of_values_eq hv h.core.wellFormedAndLive
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
-  refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_, ?_⟩, hcl',
+  refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable,
+    Env.OuterFramesViewFrozen.popFrame_held h.core.outerView,
+    Env.OuterFramesInitsKept.popFrame_held h.core.outerKept, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw⟩
-  · intro p hp
-    exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
   · exact h.core.hiddenWf.transfer id Function.injective_id
       (fun hr => (read_of_values_eq hv).mp hr)
       (fun x v hm => Env.consAnonList_named_mem.mpr

@@ -241,6 +241,51 @@ $
     ::= beta_0 in Gamma.#kw("frozen")
 $
 ]
+For an outer frame we also check, including below activated reserved borrows and loans and
+folded ADTs (whose contents BC does not see), that no initial lifetime can be revealed and ended
+by a callee: it is frozen, in $X$, or in the hidden list of an enclosing folded ADT:
+#[
+  #show math.equation: set block(breakable: true)
+$
+  & #pinitskept($Gamma$, $X$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)
+    = #pinitskept($Gamma$, $X$, $#avvar($a$, $v$)$)
+    = #pinitskept($Gamma$, $X$, $#avbot($v^?$, $tau$)$) \
+  & quad = #pinitskept($Gamma$, $X$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)
+    = #pinitskept($Gamma$, $X$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$) \
+  & quad = #pinitskept($Gamma$, $X$, $#avdsb($alpha^?$, $tau_0$, $tau$)$)
+    = #pinitskept($Gamma$, $X$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$) \
+  & quad = #pinitskept($Gamma$, $X$, $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$) \
+  & quad = #pinitskept($Gamma$, $X$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
+    = #pinitskept($Gamma$, $X$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    ::= #kw("true") \
+  & #pinitskept($Gamma$, $X$, $(#ov($v_i$))$) ::= forall i, thin #pinitskept($Gamma$, $X$, $v_i$) \
+  & #pinitskept($Gamma$, $X$, $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= forall k, thin #pinitskept($Gamma$, $X$, $upsilon_k$) \
+  & #pinitskept($Gamma$, $X$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= forall k, thin #pinitskept($Gamma$, $X union {#ov($eta$)}$, $upsilon_k$) \
+  & #pinitskept($Gamma$, $X$, $#avbox($v$)$) = #pinitskept($Gamma$, $X$, $#avfml($alpha^?$, $v$)$)
+    = #pinitskept($Gamma$, $X$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) \
+  & quad = #pinitskept($Gamma$, $X$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
+    ::= #pinitskept($Gamma$, $X$, $v$) \
+  & #pinitskept($Gamma$, $X$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
+    ::= #pinitskept($Gamma$, $X$, $v_b$) \
+  & #pinitskept($Gamma$, $X$, $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
+    ::= #pinitskept($Gamma$, $X$, $v_l$) \
+  & #pinitskept($Gamma$, $X$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
+    ::= alpha_0 in Gamma.#kw("frozen") union X and #pinitskept($Gamma$, $X$, $v_c$) \
+  & #pinitskept($Gamma$, $X$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    ::= alpha_0 in Gamma.#kw("frozen") union X \
+  & #pinitskept($Gamma$, $X$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    ::= alpha_0 in Gamma.#kw("frozen") union X and alpha in Gamma.#kw("frozen") union X \
+  & #pinitskept($Gamma$, $X$, $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)
+    ::= alpha_0 in Gamma.#kw("frozen") union X and beta_0 in Gamma.#kw("frozen") union X \
+  & #pinitskept($Gamma$, $X$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
+  & quad ::= alpha_0 in Gamma.#kw("frozen") union X and beta_0 in Gamma.#kw("frozen") union X
+    and #pinitskept($Gamma$, $X$, $v_c$) \
+  & #pinitskept($Gamma$, $X$, $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+    ::= beta_0 in Gamma.#kw("frozen") union X
+$
+]
 
 *Function pointers:*
 A function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$ stores the
@@ -363,6 +408,7 @@ talks about the current frame (there is thus no notion of frame in BC).
 What makes this work is that we require, for every named binding $(x |-> v)$ outside of the
 current frame, $#plftsnl($#tobc($v$)$) subset.eq Gamma.#kw("frozen")$ and
 $#pinitsfrozen($Gamma$, $#lhidden($Gamma$) without #phiddenlists($Omega$)$, $v$)$
+and $#pinitskept($Gamma$, $#lhidden($Gamma$) without #phiddenlists($Omega$)$, $v$)$
 (defined with type-variable values): this
 way we make sure that reorganization leaves the BC view of the frame untouched
 (this is our "framing rule"); the other lifetimes of the outer frames need only be valid.
@@ -4338,6 +4384,15 @@ individual-loan-ending subphase.
 `Reorg-DetachDeadBorrow` gives a mutable borrow that BC sees as dead (current lifetime
 $emptyset$), and its loan, a fresh hidden initial lifetime, so that ending the old initial
 lifetime no longer ends it.
+Before a call, the simulation applies it (after weakening the current lifetime to $emptyset$ by
+`Reorg-Subtype`, and `Reorg-FakeVirtualMutLoan` where it applies) to every mutable borrow of a
+named binding of the current frame that fails its clause of
+$#pinitskept($#lfreezeall($Gamma$)$, $#lhidden($Gamma$) without #phiddenlists($Omega$)$, $v$)$ and whose initial lifetime
+$alpha_0$ is not in its set $Alpha'$ of enclosing shared-loan lifetimes
+(@sec-llbca-outer-shared-loans; so that its content stays well formed), and whose loan is
+reached from the binding holding it through values $w$ with $#pshell($w$)$ and contents of mutable borrows
+only (so that no enclosing value types the loan, whose BC view changes); that no other
+clause fails is an explicit premise of the call in the simulation (states not covered).
 `Reorg-FakeVirtualMutLoan` turns a virtual mutable loan that BC does not see into a fake mutable
 loan, which stores no typing, so that `Reorg-DetachDeadBorrow` may apply below it; $#pshell($w$)$
 holds when $w$ is a box, a tuple, a constructor application ($#kw("cons") = #lltrue$) or a fake

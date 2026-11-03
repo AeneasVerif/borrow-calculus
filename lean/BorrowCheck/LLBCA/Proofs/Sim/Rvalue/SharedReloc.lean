@@ -10,7 +10,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
 
-
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
@@ -1738,32 +1737,8 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               hrootSub halOut hwfOut hmutOut hsharedOut
           exact hbindings.wellFormedAndLive hwf.declsWf hwf.mono_allowDead
 
-/-- The `Env.OuterFramesFrozen` counterpart of
-    `Env.AnonDroppable.write_place_shared`: a `.noShrDeref` place resolves its
-    base with `Env.findVarPos`, so it addresses the current frame and the outer
-    frames survive untouched (`doc/Proofs/llbca.typ`, § Environments). -/
-theorem Env.OuterFramesFrozen.write_place_shared
-    {Γ : LftCtx} {Ω Ω' : Env}
-    {p : BC.Place} {v new : Value} {π : Path}
-    (hfrozen : Env.OuterFramesFrozen Γ Ω)
-    (hclosed : Env.ClosedCycles Ω)
-    (hpl : Place Γ Ω p .noShrDeref v π)
-    (hwrite : EnvWrite Ω π new Ω') :
-    Env.OuterFramesFrozen Γ Ω' := by
-  cases hpl with
-  | base hfind hlook hpe =>
-      obtain ⟨Pi, hpath, hread⟩ :=
-        placeEval_shared_read (hclosed.root hlook) hpe rfl
-      cases hwrite with
-      | @base old out hlook' hwriteValue hΩ =>
-          subst hΩ
-          simp only [List.nil_append] at hpath
-          obtain ⟨rfl, rfl⟩ := hpath
-          exact hfrozen.update_of_lt
-            (Env.lt_curFrame_length_of_findVarPos hfind)
-
-/-- The framing-rule counterpart of `Env.OuterFramesFrozen.write_place_shared`, for a
-    write that lists no new hidden lifetime. -/
+/-- The framing rule across a write at a shared place, for a write that lists no new hidden
+    lifetime. -/
 theorem Env.OuterFramesViewFrozen.write_place_shared
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}
@@ -1784,6 +1759,30 @@ theorem Env.OuterFramesViewFrozen.write_place_shared
           simp only [List.nil_append] at hpath
           obtain ⟨rfl, rfl⟩ := hpath
           exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind) hsub
+
+/-- `Env.OuterFramesViewFrozen.write_place_shared` for the third conjunct of the framing
+    rule. -/
+theorem Env.OuterFramesInitsKept.write_place_shared
+    {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v new : Value} {π : Path}
+    (hkept : Env.OuterFramesInitsKept Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γ Ω p .noShrDeref v π)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hlists : new.hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesInitsKept Γ Ω' := by
+  have hsub := hwrite.hiddenLists_subset_of hlists
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi, hpath, hread⟩ :=
+        placeEval_shared_read (hclosed.root hlook) hpe rfl
+      cases hwrite with
+      | @base old out hlook' hwriteValue hΩ =>
+          subst hΩ
+          simp only [List.nil_append] at hpath
+          obtain ⟨rfl, rfl⟩ := hpath
+          exact hkept.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind) hsub
 
 theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}

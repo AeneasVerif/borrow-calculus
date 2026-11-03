@@ -194,7 +194,7 @@ theorem assign_sim_realization_of_namespace
       have hcore₁ := hinv₁.core
       have hclosed₁ :
           Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
-      obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
+      obtain ⟨hwf₁, hanon₁, hview₁, hkept₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
       obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
         access_toBC_mut_held_supported (held := [v_rv]) hwf₁
@@ -405,6 +405,27 @@ theorem assign_sim_realization_of_namespace
                     exact hhid₁.swapInto (EnvRead.base hlook_dest hread_dest.toRead)
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       (Env.namedAvoid_of_toBC hout h3 hbc₁)
+                  have hlistsA : ((Ω₁.update i_l out_new).pushAnon v_dest).hiddenLists ⊆
+                      (Env.consAnonList [v_rv] Ω₁).hiddenLists := by
+                    intro η hη
+                    obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists.mp hη
+                    rw [Env.bindings_pushAnon] at hp
+                    rcases List.mem_cons.mp hp with rfl | hp
+                    · exact Env.mem_hiddenLists_consAnonList.mpr (Or.inr
+                        ((EnvRead.base hlook_dest hread_dest.toRead).hiddenLists_subset hηp))
+                    · rcases Finset.mem_union.mp ((EnvWrite.base hlook_new hwrite_new rfl
+                          ).hiddenLists_subset (Env.mem_hiddenLists.mpr ⟨p, hp, hηp⟩))
+                        with h | h
+                      · exact Env.mem_hiddenLists_consAnonList.mpr (Or.inr h)
+                      · exact Env.mem_hiddenLists_consAnonList.mpr
+                          (Or.inl ⟨v_rv, List.mem_singleton_self _, h⟩)
+                  have houtA : ∀ x w, (.named x, w) ∈
+                      ((Ω₁.update i_l out_new).pushAnon v_dest).outFrames.bindings →
+                      (.named x, w) ∈ (Env.consAnonList [v_rv] Ω₁).outFrames.bindings := by
+                    intro x w hm
+                    rw [Env.outFrames_writeHold (EnvWrite.base hlook_new hwrite_new rfl)
+                      (Env.lt_curFrame_length_of_findVarPos hfindOut)] at hm
+                    rwa [Env.outFrames_consAnonList]
                   exact ⟨⟨
                     Env.WellFormedAndLive.pushAnon_of_consAnon
                       hwfRestored,
@@ -415,12 +436,10 @@ theorem assign_sim_realization_of_namespace
                         (EnvWrite.base hlook_new
                           hwrite_new rfl))
                       hforget_dest,
-                    Env.OuterFramesFrozen.pushAnon
-                      (hfrozen₁.write_place
-                        (.base hfind hlook_dest hpe)
-                        hclosed₁.tail_consAnon
-                        (EnvWrite.base hlook_new
-                          hwrite_new rfl)) _, hhidOut⟩,
+                    hview₁.of_subset (subset_refl _)
+                      (Finset.sdiff_subset_sdiff (subset_refl _) hlistsA) houtA,
+                    hkept₁.of_subset (subset_refl _)
+                      (Finset.sdiff_subset_sdiff (subset_refl _) hlistsA) houtA, hhidOut⟩,
                     hclosedOut,
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)

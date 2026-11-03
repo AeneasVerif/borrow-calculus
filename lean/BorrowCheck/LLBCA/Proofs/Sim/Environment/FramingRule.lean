@@ -279,6 +279,138 @@ theorem Env.OuterFramesViewFrozen.consAnonList {Γ : LftCtx} {held held' : List 
       rw [Env.outFrames_consAnonList, hout] at hmem
       rwa [Env.outFrames_consAnonList])
 
+/-- Holding one more operand value whose lists are already lists of the environment keeps
+    the first two conjuncts of the framing rule (`Env.OuterFramesViewFrozen.pushAnon`). -/
+theorem Env.OuterFramesViewFrozen.consHeld {Γ : LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω)) (v : Value)
+    (hv : v.hiddenLists ⊆ (Env.consAnonList held Ω).hiddenLists) :
+    Env.OuterFramesViewFrozen Γ (Env.consAnonList (v :: held) Ω) :=
+  h.pushAnon v hv
+
+/-- `Env.OuterFramesViewFrozen.consHeld` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.consHeld {Γ : LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω)) (v : Value)
+    (hv : v.hiddenLists ⊆ (Env.consAnonList held Ω).hiddenLists) :
+    Env.OuterFramesInitsKept Γ (Env.consAnonList (v :: held) Ω) :=
+  h.pushAnon v hv
+
+/-- A literal lists no hidden lifetime. -/
+theorem Value.hiddenLists_lit_subset (q : Option (SymbolId × Bool)) (l : Literal)
+    (S : Finset Lifetime) : (Value.lit q l).hiddenLists ⊆ S := by
+  rw [Value.hiddenLists_leaf (Or.inl ⟨q, l, rfl⟩)]
+  exact Finset.empty_subset _
+
+/-- A bottom without content lists no hidden lifetime. -/
+theorem Value.hiddenLists_botNone_subset (τ : BC.Value) (S : Finset Lifetime) :
+    (Value.bot none τ).hiddenLists ⊆ S := by
+  rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    (Or.inr (Or.inr ⟨τ, rfl⟩)))))))))]
+  exact Finset.empty_subset _
+
+/-- Replacing the held values by values whose lists are lists of the environment with the
+    former held values lists no new hidden lifetime. -/
+theorem Env.hiddenLists_consAnonList_mono {held held' : List Value} {Ω : Env}
+    (h : ∀ v ∈ held', v.hiddenLists ⊆ (Env.consAnonList held Ω).hiddenLists) :
+    (Env.consAnonList held' Ω).hiddenLists ⊆ (Env.consAnonList held Ω).hiddenLists := by
+  intro η hη
+  rcases Env.mem_hiddenLists_consAnonList.mp hη with ⟨v, hv, hηv⟩ | hηΩ
+  · exact h v hv hηv
+  · exact Env.mem_hiddenLists_consAnonList.mpr (Or.inr hηΩ)
+
+/-- A held value is listed by the environment with its held values. -/
+theorem Env.hiddenLists_held_subset {held : List Value} {Ω : Env} {v : Value}
+    (hv : v ∈ held) : v.hiddenLists ⊆ (Env.consAnonList held Ω).hiddenLists :=
+  fun _ hη => Env.mem_hiddenLists_consAnonList.mpr (Or.inl ⟨v, hv, hη⟩)
+
+/-- The lists of a value read in `Ω` are lists of `Ω`. -/
+theorem EnvRead.hiddenLists_subset {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v) :
+    v.hiddenLists ⊆ Ω.hiddenLists := by
+  cases h with
+  | base hl hr => exact hr.hiddenLists_subset.trans (Env.hiddenLists_subset_of_lookup hl)
+
+/-- Lists of an environment written in its current frame and then extended by a held
+    value whose lists were lists of the original environment. -/
+theorem Env.hiddenLists_writeHold {E E' : Env} {π : Path} {nv v : Value}
+    (hwr : EnvWrite E π nv E') (hnv : nv.hiddenLists ⊆ E.hiddenLists)
+    (hv : v.hiddenLists ⊆ E.hiddenLists) :
+    (E'.pushAnon v).hiddenLists ⊆ E.hiddenLists := by
+  intro η hη
+  obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists.mp hη
+  rw [Env.bindings_pushAnon] at hp
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact hv hηp
+  · exact hwr.hiddenLists_subset_of hnv (Env.mem_hiddenLists.mpr ⟨p, hp, hηp⟩)
+
+/-- The outer frames of an environment written in its current frame and then extended by
+    a held value are those of the original environment. -/
+theorem Env.outFrames_writeHold {E E' : Env} {π : Path} {nv v : Value}
+    (hwr : EnvWrite E π nv E') (hlt : π.pos < E.curFrame.bindings.length) :
+    (E'.pushAnon v).outFrames.bindings = E.outFrames.bindings := by
+  cases hwr with
+  | base _ _ hΩ =>
+      subst hΩ
+      exact Env.outFrames_bindings_update_of_lt E _ _ hlt
+
+/-- **The framing rule transports across a move out of the current frame**: a write in the
+    current frame followed by holding the moved value, both listing only lists of the
+    original environment. -/
+theorem Env.OuterFramesViewFrozen.writeHold {Γ : LftCtx} {E E' : Env} {π : Path}
+    {nv v : Value} (h : Env.OuterFramesViewFrozen Γ E) (hwr : EnvWrite E π nv E')
+    (hlt : π.pos < E.curFrame.bindings.length) (hnv : nv.hiddenLists ⊆ E.hiddenLists)
+    (hv : v.hiddenLists ⊆ E.hiddenLists) :
+    Env.OuterFramesViewFrozen Γ (E'.pushAnon v) :=
+  h.of_subset (subset_refl _)
+    (Finset.sdiff_subset_sdiff (subset_refl _) (Env.hiddenLists_writeHold hwr hnv hv))
+    (fun x w hm => by rwa [Env.outFrames_writeHold hwr hlt] at hm)
+
+/-- `Env.OuterFramesViewFrozen.writeHold` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.writeHold {Γ : LftCtx} {E E' : Env} {π : Path}
+    {nv v : Value} (h : Env.OuterFramesInitsKept Γ E) (hwr : EnvWrite E π nv E')
+    (hlt : π.pos < E.curFrame.bindings.length) (hnv : nv.hiddenLists ⊆ E.hiddenLists)
+    (hv : v.hiddenLists ⊆ E.hiddenLists) :
+    Env.OuterFramesInitsKept Γ (E'.pushAnon v) :=
+  h.of_subset (subset_refl _)
+    (Finset.sdiff_subset_sdiff (subset_refl _) (Env.hiddenLists_writeHold hwr hnv hv))
+    (fun x w hm => by rwa [Env.outFrames_writeHold hwr hlt] at hm)
+
+/-! ### Inversion of `inits_frozen` (leaf clauses) -/
+
+theorem Value.InitsFrozen.shrBorrow_inv {Γ : BC.LftCtx} {X : Finset Lifetime} {ℓ : LoanId}
+    {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+    (h : Value.InitsFrozen Γ X (.shrBorrow ℓ α₀ τ₀ α τ)) : α = none ∨ α₀ ∈ Γ.frozen := by
+  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, h⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩
+  exact h
+
+theorem Value.InitsFrozen.virtualMutLoan_inv {Γ : BC.LftCtx} {X : Finset Lifetime}
+    {α₀ α : Lifetime} {v₀ : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : Value.InitsFrozen Γ X (.virtualMutLoan α₀ α v₀ τ_f τs)) : α₀ ∈ Γ.frozen := by
+  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, h⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩
+  exact h
+
+theorem Value.InitsFrozen.resBorrow_inv {Γ : BC.LftCtx} {X : Finset Lifetime} {res : Bool}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p : BC.Value} {τs : List BC.Value} {β₀ : Lifetime}
+    {β : Option Lifetime} {τ_f_0 τ_f : BC.Value}
+    (h : Value.InitsFrozen Γ X (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
+    α₀ ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen := by
+  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hα, hβ⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩
+  exact ⟨hα, hβ⟩
+
+theorem Value.InitsFrozen.cyclicResLoan_inv {Γ : BC.LftCtx} {X : Finset Lifetime} {vis : Bool}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {v_c : Value}
+    (h : Value.InitsFrozen Γ X (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)) :
+    β₀ ∈ Γ.frozen := by
+  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
+    | ⟨⟨⟩, h⟩
+  exact h
+
 end BorrowCheck.LLBCA
 
 end

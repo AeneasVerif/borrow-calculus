@@ -648,9 +648,6 @@ private theorem Env.EndLifetimes.read_right
           apply Option.map_eq_some_iff.mpr
           exact ⟨p, hp, rfl⟩
 
-
-
-
 private theorem BC.LftLiveOpt.endLft_of_map {Γ Γ' Ξ : BC.LftCtx}
     (hmap : ∀ α, BC.LftLive Γ α → BC.LftLive Ξ α → BC.LftLive Γ' α)
     {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) :
@@ -1659,7 +1656,6 @@ private theorem HasType.endLifetimesCtx {Δ : TyVarCtx}
   exact Subtype.endLifetimesCtx_alphaRecL hD hctx hΑ hty
     (bcwf hwfv) (hendv.toBC hnone) hend
 
-
 private theorem Values.FrozenIn.of_get
     {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].FrozenIn Γ) :
@@ -2315,7 +2311,6 @@ private theorem Value.Frozen.endLifetimes
     (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
     {v v' : Value} (hend : Value.EndLifetimes D Ξ v v') (h : v.Frozen Γ) : v'.Frozen Γ :=
   Value.FrozenIn.endLifetimes havoid hend h
-
 
 /-- The coercion of a list of optional lifetimes is the pointwise coercion. -/
 private theorem coe_list_ofOpt' (αs : List (Option Lifetime)) :
@@ -4030,7 +4025,6 @@ def Capa.NoLifetimeFor
   | .deref α => BC.LftLive Ξ α
   | _ => True
 
-
 private theorem PlaceEval.endLifetimes
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
@@ -4377,7 +4371,6 @@ private theorem Value.EndLifetimes.conditional_right_inv
   | deadShrBorrow hs ht | resLoan hs ht | resBorrow hs ht
   | activatedResLoan hs ht | activatedResBorrow hs ht | cyclicResLoan hs ht | cyclicResBorrow hs ht
   | box hs ht | adt hs ht | cons hs ht | botNone hs ht | botSome hs ht | fnPtr hs ht => cases ht
-
 
 private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ Γ₀ : LftCtx} {Alpha : Finset Lifetime}
@@ -4833,51 +4826,6 @@ theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
   have hclosed' : Ω'.ClosedCycles := hclosed.endLifetimes hend
   exact ⟨{ toWellFormed := hwf', allLive := hvalid' }, hdrop', hclosed'⟩
 
-/-- Outer-frame frozen lifetimes survive ending an endable group. Its cascade
-    preserves the frozen set, so validity transports between the two intrinsic
-    frozen-only contexts. Frame shape is preserved by environment ending. -/
-theorem Env.OuterFramesFrozen.endLifetimes {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    (hfrozen : Env.OuterFramesFrozen Γ Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
-    Env.OuterFramesFrozen (Γ.killSet Alpha) Ω' := by
-  have hmap : ∀ α, BC.LftLive Γ.hiddenFrozen.frozenOnly α →
-      BC.LftLive (Γ.killSet Alpha) α →
-      BC.LftLive (Γ.killSet Alpha).hiddenFrozen.frozenOnly α := by
-    intro α hα hlive
-    change α ∈ Γ.frozen ∪ Γ.hidden at hα
-    change α ∈ (Γ.toLftCtx.killSet Alpha).frozen ∪ (Γ.hidden ∩ (Γ.toLftCtx.killSet Alpha).live)
-    rw [hgroup.killSet_frozen]
-    rcases Finset.mem_union.mp hα with h | h
-    · exact Finset.mem_union_left _ h
-    · exact Finset.mem_union_right _ (Finset.mem_inter.mpr ⟨h, hlive⟩)
-  obtain ⟨hframes, hpointwise⟩ := hend
-  have houter :
-      List.Forall₂
-        (fun p p' =>
-          p.1 = p'.1 ∧
-          Value.EndLifetimes D (Γ.killSet Alpha) p.2 p'.2)
-        Ω.outFrames.bindings Ω'.outFrames.bindings :=
-    Env.forall₂_outFrames_bindings Ω.elems Ω'.elems hframes hpointwise
-  unfold Env.OuterFramesFrozen at hfrozen ⊢
-  have hnoneOuter : ∀ p ∈ Ω.outFrames.bindings,
-      p.2.noLifetimeFor (Γ.killSet Alpha) :=
-    fun p hp => hnone p (Env.mem_bindings_of_mem_outFrames hp)
-  generalize Ω.outFrames.bindings = sources at hfrozen hnoneOuter houter
-  generalize Ω'.outFrames.bindings = targets at houter ⊢
-  intro p' hp'
-  induction houter with
-  | nil => simp at hp'
-  | @cons q q' qs qs' hhead htail ih =>
-      rcases List.mem_cons.mp hp' with rfl | hp'
-      · exact Value.AllValidLifetimes.endLifetimes hmap
-          (hfrozen q (by simp)) (hnoneOuter q (by simp)).eraseHidden.eraseCyclicSets
-          hhead.2.eraseHidden.eraseCyclicSets
-      · exact ih (fun r hr => hfrozen r (by simp [hr]))
-          (fun r hr => hnoneOuter r (by simp [hr])) hp'
-
 private theorem Value.EndLifetimes.toMutOrCyclicBorrow_right
     {Ξ : LftCtx} {v v' current' : Value} {ℓ : LoanId}
     (hend : v.EndLifetimes D Ξ v')
@@ -5023,9 +4971,8 @@ theorem Env.HiddenWf.endLifetimes {Γ Ξ : LftCtx} {Ω Ω' : Env}
     rw [hold] at hz₀
     exact Finset.notMem_empty z hz₀
 
-/-- Metadata ending establishes the outer-frame invariant when all target
-    live lifetimes are frozen. Source outer values may be arbitrary.
-    Value well-formedness, droppability and closed cycles are transported by
+/-- Metadata ending establishes the simulation invariant, given the framing rule after the
+    ending. Value well-formedness, droppability and closed cycles are transported by
     the existing ending proofs, at the same strict mode. -/
 theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
@@ -5035,23 +4982,19 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     (hacyc : Ω.BorrowDepAcyclic)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
-    (hfrozen : ∀ α, BC.LftLive (Γ.killSet Alpha) α →
-      α ∈ (Γ.killSet Alpha).hiddenFrozen.frozen)
-    (hhid : Env.HiddenWf (Γ.killSet Alpha) Ω) :
+    (hhid : Env.HiddenWf (Γ.killSet Alpha) Ω)
+    (hview : Env.OuterFramesViewFrozen (Γ.killSet Alpha) Ω')
+    (hkept : Env.OuterFramesInitsKept (Γ.killSet Alpha) Ω') :
     Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' := by
   have hwf' := hwf.toWellFormed.endLifetimes hnone hwf.allLive hend
   have hall' : Env.AllValidLifetimes (Γ.killSet Alpha) Ω' :=
     hwf.allLive.endLifetimes (fun _ ha _ => ha) hnone hend
-  have hvalidFrozen : Env.AllValidLifetimes (Γ.killSet Alpha).hiddenFrozen.frozenOnly Ω' :=
-    hwf.allLive.endLifetimes (Γ' := (Γ.killSet Alpha).hiddenFrozen.frozenOnly)
-      (fun α ha _ => hfrozen α ha) hnone hend
-  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, ?_,
+  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive,
+    by simpa only [Env.consAnonList_nil] using hview,
+    by simpa only [Env.consAnonList_nil] using hkept,
     by simpa only [Env.consAnonList_nil] using hhid.endLifetimes hend hnone hhid.1.1⟩, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     exact { toWellFormed := hwf', allLive := hall' }
-  · intro p hp
-    have hmem := Env.mem_bindings_of_mem_outFrames hp
-    exact (hvalidFrozen p hmem).eraseHidden.eraseCyclicSets
   · rw [Env.consAnonList_nil]
     exact hclosed.endLifetimes hend
   · rw [Env.consAnonList_nil]
@@ -5090,45 +5033,6 @@ theorem Env.EndLifetimes.hiddenLists_subset {Ξ : LftCtx} {Ω Ω' : Env}
   obtain ⟨a₀, t₀, u₀, p₀, rfl⟩ := hm₀.adt_right_inv
   exact Env.mem_hiddenLists.mpr ⟨Ω.bindings[i], List.getElem_mem hi',
     Value.mem_hiddenLists.mpr ⟨Pi, T, n, cons, a₀, t₀, u₀, ηs, p₀, hr₀, hm⟩⟩
-
-
-/-! ### Inversion of `inits_frozen` (leaf clauses) -/
-
-theorem Value.InitsFrozen.shrBorrow_inv {Γ : BC.LftCtx} {X : Finset Lifetime} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
-    (h : Value.InitsFrozen Γ X (.shrBorrow ℓ α₀ τ₀ α τ)) : α = none ∨ α₀ ∈ Γ.frozen := by
-  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, h⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩
-  exact h
-
-theorem Value.InitsFrozen.virtualMutLoan_inv {Γ : BC.LftCtx} {X : Finset Lifetime}
-    {α₀ α : Lifetime} {v₀ : Value} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Value.InitsFrozen Γ X (.virtualMutLoan α₀ α v₀ τ_f τs)) : α₀ ∈ Γ.frozen := by
-  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, h⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩
-  exact h
-
-theorem Value.InitsFrozen.resBorrow_inv {Γ : BC.LftCtx} {X : Finset Lifetime} {res : Bool}
-    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p : BC.Value} {τs : List BC.Value} {β₀ : Lifetime}
-    {β : Option Lifetime} {τ_f_0 τ_f : BC.Value}
-    (h : Value.InitsFrozen Γ X (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
-    α₀ ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen := by
-  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hα, hβ⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩
-  exact ⟨hα, hβ⟩
-
-theorem Value.InitsFrozen.cyclicResLoan_inv {Γ : BC.LftCtx} {X : Finset Lifetime} {vis : Bool}
-    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    {v_c : Value}
-    (h : Value.InitsFrozen Γ X (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)) :
-    β₀ ∈ Γ.frozen := by
-  rcases h with ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩
-    | ⟨⟨⟩, h⟩
-  exact h
 
 /-! ### `inits_frozen` across a metadata ending -/
 
@@ -5225,6 +5129,123 @@ theorem Value.InitsFrozen.endLifetimes {D : BC.DeclCtx} {Ξ : LftCtx} {F F' : BC
       simp only [Value.noLifetimeFor] at hnone
       exact .ifThenElse rfl (ih hnone h.ifThenElse_inv)
 
+/-- **A metadata ending keeps `inits_kept`.** EndValue keeps the initial lifetimes, the
+    hidden lists and the shape of every value `inits_kept` descends into. The kept set may
+    shrink to its part live in the ending context: `no_lft` makes every checked initial
+    lifetime live. -/
+theorem Value.InitsKept.endLifetimes {D : BC.DeclCtx} {Ξ : LftCtx} {F F' : BC.LftCtx}
+    (hF : F.frozen ⊆ F'.frozen) {v v' : Value} (hend : v.EndLifetimes D Ξ v') :
+    ∀ {X X' : Finset Lifetime}, (∀ x ∈ X, x ∈ Ξ.live → x ∈ X') →
+      v.noLifetimeFor Ξ → v.InitsKept F X → v'.InitsKept F' X' := by
+  have hmem : ∀ {X X' : Finset Lifetime}, (∀ x ∈ X, x ∈ Ξ.live → x ∈ X') →
+      ∀ {α : Lifetime}, α ∈ F.frozen ∪ X → α ∈ Ξ.live → α ∈ F'.frozen ∪ X' := by
+    intro X X' hX α hα hl
+    rcases Finset.mem_union.mp hα with hf | hx
+    · exact Finset.mem_union_left _ (hF hf)
+    · exact Finset.mem_union_right _ (hX α hx hl)
+  induction hend with
+  | lit _ hv' => intro _ _ _ _ _; exact .lit hv'
+  | var _ hv' => intro _ _ _ _ _; exact .var hv'
+  | mutLoan hv hv' =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .mutLoan rfl (hmem hX h.mutLoan_inv hnone.1)
+  | cyclicMutLoan _ hv' => intro _ _ _ _ _; exact .cyclicMutLoan hv'
+  | fakeMutLoan hv hv' _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .fakeMutLoan rfl (ih hX hnone.2 h.fakeMutLoan_inv)
+  | shrLoan hv hv' _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .shrLoan rfl (ih hX hnone.2 h.shrLoan_inv)
+  | shrBorrow _ hv' => intro _ _ _ _ _; exact .shrBorrow hv'
+  | deadShrBorrow _ hv' => intro _ _ _ _ _; exact .deadShrBorrow hv'
+  | resBorrow hv hv' =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .resBorrow rfl (hmem hX h.resBorrow_inv.1 hnone.1)
+        (hmem hX h.resBorrow_inv.2 hnone.2.2.1)
+  | activatedResBorrow hv hv' _ _ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .activatedResBorrow rfl (ih hX hnone.2.2 h.activatedResBorrow_inv)
+  | cyclicResBorrow _ hv' => intro _ _ _ _ _; exact .cyclicResBorrow hv'
+  | resLoan hv hv' _ _ _ _ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      obtain ⟨hα, hβ, hc⟩ := h.resLoan_inv
+      exact .resLoan rfl (hmem hX hα hnone.1) (hmem hX hβ hnone.2.2.1)
+        (ih hX hnone.2.2.2.2 hc)
+  | activatedResLoan hv hv' _ _ _ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .activatedResLoan rfl (ih hX hnone.2.2 h.activatedResLoan_inv)
+  | cyclicResLoan hv hv' =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .cyclicResLoan rfl (hmem hX h.cyclicResLoan_inv hnone.1)
+  | box hv hv' _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .box rfl (ih hX hnone h.box_inv)
+  | botNone _ hv' => intro _ _ _ _ _; exact .bot hv'
+  | botSome _ hv' => intro _ _ _ _ _; exact .bot hv'
+  | tuple hv hv' hlen _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      refine .tuple rfl (fun i hi => ?_)
+      have hi' : i < _ := hlen ▸ hi
+      exact ih i hi' hX (hnone _ (List.getElem_mem hi')) (h.tuple_inv i hi')
+  | mutBorrow hv hv' _ _ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      obtain ⟨hα, hc⟩ := h.mutBorrow_inv
+      exact .mutBorrow rfl (hmem hX hα hnone.1) (ih hX hnone.2.2 hc)
+  | deadMutBorrow _ hv' => intro _ _ _ _ _; exact .deadMutBorrow hv'
+  | cyclicMutBorrow _ hv' => intro _ _ _ _ _; exact .cyclicMutBorrow hv'
+  | virtualMutLoan hv hv' =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .virtualMutLoan rfl (hmem hX h.virtualMutLoan_inv.1 hnone.1)
+        (hmem hX h.virtualMutLoan_inv.2 hnone.2.1)
+  | adt hv hv' _ _ _ _ hlenυ _ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      refine .adtFolded rfl (fun k hk => ?_)
+      have hk' : k < _ := hlenυ ▸ hk
+      refine ih k hk' ?_ (hnone.1 _ (List.getElem_mem hk')) (h.adtFolded_inv k hk')
+      intro x hx hxl
+      rcases Finset.mem_union.mp hx with hx | hx
+      · exact Finset.mem_union_left _ (hX x hx hxl)
+      · exact Finset.mem_union_right _ hx
+  | cons hv hv' _ _ hlenυ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      refine .adt rfl (fun k hk => ?_)
+      have hk' : k < _ := hlenυ ▸ hk
+      exact ih k hk' hX (hnone.1 _ (List.getElem_mem hk')) (h.adt_inv k hk')
+  | fnPtr _ hv' => intro _ _ _ _ _; exact .fnPtr hv'
+  | ifThenElse hv hv' _ _ _ ih =>
+      intro _ _ hX hnone h
+      subst hv hv'
+      simp only [Value.noLifetimeFor] at hnone
+      exact .ifThenElse rfl (ih hX hnone h.ifThenElse_inv)
+
 /-! ### The framing rule across a metadata ending -/
 
 /-- A binding of the target of a pointwise relation between binding lists is related to a
@@ -5277,8 +5298,7 @@ theorem Env.OuterFramesViewFrozen.endLifetimes_of {D : BC.DeclCtx} {Δ : TyVarCt
     exact Finset.mem_sdiff.mpr ⟨hhid z hzh hzl, fun hz' => hzn (hend.hiddenLists_subset hz')⟩
 
 /-- **The framing rule across the metadata ending of Reorg-EndLifetimes.** The frozen set is
-    kept by `no_outlive_frozen`, and `hidden(Γ.killSet Α)` is the live part of `hidden(Γ)`.
-    Replaces `Env.OuterFramesFrozen.endLifetimes`. -/
+    kept by `no_outlive_frozen`, and `hidden(Γ.killSet Α)` is the live part of `hidden(Γ)`. -/
 theorem Env.OuterFramesViewFrozen.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω' : Env} {Α : BC.LftSet} {allowDead : Bool}
     (hframe : Env.OuterFramesViewFrozen Γ Ω)
@@ -5290,6 +5310,43 @@ theorem Env.OuterFramesViewFrozen.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} 
     Env.OuterFramesViewFrozen (Γ.killSet Alpha) Ω' := by
   have hfr : (Γ.killSet Alpha).frozen = Γ.frozen := hgroup.killSet_frozen
   refine hframe.endLifetimes_of (by rw [hfr]) ?_ hnone hend hwf' hlive'
+  intro z hz hzl
+  exact Finset.mem_inter.mpr ⟨hz, hzl⟩
+
+/-- `Env.OuterFramesViewFrozen.endLifetimes_of` for the third conjunct of the framing rule
+    (no well-formedness of the ended environment is needed: `inits_kept` does not read the
+    BC view). -/
+theorem Env.OuterFramesInitsKept.endLifetimes_of {D : BC.DeclCtx}
+    {Γ Ξ : LftCtx} {Ω Ω' : Env}
+    (hframe : Env.OuterFramesInitsKept Γ Ω)
+    (hfr : Γ.frozen ⊆ Ξ.frozen) (hhid : ∀ z ∈ Γ.hidden, z ∈ Ξ.live → z ∈ Ξ.hidden)
+    (hnone : Ω.noLifetimeFor Ξ)
+    (hend : Env.EndLifetimes D Ξ Ω Ω') :
+    Env.OuterFramesInitsKept Ξ Ω' := by
+  have houter : List.Forall₂
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2)
+      Ω.outFrames.bindings Ω'.outFrames.bindings :=
+    Env.forall₂_outFrames_bindings Ω.elems Ω'.elems hend.1 hend.2
+  intro x v' hm
+  obtain ⟨⟨b, v⟩, hp, hb, hv⟩ := Env.forall₂_exists_left_of_mem houter hm
+  simp only at hb hv
+  subst hb
+  have hnonev : v.noLifetimeFor Ξ := hnone _ (Env.mem_bindings_of_mem_outFrames hp)
+  refine Value.InitsKept.endLifetimes hfr hv ?_ hnonev (hframe x v hp)
+  intro z hz hzl
+  obtain ⟨hzh, hzn⟩ := Finset.mem_sdiff.mp hz
+  exact Finset.mem_sdiff.mpr ⟨hhid z hzh hzl, fun hz' => hzn (hend.hiddenLists_subset hz')⟩
+
+/-- `Env.OuterFramesViewFrozen.endLifetimes` for the third conjunct of the framing rule. -/
+theorem Env.OuterFramesInitsKept.endLifetimes {D : BC.DeclCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hframe : Env.OuterFramesInitsKept Γ Ω)
+    (hgroup : BC.NoOutliveFrozen Γ.toLftCtx Alpha)
+    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
+    Env.OuterFramesInitsKept (Γ.killSet Alpha) Ω' := by
+  have hfr : (Γ.killSet Alpha).frozen = Γ.frozen := hgroup.killSet_frozen
+  refine hframe.endLifetimes_of (by rw [hfr]) ?_ hnone hend
   intro z hz hzl
   exact Finset.mem_inter.mpr ⟨hz, hzl⟩
 
@@ -5321,6 +5378,32 @@ theorem Env.OuterFramesViewFrozen.of_metadataEnding {Δ : TyVarCtx}
       (fun x v hm => hhid.2.2 x v (Env.mem_bindings_of_mem_outFrames hm)) hdet
   exact hentry.endLifetimes_of (subset_refl _) (fun z hz _ => hz) hnone hend
     hwf'.bindingsWf hall'
+
+/-- The first two conjuncts of the framing rule after the metadata ending of a call entry,
+    from the same conjuncts before it (`callee_entry_outerFramesView`). -/
+theorem Env.OuterFramesViewFrozen.of_metadataEnding_entry {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) Ω)
+    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
+    (hview : Env.OuterFramesViewFrozen (Γ.killSet Alpha) Ω) :
+    Env.OuterFramesViewFrozen (Γ.killSet Alpha) Ω' :=
+  hview.endLifetimes_of (subset_refl _) (fun _ hz _ => hz) hnone hend
+    (hwf.toWellFormed.endLifetimes hnone hwf.allLive hend).bindingsWf
+    (hwf.allLive.endLifetimes (fun _ ha _ => ha) hnone hend)
+
+/-- The third conjunct of the framing rule after the metadata ending of a call entry
+    (`normalize_entry`, in `freeze(Γ)`): the entry fact on the environment before the ending
+    (`callee_entry_outerFramesInitsKept`), transported across the ending. Replaces, with
+    `Env.OuterFramesViewFrozen.of_metadataEnding`, the outer-frame step of
+    `Env.SimInvariant.of_metadataEnding`. -/
+theorem Env.OuterFramesInitsKept.of_metadataEnding {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env}
+    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
+    (hkept : Env.OuterFramesInitsKept (Γ.killSet Alpha) Ω) :
+    Env.OuterFramesInitsKept (Γ.killSet Alpha) Ω' :=
+  hkept.endLifetimes_of (subset_refl _) (fun _ hz _ => hz) hnone hend
 
 end BorrowCheck.LLBCA
 

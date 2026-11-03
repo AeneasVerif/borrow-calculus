@@ -100,6 +100,108 @@ private theorem bot_listsWf (τ : BC.Value) : (Value.bot none τ).ListsWf := by
   · rw [hnone e] at h
     cases h
 
+/-- The lists of the callee environment are lists of the caller's environment with its
+    held arguments. -/
+theorem callee_entry_hiddenLists_subset (f_d : BC.FunDecl) (σ : BC.Subst)
+    (values : Nat → Value) (Ω : Env) :
+    ((FunDecl.envCall f_d σ values).pushCallFrame Ω).hiddenLists ⊆
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hiddenLists := by
+  let args := ((List.range f_d.inputs.length).map values).reverse
+  let source := Env.consAnonList args Ω
+  let target := (FunDecl.envCall f_d σ values).pushCallFrame Ω
+  have hsrc : ∀ {p : BC.Binder × Value}, p ∈ Ω.bindings → p ∈ source.bindings := by
+    intro p hp
+    rw [Env.bindings_consAnonList]
+    exact List.mem_append_right _ hp
+  intro z hz
+  obtain ⟨p, hp, hzp⟩ := Env.mem_hiddenLists.mp hz
+  have hpv : p.2 ∈ target.bindings.map Prod.snd := List.mem_map.mpr ⟨p, hp, rfl⟩
+  rw [callee_entry_values f_d σ values Ω] at hpv
+  rcases List.mem_append.mp hpv with hloc | hrest
+  · obtain ⟨q, -, hq⟩ := List.mem_map.mp (List.mem_reverse.mp hloc)
+    rw [← hq, bot_hiddenLists] at hzp
+    exact absurd hzp (Finset.notMem_empty z)
+  · rcases List.mem_append.mp hrest with harg | hrest
+    · have hsource : source.bindings.map Prod.snd = args ++ Ω.bindings.map Prod.snd := by
+        simp [source, Env.bindings_consAnonList, List.map_map]
+      have hm : p.2 ∈ source.bindings.map Prod.snd := by
+        rw [hsource]
+        exact List.mem_append_left _ harg
+      obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hm
+      exact Env.mem_hiddenLists.mpr ⟨q, hq, hqe ▸ hzp⟩
+    · rcases List.mem_cons.mp hrest with hout' | hΩ
+      · rw [hout', bot_hiddenLists] at hzp
+        exact absurd hzp (Finset.notMem_empty z)
+      · obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hΩ
+        exact Env.mem_hiddenLists.mpr ⟨q, hsrc hq, hqe ▸ hzp⟩
+
+/-- The framing rule after a call entry: the outer frames of the callee are the caller's
+    environment, checked in `freeze(Γ)`. `hdet` is the
+    detachment fact of Reorg-DetachDeadBorrow: a borrow which BC sees as dead, on the
+    `inits_frozen` spine of a named binding, has an initial lifetime which is visible or
+    listed by no value of the caller (held arguments included). -/
+theorem callee_entry_outerFramesView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ
+      ((List.range f_d.inputs.length).map values).reverse Ω)
+    (hdet : ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.bindings →
+      ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+        Value.InitsPath v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → α₀ ∈ Γ.hidden →
+          α₀ ∉ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse
+            Ω).hiddenLists) :
+    Env.OuterFramesViewFrozen Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
+  let args := ((List.range f_d.inputs.length).map values).reverse
+  let source := Env.consAnonList args Ω
+  let target := (FunDecl.envCall f_d σ values).pushCallFrame Ω
+  have hw : Γ.HiddenCtxWf := hinv.hiddenCtxWf
+  have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
+    hinv.core.wellFormedAndLive.freeze hinv.core.hiddenWf
+  have hout : target.outFrames = Ω :=
+    Env.outFrames_pushCallFrame _ Ω (FunDecl.envCall_noFrame f_d σ values)
+  have hsrc : ∀ {p : BC.Binder × Value}, p ∈ Ω.bindings → p ∈ source.bindings := by
+    intro p hp
+    rw [Env.bindings_consAnonList]
+    exact List.mem_append_right _ hp
+  have hlists : target.hiddenLists ⊆ source.hiddenLists :=
+    callee_entry_hiddenLists_subset f_d σ values Ω
+  have hF : ∀ x ∈ Γ.freeze.live, x ∉ Γ.freeze.hidden → x ∈ Γ.freeze.frozen := by
+    intro x hx hh
+    exact Finset.mem_union_left _ (hw.toBC_live_iff.mpr ⟨hx, hh⟩)
+  refine Env.OuterFramesViewFrozen.of_entry (D := D) (Δ := Δ) (Α := ∅) hw.freeze hF ?_ ?_ ?_ ?_
+  · intro p hp
+    rw [hout] at hp
+    exact hsourceWF.bindingsWf p (hsrc hp)
+  · intro p hp
+    rw [hout] at hp
+    exact hsourceWF.allLive p (hsrc hp)
+  · intro x v hm
+    rw [hout] at hm
+    exact hinv.core.hiddenWf.2.2 x v (hsrc hm)
+  · intro x v hm P ℓ α₀ τ_p_0 τ_p v_c hp hα hl
+    rw [hout] at hm
+    exact hdet x v hm P ℓ α₀ τ_p_0 τ_p v_c hp hα (hlists hl)
+
+/-- The third conjunct of the framing rule after a call entry, checked in `freeze(Γ)`: the
+    outer frames of the callee are the caller's environment. `hkept` is the explicit premise
+    of the call simulation (`doc/Proofs/llbca.typ`, after Reorg-DetachDeadBorrow): every
+    named binding of the caller satisfies `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`,
+    `Ω` with
+    the held arguments (for the outer frames this is the invariant; for the current frame,
+    the detach steps plus the residual premise). -/
+theorem callee_entry_outerFramesInitsKept {Γ : LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
+    (hkept : ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.bindings →
+      v.InitsKept Γ.freeze.toLftCtx (Γ.hidden \
+        (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse
+          Ω).hiddenLists)) :
+    Env.OuterFramesInitsKept Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
+  have hout : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).outFrames = Ω :=
+    Env.outFrames_pushCallFrame _ Ω (FunDecl.envCall_noFrame f_d σ values)
+  intro x v hm
+  rw [hout] at hm
+  exact (hkept x v hm).mono (subset_refl _)
+    (Finset.sdiff_subset_sdiff (subset_refl _) (callee_entry_hiddenLists_subset f_d σ values Ω))
+
 /-- Direct callee framing from the full held-argument invariant. Every
     supplied argument enters once, all caller values remain, and the new
     local/output bottoms keep their actual substituted types. No ending
@@ -110,7 +212,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
-    (hargsAvoid : ∀ k < f_d.inputs.length, (values k).toBC.lifetimes ∩ Γ.hidden = ∅) :
+    (hargsAvoid : ∀ k < f_d.inputs.length, (values k).toBC.lifetimes ∩ Γ.hidden = ∅)
+    (hres : Env.CallResidual Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
@@ -191,7 +294,33 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (fun hm => Or.inr (hinv.core.hiddenWf.listsUnconstrained_of_mem
         (by rw [Env.bindings_consAnonList]; exact List.mem_append_right _ hm)))
       hinv.core.anonDroppable
-  refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, hacyc'⟩
+  have hsrc := hinv.core.hiddenWf
+  have hfreeze : Γ.freeze.hidden ⊆ Γ.freeze.live ∧ Γ.freeze.hidden ∩ Γ.freeze.frozen = ∅ ∧
+      ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.freeze.constraints →
+        α ∉ Γ.freeze.hidden ∧ β ∉ Γ.freeze.hidden := by
+    refine ⟨hsrc.1.1, ?_, hsrc.1.2.2⟩
+    rw [← Finset.subset_empty]
+    intro x hx
+    obtain ⟨hxh, hxf⟩ := Finset.mem_inter.mp hx
+    change x ∈ Γ.toBC.live ∪ Γ.frozen at hxf
+    change x ∈ Γ.hidden at hxh
+    rcases Finset.mem_union.mp hxf with hxf | hxf
+    · simp only [LftCtx.toBC, bcLftCtxRecord] at hxf
+      split at hxf
+      · exact absurd hxh (Finset.mem_sdiff.mp hxf).2
+      · rename_i hrec
+        exact absurd ⟨fun y hy => Finset.mem_sdiff.mpr ⟨Γ.frozenLive hy, fun hyh => by
+            have hm : y ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hyh, hy⟩
+            rw [hsrc.1.2.1] at hm
+            exact Finset.notMem_empty y hm⟩,
+          fun c hc => ⟨Finset.mem_sdiff.mpr ⟨(Γ.liveValid c hc).1, (hsrc.1.2.2 _ _ hc).1⟩,
+            Finset.mem_sdiff.mpr ⟨(Γ.liveValid c hc).2, (hsrc.1.2.2 _ _ hc).2⟩⟩⟩ hrec
+    · have hm : x ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hxh, hxf⟩
+      rw [hsrc.1.2.1] at hm
+      exact hm
+  have hkept := hres.kept hinv.core.outerKept
+  have hdet := Env.det_of_kept hfreeze.2.1 hkept
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_, hacyc'⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb
@@ -202,43 +331,11 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.anon, v) ∈ Ω.bindings := by
       simpa [target, Env.pushCallFrame, Env.bindings] using hm
     exact hdrop (hm'.resolve_left hno) rfl
-  · intro p hp
-    refine Value.AllValidLifetimes.monoLive (Γ := Γ.freeze)
-      (Γ' := Γ.freeze.hiddenFrozen.frozenOnly) (fun α ha => ?_)
-      (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
-    change α ∈ (Γ.toBC.live ∪ Γ.frozen) ∪ Γ.hidden
-    by_cases hh : α ∈ Γ.hidden
-    · exact Finset.mem_union_right _ hh
-    · refine Finset.mem_union_left _ (Finset.mem_union_left _ ?_)
-      unfold LftCtx.toBC bcLftCtxRecord
-      split
-      · exact Finset.mem_sdiff.mpr ⟨ha, hh⟩
-      · exact ha
-  · have hsrc := hinv.core.hiddenWf
-    have hlistsSrc : Env.ListsIn Γ.hidden source := hsrc.listsWf.2
-    have hfreeze : Γ.freeze.hidden ⊆ Γ.freeze.live ∧ Γ.freeze.hidden ∩ Γ.freeze.frozen = ∅ ∧
-        ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.freeze.constraints →
-          α ∉ Γ.freeze.hidden ∧ β ∉ Γ.freeze.hidden := by
-      refine ⟨hsrc.1.1, ?_, hsrc.1.2.2⟩
-      rw [← Finset.subset_empty]
-      intro x hx
-      obtain ⟨hxh, hxf⟩ := Finset.mem_inter.mp hx
-      change x ∈ Γ.toBC.live ∪ Γ.frozen at hxf
-      change x ∈ Γ.hidden at hxh
-      rcases Finset.mem_union.mp hxf with hxf | hxf
-      · simp only [LftCtx.toBC, bcLftCtxRecord] at hxf
-        split at hxf
-        · exact absurd hxh (Finset.mem_sdiff.mp hxf).2
-        · rename_i hrec
-          exact absurd ⟨fun y hy => Finset.mem_sdiff.mpr ⟨Γ.frozenLive hy, fun hyh => by
-              have hm : y ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hyh, hy⟩
-              rw [hsrc.1.2.1] at hm
-              exact Finset.notMem_empty y hm⟩,
-            fun c hc => ⟨Finset.mem_sdiff.mpr ⟨(Γ.liveValid c hc).1, (hsrc.1.2.2 _ _ hc).1⟩,
-              Finset.mem_sdiff.mpr ⟨(Γ.liveValid c hc).2, (hsrc.1.2.2 _ _ hc).2⟩⟩⟩ hrec
-      · have hm : x ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hxh, hxf⟩
-        rw [hsrc.1.2.1] at hm
-        exact hm
+  · rw [Env.consAnonList_nil]
+    exact callee_entry_outerFramesView hinv hdet
+  · rw [Env.consAnonList_nil]
+    exact callee_entry_outerFramesInitsKept hkept
+  · have hlistsSrc : Env.ListsIn Γ.hidden source := hsrc.listsWf.2
     rw [Env.consAnonList_nil]
     refine Env.HiddenListsWf.hiddenWf ⟨hfreeze, ?_⟩ ?_
     · apply Env.ListsIn.of_roots
@@ -289,73 +386,6 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · exact hsrc.2.2 x v (by rw [Env.bindings_consAnonList]; exact List.mem_append_right _ hm')
   · rw [Env.consAnonList_nil]
     exact hclosed
-
-/-- The framing rule after a call entry: the outer frames of the callee are the caller's
-    environment, checked in `freeze(Γ)` (replacement of the `outerFrozen` step of
-    `callee_entry`, which becomes `Env.OuterFramesFrozen` at the switch). `hdet` is the
-    detachment fact of Reorg-DetachDeadBorrow: a borrow which BC sees as dead, on the
-    `inits_frozen` spine of a named binding, has an initial lifetime which is visible or
-    listed by no value of the caller (held arguments included). -/
-theorem callee_entry_outerFramesView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ
-      ((List.range f_d.inputs.length).map values).reverse Ω)
-    (hdet : ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.bindings →
-      ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
-        Value.InitsPath v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → α₀ ∈ Γ.hidden →
-          α₀ ∉ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse
-            Ω).hiddenLists) :
-    Env.OuterFramesViewFrozen Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
-  let args := ((List.range f_d.inputs.length).map values).reverse
-  let source := Env.consAnonList args Ω
-  let target := (FunDecl.envCall f_d σ values).pushCallFrame Ω
-  have hw : Γ.HiddenCtxWf := hinv.hiddenCtxWf
-  have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
-    hinv.core.wellFormedAndLive.freeze hinv.core.hiddenWf
-  have hout : target.outFrames = Ω :=
-    Env.outFrames_pushCallFrame _ Ω (FunDecl.envCall_noFrame f_d σ values)
-  have hsrc : ∀ {p : BC.Binder × Value}, p ∈ Ω.bindings → p ∈ source.bindings := by
-    intro p hp
-    rw [Env.bindings_consAnonList]
-    exact List.mem_append_right _ hp
-  have hlists : target.hiddenLists ⊆ source.hiddenLists := by
-    intro z hz
-    obtain ⟨p, hp, hzp⟩ := Env.mem_hiddenLists.mp hz
-    have hpv : p.2 ∈ target.bindings.map Prod.snd := List.mem_map.mpr ⟨p, hp, rfl⟩
-    rw [callee_entry_values f_d σ values Ω] at hpv
-    rcases List.mem_append.mp hpv with hloc | hrest
-    · obtain ⟨q, -, hq⟩ := List.mem_map.mp (List.mem_reverse.mp hloc)
-      rw [← hq, bot_hiddenLists] at hzp
-      exact absurd hzp (Finset.notMem_empty z)
-    · rcases List.mem_append.mp hrest with harg | hrest
-      · have hsource : source.bindings.map Prod.snd = args ++ Ω.bindings.map Prod.snd := by
-          simp [source, Env.bindings_consAnonList, List.map_map]
-        have hm : p.2 ∈ source.bindings.map Prod.snd := by
-          rw [hsource]
-          exact List.mem_append_left _ harg
-        obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hm
-        exact Env.mem_hiddenLists.mpr ⟨q, hq, hqe ▸ hzp⟩
-      · rcases List.mem_cons.mp hrest with hout' | hΩ
-        · rw [hout', bot_hiddenLists] at hzp
-          exact absurd hzp (Finset.notMem_empty z)
-        · obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hΩ
-          exact Env.mem_hiddenLists.mpr ⟨q, hsrc hq, hqe ▸ hzp⟩
-  have hF : ∀ x ∈ Γ.freeze.live, x ∉ Γ.freeze.hidden → x ∈ Γ.freeze.frozen := by
-    intro x hx hh
-    exact Finset.mem_union_left _ (hw.toBC_live_iff.mpr ⟨hx, hh⟩)
-  refine Env.OuterFramesViewFrozen.of_entry (D := D) (Δ := Δ) (Α := ∅) hw.freeze hF ?_ ?_ ?_ ?_
-  · intro p hp
-    rw [hout] at hp
-    exact hsourceWF.bindingsWf p (hsrc hp)
-  · intro p hp
-    rw [hout] at hp
-    exact hsourceWF.allLive p (hsrc hp)
-  · intro x v hm
-    rw [hout] at hm
-    exact hinv.core.hiddenWf.2.2 x v (hsrc hm)
-  · intro x v hm P ℓ α₀ τ_p_0 τ_p v_c hp hα hl
-    rw [hout] at hm
-    exact hdet x v hm P ℓ α₀ τ_p_0 τ_p v_c hp hα (hlists hl)
 
 end BorrowCheck.LLBCA.Call
 

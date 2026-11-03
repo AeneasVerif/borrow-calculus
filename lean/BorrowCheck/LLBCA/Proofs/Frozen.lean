@@ -297,66 +297,6 @@ theorem Value.FrozenLifetimes.mono {Γ Γ' : LftCtx}
     Value.FrozenLifetimes Γ' v :=
   Value.AllValidLifetimes.monoLive (fun _ hα => Finset.union_subset_union hfrozen hhidden hα) h
 
-/-- **The *outer frames are frozen* invariant is monotone in the frozen set.**
-    `Reorg-FreshLifetime` and `Reorg-AddConstraint` leave `Ω` untouched and only
-    grow `Γ`; neither shrinks `Γ.frozen`, so the invariant survives
-    (`doc/Proofs/llbca.typ`, § Environments). -/
-theorem Env.OuterFramesFrozen.mono {Γ Γ' : LftCtx} {Ω : Env}
-    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhidden : Γ.hidden ⊆ Γ'.hidden)
-    (h : Env.OuterFramesFrozen Γ Ω) :
-    Env.OuterFramesFrozen Γ' Ω :=
-  fun p hp =>
-    Value.FrozenLifetimes.mono hfrozen hhidden (h p hp)
-
-/-- **The invariant transports across a replacement of the current frame.**
-    `Reorg-Subtype`'s retargeting rewrites the current frame only
-    (`Env.exists_retargeted`), and the outer frames are carried through
-    unchanged, so the invariant holds of the rebuilt environment as soon as it
-    held of the original. -/
-theorem Env.OuterFramesFrozen.withCurFrame {Γ : LftCtx} {Ω : Env}
-    (h : Env.OuterFramesFrozen Γ Ω) (bl : List (Binder × Value)) :
-    Env.OuterFramesFrozen Γ (Ω.withCurFrame bl) := by
-  intro p hp
-  exact h p (by rwa [Env.outFrames_bindings_withCurFrame] at hp)
-
-/-- **The invariant transports across an update of a current-frame binding.**
-    Writing through a place evaluated from a source-level variable can only
-    reach the current frame (`Place-Base` looks the variable up in
-    `Env.curFrame`), so the outer frames are untouched. -/
-theorem Env.OuterFramesFrozen.update_of_lt {Γ : LftCtx} {Ω : Env}
-    {i : Nat} {v : Value} (h : Env.OuterFramesFrozen Γ Ω)
-    (hlt : i < Ω.curFrame.bindings.length) :
-    Env.OuterFramesFrozen Γ (Ω.update i v) := by
-  intro p hp
-  exact h p (by rwa [Env.outFrames_bindings_update_of_lt Ω i v hlt] at hp)
-
-
-/-- **The invariant transports across an update of a single binding.**
-    A binding of an outer frame may only be overwritten by a value that is
-    itself frozen; the hypothesis is discharged per rule, and for every
-    lifetime-ending rule it is either structural — the rule rebuilds the value
-    out of frozen components and empty lifetimes — or vacuous, because the
-    rule's `dead(α)` premise contradicts the frozenness of the value it fires
-    on. -/
-theorem Env.OuterFramesFrozen.update {Γ : LftCtx} {Ω : Env}
-    {i : Nat} {root new : Value} (h : Env.OuterFramesFrozen Γ Ω)
-    (hlook : Ω.lookup i = some root)
-    (hnew : Value.FrozenLifetimes Γ root → Value.FrozenLifetimes Γ new) :
-    Env.OuterFramesFrozen Γ (Ω.update i new) := by
-  intro p hp
-  rcases Env.mem_outFrames_bindings_update Ω i new p hp with hp | ⟨hv, w, hmem, hlook'⟩
-  · exact h p hp
-  · have hw : w = root := Option.some.inj (hlook'.symm.trans hlook)
-    subst hw
-    rw [hv]
-    exact hnew (h (p.1, w) hmem)
-
-/-- Pushing an anonymous binding is a current-frame operation. -/
-theorem Env.OuterFramesFrozen.pushAnon {Γ : LftCtx} {Ω : Env}
-    (h : Env.OuterFramesFrozen Γ Ω) (v : Value) :
-    Env.OuterFramesFrozen Γ (Ω.pushAnon v) := h
-
-
 /-! ### The framing rule (`doc/Proofs/llbca.typ`, § Environments) -/
 
 /-- `inits_frozen(Γ, X, v)` is monotone in the frozen set and in `X`. -/
@@ -488,6 +428,110 @@ theorem Env.OuterFramesViewFrozen.pushAnon {Γ : LftCtx} {Ω : Env}
   · exact hlists hηp
   · exact Env.mem_hiddenLists.mpr ⟨p, hp, hηp⟩
 
+/-- `inits_kept(Γ, X, v)` is monotone in the frozen set and in `X`. -/
+theorem Value.InitsKept.mono {Γ Γ' : BC.LftCtx} (hfrozen : Γ.frozen ⊆ Γ'.frozen)
+    {X X' : Finset Lifetime} (hX : X ⊆ X') {v : Value}
+    (h : v.InitsKept Γ X) : v.InitsKept Γ' X' := by
+  have hmem : ∀ {Y Y' : Finset Lifetime}, Y ⊆ Y' → ∀ {α : Lifetime},
+      α ∈ Γ.frozen ∪ Y → α ∈ Γ'.frozen ∪ Y' :=
+    fun hY _ hα => Finset.union_subset_union hfrozen hY hα
+  induction h generalizing X' with
+  | lit hv => exact .lit hv
+  | var hv => exact .var hv
+  | bot hv => exact .bot hv
+  | fnPtr hv => exact .fnPtr hv
+  | deadMutBorrow hv => exact .deadMutBorrow hv
+  | deadShrBorrow hv => exact .deadShrBorrow hv
+  | cyclicMutLoan hv => exact .cyclicMutLoan hv
+  | cyclicMutBorrow hv => exact .cyclicMutBorrow hv
+  | cyclicResBorrow hv => exact .cyclicResBorrow hv
+  | shrBorrow hv => exact .shrBorrow hv
+  | tuple hv _ ih => exact .tuple hv (fun i hi => ih i hi hX)
+  | adt hv _ ih => exact .adt hv (fun k hk => ih k hk hX)
+  | adtFolded hv _ ih =>
+      exact .adtFolded hv (fun k hk => ih k hk (Finset.union_subset_union hX (subset_refl _)))
+  | box hv _ ih => exact .box hv (ih hX)
+  | fakeMutLoan hv _ ih => exact .fakeMutLoan hv (ih hX)
+  | shrLoan hv _ ih => exact .shrLoan hv (ih hX)
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hX)
+  | activatedResBorrow hv _ ih => exact .activatedResBorrow hv (ih hX)
+  | activatedResLoan hv _ ih => exact .activatedResLoan hv (ih hX)
+  | mutBorrow hv hα _ ih => exact .mutBorrow hv (hmem hX hα) (ih hX)
+  | mutLoan hv hα => exact .mutLoan hv (hmem hX hα)
+  | virtualMutLoan hv hα₀ hα => exact .virtualMutLoan hv (hmem hX hα₀) (hmem hX hα)
+  | resBorrow hv hα hβ => exact .resBorrow hv (hmem hX hα) (hmem hX hβ)
+  | resLoan hv hα hβ _ ih => exact .resLoan hv (hmem hX hα) (hmem hX hβ) (ih hX)
+  | cyclicResLoan hv hβ => exact .cyclicResLoan hv (hmem hX hβ)
+
+/-- **The third conjunct of the framing rule only reads the outer named bindings,
+    `Γ.frozen` and `hidden(Γ) ∖ lists(Ω)`** (`Env.OuterFramesViewFrozen.of_subset`). -/
+theorem Env.OuterFramesInitsKept.of_subset {Γ Γ' : LftCtx} {Ω Ω' : Env}
+    (h : Env.OuterFramesInitsKept Γ Ω)
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
+    (hX : Γ.hidden \ Ω.hiddenLists ⊆ Γ'.hidden \ Ω'.hiddenLists)
+    (hout : ∀ (x : String) (v : Value), (.named x, v) ∈ Ω'.outFrames.bindings →
+      (.named x, v) ∈ Ω.outFrames.bindings) :
+    Env.OuterFramesInitsKept Γ' Ω' :=
+  fun x v hmem => (h x v (hout x v hmem)).mono hfrozen hX
+
+/-- `Env.OuterFramesViewFrozen.mono` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.mono {Γ Γ' : LftCtx} {Ω : Env}
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhidden : Γ.hidden ⊆ Γ'.hidden)
+    (h : Env.OuterFramesInitsKept Γ Ω) :
+    Env.OuterFramesInitsKept Γ' Ω :=
+  h.of_subset hfrozen (Finset.sdiff_subset_sdiff hhidden (subset_refl _))
+    (fun _ _ hmem => hmem)
+
+/-- `Env.OuterFramesViewFrozen.withCurFrame` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.withCurFrame {Γ : LftCtx} {Ω : Env}
+    (h : Env.OuterFramesInitsKept Γ Ω) (bl : List (Binder × Value))
+    (hlists : (Ω.withCurFrame bl).hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesInitsKept Γ (Ω.withCurFrame bl) :=
+  h.of_subset (subset_refl _) (Finset.sdiff_subset_sdiff (subset_refl _) hlists)
+    (fun x v hmem => by rwa [Env.outFrames_bindings_withCurFrame] at hmem)
+
+/-- `Env.OuterFramesViewFrozen.update_of_lt` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.update_of_lt {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {v : Value} (h : Env.OuterFramesInitsKept Γ Ω)
+    (hlt : i < Ω.curFrame.bindings.length)
+    (hlists : (Ω.update i v).hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesInitsKept Γ (Ω.update i v) :=
+  h.of_subset (subset_refl _) (Finset.sdiff_subset_sdiff (subset_refl _) hlists)
+    (fun x w hmem => by rwa [Env.outFrames_bindings_update_of_lt Ω i v hlt] at hmem)
+
+/-- `Env.OuterFramesViewFrozen.update` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.update {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {root new : Value} (h : Env.OuterFramesInitsKept Γ Ω)
+    (hlook : Ω.lookup i = some root)
+    (hlists : (Ω.update i new).hiddenLists ⊆ Ω.hiddenLists)
+    (hnew : ∀ x : String, (.named x, root) ∈ Ω.outFrames.bindings →
+      root.InitsKept Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists) →
+      new.InitsKept Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists)) :
+    Env.OuterFramesInitsKept Γ (Ω.update i new) := by
+  have hX : Γ.hidden \ Ω.hiddenLists ⊆ Γ.hidden \ (Ω.update i new).hiddenLists :=
+    Finset.sdiff_subset_sdiff (subset_refl _) hlists
+  intro x v hmem
+  rcases Env.mem_outFrames_bindings_update Ω i new (.named x, v) hmem with
+    hold | ⟨hv, w, hw, hlook'⟩
+  · exact (h x v hold).mono (subset_refl _) hX
+  · have hwr : w = root := Option.some.inj (hlook'.symm.trans hlook)
+    subst hwr
+    have hv' : v = new := hv
+    subst hv'
+    exact (hnew x hw (h x w hw)).mono (subset_refl _) hX
+
+/-- `Env.OuterFramesViewFrozen.pushAnon` for the third conjunct. -/
+theorem Env.OuterFramesInitsKept.pushAnon {Γ : LftCtx} {Ω : Env}
+    (h : Env.OuterFramesInitsKept Γ Ω) (v : Value) (hlists : v.hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesInitsKept Γ (Ω.pushAnon v) := by
+  refine h.of_subset (subset_refl _) (Finset.sdiff_subset_sdiff (subset_refl _) ?_)
+    (fun _ _ hmem => hmem)
+  intro η hη
+  obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists.mp hη
+  rw [Env.bindings_pushAnon] at hp
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact hlists hηp
+  · exact Env.mem_hiddenLists.mpr ⟨p, hp, hηp⟩
 
 /-! ### `BCValueAllFrozenDeep` and the opening lifetimes of function pointers
 
@@ -730,7 +774,6 @@ theorem BCValueAllFrozenDeep.mono {Γ Γ' : BC.LftCtx} {τ : BC.Value}
     BCValueAllFrozenDeep Γ' τ :=
   BCValueAllFrozenDeep.mono_core τ hΓΓ' h
 
-
 /-- A frozen-preserving lifetime map keeps the free view of a lifetime frozen. -/
 theorem BC.LftFrozenOpt.toFree_mapFree {Γ : BC.LftCtx}
     {g : Option Lifetime → Option Lifetime}
@@ -906,7 +949,6 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
       exact hcomp τ' (hlτs τ' hτ')
         ((ihop 0 (βs.map some)).1 τ' hτ' _ _ hg0' hg' (hτs τ' hτ'))
     · exact hcomp τ hlτ ((ihop 0 (βs.map some)).2 _ _ hg0' hg' hτ)
-
 
 /-- A deep-frozen lifetime of a type is free. -/
 theorem BC.LftFrozenOpt.toFree_closed {Γ : BC.LftCtx} {α : Option BC.LftVar}

@@ -4,10 +4,13 @@
 
   `Eval-CallPtr-Body-Return` ends a fresh lifetime `γ` after the call. The
   ending needs every named binding of the caller's current frame to have no
-  hard head whose lifetime dies (`Env.EndableOrNoHard`). The bindings that the
-  call does not overwrite keep the validity of their erased view
-  (`ErasedValidTransport`), which excludes such heads; the destination root
-  additionally receives the written output.
+  hard head whose lifetime dies, except below an unkept child
+  (`Env.EndableOrNoHard`, `Value.HardCovered`). The bindings that the call does
+  not overwrite keep every bound on the head lifetimes met along their kept
+  paths (`KeptHeadsTransport`): those heads were live at the call, hence are not
+  `γ`. Below an unkept child a give-back of the callee may have written anything
+  valid after the call. The destination root additionally receives the written
+  output.
 -/
 module
 
@@ -20,29 +23,28 @@ public import BorrowCheck.LLBCA.EvalStatement
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Proof-only: validity of the erased view (the one `FrameTransport`
-    transports) carries over from `u` to `u'`, in every context. -/
-def ErasedValidTransport (u u' : Value) : Prop :=
-  ∀ Ξ : BC.LftCtx, u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-    u'.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ
+/-- Proof-only: every bound on the head lifetimes met along the kept paths of `u` holds for
+    `u'`. -/
+def KeptHeadsTransport (u u' : Value) : Prop :=
+  ∀ S : Set Lifetime, u.KeptHeadsIn S → u'.KeptHeadsIn S
 
-private theorem ErasedValidTransport.refl (u : Value) : ErasedValidTransport u u :=
+private theorem KeptHeadsTransport.refl (u : Value) : KeptHeadsTransport u u :=
   fun _ h => h
 
-private theorem ErasedValidTransport.trans {u u' u'' : Value}
-    (h : ErasedValidTransport u u') (h' : ErasedValidTransport u' u'') :
-    ErasedValidTransport u u'' :=
-  fun Ξ hv => h' Ξ (h Ξ hv)
+private theorem KeptHeadsTransport.trans {u u' u'' : Value}
+    (h : KeptHeadsTransport u u') (h' : KeptHeadsTransport u' u'') :
+    KeptHeadsTransport u u'' :=
+  fun S hv => h' S (h S hv)
 
 /-- Proof-only: every named binding of the current frame of `Ω'` comes from a
     named binding of the same name in the current frame of `Ω`, by
-    `ErasedValidTransport`. -/
+    `KeptHeadsTransport`. -/
 def CallerTransport (Ω Ω' : Env) : Prop :=
   ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
-    ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ErasedValidTransport u u'
+    ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ KeptHeadsTransport u u'
 
 private theorem CallerTransport.refl (Ω : Env) : CallerTransport Ω Ω :=
-  fun hmem => ⟨_, hmem, ErasedValidTransport.refl _⟩
+  fun hmem => ⟨_, hmem, KeptHeadsTransport.refl _⟩
 
 private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
     (h : CallerTransport Ω Ω₁) (h' : CallerTransport Ω₁ Ω₂) :
@@ -54,15 +56,15 @@ private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
 
 /-- Proof-only result of a call on the caller's current frame: every named
     binding after the call comes from a named binding before it, by
-    `ErasedValidTransport`, possibly followed by the write of a value satisfying
+    `KeptHeadsTransport`, possibly followed by the write of a value satisfying
     `Pv` (the call's output, written at the destination). -/
 def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
   | .state _ _ Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
       ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
-        (ErasedValidTransport u u' ∨
-          ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u')
+        (KeptHeadsTransport u u' ∨
+          ∃ u_mid P v, KeptHeadsTransport u u_mid ∧ Pv v ∧ Write u_mid P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
     destination — well formed and valid in the context in which the caller resumes
@@ -124,11 +126,11 @@ private theorem related_curFrame {R : (Binder × Value) → (Binder × Value) �
 private theorem FrameTransport.callerTransport {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
     CallerTransport Ω Ω' := by
   intro x u' hmem
-  obtain ⟨⟨b, u⟩, hm, hb, -, ht⟩ :=
+  obtain ⟨⟨b, u⟩, hm, hb, hn⟩ :=
     forall₂_mem_right (related_curFrame h.frames h.bindings) hmem
   change b = .named x at hb
   subst hb
-  exact ⟨u, hm, ht⟩
+  exact ⟨u, hm, (hn x rfl).2.heads⟩
 
 private theorem popFrameElems_named : ∀ (es : List EnvElem) {x : String} {u : Value},
     (.named x, u) ∈ (Env.mk (Env.popFrameElems es)).curFrame.bindings →
@@ -204,11 +206,15 @@ private theorem EnvWrite.named_mem {Ω Ω' : Env} {π : Path} {new : Value}
       subst hb
       exact ⟨u, hm, hu⟩
 
-/-- Writing a moved-out bottom keeps the validity of the erased view. -/
-private theorem ErasedValidTransport.write_bot {u u' : Value} {P : PathElems} {τ : BC.Value}
-    (hw : Write u P (.bot none τ) u') : ErasedValidTransport u u' := by
-  intro Ξ hv
-  exact Value.AllValidLifetimes.write hv hw.eraseHidden.eraseCyclicSets trivial
+/-- Writing a moved-out bottom keeps the head lifetimes along the kept paths. -/
+private theorem KeptHeadsTransport.write_bot {u u' : Value} {P : PathElems} {τ : BC.Value}
+    (hw : Write u P (.bot none τ) u') : KeptHeadsTransport u u' := by
+  intro S h
+  obtain ⟨ov, -, hr, -, -⟩ := Write.split (π₀ := P) (π₁ := []) (by rw [List.append_nil]; exact hw)
+  refine h.write hr hw fun _ => Value.KeptHeadsIn.of_leaf (fun e => ?_) (fun x hx => ?_)
+  · cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  · simp [Value.headLifetimes] at hx
 
 private theorem callerTransport_chain {Ωs : List Env} {n : Nat}
     (hn : n < Ωs.length)
@@ -219,7 +225,7 @@ private theorem callerTransport_chain {Ωs : List Env} {n : Nat}
   | succ k ih => exact CallerTransport.trans (ih (by omega) h) (h k hn)
 
 /-- Evaluating an operand only moves values out (writing `⊥`): the named
-    bindings of the current frame keep the validity of their erased view. -/
+    bindings of the current frame keep the head lifetimes along their kept paths. -/
 theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') : CallerTransport Ω Ω' := by
@@ -228,8 +234,8 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro x u' hmem
       obtain ⟨u, hm, hu⟩ := EnvWrite.named_mem hw hmem
       rcases hu with rfl | ⟨P, hwr⟩
-      · exact ⟨u', hm, ErasedValidTransport.refl _⟩
-      · exact ⟨u, hm, ErasedValidTransport.write_bot hwr⟩
+      · exact ⟨u', hm, KeptHeadsTransport.refl _⟩
+      · exact ⟨u, hm, KeptHeadsTransport.write_bot hwr⟩
   | copy _ _ _ hΩ =>
       subst hΩ
       exact CallerTransport.refl _
@@ -247,158 +253,6 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))
-
-private theorem values_noHard_of_get {Γ : BC.LftCtx} {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].NoHardPendingIn Γ) :
-    Values.NoHardPendingIn Γ vs := by
-  induction vs with
-  | nil => trivial
-  | cons v vs ih =>
-      exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi))⟩
-
-/-- Erasing the lifetimes of hidden shared loans does not touch hard heads. -/
-theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
-    (h : v.eraseHiddenLoanLifetimes.NoHardPendingIn Γ) : v.NoHardPendingIn Γ := by
-  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
-  | h n ih =>
-      cases v with
-      | lit | fnPtr | deadMutBorrow | deadShrBorrow => trivial
-      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
-          exact h
-      | ifThenElse s b w τ_i_0 τ =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | var name w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | box w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | fakeMutLoan α w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | shrLoan vis ℓ α w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | activatedResLoan α p c β f w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | activatedResBorrow α p β f w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | mutBorrow ℓ α₀ α p₀ p w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, ih (sizeOf w) (by simp at hsize; omega) h.2 rfl⟩
-      | virtualMutLoan α₀ α w f ts =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, h.2.1, ih (sizeOf w) (by simp at hsize; omega) h.2.2 rfl⟩
-      | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, h.2.1, h.2.2.1, ih (sizeOf w) (by simp at hsize; omega) h.2.2.2 rfl⟩
-      | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, h.2.1, ih (sizeOf w) (by simp at hsize; omega) h.2.2 rfl⟩
-      | tuple vs =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn,
-            Values.eraseHiddenLoanLifetimes_eq_map] at h ⊢
-          apply values_noHard_of_get
-          intro i hi
-          have hget := Values.NoHardPendingIn.get h i (by simpa using hi)
-          simp only [List.getElem_map] at hget
-          exact ih (sizeOf vs[i]) (by
-            have hlt := Value.getElem_size_lt vs i hi
-            omega) hget rfl
-      | adt T c cons αs ts vs =>
-          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn,
-            Values.eraseHiddenLoanLifetimes_eq_map] at h ⊢
-          apply values_noHard_of_get
-          intro i hi
-          have hget := Values.NoHardPendingIn.get h i (by simpa using hi)
-          simp only [List.getElem_map] at hget
-          exact ih (sizeOf vs[i]) (by
-            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-            simp only [Value.adt.sizeOf_spec] at hsize
-            omega) hget rfl
-      | bot inner τ =>
-          cases inner with
-          | none => trivial
-          | some w =>
-              simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
-              exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-
-/-- Erasing the cyclic sets does not touch hard heads. -/
-theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
-    (h : v.eraseCyclicSets.NoHardPendingIn Γ) : v.NoHardPendingIn Γ := by
-  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
-  | h n ih =>
-      cases v with
-      | lit | fnPtr | deadMutBorrow | deadShrBorrow => trivial
-      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
-          exact h
-      | ifThenElse s b w τ_i_0 τ =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | var name w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | box w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | fakeMutLoan α w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | shrLoan vis ℓ α w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | activatedResLoan α p c β f w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | activatedResBorrow α p β f w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
-      | mutBorrow ℓ α₀ α p₀ p w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, ih (sizeOf w) (by simp at hsize; omega) h.2 rfl⟩
-      | virtualMutLoan α₀ α w f ts =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, h.2.1, ih (sizeOf w) (by simp at hsize; omega) h.2.2 rfl⟩
-      | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, h.2.1, h.2.2.1, ih (sizeOf w) (by simp at hsize; omega) h.2.2.2 rfl⟩
-      | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-          exact ⟨h.1, h.2.1, ih (sizeOf w) (by simp at hsize; omega) h.2.2 rfl⟩
-      | tuple vs =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn, Values.eraseCyclicSets_eq_map] at h ⊢
-          apply values_noHard_of_get
-          intro i hi
-          have hget := Values.NoHardPendingIn.get h i (by simpa using hi)
-          simp only [List.getElem_map] at hget
-          exact ih (sizeOf vs[i]) (by
-            have hlt := Value.getElem_size_lt vs i hi
-            omega) hget rfl
-      | adt T c cons αs ts vs =>
-          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn, Values.eraseCyclicSets_eq_map] at h ⊢
-          apply values_noHard_of_get
-          intro i hi
-          have hget := Values.NoHardPendingIn.get h i (by simpa using hi)
-          simp only [List.getElem_map] at hget
-          exact ih (sizeOf vs[i]) (by
-            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-            simp only [Value.adt.sizeOf_spec] at hsize
-            omega) hget rfl
-      | bot inner τ =>
-          cases inner with
-          | none => trivial
-          | some w =>
-              simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
-              exact ih (sizeOf w) (by simp at hsize; omega) h rfl
 
 /-- Chaining the operand evaluations of a call's arguments, each run with the
     previously evaluated arguments held in anonymous bindings. -/
@@ -422,8 +276,8 @@ theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_
     (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : Pv v) {x : String} {u' : Value}
     (hmem : (.named x, u') ∈ (Ω_dest.pushAnon v_dest).curFrame.bindings) :
     ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
-      (ErasedValidTransport u u' ∨
-        ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u') := by
+      (KeptHeadsTransport u u' ∨
+        ∃ u_mid P v, KeptHeadsTransport u u_mid ∧ Pv v ∧ Write u_mid P v u') := by
   obtain ⟨u_mid, hmid, hu⟩ := EnvWrite.named_mem hw (Env.pushAnon_named_mem.mp hmem)
   have htr : CallerTransport Ω Ω_r.popFrame := by
     intro y w hw'

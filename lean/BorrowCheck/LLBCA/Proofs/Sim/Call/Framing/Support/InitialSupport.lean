@@ -311,15 +311,14 @@ theorem initial_write_var_frozen
     have hvalid := hlive Γ₀.hiddenFrozen.frozenOnly (bc_frozen_valid hlc hold.2.1)
     exact ⟨hold.1, bc_frozen_intersection (hguard hambient.2.1) hvalid, hold.2.2⟩
 
-theorem initial_write_binding_validity
+/-- An initial-view write keeps the initial-lifetime checks of every binding: the rewritten
+    shared borrow keeps its initial lifetime. -/
+theorem initial_write_inits
     {Ω Ω' : Env} {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ : BC.Value}
-    (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
-    List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings := by
+    List.Forall₂ (fun p q : Binder × Value => InitsTransport p.2 q.2) Ω.bindings Ω'.bindings := by
   cases hw with
   | @base root target hl hw he =>
       subst Ω'
@@ -327,37 +326,37 @@ theorem initial_write_binding_validity
       | @base root' hl' hr =>
           have heq := Option.some.inj (hl'.symm.trans hl)
           subst root'
-          have hlocal (Ξ : BC.LftCtx) (hv : root.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) :
-              target.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ := by
-            have hleaf := hv.read hr.eraseHidden.eraseCyclicSets
-            simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hleaf
-            have hw' := hw.eraseHidden.eraseCyclicSets
-            simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hw'
-            exact hv.write hw' ⟨hleaf.1, hlive Ξ hleaf.2.1, hleaf.2.2⟩
           obtain ⟨⟨b, old⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change old = root at heq
           subst old
           rw [Env.bindings_update _ _ _ hg]
           apply List.forall₂_iff_get.mpr
           refine ⟨by simp, ?_⟩
-          intro i hi hi' Ξ hv
-          simp only [List.get_eq_getElem] at hv ⊢
+          intro i hi hi'
+          simp only [List.get_eq_getElem]
           by_cases heq : i = π.pos
           · subst i
             simp only [List.getElem_set_self]
-            rw [(List.getElem?_eq_some_iff.mp hg).2] at hv
-            exact hlocal Ξ hv
-          · simpa [List.getElem_set, Ne.symm heq] using hv
+            rw [(List.getElem?_eq_some_iff.mp hg).2]
+            exact ⟨fun F X => ⟨fun h => h.write_node hr hw fun h' =>
+                .shrBorrow rfl (Value.InitsFrozen.shrBorrow_inv h'),
+              fun h => h.write_node hr hw fun _ => .shrBorrow rfl⟩,
+              fun S h => h.write_node hr hw fun h' => Value.KeptHeadsIn.of_leaf
+                (fun e => by
+                  cases e with
+                  | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+                (fun x hx => h' [] (.shrBorrow ℓ α₀ τ₀ α τ) (.base rfl rfl) x hx)⟩
+          · simp only [List.getElem_set_ne (Ne.symm heq)]
+            exact InitsTransport.refl _
 
 theorem initial_write_support
     {Ω Ω' : Env} {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ : BC.Value}
-    (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
     (hfrozen : ∀ Ξ, BCValueAllFrozenDeep Ξ τ₀ → BCValueAllFrozenDeep Ξ τ'₀)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     PreparationSupport Ω Ω' := by
-  refine ⟨?_, initial_write_binding_validity hlive hr hw⟩
+  refine ⟨?_, initial_write_inits hr hw⟩
   intro Γ₀ hvars
   apply write_var_frozen hvars hr hw
   · intro Q name w hread

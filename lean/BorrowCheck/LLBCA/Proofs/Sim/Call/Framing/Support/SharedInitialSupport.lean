@@ -48,7 +48,7 @@ theorem prepare_initial_access_supported
   have href := hwrite.initialRefine hinv hr hb hl (hf Γ.hiddenFrozen) hlink
   have hprep : SupportedInitialPreparation D Δ Γ Ω Ω₁ :=
     ⟨⟨href, hwrite.initialViews_at hr hb, hwrite.curFrame_bindings_length⟩,
-      initial_write_support hl hf hr hwrite⟩
+      initial_write_support hf hr hwrite⟩
   have hr₁ : EnvRead Ω₁ π_b (.shrBorrow ℓ α₀ expanded α σ) := by
     simpa only [List.append_nil] using hwrite.read_append.mpr (Read.base rfl rfl)
   have hi := href.preserves hinv

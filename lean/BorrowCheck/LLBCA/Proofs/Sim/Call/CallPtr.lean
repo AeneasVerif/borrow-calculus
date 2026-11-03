@@ -22,7 +22,6 @@ import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA.Call
 
-
 /-- The frozen-induction interface of a call through a function pointer, the
     exact analogue of `CallFrozenInductionStep` for `Eval-CallPtr`. -/
 def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx) : Prop :=
@@ -49,8 +48,12 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := h
-  refine ⟨⟨?_, hanon, hfrozen, hhid.tail_consAnonList⟩, ?_, hacyc.tail_consAnonList⟩
+  obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := h
+  have hl : (Env.consAnonList [] Ω).hiddenLists ⊆
+      (Env.consAnonList [.fnPtr f τs τ_fn τ_fn_0] Ω).hiddenLists :=
+    Env.hiddenLists_consAnonList_mono (by simp)
+  refine ⟨⟨?_, hanon, hview.consAnonList rfl hl, hkept.consAnonList rfl hl,
+    hhid.tail_consAnonList⟩, ?_, hacyc.tail_consAnonList⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed
@@ -234,7 +237,6 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
         have hj : f_d.typeVars.length ≤ j := List.getElem?_eq_none_iff.mp h
         exact (List.getElem?_eq_none_iff.mpr (by omega)).symm
     | some a => exact (hσty j a h).symm
-
 
 /-- **The BC side of the reduction of `Eval-CallPtr` to `Eval-Call`** (in the
     context `Γ.freshBelow γ`, `γ` fresh for `Γ`, where the function-pointer value
@@ -715,68 +717,6 @@ theorem callPtr_return_on {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : LftCtx} {
   · rw [hout]
     exact hfe
 
-
-private theorem values_noHardPendingIn_iff {Γ : BC.LftCtx} {vs : List Value} :
-    Values.NoHardPendingIn Γ vs ↔ ∀ v ∈ vs, v.NoHardPendingIn Γ := by
-  induction vs with
-  | nil => simp [Values.NoHardPendingIn]
-  | cons v vs ih => simp [Values.NoHardPendingIn, ih]
-
-/-- A value without hard pending lifetimes in two contexts has none in a context
-    containing their common live lifetimes. -/
-private theorem Value.NoHardPendingIn.of_both {Γ₁ Γ₂ Γ₃ : BC.LftCtx}
-    (hmap : ∀ x, BC.LftLive Γ₁ x → BC.LftLive Γ₂ x → BC.LftLive Γ₃ x) (v : Value)
-    (h₁ : v.NoHardPendingIn Γ₁) (h₂ : v.NoHardPendingIn Γ₂) : v.NoHardPendingIn Γ₃ := by
-  cases v with
-  | lit q l => trivial
-  | ifThenElse s b w τ_i_0 τ => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | var name w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | tuple vs =>
-      exact values_noHardPendingIn_iff.mpr (fun w hw => Value.NoHardPendingIn.of_both hmap w
-        (values_noHardPendingIn_iff.mp h₁ w hw) (values_noHardPendingIn_iff.mp h₂ w hw))
-  | mutLoan vis ℓ α₀ α τ_f τs => exact ⟨hmap α₀ h₁.1 h₂.1, hmap α h₁.2 h₂.2⟩
-  | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
-      exact ⟨hmap α₀ h₁.1 h₂.1, Value.NoHardPendingIn.of_both hmap w h₁.2 h₂.2⟩
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => trivial
-  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      rcases α with _ | a
-      · trivial
-      · exact hmap a h₁ h₂
-  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
-      exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | virtualMutLoan α₀ α w τ_f τs =>
-      exact ⟨hmap α₀ h₁.1 h₂.1, hmap α h₁.2.1 h₂.2.1,
-        Value.NoHardPendingIn.of_both hmap w h₁.2.2 h₂.2.2⟩
-  | fakeMutLoan α w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | shrLoan vis ℓ α w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | shrBorrow ℓ α₀ τ₀ α τ => exact hmap α₀ h₁ h₂
-  | deadShrBorrow α τ₀ τ => trivial
-  | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
-      exact ⟨hmap α₀ h₁.1 h₂.1, hmap β₀ h₁.2.1 h₂.2.1, hmap β₀ h₁.2.2.1 h₂.2.2.1,
-        Value.NoHardPendingIn.of_both hmap w h₁.2.2.2 h₂.2.2.2⟩
-  | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
-      exact ⟨hmap α₀ h₁.1 h₂.1, hmap α h₁.2.1 h₂.2.1, hmap β₀ h₁.2.2 h₂.2.2⟩
-  | activatedResLoan α τ_p τ_c β τ_f w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | activatedResBorrow α τ_p β τ_f w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w =>
-      exact ⟨hmap β₀ h₁.1 h₂.1, hmap β h₁.2.1 h₂.2.1,
-        Value.NoHardPendingIn.of_both hmap w h₁.2.2 h₂.2.2⟩
-  | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => exact hmap β₀ h₁ h₂
-  | box w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | adt T n cons αs τs vs ηs τ_h_0? =>
-      exact values_noHardPendingIn_iff.mpr (fun w hw => Value.NoHardPendingIn.of_both hmap w
-        (values_noHardPendingIn_iff.mp h₁ w hw) (values_noHardPendingIn_iff.mp h₂ w hw))
-  | bot w τ =>
-      cases w with
-      | none => trivial
-      | some w => exact Value.NoHardPendingIn.of_both hmap w h₁ h₂
-  | fnPtr f τs τ_fn τ_fn_0 => trivial
-termination_by sizeOf v
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    decreasing_tactic
-
 /-- The hard head of a node live in two contexts is live in a context containing their
     common live lifetimes. -/
 private theorem Value.HardHeadLive.of_both {Γ₁ Γ₂ Γ₃ : LftCtx}
@@ -802,33 +742,63 @@ private theorem Value.HardHeadLive.of_both {Γ₁ Γ₂ Γ₃ : LftCtx}
   | ifThenElse =>
       trivial
 
+/-- A value whose head lifetimes along the kept paths are live in `Γ₁`, without hard head in
+    `Γ₂`, is covered in every context containing the common live lifetimes of `Γ₁` and `Γ₂`:
+    below its unkept children `Value.HardCovered` asks nothing. -/
+private theorem Value.HardCovered.of_keptHeads {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₁ Γ₂ Γ : LftCtx} (hmap : ∀ x, BC.LftLive Γ₁ x → BC.LftLive Γ₂ x → BC.LftLive Γ x) :
+    ∀ {v : Value}, v.KeptHeadsIn {x | BC.LftLive Γ₁ x} → v.NoHardPendingIn Γ₂ →
+      v.HardCovered D Δ Γ := by
+  intro v
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      intro hk hn
+      refine .node (Value.HardHeadLive.of_both hmap
+        (Value.hardHeadLive_iff.mpr (hk [] v (.base rfl rfl))) hn.hardHeadLive)
+        fun e c hc hnu => ?_
+      have hkc := Value.KeptPath.single hc hnu
+      exact ih (sizeOf c) (hsize ▸ Value.sizeOf_childAt hc) rfl
+        (fun _ w hw => hk _ w (hkc.append hw)) (hn.childAt hc)
+
 /-- One step of `Value.HardCovered.of_write_noHard`. -/
 private theorem Value.HardCovered.noHard_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₁ Γ₂ Γ : LftCtx} (hmap : ∀ x, BC.LftLive Γ₁ x → BC.LftLive Γ₂ x → BC.LftLive Γ x)
     {n n' c c' : Value} {e : PathElem}
-    (hn : n.NoHardPendingIn Γ₁) (hn' : n'.NoHardPendingIn Γ₂)
+    (hn : n.KeptHeadsIn {x | BC.LftLive Γ₁ x}) (hn' : n'.NoHardPendingIn Γ₂)
     (hhead : n.HardHeadLive Γ₁ → n'.HardHeadLive Γ₁)
     (hchild : n.childAt e = some c) (hchild' : n'.childAt e = some c')
     (hother : ∀ e' c'', n'.childAt e' = some c'' → e' ≠ e → n.childAt e' = some c'')
-    (hc : c.NoHardPendingIn Γ₁ → c'.NoHardPendingIn Γ₂ → c'.HardCovered D Δ Γ) :
+    (hc : c.KeptHeadsIn {x | BC.LftLive Γ₁ x} → c'.NoHardPendingIn Γ₂ →
+      c'.HardCovered D Δ Γ)
+    (hedge : n'.unkeptEdge = n.unkeptEdge := by
+      funext e
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl) :
     n'.HardCovered D Δ Γ := by
-  refine .node (Value.HardHeadLive.of_both hmap (hhead hn.hardHeadLive) hn'.hardHeadLive)
-    fun e' c'' h => ?_
+  refine .node (Value.HardHeadLive.of_both hmap
+    (hhead (Value.hardHeadLive_iff.mpr (hn [] n (.base rfl rfl)))) hn'.hardHeadLive)
+    fun e' c'' h hk => ?_
   by_cases he : e' = e
   · subst he
     rw [hchild'] at h
     cases h
-    exact hc (hn.childAt hchild) (hn'.childAt hchild')
-  · exact (Value.NoHardPendingIn.of_both hmap c'' (hn.childAt (hother e' c'' h he))
-      (hn'.childAt h)).hardCovered
+    have hkc : Value.KeptPath n [e'] c := Value.KeptPath.single hchild
+      fun hu => hk (hu.transfer (congrFun hedge.symm _) hchild')
+    exact hc (fun _ w hw => hn _ w (hkc.append hw)) (hn'.childAt hchild')
+  · have hc₀ := hother e' c'' h he
+    have hkc : Value.KeptPath n [e'] c'' := Value.KeptPath.single hc₀
+      fun hu => hk (hu.transfer (congrFun hedge.symm _) h)
+    exact Value.HardCovered.of_keptHeads hmap (fun _ w hw => hn _ w (hkc.append hw))
+      (hn'.childAt h)
 
-/-- Writing a value covered by endable sources into a value without hard head (in `Γ₁`)
-    giving a value without hard head (in `Γ₂`) gives a value covered by endable sources in
-    every context containing the common live lifetimes of `Γ₁` and `Γ₂`. -/
+/-- Writing a value covered by endable sources into a value whose head lifetimes along the
+    kept paths are live in `Γ₁`, giving a value without hard head in `Γ₂`, gives a value
+    covered by endable sources in every context containing the common live lifetimes of `Γ₁`
+    and `Γ₂`. -/
 private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₁ Γ₂ Γ : LftCtx} (hmap : ∀ x, BC.LftLive Γ₁ x → BC.LftLive Γ₂ x → BC.LftLive Γ x) :
     ∀ {u w u' : Value} {P : PathElems}, Write u P w u' → w.HardCovered D Δ Γ →
-      u.NoHardPendingIn Γ₁ → u'.NoHardPendingIn Γ₂ → u'.HardCovered D Δ Γ := by
+      u.KeptHeadsIn {x | BC.LftLive Γ₁ x} → u'.NoHardPendingIn Γ₂ → u'.HardCovered D Δ Γ := by
   intro u w u' P hwrite
   induction hwrite with
   | base hP hout =>
@@ -1465,45 +1435,37 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                   (fun q hq z hz hm => hdisjB z hz
                     (BC.Value.AllValidLifetimes.live_of_mem _ (hvalΩ' q hq) hm)) hvarsS
                   (by
-                    /- every named binding of the caller's frame keeps erased validity at
-                       `Γ ◁ Γ'` (`OutcomeCallerFrame`), so it has no hard head, except for the
+                    /- every named binding of the caller's frame keeps, along its kept paths,
+                       head lifetimes live at the call (`OutcomeCallerFrame`), so it is covered
+                       at `Γ ◁ Γ'` (nothing is asked below its unkept children), except for the
                        binding receiving the output, which is covered by the output's BC
                        supertype, the visible output type (all its lifetimes live) -/
                     intro x u' hmem
                     have hcallerΩ : CallerTransport Ω (Ωl 1) := EvalOp.callerTransport heop
-                    have hvalidCaller : ∀ {y : String} {u : Value},
+                    have hkeptCaller : ∀ {y : String} {u : Value},
                         (.named y, u) ∈ (Ωl 1).curFrame.bindings →
-                          u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ := by
+                          u.KeptHeadsIn {z | BC.LftLive Γ z} := by
                       intro y u hu
                       obtain ⟨u₀, hu₀, ht₀⟩ := hcallerΩ hu
-                      apply ht₀ Γ
-                      apply Value.AllValidLifetimes.eraseHidden_ecs
-                      apply Value.AllValidLifetimes.eraseCyclicSets
-                      exact hi.core.wellFormedAndLive.allLive _
-                        (by simpa only [Env.consAnonList_nil] using
-                          Env.mem_bindings_of_mem_curFrame hu₀)
+                      apply ht₀
+                      have hn₀ : u₀.NoHardPendingIn Γ :=
+                        Value.AllValidLifetimes.noHardPendingIn
+                          (hi.core.wellFormedAndLive.allLive _
+                            (by simpa only [Env.consAnonList_nil] using
+                              Env.mem_bindings_of_mem_curFrame hu₀))
+                      exact fun _ w hk => Value.hardHeadLive_iff.mp (hn₀.read hk.read).hardHeadLive
                     -- after the call, the binding is valid where the call left the caller
-                    have hvalidAfter : u'.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-                        (Γt.freshBelowOn γ (Γ.live \ Γ.hidden)) := by
-                      apply Value.AllValidLifetimes.eraseHidden_ecs
-                      apply Value.AllValidLifetimes.eraseCyclicSets
-                      exact hirt.core.wellFormedAndLive.allLive _
-                        (by simpa only [Env.consAnonList_nil] using
-                          Env.mem_bindings_of_mem_curFrame hmem)
                     have hnoAfter : u'.NoHardPendingIn (Γt.freshBelowOn γ (Γ.live \ Γ.hidden)) :=
-                      Value.NoHardPendingIn.of_eraseHidden (Value.NoHardPendingIn.of_eraseCyclicSets
-                        (Value.AllValidLifetimes.noHardPendingIn hvalidAfter))
+                      Value.AllValidLifetimes.noHardPendingIn
+                        (hirt.core.wellFormedAndLive.allLive _
+                          (by simpa only [Env.consAnonList_nil] using
+                            Env.mem_bindings_of_mem_curFrame hmem))
                     obtain ⟨u, hu, hcase⟩ := hcaller_c hmem
                     rcases hcase with ht | ⟨u_mid, P, w, ht, hPv, hwr⟩
-                    · exact Or.inr (Or.inl (Value.NoHardPendingIn.of_both hmapT u' (Value.NoHardPendingIn.of_eraseHidden
-                        (Value.NoHardPendingIn.of_eraseCyclicSets
-                          (Value.AllValidLifetimes.noHardPendingIn (ht Γ (hvalidCaller hu)))))
-                        hnoAfter))
+                    · exact Or.inr (Or.inr (Value.HardCovered.of_keptHeads hmapT
+                        (ht _ (hkeptCaller hu)) hnoAfter))
                     · refine Or.inr (Or.inr (Value.HardCovered.of_write_noHard hmapT hwr ?_
-                        (Value.NoHardPendingIn.of_eraseHidden
-                          (Value.NoHardPendingIn.of_eraseCyclicSets
-                            (Value.AllValidLifetimes.noHardPendingIn
-                              (ht Γ (hvalidCaller hu))))) hnoAfter))
+                        (ht _ (hkeptCaller hu)) hnoAfter))
                       obtain ⟨hwS, hsubS⟩ := hsig f_d hdecl
                       obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse
                       have hid : χ ∘ ν = id := funext hχ

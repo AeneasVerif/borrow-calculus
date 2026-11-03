@@ -108,16 +108,41 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   have hlCurrentBC := toBC_allLive (hwCurrent.weak hD) hlLoan.2.2.2.2.1 rfl
   have hl₁ := hwLoan.allValid hinv.allValid hloan (Value.resLoan_activated_lifetimes hlLoan hlCurrentBC)
   have hl₂ := hwBorrow.allValid hl₁ hb₁ (Value.resBorrow_activated_lifetimes hlBorrow hl)
-  have hcurL : π_l.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hout
-    exact hdead.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hf.1)
-  have hcurB : π_b.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hborrow hout
-    exact hdead.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hf.1)
-  have hf₁ := hinv.outerFrozen.envWrite_of_lt hwLoan hcurL
-  have hf₂ := hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcurB)
+  /- `ReorgEnd-ReservedBorrow-Activate` rewrites the reserved loan and borrow in place; both
+     check the dying `α₀` in `inits_kept`, so both places are framing-rule write positions
+     (`Env.framingWritePos_of_dying`), and the result lists only lists of the current. -/
+  have hLoanLists := Value.activationLoan_hiddenLists res vis ℓ β₀ α_l β_l p_l current.toBC f_l
+    (latestFuture f_l ts_l) ts_l
+  have hposL : Env.FramingWritePos Ω π_l :=
+    Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hinv.outerKept
+      hinv.hiddenListsWf hloan (fun _ hY => hY.resLoan_inv.1) hdead.not_live
+  have hkept₁ : Env.OuterFramesInitsKept Γ Ω₁ :=
+    hinv.outerKept.envWrite_framing hwLoan (by rw [hLoanLists]; exact Finset.empty_subset _)
+      hposL
+  have hhw₁ : Env.HiddenListsWf Γ Ω₁ :=
+    ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.write_empty hwLoan hLoanLists⟩
+  have hposB : Env.FramingWritePos Ω₁ π_b :=
+    Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hkept₁ hhw₁ hb₁
+      (fun _ hY => hY.resBorrow_inv.1) hdead.not_live
+  have hcurRead : EnvRead Ω (π_l ++ [PathElem.loan]) current :=
+    hloan.append (.resLoan rfl rfl (.base rfl rfl))
+  have hretLists : returned.hiddenLists ⊆ Ω.hiddenLists :=
+    ((hs.listsKept rfl) (hinv.hiddenListsWf.2.read hcurRead).1).2.trans
+      hcurRead.hiddenLists_subset
+  have hlists₂ : Ω₂.hiddenLists ⊆ Ω.hiddenLists := by
+    intro η hη
+    rcases Finset.mem_union.mp (hwBorrow.hiddenLists_subset hη) with h | h
+    · rcases Finset.mem_union.mp (hwLoan.hiddenLists_subset h) with h' | h'
+      · exact h'
+      · rw [hLoanLists] at h'
+        exact absurd h' (Finset.notMem_empty _)
+    · cases res_b with
+      | false =>
+          rw [if_neg (by simp), Value.hiddenLists_mutBorrow] at h
+          exact hretLists h
+      | true =>
+          rw [if_pos rfl, Value.hiddenLists_activatedResBorrow, Value.hiddenLists_mutBorrow] at h
+          exact hretLists h
   have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
   have hwf := Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
     hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf hdead hcurrent hfuture hs hw hto hnosb
@@ -147,18 +172,20 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (by intro target hold; simpa only [hLoanImage] using hold)
   have he₂ := BC.Env.EndLifetimes.write_left_llbca he₁ hb₁ hwBorrow
     (by intro target hold; simpa only [hBorrowImage] using hold)
-  refine ⟨.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+  refine ⟨.single hinv hstep,
     { hiddenLive := hinv.hiddenLive
       hiddenKillLive := hinv.hiddenKillLive
       group := hinv.group
       endable := hlocal.endable
       allValid := hl₂
-      outerFrozen := hf₂
+      outerView := hinv.outerView.envWrite₂_framing hwLoan hposL hwBorrow hposB hlists₂
+      outerKept := hinv.outerKept.envWrite₂_framing hwLoan hposL hwBorrow hposB hlists₂
       bcEnd := ⟨Ω₂.toBC, rfl, he₂⟩
       wellFormed := hwf
       anonDroppable := hlocal.anonDroppable
-      cyclicPairsSameFrame := hinv.cyclicPairsSameFrame.envWrite₂
-        hinv.wellFormed hwf hwLoan hwBorrow (.inl ⟨hcurL, hcurB⟩)
+      outerCycleTargetsUnkept :=
+        (hinv.outerCycleTargetsUnkept.envWrite_framing hwLoan hposL).envWrite_framing
+          hwBorrow hposB
       cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.transfer_two_writes
         hinv.cyclicResPairsUnderVar hinv.wellFormed hwf hloan hwLoan hb₁ hwBorrow
         (hinv.wellFormed.envRead_no_var_of_not_frozen hloan

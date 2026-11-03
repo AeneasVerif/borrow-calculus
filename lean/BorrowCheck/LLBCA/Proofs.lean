@@ -33,7 +33,6 @@ public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransportView
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EntryFacts
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.DetachDeadBorrow

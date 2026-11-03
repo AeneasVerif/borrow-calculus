@@ -160,9 +160,18 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rwa [Env.consAnonList_nil] at hc
   have hhid : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  have hlists : (Ω.update i out).hiddenLists ⊆ Ω.hiddenLists := by
+    obtain ⟨hlw, -⟩ := hhid.listsWf.2.read hread
+    intro η hη
+    rcases Finset.mem_union.mp (Env.hiddenLists_update_subset Ω i out hη) with h | h
+    · exact h
+    · exact Env.hiddenLists_subset_of_lookup hlook ((hsSeal.listsKept rfl hlw).2 h)
   have hinv' := hb.simInvariant_of_permissive_hiddenWf hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
-    (hinv.core.outerFrozen.update_of_lt hi)
+    ((by simpa only [Env.consAnonList_nil] using hinv.core.outerView :
+      Env.OuterFramesViewFrozen Γ Ω).update_of_lt hi hlists)
+    ((by simpa only [Env.consAnonList_nil] using hinv.core.outerKept :
+      Env.OuterFramesInitsKept Γ Ω).update_of_lt hi hlists)
     (Env.HiddenWf.update hhid hget (hsSeal.listsKept rfl) (fun _ _ =>
       Finset.eq_empty_of_forall_notMem fun z hz => by
         obtain ⟨hzl, hzH⟩ := Finset.mem_inter.mp hz
@@ -241,7 +250,12 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
-      Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr,
+      (by simpa only [Env.consAnonList_nil] using hinv.core.outerView :
+        Env.OuterFramesViewFrozen Γ Ω).writeHold hwr (Env.lt_curFrame_length_of_findVarPos hfind)
+        (Value.hiddenLists_botNone_subset _ _) hr.hiddenLists_subset,
+      (by simpa only [Env.consAnonList_nil] using hinv.core.outerKept :
+        Env.OuterFramesInitsKept Γ Ω).writeHold hwr (Env.lt_curFrame_length_of_findVarPos hfind)
+        (Value.hiddenLists_botNone_subset _ _) hr.hiddenLists_subset,
       Env.HiddenWf.move (by simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf) hr hwr⟩, ?_,
       Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwr

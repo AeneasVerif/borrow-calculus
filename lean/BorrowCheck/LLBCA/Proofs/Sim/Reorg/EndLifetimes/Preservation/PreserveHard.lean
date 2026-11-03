@@ -39,14 +39,17 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewCovered :
       old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
+        c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
-    (hfrozen' : Env.OuterFramesFrozen Γ Ω')
+    (hview' : Env.OuterFramesViewFrozen Γ Ω')
+    (hkept' : Env.OuterFramesInitsKept Γ Ω')
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
+    (hcycles' : Env.OuterCycleTargetsUnkept Ω')
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old)
     (hkept : Value.ListsKept old new) :
@@ -99,10 +102,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       htransform htargetRootWf
       hstep.symbolicOrigin hstep.conditionalOrigin
   exact ⟨⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocalPres.endable,
-    hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
-    hwf', hlocalPres.anonDroppable,
-    Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite,
+    hvalid', hview', hkept', ⟨Ω'.toBC, rfl, hend'⟩,
+    hwf', hlocalPres.anonDroppable, hcycles',
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
     hstep.borrowDepAcyclic hinv.borrowDepAcyclic,

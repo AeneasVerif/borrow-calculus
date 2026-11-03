@@ -187,6 +187,8 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hhid : Env.HiddenWf Γ.freeze Ω)
+    (hview : Env.OuterFramesViewFrozen Γ.freeze Ω)
+    (hkept : Env.OuterFramesInitsKept Γ.freeze Ω)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ.freeze Ω Γ.freeze Ω' ∧
       Env.SimInvariant D Δ Γ.freeze [] Ω' ∧
@@ -196,17 +198,15 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     normalize_with_image hhid.1.1 rfl
       (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       hnone hclosed hend hwf.declsWf
-  have hfrozen : ∀ α, BC.LftLive (Γ.freeze.killSet ∅) α →
-      α ∈ (Γ.freeze.killSet ∅).hiddenFrozen.frozen := by
-    rw [hk]
-    intro α hα
-    simp only [LftCtx.hiddenFrozen]
-    by_cases hh : α ∈ Γ.freeze.hidden
-    · exact Finset.mem_union_right _ hh
-    · exact Finset.mem_union_left _ (Finset.mem_union_left _ (LftCtx.mem_toBC_live hα hh))
+  have hview' : Env.OuterFramesViewFrozen (Γ.freeze.killSet ∅) Ω' :=
+    Env.OuterFramesViewFrozen.of_metadataEnding_entry (by rw [hk]; exact hwf)
+      (by rw [hk]; exact hnone) (by rw [hk]; exact hmeta) (by rw [hk]; exact hview)
+  have hkept' : Env.OuterFramesInitsKept (Γ.freeze.killSet ∅) Ω' :=
+    Env.OuterFramesInitsKept.of_metadataEnding (by rw [hk]; exact hnone)
+      (by rw [hk]; exact hmeta) (by rw [hk]; exact hkept)
   have hinv := Env.SimInvariant.of_metadataEnding (Γ := Γ.freeze) (Alpha := ∅)
     (by rw [hk]; exact hwf) (by rw [hk]; exact hdrop) hclosed hacyc (by rw [hk]; exact hnone)
-    (by rw [hk]; exact hmeta) hfrozen (by rw [hk]; exact hhid)
+    (by rw [hk]; exact hmeta) (by rw [hk]; exact hhid) hview' hkept'
   rw [hk] at hinv
   exact ⟨Ω', hreorg, hinv, hmeta, himage⟩
 
@@ -344,12 +344,14 @@ theorem Call.body_sim_of_normalizable_entry
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hhid : Env.HiddenWf Γ.freeze Ω)
+    (hview : Env.OuterFramesViewFrozen Γ.freeze Ω)
+    (hkept : Env.OuterFramesInitsKept Γ.freeze Ω)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r)
     (hbc : BC.EvalBlock D Δ.toBC Γ.freeze.toBC Ω'_r b Out)
     (hbody : ∀ Ω', BlockSim D Δ Γ.freeze n Ω' b) :
     ∃ out, EvalBlock D Δ Γ.freeze Ω n b out ∧ Outcome.Sim D Δ Out out := by
   obtain ⟨Ω', hreorg, hinv, hmeta, himage⟩ :=
-    normalize_entry hwf hdrop hnone hclosed hacyc hhid hend
+    normalize_entry hwf hdrop hnone hclosed hacyc hhid hview hkept hend
   have hbc' : BC.EvalBlock D Δ.toBC Γ.freeze.toBC Ω'.toBC b Out := by
     rw [himage]
     exact hbc

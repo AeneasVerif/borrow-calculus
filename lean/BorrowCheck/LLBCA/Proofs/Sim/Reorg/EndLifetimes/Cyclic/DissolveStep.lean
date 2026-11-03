@@ -61,7 +61,6 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
       out.hardCount Α ≤ current.hardCount Α)
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out)
-    (hfrozen : ¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out)
     (hnoVar : PathElem.var ∉ π_b.projs)
     (hcurNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω' out,
@@ -115,14 +114,45 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     ⟨hlBorrow.1, hlBorrow.2.1, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1, hlout⟩
   have hl₁ : Env.AllValidLifetimes Γ Ω₁ := hwLoan.allValid hinv.allValid hloan hlNewLoan
   have hl₂ : Env.AllValidLifetimes Γ Ω₂ := hwBorrow.allValid hl₁ hrBorrow hlNewBorrow
-  have hf₁ : Env.OuterFramesFrozen Γ Ω₁ :=
-    hinv.outerFrozen.envWrite hloan hwLoan
-      (fun h => ⟨h.1, h.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩)
-  have hf₂ : Env.OuterFramesFrozen Γ Ω₂ := by
-    by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
-    · exact hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcur)
-    · exact hf₁.envWrite hrBorrow hwBorrow
-        (fun h => ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.2.2.1, hfrozen hcur⟩)
+  /- The framing rule across the two writes: the owner (the cyclic reserved loan) is
+     rewritten in place into a mutable loan with the same initial lifetime `β₀`, possibly on a
+     kept path; the target (the cyclic reserved borrow) lies at a framing-rule write position
+     (`Env.OuterCycleTargetsUnkept`). -/
+  have hmlLists : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).hiddenLists = ∅ :=
+    Value.hiddenLists_eq_empty_of_noAdt (Value.noAdt_mutLoan _ _ _ _ _ _)
+  have hcurRead : EnvRead Ω (π_l ++ [PathElem.loan]) current :=
+    hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))
+  have hmbLists : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b out).hiddenLists ⊆ Ω.hiddenLists := by
+    rw [Value.hiddenLists_mutBorrow]
+    exact ((hsequence.listsKept rfl) (hinv.hiddenListsWf.2.read hcurRead).1).2.trans
+      hcurRead.hiddenLists_subset
+  have hlists₂ : Ω₂.hiddenLists ⊆ Ω.hiddenLists := by
+    intro η hη
+    rcases Finset.mem_union.mp (hwBorrow.hiddenLists_subset hη) with h | h
+    · rcases Finset.mem_union.mp (hwLoan.hiddenLists_subset h) with h' | h'
+      · exact h'
+      · rw [hmlLists] at h'
+        exact absurd h' (Finset.notMem_empty _)
+    · exact hmbLists h
+  have hcyc₁ : Env.OuterCycleTargetsUnkept Ω₁ :=
+    hinv.outerCycleTargetsUnkept.envWrite_node hloan hwLoan (fun _ =>
+      Value.KeptTargetsFree.of_leaf (fun e => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by simp))
+  have hpos₂ : Env.FramingWritePos Ω₁ π_b := hcyc₁.framingWritePos hrBorrow (by simp)
+  have hcyc₂ : Env.OuterCycleTargetsUnkept Ω₂ := hcyc₁.envWrite_framing hwBorrow hpos₂
+  have hviewOwner :
+      (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC.lifetimes ⊆
+        (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC.lifetimes := by
+    cases vis with
+    | false => simp [Value.toBC]
+    | true => simp [Value.toBC]
+  have hv₂ : Env.OuterFramesViewFrozen Γ Ω₂ :=
+    hinv.outerView.envWrite_node_framing hloan hwLoan hviewOwner
+      (fun hY => .mutLoan rfl hY.cyclicResLoan_inv) hwBorrow hpos₂ hlists₂
+  have hk₂ : Env.OuterFramesInitsKept Γ Ω₂ :=
+    hinv.outerKept.envWrite_node_framing hloan hwLoan
+      (fun hY => .mutLoan rfl hY.cyclicResLoan_inv) hwBorrow hpos₂ hlists₂
   obtain ⟨Ω_bc, heq, hend⟩ := hinv.bcEnd
   rw [← heq] at hend
   have he₁ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
@@ -204,24 +234,18 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       sbToSl := Env.resolveReserved_sbToSl hinv.wellFormed
         hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcurrent hsequence
         hlocal.bindingsWf hnosb }
-  have hpairs : Env.CyclicPairsSameFrame Ω₂ := by
-    have hsame := hinv.cyclicPairsSameFrame.2 hloan hborrow
-    refine Env.CyclicPairsSameFrame.envWrite₂
-      hinv.cyclicPairsSameFrame hinv.wellFormed hw₂ hwLoan hwBorrow ?_
-    by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
-    · exact .inl ⟨hcur, hsame.mp hcur⟩
-    · exact .inr ⟨hcur, fun hb => hcur (hsame.mpr hb)⟩
-  exact ⟨Ω₂, out, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+  exact ⟨Ω₂, out, ReorgEnd.Checked.single hinv hstep,
     { hiddenLive := hinv.hiddenLive
       hiddenKillLive := hinv.hiddenKillLive
       group := hinv.group
       endable := hlocal.endable
       allValid := hl₂
-      outerFrozen := hf₂
+      outerView := hv₂
+      outerKept := hk₂
       bcEnd := ⟨Ω₂.toBC, rfl, he₂⟩
       wellFormed := hw₂
       anonDroppable := hlocal.anonDroppable
-      cyclicPairsSameFrame := hpairs
+      outerCycleTargetsUnkept := hcyc₂
       cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.reserved_resolution
         hinv.cyclicResPairsUnderVar hinv.wellFormed hw₂
         hloan hborrow hdisj hwLoan hwBorrow hsequence.of_seal hto hlinks
@@ -259,10 +283,10 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks⟩ :=
     hinv.restore_cyclicResBorrow_at hloan hborrow hcurrent
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar hcurNoHard
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hnoVar hcurNoHard
 
 /-- No-hard current support discharges the restored sequence without generic
     ending transport; both same-ID updated reads and all preservation fields
@@ -290,10 +314,10 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
       EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks⟩ :=
     hinv.restore_cyclicResBorrow_at_noHard hloan hborrow hcurrent hnh
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar (fun _ => hnh)
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hnoVar (fun _ => hnh)
 
 /-- A hard disjoint cyclic reservation first resolves, then gives back the
     resulting ordinary borrow. Only the second phase must decrease hardCount. -/
@@ -368,7 +392,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hcurrentNoHard := hhard.read hborrow
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
       v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
-      hfrozen_r, hkept_r⟩ :=
+      hkept_r⟩ :=
     hinv.restore_cyclicMutBorrow_at_noHard hborrow hcurrentNoHard
   /- The partner loan the no-hard restorer finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
@@ -463,32 +487,48 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
             show BC.Value.EndLifetimes D (Γ.killSet Alpha) v_f.toBC target
             rw [hto_r]
             simpa only [Value.toBC] using hold)
-  have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
-    /- The `π_b` write is settled by the frame dichotomy: an outer-frame
-       `CMB ℓ β τ_p_0 τ_p τ_c_0 τ_c v_c` has frozen types and pins, and the
-       replacement `DMB ∅ τ_p_0 τ_p τ_c_0 τ_c` mentions nothing else. -/
-    hinv.outerFrozen.envWrite hborrow hwrite_b
-      (fun hold => ⟨trivial, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.1,
-        hold.2.2.2.2.2.1⟩)
-  have hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂ := by
-    by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
-    case pos =>
-      /- Inside the current frame the write is invisible to the invariant. -/
-      exact hfrozen₁.envWrite_of_lt hwrite_l
-        (by rw [hwrite_b.curFrame_bindings_length]; exact hcur)
-    case neg =>
-      /- Outside it, `restore_cyclicMutBorrow_at_noHard` reports the restored
-         value as frozen: `Env.CyclicPairsSameFrame` puts the partner borrow
-         outside the current frame too, so its retained value is frozen, and so
-         are the loan's future views. -/
-      refine hfrozen₁.envWrite hloan₁ hwrite_l (fun hold => ?_)
-      cases vis with
+  /- The framing rule across the two writes of `ReorgEnd-CyclicMutableBorrow`: the owner
+     (the cyclic mutable borrow) is rewritten in place into a dead borrow, possibly on a kept
+     path; the target (the cyclic mutable loan) lies at a framing-rule write position
+     (`Env.OuterCycleTargetsUnkept`), and the restored value lists only lists of the borrow's
+     retained value. -/
+  have hdmbLists : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).hiddenLists = ∅ :=
+    Value.hiddenLists_eq_empty_of_noAdt (Value.noAdt_deadMutBorrow _ _ _ _ _)
+  have hcurRead : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
+    hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+  have hresLists : v_f.hiddenLists ⊆ Ω.hiddenLists :=
+    (hkept_r (hinv.hiddenListsWf.2.read hcurRead).1).2.trans hcurRead.hiddenLists_subset
+  have hlists₂ : Ω₂.hiddenLists ⊆ Ω.hiddenLists := by
+    intro η hη
+    rcases Finset.mem_union.mp (hwrite_l.hiddenLists_subset hη) with h | h
+    · rcases Finset.mem_union.mp (hwrite_b.hiddenLists_subset h) with h' | h'
+      · exact h'
+      · rw [hdmbLists] at h'
+        exact absurd h' (Finset.notMem_empty _)
+    · cases vis with
+      | false => exact hresLists h
       | true =>
-          show Value.FrozenLifetimes Γ (Value.fakeMutLoan α_l v_f)
-          exact ⟨hold.1, hfrozen_r hcur⟩
-      | false =>
-          show Value.FrozenLifetimes Γ v_f
-          exact hfrozen_r hcur
+          rw [if_pos rfl, Value.hiddenLists_fakeMutLoan] at h
+          exact hresLists h
+  have hcyc₁ : Env.OuterCycleTargetsUnkept Ω₁ :=
+    hinv.outerCycleTargetsUnkept.envWrite_node hborrow hwrite_b (fun _ =>
+      Value.KeptTargetsFree.of_leaf (fun e => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by simp))
+  have hpos₂ : Env.FramingWritePos Ω₁ π_l := hcyc₁.framingWritePos hloan₁ (by simp)
+  have hcyc₂ : Env.OuterCycleTargetsUnkept Ω₂ := hcyc₁.envWrite_framing hwrite_l hpos₂
+  have hviewOwner :
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC.lifetimes ⊆
+        (Value.cyclicMutBorrow ℓ Α₀ β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.lifetimes := by
+    intro x hx
+    simp [Value.toBC, BC.Value.lifetimes] at hx ⊢
+    tauto
+  have hview₂ : Env.OuterFramesViewFrozen Γ Ω₂ :=
+    hinv.outerView.envWrite_node_framing hborrow hwrite_b hviewOwner
+      (fun _ => .deadMutBorrow rfl) hwrite_l hpos₂ hlists₂
+  have hkept₂ : Env.OuterFramesInitsKept Γ Ω₂ :=
+    hinv.outerKept.envWrite_node_framing hborrow hwrite_b
+      (fun _ => .deadMutBorrow rfl) hwrite_l hpos₂ hlists₂
   have hborrowNoHard := hhard.read hborrow
   have hretainedNoHard : v_c.NoHardPendingIn (Γ.killSet Alpha) := hborrowNoHard
   have hrestoredNoHard : v_f.NoHardPendingIn (Γ.killSet Alpha) := by
@@ -500,7 +540,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   obtain ⟨hinv₂, hnosb₂⟩ :=
     hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
       hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hwrite_l
-      hvalid₂ hfrozen₂ htarget₂ hkept_r
+      hvalid₂ hview₂ hkept₂ hcyc₂ htarget₂ hkept_r
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hdeadNoHard :
@@ -536,7 +576,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hle : v_f.cmbCount ≤ v_c.cmbCount := hsequence.cmbCount_le
   rw [hborrowCount, hdeadCount] at hbalance_b
   rw [hloanCount, hgivenCount] at hbalance_l
-  exact ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+  exact ⟨Ω₂, ReorgEnd.Checked.single hinv hstep,
     hinv₂, hnosb₂, hhard₂, by omega⟩
   case inr hpair =>
     obtain ⟨π_l, π_b, vis, ℓ, Α₁, β₀, β_l, β_b, f_l, f_b_0, f_b, p, ts_l, ts_b,

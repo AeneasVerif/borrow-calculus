@@ -23,10 +23,15 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)} {lv lv' : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [.lit none lv'] Ω := by
-  obtain ⟨⟨hw, hanon, houter, hhid⟩, hc, ha⟩ := h
+  obtain ⟨⟨hw, hanon, hview, hkept, hhid⟩, hc, ha⟩ := h
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using wf_tail_loanFree hw (by simp [Value.loans])
-  refine ⟨⟨?_, hanon, houter, by
+  have hlists : (Env.consAnonList [.lit none lv'] Ω).hiddenLists ⊆
+      (Env.consAnonList [.lit q lv] Ω).hiddenLists :=
+    Env.hiddenLists_consAnonList_mono fun w hw => by
+      rcases List.mem_singleton.mp hw with rfl
+      exact Value.hiddenLists_lit_subset _ _ _
+  refine ⟨⟨?_, hanon, hview.consAnonList rfl hlists, hkept.consAnonList rfl hlists, by
       simpa [Env.consAnonList] using hhid.tail_consAnonList.consAnon_leaf
         (w := .lit none lv') (fun e => by simp [Value.childAt])
         (fun _ _ _ _ _ _ _ _ h => by cases h)⟩, ?_,
@@ -257,9 +262,15 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [operandWithSymbols_eq_self] using ho
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hfh hcs hty ho' hinv hvars
-  obtain ⟨⟨hw, hanon, houter, hhid⟩, hc, -⟩ := hi
+  obtain ⟨⟨hw, hanon, hview, hkept, hhid⟩, hc, -⟩ := hi
+  have hboxLists : (Env.consAnonList [Value.box v] Ω').hiddenLists ⊆
+      (Env.consAnonList [v] Ω').hiddenLists := by
+    refine Env.hiddenLists_consAnonList_mono fun w hw => ?_
+    rcases List.mem_singleton.mp hw with rfl
+    rw [Value.hiddenLists_box]
+    exact Env.hiddenLists_held_subset (List.mem_singleton_self v)
   refine ⟨Ω', .box v, .new rfl he rfl,
-    ⟨⟨?_, hanon, houter, by
+    ⟨⟨?_, hanon, hview.consAnonList rfl hboxLists, hkept.consAnonList rfl hboxLists, by
         have hhid₁ : Env.HiddenWf Γ (Env.consAnon v Ω') := by
           simpa [Env.consAnonList] using hhid
         simpa [Env.consAnonList] using Env.HiddenWf.consAnon_box hhid₁⟩, ?_,

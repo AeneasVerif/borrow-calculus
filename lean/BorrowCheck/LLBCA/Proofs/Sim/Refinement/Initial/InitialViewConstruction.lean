@@ -223,14 +223,14 @@ theorem EnvWrite.initialRefine
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
       · intro hAnon
         exact hrel.forgettable (hinv.core.anonDroppable hmem hAnon)
-      · intro houter
-        have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? =
-            some (b, root) := by
-          rw [Env.outFrames_bindings]
-          rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-        have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-        exact hf.write hw.eraseHidden.eraseCyclicSets
-          (hnewlive _ (hf.read hr.eraseHidden.eraseCyclicSets))
+      · intro _ hview hfr hkept
+        have hnode : (Value.shrBorrow ℓ α₀ τ'₀ α τ).toBC.lifetimes ⊆
+            (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC.lifetimes := by
+          simp only [Value.toBC]
+          exact Finset.Subset.refl _
+        refine ⟨(hw.toBC_lifetimes_mono hr hnode).trans hview,
+          hfr.write_node hr hw fun h => .shrBorrow rfl (Value.InitsFrozen.shrBorrow_inv h),
+          hkept.write_node hr hw fun _ => .shrBorrow rfl⟩
 
 end BorrowCheck.LLBCA
 

@@ -461,6 +461,25 @@ theorem Env.ListsIn.write_kept {H : Finset Lifetime} {Ω Ω' : Env} {π : Path}
       (fun hm' => Lifetimes.not_mem_of_inter_empty ((h _ _ _ _ _ _ _ _ _ hq).2.2 _ _ _ _ _ _ _ _ _ hr₀
         (fun he => hq' he.symm)) (List.mem_toFinset.mpr hηs) hm')
 
+/-- A write of a value without hidden lists keeps the hidden lists inside `H`. -/
+theorem Env.ListsIn.write_empty {H : Finset Lifetime} {Ω Ω₁ : Env} {π : Path} {w : Value}
+    (h : Env.ListsIn H Ω) (hw₁ : EnvWrite Ω π w Ω₁) (hwEmpty : w.hiddenLists = ∅) :
+    Env.ListsIn H Ω₁ := by
+  have hnil : ∀ {S T n c a t u ηs p}, Read w S (.adt T n c a t u ηs p) → ηs = [] := by
+    intro S T n c a t u ηs p hS
+    refine List.eq_nil_iff_forall_not_mem.mpr fun η hη => ?_
+    have hm := Value.mem_hiddenLists.mpr ⟨S, T, n, c, a, t, u, ηs, p, hS, hη⟩
+    rw [hwEmpty] at hm
+    exact Finset.notMem_empty η hm
+  refine h.write hw₁ (fun P P' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hP hP' => ?_) ?_ ?_
+  · rw [hnil hP, hnil hP']
+    exact ⟨List.nodup_nil, fun _ => rfl⟩
+  · rw [hwEmpty]
+    exact Finset.empty_subset _
+  · intro η hη
+    rw [hwEmpty] at hη
+    exact absurd hη (Finset.notMem_empty η)
+
 /-- **Give-backs.** The content `old` of a borrow below `π_b` is given back, transformed into
     `new` keeping or dropping its lists, at `π_l`, after `π_b` was overwritten by a value
     without ADT. -/

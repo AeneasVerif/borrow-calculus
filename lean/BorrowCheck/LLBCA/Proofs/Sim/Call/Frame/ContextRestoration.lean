@@ -251,7 +251,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
-    (houter : Env.OuterFramesFrozen Γ' Ω)
+    (hview : Env.OuterFramesViewFrozen Γ' (Env.consAnonList held Ω))
+    (hkept : Env.OuterFramesInitsKept Γ' (Env.consAnonList held Ω))
     (hhid : Env.HiddenWf Γ' (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
@@ -260,7 +261,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ
       (fun hm => Or.inr (hhid.listsUnconstrained_of_mem (by rw [Env.bindings_consAnonList]; exact List.mem_append_right _ hm)))
-      h.core.anonDroppable, houter, hhid⟩, h.closedCycles,
+      h.core.anonDroppable, hview, hkept, hhid⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
 
 /-- Original caller well-formedness supplies frozen provenance for every
@@ -304,12 +305,13 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
-    (houter : Env.OuterFramesFrozen Γ Ω)
+    (hview : Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω))
+    (hkept : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω))
     (hhid : Env.HiddenWf Γ (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ.1 hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter hhid h
+  exact simInvariant_restore_held hc hc' hty hvars hview hkept hhid h
 
 end BorrowCheck.LLBCA.Call
 

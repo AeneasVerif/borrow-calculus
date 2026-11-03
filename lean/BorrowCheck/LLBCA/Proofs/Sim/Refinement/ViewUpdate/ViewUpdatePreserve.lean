@@ -712,7 +712,8 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- `hidden_wf` after a sealed physical replacement below a named root whose BC view adds no
     lifetime to the BC view of the replaced value: the sealed retarget keeps the hidden lists
-    (`Subtype.listsKept`) and the BC view of the root adds no lifetime. -/
+    (`Subtype.listsKept`), so no new hidden lifetime is listed, and the BC view of the root adds
+    no lifetime. -/
 theorem EnvWrite.retarget_hiddenWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhid : Env.HiddenWf Γ Ω)
@@ -723,7 +724,7 @@ theorem EnvWrite.retarget_hiddenWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (halNew : new.AllValidLifetimes Γ)
     (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
-    Env.HiddenWf Γ Ω' := by
+    Env.HiddenWf Γ Ω' ∧ Ω'.hiddenLists ⊆ Ω.hiddenLists := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
@@ -739,7 +740,12 @@ theorem EnvWrite.retarget_hiddenWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hsubset := hw.toBC_lifetimes_subset_of (S := ∅) hr.toRead
         (by simpa only [Finset.union_empty] using hlft)
       rw [Finset.union_empty] at hsubset
-      exact hhid.update_of_subset hget (hs.listsKept rfl) hsubset
+      refine ⟨hhid.update_of_subset hget (hs.listsKept rfl) hsubset, ?_⟩
+      obtain ⟨hlw, -⟩ := hhid.listsWf.2.read hrootRead
+      intro η hη
+      rcases Finset.mem_union.mp (Env.hiddenLists_update_subset Ω π.pos out hη) with h | h
+      · exact h
+      · exact Env.hiddenLists_subset_of_lookup hlook ((hs.listsKept rfl hlw).2 h)
 
 /-- Full preservation for the particular physical replacement selected below a
     named current-frame root, including every global linkage and counted
@@ -768,16 +774,27 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   have hlt : π.pos < Ω.curFrame.bindings.length := by
     rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
     exact hfind.1
-  have hf : Env.OuterFramesFrozen Γ Ω' := by
-    cases hwrite with
-    | base hlook hw hΩ =>
-        subst Ω'
-        exact hinv.core.outerFrozen.update_of_lt hlt
   have hhid : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  obtain ⟨hhid', hlists⟩ :=
+    EnvWrite.retarget_hiddenWf hwf hhid hwrite hread hsub hback halNew hlft
+  have hview : Env.OuterFramesViewFrozen Γ Ω' := by
+    have h : Env.OuterFramesViewFrozen Γ (Env.consAnonList [] Ω) := hinv.core.outerView
+    rw [Env.consAnonList_nil] at h
+    cases hwrite with
+    | base _ _ hΩ =>
+        subst Ω'
+        exact h.update_of_lt hlt hlists
+  have hkept : Env.OuterFramesInitsKept Γ Ω' := by
+    have h : Env.OuterFramesInitsKept Γ (Env.consAnonList [] Ω) := hinv.core.outerKept
+    rw [Env.consAnonList_nil] at h
+    cases hwrite with
+    | base _ _ hΩ =>
+        subst Ω'
+        exact h.update_of_lt hlt hlists
   exact hbindings.simInvariant_of_permissive_hiddenWf hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
-    (EnvWrite.retarget_hiddenWf hwf hhid hwrite hread hsub hback halNew hlft)
+    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hview hkept
+    hhid'
 
 end BorrowCheck.LLBCA
 

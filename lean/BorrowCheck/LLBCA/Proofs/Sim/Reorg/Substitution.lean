@@ -6960,7 +6960,8 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
       htyVarsFrozen htyVarsForget (fun hm => Or.inr (hhidWf.listsUnconstrained_of_mem hm)),
     Env.AnonDroppable.mono hΓΓ' (fun hm => Or.inr (hhidWf.listsUnconstrained_of_mem hm))
       h.core.anonDroppable,
-    Env.OuterFramesFrozen.mono hfrozen hhidden h.core.outerFrozen,
+    Env.OuterFramesViewFrozen.mono hfrozen hhidden h.core.outerView,
+    Env.OuterFramesInitsKept.mono hfrozen hhidden h.core.outerKept,
     by simpa only [Env.consAnonList_nil] using hhidWf⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
 
@@ -6981,7 +6982,10 @@ private theorem Env.SimInvariant.congr_ctx {Δ : TyVarCtx} {Γ₁ Γ₂ : LftCtx
       (fun hf => h.core.wellFormedAndLive.tyVarsWf.forget hf) (fun _ => Or.inl rfl)
       h.core.wellFormedAndLive,
     Env.AnonDroppable.mono (Γ := ⟨Γb₁, H₁, s₁⟩) (Γ' := ⟨Γb₁, H₁, s₂⟩) hle
-      (fun _ => Or.inl rfl) h.core.anonDroppable, h.core.outerFrozen, h.core.hiddenWf⟩,
+      (fun _ => Or.inl rfl) h.core.anonDroppable,
+    Env.OuterFramesViewFrozen.mono (Γ := ⟨Γb₁, H₁, s₁⟩) subset_rfl subset_rfl h.core.outerView,
+    Env.OuterFramesInitsKept.mono (Γ := ⟨Γb₁, H₁, s₁⟩) subset_rfl subset_rfl h.core.outerKept,
+    h.core.hiddenWf⟩,
     h.closedCycles, h.borrowDepAcyclic⟩
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
@@ -7159,6 +7163,328 @@ theorem Value.InitsFrozen.substLifetimes {Γ Γ' : BC.LftCtx} {X : Finset Lifeti
   | cyclicResLoan hv hβ =>
       subst hv; simp only [Value.substLifetimes]; exact .cyclicResLoan rfl (hmap _ hβ)
 
+/-- `inits_kept` along a lifetime renaming sending the frozen lifetimes of `Γ` to frozen
+    lifetimes of `Γ'`: the kept set is renamed too. -/
+theorem Value.InitsKept.substLifetimes {Γ Γ' : BC.LftCtx} {X : Finset Lifetime}
+    {σ : Lifetime → Lifetime} (hmap : ∀ α ∈ Γ.frozen, σ α ∈ Γ'.frozen) {v : Value}
+    (h : v.InitsKept Γ X) : (v.substLifetimes σ).InitsKept Γ' (X.image σ) := by
+  have hmem : ∀ {Y : Finset Lifetime} {α : Lifetime}, α ∈ Γ.frozen ∪ Y →
+      σ α ∈ Γ'.frozen ∪ Y.image σ := by
+    intro Y α hα
+    rcases Finset.mem_union.mp hα with hf | hy
+    · exact Finset.mem_union_left _ (hmap α hf)
+    · exact Finset.mem_union_right _ (Finset.mem_image_of_mem σ hy)
+  induction h with
+  | lit hv => subst hv; simp only [Value.substLifetimes]; exact .lit rfl
+  | var hv => subst hv; simp only [Value.substLifetimes]; exact .var rfl
+  | @bot _ _ v? _ hv =>
+      subst hv
+      cases v? with
+      | none => simp only [Value.substLifetimes]; exact .bot rfl
+      | some w => simp only [Value.substLifetimes]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Value.substLifetimes]; exact .fnPtr rfl
+  | deadMutBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicResBorrow rfl
+  | shrBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .shrBorrow rfl
+  | tuple hv _ ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa using hi)
+  | adt hv _ ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk)
+  | @adtFolded X _ _ _ _ _ _ ηs _ hv _ ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .adtFolded rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      have heq : (X ∪ ηs.toFinset).image σ = X.image σ ∪ (ηs.map σ).toFinset := by
+        rw [Finset.image_union]; ext y; simp
+      exact heq ▸ ih k (by simpa using hk)
+  | box hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .box rfl ih
+  | fakeMutLoan hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .fakeMutLoan rfl ih
+  | shrLoan hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .shrLoan rfl ih
+  | ifThenElse hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .ifThenElse rfl ih
+  | activatedResBorrow hv _ ih =>
+      subst hv; simp only [Value.substLifetimes]; exact .activatedResBorrow rfl ih
+  | activatedResLoan hv _ ih =>
+      subst hv; simp only [Value.substLifetimes]; exact .activatedResLoan rfl ih
+  | mutBorrow hv hα _ ih =>
+      subst hv; simp only [Value.substLifetimes]; exact .mutBorrow rfl (hmem hα) ih
+  | mutLoan hv hα => subst hv; simp only [Value.substLifetimes]; exact .mutLoan rfl (hmem hα)
+  | virtualMutLoan hv hα₀ hα =>
+      subst hv; simp only [Value.substLifetimes]; exact .virtualMutLoan rfl (hmem hα₀) (hmem hα)
+  | resBorrow hv hα hβ =>
+      subst hv; simp only [Value.substLifetimes]; exact .resBorrow rfl (hmem hα) (hmem hβ)
+  | resLoan hv hα hβ _ ih =>
+      subst hv; simp only [Value.substLifetimes]; exact .resLoan rfl (hmem hα) (hmem hβ) ih
+  | cyclicResLoan hv hβ =>
+      subst hv; simp only [Value.substLifetimes]; exact .cyclicResLoan rfl (hmem hβ)
+
+/-- **A renaming fixing the initial lifetimes `inits_frozen` checks keeps `inits_frozen` at
+    every context**: the checked initial lifetimes of `v` are in `G.frozen ∪ Y` when
+    `inits_frozen(G, Y, v)`, and a renaming fixing them changes none of them. -/
+theorem Value.InitsFrozen.substLifetimes_of_fixed {G F : BC.LftCtx} {Y X : Finset Lifetime}
+    {σ : Lifetime → Lifetime} {v : Value} (h : v.InitsFrozen F X) :
+    v.InitsFrozen G Y → (∀ a ∈ G.frozen ∪ Y, σ a = a) →
+      (v.substLifetimes σ).InitsFrozen F X := by
+  induction h with
+  | lit hv => intro _ _; subst hv; simp only [Value.substLifetimes]; exact .lit rfl
+  | var hv => intro _ _; subst hv; simp only [Value.substLifetimes]; exact .var rfl
+  | @bot _ v? _ hv =>
+      intro _ _
+      subst hv
+      cases v? with
+      | none => simp only [Value.substLifetimes]; exact .bot rfl
+      | some w => simp only [Value.substLifetimes]; exact .bot rfl
+  | fnPtr hv => intro _ _; subst hv; simp only [Value.substLifetimes]; exact .fnPtr rfl
+  | deadMutBorrow hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .cyclicResBorrow rfl
+  | activatedResBorrow hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .activatedResBorrow rfl
+  | activatedResLoan hv =>
+      intro _ _; subst hv; simp only [Value.substLifetimes]; exact .activatedResLoan rfl
+  | adtFolded hv => intro _ _; subst hv; simp only [Value.substLifetimes]; exact .adtFolded rfl
+  | tuple hv _ ih =>
+      intro hG hfix
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      rw [List.length_map] at hi
+      exact ih i hi (hG.tuple_inv i hi) hfix
+  | adt hv _ ih =>
+      intro hG hfix
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      rw [List.length_map] at hk
+      exact ih k hk (hG.adt_inv k hk) hfix
+  | box hv _ ih =>
+      intro hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .box rfl (ih hG.box_inv hfix)
+  | fakeMutLoan hv _ ih =>
+      intro hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .fakeMutLoan rfl (ih hG.fakeMutLoan_inv hfix)
+  | shrLoan hv _ ih =>
+      intro hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .shrLoan rfl (ih hG.shrLoan_inv hfix)
+  | ifThenElse hv _ ih =>
+      intro hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .ifThenElse rfl (ih hG.ifThenElse_inv hfix)
+  | mutBorrow hv hα _ ih =>
+      intro hG hfix
+      subst hv
+      obtain ⟨hαG, hc⟩ := hG.mutBorrow_inv
+      have hfx := hfix _ (by
+        rcases hαG with h | ⟨-, h⟩
+        · exact Finset.mem_union_left _ h
+        · exact Finset.mem_union_right _ h)
+      rcases hα with hα | ⟨rfl, hα⟩
+      · simp only [Value.substLifetimes, hfx]
+        exact .mutBorrow rfl (Or.inl hα) (ih hc hfix)
+      · simp only [Value.substLifetimes, hfx, Option.map_none]
+        exact .mutBorrow rfl (Or.inr ⟨rfl, hα⟩) (ih hc hfix)
+  | shrBorrow hv hα =>
+      intro hG hfix
+      subst hv
+      rcases hα with rfl | hα
+      · simp only [Value.substLifetimes, Option.map_none]
+        exact .shrBorrow rfl (Or.inl rfl)
+      · rcases hG.shrBorrow_inv with rfl | hαG
+        · simp only [Value.substLifetimes, Option.map_none]
+          exact .shrBorrow rfl (Or.inl rfl)
+        · have hfx := hfix _ (Finset.mem_union_left _ hαG)
+          simp only [Value.substLifetimes, hfx]
+          exact .shrBorrow rfl (Or.inr hα)
+  | mutLoan hv hα =>
+      intro hG hfix
+      subst hv
+      have hfx := hfix _ (Finset.mem_union_left _ hG.mutLoan_inv)
+      simp only [Value.substLifetimes, hfx]
+      exact .mutLoan rfl hα
+  | virtualMutLoan hv hα =>
+      intro hG hfix
+      subst hv
+      have hfx := hfix _ (Finset.mem_union_left _ hG.virtualMutLoan_inv)
+      simp only [Value.substLifetimes, hfx]
+      exact .virtualMutLoan rfl hα
+  | resBorrow hv hα hβ =>
+      intro hG hfix
+      subst hv
+      obtain ⟨hαG, hβG⟩ := hG.resBorrow_inv
+      have hfα := hfix _ (Finset.mem_union_left _ hαG)
+      have hfβ := hfix _ (Finset.mem_union_left _ hβG)
+      simp only [Value.substLifetimes, hfα, hfβ]
+      exact .resBorrow rfl hα hβ
+  | resLoan hv hα hβ _ ih =>
+      intro hG hfix
+      subst hv
+      obtain ⟨hαG, hβG, hcG⟩ := hG.resLoan_inv
+      have hfα := hfix _ (Finset.mem_union_left _ hαG)
+      have hfβ := hfix _ (Finset.mem_union_left _ hβG)
+      simp only [Value.substLifetimes, hfα, hfβ]
+      exact .resLoan rfl hα hβ fun hres => ih hres (hcG hres) hfix
+  | cyclicResLoan hv hβ =>
+      intro hG hfix
+      subst hv
+      have hfx := hfix _ (Finset.mem_union_left _ hG.cyclicResLoan_inv)
+      simp only [Value.substLifetimes, hfx]
+      exact .cyclicResLoan rfl hβ
+
+/-- `Value.InitsFrozen.substLifetimes_of_fixed` for `inits_kept`: the renaming also fixes the
+    hidden lists of `v`, which `inits_kept` adds to its set below a folded ADT. -/
+theorem Value.InitsKept.substLifetimes_of_fixed {G F : BC.LftCtx} {X : Finset Lifetime}
+    {σ : Lifetime → Lifetime} {v : Value} (h : v.InitsKept F X) :
+    ∀ {Y : Finset Lifetime}, v.InitsKept G Y → (∀ a ∈ G.frozen ∪ Y ∪ v.hiddenLists, σ a = a) →
+      (v.substLifetimes σ).InitsKept F X := by
+  have hsub : ∀ {Y Y' S S' : Finset Lifetime}, Y' ⊆ Y → S' ⊆ S →
+      (∀ a ∈ G.frozen ∪ Y ∪ S, σ a = a) → ∀ a ∈ G.frozen ∪ Y' ∪ S', σ a = a :=
+    fun hY hS hfix a ha => hfix a (Finset.union_subset_union
+      (Finset.union_subset_union (subset_refl _) hY) hS ha)
+  induction h with
+  | lit hv => intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .lit rfl
+  | var hv => intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .var rfl
+  | @bot _ _ v? _ hv =>
+      intro _ _ _
+      subst hv
+      cases v? with
+      | none => simp only [Value.substLifetimes]; exact .bot rfl
+      | some w => simp only [Value.substLifetimes]; exact .bot rfl
+  | fnPtr hv => intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .fnPtr rfl
+  | deadMutBorrow hv =>
+      intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv =>
+      intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv =>
+      intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv =>
+      intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv =>
+      intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .cyclicResBorrow rfl
+  | shrBorrow hv => intro _ _ _; subst hv; simp only [Value.substLifetimes]; exact .shrBorrow rfl
+  | tuple hv _ ih =>
+      intro Y hG hfix
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      rw [List.length_map] at hi
+      exact ih i hi (hG.tuple_inv i hi)
+        (hsub (subset_refl _) (Value.hiddenLists_tuple_get i hi) hfix)
+  | adt hv _ ih =>
+      intro Y hG hfix
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      rw [List.length_map] at hk
+      exact ih k hk (hG.adt_inv k hk)
+        (hsub (subset_refl _) (Value.hiddenLists_adt_get k hk) hfix)
+  | @adtFolded X _ _ _ _ _ υs ηs _ hv _ ih =>
+      intro Y hG hfix
+      subst hv
+      have hηs : ηs.map σ = ηs := by
+        conv_rhs => rw [← List.map_id ηs]
+        exact List.map_congr_left fun a ha =>
+          hfix a (Finset.mem_union_right _ (Value.mem_hiddenLists_adt ha))
+      simp only [Value.substLifetimes, hηs]
+      refine .adtFolded rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      rw [List.length_map] at hk
+      refine ih k hk (hG.adtFolded_inv k hk) fun a ha => hfix a ?_
+      rcases Finset.mem_union.mp ha with ha | ha
+      · rcases Finset.mem_union.mp ha with ha | ha
+        · exact Finset.mem_union_left _ (Finset.mem_union_left _ ha)
+        · rcases Finset.mem_union.mp ha with ha | ha
+          · exact Finset.mem_union_left _ (Finset.mem_union_right _ ha)
+          · exact Finset.mem_union_right _
+              (Value.mem_hiddenLists_adt (List.mem_toFinset.mp ha))
+      · exact Finset.mem_union_right _ (Value.hiddenLists_adt_get k hk ha)
+  | box hv _ ih =>
+      intro Y hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .box rfl (ih hG.box_inv (hsub (subset_refl _) Value.hiddenLists_box.ge hfix))
+  | fakeMutLoan hv _ ih =>
+      intro Y hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .fakeMutLoan rfl
+        (ih hG.fakeMutLoan_inv (hsub (subset_refl _) Value.hiddenLists_fakeMutLoan.ge hfix))
+  | shrLoan hv _ ih =>
+      intro Y hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .shrLoan rfl
+        (ih hG.shrLoan_inv (hsub (subset_refl _) Value.hiddenLists_shrLoan.ge hfix))
+  | ifThenElse hv _ ih =>
+      intro Y hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .ifThenElse rfl
+        (ih hG.ifThenElse_inv (hsub (subset_refl _) Value.hiddenLists_ifThenElse.ge hfix))
+  | activatedResBorrow hv _ ih =>
+      intro Y hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .activatedResBorrow rfl (ih hG.activatedResBorrow_inv
+        (hsub (subset_refl _) Value.hiddenLists_activatedResBorrow.ge hfix))
+  | activatedResLoan hv _ ih =>
+      intro Y hG hfix; subst hv; simp only [Value.substLifetimes]
+      exact .activatedResLoan rfl (ih hG.activatedResLoan_inv
+        (hsub (subset_refl _) Value.hiddenLists_activatedResLoan.ge hfix))
+  | mutBorrow hv hα _ ih =>
+      intro Y hG hfix
+      subst hv
+      obtain ⟨hαG, hc⟩ := hG.mutBorrow_inv
+      have hfx := hfix _ (Finset.mem_union_left _ hαG)
+      simp only [Value.substLifetimes, hfx]
+      exact .mutBorrow rfl hα (ih hc (hsub (subset_refl _) Value.hiddenLists_mutBorrow.ge hfix))
+  | mutLoan hv hα =>
+      intro Y hG hfix
+      subst hv
+      have hfx := hfix _ (Finset.mem_union_left _ hG.mutLoan_inv)
+      simp only [Value.substLifetimes, hfx]
+      exact .mutLoan rfl hα
+  | virtualMutLoan hv hα₀ hα =>
+      intro Y hG hfix
+      subst hv
+      obtain ⟨hα₀G, hαG⟩ := hG.virtualMutLoan_inv
+      have hf₀ := hfix _ (Finset.mem_union_left _ hα₀G)
+      have hf := hfix _ (Finset.mem_union_left _ hαG)
+      simp only [Value.substLifetimes, hf₀, hf]
+      exact .virtualMutLoan rfl hα₀ hα
+  | resBorrow hv hα hβ =>
+      intro Y hG hfix
+      subst hv
+      obtain ⟨hαG, hβG⟩ := hG.resBorrow_inv
+      have hfα := hfix _ (Finset.mem_union_left _ hαG)
+      have hfβ := hfix _ (Finset.mem_union_left _ hβG)
+      simp only [Value.substLifetimes, hfα, hfβ]
+      exact .resBorrow rfl hα hβ
+  | resLoan hv hα hβ _ ih =>
+      intro Y hG hfix
+      subst hv
+      obtain ⟨hαG, hβG, hcG⟩ := hG.resLoan_inv
+      have hfα := hfix _ (Finset.mem_union_left _ hαG)
+      have hfβ := hfix _ (Finset.mem_union_left _ hβG)
+      simp only [Value.substLifetimes, hfα, hfβ]
+      exact .resLoan rfl hα hβ (ih hcG (hsub (subset_refl _) Value.hiddenLists_resLoan.ge hfix))
+  | cyclicResLoan hv hβ =>
+      intro Y hG hfix
+      subst hv
+      have hfx := hfix _ (Finset.mem_union_left _ hG.cyclicResLoan_inv)
+      simp only [Value.substLifetimes, hfx]
+      exact .cyclicResLoan rfl hβ
+
 /-- `lists(Ω)` along a lifetime renaming. -/
 theorem Env.hiddenLists_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).hiddenLists = Ω.hiddenLists.image σ := by
@@ -7209,6 +7535,33 @@ theorem Env.OuterFramesViewFrozen.substLifetimes {Γ : LftCtx} {Ω : Env}
     rintro ⟨a, ha, hσ⟩
     exact hαl ((hσhid α a hσ.symm hαh) ▸ ha)
 
+/-- `Env.OuterFramesViewFrozen.substLifetimes` for the third conjunct of the framing
+    rule. -/
+theorem Env.OuterFramesInitsKept.substLifetimes {Γ : LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) [hcompat : LftSubstCompat σ Γ.toLftCtx]
+    (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
+    (hσhid : ∀ a b, σ a = σ b → a ∈ Γ.hidden → a = b)
+    (h : Env.OuterFramesInitsKept Γ Ω) :
+    Env.OuterFramesInitsKept (LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ) := by
+  have hmap : ∀ α ∈ Γ.frozen, σ α ∈ (LftCtx.substLifetimesTight σ Γ).frozen := by
+    intro α hα
+    rw [hfixes α hα]
+    exact hcompat.mem_frozen hfixes Γ.frozenLive hα
+  intro x v hm
+  rw [Env.outFrames_bindings_substLifetimes] at hm
+  obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hm
+  obtain ⟨x₀, v₀⟩ := q
+  simp only [Prod.mk.injEq] at hpq
+  obtain ⟨rfl, rfl⟩ := hpq
+  refine ((h x v₀ hq).substLifetimes hmap).mono (subset_refl _) ?_
+  intro β hβ
+  obtain ⟨α, hα, rfl⟩ := Finset.mem_image.mp hβ
+  obtain ⟨hαh, hαl⟩ := Finset.mem_sdiff.mp hα
+  refine Finset.mem_sdiff.mpr ⟨Finset.mem_image_of_mem σ hαh, ?_⟩
+  rw [Env.hiddenLists_substLifetimes, Finset.mem_image]
+  rintro ⟨a, ha, hσ⟩
+  exact hαl ((hσhid α a hσ.symm hαh) ▸ ha)
+
 /-- The simulation invariant is preserved by a lifetime substitution. Both
     `Reorg-SubstLifetimes` and `Reorg-CollapseLifetimes` go through this: what they
     need of `σ` is `LftSubstCompat`, and that `σ` does not merge a hidden lifetime
@@ -7226,20 +7579,6 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
      the `σ`-image of a frozen lifetime frozen (`LftSubstCompat.live` makes every
      preimage live), and the hidden lifetimes are renamed with the context. -/
   have hfrozenLive : Γ.frozen ⊆ Γ.live := Γ.frozenLive
-  have hlive : ∀ α : Lifetime,
-      BC.LftLive Γ.hiddenFrozen.frozenOnly α →
-      BC.LftLive (LftCtx.substLifetimesTight σ Γ).hiddenFrozen.frozenOnly (σ α) :=
-    fun α hα => LftCtx.hiddenFrozen_substLifetimesTight hfixes α hα
-  have hfrozen :
-      Env.OuterFramesFrozen (LftCtx.substLifetimesTight σ Γ)
-        (Ω.substLifetimes σ) := by
-    intro p hp
-    rw [Env.outFrames_bindings_substLifetimes] at hp
-    obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
-    subst hpq
-    change Value.AllValidLifetimes _ (Value.eraseHiddenLoanLifetimes _).eraseCyclicSets
-    rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
-    exact Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq)
   have hbound : (Ω.substLifetimes σ).BorrowBound (fun a b => BorrowDep Ω a b 0) :=
     Env.BorrowBound.substLifetimes Ω.borrowBound_self σ
   have hhid₀ : Env.HiddenWf Γ Ω := by
@@ -7260,7 +7599,10 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       (Ω.substLifetimes σ) :=
     ⟨⟨Env.WellFormedAndLive.substLifetimes σ hcompat hfixes hok hinv.core.wellFormedAndLive,
       Env.AnonDroppable.substLifetimes σ hok hinv.core.anonDroppable,
-      hfrozen,
+      Env.OuterFramesViewFrozen.substLifetimes (hcompat := hcompat) σ hfixes hσhid
+        hinv.core.outerView,
+      Env.OuterFramesInitsKept.substLifetimes (hcompat := hcompat) σ hfixes hσhid
+        hinv.core.outerKept,
       by
         rw [Env.consAnonList_nil, hctxEq]
         exact hhid⟩,

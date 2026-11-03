@@ -6115,6 +6115,160 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [InitsKept-Literal],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avlit($q$, $v_("lit")$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-Var],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avvar($a$, $v_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-Bottom],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avbot($v^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-FnPtr],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-DeadMutableBorrow],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-DeadSharedBorrow],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avdsb($alpha^?$, $tau_(0)$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-CyclicMutableLoan],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-CyclicMutableBorrow],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-CyclicReservedBorrow],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-SharedBorrow],
+      $$,
+      $#pinitskept($Gamma$, $X$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-Tuple],
+      $forall i < #kw("len")\("vs"\), #pinitskept($Gamma$, $X$, $"vs"_(i)$)$,
+      $#pinitskept($Gamma$, $X$, $#ttuple($"vs"$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [InitsKept-Adt],
+      $forall k < #kw("len")\(upsilon s\), #pinitskept($Gamma$, $X$, $upsilon s_(k)$)$,
+      $#pinitskept($Gamma$, $X$, $#avadt($T$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$, $tau_(h,0)^?$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [InitsKept-Adt-Folded],
+      $forall k < #kw("len")\(upsilon s\), #pinitskept($Gamma$, $#fsetunion($X$, ${eta s}$)$, $upsilon s_(k)$)$,
+      $#pinitskept($Gamma$, $X$, $#avadt($T$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$, $tau_(h,0)^?$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [InitsKept-Box],
+      $#pinitskept($Gamma$, $X$, $v_(0)$)$,
+      $#pinitskept($Gamma$, $X$, $#tbox($v_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-FakeMutableLoan],
+      $#pinitskept($Gamma$, $X$, $v_(0)$)$,
+      $#pinitskept($Gamma$, $X$, $#avfml($alpha^?$, $v_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-SharedLoan],
+      $#pinitskept($Gamma$, $X$, $v_(0)$)$,
+      $#pinitskept($Gamma$, $X$, $#avsl($"vis"$, $ell$, $alpha^?$, $v_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-IfThenElse],
+      $#pinitskept($Gamma$, $X$, $v_(0)$)$,
+      $#pinitskept($Gamma$, $X$, $#avite($s$, $b$, $v_(0)$, $tau_(i,0)$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-ActivatedReservedBorrow],
+      $#pinitskept($Gamma$, $X$, $v_(b)$)$,
+      $#pinitskept($Gamma$, $X$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-ActivatedReservedLoan],
+      $#pinitskept($Gamma$, $X$, $v_(l)$)$,
+      $#pinitskept($Gamma$, $X$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-MutableBorrow],
+      $alpha_(0) in #fsetunion($Gamma."frozen"$, $X$) quad #pinitskept($Gamma$, $X$, $v_(c)$)$,
+      $#pinitskept($Gamma$, $X$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-MutableLoan],
+      $alpha_(0) in #fsetunion($Gamma."frozen"$, $X$)$,
+      $#pinitskept($Gamma$, $X$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [InitsKept-VirtualMutableLoan],
+      $alpha_(0) in #fsetunion($Gamma."frozen"$, $X$) quad alpha in #fsetunion($Gamma."frozen"$, $X$)$,
+      $#pinitskept($Gamma$, $X$, $#avvml($alpha_(0)$, $alpha$, $v_(0)$, $tau_(f)$, $tau s$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [InitsKept-ReservedBorrow],
+      $alpha_(0) in #fsetunion($Gamma."frozen"$, $X$) quad beta_(0) in #fsetunion($Gamma."frozen"$, $X$)$,
+      $#pinitskept($Gamma$, $X$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [InitsKept-ReservedLoan],
+      $alpha_(0) in #fsetunion($Gamma."frozen"$, $X$) quad beta_(0) in #fsetunion($Gamma."frozen"$, $X$) quad #pinitskept($Gamma$, $X$, $v_(c)$)$,
+      $#pinitskept($Gamma$, $X$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [InitsKept-CyclicReservedLoan],
+      $beta_(0) in #fsetunion($Gamma."frozen"$, $X$)$,
+      $#pinitskept($Gamma$, $X$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$)$,
+    ) $,
+  )
+],
+  caption: [LLBCα kept initial lifetimes],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [EqModComp-Literal],
       $$,
       $#prawcyclicrepr($D$, $#avlit($q$, $("transparent", "lit")$)$, $#avlit($q$, $("transparent"', "lit")$)$)$,

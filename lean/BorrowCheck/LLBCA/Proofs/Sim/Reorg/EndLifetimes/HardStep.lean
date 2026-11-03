@@ -836,6 +836,13 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       simp only [Value.toBC]
       rw [hto_r]
       exact .mutLoan (β := some α) rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
+    have hpos : Env.FramingWritePos Ω π :=
+      Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hinv.outerKept
+        hinv.hiddenListsWf hread (fun _ hY => hY.virtualMutLoan_inv.1) hα₀.not_live
+    have hlistsNew : (Value.fakeMutLoan α' v_r).hiddenLists ⊆ Ω.hiddenLists :=
+      ((Value.ListsKept.child_left (e := .loan) rfl
+        ((hsequence.listsKept rfl).fakeMutLoan_right α'))
+        (hinv.hiddenListsWf.2.read hread).1).2.trans hread.hiddenLists_subset
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback hendable_r
@@ -844,9 +851,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
           exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim) hvalid₁
-        (hinv.outerFrozen.envWrite hread hwrite
-          (fun hold => (hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hold.1)).elim))
+        (Env.OuterFramesViewFrozen.envWrite_framing hinv.outerView hwrite hlistsNew hpos)
+        (Env.OuterFramesInitsKept.envWrite_framing hinv.outerKept hwrite hlistsNew hpos)
         htarget₁
+        (hinv.outerCycleTargetsUnkept.envWrite_framing hwrite hpos)
         (hinv.wellFormed.envRead_no_var_of_not_frozen hread
           (fun hf => hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hf.1)))
         (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hsequence)
@@ -855,7 +863,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
-      (ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep).trans
+      (ReorgEnd.Checked.single hinv hstep).trans
         (hcleanEnv.checked hinv₁ hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
@@ -936,6 +944,13 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       simp only [Value.toBC]
       rw [hto_r]
       exact .mutLoan rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+    have hpos : Env.FramingWritePos Ω π :=
+      Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hinv.outerKept
+        hinv.hiddenListsWf hread (fun _ hY => hY.virtualMutLoan_inv.1) hα₀.not_live
+    have hlistsNew : (Value.fakeMutLoan α' v_r).hiddenLists ⊆ Ω.hiddenLists :=
+      ((Value.ListsKept.child_left (e := .loan) rfl
+        ((hsequence.listsKept rfl).fakeMutLoan_right α'))
+        (hinv.hiddenListsWf.2.read hread).1).2.trans hread.hiddenLists_subset
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback (fun hold => by
@@ -945,9 +960,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
           exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim) hvalid₁
-        (hinv.outerFrozen.envWrite hread hwrite
-          (fun hold => (hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hold.1)).elim))
+        (Env.OuterFramesViewFrozen.envWrite_framing hinv.outerView hwrite hlistsNew hpos)
+        (Env.OuterFramesInitsKept.envWrite_framing hinv.outerKept hwrite hlistsNew hpos)
         htarget₁
+        (hinv.outerCycleTargetsUnkept.envWrite_framing hwrite hpos)
         (hinv.wellFormed.envRead_no_var_of_not_frozen hread
           (fun hf => hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hf.1)))
         (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hsequence)
@@ -956,7 +972,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
-      (ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep).trans
+      (ReorgEnd.Checked.single hinv hstep).trans
         (hcleanEnv.checked hinv₁ hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
@@ -1467,17 +1483,26 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             subst hmt
             exact hcmbWfAt),
           hcmbForget, hcmbEnd, hcmbFrozen, hcmbSub⟩
+    have hposB : Env.FramingWritePos Ω π_b :=
+      Env.framingWritePos_of_dying hinv.group hinv.hiddenKillLive hinv.outerKept
+        hinv.hiddenListsWf hborrow (fun _ hY => hY.mutBorrow_inv.1) hα₀.not_live
+    have hlistsB : (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC
+        v'_c).hiddenLists ⊆ Ω.hiddenLists := ((Value.ListsKept.mutBorrow_left (Value.ListsKept.cyclicMutBorrow_right _ _ _ _ _ _ _
+          (hwriteInner.listsKept_noAdt (Value.noAdt_of_leaf (fun e => by
+              cases e with
+              | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+              ⟨rfl, fun _ _ _ _ _ _ _ _ he => by cases he⟩))))
+      (hinv.hiddenListsWf.2.read hborrow).1).2.trans hborrow.hiddenLists_subset
     exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
-      ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
+      ReorgEnd.Checked.single hinv hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
       ⟨hinv.hiddenLive, hinv.hiddenKillLive, hinv.group, hlocal.endable, hvalid₁,
-        hinv.outerFrozen.envWrite hborrow hwrite_b
-          (fun hold => (hα₀.not_live (LftCtx.hiddenFrozen_killSet_live hinv.group hinv.hiddenKillLive hold.1)).elim),
+        Env.OuterFramesViewFrozen.envWrite_framing hinv.outerView hwrite_b hlistsB hposB,
+        Env.OuterFramesInitsKept.envWrite_framing hinv.outerKept hwrite_b hlistsB hposB,
         ⟨Ω₁.toBC, rfl, htarget₁⟩, hwf₁, hlocal.anonDroppable,
-        /- `ReorgEnd-MutableBorrow-Cyclic` writes one binding, and the pair it
-           creates lives entirely inside that binding. -/
-        Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-          hinv.wellFormed hwf₁ hwrite_b,
+        /- `ReorgEnd-MutableBorrow-Cyclic` rewrites the dying borrow in place, at a
+           framing-rule write position: the loan it turns into a cycle target lies below. -/
+        hinv.outerCycleTargetsUnkept.envWrite_framing hwrite_b hposB,
         Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar
           hinv.wellFormed hwf₁ hborrow hwrite_b
           (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
@@ -1613,7 +1638,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂ hkept_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
-      ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+      ReorgEnd.Checked.single hinv hstep,
       hborrow₂, by
         cases vis with
         | true =>
@@ -1715,7 +1740,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂ hkept_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
-      ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+      ReorgEnd.Checked.single hinv hstep,
       hborrow₂, Or.inl hroot₂, hvalid₂, by omega,
       htarget₂, hinv₂, hnosb₂⟩
 

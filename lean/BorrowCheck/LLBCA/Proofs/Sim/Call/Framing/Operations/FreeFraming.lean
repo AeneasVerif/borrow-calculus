@@ -105,7 +105,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen, hhid⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.bot_not_mem_toLLBCA Pi
@@ -148,6 +148,10 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
       (read_payloads_var_frozen hvars (place_envRead hpl) (by simp [varPayloads]))
       (write_var_frozen_no_var hvars hwl hnvar
         (empty_payloads_var_frozen (by simp [varPayloads])))
+  have hlt := mutable_place_current hwf.toWellFormed hclosed hpl
+  have hvLists : v.hiddenLists ⊆ Ω.hiddenLists := by
+    have h := (place_envRead hpl).hiddenLists_subset
+    rwa [Value.hiddenLists_box] at h
   have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
     simpa only [hto_v] using hcompat
   refine ⟨Ω₁.pushAnon v,
@@ -155,7 +159,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
       (hinv₀.overwritable_box_payload hpl hforget_v) hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
-      Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _,
+      hview.writeHold hwl hlt (Value.hiddenLists_botNone_subset τ_b _) hvLists,
+      hkept.writeHold hwl hlt (Value.hiddenLists_botNone_subset τ_b _) hvLists,
       by
         have hmove := Env.HiddenWf.move (by simpa only [Env.consAnonList_nil] using hhid)
           (place_envRead hpl) hwl
