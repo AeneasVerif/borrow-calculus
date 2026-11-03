@@ -132,8 +132,13 @@ theorem EnvWrite.currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
+    (hlft : τ'.lifetimes ⊆ τ.lifetimes)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
-    Refine D Δ Γ Ω Ω' := by
+    SafeRefine D Δ Γ Ω Ω' := by
+  have hsafe : DirectRefine.HiddenSafe Γ Ω Ω' :=
+    hwrite.leaf_hiddenSafe hborrow Value.shrBorrow_noAdt (by
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.Subset.refl _) hlft)
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
   have hwtype := hwtype'.toL
@@ -168,7 +173,7 @@ theorem EnvWrite.currentRefine
       have hsbout : out.SharedBorrowLinked D Δ Γ Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hsbnew
       refine .step (.current hlook hs hnonempty hinitial hcurrent hw ?_
-        (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+        (.base hlook (.base rfl rfl) rfl)) hsafe (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
@@ -198,11 +203,12 @@ theorem EnvWrite.current_constructor_refines
     (hex : T_d.ctorExists c = [])
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
-    Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
+    SafeRefine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hal := hwf.allLive_of_envRead hborrow
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
+  have hlft := BC.Write.cons_fieldTypes_lifetimes_subset hD hT hborrowWf.2.2.2.closed hacc hwr
   rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
@@ -211,7 +217,7 @@ theorem EnvWrite.current_constructor_refines
     hacc.write_constructor_refinement hD hT hc hex
       (by simpa only [List.length_map] using hlenα.symm) hwr hal.2.2.2 hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
-    hprepared hcurrent hlive
+    hprepared hcurrent hlive hlft
   exact ⟨href, href.preserves hinv⟩
 
 end BorrowCheck.LLBCA

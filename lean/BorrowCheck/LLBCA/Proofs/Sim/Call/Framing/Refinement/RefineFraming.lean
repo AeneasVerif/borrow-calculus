@@ -17,7 +17,7 @@ theorem physical_view_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
@@ -39,11 +39,14 @@ theorem physical_view_frameTransport
     exact .consAdt rfl (by rw [coeLft_eq_map]) hT
       (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
       hc hex rfl rfl (fun i hi => .refl rfl)
-  have hi :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
+  have hlft : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
+    rw [htow, hto]
+    exact BC.Value.cons_fieldTypes_lifetimes_subset hwfΩ.declsWf hT (hto ▸ hwf.toBC_closed)
+  have hi :=
+    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hlft
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb hlft
   have hnoVar : PathElem.var ∉ π.projs := by
     cases hr with
     | base hl hread => exact writeRead_no_var (hphysical _ hl)
@@ -64,7 +67,7 @@ theorem physical_view_framed
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
@@ -95,7 +98,7 @@ theorem finish_constructor_frameTransport
       BC.SharedSubtype D Δ.toBC Γ η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
@@ -142,7 +145,7 @@ theorem finish_constructor_supported
       BC.SharedSubtype D Δ.toBC Γ η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
@@ -167,7 +170,7 @@ theorem refinePlace_frameTransport
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs τ_h_0?) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
@@ -249,7 +252,7 @@ theorem refinePlace_framed
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs τ_h_0?) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by

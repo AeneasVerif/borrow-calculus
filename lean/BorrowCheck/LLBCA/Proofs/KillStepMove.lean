@@ -156,31 +156,10 @@ end
 inductive KillStepMove (D : BC.DeclCtx) (Δ : TyVarCtx) (g : Finset Lifetime → Finset Lifetime)
     (Γ : LftCtx) (β : Option Lifetime) (v : Value) (τ_p : BC.Value)
     (Γ' : LftCtx) (β' : Option Lifetime) (w : Value) (τ'_p : BC.Value) : Prop where
-  /-- Adding a fresh live lifetime `α` to the context (`Reorg-AddLifetime`). -/
-  | addLive {α : Lifetime} {Γw : LftCtx} {Α_w : BC.LftSet} {allowDead : Bool} :
-      D.WellFormed → Γ.fresh α → Γw.fresh α → v.ListsUnconstrained Γ.toLftCtx →
-      Value.NotInHiddenLists β v → β ≠ some α →
-      Value.WellFormed D Δ Γw Α_w v allowDead → Value.AllValidLifetimes Γw v →
-      τ_p.WellFormedV D Δ.toBC → α ∉ τ_p.lifetimes →
-      Γ' = Γ.addLive α → β' = β → w = v → τ'_p = τ_p → g = id →
-      KillStepMove D Δ g Γ β v τ_p Γ' β' w τ'_p
-  /-- A lifetime substitution `σ` compatible with `Γ`, injective on the hidden lists of the
-      content, whose lifetimes are unconstrained in `Γ`. -/
-  | substLifetimes {σ : Lifetime → Lifetime} (hc : LftSubstCompat σ Γ.toLftCtx) :
-      (∀ x ∈ v.hiddenLists, ∀ y, σ y = σ x → y = x) → v.ListsUnconstrained Γ.toLftCtx →
-      Value.NotInHiddenLists β v →
-      Γ'.toLftCtx = @BC.LftCtx.substLifetimesTight σ Γ.toLftCtx hc → β' = β.map σ →
-      w = v.substLifetimes σ → τ'_p = τ_p.substLifetimes σ → g = Finset.image σ →
-      KillStepMove D Δ g Γ β v τ_p Γ' β' w τ'_p
   /-- The simplification `expandFn s c` of the content and of the promise. -/
   | expandFn {s : SymbolId} {c : Bool} :
       v.WeakWellFormed D Δ → v.GuardsAgree s c →
       Γ' = Γ → β' = β → w = v.expandFn s c → τ'_p = τ_p.expandFn s c → g = id →
-      KillStepMove D Δ g Γ β v τ_p Γ' β' w τ'_p
-  /-- A change of the stored cyclic sets of the content. -/
-  | eraseCyclicSets :
-      w.eraseCyclicSets = v.eraseCyclicSets →
-      Γ' = Γ → β' = β → τ'_p = τ_p → g = id →
       KillStepMove D Δ g Γ β v τ_p Γ' β' w τ'_p
   /-- Hiding a visible shared loan of the content. -/
   | hide {P : PathElems} {ℓ : LoanId} {α : Option Lifetime} {u : Value} :
@@ -244,7 +223,7 @@ theorem KillStep.move {D : BC.DeclCtx} {Δ : TyVarCtx} {g : Finset Lifetime → 
     {H V : Finset Lifetime}
     (hm : KillStepMove D Δ g Γ β v τ_p Γ' β' w τ'_p) (hk : KillStep D Δ Γ β v τ_p H V) :
     ∃ V' H', H' \ V' = g (H \ V) ∧ KillStep D Δ Γ' β' w τ'_p H' V' := by
-  -- TODO(selfref): design G transport of the kill-step along the remaining moves (the drop of dead hidden loans and the hidden wrap are proved separately: `KillStep.dropDeadHidden`, `KillStep.hiddenWrap`, by `KillStep.of_sameLists` / `KillStep.of_write`): re-choice of the fresh set `V` away from the new lifetimes (`KillStep.rechoose`, which needs the lists of `v` live in `Γ` and `β^? ∉ lists(v)`: available in `addLive` and `substLifetimes`, to be threaded from `hidden_wf` for `eraseCyclicSets`), then the ghost-view algebra (P3a: `ghost_view(v, κ) ⇒ ∃ κ'. ghost_view(w, κ') ∧ κ' ≤ κ`) and `local_vis` preservation (P3d) per move; for `addLive` the A1 context commutes with `Γ ∪ {α}` (then `BC.ExtSubtype.addLive_killStep` on a well-formed ghost view free of `α`), for `substLifetimes` with the tight image (`BC.ExtSubtype.substLifetimesTight`), for `expandFn` the plain step by `BC.Subtype.expandRec` and the extended step by O7 (`BC.ExtSubtype` preserved by `expandFn`); `hide`, `realized`, `cyclicRepr`, `rebaseCyclicBase` and `initialViews` change the BC image, so the plain step must be re-derived from the new view.
+  -- TODO(selfref): design G transport of the kill-step along the remaining moves (the drop of dead hidden loans, the hidden wrap, the change of the stored cyclic sets, the addition of a fresh live lifetime and the lifetime substitution are proved separately: `KillStep.dropDeadHidden`, `KillStep.hiddenWrap`, `KillStep.of_eraseCyclicSets`, `KillStep.addLive`, `KillStep.substLifetimes`): the ghost-view algebra (P3a: `ghost_view(v, κ) ⇒ ∃ κ'. ghost_view(w, κ') ∧ κ' ≤ κ`) and `local_vis` preservation (P3d) per move; for `expandFn` the plain step by `BC.Subtype.expandRec` and the extended step by O7 (`BC.ExtSubtype` preserved by `expandFn`); `hide`, `realized`, `cyclicRepr`, `rebaseCyclicBase` and `initialViews` change the BC image, so the plain step must be re-derived from the new view.
   sorry
 
 end BorrowCheck.LLBCA

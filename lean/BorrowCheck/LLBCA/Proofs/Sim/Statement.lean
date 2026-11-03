@@ -507,7 +507,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               have hsub' := hctx.envSubtype hD hsub hwcΩ havoid (hctx₁.envAvoids_of_allValid hvalid₁)
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
                 source_loop_entry (Γf := Γ₁.toLftCtx) (blockSymbols b) hinv hinj hv hle₁.1
-                  hsub' (hctx₁.envAllValid hvalid₁) hctx₁.2
+                  hsub' (hctx₁.envAllValid hvalid₁) (hctx₁.envAvoids_of_allValid hvalid₁) hctx₁.2
               change Env.SimInvariant D Δ Γ₁ [] Ω₁ at hi₁
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
                 blockWithSymbols_congr b hagree

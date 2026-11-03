@@ -270,7 +270,8 @@ theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))
     (hs : BC.EnvSubtype D Δ.toBC Γ (Ω_c.pushCallFrame Ω).toBC Ω_t)
-    (hv : BC.Env.AllValidLifetimes Γ Ω_t) :
+    (hv : BC.Env.AllValidLifetimes Γ Ω_t)
+    (havoid : ∀ p ∈ Ω_t.bindings, ∀ z ∈ Γ.hidden, z ∉ p.2.lifetimes) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
       Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ (Ω'_c.pushCallFrame Ω) ∧
@@ -279,7 +280,7 @@ theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hw : Env.WellFormedAndLive D Δ Γ (Ω_c.pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hsub, hi, ht⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf
+    Env.exists_retargeted_subtype_withCurFrame hinv hs hv havoid hw.declsWf
   have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
   have hreorg : Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=

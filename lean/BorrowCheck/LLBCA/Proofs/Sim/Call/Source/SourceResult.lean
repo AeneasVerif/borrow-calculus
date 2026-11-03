@@ -25,10 +25,10 @@ def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
   ∃ ρ : SymbolId → SymbolId,
     PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ ∧
     Outcome.Sim D Δ
-      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
     Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols)
-      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
     OutcomeFrame Γ₀ Ω out
 
@@ -68,7 +68,7 @@ theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {ν₀ ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
     (h : Outcome.Sim D Δ Out' out)
-    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out o)
     (hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) Out' out)
     (hf : OutcomeFrame Γ₀ Ω out) :
@@ -214,35 +214,99 @@ theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     obtain ⟨p, hp, hlift⟩ := ho
     exact source_outcome_lift hp hlift
 
-/-- The BC view of a lifted callee context is its BC context: the hidden lifetimes of
-    the caller are frozen in it. -/
-theorem LftCtx.lift_toBC {Γ : LftCtx} (hΓh : Γ.hidden ⊆ Γ.live) (Ξ : BC.LftCtx)
-    (σ : Lifetime → Lifetime) : (Γ.lift Ξ σ).toBC = liftContext Γ Ξ σ :=
-  LftCtx.toBC_eq_of_hidden_frozen fun _ hx => liftContext_caller_frozen Γ Ξ σ (hΓh hx)
+/-- An LLBC^α context satisfying the first point of `hidden_wf` is determined by its BC
+    view, its hidden lifetimes and its seal flag. -/
+theorem LftCtx.eq_of_toBC_eq {Γ₁ Γ₂ : LftCtx} (h₁ : Γ₁.HiddenCtxWf) (h₂ : Γ₂.HiddenCtxWf)
+    (hH : Γ₁.hidden = Γ₂.hidden) (hs : Γ₁.sealed = Γ₂.sealed) (hto : Γ₁.toBC = Γ₂.toBC) :
+    Γ₁ = Γ₂ := by
+  have hlive : ∀ {Γ : LftCtx}, Γ.HiddenCtxWf → Γ.live = Γ.toBC.live ∪ Γ.hidden := by
+    intro Γ h
+    rw [h.toBC_live, Finset.sdiff_union_of_subset h.1]
+  have hb : Γ₁.toLftCtx = Γ₂.toLftCtx := by
+    apply bcLftCtx_ext
+    · rw [hlive h₁, hlive h₂, hto, hH]
+    · rw [← h₁.toBC_frozen, ← h₂.toBC_frozen, hto]
+    · rw [← h₁.toBC_constraints, ← h₂.toBC_constraints, hto]
+  obtain ⟨Γb₁, H₁, s₁⟩ := Γ₁
+  obtain ⟨Γb₂, H₂, s₂⟩ := Γ₂
+  simp only at hH hs hb
+  subst hH hs hb
+  rfl
 
-/-- The simulation invariant at a lifted callee context forces the caller to have no
-    hidden lifetime: they are frozen there, and hidden lifetimes are not frozen. -/
-theorem LftCtx.lift_hidden_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {held : List Value} {E : Env}
-    (hΓh : Γ.hidden ⊆ Γ.live) (hinv : Env.SimInvariant D Δ (Γ.lift Ξ σ) held E) :
-    Γ.hidden = ∅ := by
-  rw [← Finset.subset_empty]
-  intro x hx
-  have hm : x ∈ (Γ.lift Ξ σ).hidden ∩ (Γ.lift Ξ σ).frozen :=
-    Finset.mem_inter.mpr ⟨hx, liftContext_caller_frozen Γ Ξ σ (hΓh hx)⟩
-  rw [hinv.hiddenCtxWf.2.1] at hm
-  exact hm
-
-/-- An unsealed context without hidden lifetimes whose BC view is a lifted callee
-    context of a caller without hidden lifetimes is that lifted context. -/
+/-- An unsealed context with the caller's hidden lifetimes whose BC view is the BC
+    callee context over `toBC(Γ)` is the lifted callee context. -/
 theorem LftCtx.eq_lift_of_toBC {Γ Ξo : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
-    (hΓ : Γ.hidden = ∅) (hseal : Ξo.sealed = false) (hH : Ξo.hidden = ∅)
-    (h : Ξo.toBC = liftContext Γ Ξ σ) : Ξo = Γ.lift Ξ σ := by
-  have hto := (LftCtx.toBC_eq_of_hidden_empty hH).symm.trans h
-  obtain ⟨Ξb, H, sl⟩ := Ξo
-  simp only at hseal hH hto
-  subst hseal hH hto
-  simp only [LftCtx.lift, hΓ]
+    (hΓ : Γ.HiddenCtxWf) (hσ : ∀ α, σ α ∉ Γ.hidden) (hwo : Ξo.HiddenCtxWf)
+    (hseal : Ξo.sealed = false) (hH : Ξo.hidden = Γ.hidden)
+    (h : Ξo.toBC = liftContext Γ.toBC Ξ σ) : Ξo = Γ.lift Ξ σ :=
+  LftCtx.eq_of_toBC_eq hwo (LftCtx.lift_hiddenCtxWf hΓ hσ Ξ) hH hseal
+    (h.trans (LftCtx.lift_toBC hΓ hσ Ξ).symm)
+
+/-- The LLBCα callee context with its own hidden lifetimes `H`: its BC view is the BC
+    callee context `liftContext (toBC Γ) Ξ σ`, and `H` is live, hidden, unfrozen and
+    unconstrained. The lifted callee context `Γ.lift Ξ σ` is the case `H = Γ.hidden`
+    (`LftCtx.lift_eq_liftH`). -/
+noncomputable abbrev _root_.BorrowCheck.LLBCA.LftCtx.liftH (Γ : LftCtx) (Ξ : BC.LftCtx) (σ : Lifetime → Lifetime)
+    (H : Finset Lifetime) : LftCtx :=
+  LftCtx.ofBCHidden (liftContext Γ.toBC Ξ σ) H
+
+theorem LftCtx.lift_eq_liftH {Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    (hΓ : Γ.HiddenCtxWf) (hσ : ∀ α, σ α ∉ Γ.hidden) :
+    Γ.lift Ξ σ = Γ.liftH Ξ σ Γ.hidden := by
+  have hw := LftCtx.lift_hiddenCtxWf hΓ hσ Ξ
+  have hto := LftCtx.lift_toBC hΓ hσ Ξ
+  have hH : ∀ x ∈ Γ.hidden, x ∉ (liftContext Γ.toBC Ξ σ).live := by
+    rw [← hto]
+    exact hw.hidden_not_toBC_live
+  exact LftCtx.eq_of_toBC_eq hw (LftCtx.ofBCHidden_hiddenCtxWf hH) rfl rfl
+    (hto.trans (LftCtx.ofBCHidden_toBC hH).symm)
+
+/-- An unsealed context whose BC view is the BC callee context over `toBC(Γ)` is the
+    LLBCα callee context with its own hidden lifetimes. -/
+theorem LftCtx.eq_liftH_of_toBC {Γ Ξo : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    (hwo : Ξo.HiddenCtxWf) (hseal : Ξo.sealed = false)
+    (h : Ξo.toBC = liftContext Γ.toBC Ξ σ) : Ξo = Γ.liftH Ξ σ Ξo.hidden := by
+  have hH : ∀ x ∈ Ξo.hidden, x ∉ (liftContext Γ.toBC Ξ σ).live := by
+    rw [← h]
+    exact hwo.hidden_not_toBC_live
+  exact LftCtx.eq_of_toBC_eq hwo (LftCtx.ofBCHidden_hiddenCtxWf hH) rfl hseal
+    (h.trans (LftCtx.ofBCHidden_toBC hH).symm)
+
+/-! ### The callee context with its own hidden lifetimes
+
+Counterparts of the `LftCtx.lift` lemmas of `BodyContext` for `Γ.liftH Ξ σ H`, for the
+restatement of the callee machinery over an arbitrary hidden set `H`. -/
+
+theorem LftCtx.liftH_hiddenCtxWf {Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    {H : Finset Lifetime} (hH : ∀ x ∈ H, x ∉ (liftContext Γ.toBC Ξ σ).live) :
+    (Γ.liftH Ξ σ H).HiddenCtxWf :=
+  LftCtx.ofBCHidden_hiddenCtxWf hH
+
+theorem LftCtx.liftH_toBC {Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    {H : Finset Lifetime} (hH : ∀ x ∈ H, x ∉ (liftContext Γ.toBC Ξ σ).live) :
+    (Γ.liftH Ξ σ H).toBC = liftContext Γ.toBC Ξ σ :=
+  LftCtx.ofBCHidden_toBC hH
+
+/-- The caller's constraints hold in the callee context. -/
+theorem LftCtx.liftH_caller_constraint {Γ : LftCtx} (hΓ : Γ.HiddenCtxWf) {Ξ : BC.LftCtx}
+    {σ : Lifetime → Lifetime} {H : Finset Lifetime} {c : BC.LftConstraint}
+    (hc : c ∈ Γ.constraints) : c ∈ (Γ.liftH Ξ σ H).constraints :=
+  Finset.mem_union_left _ (by rw [hΓ.toBC_constraints]; exact hc)
+
+/-- The visible live lifetimes of the caller are frozen in the callee context. -/
+theorem LftCtx.liftH_caller_frozen {Γ : LftCtx} (Ξ : BC.LftCtx) (σ : Lifetime → Lifetime)
+    (H : Finset Lifetime) {α : Lifetime} (hα : α ∈ Γ.live) (hαh : α ∉ Γ.hidden) :
+    α ∈ (Γ.liftH Ξ σ H).frozen :=
+  Finset.mem_union_left _ (LftCtx.mem_toBC_live hα hαh)
+
+/-- `liftContext (toBC Γ) Ξ σ` is included in the callee context except on `H`. -/
+theorem LftCtx.liftH_leExcept (Γ : LftCtx) (Ξ : BC.LftCtx) (σ : Lifetime → Lifetime)
+    (H : Finset Lifetime) :
+    BC.Ctx.LeExcept H (liftContext Γ.toBC Ξ σ) (Γ.liftH Ξ σ H).toLftCtx := by
+  refine ⟨fun c hc => .assum hc, fun x hxH hn => .mem fun hl => hn ?_⟩
+  rcases Finset.mem_union.mp hl with hl | hl
+  · exact hl
+  · exact absurd hl hxH
 
 theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Ω_s : BC.Env}
@@ -260,18 +324,18 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hΓh : Γ.hidden ⊆ Γ.live) :
+    (hΓh : Γ.hidden ⊆ Γ.live) (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out
       (.state r (Γ.lift Ξ σ.applyLft) Ω) := by
-  have ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+  have ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
-      (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbols ν)) := by
+      (.state r (liftContext Γ.toBC Ξ σ.applyLft) (Ω.toBCWithSymbols ν)) := by
     refine ⟨.state r Ξ Ω_s, hm, ?_, ?_⟩
     · exact ⟨rfl, rfl, .inl hb⟩
     · intro r' Ξ' Ω' hstate
       cases hstate
       exact ⟨hs, hw, hp⟩
-  have hto := LftCtx.lift_toBC hΓh Ξ σ.applyLft
+  have hto := LftCtx.lift_toBC (hi.hiddenCtxWf.of_lift hΓh) hσhid Ξ
   refine ⟨ρ, hρ, ⟨rfl, hi, ν, hν, ?_⟩, ⟨ν, hν, ha, ?_⟩, FrameTransport.refl _, hv⟩
   · rw [hto]
     exact ho

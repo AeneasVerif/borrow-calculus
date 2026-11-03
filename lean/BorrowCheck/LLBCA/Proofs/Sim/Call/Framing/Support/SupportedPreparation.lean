@@ -60,7 +60,7 @@ theorem SupportedMatchPreparation.trans
 
 theorem SupportedMatchPreparation.refinement
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : SupportedMatchPreparation D Δ Γ Ω Ω') : Refine D Δ Γ Ω Ω' :=
+    (h : SupportedMatchPreparation D Δ Γ Ω Ω') : SafeRefine D Δ Γ Ω Ω' :=
   h.preparation.refinement
 
 theorem SupportedMatchPreparation.frameLength

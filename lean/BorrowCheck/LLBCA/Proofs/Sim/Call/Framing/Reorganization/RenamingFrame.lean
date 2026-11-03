@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ValidityIntersection
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransportView
 
 @[expose] public section
 
@@ -133,5 +134,32 @@ theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
     hinv.core.outerFrozen
   exact rename_frameTransport hfixed hv
     (hsaved.fixed_types (fixed_types_of_fixed_env hsavedFixed))
+
+
+/-- **A frozen-fixing renaming is a `FrameTransportView` of the outer frames** (R3 §5.3): the
+    views of the outer named bindings are frozen, so the renaming only changes their layout
+    annotations, and `inits_frozen` is renamed along. Replaces `rename_caller_frameTransport`;
+    no saved caller representation is needed. -/
+theorem rename_caller_frameTransportView {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {σ : Lifetime → Lifetime} {Ω : Env} (hD : D.WellFormed)
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
+    (hview : Env.OuterFramesViewFrozen Γ Ω)
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) :
+    FrameTransportView D Γ.frozen σ Ω.outFrames (Ω.substLifetimes σ).outFrames := by
+  rw [rename_outFrames]
+  refine ⟨(rename_frames σ _).symm, ?_⟩
+  rw [rename_bindings, List.forall₂_map_right_iff]
+  refine List.forall₂_same.mpr fun p hp => ⟨rfl, fun x hx => ?_⟩
+  obtain ⟨b, v⟩ := p
+  simp only at hx
+  subst hx
+  have hvw := hwf _ (Env.mem_bindings_of_mem_outFrames hp)
+  have hlft := (hview x v hp).1
+  refine ⟨?_, fun F X hF h => h.substLifetimes (fun α hα => (hfixed α (hF hα)).symm ▸ hα)⟩
+  simp only
+  rw [Value.toBC_renameLifetimes, BC.Value.substLifetimes_eq_mapOpt]
+  exact (BC.Value.layoutEquivalent_mapOptLifetimes hD (k := Option.map σ) rfl v.toBC
+    hvw.toBC hvw.toBC_closed
+    (fun y hy => by simp only [Option.map_some, hfixed y (hlft hy)])).symm
 
 end BorrowCheck.LLBCA.Call

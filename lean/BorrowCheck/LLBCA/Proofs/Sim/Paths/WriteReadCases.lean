@@ -223,6 +223,135 @@ theorem Write.toBC_lifetimes_subset {source target old new : Value} {P : PathEle
               exact Or.inr h
             · exact Or.inr h
 
+private theorem set_toBC_lifetimes_of {vs : List Value} {i : Nat} {old new : Value}
+    {S : Finset Lifetime} (hget : vs[i]? = some old)
+    (hnew : new.toBC.lifetimes ⊆ old.toBC.lifetimes ∪ S) {x : Lifetime}
+    (hx : ∃ τ ∈ (vs.set i new).map Value.toBC, x ∈ τ.lifetimes) :
+    (∃ τ ∈ vs.map Value.toBC, x ∈ τ.lifetimes) ∨ x ∈ S := by
+  obtain ⟨τ, hτ, hxτ⟩ := hx
+  obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+  rcases List.mem_or_eq_of_mem_set hw with hw | rfl
+  · exact Or.inl ⟨_, List.mem_map_of_mem hw, hxτ⟩
+  · rcases Finset.mem_union.mp (hnew hxτ) with h | h
+    · exact Or.inl ⟨_, List.mem_map_of_mem (List.mem_of_getElem? hget), h⟩
+    · exact Or.inr h
+
+/-- Writing a value whose BC image only adds the lifetimes `S` to the BC image of the
+    overwritten value adds at most `S` to the BC image of the target. -/
+theorem Write.toBC_lifetimes_subset_of {source target old new : Value} {P : PathElems}
+    {S : Finset Lifetime} (hwrite : Write source P new target) (hread : Read source P old)
+    (hnew : new.toBC.lifetimes ⊆ old.toBC.lifetimes ∪ S) :
+    target.toBC.lifetimes ⊆ source.toBC.lifetimes ∪ S := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      rw [hread.det (.base rfl rfl)] at hnew
+      exact hnew
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.toBC]
+      exact Finset.subset_union_left
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hnew
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      grind
+  | @ifThenElse source new target v v' s b τ_i_0 τ P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hnew
+      intro x hx
+      cases b with
+      | true =>
+          simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          grind
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes,
+            Finset.mem_union] at hx ⊢
+          grind
+  | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hnew
+      cases vis with
+      | false => simpa only [Value.toBC] using hb
+      | true =>
+          intro x hx
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          grind
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hnew
+      cases res with
+      | false =>
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact Finset.subset_union_left
+          | true =>
+              simp only [Value.toBC]
+              exact Finset.subset_union_left
+      | true =>
+          intro x hx
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          grind
+  | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact Finset.subset_union_left
+      | true =>
+          simp only [Value.toBC]
+          exact Finset.subset_union_left
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hnew
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rw [List.foldl_map, ← List.foldl_map (g := fun a τ => a ∪ τ.lifetimes) (f := Value.toBC),
+        mem_foldl_lifetimes] at hx
+      rcases hx with hx | hx
+      · simp at hx
+      · rcases set_toBC_lifetimes_of hget hb hx with h | h
+        · left
+          rw [List.foldl_map, ← List.foldl_map (g := fun a τ => a ∪ τ.lifetimes)
+            (f := Value.toBC), mem_foldl_lifetimes]
+          exact Or.inr h
+        · exact Or.inr h
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs _ i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hnew
+      cases cons with
+      | false =>
+          cases αs with
+          | none =>
+              simp only [Value.toBC]
+              exact Finset.subset_union_left
+          | some αs =>
+              simp only [Value.toBC]
+              exact Finset.subset_union_left
+      | true =>
+          intro x hx
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          rw [List.foldl_map, ← List.foldl_map (g := fun a τ => a ∪ τ.lifetimes)
+            (f := Value.toBC), mem_foldl_lifetimes] at hx
+          rcases hx with hx | hx
+          · simp at hx
+          · rcases set_toBC_lifetimes_of hget hb hx with h | h
+            · left
+              rw [List.foldl_map, ← List.foldl_map (g := fun a τ => a ∪ τ.lifetimes)
+                (f := Value.toBC), mem_foldl_lifetimes]
+              exact Or.inr h
+            · exact Or.inr h
+
 /-- A give-back either preserves an endpoint or transfers it from the ended
 borrow's current value to the restored value at the loan. -/
 inductive Env.GivenBack (π_b π_l source target : Path) : Prop where

@@ -889,12 +889,8 @@ inductive Value.AllLiveLifetimes : LftCtx → Value → Prop where
 def Values.AllLiveLifetimes (Γ : LftCtx) (τs : List Value) : Prop :=
   ∀ τ ∈ τs, Value.AllLiveLifetimes Γ τ
 
-/-- `frozen_lifetimes(Γ, τ)` — every lifetime occurrence of `τ` is empty or
-    *frozen* in `Γ`, i.e. `τ` has all-valid lifetimes in the context whose live
-    set is `Γ`'s frozen set.
-
-    See `doc/Proofs/llbca.typ` (§ Environments). -/
-@[typst "pfrozenlfts" [true, true] false]
+/-- Every lifetime occurrence of `τ` is empty or *frozen* in `Γ`, i.e. `τ` has
+    all-valid lifetimes in the context whose live set is `Γ`'s frozen set. -/
 def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
   Value.AllValidLifetimes Γ.frozenOnly τ
 

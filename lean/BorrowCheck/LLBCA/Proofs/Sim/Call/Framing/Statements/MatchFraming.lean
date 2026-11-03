@@ -61,7 +61,7 @@ theorem finish_constructor_caller_image
       BC.SharedSubtype D Δ.toBC Γ η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
@@ -96,7 +96,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs τ_h_0?) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
   rcases updateViewPlace_construction hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · obtain ⟨Ω_l, hr, hi, he, π_w, w, hfind, hwrite⟩ := hphysical.refines hT hex hinv

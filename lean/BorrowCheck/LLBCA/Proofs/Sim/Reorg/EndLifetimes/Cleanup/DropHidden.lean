@@ -2007,6 +2007,90 @@ theorem Env.dropDeadHidden_hiddenWf (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : Lf
     rw [Value.toBC_dropDeadHidden]
     exact hhid.2.2 x w hp
 
+/-- Dropping the hidden shared loans of the empty lifetime keeps `inits_frozen`. -/
+theorem Value.InitsFrozen.dropDeadHidden {Γ : BC.LftCtx} {X : Finset Lifetime} {v : Value}
+    (h : v.InitsFrozen Γ X) : v.dropDeadHidden.InitsFrozen Γ X := by
+  induction h with
+  | lit hv => subst hv; simp only [Value.dropDeadHidden]; exact .lit rfl
+  | var hv => subst hv; simp only [Value.dropDeadHidden]; exact .var rfl
+  | @bot _ v? _ hv =>
+      subst hv
+      cases v? with
+      | none => simp only [Value.dropDeadHidden]; exact .bot rfl
+      | some w => simp only [Value.dropDeadHidden]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Value.dropDeadHidden]; exact .fnPtr rfl
+  | deadMutBorrow hv => subst hv; simp only [Value.dropDeadHidden]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv => subst hv; simp only [Value.dropDeadHidden]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv => subst hv; simp only [Value.dropDeadHidden]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv => subst hv; simp only [Value.dropDeadHidden]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv => subst hv; simp only [Value.dropDeadHidden]; exact .cyclicResBorrow rfl
+  | activatedResBorrow hv =>
+      subst hv; simp only [Value.dropDeadHidden]; exact .activatedResBorrow rfl
+  | adtFolded hv => subst hv; simp only [Value.dropDeadHidden]; exact .adtFolded rfl
+  | tuple hv _ ih =>
+      subst hv
+      simp only [Value.dropDeadHidden, Values.dropDeadHidden_eq_map]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa using hi)
+  | adt hv _ ih =>
+      subst hv
+      simp only [Value.dropDeadHidden, Values.dropDeadHidden_eq_map]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk)
+  | box hv _ ih => subst hv; simp only [Value.dropDeadHidden]; exact .box rfl ih
+  | fakeMutLoan hv _ ih => subst hv; simp only [Value.dropDeadHidden]; exact .fakeMutLoan rfl ih
+  | @shrLoan _ _ vis _ α hv _ ih =>
+      subst hv
+      cases vis with
+      | true => simp only [Value.dropDeadHidden]; exact .shrLoan rfl ih
+      | false =>
+          cases α with
+          | none => simp only [Value.dropDeadHidden]; exact ih
+          | some a => simp only [Value.dropDeadHidden]; exact .shrLoan rfl ih
+  | ifThenElse hv _ ih => subst hv; simp only [Value.dropDeadHidden]; exact .ifThenElse rfl ih
+  | mutBorrow hv hα _ ih => subst hv; simp only [Value.dropDeadHidden]; exact .mutBorrow rfl hα ih
+  | shrBorrow hv hα => subst hv; simp only [Value.dropDeadHidden]; exact .shrBorrow rfl hα
+  | mutLoan hv hα => subst hv; simp only [Value.dropDeadHidden]; exact .mutLoan rfl hα
+  | virtualMutLoan hv hα =>
+      subst hv; simp only [Value.dropDeadHidden]; exact .virtualMutLoan rfl hα
+  | resBorrow hv hα hβ => subst hv; simp only [Value.dropDeadHidden]; exact .resBorrow rfl hα hβ
+  | activatedResLoan hv =>
+      subst hv; simp only [Value.dropDeadHidden]; exact .activatedResLoan rfl
+  | resLoan hv hα hβ _ ih =>
+      subst hv; simp only [Value.dropDeadHidden]; exact .resLoan rfl hα hβ ih
+  | cyclicResLoan hv hβ => subst hv; simp only [Value.dropDeadHidden]; exact .cyclicResLoan rfl hβ
+
+/-- Dropping the hidden shared loans of the empty lifetime keeps `lists(Ω)`. -/
+theorem Env.hiddenLists_dropDeadHidden (Ω : Env) :
+    Ω.dropDeadHidden.hiddenLists = Ω.hiddenLists := by
+  ext η
+  rw [Env.mem_hiddenLists, Env.mem_hiddenLists, Env.bindings_dropDeadHidden]
+  constructor
+  · rintro ⟨p, hp, hη⟩
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    rw [Value.hiddenLists_dropDeadHidden] at hη
+    exact ⟨q, hq, hη⟩
+  · rintro ⟨q, hq, hη⟩
+    refine ⟨(q.1, q.2.dropDeadHidden), List.mem_map.mpr ⟨q, hq, rfl⟩, ?_⟩
+    rw [Value.hiddenLists_dropDeadHidden]
+    exact hη
+
+/-- **The framing rule transports across the drop of the hidden shared loans of the empty
+    lifetime.** -/
+theorem Env.OuterFramesViewFrozen.dropDeadHidden {Γ : LftCtx} {Ω : Env}
+    (h : Env.OuterFramesViewFrozen Γ Ω) : Env.OuterFramesViewFrozen Γ Ω.dropDeadHidden := by
+  intro x v hm
+  rw [Env.outFrames_bindings_dropDeadHidden] at hm
+  obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hm
+  obtain ⟨x₀, v₀⟩ := q
+  simp only [Prod.mk.injEq] at hpq
+  obtain ⟨rfl, rfl⟩ := hpq
+  obtain ⟨hview, hinits⟩ := h x v₀ hq
+  rw [Env.hiddenLists_dropDeadHidden, Value.toBC_dropDeadHidden]
+  exact ⟨hview, hinits.dropDeadHidden⟩
+
 /-- **The closing step of `Reorg-EndLifetimes`.**
 
     One `Reorg-Subtype` that drops every hidden shared loan of the empty

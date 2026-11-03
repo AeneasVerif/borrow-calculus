@@ -1773,6 +1773,38 @@ theorem Env.HiddenWf.expandFn {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
     exact Finset.subset_empty.mp ((Finset.inter_subset_inter_right
       (BC.Value.lifetimes_expandFn_subset s c _)).trans (h3 x v₀ hq).le)
 
+/-- Simplification keeps `lists(Ω)`. -/
+theorem Env.hiddenLists_expandFn (s : SymbolId) (c : Bool) (Ω : Env) :
+    (Ω.expandFn s c).hiddenLists = Ω.hiddenLists := by
+  ext η
+  rw [Env.mem_hiddenLists, Env.mem_hiddenLists, Env.expand_bindings]
+  constructor
+  · rintro ⟨p, hp, hη⟩
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    rw [Value.hiddenLists_expandFn] at hη
+    exact ⟨q, hq, hη⟩
+  · rintro ⟨q, hq, hη⟩
+    refine ⟨(q.1, q.2.expandFn s c), List.mem_map.mpr ⟨q, hq, rfl⟩, ?_⟩
+    rw [Value.hiddenLists_expandFn]
+    exact hη
+
+/-- **The framing rule transports across a simplification** when every conditional guarded
+    by `s` selects `c`. -/
+theorem Env.OuterFramesViewFrozen.expandFn {Γ : LftCtx} {Ω : Env} {s : SymbolId} {c : Bool}
+    (h : Env.OuterFramesViewFrozen Γ Ω) (hg : Ω.GuardsAgree s c) :
+    Env.OuterFramesViewFrozen Γ (Ω.expandFn s c) := by
+  intro x v hm
+  rw [Env.expand_outFrames, Env.expand_bindings] at hm
+  obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
+  obtain ⟨x₀, v₀⟩ := q
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  obtain ⟨hview, hinits⟩ := h x v₀ hq
+  rw [Env.hiddenLists_expandFn]
+  refine ⟨?_, hinits.expandFn s c⟩
+  rw [Value.toBC_expand s c v₀ (hg.outFrames hq)]
+  exact (BC.Value.lifetimes_expandFn_subset s c _).trans hview
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}

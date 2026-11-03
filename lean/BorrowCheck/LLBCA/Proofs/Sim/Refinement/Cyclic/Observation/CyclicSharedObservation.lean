@@ -246,7 +246,7 @@ theorem PlaceEval.snapshot_shared_constructor
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
-      Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
+      SafeRefine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hw, hobs⟩ := hp.snapshot_shared_constructor_aux hinv rfl rfl hr hT hex hs

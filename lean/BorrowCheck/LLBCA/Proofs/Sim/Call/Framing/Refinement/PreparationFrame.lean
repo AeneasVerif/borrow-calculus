@@ -15,10 +15,10 @@ theorem write_frames {Ω Ω' : Env} {π : Path} {v : Value}
       exact Env.frames_update ..
 
 theorem refine_frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : Ω'.frames = Ω.frames := by
+    {Ω Ω' : Env} (h : SafeRefine D Δ Γ Ω Ω') : Ω'.frames = Ω.frames := by
   induction h with
   | refl he => rw [he]
-  | step hd ht ih =>
+  | step hd hsafe ht ih =>
       apply ih.trans
       cases hd with
       | physical hl hs hc hw => exact write_frames hw

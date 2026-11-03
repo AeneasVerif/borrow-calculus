@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
 
 @[expose] public section
 
@@ -144,6 +145,83 @@ theorem Env.lt_curFrame_of_envRead_mutLoan {Γ : LftCtx}
   · exact (BC.LftCtx.dead_killSet hα₀).not_live (hgroup.frozen_live hf)
   · have hin : α₀ ∈ Alpha ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hα₀, hh⟩
     simp [hhid] at hin
+
+/-- A frozen lifetime survives `kill(Γ, Α)`, and `Α` contains no hidden lifetime: neither
+    is a member of `Α`. -/
+private theorem Env.not_dying_of_frozen_or_hidden {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {α₀ : Lifetime} (hgroup : BC.NoOutliveFrozen Γ Alpha) (hα₀ : α₀ ∈ Alpha)
+    (hhid : Alpha ∩ Γ.hidden = ∅) (h : α₀ ∈ Γ.frozen ∨ α₀ ∈ Γ.hidden) : False := by
+  rcases h with hf | hh
+  · exact (BC.LftCtx.dead_killSet hα₀).not_live (hgroup.frozen_live hf)
+  · have hin : α₀ ∈ Alpha ∩ Γ.hidden := Finset.mem_inter.mpr ⟨hα₀, hh⟩
+    simp [hhid] at hin
+
+/-- The binding read by an `EnvRead` outside the current frame. -/
+private theorem Env.outer_binding_of_envRead {Ω : Env} {π : Path} {w : Value}
+    (hread : EnvRead Ω π w) (hout : ¬ π.pos < Ω.curFrame.bindings.length) :
+    ∃ b root, Ω.bindings[π.pos]? = some (b, root) ∧ (b, root) ∈ Ω.outFrames.bindings ∧
+      Read root π.projs w := by
+  cases hread with
+  | @base root hlook hinner =>
+      obtain ⟨⟨b, root'⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hlook
+      change root' = root at hroot
+      subst root'
+      refine ⟨b, root, hget, ?_, hinner⟩
+      have hget' := hget
+      rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_right (by omega)] at hget'
+      rw [Ω.outFrames_bindings]
+      exact List.mem_of_getElem? hget'
+
+/-- **B1, dying mutable borrows** (replaces `Env.lt_curFrame_of_envRead_mutBorrow` for the
+    framing rule). A mutable borrow whose initial lifetime dies is in the current frame, in an
+    outer anonymous binding, or in an outer named binding off the descent of `inits_frozen`
+    (below an off-view entry). -/
+theorem Env.dyingTarget_cases_mutBorrow {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hfrozen : Env.OuterFramesViewFrozen Γ Ω)
+    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
+    (hα₀ : α₀ ∈ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅) :
+    π.pos < Ω.curFrame.bindings.length ∨
+      ∃ b root, Ω.bindings[π.pos]? = some (b, root) ∧
+        (b = .anon ∨ ¬ Value.InitsPath root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)) := by
+  by_cases hlt : π.pos < Ω.curFrame.bindings.length
+  · exact Or.inl hlt
+  · obtain ⟨b, root, hget, hmem, -⟩ := Env.outer_binding_of_envRead hread hlt
+    refine Or.inr ⟨b, root, hget, ?_⟩
+    cases b with
+    | anon => exact Or.inl rfl
+    | named x =>
+        refine Or.inr (fun hp => ?_)
+        have hinits := ((hfrozen x root hmem).2.initsPath hp).mutBorrow_inv.1
+        rcases hinits with hf | ⟨-, hX⟩
+        · exact Env.not_dying_of_frozen_or_hidden hgroup hα₀ hhid (Or.inl hf)
+        · exact Env.not_dying_of_frozen_or_hidden hgroup hα₀ hhid
+            (Or.inr (Finset.mem_sdiff.mp hX).1)
+
+/-- **B1, dying mutable loans** (replaces `Env.lt_curFrame_of_envRead_mutLoan` for the
+    framing rule). -/
+theorem Env.dyingTarget_cases_mutLoan {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hfrozen : Env.OuterFramesViewFrozen Γ Ω)
+    (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
+    (hα₀ : α₀ ∈ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅) :
+    π.pos < Ω.curFrame.bindings.length ∨
+      ∃ b root, Ω.bindings[π.pos]? = some (b, root) ∧
+        (b = .anon ∨ ¬ Value.InitsPath root π.projs (.mutLoan vis ℓ α₀ α τ_f τs)) := by
+  by_cases hlt : π.pos < Ω.curFrame.bindings.length
+  · exact Or.inl hlt
+  · obtain ⟨b, root, hget, hmem, -⟩ := Env.outer_binding_of_envRead hread hlt
+    refine Or.inr ⟨b, root, hget, ?_⟩
+    cases b with
+    | anon => exact Or.inl rfl
+    | named x =>
+        refine Or.inr (fun hp => ?_)
+        exact Env.not_dying_of_frozen_or_hidden hgroup hα₀ hhid
+          (Or.inl ((hfrozen x root hmem).2.initsPath hp).mutLoan_inv)
 
 /-- **A reorganization write inside the current frame cannot disturb the outer
     frames.** The frame dichotomy sends every give-back to the current frame, so

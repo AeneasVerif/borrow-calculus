@@ -338,7 +338,7 @@ theorem SourceResult.recheck
   unfold SourceResult
   simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
   have hresult : Outcome.NamespaceResult ν₀ imported
-      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ'
+      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ'
         (imported.image ν₀) ∅ Out o} out := by
     cases out with
     | outOfFuel => trivial
@@ -414,9 +414,9 @@ theorem SourceResult.of_checkingFamily
     refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
     intro s hs
     exact (Finset.notMem_empty s hs).elim
-  have hfamily : ∀ o, SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+  have hfamily : ∀ o, SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
       (imported.image ν₀) ∅ C o →
-      SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ (ρ ∘ ρ₀)
+      SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ (ρ ∘ ρ₀)
         (imported.image ν₀) ∅ Out o := by
     intro o ho
     obtain ⟨q, hq, hactual, hqgood⟩ := ho
@@ -470,9 +470,9 @@ theorem SourceResult.sequence_exit
       {q | ∃ p ∈ Out, q ∈ cont p} out := by
   obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)
-      (ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      (ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) Out o) :
-      SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
+      SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) {q | ∃ p ∈ Out, q ∈ cont p} o := by
     obtain ⟨p, hp, hr, hw⟩ := ho
     have hnp : ∀ Ξ Ω, p ≠ .state .unit Ξ Ω := by

@@ -6,12 +6,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- The base frozen-or-hidden lifetimes are frozen in the callee context. -/
+/-- The base frozen-or-hidden lifetimes are frozen or hidden in the callee context. -/
 theorem lift_hiddenFrozen {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) :
     Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ).hiddenFrozen.frozen := by
   intro α ha
-  refine Finset.mem_union_left _ (liftContext_caller_frozen Γ Ξ σ ?_)
+  apply LftCtx.lift_caller_hiddenFrozen
   rcases Finset.mem_union.mp ha with ha | ha
   · exact hΓ₀ ha
   · exact hΓ₀h ha
@@ -21,12 +21,45 @@ theorem lift_substLifetimes {Γ : LftCtx} {Ξ : BC.LftCtx} {σ ρ ρ' : Lifetime
     (hcomm : ∀ α, ρ' (σ α) = σ (ρ α)) (hfixed : ∀ α ∈ Γ.live, ρ' α = α)
     (hΓh : Γ.hidden ⊆ Γ.live) :
     LftCtx.substLifetimes ρ' (Γ.lift Ξ σ) = Γ.lift (BC.LftCtx.substLifetimes ρ Ξ) σ := by
-  have hb := liftContext_substLifetimes Γ Ξ σ ρ ρ' hcomm hfixed
-  have hh : Γ.hidden.image ρ' = Γ.hidden := by
+  have hfix : ∀ s : Finset Lifetime, s ⊆ Γ.live → s.image ρ' = s := by
+    intro s hs
     calc
-      _ = Γ.hidden.image id := Finset.image_congr (fun α ha => hfixed α (hΓh ha))
-      _ = Γ.hidden := by simp
-  simp only [LftCtx.substLifetimes, LftCtx.lift, hb, hh]
+      _ = s.image id := Finset.image_congr (fun α ha => hfixed α (hs ha))
+      _ = s := by simp
+  have hc : Γ.constraints.image (BC.LftConstraint.substLifetimes ρ') = Γ.constraints := by
+    calc
+      _ = Γ.constraints.image id := by
+        apply Finset.image_congr
+        intro c hc
+        obtain ⟨α, β⟩ := c
+        have hab := Γ.liveValid ⟨α, β⟩ hc
+        simp only [BC.LftConstraint.substLifetimes, hfixed α hab.1, hfixed β hab.2, id_eq]
+      _ = Γ.constraints := by simp
+  have hcc : ∀ c : BC.LftConstraint,
+      BC.LftConstraint.substLifetimes ρ' (BC.LftConstraint.substLifetimes σ c) =
+        BC.LftConstraint.substLifetimes σ (BC.LftConstraint.substLifetimes ρ c) := by
+    intro ⟨α, β⟩
+    simp only [BC.LftConstraint.substLifetimes, hcomm]
+  have hl := hfix Γ.live subset_rfl
+  have hf := hfix Γ.freeze.frozen Γ.freeze.frozenLive
+  have hh := hfix Γ.hidden hΓh
+  have hb : BC.LftCtx.substLifetimes ρ' (Γ.lift Ξ σ).toLftCtx =
+      (Γ.lift (BC.LftCtx.substLifetimes ρ Ξ) σ).toLftCtx := by
+    apply BC.LftCtx.ext
+    · change (Γ.live ∪ Ξ.live.image σ).image ρ' = Γ.live ∪ (Ξ.live.image ρ).image σ
+      simp only [Finset.image_union, hl, Finset.image_image, Function.comp_def, hcomm]
+    · change (Γ.freeze.frozen ∪ Ξ.frozen.image σ).image ρ' =
+        Γ.freeze.frozen ∪ (Ξ.frozen.image ρ).image σ
+      simp only [Finset.image_union, hf, Finset.image_image, Function.comp_def, hcomm]
+    · change (Γ.constraints ∪ Ξ.constraints.image (BC.LftConstraint.substLifetimes σ)).image
+          (BC.LftConstraint.substLifetimes ρ') =
+        Γ.constraints ∪ (Ξ.constraints.image (BC.LftConstraint.substLifetimes ρ)).image
+          (BC.LftConstraint.substLifetimes σ)
+      simp only [Finset.image_union, hc, Finset.image_image, Function.comp_def, hcc]
+  change LftCtx.mk (BC.LftCtx.substLifetimes ρ' (Γ.lift Ξ σ).toLftCtx) (Γ.hidden.image ρ')
+      false = _
+  rw [hb, hh]
+  rfl
 
 /-- Realize an actual source-body rename, choosing its lifted map and
 discharging saved-caller identity from the actual CALL freshness witness. -/
@@ -50,10 +83,10 @@ theorem callee_rename_realization
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
     exists_renaming_lift_framed hσlft hfresh hinj (fun α ha => hfixed α (hsig α ha))
-  have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
+  have hfixLift : ∀ α ∈ (Γ.lift Ξ σ.applyLft).frozen, ρ' α = α := by
     intro α ha
     rcases Finset.mem_union.mp ha with ha | ha
-    · exact hcaller α ha
+    · exact hcaller α (Γ.freeze.frozenLive ha)
     · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
       rw [hcomm β, hfixed β hb]
   have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
@@ -105,14 +138,14 @@ theorem callee_collapse_realization
     intro τ hτ γ hg
     have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).2.2.1 τ hτ (he ▸ hg)
     simp only [ρ', if_neg hne]
-  have hnot' : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
+  have hnot' : σ.applyLft α ∉ (Γ.lift Ξ σ.applyLft).frozen := by
     intro hf
     rcases Finset.mem_union.mp hf with hf | hf
-    · exact (hfresh.2 α ha).1 hf
+    · exact (hfresh.2 α ha).1 (Γ.freeze.frozenLive hf)
     · obtain ⟨γ, hg, he⟩ := Finset.mem_image.mp hf
       exact hnot ((off_signature_subst_unique hσlft hfresh ha he) ▸ hg)
-  have hm := liftContext_source_morphism hσlft hfresh
-    (fun γ hg => Ξ.frozenLive (hsig γ hg))
+  have hm := LftCtx.lift_morphism (liftContext_source_morphism hσlft hfresh
+    (fun γ hg => Ξ.frozenLive (hsig γ hg)))
   have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
     lift_hiddenFrozen hΓ₀ hΓ₀h
   have hmap' : ρ' (σ.applyLft α) = σ.applyLft β := by simp only [ρ', if_pos rfl]

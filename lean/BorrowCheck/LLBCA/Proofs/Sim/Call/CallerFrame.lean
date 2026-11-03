@@ -65,12 +65,13 @@ def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :
           ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
-    destination — well formed and valid in the caller's context, with the
-    instantiated output type of `f` as BC view under the symbol map `ν`. -/
-def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    destination — well formed and valid in the context in which the caller resumes
+    (which may hold hidden lifetimes of the callee), with the instantiated output type
+    of `f` as BC view under the symbol map `ν`. -/
+def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx)
     (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
     (v : Value) : Prop :=
-  v.WellFormed D Δ Γ ∅ ∧ v.AllValidLifetimes Γ ∧
+  (∃ Γ : LftCtx, v.WellFormed D Δ Γ ∅ ∧ v.AllValidLifetimes Γ) ∧
     ∀ f_d, D.HasFunDecl f f_d →
       v.toBCWithSymbols ν =
         BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) f_d.output

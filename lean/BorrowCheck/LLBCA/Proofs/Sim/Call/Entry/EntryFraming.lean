@@ -51,7 +51,8 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCt
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
-    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
+    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ)
+    (havoid : ∀ τ ∈ f_d.inputs.map Prod.snd, ∀ z ∈ Γ.hidden, z ∉ (τ.subst σ).lifetimes) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
@@ -63,7 +64,8 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCt
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
     hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame
-    hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) hw.declsWf
+    hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) (declaredEnv_avoids havoid)
+    hw.declsWf
   have hf : (((FunDecl.envCall f_d σ values).pushCallFrame Ω).withCurFrame bs).outFrames =
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω).outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ bs)

@@ -31,6 +31,11 @@ noncomputable def Value.hiddenLists (v : Value) : Finset Lifetime :=
     Read v Pi (.adt T n cons αs? τs υs ηs τ_h_0?) ∧ η ∈ ηs}
   if h : S.Finite then h.toFinset else ∅
 
+/-- `lists(Ω)`: the union of the sets `lists(v)` over the bindings `(b ↦ v)` of `Ω`. -/
+@[typst "phiddenlists" [true] false]
+noncomputable def Env.hiddenLists (Ω : Env) : Finset Lifetime :=
+  Ω.bindings.foldr (fun p acc => p.2.hiddenLists ∪ acc) ∅
+
 /-- `α^? ∉ lists(v)`: the optional lifetime `α^?` is not a lifetime of the hidden
     lists of `v` (`∅` never is). Lean-only artefact: as for
     `BC.ExtLftCtx.NotForbidden`, `lists(v)` is a set of (non-empty) lifetimes, so

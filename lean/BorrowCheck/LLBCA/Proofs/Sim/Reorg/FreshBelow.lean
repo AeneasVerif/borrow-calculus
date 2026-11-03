@@ -132,6 +132,66 @@ theorem LftCtx.noOutliveFrozen_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : �
   cases hdead with
   | mem hn => exact hn hα'
 
+/-- Placing `γ` below some live lifetimes only: ending `γ` gives `Γ` back. -/
+theorem LftCtx.killSet_freshBelowOn {Γ : LftCtx} {γ : Lifetime} {S : Finset Lifetime}
+    (hγ : γ ∉ Γ.live) (hS : S ⊆ Γ.live) :
+    (Γ.freshBelowOn γ S).killSet {γ} = Γ := by
+  have hle : Ctx.Le (Γ.freshBelowOn γ S) (Γ.freshBelow γ) := by
+    refine Ctx.Le.of_subset ?_ ?_
+    · intro c hc
+      simp only [LftCtx.freshBelowOn, LftCtx.freshBelow, Finset.mem_union, Finset.mem_image]
+        at hc ⊢
+      rcases hc with hc | ⟨l, hl, rfl⟩
+      · exact Or.inl hc
+      · exact Or.inr ⟨l, hS hl, rfl⟩
+    · intro x hx
+      refine .mem fun hl => hx ?_
+      simp only [LftLive, LftCtx.freshBelowOn, LftCtx.freshBelow, Finset.mem_insert,
+        Finset.mem_union] at hl ⊢
+      rcases hl with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+  have hbelow : ∀ β ∈ Γ.live,
+      ¬ LftLe (Γ.freshBelowOn γ S) (some β) (some γ) := by
+    intro β hβ hle'
+    rcases LftLe.freshBelow_to_fresh hγ (hle.lftLe hle') rfl with h | h
+    · cases h
+      exact hγ hβ
+    · cases h with
+      | mem hn => exact hn (Finset.mem_insert_of_mem hβ)
+  ext x
+  · simp only [LftCtx.killSet, LftCtx.freshBelowOn, Finset.mem_filter, Finset.mem_insert,
+      Finset.mem_union, Finset.mem_singleton, exists_eq_left]
+    constructor
+    · rintro ⟨rfl | hx | hx, hn⟩
+      · exact absurd (.refl rfl) hn
+      · exact hx
+      · exact hS hx
+    · intro hx
+      exact ⟨Or.inr (Or.inl hx), hbelow x hx⟩
+  · simp only [LftCtx.killSet, LftCtx.freshBelowOn, Finset.mem_filter, Finset.mem_singleton,
+      exists_eq_left]
+    exact ⟨fun h => h.1, fun hx => ⟨hx, hbelow x (Γ.frozenLive hx)⟩⟩
+  · simp only [LftCtx.killSet, LftCtx.freshBelowOn, Finset.mem_filter, Finset.mem_union,
+      Finset.mem_image, Finset.mem_singleton, exists_eq_left]
+    constructor
+    · rintro ⟨hx | ⟨l, _, rfl⟩, hn⟩
+      · exact hx
+      · exact absurd (Or.inl (.refl rfl)) hn
+    · intro hx
+      exact ⟨Or.inl hx, fun h => h.elim (hbelow _ (Γ.liveValid x hx).1)
+        (hbelow _ (Γ.liveValid x hx).2)⟩
+
+theorem LftCtx.noOutliveFrozen_freshBelowOn {Γ : LftCtx} {γ : Lifetime} {S : Finset Lifetime}
+    (hγ : γ ∉ Γ.live) (hS : S ⊆ Γ.live) :
+    NoOutliveFrozen (Γ.freshBelowOn γ S) {γ} := by
+  rintro ⟨α, hα, hdead⟩
+  have hα' : α ∈ ((Γ.freshBelowOn γ S).killSet {γ}).live := by
+    rw [LftCtx.killSet_freshBelowOn hγ hS]
+    exact Γ.frozenLive hα
+  cases hdead with
+  | mem hn => exact hn hα'
+
 /-- BC `End` is the identity on an environment none of whose lifetimes ends. -/
 theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hD : D.WellFormed) (hnone : ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ)
@@ -385,6 +445,40 @@ private theorem mem_toBC_live_of {Γ : LftCtx} {α : Lifetime} (h : α ∈ Γ.li
   · exact Finset.mem_sdiff.mpr ⟨h, hn⟩
   · exact h
 
+/-- **The reorganization before `Eval-CallPtr`**, below the visible lifetimes `S`:
+    introduce a fresh lifetime `γ` and place it below every lifetime of `S`
+    (`Reorg-AddConstraint`, the lifetimes of `S` being live and not hidden). The
+    environment is unchanged. -/
+theorem reorganization_freshBelowOn_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γ : Lifetime} {Ω : Env} {S : Finset Lifetime} (hfresh : Γ.fresh γ)
+    (hS : S ⊆ Γ.live) (hSH : ∀ l ∈ S, l ∉ Γ.hidden)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Reorg D Δ Γ Ω (Γ.freshBelowOn γ S) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelowOn γ S) [] Ω := by
+  have hhid : Γ.hidden ⊆ Γ.live := hinv.core.hiddenWf.1.1
+  have hγlive : γ ∉ Γ.live := BC.LftCtx.fresh_iff.mp hfresh
+  induction S using Finset.induction_on with
+  | empty =>
+      have he : Γ.freshBelowOn γ ∅ = Γ.addLive γ := by
+        simp only [LftCtx.freshBelowOn, BC.LftCtx.freshBelowOn_empty, LftCtx.addLive]
+      rw [he]
+      exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
+        Env.SimInvariant.addLive hfresh hinv⟩
+  | insert l S _ ih =>
+      have hl : l ∈ Γ.live := hS (Finset.mem_insert_self _ _)
+      have hS' : S ⊆ Γ.live := fun x hx => hS (Finset.mem_insert_of_mem hx)
+      obtain ⟨hr, hi⟩ := ih hS' (fun x hx => hSH x (Finset.mem_insert_of_mem hx))
+      have hγ : BC.LftLive (Γ.freshBelowOn γ S).toBC γ :=
+        mem_toBC_live_of (Finset.mem_insert_self _ _) (fun h => hγlive (hhid h))
+      have hl' : BC.LftLive (Γ.freshBelowOn γ S).toBC l :=
+        mem_toBC_live_of (Finset.mem_insert_of_mem (Finset.mem_union_left _ hl))
+          (hSH l (Finset.mem_insert_self _ _))
+      have he : Γ.freshBelowOn γ (insert l S) =
+          (Γ.freshBelowOn γ S).addConstraint ⟨γ, l⟩ hγ hl' := by
+        simp only [LftCtx.freshBelowOn, LftCtx.addConstraint, BC.LftCtx.freshBelowOn_insert hl hS']
+      rw [he]
+      exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
+        hi.addConstraint hγ hl'⟩
+
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
     and place it below every live lifetime. The environment is unchanged. Without
     hidden lifetimes, every live lifetime is visible (`Reorg-AddConstraint`). -/
@@ -392,39 +486,8 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hH : Γ.hidden = ∅)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
-  have hhid : Γ.hidden ⊆ Γ.live := hinv.core.hiddenWf.1.1
-  have hγlive : γ ∉ Γ.live := BC.LftCtx.fresh_iff.mp hfresh
-  have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
-      Reorg D Δ Γ Ω (Γ.freshBelowOn γ S) Ω ∧
-        Env.SimInvariant D Δ (Γ.freshBelowOn γ S) [] Ω := by
-    intro S
-    induction S using Finset.induction_on with
-    | empty =>
-        intro _
-        have he : Γ.freshBelowOn γ ∅ = Γ.addLive γ := by
-          simp only [LftCtx.freshBelowOn, BC.LftCtx.freshBelowOn_empty, LftCtx.addLive]
-        rw [he]
-        exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
-          Env.SimInvariant.addLive hfresh hinv⟩
-    | insert l S _ ih =>
-        intro hsub
-        have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
-        have hS : S ⊆ Γ.live := fun x hx => hsub (Finset.mem_insert_of_mem hx)
-        obtain ⟨hr, hi⟩ := ih hS
-        have hγ : BC.LftLive (Γ.freshBelowOn γ S).toBC γ :=
-          mem_toBC_live_of (Finset.mem_insert_self _ _) (fun h => hγlive (hhid h))
-        have hl' : BC.LftLive (Γ.freshBelowOn γ S).toBC l := by
-          by_cases hlh : l ∈ Γ.hidden
-          · rw [hH] at hlh
-            exact absurd hlh (Finset.notMem_empty l)
-          · exact mem_toBC_live_of (Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)) hlh
-        have he : Γ.freshBelowOn γ (insert l S) =
-            (Γ.freshBelowOn γ S).addConstraint ⟨γ, l⟩ hγ hl' := by
-          simp only [LftCtx.freshBelowOn, LftCtx.addConstraint, BC.LftCtx.freshBelowOn_insert hl hS]
-        rw [he]
-        exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
-          hi.addConstraint hγ hl'⟩
-  have h := hstep Γ.live (subset_refl _)
+  have h := reorganization_freshBelowOn_sim hfresh (subset_refl _)
+    (fun l _ hl => by rw [hH] at hl; exact Finset.notMem_empty l hl) hinv
   have he : Γ.freshBelowOn γ Γ.live = Γ.freshBelow γ := by
     simp only [LftCtx.freshBelowOn, LftCtx.freshBelow, BC.LftCtx.freshBelowOn_live]
   rwa [he] at h

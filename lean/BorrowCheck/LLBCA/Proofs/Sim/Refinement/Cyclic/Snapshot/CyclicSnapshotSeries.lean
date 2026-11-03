@@ -308,7 +308,7 @@ theorem Env.SnapshotTables.refines
     {Ω : Env} {tables : List SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
+    SafeRefine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
   induction h with

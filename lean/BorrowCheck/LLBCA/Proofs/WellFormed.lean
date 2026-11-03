@@ -3517,6 +3517,222 @@ theorem Value.WellFormed.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lft
                 exact ⟨αs_0, τs_0, hpin0, hsub.mono hΓΓ', hwf0⟩, hpinNone⟩
   exact key (sizeOf v + 1) subset_rfl hDeadBack hwf (Nat.lt_succ_self _)
 
+/-- **`Value.WellFormed.mono_aux` without the frozen-set and hidden-set premises**
+    (`reports/selfref-frozen-avoidance.md`, §5.6). The value well-formedness reads the frozen
+    and hidden sets only through the payload check of its type-variable values, so the two
+    premises are replaced by the transport of that check for the payloads read in `v`
+    (`hP`). At a call return the frozen set shrinks (`Γ'.frozen ⊆ (Γ ◁ Γ').frozen` fails), and
+    `hP` is supplied by the payloads frozen at the caller. -/
+theorem Value.WellFormed.mono_aux_payload {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {v : Value} (hD : D.WellFormed)
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hDeadBack : allowDead = false →
+      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
+    (hF : ∀ {w : Value} {Α' : BC.LftSet} {inside : Bool}, w.hiddenLists ⊆ v.hiddenLists →
+      Forgettable D Δ Γ Α' inside w → Forgettable D Δ Γ' Α' inside w)
+    (hP : ∀ (P : PathElems) (name : String) (u : Value), Read v P (.var name u) →
+      u.Frozen Γ → u.Frozen Γ')
+    (hwf : v.WellFormed D Δ Γ Α allowDead) :
+    v.WellFormed D Δ Γ' Α allowDead := by
+  have hchild : ∀ {w c : Value} (e : PathElem), (∃ P, Read v P w) → w.childAt e = some c →
+      ∃ P, Read v P c := by
+    rintro w c e ⟨P, hr⟩ hc
+    exact ⟨P ++ [e], hr.append (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)⟩
+  have hsub : ∀ {w : Value}, (∃ P, Read v P w) → w.hiddenLists ⊆ v.hiddenLists := by
+    rintro w ⟨P, hr⟩
+    exact hr.hiddenLists_subset
+  have key : ∀ n, ∀ {w : Value} {Α : BC.LftSet} {allowDead : Bool},
+      (∃ P, Read v P w) →
+      (allowDead = false →
+        ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α) →
+      w.WellFormed D Δ Γ Α allowDead →
+      sizeOf w < n → w.WellFormed D Δ Γ' Α allowDead := by
+    clear hwf
+    intro n
+    induction n with
+    | zero =>
+        intro w Α allowDead hR hDeadBack hwf hsize
+        omega
+    | succ n ih =>
+        intro w Α allowDead hR hDeadBack hwf hsize
+        cases w with
+        | lit q lv => trivial
+        | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono hD hΓΓ' hDeadBack hwf
+        | ifThenElse s b v τ_i_0 τ =>
+            exact ⟨ih (hchild (.ifThenElse) hR rfl) hDeadBack hwf.1
+                (by simp at hsize; omega), hwf.2.1, hwf.2.2.1,
+              hwf.2.2.2.1.mono hΓΓ', hwf.2.2.2.2⟩
+        | var name v =>
+            obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ,
+              hforget, hcopy⟩ := hwf
+            exact ⟨τ, hlookup,
+              ih (hchild (.var) hR rfl) (fun h => absurd h (by simp)) hwfInner
+                (by simp_all; omega),
+              htype.mono hΓΓ', (by obtain ⟨P, hr⟩ := hR; exact hP P _ _ hr hvalueFrozen), hwfτ,
+              fun hconstraint => hF (hsub (hchild (.var) hR rfl)) (hforget hconstraint), hcopy⟩
+        | tuple vs =>
+            have listKey : ∀ vs : List Value, (∀ u ∈ vs, ∃ P, Read v P u) →
+                Values.WellFormed D Δ Γ Α vs allowDead →
+                sizeOf (Value.tuple vs) < n + 1 →
+                Values.WellFormed D Δ Γ' Α vs allowDead := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro hvs hwf hsize
+                  trivial
+              | cons u vs ihTail =>
+                  intro hvs hwf hsize
+                  exact ⟨ih (hvs u List.mem_cons_self) hDeadBack hwf.1 (by simp at hsize; omega),
+                    ihTail (fun u' hu' => hvs u' (List.mem_cons_of_mem _ hu')) hwf.2
+                      (by simp at hsize ⊢; omega)⟩
+            exact listKey vs (fun u hu => by
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+              exact hchild (.field i) hR (List.getElem?_eq_getElem hi)) hwf hsize
+        | mutLoan _ _ _ _ _ _ =>
+            exact ⟨hΓΓ'.lftLe hwf.1,
+              fun hvis => hΓΓ'.lftDead (hwf.2.1 hvis),
+              hwf.2.2.1.mono hΓΓ',
+              hwf.2.2.2.1, hwf.2.2.2.2⟩
+        | mutBorrow _ _ _ _ _ v =>
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ',
+              (ih (hchild (.deref) hR rfl) hDeadBack hwf.2.2.2.1
+                (by simp_all; omega)).change_alpha
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hwf.2.2.2.2⟩
+        | resLoan =>
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
+              (ih (hchild (.loan) hR rfl) hDeadBack hc (by simp at hsize; omega)).change_alpha
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.mono hΓΓ',
+              fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ',
+                hF (hsub (hchild (.loan) hR rfl)) (hh hv).2.2⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
+        | resBorrow =>
+            obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
+            exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
+              fun hr => hΓΓ'.lftDead (hres hr),
+              (hs.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hc, hpin.mono hΓΓ', hp, hf, hts⟩
+        | activatedResLoan =>
+            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
+              ih (hchild (.loan) hR rfl) hDeadBack hwf.2.2.1
+                (by simp at hsize; omega),
+              hwf.2.2.2.mono hΓΓ'⟩
+        | activatedResBorrow =>
+            exact ⟨hwf.1, ih (hchild (.loan) hR rfl) hDeadBack hwf.2.1
+                (by simp at hsize; omega),
+              hwf.2.2.mono hΓΓ'⟩
+        | cyclicResLoan =>
+            exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
+              hwf.2.2.1.mono hΓΓ',
+              ih (hchild (.loan) hR rfl) (fun h => absurd h (by simp)) hwf.2.2.2.1
+                (by simp at hsize; omega),
+              hF (hsub (hchild (.loan) hR rfl)) hwf.2.2.2.2.1,
+              hwf.2.2.2.2.2⟩
+        | cyclicResBorrow =>
+            exact ⟨hΓΓ'.lftLe hwf.1,
+              (CyclicCover.mono hΓΓ' hDeadBack hwf.2.1).retarget
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hwf.2.2.1, hwf.2.2.2.1.mono hΓΓ',
+              (hwf.2.2.2.2.1.mono hΓΓ').retarget_alpha
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hwf.2.2.2.2.2⟩
+        | deadMutBorrow _ _ _ _ _ =>
+            exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1, hwf.2.2.1, hwf.2.2.2.1,
+              hwf.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2.2⟩
+        | cyclicMutLoan _ _ _ _ _ _ =>
+            exact ⟨fun hvis => hΓΓ'.lftDead (hwf.1 hvis),
+              CyclicCover.mono hΓΓ' hDeadBack hwf.2.1,
+              hwf.2.2.1.mono hΓΓ',
+              hwf.2.2.2.1, hwf.2.2.2.2⟩
+        | cyclicMutBorrow _ _ _ _ _ _ _ v =>
+            exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
+              hwf.2.2.1,
+              ih (hchild (.cycle) hR rfl) (fun h => absurd h (by simp)) hwf.2.2.2.1
+                (by simp_all; omega),
+              hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hΓΓ',
+              hwf.2.2.2.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2.2.2.2⟩
+        | virtualMutLoan _ _ v _ _ =>
+            exact ⟨ih (hchild (.loan) hR rfl) hDeadBack hwf.1 (by simp_all; omega),
+              hΓΓ'.lftLe hwf.2.1,
+              hwf.2.2.1.mono (LftCtx.ctxLe_kill hΓΓ' _),
+              hwf.2.2.2.1.mono hΓΓ',
+              hF (hsub (hchild (.loan) hR rfl)) hwf.2.2.2.2.1,
+              hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
+        | fakeMutLoan α u =>
+            change u.WellFormed D Δ Γ Α allowDead at hwf
+            apply ih (hchild (.loan) hR rfl) hDeadBack hwf
+            have hvBound :
+                sizeOf u + 1 ≤ sizeOf (Value.fakeMutLoan α u) := by
+              simp only [Value.fakeMutLoan.sizeOf_spec]
+              omega
+            have hvSucc := lt_of_le_of_lt hvBound hsize
+            omega
+        | shrLoan vis ℓ α u =>
+            have hvSize : sizeOf u < n := by
+              have hvBound :
+                  sizeOf u + 1 ≤ sizeOf (Value.shrLoan vis ℓ α u) := by
+                simp only [Value.shrLoan.sizeOf_spec]
+                omega
+              have hvSucc := lt_of_le_of_lt hvBound hsize
+              omega
+            refine ⟨fun hvis => ?_, ih (hchild (.loan) hR rfl) hDeadBack hwf.2 hvSize⟩
+            rcases hwf.1 hvis with hdead | ⟨γ, hγ, hle, hnd⟩
+            · exact Or.inl ⟨hdead.1, hΓΓ'.lftDead hdead.2⟩
+            · by_cases hdγ : BC.LftDead Γ' γ
+              · by_cases hAD : allowDead = true
+                · exact Or.inl ⟨hAD, BC.LftDead.leDead hdγ (hΓΓ'.lftLe hle)⟩
+                · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
+              · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
+        | shrBorrow _ _ _ _ _ =>
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono hΓΓ',
+              hwf.2.2.1, hwf.2.2.2⟩
+        | deadShrBorrow _ _ _ =>
+            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ', hwf.2.2.2⟩
+        | box u =>
+            change u.WellFormed D Δ Γ Α allowDead at hwf
+            apply ih (hchild (.deref) hR rfl) hDeadBack hwf
+            have hvBound : sizeOf u + 1 ≤ sizeOf (Value.box u) := by
+              simp only [Value.box.sizeOf_spec]
+              omega
+            have hvSucc := lt_of_le_of_lt hvBound hsize
+            omega
+        | bot vopt _ =>
+            cases vopt with
+            | none => exact hwf
+            | some u =>
+                exact ⟨hF (hsub (hchild (.bot) hR rfl)) hwf.1, hwf.2.1,
+                  ih (hchild (.bot) hR rfl) hDeadBack hwf.2.2.1 (by simp_all; omega),
+                  hwf.2.2.2⟩
+        | adt T n? cons αs τs vs ηs =>
+            simp only [Value.WellFormed] at hwf ⊢
+            obtain ⟨hvs, hwfa, T_d, hd, hshape, hn, hτ, hα, hηs, hfold, hlenf, hcompat,
+              htype, hpin, hpinNone⟩ := hwf
+            have listKey : ∀ vs : List Value, (∀ u ∈ vs, ∃ P, Read v P u) →
+                Values.WellFormed D Δ Γ Α vs allowDead →
+                sizeOf vs < n + 1 →
+                Values.WellFormed D Δ Γ' Α vs allowDead := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro hvs hwf hsize
+                  trivial
+              | cons u vs ihTail =>
+                  intro hvs hwf hsize
+                  exact ⟨ih (hvs u List.mem_cons_self) hDeadBack hwf.1 (by simp at hsize; omega),
+                    ihTail (fun u' hu' => hvs u' (List.mem_cons_of_mem _ hu')) hwf.2
+                      (by simp at hsize ⊢; omega)⟩
+            have hvsSize : sizeOf vs < n + 1 := by
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            exact ⟨listKey vs (fun u hu => by
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+              exact hchild (.field i) hR (List.getElem?_eq_getElem hi)) hvs hvsSize,
+              hwfa, T_d, hd, hshape, hn, hτ, hα, hηs, hfold, hlenf,
+              hcompat, fun αs' hc k hk hk' => (htype αs' hc k hk hk').mono hΓΓ',
+              fun αs' hc => by
+                obtain ⟨αs_0, τs_0, hpin0, hsub, hwf0⟩ := hpin αs' hc
+                exact ⟨αs_0, τs_0, hpin0, hsub.mono hΓΓ', hwf0⟩, hpinNone⟩
+  exact key (sizeOf v + 1) ⟨[], .base rfl rfl⟩ hDeadBack hwf (Nat.lt_succ_self _)
+
 /-- LLBCα well-formedness is preserved by lifetime-context weakening. -/
 theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)

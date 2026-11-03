@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
@@ -126,6 +127,28 @@ theorem Env.OuterFramesFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
           rw [hpos]
           exact hfrozen.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind)
+
+/-- The framing-rule counterpart of `Env.OuterFramesFrozen.write_place`, for a write that
+    lists no new hidden lifetime. -/
+theorem Env.OuterFramesViewFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v nv : Value} {π : Path}
+    (hfrozen : Env.OuterFramesViewFrozen Γ Ω)
+    (hpl : Place Γ Ω p .mut v π)
+    (hclosed : Env.ClosedCycles Ω)
+    (hwr : EnvWrite Ω π nv Ω')
+    (hlists : nv.hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesViewFrozen Γ Ω' := by
+  have hsub := hwr.hiddenLists_subset_of hlists
+  have hfindOut := hpl.findVarPos_of_closed hclosed
+  cases hpl with
+  | @base pos v_root hfind hlook hpe =>
+      cases hwr with
+      | @base old out hlook_w hwrite hΩ =>
+          subst hΩ
+          have hpos : π.pos = pos := Option.some.inj (hfindOut.symm.trans hfind)
+          rw [hpos] at hsub ⊢
+          exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind) hsub
 
 private theorem wf_consAnon_scalar {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {head : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -1060,6 +1083,69 @@ private theorem BCValueAllFrozenDeep.allFrozen :
         (fresh_of_subset hfresh (hcompτs τ' hτ')) ((ihop 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')),
       BC.Value.AllFrozen.of_openLft hΓ τ 0 (fresh_of_subset hfresh hcompτ)
         ((ihop 0 (βs.map some)).2 hτ)⟩
+
+/-- **A copy whose view is deep frozen has frozen initial lifetimes**: the only borrows a
+    copy creates are shared borrows `SB ℓ β τ' (some β) τ'`, whose current lifetime `β` is the
+    initial one and is frozen in a deep-frozen view. -/
+theorem Copy.initsFrozen_of_frozenDeep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {s t : Value} (h : Copy D Δ Γ s t) {F : BC.LftCtx} {X : Finset Lifetime} :
+    BCValueAllFrozenDeep F t.toBC → t.InitsFrozen F X := by
+  induction h with
+  | var _ ht _ _ _ => intro _; exact .var ht
+  | lit _ ht => intro _; exact .lit ht
+  | literalValue _ ht _ => intro _; exact .lit ht
+  | shrBorrow _ ht _ _ =>
+      subst ht
+      intro hf
+      simp only [Value.toBC, BCValueAllFrozenDeep] at hf
+      simp only [pure, BC.LftVar.toFree?, BC.LftFrozenOpt] at hf
+      exact .shrBorrow rfl (Or.inr hf.1)
+  | @tuple _ _ vs vs' _ ht hlen _ ih =>
+      subst ht
+      intro hf
+      simp only [Value.toBC, BCValueAllFrozenDeep] at hf
+      refine .tuple rfl (fun i hi => ?_)
+      exact ih i (by omega) (hf _ (List.mem_map.mpr ⟨_, List.getElem_mem hi, rfl⟩))
+  | @adt _ _ _ _ _ _ cons' _ _ _ _ _ υs' _ _ _ ht hlen _ _ _ _ _ _ _ ih =>
+      subst ht
+      intro hf
+      cases cons' with
+      | false => exact .adtFolded rfl
+      | true =>
+          simp only [Value.toBC, BCValueAllFrozenDeep] at hf
+          refine .adt rfl (fun k hk => ?_)
+          exact ih k (by omega) (hf _ (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩))
+  | shrLoan _ _ ih => exact ih
+  | virtualMutLoanSkip _ _ ih => exact ih
+  | fakeMutLoanSkip _ _ ih => exact ih
+  | activatedResBorrowSkip _ _ ih => exact ih
+  | activatedResLoanSkip _ _ ih => exact ih
+  | botSkip _ _ ih => exact ih
+  | symbolicElim _ ht _ _ => intro _; exact .lit ht
+  | ifThenElseSkip _ _ ih => exact ih
+  | @ifThenElse _ _ _ _ s b _ _ _ _ ht _ _ _ ih =>
+      subst ht
+      intro hf
+      cases b with
+      | true =>
+          simp only [Value.toBC, BCValueAllFrozenDeep, ↓reduceIte] at hf
+          exact .ifThenElse rfl (ih hf.1)
+      | false =>
+          simp only [Value.toBC, BCValueAllFrozenDeep, Bool.false_eq_true, ↓reduceIte] at hf
+          exact .ifThenElse rfl (ih hf.2)
+  | fnPtr _ ht _ _ _ => intro _; exact .fnPtr ht
+
+/-- **A copy through a deep-frozen view is `valuefrozen`** (the replacement of the frozen
+    part of `Value.sharedCopyFrozen`; with the view `toBC(source)` it is the replacement of
+    `ToBC.frozenDeep`, which `Value.FrozenValue` gives directly). -/
+theorem Copy.frozenValue_of_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source target : Value} {τ τ' : BC.Value}
+    (hc : Copy D Δ Γ source target) (hto : target.toBC = τ')
+    (hcp : BC.Copy D Δ.toBC τ τ') (hτ : BCValueAllFrozenDeep Γ.toLftCtx τ) :
+    target.FrozenValue Γ := by
+  have hview : BCValueAllFrozenDeep Γ.toLftCtx target.toBC := hto ▸ bcCopy_frozenDeep hcp hτ
+  exact ⟨hview, hc.initsFrozen_of_frozenDeep hview⟩
+
 
 private theorem ToBC.frozenDeep
     {Γ : LftCtx} {v : Value} {τ : BC.Value}

@@ -265,6 +265,63 @@ theorem Env.HiddenWf.of_kept {Γ : LftCtx} {Ω Ω' : Env} (hhid : Env.HiddenWf �
     Env.HiddenWf Γ Ω' :=
   ⟨hhid.1, Env.ListsIn.of_kept hhid.2.1 hkept, hnamed⟩
 
+/-- `hidden_wf` after replacing the value of one binding by a value keeping its lists, whose
+    BC view avoids the hidden lifetimes when the binding is named. -/
+theorem Env.HiddenWf.update {Γ : LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {old new : Value} (hhid : Env.HiddenWf Γ Ω) (hget : Ω.bindings[i]? = some (b, old))
+    (hkept : Value.ListsKept old new)
+    (hnew : ∀ x, b = .named x → new.toBC.lifetimes ∩ Γ.hidden = ∅) :
+    Env.HiddenWf Γ (Ω.update i new) := by
+  have hi := (List.getElem?_eq_some_iff.mp hget).1
+  have hbi := (List.getElem?_eq_some_iff.mp hget).2
+  refine hhid.of_kept ?_ ?_
+  · rw [Env.bindings_update Ω i new hget]
+    refine List.forall₂_iff_get.mpr ⟨by simp, fun j h₁ h₂ => ?_⟩
+    simp only [List.get_eq_getElem]
+    by_cases hij : i = j
+    · subst hij
+      simp only [List.getElem_set_self, hbi]
+      exact hkept
+    · simp only [List.getElem_set_ne hij]
+      exact Value.ListsKept.refl
+  · intro x w hm
+    rw [Env.bindings_update Ω i new hget] at hm
+    rcases List.mem_or_eq_of_mem_set hm with hm | he
+    · exact hhid.2.2 x w hm
+    · injection he with hb hw
+      subst hw
+      exact hnew x hb.symm
+
+/-- The named bindings of `Ω` with one binding replaced by a value whose BC view mentions no
+    lifetime outside the BC view of the old value avoid the hidden lifetimes in BC. -/
+theorem Env.HiddenWf.named_update {Γ : LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {old new : Value} (hhid : Env.HiddenWf Γ Ω) (hget : Ω.bindings[i]? = some (b, old))
+    (hsub : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    ∀ (x : String) (w : Value), (.named x, w) ∈ (Ω.update i new).bindings →
+      w.toBC.lifetimes ∩ Γ.hidden = ∅ := by
+  intro x w hm
+  rw [Env.bindings_update Ω i new hget] at hm
+  rcases List.mem_or_eq_of_mem_set hm with hm | he
+  · exact hhid.2.2 x w hm
+  · injection he with hb hw
+    subst hw hb
+    have hold := hhid.2.2 x old (List.mem_of_getElem? hget)
+    exact Finset.eq_empty_of_forall_notMem fun z hz => by
+      obtain ⟨hzl, hzH⟩ := Finset.mem_inter.mp hz
+      exact Finset.notMem_empty z (hold ▸ Finset.mem_inter.mpr ⟨hsub hzl, hzH⟩)
+
+/-- `hidden_wf` after replacing the value of one binding by a value keeping its lists, whose
+    BC view mentions no lifetime outside the BC view of the old value. -/
+theorem Env.HiddenWf.update_of_subset {Γ : LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {old new : Value} (hhid : Env.HiddenWf Γ Ω) (hget : Ω.bindings[i]? = some (b, old))
+    (hkept : Value.ListsKept old new) (hsub : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    Env.HiddenWf Γ (Ω.update i new) := by
+  refine hhid.update hget hkept fun x hx => ?_
+  subst hx
+  exact hhid.named_update hget hsub x new (by
+    rw [Env.bindings_update Ω i new hget]
+    exact List.mem_of_getElem? (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1))
+
 /-- Writing a value without hidden lists into `v` keeps its lists. -/
 theorem Write.listsKept_of_empty {v new v' : Value} {P : PathElems} (hw : Write v P new v')
     (hnew : new.hiddenLists = ∅) : Value.ListsKept v v' := by

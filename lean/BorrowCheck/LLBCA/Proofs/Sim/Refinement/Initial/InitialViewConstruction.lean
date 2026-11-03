@@ -173,7 +173,7 @@ theorem EnvWrite.initialRefine
     (hfrozen : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
     (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
-    Refine D Δ Γ Ω Ω' := by
+    SafeRefine D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
@@ -192,6 +192,10 @@ theorem EnvWrite.initialRefine
     intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
+  have hsafe : DirectRefine.HiddenSafe Γ Ω Ω' :=
+    hwrite.leaf_hiddenSafe hborrow Value.shrBorrow_noAdt (by
+      simp only [Value.toBC]
+      exact Finset.Subset.refl _)
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
@@ -215,7 +219,7 @@ theorem EnvWrite.initialRefine
       have hsbout : out.SharedBorrowLinked D Δ Γ Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hlink
       refine .step (.initial hlook hr hsub hcurrent hw ?_
-        (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+        (.base hlook (.base rfl rfl) rfl)) hsafe (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
       · intro hAnon
         exact hrel.forgettable (hinv.core.anonDroppable hmem hAnon)

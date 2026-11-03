@@ -10,25 +10,12 @@ public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
-public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransportRv
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.HiddenWrite
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-/-- A type accessed in a BC environment with well-formed closed bindings is well formed
-    and closed. -/
-theorem bcEnvAccess_wellFormedL_closed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
-    (hw : ∀ q ∈ Ω.bindings, q.2.WellFormedL D Δ ∧ q.2.Closed)
-    (h : BC.EnvAccess Γ Ω p k τ π) : τ.WellFormedL D Δ ∧ τ.Closed := by
-  cases h with
-  | @base i τ₀ Pi hfind hlook hacc hπ =>
-      obtain ⟨b, hb, he⟩ := Option.map_eq_some_iff.mp hlook
-      have hq := hw b (List.mem_of_getElem? hb)
-      rw [he] at hq
-      exact ⟨hacc.wellFormed hq.1, hacc.closed hq.2⟩
 
 open BorrowCheck.BC (LftCtx)
 
@@ -185,7 +172,11 @@ theorem assign_sim_realization_of_namespace
       subst rv
       subst hOut
       have hctx := hinv.hiddenCtxWf
-      obtain ⟨hrv, hΩr₁, hτrv⟩ := hctx.evalRv hrv (hinv.toBC_avoids ν)
+      have hwΩ : ∀ q ∈ (Ω.toBCWithSymbols ν).bindings,
+          q.2.WellFormedL D Δ.toBC ∧ q.2.Closed := by
+        have h := hinv.core.wellFormedAndLive.toBCWithSymbols_wellFormedL ν
+        simpa only [Env.toBCWithSymbols, Env.toBC_consAnonList] using h
+      obtain ⟨hrv, hΩr₁, hτrv⟩ := hctx.evalRv hD hrv (hinv.toBC_avoids ν) hwΩ
       have hΩr₂ : BCEnvAvoids Γ.hidden Ω_r₂ := bcEnvWrite_avoids hwr hΩr₁ hτrv
       obtain ⟨hacc, hτ_dest⟩ := hctx.envAccess hacc hΩr₁ (CapaAvoids.of_ne_deref (by simp))
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv, hP₁⟩ :=

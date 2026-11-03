@@ -1227,6 +1227,70 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
       · rw [Env.bindings_withCurFrame, Ω.bindings_eq_curFrame_append]
         exact List.rel_append hkept (List.forall₂_same.mpr fun _ _ => .refl)
 
+/-- A binding-wise transformation keeping or dropping the lists of every binding lists no
+    new hidden lifetime. -/
+theorem Env.ListsIn.hiddenLists_subset_of_kept {H : Finset Lifetime} {Ω Ω' : Env}
+    (h : Env.ListsIn H Ω)
+    (hk : List.Forall₂ (fun s t : Binder × Value => Value.ListsKept s.2 t.2)
+      Ω.bindings Ω'.bindings) :
+    Ω'.hiddenLists ⊆ Ω.hiddenLists := by
+  intro η hη
+  obtain ⟨p', hp', hηp⟩ := Env.mem_hiddenLists.mp hη
+  obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hp'
+  obtain ⟨hlen, hR⟩ := List.forall₂_iff_get.mp hk
+  have hi₀ : i < Ω.bindings.length := hlen ▸ hi
+  have hkp := hR i hi₀ hi
+  simp only [List.get_eq_getElem, hget] at hkp
+  have hl : Ω.lookup i = some Ω.bindings[i].2 := by
+    simp only [Env.lookup, List.getElem?_eq_getElem hi₀, Option.map_some]
+  obtain ⟨hwf, -⟩ := h.read (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+  exact Env.mem_hiddenLists.mpr ⟨_, List.getElem_mem hi₀, (hkp hwf).2 hηp⟩
+
+/-- `Env.exists_retargeted_withCurFrame` with the framing rule. -/
+private theorem Env.exists_retargeted_withCurFrame_view {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hview : Env.OuterFramesViewFrozen Γ Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hD : D.WellFormed) :
+    ∃ out : List (Binder × Value),
+      RetargetedBindings D Δ Γ Ω Ω.loanSet
+        Ω.bindings (Ω.withCurFrame out).bindings ∧
+      Ω.frames = (Ω.withCurFrame out).frames ∧
+      (Ω.withCurFrame out).toBC = Ω_r' ∧
+      Env.OuterFramesViewFrozen Γ (Ω.withCurFrame out) ∧
+      List.Forall₂ (fun s t : Binder × Value => Value.ListsKept s.2 t.2)
+        Ω.bindings (Ω.withCurFrame out).bindings := by
+  cases Ω_r' with
+  | mk targets =>
+      change List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
+        (bindingsToBC Ω.curFrame.bindings) targets at hsub
+      obtain ⟨out, hout, hto, hkept⟩ :=
+        retargetBindingsAux [] Ω.curFrame.bindings
+          Ω.afterCurFrame.bindings targets Ω.loanSet hD
+          Finset.Subset.rfl
+          (by simpa using Ω.bindings_eq_curFrame_append) hinv hsub hall
+      have hkeptAll : List.Forall₂ (fun s t : Binder × Value => Value.ListsKept s.2 t.2)
+          Ω.bindings (Ω.withCurFrame out).bindings := by
+        rw [Env.bindings_withCurFrame, Ω.bindings_eq_curFrame_append]
+        exact List.rel_append hkept (List.forall₂_same.mpr fun _ _ => .refl)
+      have hhid : Env.HiddenWf Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+      refine ⟨out, ?_, ?_, ?_,
+        hview.withCurFrame out (hhid.listsWf.2.hiddenLists_subset_of_kept hkeptAll),
+        hkeptAll⟩
+      · rw [Env.bindings_withCurFrame, Ω.bindings_eq_curFrame_append]
+        exact hout.append (retargetBindingsIdAux Ω.curFrame.bindings
+          Ω.afterCurFrame.bindings Ω.bindings_eq_curFrame_append hinv)
+      · exact (Env.frames_withCurFrame Ω out
+          hout.forall₂.length_eq.symm).symm
+      · unfold Env.toBC
+        rw [Env.curFrame_bindings_withCurFrame]
+        exact congrArg BC.Env.mk hto
+
 private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2685,20 +2749,6 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     allLive := BindingRetargets.allValidLifetimes hpointwise
   }
 
-/-- `hidden_wf(Γ, Ω')` after a retargeting of an environment satisfying
-    `hidden_wf(Γ, Ω)`, for the producers that do not supply the two facts of
-    `Env.HiddenWf.of_kept` (lists kept or dropped, named BC views avoiding `Γ.hidden`).
-    False for an arbitrary retargeting: an unsealed step may fold onto a hidden lifetime
-    listed elsewhere. The BC Reorg-Subtype simulation of the statement level
-    (`Env.exists_retargeted_sim`) and the drop of the hidden shared loans do not use it. -/
-theorem RetargetedBindings.hiddenWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (hhid : Env.HiddenWf Γ Ω)
-    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings) :
-    Env.HiddenWf Γ Ω' := by
-  refine ⟨hhid.1, ?_⟩
-  -- TODO(selfref): O8 false for arbitrary retargets (plan §6.5); the proved form is `Env.HiddenWf.of_kept`. Remaining users: Refine-Physical (`DirectRefine.physical_preserves`, an arbitrary unsealed step: needs a per-step "sealed, BC views avoid hidden" hypothesis in `Refine.preserves`, B12), the call machinery's `Env.exists_retargeted_subtype(_withCurFrame)` (lists kept, but its BC targets are valid only in `Γ.toLftCtx`, where hidden lifetimes are live: B11), the view update `EnvWrite.retarget_preserves` and the call return `widen_named_root_resolved` (sealed steps; point 3 needs the BC-side avoidance of the new views).
-  sorry
-
 /-- **The simulation invariant is re-established across a retargeting preserving
     `hidden_wf`, from a permissive source.**
 
@@ -2740,49 +2790,6 @@ theorem RetargetedBindings.simInvariant_of_permissive_hiddenWf (hD : D.WellForme
     exact hbindings.borrowDepAcyclic hD hwf.toWellFormed
       (hbindings.wellFormedAndLive hD hwf).toWellFormed hacyc hcycle
 
-/-- `RetargetedBindings.simInvariant_of_permissive_hiddenWf` with `hidden_wf(Γ, Ω')` from
-    `RetargetedBindings.hiddenWf`. -/
-theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
-    (hdrop : Env.AnonDroppable D Δ Γ Ω)
-    (hclosed : Env.ClosedCycles Ω)
-    (hacyc : Ω.BorrowDepAcyclic)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω')
-    (hhid : Env.HiddenWf Γ Ω)
-    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω'.bindings) :
-    Env.SimInvariant D Δ Γ [] Ω' :=
-  hbindings.simInvariant_of_permissive_hiddenWf hD hwf hdrop hclosed hacyc hfrozen
-    (hbindings.hiddenWf hhid)
-
-private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω')
-    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω'.bindings) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  have hpointwise :
-      List.Forall₂ (BindingRetargets D Δ Γ Ω)
-        Ω.bindings Ω'.bindings :=
-    hbindings.forall₂
-  have hconsΩ₀ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
-  have hwf := (hconsΩ₀ ▸ hinv.core.wellFormedAndLive).mono_allowDead
-  have hwf' := hbindings.wellFormedAndLive hD hwf
-  have hhid : Env.HiddenWf Γ Ω := hconsΩ₀ ▸ hinv.core.hiddenWf
-  refine ⟨⟨hwf',
-    BindingRetargets.anonDroppable
-      hpointwise hinv.core.anonDroppable, hfrozen,
-    (by simpa only [Env.consAnonList_nil] using hbindings.hiddenWf hhid)⟩, ?_,
-    hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
-      hinv.borrowDepAcyclic⟩
-  have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
-  have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles
-  rw [hconsΩ']
-  exact RetargetedBindings.closedCycles hclosed hpointwise
-
 private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2810,42 +2817,6 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}
     BindingRetargets.bindingsWf hpointwise, hall',
     BindingRetargets.anonDroppable hpointwise hinv.core.anonDroppable, hto⟩
 
-/-- Checked retargeting, retaining the actual subtype step and its binding
-    witness for clients that also transport counted dependencies. -/
-theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
-    (hD : D.WellFormed) :
-    ∃ Ω' : Env,
-      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
-      EnvSubtype D Δ Γ Ω Ω' ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧
-      Ω'.toBC = Ω_r' := by
-  obtain ⟨Ω', hbindings, hframes, hto, hfrozen, -⟩ :=
-    Env.exists_retargeted hinv hsub hall hD
-  exact ⟨Ω', hbindings, hbindings.envSubtype hframes,
-    hbindings.simInvariant hD hinv hfrozen, hto⟩
-
-/-- The checked construction changes only the current frame's bindings,
-    retaining the exact original tail, not merely its frame-marker shape. -/
-theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
-    (hD : D.WellFormed) :
-    ∃ out : List (Binder × Value),
-      RetargetedBindings D Δ Γ Ω Ω.loanSet
-        Ω.bindings (Ω.withCurFrame out).bindings ∧
-      EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
-      (Ω.withCurFrame out).toBC = Ω_r' := by
-  obtain ⟨out, hr, hf, ht, ho, -⟩ :=
-    Env.exists_retargeted_withCurFrame hinv hsub hall hD
-  exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho, ht⟩
-
 /-- The named bindings of `Ω` with its current frame replaced by `out` avoid the hidden
     lifetimes in their BC views when the new BC view does and `hidden_wf(Γ, Ω)` holds (the
     outer frames are those of `Ω`). -/
@@ -2865,6 +2836,50 @@ private theorem Env.HiddenWf.withCurFrame_named {Γ : LftCtx} {Ω : Env}
   · refine hhid.2.2 x v ?_
     rw [Ω.bindings_eq_curFrame_append]
     exact List.mem_append_right _ hm
+
+/-- The checked construction changes only the current frame's bindings,
+    retaining the exact original tail, not merely its frame-marker shape. -/
+theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (havoid : ∀ p ∈ Ω_r'.bindings, ∀ z ∈ Γ.hidden, z ∉ p.2.lifetimes)
+    (hD : D.WellFormed) :
+    ∃ out : List (Binder × Value),
+      RetargetedBindings D Δ Γ Ω Ω.loanSet
+        Ω.bindings (Ω.withCurFrame out).bindings ∧
+      EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
+      (Ω.withCurFrame out).toBC = Ω_r' := by
+  obtain ⟨out, hr, hf, ht, ho, hkept⟩ :=
+    Env.exists_retargeted_withCurFrame hinv hsub hall hD
+  have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hhid : Env.HiddenWf Γ Ω := hconsΩ ▸ hinv.core.hiddenWf
+  exact ⟨out, hr, hr.envSubtype hf,
+    hr.simInvariant_of_permissive_hiddenWf hD
+      (hconsΩ ▸ hinv.core.wellFormedAndLive).mono_allowDead
+      (hconsΩ ▸ hinv.core.anonDroppable) (hconsΩ ▸ hinv.closedCycles)
+      hinv.borrowDepAcyclic ho
+      (hhid.of_kept hkept (hhid.withCurFrame_named (ht ▸ havoid))), ht⟩
+
+/-- Checked retargeting, retaining the actual subtype step and its binding
+    witness for clients that also transport counted dependencies. -/
+theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (havoid : ∀ p ∈ Ω_r'.bindings, ∀ z ∈ Γ.hidden, z ∉ p.2.lifetimes)
+    (hD : D.WellFormed) :
+    ∃ Ω' : Env,
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
+      EnvSubtype D Δ Γ Ω Ω' ∧
+      Env.SimInvariant D Δ Γ [] Ω' ∧
+      Ω'.toBC = Ω_r' := by
+  obtain ⟨out, hr, hs, hi, ht⟩ :=
+    Env.exists_retargeted_subtype_withCurFrame hinv hsub hall havoid hD
+  exact ⟨Ω.withCurFrame out, hr, hs, hi, ht⟩
 
 /-- **BC Reorg-Subtype, simulated by a sealed retargeting.** The retargeting of
     `Env.exists_retargeted` runs the plain reflection at `Γ.seal`, so it keeps or drops

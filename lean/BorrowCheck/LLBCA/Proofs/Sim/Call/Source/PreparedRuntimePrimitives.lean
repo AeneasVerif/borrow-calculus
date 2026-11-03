@@ -105,7 +105,8 @@ theorem runtime_subtype_framed
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hs : BC.EnvSubtype D Δ.toBC Γ (E.toBCWithSymbols ν) E_r)
-    (hl : BC.Env.AllValidLifetimes Γ E_r) :
+    (hl : BC.Env.AllValidLifetimes Γ E_r)
+    (havoid : ∀ p ∈ E_r.bindings, ∀ z ∈ Γ.hidden, z ∉ p.2.lifetimes) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γ E_r ν S := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hs
@@ -118,8 +119,14 @@ theorem runtime_subtype_framed
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hl q hq)
+  have havoid₀ : ∀ p ∈ (E_r.substSymbols η.symm).bindings, ∀ z ∈ Γ.hidden,
+      z ∉ p.2.lifetimes := by
+    intro p hp z hz hm
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    rw [bcValue_lifetimes_substSymbols] at hm
+    exact havoid q hq z hz hm
   obtain ⟨bs, hr, hs', hi', hb⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀ hD
+    Env.exists_retargeted_subtype_withCurFrame hi hs₀ hl₀ havoid₀ hD
   have hout : (E.withCurFrame bs).outFrames = E.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame E bs)
   refine ⟨E.withCurFrame bs, η,

@@ -89,6 +89,24 @@ theorem Env.BorrowBound.enlargeMut {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId �
   intro i v hlook
   exact henv₁.write hw₂ (hw₁.enlargeMut_loan_read hbr hl) (fun _ h => h) trivial hlook
 
+/-- `Reorg-DetachDeadBorrow` only changes initial lifetimes, which the bound ignores. -/
+theorem Env.BorrowBound.detach {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
+    {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α' : Lifetime}
+    {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (hb : Ω.BorrowBound R)
+    (hbr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
+    (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs))
+    (hw₁ : EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁)
+    (hw₂ : EnvWrite Ω₁ π_l (.mutLoan vis ℓ α' α' τ_f τs) Ω') :
+    Ω'.BorrowBound R := by
+  have henv₁ : Env.BorrowBound R Ω₁ := by
+    apply hb.write hw₁ hbr
+    · intro a hz
+      simpa only [Value.ZeroBound, Value.zeroLoans] using hz
+    · simpa only [Value.BorrowBound] using hb.read hbr
+  intro i v hlook
+  exact henv₁.write hw₂ (hw₁.detach_loan_read hbr hl) (fun _ h => h) trivial hlook
+
 /-- The reserved counterpart of `Env.BorrowBound.enlargeMut`. -/
 theorem Env.BorrowBound.enlargeRes {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
@@ -709,6 +727,13 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | endLifetimes hgroup _ hendable hΓ hsteps hno hclosed hmetadata =>
       exact hmetadata.borrowBound (hsteps.borrowBound @hb @htrans)
   | enlargeCyclicSets he _ => exact hb.enlargeCyclicSets he
+  | detachDeadBorrow hbr hl hh hv hf hn hw₁ hw₂ hΓ =>
+      exact hb.detach hbr hl hw₁ hw₂
+  | fakeVirtualMutLoan hr he hp hs hw hΓ =>
+      apply hb.write hw hr
+      · intro a hz
+        simpa only [Value.ZeroBound, Value.zeroLoans] using hz
+      · simpa only [Value.BorrowBound] using hb.read hr
 
 /-- The graph bound follows the actual runtime reorganization chain, including
     intermediate states that are not simulation-invariant endpoints. -/

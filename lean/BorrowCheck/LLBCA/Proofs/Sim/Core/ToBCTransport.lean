@@ -285,17 +285,7 @@ theorem LftCtx.HiddenCtxWf.forgettable {D : BC.DeclCtx} (hD : D.WellFormed)
     BC.Forgettable D Δ Γ.toLftCtx Α inside v :=
   (subtypeBlock_leExcept_nl hD h.leExcept h.hidden_not_toBC_live).2.2 hs hw hc hv hΑ
 
-/-! ### Operand and rvalue evaluation -/
-
-/-- Rvalue evaluation in `toBC(Γ)` is rvalue evaluation in `Γ.toLftCtx` when the
-    environment avoids the hidden lifetimes; the result avoids them too. -/
-theorem LftCtx.HiddenCtxWf.evalRv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    (h : Γ.HiddenCtxWf) {Ω : BC.Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω' : BC.Env}
-    (he : BC.EvalRv D Δ Γ.toBC Ω rv τ Ω') (hΩ : BCEnvAvoids Γ.hidden Ω) :
-    BC.EvalRv D Δ Γ.toLftCtx Ω rv τ Ω' ∧ BCEnvAvoids Γ.hidden Ω' ∧
-      BCAvoids Γ.hidden τ := by
-  -- TODO(selfref): O2 rvalue evaluation along the weakening `toBC(Γ) ≤ Γ` except on the hidden lifetimes: operands by `bcEvalOp_of_leExcept`, places by `bcEnvAccess_of_leExcept`, liveness and orderings of the borrow lifetimes (live in `toBC(Γ)`, hence not hidden), `AllValidLifetimes` by `monoLive`, shared borrows by `subtypeBlock_leExcept_nl`; Rv-FnPtr also needs its opening lifetimes `β⃗`, fresh for `toBC(Γ)`, re-chosen fresh for `Γ.toLftCtx` (renaming as in `SubtypeM.fnPtr_of_leExcept`).
-  sorry
+/-! ### Place evaluation -/
 
 theorem LftCtx.HiddenCtxWf.envAccess {Γ : LftCtx} (h : Γ.HiddenCtxWf)
     {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ' : BC.Value} {π : BC.Path}

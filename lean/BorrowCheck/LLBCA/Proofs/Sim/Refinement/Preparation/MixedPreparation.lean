@@ -64,7 +64,7 @@ theorem MatchPreparation.read_box
 
 theorem MatchPreparation.refinement
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : MatchPreparation D Δ Γ Ω Ω') : Refine D Δ Γ Ω Ω' := by
+    (h : MatchPreparation D Δ Γ Ω Ω') : SafeRefine D Δ Γ Ω Ω' := by
   induction h with
   | initial h => exact h.refinement
   | cyclic h => exact h.refinement
@@ -82,7 +82,7 @@ theorem MatchPreparation.snapshot
       MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
       Ω.SnapshotTable D Δ Γ bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
-  obtain ⟨bases, htable, hstep, hinv', himages, hbc⟩ :=
+  obtain ⟨bases, htable, hstep, hsafe, hinv', himages, hbc⟩ :=
     hinv.hiddenCyclicSnapshot hlook
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -92,7 +92,7 @@ theorem MatchPreparation.snapshot
   have hr := v.cyclicSnapshot_repr false hΩ.declsWf
     (hΩ.bindingsWf _ (List.mem_of_getElem? hget))
     (hΩ.snapshot_bounds htable hlook)
-  exact ⟨bases, .cyclic ⟨.step hstep (.refl rfl), Env.CyclicRepr.update hget hr,
+  exact ⟨bases, .cyclic ⟨.step hstep hsafe (.refl rfl), Env.CyclicRepr.update hget hr,
     himages, Env.curFrame_bindings_length_update _ _ _,
     Env.SpineVis.update hget (v.cyclicSnapshot_spineVis bases ∅)⟩, htable, hinv'⟩
 
@@ -315,7 +315,7 @@ theorem MatchPreparation.finish_constructor
       BC.SharedSubtype D Δ.toBC Γ η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.shared_spine hinv hr hs
   obtain ⟨η', hr', hready⟩ := hready

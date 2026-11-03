@@ -24,7 +24,7 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx)
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
-    Γ₀.frozen ⊆ Γ.live →
+    Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
@@ -53,13 +53,13 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx)
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
-    Γ₀.frozen ⊆ Γ.live →
+    Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] E →
     (BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) ∨
-      EnvPendingLayout D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+      EnvPendingLayout D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (instantiateEnvWithSymbols ν₀ σ Ω_s)) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -83,7 +83,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx) (n : Nat
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
-    Γ₀.frozen ⊆ Γ.live →
+    Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
@@ -111,7 +111,7 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx) (n : Nat) : 
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
-    Γ₀.frozen ⊆ Γ.live →
+    Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
@@ -165,7 +165,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx) : Prop :
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame Γ₀ Ω out ∧
-      OutcomeCallerFrame (CallOutputValue D Δ Γ ν f αs τs) Ω out
+      OutcomeCallerFrame (CallOutputValue D Δ ν f αs τs) Ω out
 
 /-- The actual nested-call use has the stronger frozen provenance inclusion,
 not just liveness: liftContext puts all CALL-base live names in its frozen
@@ -190,7 +190,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx) : 
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame Γ₀ Ω out ∧
-      OutcomeCallerFrame (CallOutputValue D Δ Γ ν f αs τs) Ω out
+      OutcomeCallerFrame (CallOutputValue D Δ ν f αs τs) Ω out
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by

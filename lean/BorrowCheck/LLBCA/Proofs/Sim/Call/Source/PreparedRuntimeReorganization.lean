@@ -85,22 +85,23 @@ theorem runtimeSource_lifetime_step
     (hf : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen)
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
-    (hcompat : LftSubstCompat ρ' (liftContext Γ Ξ σ.applyLft))
-    (hfixed : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α)
+    (hcompat : LftSubstCompat ρ' (Γ.lift Ξ σ.applyLft).toLftCtx)
+    (hfixed : ∀ α ∈ (Γ.lift Ξ σ.applyLft).frozen, ρ' α = α)
     (hρhid : ∀ a b, ρ' a = ρ' b → a ∈ Γ.hidden → a = b)
     (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ' = saved)
     (hrt : DirectReorg D Δ (Γ.lift Ξ σ.applyLft) E
       (LftCtx.substLifetimes ρ' (Γ.lift Ξ σ.applyLft)) (E.substLifetimes ρ'))
-    (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-      ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
+    (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+      ((liftContext Γ.toBC Ξ σ.applyLft).substLifetimes ρ')
       ((E.toBCWithSymbols ν).substLifetimes ρ')) :
     ∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-        (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ∧
+      BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (liftContext Γ.toBC (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ (Ω.substLifetimes ρ)) ∧
       PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
         (Γ.lift (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
-  have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
+  have hctx := liftContext_substLifetimes Γ.toBC Ξ σ.applyLft ρ ρ' hc
+    (fun α ha => hcaller α (LftCtx.toBC_live_subset Γ ha))
   have hctxα := lift_substLifetimes (Γ := Γ) (Ξ := Ξ) hc hcaller hΓh
   have hfr := runtime_lifetime_framed S hi hν hf hv hcompat hfixed
     (fun α ha => hcaller α (hΓh ha)) hρhid hsaved hretained hrt
@@ -145,6 +146,10 @@ theorem callee_runtime_direct
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (hlV : ∀ τ ∈ τs, τ.AllValidLifetimes Γ.toBC)
+    (heargsV : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ.toBC)
+    (hfV : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
     (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
@@ -160,13 +165,17 @@ theorem callee_runtime_direct
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+      BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (liftContext Γ.toBC Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
         (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S := by
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hsig α ha))
+  have hmV : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ
+      (liftContext Γ.toBC Ξ σ.applyLft) :=
+    liftContext_source_morphism (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC (fun α ha => Ξ.frozenLive (hsig α ha))
+  have hS := LftCtx.lift_sameLive Γ Ξ σ.applyLft
   have hws := runtimeSource_wellFormed (↑η) θ hσ hwΩ
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
     intro a
@@ -193,6 +202,28 @@ theorem callee_runtime_direct
   have hwa := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν
   have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
     lift_hiddenFrozen hΓ₀ hΓ₀h
+  have hΓw : Γ.HiddenCtxWf := hi.hiddenCtxWf.of_lift hΓh
+  have hwL : ∀ Ξ₁ : BC.LftCtx, (Γ.lift Ξ₁ σ.applyLft).HiddenCtxWf :=
+    fun Ξ₁ => LftCtx.lift_hiddenCtxWf hΓw hσhid Ξ₁
+  have hliftBC : ∀ Ξ₁ : BC.LftCtx,
+      (Γ.lift Ξ₁ σ.applyLft).toBC = liftContext Γ.toBC Ξ₁ σ.applyLft :=
+    fun Ξ₁ => LftCtx.lift_toBC hΓw hσhid Ξ₁
+  have hEavoid : BCEnvAvoids (Γ.lift Ξ σ.applyLft).hidden (E.toBCWithSymbols ν) :=
+    hi.toBC_avoids ν
+  have haccR : ∀ {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path},
+      (∀ β, k ≠ .deref β) →
+      BC.EnvAccess (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν) p k τ π →
+      BC.EnvAccess (Γ.lift Ξ σ.applyLft).toLftCtx (E.toBCWithSymbols ν) p k τ π ∧
+        BCAvoids (Γ.lift Ξ σ.applyLft).hidden τ := by
+    intro p k τ π hk ha
+    rw [← hliftBC Ξ] at ha
+    exact (hwL Ξ).envAccess ha hEavoid (CapaAvoids.of_ne_deref hk)
+  have hvalidR : ∀ {τ : BC.Value}, τ.AllValidLifetimes (liftContext Γ.toBC Ξ σ.applyLft) →
+      τ.AllValidLifetimes (Γ.lift Ξ σ.applyLft).toLftCtx ∧
+        BCAvoids (Γ.lift Ξ σ.applyLft).hidden τ := by
+    intro τ hτ
+    rw [← hliftBC Ξ] at hτ
+    exact ⟨(hwL Ξ).allValid hτ, (hwL Ξ).avoids_of_allValid hτ⟩
   have hΓc : ∀ a b, (⟨a, b⟩ : BC.LftConstraint) ∈ Γ.constraints →
       a ∉ Γ.hidden ∧ b ∉ Γ.hidden := fun a b hc =>
     hi.core.hiddenWf.1.2.2 a b (Finset.mem_union_left _ hc)
@@ -223,8 +254,8 @@ theorem callee_runtime_direct
       (hwrite : BC.EnvWrite Ω π'
         (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω') :
       ∃ Ω_a',
-        BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-          (liftContext Γ Ξ σ.applyLft) Ω_a' ∧
+        BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+          (liftContext Γ.toBC Ξ σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
         PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
           (Γ.lift Ξ σ.applyLft) Ω_a' ν₀ S := by
@@ -237,15 +268,18 @@ theorem callee_runtime_direct
     have hc' := hraw.substSymbolsRec htw.toL htw'.toL htw.1.toLCv
       (BC.Value.ClosedIn.toLCv htw'.closed) (↑η)
     have hl'θ := (allValidLifetimes_substSymbols θ Ξ τ').mpr hl'
-    have hlift := callee_allValid_subst hσty hfallback hcl hl hl'θ
+    have hlift := callee_allValid_subst hσty hfallback hcl hlV hl'θ
     have hl'' := (allValidLifetimes_substSymbols η _ _).mpr hlift
-    have hg' := runtimeSource_access (↑η) θ hm hg
-    have ha' := runtimeSource_access (↑η) θ hm ha
+    obtain ⟨hl''R, hτ'avoid⟩ := hvalidR hl''
+    have hg' := runtimeSource_access (↑η) θ hmV hg
+    have ha' := runtimeSource_access (↑η) θ hmV ha
     simp only [runtimeSourceValue, BC.Value.substSymbols, BC.Value.subst, substCapa] at hg'
     simp only [substCapa] at ha'
     obtain ⟨guard, hga, hguard⟩ := hb.access hg'
     obtain rfl := hguard.eq_of_symbolic_right
     obtain ⟨v, haa, hτ⟩ := hb.access ha'
+    obtain ⟨hgaR, -⟩ := haccR (fun β h => by cases h) hga
+    obtain ⟨haaR, hvavoid⟩ := haccR (fun β h => by cases h) haa
     have hcv := (hτ.compatV hD (envAccess_wellFormedL hwa haa)
       (htw.substSymbols (↑η))).trans hc'
     have hwB := runtimeSource_write (σ := σ) (↑η) θ hwrite
@@ -268,19 +302,21 @@ theorem callee_runtime_direct
       | true => exact .ifThenElse rfl rfl hτ (.refl rfl)
     obtain ⟨E_a, hwrite', hb'⟩ := hb.write hrel hwB
     have hEH : BCEnvAvoids (Γ.lift Ξ σ.applyLft).hidden E_a := by
-      have hH : Γ.hidden = ∅ := by
-        rw [← Finset.subset_empty]
-        intro x hx
-        have hm : x ∈ (Γ.lift Ξ σ.applyLft).hidden ∩ (Γ.lift Ξ σ.applyLft).frozen :=
-          Finset.mem_inter.mpr ⟨hx, liftContext_caller_frozen Γ Ξ σ.applyLft (hΓh hx)⟩
-        rw [hi.hiddenCtxWf.2.1] at hm
-        exact hm
-      intro q _ z hz
-      change z ∈ Γ.hidden at hz
-      rw [hH] at hz
-      exact absurd hz (Finset.notMem_empty z)
+      apply bcEnvWrite_avoids hwrite' hEavoid
+      intro z hz hm
+      cases b with
+      | false =>
+          simp only [Bool.false_eq_true, if_false, BC.Value.lifetimes, Finset.mem_union] at hm
+          rcases hm with hm | hm
+          · exact hτ'avoid z hz hm
+          · exact hvavoid z hz hm
+      | true =>
+          simp only [if_true, BC.Value.lifetimes, Finset.mem_union] at hm
+          rcases hm with hm | hm
+          · exact hvavoid z hz hm
+          · exact hτ'avoid z hz hm
     refine ⟨E_a, ?_, hb', (runtime_conditional_framed S b hi hν hv
-      hga haa hcv hl'' (htw'.substSymbols (↑η)) hwrite' hEH).rebase hagree⟩
+      hgaR haaR hcv hl''R (htw'.substSymbols (↑η)) hwrite' hEH).rebase hagree⟩
     cases b with
     | false => exact .single (.addIfThenElseFalse hga haa hcv hl''
         (htw'.substSymbols (↑η)) hwrite' rfl)
@@ -300,16 +336,17 @@ theorem callee_runtime_direct
         intro hs
         obtain ⟨t, ht, he⟩ := Finset.mem_image.mp hs
         exact hnewraw (η.injective he ▸ ht)
-      have ha' := runtimeSource_access (↑η) θ hm ha
+      have ha' := runtimeSource_access (↑η) θ hmV ha
       simp only [runtimeSourceValue, BC.Value.substSymbols, BC.Value.subst, substCapa] at ha'
       obtain ⟨v, haa, hrel⟩ := hb.access ha'
       obtain rfl := hrel.eq_of_lit_right
+      obtain ⟨haaR, -⟩ := haccR (fun β h => by cases h) haa
       have hw' := runtimeSource_write (σ := σ) (↑η) θ hwrite
       simp only [runtimeSourceValue, BC.Value.substSymbols, BC.Value.subst] at hw'
       obtain ⟨E_a, hwrite', hb'⟩ := hb.write (.refl rfl) hw'
       have hfresh' := hb.symbols ▸ hnew'
       exact ⟨E_a, .single (.freshSymbolic hfresh' haa hwrite' rfl), hb',
-        (runtime_fresh_framed hi hν hv haa hfresh' (hνavoid s) hwrite').rebase hagree⟩
+        (runtime_fresh_framed hi hν hv haaR hfresh' (hνavoid s) hwrite').rebase hagree⟩
   | addIfThenElseTrue hg ha hc hl' hw' hwrite hΓ =>
       subst Ξ'
       exact hcondition true hg ha hc hl' hw' hwrite
@@ -326,7 +363,14 @@ theorem callee_runtime_direct
           (fun _ hc => liftContext_caller_constraint hc))
         (callee_type_variable_wellFormed hσty hw) htypes
         (fun p hp => (hwθ p hp).toWF) hsθ
+      have hsrawV := envSubtype_subst hD f_d.typeVars.toFinset hmV
+        (type_variable_forget_support f_d) (type_variable_names_support f_d)
+        (callee_type_variable_forgettable hD hσty hw hlV hfV
+          (fun _ hc => liftContext_caller_constraint hc))
+        (callee_type_variable_wellFormed hσty hw) htypes
+        (fun p hp => (hwθ p hp).toWF) hsθ
       have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
+      have hsBV := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsrawV
       have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
           (runtimeSourceEnv η θ σ Ω') := by
         intro p hp
@@ -336,11 +380,26 @@ theorem callee_runtime_direct
         exact (allValidLifetimes_substSymbols η _ _).mpr
           (callee_allValid_subst hσty hfallback hcl hl
             ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
+      have hvalidBV : BC.Env.AllValidLifetimes (liftContext Γ.toBC Ξ σ.applyLft)
+          (runtimeSourceEnv η θ σ Ω') := by
+        intro p hp
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+        obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        exact (allValidLifetimes_substSymbols η _ _).mpr
+          (callee_allValid_subst hσty hfallback hcl hlV
+            ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
       have hsactual := hb.subtype_leftV hD (actual_source_wellFormed hi ν) hws hsB
-      exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactual hvalidB), .refl _,
-        (runtime_subtype_framed S hi hν hv hsactual hvalidB).rebase hagree⟩
+      have hsactualV := hb.subtype_leftV hD (actual_source_wellFormed hi ν) hws hsBV
+      exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactualV hvalidBV), .refl _,
+        (runtime_subtype_framed S hi hν hv (hS.envSubtype hsactual)
+          (fun p hp => hS.allValid (hvalidB p hp))
+          (by
+            have hΓw := hi.hiddenCtxWf.of_lift hΓh
+            rw [← LftCtx.lift_toBC hΓw hσhid Ξ] at hvalidBV
+            exact hi.hiddenCtxWf.envAvoids_of_allValid hvalidBV)).rebase hagree⟩
   | subtypeExists =>
-      -- TODO(selfref): O8 a callee's BC Reorg-Subtype-Exists step (hiding callee lifetimes `Α`, revealing `Β`) realized at runtime in the lifted context `Γ.lift Ξ σ`, whose hidden set is the caller's: the lift has no slot for callee-hidden lifetimes.
+      -- TODO(selfref): O8 a callee's BC Reorg-Subtype-Exists step (hiding callee lifetimes `Α`, revealing `Β`) realized at runtime: missing are (1) the result context, `Γ.liftH Ξ' σ H'` with the new hidden set `H' = (Γ.hidden ∖ σ(Β)) ∪ σ(Α)` (`LftCtx.liftH`, `LftCtx.eq_liftH_of_toBC`), which this lemma's statement (`Reorg` to `Γ.lift Ξ' σ`, hidden set `Γ.hidden`) cannot express, so `runtimeSource_lifetime_step` / `callee_runtime_direct` must be restated over `Γ.liftH Ξ σ H` with `H` a parameter; and (2) the fold/unfold reflection of BC's `ExtEnvSubtype` step into LLBCα's Reorg-Subtype-Exists with its `Env.SimInvariant` (the open caller-level case `Reorg/Step.lean`, O4/O8), transported through `σ` and the symbol renaming `θ`.
       sorry
   | equiv hle hge hΩ =>
       subst Ω'
@@ -348,56 +407,61 @@ theorem callee_runtime_direct
         (fun α ha => hle.1 α (Ξ.frozenLive (hsig α ha))) hle
       have hge' := liftContext_le hσlft hfresh
         (fun α ha => Ξ.frozenLive (hsig α ha)) hge
-      have hleα : (Γ.lift Ξ σ.applyLft).Le (Γ.lift Ξ' σ.applyLft) := ⟨hle', rfl⟩
-      have hgeα : (Γ.lift Ξ' σ.applyLft).Le (Γ.lift Ξ σ.applyLft) := ⟨hge', rfl⟩
-      exact ⟨_, .single (.equiv hle' hge' rfl), hb,
+      have hleV : (liftContext Γ.toBC Ξ σ.applyLft).Le (liftContext Γ.toBC Ξ' σ.applyLft) :=
+        liftContext_le (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC (fun α ha => hle.1 α (Ξ.frozenLive (hsig α ha))) hle
+      have hgeV : (liftContext Γ.toBC Ξ' σ.applyLft).Le (liftContext Γ.toBC Ξ σ.applyLft) :=
+        liftContext_le (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC (fun α ha => Ξ.frozenLive (hsig α ha)) hge
+      have hleα : (Γ.lift Ξ σ.applyLft).Le (Γ.lift Ξ' σ.applyLft) :=
+        LftCtx.lift_le hle' hle.2.1
+      have hgeα : (Γ.lift Ξ' σ.applyLft).Le (Γ.lift Ξ σ.applyLft) :=
+        LftCtx.lift_le hge' hge.2.1
+      exact ⟨_, .single (.equiv hleV hgeV rfl), hb,
         E, ν, .single (.equiv hleα hgeα rfl), hi.equiv hleα hgeα (hliftc (Ξ₁ := Ξ')),
         hν, hagree, rfl, hv, .refl _⟩
   | freshLifetime hnew hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α
-      have hn : ¬ BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) :=
+      have hn : ¬ BC.LftLive (Γ.lift Ξ σ.applyLft).toLftCtx (σ.applyLft α) :=
         fun h => hnew.1 ((liftContext_source_live_iff hσlft hfresh
           (fun β hb => Ξ.frozenLive (hsig β hb)) α).mp h)
-      have hnew' : (liftContext Γ Ξ σ.applyLft).fresh (σ.applyLft α) := by
-        refine ⟨hn, fun hf => hn ((liftContext Γ Ξ σ.applyLft).frozenLive hf), ?_⟩
+      have hnV : ¬ BC.LftLive (liftContext Γ.toBC Ξ σ.applyLft) (σ.applyLft α) :=
+        fun h => hnew.1 ((liftContext_source_live_iff (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC
+          (fun β hb => Ξ.frozenLive (hsig β hb)) α).mp h)
+      have hnew' : (Γ.lift Ξ σ.applyLft).toLftCtx.fresh (σ.applyLft α) := by
+        refine ⟨hn, fun hf => hn ((Γ.lift Ξ σ.applyLft).frozenLive hf), ?_⟩
         intro c hc
-        have hc' := (liftContext Γ Ξ σ.applyLft).liveValid c hc
+        have hc' := (Γ.lift Ξ σ.applyLft).liveValid c hc
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
-      have hctxα : Γ.lift (Ξ.addLive α) σ.applyLft =
-          (Γ.lift Ξ σ.applyLft).addLive (σ.applyLft α) := by
-        simp only [LftCtx.addLive, LftCtx.lift, liftContext_addLive]
-      rw [liftContext_addLive, hctxα]
-      exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
+      have hnewV : (liftContext Γ.toBC Ξ σ.applyLft).fresh (σ.applyLft α) := by
+        refine ⟨hnV, fun hf => hnV ((liftContext Γ.toBC Ξ σ.applyLft).frozenLive hf), ?_⟩
+        intro c hc
+        have hc' := (liftContext Γ.toBC Ξ σ.applyLft).liveValid c hc
+        exact ⟨fun he => hnV (he ▸ hc'.1), fun he => hnV (he ▸ hc'.2)⟩
+      rw [liftContext_addLive, LftCtx.lift_addLive]
+      exact ⟨_, .single (.freshLifetime hnewV rfl rfl), hb,
         E, ν, .single (.freshLifetime (Γ := Γ.lift Ξ σ.applyLft) hnew' rfl rfl), hi.addLive hnew',
         hν, hagree, rfl, hv, .refl _⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α β
-      have ha' : BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) :=
+      have ha' : BC.LftLive (liftContext Γ.toBC Ξ σ.applyLft) (σ.applyLft α) :=
         (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
-      have hb'' : BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft β) :=
+      have hb'' : BC.LftLive (liftContext Γ.toBC Ξ σ.applyLft) (σ.applyLft β) :=
         (liftContext_live _ _ _ _).mpr (Or.inr ⟨β, hb', rfl⟩)
-      have hmem : ∀ {γ : Lifetime}, BC.LftLive (liftContext Γ Ξ σ.applyLft) γ →
-          γ ∉ Γ.hidden → BC.LftLive (Γ.lift Ξ σ.applyLft).toBC γ := by
-        intro γ hγ hn
-        simp only [BC.LftLive, LftCtx.toBC, bcLftCtxRecord]
-        split
-        · exact Finset.mem_sdiff.mpr ⟨hγ, hn⟩
-        · exact hγ
-      have haα := hmem ha' (hσhid α)
-      have hbα := hmem hb'' (hσhid β)
-      have hcontext : liftContext Γ (Ξ.addConstraint ⟨α, β⟩) σ.applyLft =
-          (liftContext Γ Ξ σ.applyLft).addConstraint ⟨σ.applyLft α, σ.applyLft β⟩ := by
+      have haα : BC.LftLive (Γ.lift Ξ σ.applyLft).toBC (σ.applyLft α) := by
+        rw [hliftBC Ξ]
+        exact ha'
+      have hbα : BC.LftLive (Γ.lift Ξ σ.applyLft).toBC (σ.applyLft β) := by
+        rw [hliftBC Ξ]
+        exact hb''
+      have hcontext : liftContext Γ.toBC (Ξ.addConstraint ⟨α, β⟩) σ.applyLft =
+          (liftContext Γ.toBC Ξ σ.applyLft).addConstraint ⟨σ.applyLft α, σ.applyLft β⟩ := by
         apply BC.LftCtx.ext
         · rfl
         · rfl
         · simp [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.addConstraint,
             BC.LftConstraint.substLifetimes]
-      have hctxα : Γ.lift (Ξ.addConstraint ⟨α, β⟩) σ.applyLft =
-          (Γ.lift Ξ σ.applyLft).addConstraint ⟨σ.applyLft α, σ.applyLft β⟩ haα hbα := by
-        simp only [LftCtx.addConstraint, LftCtx.lift, hcontext]
-      rw [hcontext, hctxα]
+      rw [hcontext, LftCtx.lift_addConstraint Γ Ξ σ.applyLft α β ha hb' haα hbα]
       exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
         E, ν, .single (.addConstraint haα hbα rfl rfl), hi.addConstraint haα hbα,
         hν, hagree, rfl, hv, .refl _⟩
@@ -423,19 +487,30 @@ theorem callee_runtime_direct
         have hn : γ ≠ σ.applyLft α :=
           fun h => (hfresh.2 α ha).2.2.1 τ hτ (h ▸ hγ)
         exact if_neg hn
-      have hnot' : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
+      have hnotL : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
         intro h
         rcases Finset.mem_union.mp h with h | h
         · exact (hfresh.2 α ha).1 h
         · obtain ⟨γ, hγ, he⟩ := Finset.mem_image.mp h
           exact hnot ((off_signature_subst_unique hσlft hfresh ha he) ▸ hγ)
+      have hnot' : σ.applyLft α ∉ (Γ.lift Ξ σ.applyLft).frozen :=
+        fun h => hnotL (LftCtx.lift_frozen_sub Γ Ξ σ.applyLft h)
+      have hnotV : σ.applyLft α ∉ (liftContext Γ.toBC Ξ σ.applyLft).frozen := by
+        intro h
+        rcases Finset.mem_union.mp h with h | h
+        · exact (hfresh.2 α ha).1 (LftCtx.toBC_live_subset Γ h)
+        · obtain ⟨γ, hγ, he⟩ := Finset.mem_image.mp h
+          exact hnot ((off_signature_subst_unique hσlft hfresh ha he) ▸ hγ)
       have hmap' : ρ' (σ.applyLft α) = σ.applyLft β := by simp only [ρ', if_pos rfl]
       have hfix' : ∀ γ ≠ σ.applyLft α, ρ' γ = γ := fun γ hn => if_neg hn
-      have hfixFrozen : ∀ γ ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' γ = γ :=
+      have hfixFrozen : ∀ γ ∈ (Γ.lift Ξ σ.applyLft).frozen, ρ' γ = γ :=
         fun γ hγ => hfix' γ (fun he => hnot' (he ▸ hγ))
-      have heq' : BC.LftEq (liftContext Γ Ξ σ.applyLft)
+      have heq' : BC.LftEq (Γ.lift Ξ σ.applyLft).toLftCtx
           (some (σ.applyLft α)) (some (σ.applyLft β)) :=
-        ⟨hm.le heq.1, hm.le heq.2⟩
+        ⟨hS.ctxLe.lftLe (hm.le heq.1), hS.ctxLe.lftLe (hm.le heq.2)⟩
+      have heqV : BC.LftEq (liftContext Γ.toBC Ξ σ.applyLft)
+          (some (σ.applyLft α)) (some (σ.applyLft β)) :=
+        ⟨hmV.le heq.1, hmV.le heq.2⟩
       have hρhid : ∀ a b, ρ' a = ρ' b → a ∈ Γ.hidden → a = b := by
         intro a b hab hah
         have hfa : ρ' a = a := hcaller a (hΓh hah)
@@ -451,17 +526,23 @@ theorem callee_runtime_direct
           (LftSubstCompat.of_collapse hmap' heq' hfix') hfixFrozen hρhid hsaved
           (collapse_lift_fixes_caller hfresh ha)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
-          (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
+          (.collapseLifetimes hmap' heqV hnotV hfix' rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
         exists_renaming_lift_framed hσlft hfresh hinj
           (fun α ha => hfixed α (hsig α ha))
-      have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
+      have hfixLift : ∀ α ∈ (Γ.lift Ξ σ.applyLft).frozen, ρ' α = α := by
         intro α ha
         rcases Finset.mem_union.mp ha with ha | ha
-        · exact hcaller α ha
+        · exact hcaller α (Γ.freeze.frozenLive ha)
+        · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
+          rw [hcomm β, hfixed β hb]
+      have hfixLiftV : ∀ α ∈ (liftContext Γ.toBC Ξ σ.applyLft).frozen, ρ' α = α := by
+        intro α ha
+        rcases Finset.mem_union.mp ha with ha | ha
+        · exact hcaller α (LftCtx.toBC_live_subset Γ ha)
         · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
           rw [hcomm β, hfixed β hb]
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
@@ -469,13 +550,16 @@ theorem callee_runtime_direct
           (typeVariables_rename_fixed hσty hfallback hargs) hΓh hi hν hf₀ hv hb
           (LftSubstCompat.of_injective hinj') hfixLift
           (fun a b hab _ => hinj' hab) hsaved hretained
-          (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
+          (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLiftV rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
       subst Ξ'
       rename_i Alpha
       have hwθ := env_wellFormed_substSymbols θ hwΩ
       have hgroup := liftContext_noOutliveFrozen hσlft hfresh hsig hg
+      have hgroupV : BC.NoOutliveFrozen (liftContext Γ.toBC Ξ σ.applyLft)
+          (Alpha.image σ.applyLft) :=
+        liftContext_noOutliveFrozen (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC hsig hg
       have hendθ := hend.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL)
         (fun p hp => (hwΩ p hp).1) θ
       have hendraw : BC.Endable D Δ.toBC
@@ -485,6 +569,13 @@ theorem callee_runtime_direct
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
         exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hg
           hw hl heargs hf (hwθ q hq).toLayout (hendθ q hq)
+      have hendrawV : BC.Endable D Δ.toBC
+          ((liftContext Γ.toBC Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
+          (substEnv σ (Ω.substSymbols θ)) := by
+        intro p hp
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        exact callee_endable_subst (Γ := LftCtx.ofBC Γ.toBC) hD hσlft hσty hfallback hfresh.toBC hsig hg
+          hw hlV heargsV hfV (hwθ q hq).toLayout (hendθ q hq)
       have hfinishθ := hfinish.substSymbols θ
       have hfinishraw : BC.Env.EndLifetimes D
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
@@ -494,45 +585,67 @@ theorem callee_runtime_direct
             callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hw hl hcl _ hZ
               ha hs.2⟩)
           hfinishθ (fun p hp => (hwθ p hp).arityOk)
+      have hfinishrawV : BC.Env.EndLifetimes D
+          ((liftContext Γ.toBC Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
+          (substEnv σ (Ω.substSymbols θ)) (substEnv σ (Ω'.substSymbols θ)) := by
+        exact map_source_relation
+          (fun _ _ hs ha => ⟨hs.1,
+            callee_endLifetimes_subst (Γ := LftCtx.ofBC Γ.toBC) hD hσlft hσty hfallback hfresh.toBC hsig hg hw hlV hcl
+              _ hZ ha hs.2⟩)
+          hfinishθ (fun p hp => (hwθ p hp).arityOk)
       have hendB := hendraw.substSymbolsRec hD
         (fun p hp => (env_wellFormed_subst hσ hwθ p hp).toL)
         (fun p hp => (env_wellFormed_subst hσ hwθ p hp).1) (↑η)
+      have hendBV := hendrawV.substSymbolsRec hD
+        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).toL)
+        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).1) (↑η)
       have hfinishB := hfinishraw.substSymbols (↑η)
+      have hfinishBV := hfinishrawV.substSymbols (↑η)
       have hendactual : BC.Endable D Δ.toBC
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (E.toBCWithSymbols ν) :=
         hb.symm.endable hD hws (actual_source_wellFormed hi ν) hendB
+      have hendactualV : BC.Endable D Δ.toBC
+          ((liftContext Γ.toBC Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
+          (E.toBCWithSymbols ν) :=
+        hb.symm.endable hD hws (actual_source_wellFormed hi ν) hendBV
       have hfinishactual : BC.Env.EndLifetimes D
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω') :=
         hb.endLifetimes_left hfinishB
+      have hfinishactualV : BC.Env.EndLifetimes D
+          ((liftContext Γ.toBC Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
+          (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω') :=
+        hb.endLifetimes_left hfinishBV
       have hdisj : Alpha.image σ.applyLft ∩ (Γ.lift Ξ σ.applyLft).hidden = ∅ := by
         apply Finset.eq_empty_of_forall_notMem
         intro γ hγ
         obtain ⟨hγa, hγh⟩ := Finset.mem_inter.mp hγ
         obtain ⟨α, -, rfl⟩ := Finset.mem_image.mp hγa
         exact hσhid α hγh
+      have hSk := hS.killSet (Alpha.image σ.applyLft)
       have hrt : PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
           ((Γ.lift Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (runtimeSourceEnv η θ σ Ω') ν S :=
-        runtime_end_framed (Γ := Γ.lift Ξ σ.applyLft) S hi hν hf₀ hv hgroup hdisj
-          hendactual hfinishactual
-      have hbc : BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-          ((liftContext Γ Ξ σ.applyLft).endLifetimes (Alpha.image σ.applyLft))
+        runtime_end_framed (Γ := Γ.lift Ξ σ.applyLft) S hi hν hf₀ hv
+          (hS.noOutliveFrozen (LftCtx.lift_frozen_sub Γ Ξ σ.applyLft) hgroup) hdisj
+          (hSk.envEndable hendactual) (hSk.envEndLifetimes hfinishactual)
+      have hbc : BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+          ((liftContext Γ.toBC Ξ σ.applyLft).endLifetimes (Alpha.image σ.applyLft))
           (runtimeSourceEnv η θ σ Ω') :=
-        .single (.endLifetimes hgroup hendactual hfinishactual rfl)
+        .single (.endLifetimes hgroupV hendactualV hfinishactualV rfl)
       have hresult := And.intro hbc (And.intro (BC.Env.LayoutEquivalent.refl (D := D)
         (runtimeSourceEnv η θ σ Ω')) (hrt.rebase hagree))
-      have hkeep : (Γ.lift Ξ σ.applyLft).hidden ∩
-          ((Γ.lift Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).live =
-          (Γ.lift Ξ σ.applyLft).hidden :=
-        Finset.inter_eq_left.mpr (fun η hη => hi.core.hiddenWf.hidden_live_killSet hdisj η hη)
+      have hkeep : (Γ.lift Ξ σ.applyLft).hidden ⊆
+          ((Γ.lift Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).live :=
+        fun η hη => hi.core.hiddenWf.hidden_live_killSet hdisj η hη
       have hctxα : (Γ.lift Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
-          Γ.lift (Ξ.killSet Alpha) σ.applyLft := by
-        have hk := liftContext_killSet hσlft hfresh hsig hg
-        simp only [LftCtx.killSet, LftCtx.lift] at hkeep ⊢
-        rw [hkeep, hk]
-      rw [← liftContext_killSet hσlft hfresh hsig hg, ← hctxα]
+          Γ.lift (Ξ.killSet Alpha) σ.applyLft :=
+        LftCtx.lift_killSet hσhid (liftContext_killSet hσlft hfresh hsig hg) hkeep
+      have hkV : (liftContext Γ.toBC Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
+          liftContext Γ.toBC (Ξ.killSet Alpha) σ.applyLft :=
+        liftContext_killSet (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC hsig hg
+      rw [← hkV, ← hctxα]
       exact ⟨_, hresult⟩
 
 end BorrowCheck.LLBCA.Call

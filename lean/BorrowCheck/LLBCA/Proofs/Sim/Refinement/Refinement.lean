@@ -11,6 +11,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsInvari
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
+public import BorrowCheck.BC.Proofs.ExtSubtypingLayout
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
 
 @[expose] public section
 
@@ -45,6 +47,19 @@ theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
   · obtain ⟨b, old, hget, hwf, hal, hmb, hsb, hforget, hfrozen⟩ := h
     exact hf.update hlook (fun _ => hfrozen (Nat.le_of_not_gt hi))
 
+/-- `CheckBinding.outerFramesFrozen` for the framing rule: a root replacement that lists no new
+    hidden lifetime respects it, provided an outer root is replaced by a value satisfying it
+    (the outer-frame clause of `CheckBinding` restated in the framing-rule vocabulary). -/
+theorem Env.OuterFramesViewFrozen.checkedUpdate {Γ : LftCtx} {Ω : Env} {i : Nat}
+    {v v' : Value} (hlook : Ω.lookup i = some v) (hf : Env.OuterFramesViewFrozen Γ Ω)
+    (hlists : (Ω.update i v').hiddenLists ⊆ Ω.hiddenLists)
+    (hnew : Ω.curFrame.bindings.length ≤ i →
+      v'.toBC.lifetimes ⊆ Γ.frozen ∧ v'.InitsFrozen Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists)) :
+    Env.OuterFramesViewFrozen Γ (Ω.update i v') := by
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · exact hf.update_of_lt hi hlists
+  · exact hf.update hlook hlists (fun _ _ _ _ => hnew (Nat.le_of_not_gt hi))
+
 /-- A checked root replacement supplies local guards for every output binding;
     all outgoing pointers here are still checked against the source. -/
 theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -69,6 +84,13 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
       hanon hp⟩
   · exact ⟨hwf', hal, hmb, hsb, hforget⟩
 
+/-- The per-step fact of a refinement step from `Ω` to `Ω'` that the generators do not
+    provide: `hidden_wf` is preserved. The construction sites establish it from the hidden
+    lists kept or dropped binding-wise and the named BC views of `Ω'` avoiding the hidden
+    lifetimes (`Env.HiddenWf.of_kept`). Proof-only. -/
+def DirectRefine.HiddenSafe (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
+  Env.HiddenWf Γ Ω → Env.HiddenWf Γ Ω'
+
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. This includes anonymous and outer-frame bindings. -/
 theorem DirectRefine.physical_preserves
@@ -78,7 +100,8 @@ theorem DirectRefine.physical_preserves
     (hlook : Ω.lookup i = some v)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
-    (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hsafe : DirectRefine.HiddenSafe Γ Ω Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -95,9 +118,10 @@ theorem DirectRefine.physical_preserves
     RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
   have hΩ := hwrite.root_eq hlook
   subst Ω'
-  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
-    (by simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf)
+  have hhid : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  exact hbindings.simInvariant_of_permissive_hiddenWf hwf.declsWf hwf.mono_allowDead
+    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf (hsafe hhid)
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -216,7 +240,9 @@ theorem DirectRefine.current_preserves
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
-    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hnamed : ∀ (x : String) (w : Value), (.named x, w) ∈ Ω'.bindings →
+      w.toBC.lifetimes ∩ Γ.hidden = ∅) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -243,8 +269,14 @@ theorem DirectRefine.current_preserves
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
-  · -- TODO(selfref): O1 `hidden_wf(Γ, Ω[i ↦ v'])` after a current-view refinement write: `CurrentViews` keeps every hidden list (and moves BC views down only), so the ADT reads and named BC views are those of `Ω` up to subtyping (needs a read correspondence for `EnvWrite.currentViews` and `lifetimes_nl` monotonicity along the BC step).
-    sorry
+  · have hhid : Env.HiddenWf Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+    rw [Env.consAnonList_nil]
+    refine hhid.transferLists id ?_ (fun _ _ he => he) hnamed
+    intro π T n cons αs? τs υs ηs τ_h_0? hr
+    obtain ⟨r, hr', hrel⟩ := henv.read_back hr
+    obtain ⟨cs, rfl, -⟩ := hrel.symm.adt
+    exact ⟨T, n, cons, αs?, τs, cs, τ_h_0?, hr'⟩
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
 
@@ -268,7 +300,9 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
     (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
-    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hnamed : ∀ (x : String) (w : Value), (.named x, w) ∈ Ω'.bindings →
+      w.toBC.lifetimes ∩ Γ.hidden = ∅) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -292,8 +326,14 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
-  · -- TODO(selfref): O1 `hidden_wf(Γ, Ω[i ↦ v'])` after a cyclic-representation refinement write: `CyclicRepr` keeps every hidden list and pin (EqModComp), so the ADT reads are those of `Ω`, and the named BC view is unchanged (needs a read correspondence for `EnvWrite.cyclicRepr`).
-    sorry
+  · have hhid : Env.HiddenWf Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+    rw [Env.consAnonList_nil]
+    refine hhid.transferLists id ?_ (fun _ _ he => he) hnamed
+    intro π T n cons αs? τs υs ηs τ_h_0? hr
+    obtain ⟨r, hr', hrel⟩ := henv.read_back hr
+    obtain ⟨q, αs₀, cs, rfl, -, -⟩ := hrel.invert_back
+    exact ⟨T, n, q, αs₀, τs, cs, τ_h_0?, hr'⟩
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
 
@@ -305,31 +345,220 @@ theorem DirectRefine.cyclic_preserves
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
     (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
-    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hnamed : ∀ (x : String) (w : Value), (.named x, w) ∈ Ω'.bindings →
+      w.toBC.lifetimes ∩ Γ.hidden = ∅) :
     Env.SimInvariant D Δ Γ [] Ω' := by
-  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hroot
+  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hroot hnamed
+
+/-- A cyclic step whose new root adds no lifetime to the BC view of the old root preserves
+    `hidden_wf`: every ADT read of the new root comes back to an ADT read of the old root
+    with the same list. -/
+theorem DirectRefine.cyclic_hiddenSafe
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    {i : Nat} {v v' : Value}
+    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hlft : v'.toBC.lifetimes ⊆ v.toBC.lifetimes) :
+    DirectRefine.HiddenSafe Γ Ω Ω' := by
+  intro hhid
+  have henv := hroot.cyclicRepr hlook hrel
+  have hΩ := hroot.root_eq hlook
+  subst Ω'
+  obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
+  simp only at heq
+  subst old
+  refine hhid.transferLists id ?_ (fun _ _ he => he) (hhid.named_update hget hlft)
+  intro π T n cons αs? τs υs ηs τ_h_0? hr
+  obtain ⟨r, hr', hrel'⟩ := henv.read_back hr
+  obtain ⟨q, αs₀, cs, rfl, -, -⟩ := hrel'.invert_back
+  exact ⟨T, n, q, αs₀, τs, cs, τ_h_0?, hr'⟩
+
+/-- A write of a value without ADT whose BC view adds no lifetime to the BC view of the
+    overwritten value preserves `hidden_wf`. -/
+theorem EnvWrite.leaf_hiddenSafe {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwrite : EnvWrite Ω π new Ω') (hread : EnvRead Ω π old)
+    (hnew : ∀ S T n c a t u ηs p, ¬ Read new S (.adt T n c a t u ηs p))
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    DirectRefine.HiddenSafe Γ Ω Ω' := by
+  intro hhid
+  cases hwrite with
+  | @base root out hlook hw hΩ =>
+      subst Ω'
+      obtain ⟨⟨b, v⟩, hget, hv⟩ := Option.map_eq_some_iff.mp hlook
+      simp only at hv
+      subst v
+      have hr : Read root π.projs old := by
+        cases hread with
+        | base hlook' hr =>
+            cases Option.some.inj (hlook.symm.trans hlook')
+            exact hr
+      have hsubset := hw.toBC_lifetimes_subset_of (S := ∅) hr
+        (by simpa only [Finset.union_empty] using hlft)
+      rw [Finset.union_empty] at hsubset
+      exact hhid.update_of_subset hget (hw.listsKept_noAdt hnew) hsubset
+
+private theorem values_closed_of_mem {τs : List BC.Value} {τ : BC.Value}
+    (hc : BC.Values.ClosedIn [] τs) (hm : τ ∈ τs) : τ.Closed := by
+  induction τs with
+  | nil => exact absurd hm List.not_mem_nil
+  | cons σ τs ih =>
+      rcases List.mem_cons.mp hm with rfl | hm
+      · exact hc.1
+      · exact ih hc.2 hm
+
+/-- The constructor view `T::c(field_types(T_d, c, α⃗, τ⃗, []))` of a closed ADT type
+    `T⟨α⃗, τ⃗⟩` mentions no lifetime outside it (in `lifetimes_nl`). -/
+theorem BC.Value.cons_fieldTypes_lifetimes_subset {D : BC.DeclCtx} (hD : D.WellFormed)
+    {T : String} {T_d : BC.TypeDecl} (hd : D.HasTypeDecl T T_d) {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hcl : (BC.Value.adt T αs τs).Closed) :
+    (BC.Value.cons T c τs (T_d.fieldTypes c αs τs [])).lifetimes ⊆
+      (BC.Value.adt T αs τs).lifetimes := by
+  intro x hx
+  simp only [BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+    false_or] at hx
+  obtain ⟨τ, hτ, hxτ⟩ := hx
+  have hτs : ∀ τ ∈ τs, τ.Closed := fun τ hm => values_closed_of_mem hcl.2 hm
+  rcases BC.TypeDecl.fieldTypes_lifetimes hD hd hτs hτ hxτ with h | h | ⟨τ', hτ', h⟩
+  · simp only [BC.Value.lifetimes, coeLft_eq_map, Finset.mem_union, List.mem_toFinset,
+      List.mem_flatMap, List.mem_map]
+    exact Or.inl ⟨_, ⟨some x, h, rfl⟩, by simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]⟩
+  · simp at h
+  · simp only [BC.Value.lifetimes, Finset.mem_union, BC.Values.mem_foldl_lifetimes_iff,
+      Finset.notMem_empty, false_or]
+    exact Or.inr ⟨τ', hτ', h⟩
+
+/-- A shared borrow reads no ADT. -/
+theorem Value.shrBorrow_noAdt {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value}
+    {α : Option Lifetime} :
+    ∀ S T n c a t u ηs p, ¬ Read (.shrBorrow ℓ α₀ τ₀ α τ) S (.adt T n c a t u ηs p) := by
+  intro S T n c a t u ηs p hr
+  cases S with
+  | nil => cases hr.det (.base rfl rfl)
+  | cons e S =>
+      obtain ⟨w, hc, -⟩ := Read.cons_iff.mp hr
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
+
+/-- Place projection only reaches types whose lifetimes occur in the projected type. -/
+theorem BC.Access.lifetimes_subset {Γ : BC.LftCtx} {τ τ' : BC.Value} {P : List BC.Proj}
+    {k : BC.Capa} {Pi : BC.PathElems} (h : BC.Access Γ τ P k τ' Pi) :
+    τ'.lifetimes ⊆ τ.lifetimes := by
+  induction h with
+  | base hP hout hPi =>
+      subst hout
+      exact Finset.Subset.refl _
+  | derefBox hv hP hPi hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes]
+      exact ih hx
+  | derefMutBorrow hv hP hPi hk hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inr (ih hx)
+  | derefSharedBorrow hv hP hPi hk hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inr (ih hx)
+  | enterMutableLoan hv hdead hP hPi hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inr (ih hx)
+  | enterSharedLoan hv hk hP hPi hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inr (ih hx)
+  | enterReservedLoan hv hl hk hP hPi hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inl (Or.inl (Or.inr (ih hx)))
+  | fieldTuple hv hget hP hPi hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+        false_or]
+      exact ⟨_, List.mem_of_getElem? hget, ih hx⟩
+  | fieldCons hv hget hP hPi hacc ih =>
+      subst hv
+      intro x hx
+      simp only [BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+        false_or]
+      exact ⟨_, List.mem_of_getElem? hget, ih hx⟩
+
+/-- Writing the constructor view `T::c(field_types(T_d, c, α⃗, τ⃗, []))` over a closed ADT
+    type `T⟨α⃗, τ⃗⟩` reached by place projection from `τ` adds no lifetime to `τ`. -/
+theorem BC.Write.cons_fieldTypes_lifetimes_subset {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Γ : BC.LftCtx} {τ τ' : BC.Value} {Q : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
+    {T : String} {T_d : BC.TypeDecl} (hd : D.HasTypeDecl T T_d) {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hcl : τ.Closed) (hacc : BC.Access Γ τ Q k (.adt T αs τs) Pi)
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ') :
+    τ'.lifetimes ⊆ τ.lifetimes := by
+  intro z hz
+  rcases bcWrite_lifetimes hwr z hz with h | h
+  · exact h
+  · exact BC.Access.lifetimes_subset hacc
+      (BC.Value.cons_fieldTypes_lifetimes_subset hD hd (hacc.closed hcl) h)
 
 /-- Universal preservation for all four checked generators. -/
 theorem DirectRefine.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : DirectRefine D Δ Γ Ω Ω')
+    (h : DirectRefine D Δ Γ Ω Ω') (hsafe : DirectRefine.HiddenSafe Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
+  have hhid : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  have hnamed := (hsafe hhid).2.2
   cases h with
   | physical hlook hs hc hw =>
-      exact DirectRefine.physical_preserves hinv hlook hs hc hw
+      exact DirectRefine.physical_preserves hinv hlook hs hc hw hsafe
   | initial hlook hr hs hcurrent hw hc hroot =>
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
-      exact DirectRefine.current_preserves hinv hlook hspine hs hw hc hroot
+      exact DirectRefine.current_preserves hinv hlook hspine hs hw hc hroot hnamed
   | cyclic hlook hr hc hp hw =>
-      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hw
+      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hw hnamed
+
+/-- Checked environment refinement whose every step preserves `hidden_wf`
+    (`DirectRefine.HiddenSafe`): the refinements the simulation builds. Proof-only. -/
+inductive SafeRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+    Env → Env → Prop where
+  | refl : ∀ {Ω Ω' : Env},
+      Ω' = Ω →
+      SafeRefine D Δ Γ Ω Ω'
+  | step : ∀ {Ω₀ Ω₁ Ω₂ : Env},
+      DirectRefine D Δ Γ Ω₀ Ω₁ →
+      DirectRefine.HiddenSafe Γ Ω₀ Ω₁ →
+      SafeRefine D Δ Γ Ω₁ Ω₂ →
+      SafeRefine D Δ Γ Ω₀ Ω₂
+
+theorem SafeRefine.toRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    (h : SafeRefine D Δ Γ Ω Ω') : Refine D Δ Γ Ω Ω' := by
+  induction h with
+  | refl heq => exact .refl heq
+  | step hstep _ _ ih => exact .step hstep ih
+
+theorem SafeRefine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω₁ Ω₂ : Env} (h : SafeRefine D Δ Γ Ω Ω₁) (h' : SafeRefine D Δ Γ Ω₁ Ω₂) :
+    SafeRefine D Δ Γ Ω Ω₂ := by
+  induction h with
+  | refl heq =>
+      subst_vars
+      exact h'
+  | step hstep hsafe htail ih => exact .step hstep hsafe (ih h')
 
 /-- Every finite checked refinement chain preserves the unchanged simulation
     invariant and the counted borrow-dependency acyclicity condition. -/
-theorem Refine.preserves
+theorem SafeRefine.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : Refine D Δ Γ Ω Ω')
+    (h : SafeRefine D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   revert hinv
@@ -338,9 +567,9 @@ theorem Refine.preserves
       intro hinv
       subst_vars
       exact hinv
-  | step hstep htail ih =>
+  | step hstep hsafe htail ih =>
       intro hinv
-      exact ih (hstep.preserves hinv)
+      exact ih (hstep.preserves hsafe hinv)
 
 /-- A selected physical retarget below a named current-frame binding is an
     actual checked refinement step. The existing binding retarget proof
@@ -357,10 +586,13 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
-    Refine D Δ Γ Ω Ω' := by
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    SafeRefine D Δ Γ Ω Ω' := by
   have hbindings :=
     hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
+  have hsafe : DirectRefine.HiddenSafe Γ Ω Ω' := fun hhid =>
+    hwrite.retarget_hiddenWf hwf hhid hread hsub hback halNew hlft
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
@@ -381,7 +613,7 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hlt : π.pos < Ω.curFrame.bindings.length := by
         rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
         exact hfind.1
-      refine .step (.physical hlook hs ?_ (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+      refine .step (.physical hlook hs ?_ (.base hlook (.base rfl rfl) rfl)) hsafe (.refl rfl)
       refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_⟩
       · intro hAnon
         rw [hnamed] at hAnon

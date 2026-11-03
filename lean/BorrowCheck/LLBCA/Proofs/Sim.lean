@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransportRv
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.HiddenWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.OfBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Fuel

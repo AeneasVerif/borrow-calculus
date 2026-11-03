@@ -36,6 +36,36 @@ theorem popFrame_var_frozen_held {Γ₀ : LftCtx} {held : List Value} {Ω : Env}
   rw [← hval] at hr
   exact hvars q hq hr
 
+/-- Restoring the caller's invariant at a context `Γ` after a call, given the frozen
+provenance of the opaque payloads and the frozen outer frames directly at `Γ`.
+The caller may resume in a context other than its own (`Γ ◁ Γ_b`). -/
+theorem restore_call_return_framed_of
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : LftCtx}
+    {held : List Value} {saved Ω_r : Env}
+    (hΓ : Γ_b.Le Γ.freeze)
+    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ)
+    (hframe : FrameTransport saved Ω_r.outFrames)
+    (ho : Env.OuterFramesFrozen Γ Ω_r.popFrame)
+    (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
+    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2)
+    (hhid : Env.HiddenWf Γ (Env.consAnonList held Ω_r.popFrame)) :
+    Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
+      Ω_r.popFrame.toBC = saved.toBC ∧
+      FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
+      (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  have hi := popFrame_invariant_held hinv hd
+  have hv := popFrame_var_frozen_held hvars
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho hhid hi
+  refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
+  rw [popFrame_outFrames]
+  exact hframe.outFrames
+
 /-- The constructed caller transport supplies the exact popped image and
 original older-frame validity. Restore the unchanged full caller invariant
 while retaining every held result and its already-counted dependency graph. -/
@@ -58,19 +88,11 @@ theorem restore_call_return_framed
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
       (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hi := popFrame_invariant_held hinv hd
-  have hv := popFrame_var_frozen_held hvars
-  have hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ := by
-    intro b hb P name w hr
-    exact Value.FrozenIn.mono hf (hv b hb hr)
-  have ho : Env.OuterFramesFrozen Γ Ω_r.popFrame := by
-    unfold Env.OuterFramesFrozen
+  refine restore_call_return_framed_of hΓ hcon hty hvars ?_ hframe ?_ hinv hd hhid
+  · intro b hb P name w hr
+    exact Value.FrozenIn.mono hf (popFrame_var_frozen_held hvars b hb hr)
+  · unfold Env.OuterFramesFrozen
     rw [popFrame_outFrames]
     exact hframe.outerFramesFrozen houter
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho hhid hi
-  refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
-  rw [popFrame_outFrames]
-  exact hframe.outFrames
 
 end BorrowCheck.LLBCA.Call

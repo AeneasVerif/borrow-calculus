@@ -196,7 +196,7 @@ theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ (Γ₀.lift Ξ σ) held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hacc : BC.EnvAccess (liftContext Γ₀ Ξ σ) Ω.toBC p .immut τ π)
+    (hacc : BC.EnvAccess (Γ₀.lift Ξ σ) Ω.toBC p .immut τ π)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       EvalOp D Δ (Γ₀.lift Ξ σ) (Env.consAnonList held Ω)
@@ -206,10 +206,10 @@ theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) :=
   opCopy_sim_held_framed
-    (fun _ hf => liftContext_caller_frozen Γ₀ Ξ σ (Γ₀.frozenLive hf))
+    (fun _ hf => Finset.mem_union_left _ (Finset.mem_union_right _ hf))
     (Finset.union_subset_union
-      (fun _ hf => liftContext_caller_frozen Γ₀ Ξ σ (Γ₀.frozenLive hf)) subset_rfl)
-    (fun _ hc => liftContext_caller_constraint hc) hty hinv hvars hacc hcopy
+      (fun _ hf => Finset.mem_union_left _ (Finset.mem_union_right _ hf)) subset_rfl)
+    (fun _ hc => .assum (LftCtx.lift_caller_constraint hc)) hty hinv hvars hacc hcopy
 
 end BorrowCheck.LLBCA.Call
 

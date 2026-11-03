@@ -127,7 +127,7 @@ $#platest($tau_f$, $tau_s$)$. Since $tau_f :: tau_s$ is nonempty, this operation
 is total. Sequence extension uses prefix inclusion, written
 $#pprefix($tau_s$, $tau'_s$)$.
 Shared borrows point to a uniquely identified shared loan.
-In a mutable loan, $alpha_0$ is the immutable initial lifetime agreed with
+In a mutable loan, $alpha_0$ is the initial lifetime agreed with
 the matching mutable borrow, while $alpha$ is the current loan lifetime.
 The type $tau_f$ is the base future type and $tau_s$ records every subsequent
 future-type view. A mutable borrow stores the same $alpha_0$ and an optional
@@ -192,7 +192,55 @@ $
     #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)) \
 & quad and (#jtycopy($Delta$, $a$) arrow.r.double #pcopyable($cal(D)$, $#tobc($Delta$)$, $tau$))
 $
-In $#pvaluefrozen($Gamma$, $v$)$, the hidden lifetimes (@sec-llbca-lifetime-contexts) count as frozen.
+A type-variable value only constrains what BC sees of its payload, and the initial lifetimes of
+the visible loans and borrows:
+$
+  #pvaluefrozen($Gamma$, $v$) ::= #pfrozenlfts($Gamma$, $#tobc($v$)$)
+    and #pinitsfrozen($Gamma$, $emptyset$, $v$)
+$
+where $#pfrozenlfts($Gamma$, $tau$)$ holds when every lifetime of $tau$ outside layout
+annotations is a frozen lifetime of $Gamma$ (not $emptyset$), and, for a set $X$ of lifetimes
+allowed as initial lifetimes of the mutable borrows that BC sees as dead:
+#[
+  #show math.equation: set block(breakable: true)
+$
+  & #pinitsfrozen($Gamma$, $X$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avvar($a$, $v$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avbot($v^?$, $tau$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avdsb($alpha^?$, $tau_0$, $tau$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= #kw("true") \
+  & #pinitsfrozen($Gamma$, $X$, $(#ov($v_i$))$) ::= forall i, thin #pinitsfrozen($Gamma$, $X$, $v_i$) \
+  & #pinitsfrozen($Gamma$, $X$, $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $tau^?_(h,0)$)$)
+    ::= forall k, thin #pinitsfrozen($Gamma$, $X$, $upsilon_k$) \
+  & #pinitsfrozen($Gamma$, $X$, $#avbox($v$)$) = #pinitsfrozen($Gamma$, $X$, $#avfml($alpha^?$, $v$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) \
+  & quad = #pinitsfrozen($Gamma$, $X$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
+    ::= #pinitsfrozen($Gamma$, $X$, $v$) \
+  & #pinitsfrozen($Gamma$, $X$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
+    ::= (alpha_0 in Gamma.#kw("frozen") or (alpha^? = emptyset and alpha_0 in X))
+      and #pinitsfrozen($Gamma$, $X$, $v_c$) \
+  & #pinitsfrozen($Gamma$, $X$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    ::= alpha^? = emptyset or alpha_0 in Gamma.#kw("frozen") \
+  & #pinitsfrozen($Gamma$, $X$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    = #pinitsfrozen($Gamma$, $X$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    ::= alpha_0 in Gamma.#kw("frozen") \
+  & #pinitsfrozen($Gamma$, $X$, $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)
+    ::= alpha_0 in Gamma.#kw("frozen") and beta_0 in Gamma.#kw("frozen") \
+  & #pinitsfrozen($Gamma$, $X$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
+  & quad ::= alpha_0 in Gamma.#kw("frozen") and beta_0 in Gamma.#kw("frozen")
+    and (#kw("res") arrow.r.double #pinitsfrozen($Gamma$, $X$, $v_c$)) \
+  & #pinitsfrozen($Gamma$, $X$, $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+    ::= beta_0 in Gamma.#kw("frozen")
+$
+]
 
 *Function pointers:*
 A function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$ stores the
@@ -312,12 +360,12 @@ value it is about to overwrite into an anonymous binding (@sec-llbca-statements)
 We push an #eframe whenever we enter a function body.
 When relating an #llbca environment to a BC environment, the BC environment only
 talks about the current frame (there is thus no notion of frame in BC).
-What makes this work is that we require all the lifetimes used outside of the
-current frame to be frozen, except the lifetimes of hidden shared loans, the
-sets $Alpha_c$ stored in cyclic values and the hidden lifetimes
-(@sec-llbca-lifetime-contexts): this
+What makes this work is that we require, for every named binding $(x |-> v)$ outside of the
+current frame, $#plftsnl($#tobc($v$)$) subset.eq Gamma.#kw("frozen")$ and
+$#pinitsfrozen($Gamma$, $#lhidden($Gamma$) without #phiddenlists($Omega$)$, $v$)$
+(defined with type-variable values): this
 way we make sure that reorganization leaves the BC view of the frame untouched
-(this is our "framing rule").
+(this is our "framing rule"); the other lifetimes of the outer frames need only be valid.
 
 = Type-variable context
 
@@ -363,7 +411,9 @@ $
     #kw("hidden") = #lhidden($Gamma'$)}
 $
 We write $#phiddenlists($v$)$ for the set of the lifetimes of the hidden lists of the ADT
-values occurring in $v$ (the values $w$ such that $#jreadty($v$, $Pi$, $w$)$ for some $Pi$).
+values occurring in $v$ (the values $w$ such that $#jreadty($v$, $Pi$, $w$)$ for some $Pi$),
+and $#phiddenlists($Omega$)$ for the union of the sets $#phiddenlists($v$)$ over the bindings
+$(b |-> v) in #ebindings($Omega$)$.
 
 The hidden lifetimes are *well formed* in $Gamma$ and $Omega$, written
 $#phiddenwf($Gamma$, $Omega$)$, if:
@@ -1088,7 +1138,7 @@ Sequences of values are converted pointwise.
 
 *Definition (shared core view):*
 $#psharedcore($v$)$ is the BC type giving the shared view of $v$ fixed when
-its borrows were created: borrows use their initial lifetime and pinned initial
+its borrows were created (up to Reorg-DetachDeadBorrow): borrows use their initial lifetime and pinned initial
 views, loans their initial lifetime and base future type, and wrappers that are
 invisible to BC are transparent.
 #[
@@ -4018,8 +4068,8 @@ For environments, *all* the bindings are checked, named and anonymous, in every 
 
 #info[
   `Reorg-EndLifetimes` only requires the borrows that die to be able to give
-  back. #llbca values carry concrete lifetimes ($alpha_0$, $beta_0$) that never
-  change, so a borrow whose BC lifetime was forgotten ($emptyset$) still dies
+  back. #llbca values carry concrete lifetimes ($alpha_0$, $beta_0$) that only
+  renamings and Reorg-DetachDeadBorrow change, so a borrow whose BC lifetime was forgotten ($emptyset$) still dies
   exactly when its concrete lifetime dies, and is still checked; BC only sees
   the views, and must conservatively require the whole environment to be
   endable. This matters because `Reorg-Subtype` can make the whole environment
@@ -4191,6 +4241,38 @@ it is lifted to environments as $#prelabel($sigma$, $Omega$)$. Layout annotation
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Reorg-DetachDeadBorrow],
+      $#jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $emptyset$, $tau_(p,0)$, $tau_p$, $v_c$)$)
+        quad #jread($Omega$, $pi_l$,
+          $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha_0$, $tau_f$, $tau_s$)$)$,
+      $alpha_0 in #lhidden($Gamma$)
+        quad forall pi'. thin pi' pconcat [ploan] prec.eq pi_l arrow.r.double
+          not exists alpha_1, alpha_2, v, tau, tau'_s. thin
+          #jread($Omega$, $pi'$, $#avvml($alpha_1$, $alpha_2$, $v$, $tau$, $tau'_s$)$)$,
+      $#palpha_not_in($alpha'$, $Gamma$)
+        quad alpha' in.not #plfts($Omega$)$,
+      $#jwrite($Omega$, $pi_b$, $#avmb($ell$, $alpha'$, $emptyset$, $tau_(p,0)$, $tau_p$, $v_c$)$, $Omega_1$)
+        quad #jwrite($Omega_1$, $pi_l$,
+          $#avml($#kw("vis")$, $ell$, $alpha'$, $alpha'$, $tau_f$, $tau_s$)$, $Omega'$)$,
+      $Gamma' = {#kw("live") = Gamma.#kw("live") union {alpha'}, thin
+        #kw("frozen") = Gamma.#kw("frozen"), thin
+        #kw("constraints") = Gamma.#kw("constraints"), thin
+        #kw("hidden") = #lhidden($Gamma$) union {alpha'}}$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-FakeVirtualMutLoan],
+      $#jread($Omega$, $pi$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+        quad #jread($Omega$, $pi_e$, $#avbot($#psome($w$)$, $tau_b$)$)
+        quad pi_e pconcat [pbot] prec.eq pi$,
+      $forall pi', w'. thin (pi_e pconcat [pbot] prec.eq pi' and pi' prec.eq pi and pi' != pi
+        and #jread($Omega$, $pi'$, $w'$)) arrow.r.double #pshell($w'$)$,
+      $#jwrite($Omega$, $pi$, $#avfml($alpha$, $v$)$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Reorg-EnlargeCyclicSets],
       $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
@@ -4252,6 +4334,14 @@ it is lifted to environments as $#prelabel($sigma$, $Omega$)$. Layout annotation
 
 The existing `Reorg-EndLifetimes` check also applies at the end of its
 individual-loan-ending subphase.
+
+`Reorg-DetachDeadBorrow` gives a mutable borrow that BC sees as dead (current lifetime
+$emptyset$), and its loan, a fresh hidden initial lifetime, so that ending the old initial
+lifetime no longer ends it.
+`Reorg-FakeVirtualMutLoan` turns a virtual mutable loan that BC does not see into a fake mutable
+loan, which stores no typing, so that `Reorg-DetachDeadBorrow` may apply below it; $#pshell($w$)$
+holds when $w$ is a box, a tuple, a constructor application ($#kw("cons") = #lltrue$) or a fake
+mutable loan.
 
 *Definition ($#box[#raw("closed_cycles")]$):*
 $
@@ -5163,7 +5253,8 @@ allow a reorganization before the call, to introduce the lifetimes and the
 constraints we need (in practice: a fresh lifetime $gamma$ which is shorter than
 all the live lifetimes), and we replace all the dead lifetimes of the type arguments
 (in particular $emptyset$) with this single $gamma$
-($#preplacedead($Gamma_0$, $gamma$, $tau_j$)$, as in BC's _Subtype-FnPtr_). After the call, we allow
+($#preplacedead($#tobc($Gamma_0$)$, $gamma$, $tau_j$)$, as in BC's _Subtype-FnPtr_; the hidden
+lifetimes of $Gamma_0$, dead in $#tobc($Gamma_0$)$, are thus replaced too). After the call, we allow
 a reorganization to go back to the original lifetime context $Gamma$ (in
 practice: we end $gamma$).
 
@@ -5409,7 +5500,7 @@ practice: we end $gamma$).
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
         quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
-          #preplacedead($Gamma_0$, $gamma$, $tau_j$)$,
+          #preplacedead($#tobc($Gamma_0$)$, $gamma$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,
@@ -5467,7 +5558,7 @@ practice: we end $gamma$).
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
         quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
-          #preplacedead($Gamma_0$, $gamma$, $tau_j$)$,
+          #preplacedead($#tobc($Gamma_0$)$, $gamma$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,

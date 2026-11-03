@@ -487,9 +487,69 @@ theorem Value.FrozenIn.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : 
     cases hw
     exact ih
 
+/-- Simplification keeps `inits_frozen`: it never changes a loan or a borrow of `v`. -/
+theorem Value.InitsFrozen.expandFn {Γ : BC.LftCtx} {X : Finset Lifetime} (s : SymbolId)
+    (b : Bool) {v : Value} (h : v.InitsFrozen Γ X) : (v.expandFn s b).InitsFrozen Γ X := by
+  induction h with
+  | lit hv => subst hv; simp only [Value.expandFn]; exact .lit rfl
+  | var hv => subst hv; simp only [Value.expandFn]; exact .var rfl
+  | @bot _ v? _ hv =>
+      subst hv
+      cases v? with
+      | none => simp only [Value.expandFn]; exact .bot rfl
+      | some w => simp only [Value.expandFn]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Value.expandFn]; exact .fnPtr rfl
+  | deadMutBorrow hv => subst hv; simp only [Value.expandFn]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv => subst hv; simp only [Value.expandFn]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv => subst hv; simp only [Value.expandFn]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv => subst hv; simp only [Value.expandFn]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv => subst hv; simp only [Value.expandFn]; exact .cyclicResBorrow rfl
+  | activatedResBorrow hv => subst hv; simp only [Value.expandFn]; exact .activatedResBorrow rfl
+  | adtFolded hv => subst hv; simp only [Value.expandFn]; exact .adtFolded rfl
+  | tuple hv _ ih =>
+      subst hv
+      simp only [Value.expandFn]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa using hi)
+  | adt hv _ ih =>
+      subst hv
+      simp only [Value.expandFn, ↓reduceIte]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk)
+  | box hv _ ih => subst hv; simp only [Value.expandFn]; exact .box rfl ih
+  | fakeMutLoan hv _ ih => subst hv; simp only [Value.expandFn]; exact .fakeMutLoan rfl ih
+  | shrLoan hv _ ih => subst hv; simp only [Value.expandFn]; exact .shrLoan rfl ih
+  | @ifThenElse _ _ s' _ _ _ hv _ ih =>
+      subst hv
+      by_cases hs : s = s'
+      · simp only [Value.expandFn, hs, ↓reduceIte]
+        subst hs
+        exact ih
+      · simp only [Value.expandFn, hs, ↓reduceIte]
+        exact .ifThenElse rfl ih
+  | mutBorrow hv hα _ ih => subst hv; simp only [Value.expandFn]; exact .mutBorrow rfl hα ih
+  | shrBorrow hv hα => subst hv; simp only [Value.expandFn]; exact .shrBorrow rfl hα
+  | mutLoan hv hα => subst hv; simp only [Value.expandFn]; exact .mutLoan rfl hα
+  | virtualMutLoan hv hα => subst hv; simp only [Value.expandFn]; exact .virtualMutLoan rfl hα
+  | resBorrow hv hα hβ => subst hv; simp only [Value.expandFn]; exact .resBorrow rfl hα hβ
+  | activatedResLoan hv => subst hv; simp only [Value.expandFn]; exact .activatedResLoan rfl
+  | resLoan hv hα hβ _ ih => subst hv; simp only [Value.expandFn]; exact .resLoan rfl hα hβ ih
+  | cyclicResLoan hv hβ => subst hv; simp only [Value.expandFn]; exact .cyclicResLoan rfl hβ
+
 theorem Value.Frozen.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool) (v : Value) :
     v.Frozen Γ → (v.expandFn s b).Frozen Γ :=
   Value.FrozenIn.expandFn s b v
+
+/-- Simplification under guard agreement keeps `valuefrozen`. -/
+theorem Value.FrozenValue.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool) (v : Value)
+    (hg : v.GuardsAgree s b) :
+    v.FrozenValue Γ → (v.expandFn s b).FrozenValue Γ := by
+  intro h
+  refine ⟨?_, h.2.expandFn s b⟩
+  rw [Value.toBC_expand s b v hg]
+  exact BCValueAllFrozenDeep.expandFn s b _ h.1
 
 theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool)
     (v : Value) : v.AllValidLifetimes Γ → (v.expandFn s b).AllValidLifetimes Γ := by

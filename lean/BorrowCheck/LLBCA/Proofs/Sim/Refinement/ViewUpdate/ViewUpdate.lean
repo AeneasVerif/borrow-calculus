@@ -1419,7 +1419,7 @@ theorem PhysicalViewUpdatePlaceResult.refines
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l,
-      Refine D Δ Γ Ω Ω_l ∧
+      SafeRefine D Δ Γ Ω Ω_l ∧
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
@@ -1440,11 +1440,14 @@ theorem PhysicalViewUpdatePlaceResult.refines
     exact .consAdt rfl (by rw [coeLft_eq_map]) hT
       (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
       hc hex rfl rfl (fun i hi => .refl rfl)
-  have hinv' :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
+  have hlft : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
+    rw [htow, hto]
+    exact BC.Value.cons_fieldTypes_lifetimes_subset hwfΩ.declsWf hT (hto ▸ hwf.toBC_closed)
+  have hinv' :=
+    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hlft
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb hlft
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
 /-- The legacy physical update retains its invariant-preservation contract. -/

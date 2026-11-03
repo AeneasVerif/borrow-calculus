@@ -132,7 +132,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
-    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ) :
+    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ)
+    (havoid : ∀ z ∈ Γ.hidden, z ∉ τ'.lifetimes) :
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Ω.findVarPos x = some i ∧ Ω.lookup i = some old ∧
@@ -148,18 +149,24 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hread : EnvRead Ω ⟨i, []⟩ old := .base hlook (.base rfl rfl)
   have hwt := hwf.bindingsWf (.named x, old) (List.mem_of_getElem? hget)
-  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
-    BorrowCheck.LLBCA.BC.Subtype.retargetValue hsub hwf htoEq
+  obtain ⟨out, hsSeal, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
+    BorrowCheck.LLBCA.BC.Subtype.retargetValueSeal hsub htoEq
       (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
       (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
+  have hs := hsSeal.unseal
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
-  have hinv' := hb.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
+  have hhid : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
+  have hinv' := hb.simInvariant_of_permissive_hiddenWf hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
     (hinv.core.outerFrozen.update_of_lt hi)
-    (by simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf)
+    (Env.HiddenWf.update hhid hget (hsSeal.listsKept rfl) (fun _ _ =>
+      Finset.eq_empty_of_forall_notMem fun z hz => by
+        obtain ⟨hzl, hzH⟩ := Finset.mem_inter.mp hz
+        exact havoid z hzH (ht ▸ hzl)))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -179,7 +186,8 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
-    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ) :
+    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ)
+    (havoid : ∀ z ∈ Γ.hidden, z ∉ τ'.lifetimes) :
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
@@ -187,7 +195,7 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
       Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨i, j, old, out, Ω', hg, _, _, _, hp, ht, hs, ht', hw, he, hi⟩ :=
-    widen_named_root_resolved hinv hlookup hsub hvalid
+    widen_named_root_resolved hinv hlookup hsub hvalid havoid
   exact ⟨i, j, old, out, Ω', hg, hp, ht, hs, ht', hw, he, hi⟩
 
 /-- Move this exact named root, retaining it in the held prefix until the
@@ -245,7 +253,8 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
-    (hvalid : τ'.AllValidLifetimes Γ) (hmv : τ'.isMoveable D Δ.toBC) :
+    (hvalid : τ'.AllValidLifetimes Γ) (hmv : τ'.isMoveable D Δ.toBC)
+    (havoid : ∀ z ∈ Γ.hidden, z ∉ τ'.lifetimes) :
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
@@ -256,7 +265,7 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Ω_r.toBC = Ω.toBC.update j (.bot τ') := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
     hto, hs, ht, hwrite, himage, hinv_w⟩ :=
-    widen_named_root_resolved hinv hlookup hsub hvalid
+    widen_named_root_resolved hinv hlookup hsub hvalid havoid
   have he : Ω_w = Ω.update i out :=
     EnvWrite.det hwrite (.base hlook (.base rfl rfl) rfl)
   subst Ω_w

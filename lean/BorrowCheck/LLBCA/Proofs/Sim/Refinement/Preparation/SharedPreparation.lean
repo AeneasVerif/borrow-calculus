@@ -98,19 +98,19 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       exact .eqModComp (EnvEqModComp.update hw hlook (hrepr.toRaw hD (hw _ hb₀) hnew))
 
-theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed)
+theorem SafeRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : SafeRefine D Δ Γ Ω Ω') (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     RawRefine D Δ Γ Ω Ω' := by
   revert hinv
   induction h with
   | refl he => intro hinv; exact .refl he
-  | step hd ht ih =>
+  | step hd hsafe ht ih =>
       intro hinv
       have hwf := hinv.core.1
       simp only [Env.consAnonList_nil] at hwf
       exact .trans (hd.toRaw hD (fun p hp => (hwf.bindingsWf p hp).weak hD))
-        (ih (hd.preserves hinv))
+        (ih (hd.preserves hsafe hinv))
 
 theorem Env.InitialViews.trans
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
@@ -208,7 +208,7 @@ theorem Env.InitialViews.write
     invariant assumed as part of a semantic generator. -/
 structure InitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
-  refinement : Refine D Δ Γ Ω Ω'
+  refinement : SafeRefine D Δ Γ Ω Ω'
   views : Env.InitialViews D Δ Γ Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
 
@@ -307,7 +307,7 @@ theorem InitialPreparation.finish_constructor
       BC.SharedSubtype D Δ.toBC Γ η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, SafeRefine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready

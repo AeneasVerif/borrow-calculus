@@ -423,7 +423,7 @@ theorem Env.CyclicRepr.write_current_image
     This is proof-only bookkeeping, not an extra semantic generator. -/
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
-  refinement : Refine D Δ Γ Ω Ω'
+  refinement : SafeRefine D Δ Γ Ω Ω'
   views : Env.CyclicRepr D Δ Γ Ω Ω'
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
@@ -437,7 +437,8 @@ theorem CyclicPreparation.of_root
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
     (hvis : CyclicRepr.SpineVis v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by
-  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hw) (.refl rfl),
+  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hw)
+      (DirectRefine.cyclic_hiddenSafe hlook hrel hw (by rw [himage])) (.refl rfl),
     hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_⟩
   · rw [hw.root_eq hlook]
     obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook

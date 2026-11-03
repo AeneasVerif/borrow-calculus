@@ -254,3 +254,31 @@ WellFormed-SharedLoan
 WellFormed-Symbolic
 WellFormed-Tuple
 WellFormed-Var
+#
+# inits_frozen (llbca, § Type variables) is defined by equations, one clause per value
+# form; Lean mechanizes it as an inductive judgement with one constructor per clause.
+InitsFrozen-ActivatedReservedBorrow
+InitsFrozen-ActivatedReservedLoan
+InitsFrozen-Adt
+InitsFrozen-Adt-Folded
+InitsFrozen-Bottom
+InitsFrozen-Box
+InitsFrozen-CyclicMutableBorrow
+InitsFrozen-CyclicMutableLoan
+InitsFrozen-CyclicReservedBorrow
+InitsFrozen-CyclicReservedLoan
+InitsFrozen-DeadMutableBorrow
+InitsFrozen-DeadSharedBorrow
+InitsFrozen-FakeMutableLoan
+InitsFrozen-FnPtr
+InitsFrozen-IfThenElse
+InitsFrozen-Literal
+InitsFrozen-MutableBorrow
+InitsFrozen-MutableLoan
+InitsFrozen-ReservedBorrow
+InitsFrozen-ReservedLoan
+InitsFrozen-SharedBorrow
+InitsFrozen-SharedLoan
+InitsFrozen-Tuple
+InitsFrozen-Var
+InitsFrozen-VirtualMutableLoan

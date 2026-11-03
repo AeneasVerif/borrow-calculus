@@ -580,7 +580,8 @@ As in BC, list prefix `π <+: π'` (`List.IsPrefix`) is the prefix relation on `
 def PathElems.Disjoint (π π' : PathElems) : Prop :=
   ¬ (π <+: π') ∧ ¬ (π' <+: π)
 
-/-- `p ≺ p'`: environment-path prefix. -/
+/-- `p ⪯ p'`: environment-path prefix. -/
+@[typst "llbcPathPrefix" [true, true] false]
 def Path.IsPrefix (p p' : Path) : Prop :=
   p.pos = p'.pos ∧ p.projs <+: p'.projs
 

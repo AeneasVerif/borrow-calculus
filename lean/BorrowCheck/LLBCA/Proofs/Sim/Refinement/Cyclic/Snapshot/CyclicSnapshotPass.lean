@@ -79,7 +79,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)
     (n : Nat) :
-    Refine D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
+    SafeRefine D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshotPrefix bases n) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -100,12 +100,12 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           simp only [Option.map_some, Nat.lt_irrefl, ↓reduceIte] at hget'
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
-          obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds
+          obtain ⟨hstep, hsafe, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds
             (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
-          have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
+          have htail : SafeRefine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
               ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)) :=
-            .step hstep (.refl rfl)
+            .step hstep hsafe (.refl rfl)
           exact ⟨href.trans htail, hi'⟩
 
 theorem Env.SimInvariant.cyclicSnapshotPrefix_views
@@ -240,7 +240,7 @@ theorem Env.SimInvariant.cyclicSnapshot_refines
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       Ω.SnapshotTable D Δ Γ bases ∧
-      Refine D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
+      SafeRefine D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
       Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshot bases) ∧

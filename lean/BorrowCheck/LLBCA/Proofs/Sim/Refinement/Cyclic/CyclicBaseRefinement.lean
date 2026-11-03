@@ -224,7 +224,9 @@ theorem EnvWrite.refine_cyclicBase
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
-          (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
+          (.base hlook (.base rfl rfl) rfl))
+          (DirectRefine.cyclic_hiddenSafe hlook hrepr (.base hlook (.base rfl rfl) rfl)
+            (by rw [himages.toBC_update hget])) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
             (by simp only [CyclicRepr.SpineVis]) hwrite)⟩
@@ -393,7 +395,9 @@ theorem EnvWrite.rebase_cyclicBase_from_current
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
-          (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
+          (.base hlook (.base rfl rfl) rfl))
+          (DirectRefine.cyclic_hiddenSafe hlook hrepr (.base hlook (.base rfl rfl) rfl)
+            (by rw [himages.toBC_update hget])) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
             (by simp only [CyclicRepr.SpineVis]) hwrite)⟩

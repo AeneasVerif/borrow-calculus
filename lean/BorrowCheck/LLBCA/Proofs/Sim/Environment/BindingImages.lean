@@ -66,6 +66,16 @@ theorem Env.BindingImages.update
     | none => exact .none
     | some p => exact .some ⟨rfl, rfl⟩
 
+/-- Equal binding images across a single binding update relate the replaced values. -/
+theorem Env.BindingImages.toBC_update {Ω : Env} {i : Nat} {b : Binder} {old new : Value}
+    (h : Env.BindingImages Ω (Ω.update i new)) (hget : Ω.bindings[i]? = some (b, old)) :
+    new.toBC = old.toBC := by
+  have hi := h i
+  rw [hget, Env.bindings_update Ω i new hget,
+    List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hi
+  cases hi with
+  | some hr => exact hr.2
+
 end BorrowCheck.LLBCA
 
 end

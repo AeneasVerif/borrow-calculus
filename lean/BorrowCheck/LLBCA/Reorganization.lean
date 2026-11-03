@@ -923,6 +923,16 @@ def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
 
+/-- `shell(w)`: `w` is a box, a tuple, a constructor application (`cons = true`) or a fake
+    mutable loan (Reorg-FakeVirtualMutLoan). -/
+@[typst "pshell" [true] false]
+def Value.Shell : Value → Prop
+  | .box _ => True
+  | .tuple _ => True
+  | .adt _ _ true _ _ _ _ _ => True
+  | .fakeMutLoan _ _ => True
+  | _ => False
+
 @[rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg",
   typst "jreorg" [true, true, true, true, true, true]]
 inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -990,6 +1000,37 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvSubtype D Δ Γ₁ Ω Ω' →
       Env.AllValidLifetimes Γ₁ Ω' →
       Γ' = Γ₁ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-DetachDeadBorrow: a mutable borrow that BC sees as dead (current lifetime
+      `∅`) and its loan get a fresh hidden initial lifetime `α'`. Lean-only artefact: the
+      record `Γ' = {…}` is stated with `LftCtx.IsRecord`. -/
+  | detachDeadBorrow : ∀ {π_b π_l : Path} {ℓ : LoanId} {α₀ α' : Lifetime}
+      {τ_p_0 τ_p : BC.Value} {v_c : Value} {vis : Bool} {τ_f : BC.Value}
+      {τs : List BC.Value} {Ω₁ : Env},
+      EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs) →
+      α₀ ∈ Γ.hidden →
+      (∀ π' : Path, Path.IsPrefix (π' ++ [PathElem.loan]) π_l →
+        ¬ ∃ (α₁ α₂ : Lifetime) (v : Value) (τ : BC.Value) (τs' : List BC.Value),
+          EnvRead Ω π' (.virtualMutLoan α₁ α₂ v τ τs')) →
+      Γ.fresh α' →
+      α' ∉ Ω.lifetimeSet →
+      EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁ →
+      EnvWrite Ω₁ π_l (.mutLoan vis ℓ α' α' τ_f τs) Ω' →
+      Γ'.IsRecord (Γ.live ∪ {α'}) Γ.frozen Γ.constraints (Γ.hidden ∪ {α'}) →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-FakeVirtualMutLoan: a virtual mutable loan below a bottom content, reached
+      through shells only, becomes a fake mutable loan. -/
+  | fakeVirtualMutLoan : ∀ {π π_e : Path} {α₀ α : Lifetime} {v w : Value}
+      {τ_f τ_b : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
+      EnvRead Ω π_e (.bot (some w) τ_b) →
+      Path.IsPrefix (π_e ++ [PathElem.bot]) π →
+      (∀ (π' : Path) (w' : Value),
+        Path.IsPrefix (π_e ++ [PathElem.bot]) π' ∧ Path.IsPrefix π' π ∧ π' ≠ π ∧
+          EnvRead Ω π' w' → w'.Shell) →
+      EnvWrite Ω π (.fakeMutLoan (some α) v) Ω' →
+      Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-EnlargeCyclicSets -/
   | enlargeCyclicSets :
@@ -1111,6 +1152,8 @@ attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "RelabelLayout"] DirectReorg.relabelLayout
 attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "Subtype-Exists", docKeepEqualities] DirectReorg.subtypeExists
+attribute [docRule "DetachDeadBorrow"] DirectReorg.detachDeadBorrow
+attribute [docRule "FakeVirtualMutLoan"] DirectReorg.fakeVirtualMutLoan
 attribute [docRule "EnlargeCyclicSets"] DirectReorg.enlargeCyclicSets
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 attribute [docRule "FreshSymbolic"] DirectReorg.freshSymbolic

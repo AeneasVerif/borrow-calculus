@@ -23,10 +23,11 @@ theorem reorganization_subtype_frameTransport
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hvalid : BC.Env.AllValidLifetimes Γ Ω_r') :
+    (hvalid : BC.Env.AllValidLifetimes Γ Ω_r')
+    (havoid : ∀ p ∈ Ω_r'.bindings, ∀ z ∈ Γ.hidden, z ∉ p.2.lifetimes) :
     ReorgFrameResult D Δ Γ₀ Γ Ω Γ Ω_r' := by
   obtain ⟨bs, hr, hs, hi, hb⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hinv hsub hvalid
+    Env.exists_retargeted_subtype_withCurFrame hinv hsub hvalid havoid
       hinv.core.wellFormedAndLive.declsWf
   have hout : (Ω.withCurFrame bs).outFrames = Ω.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame Ω bs)

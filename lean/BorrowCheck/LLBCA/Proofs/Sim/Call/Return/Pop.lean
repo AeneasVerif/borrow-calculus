@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryReloc
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
 
 @[expose] public section
 
@@ -197,6 +198,35 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q, hq, he⟩ := values hp
     rw [he]
     exact hw.allLive q hq
+
+/-- `lists(Ω)` only depends on the values of the bindings. -/
+theorem Env.hiddenLists_eq_of_values_eq {Ω Ω' : Env}
+    (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
+    Ω'.hiddenLists = Ω.hiddenLists := by
+  have key : ∀ {A B : Env}, B.bindings.map Prod.snd = A.bindings.map Prod.snd →
+      B.hiddenLists ⊆ A.hiddenLists := by
+    intro A B hAB η hη
+    obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists.mp hη
+    have hmem : p.2 ∈ A.bindings.map Prod.snd := hAB ▸ List.mem_map_of_mem hp
+    obtain ⟨q, hq, hqp⟩ := List.mem_map.mp hmem
+    exact Env.mem_hiddenLists.mpr ⟨q, hq, hqp ▸ hηp⟩
+  exact Finset.Subset.antisymm (key hv) (key hv.symm)
+
+/-- **The framing rule (held form) transports across a frame pop.** -/
+theorem Env.OuterFramesViewFrozen.popFrame_held {Γ : LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω)) :
+    Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω.popFrame) := by
+  have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
+      (Env.consAnonList held Ω).bindings.map Prod.snd := by
+    clear h
+    induction held with
+    | nil => exact popFrame_values Ω
+    | cons v held ih => exact congrArg (v :: ·) ih
+  refine h.of_subset (subset_refl _)
+    (Finset.sdiff_subset_sdiff (subset_refl _) (Env.hiddenLists_eq_of_values_eq hv).le) ?_
+  intro x v hmem
+  rw [Env.outFrames_consAnonList] at hmem ⊢
+  exact popFrame_outer_subset Ω hmem
 
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/

@@ -49,22 +49,23 @@ theorem LftMorph.addLive_rename {Ξ : LftCtx} {α d : Lifetime} (hα : Ξ.fresh 
       · rw [if_neg haα] at ha
         rw [ha]
 
-/-- **Adding a fresh live lifetime to a kill-step.** A plain step `τ₀ ≤ τ_c` followed by an
-    extended step `τ_c ≤_ext τ_p` hiding `H` (live and unconstrained in `Ξ`) give, in
-    `Ξ ∪ {α}` for a fresh `α` mentioned by neither `τ₀` nor `τ_p` outside the layout
-    annotations, the same two steps through some other intermediate type. -/
-theorem ExtSubtype.addLive_killStep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Ξ : LftCtx} {α : Lifetime} {H : Finset Lifetime} {τ₀ τ_c τ_p : Value}
+/-- **Adding a fresh live lifetime to a kill-step, up to a layout variant of the renamed left
+    endpoint.** A plain step `τ₀ ≤ τ_c` followed by an extended step `τ_c ≤_ext τ_p` hiding `H`
+    (live and unconstrained in `Ξ`) give, in `Ξ ∪ {α}` for a fresh `α` not mentioned by `τ_p`
+    outside the layout annotations, the same two steps from any well-formed layout variant
+    `τ'₀` of `τ₀[α ↦ d]` (`d` fresh), through some other intermediate type. -/
+theorem ExtSubtype.addLive_killStep_layout {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Ξ : LftCtx} {α d : Lifetime} {H : Finset Lifetime} {τ₀ τ'₀ τ_c τ_p : Value}
     (hα : Ξ.fresh α) (hH : ∀ x ∈ H, Ξ.Unconstrained x)
-    (hw₀ : τ₀.WellFormedV D Δ) (hα₀ : α ∉ τ₀.lifetimes)
+    (hdΞ : d ∉ Ξ.lifetimes) (hdH : d ∉ H) (hdα : d ≠ α)
+    (hw₀ : τ₀.WellFormedV D Δ) (hw'₀ : τ'₀.WellFormedV D Δ)
+    (hlay₀ : Value.LayoutEquivalent D τ'₀
+      (τ₀.substLifetimes fun z => if z = α then d else z))
     (hwp : τ_p.WellFormedV D Δ) (hαp : α ∉ τ_p.lifetimes)
     (hsub : Subtype D Δ Ξ ∅ τ₀ τ_c)
     (hext : ExtSubtype D Δ ⟨Ξ, H, ∅, ∅⟩ ∅ .regular τ_c τ_p) :
-    ∃ τ'_c, Subtype D Δ (Ξ.addLive α) ∅ τ₀ τ'_c ∧
+    ∃ τ'_c, Subtype D Δ (Ξ.addLive α) ∅ τ'₀ τ'_c ∧
       ExtSubtype D Δ ⟨Ξ.addLive α, H, ∅, ∅⟩ ∅ .regular τ'_c τ_p := by
-  obtain ⟨d, hd⟩ := Infinite.exists_notMem_finset (Ξ.lifetimes ∪ H ∪ {α})
-  simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hd
-  obtain ⟨⟨hdΞ, hdH⟩, hdα⟩ := hd
   have hdl : d ∉ Ξ.live := fun h => hdΞ (Finset.mem_union_left _ (Finset.mem_union_left _ h))
   set σ : Lifetime → Lifetime := fun z => if z = α then d else z with hσ
   have hσn : ∀ z, z ≠ α → σ z = z := fun z hz => if_neg hz
@@ -124,11 +125,35 @@ theorem ExtSubtype.addLive_killStep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
   refine ⟨τ', ?_, hext''⟩
   have hsub' := hsub.collapse hm
   rw [Finset.image_empty] at hsub'
-  have h₀ := ((hlay τ₀ hw₀ hα₀).subtypeRecCS hD .regular Δ (Ξ.addLive α) ∅ hw₀.closed
-    (hwσ τ₀ hw₀).closed hw₀.toL (hwσ τ₀ hw₀).toL).1
+  have h₀ := (hlay₀.subtypeRecCS hD .regular Δ (Ξ.addLive α) ∅ hw'₀.closed
+    (hwσ τ₀ hw₀).closed hw'₀.toL (hwσ τ₀ hw₀).toL).1
   have h₁ := (hτ'.subtypeRecCS hD .regular Δ (Ξ.addLive α) ∅ hwcσ.closed hw'.closed
     hwcσ.toL hw'.toL).1
   exact Subtype.trans (Subtype.trans h₀ hsub') h₁
+
+/-- **Adding a fresh live lifetime to a kill-step.** A plain step `τ₀ ≤ τ_c` followed by an
+    extended step `τ_c ≤_ext τ_p` hiding `H` (live and unconstrained in `Ξ`) give, in
+    `Ξ ∪ {α}` for a fresh `α` mentioned by neither `τ₀` nor `τ_p` outside the layout
+    annotations, the same two steps through some other intermediate type. -/
+theorem ExtSubtype.addLive_killStep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Ξ : LftCtx} {α : Lifetime} {H : Finset Lifetime} {τ₀ τ_c τ_p : Value}
+    (hα : Ξ.fresh α) (hH : ∀ x ∈ H, Ξ.Unconstrained x)
+    (hw₀ : τ₀.WellFormedV D Δ) (hα₀ : α ∉ τ₀.lifetimes)
+    (hwp : τ_p.WellFormedV D Δ) (hαp : α ∉ τ_p.lifetimes)
+    (hsub : Subtype D Δ Ξ ∅ τ₀ τ_c)
+    (hext : ExtSubtype D Δ ⟨Ξ, H, ∅, ∅⟩ ∅ .regular τ_c τ_p) :
+    ∃ τ'_c, Subtype D Δ (Ξ.addLive α) ∅ τ₀ τ'_c ∧
+      ExtSubtype D Δ ⟨Ξ.addLive α, H, ∅, ∅⟩ ∅ .regular τ'_c τ_p := by
+  obtain ⟨d, hd⟩ := Infinite.exists_notMem_finset (Ξ.lifetimes ∪ H ∪ {α})
+  simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hd
+  obtain ⟨⟨hdΞ, hdH⟩, hdα⟩ := hd
+  have hlay : Value.LayoutEquivalent D τ₀ (τ₀.substLifetimes fun z => if z = α then d else z) := by
+    rw [Value.substLifetimes_eq_mapOpt]
+    exact Value.layoutEquivalent_mapOptLifetimes hD rfl τ₀ hw₀.toL hw₀.closed
+      fun x hx => by
+        have hxα : x ≠ α := fun he => hα₀ (he ▸ hx)
+        simp only [Option.map_some, if_neg hxα]
+  exact addLive_killStep_layout hD hα hH hdΞ hdH hdα hw₀ hw₀ hlay hwp hαp hsub hext
 
 end BorrowCheck.BC
 

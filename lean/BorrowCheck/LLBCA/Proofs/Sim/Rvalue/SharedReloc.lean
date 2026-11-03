@@ -1762,6 +1762,30 @@ theorem Env.OuterFramesFrozen.write_place_shared
           exact hfrozen.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind)
 
+/-- The framing-rule counterpart of `Env.OuterFramesFrozen.write_place_shared`, for a
+    write that lists no new hidden lifetime. -/
+theorem Env.OuterFramesViewFrozen.write_place_shared
+    {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v new : Value} {π : Path}
+    (hfrozen : Env.OuterFramesViewFrozen Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γ Ω p .noShrDeref v π)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hlists : new.hiddenLists ⊆ Ω.hiddenLists) :
+    Env.OuterFramesViewFrozen Γ Ω' := by
+  have hsub := hwrite.hiddenLists_subset_of hlists
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi, hpath, hread⟩ :=
+        placeEval_shared_read (hclosed.root hlook) hpe rfl
+      cases hwrite with
+      | @base old out hlook' hwriteValue hΩ =>
+          subst hΩ
+          simp only [List.nil_append] at hpath
+          obtain ⟨rfl, rfl⟩ := hpath
+          exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind) hsub
+
 theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}

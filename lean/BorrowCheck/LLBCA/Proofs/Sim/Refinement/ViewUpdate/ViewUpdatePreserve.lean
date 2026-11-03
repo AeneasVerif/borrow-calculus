@@ -710,6 +710,37 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut
 
+/-- `hidden_wf` after a sealed physical replacement below a named root whose BC view adds no
+    lifetime to the BC view of the replaced value: the sealed retarget keeps the hidden lists
+    (`Subtype.listsKept`) and the BC view of the root adds no lifetime. -/
+theorem EnvWrite.retarget_hiddenWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhid : Env.HiddenWf Γ Ω)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
+    (hsub : Subtype D Δ Γ.seal (Ω.alphaAt Γ π) Ω.loanSet old new)
+    (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+      BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
+    (halNew : new.AllValidLifetimes Γ)
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    Env.HiddenWf Γ Ω' := by
+  cases hwrite with
+  | @base root out hlook hw hΩ =>
+      subst Ω'
+      obtain ⟨⟨b, v⟩, hget, hv⟩ := Option.map_eq_some_iff.mp hlook
+      simp only at hv
+      subst v
+      have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
+      have hwfRoot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
+      have hr := hread root hlook
+      simp only [Env.alphaAt, hlook] at hsub
+      have hs := hr.subtype_write_seal hwf.declsWf halNew hw hwfRoot
+        hrootRead.loanSet_subset hsub hback (hwf.allLive_of_envRead hrootRead)
+      have hsubset := hw.toBC_lifetimes_subset_of (S := ∅) hr.toRead
+        (by simpa only [Finset.union_empty] using hlft)
+      rw [Finset.union_empty] at hsubset
+      exact hhid.update_of_subset hget (hs.listsKept rfl) hsubset
+
 /-- Full preservation for the particular physical replacement selected below a
     named current-frame root, including every global linkage and counted
     acyclicity obligation. -/
@@ -725,7 +756,8 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -743,8 +775,9 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         exact hinv.core.outerFrozen.update_of_lt hlt
   have hhid : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
-  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf hhid
+  exact hbindings.simInvariant_of_permissive_hiddenWf hwf.declsWf hwf.mono_allowDead
+    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
+    (EnvWrite.retarget_hiddenWf hwf hhid hwrite hread hsub hback halNew hlft)
 
 end BorrowCheck.LLBCA
 

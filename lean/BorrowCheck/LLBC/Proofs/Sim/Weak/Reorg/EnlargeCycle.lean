@@ -500,6 +500,16 @@ theorem Value.cycleHead_borrowId {v : Value} {k : Nat} {ℓ : LoanId} {o : Optio
     omega
   next => cases h
 
+/-- A write that keeps the children and the cyclic head of the written node preserves
+    closed cycles. -/
+theorem Env.ClosedCycles.write_sameHead {Ω Ω' : Env} {p : Path} {old new : Value}
+    (hc : Ω.ClosedCycles) (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω p old)
+    (hchildren : ∀ e, old.childAt e = new.childAt e)
+    (hhead : new.cycleHead = old.cycleHead) : Ω'.ClosedCycles :=
+  hc.cycleHead_transport (g := id) (F := fun _ _ B => B) (fun _ _ _ _ => rfl) rfl
+    (fun hv => hw.read_cycleHead_map_fwd (f := id) hr hchildren hhead (fun _ _ => rfl) hv)
+    (fun hv => hw.read_cycleHead_map_back (f := id) hr hchildren hhead (fun _ _ => rfl) hv)
+
 /-- `Reorg-EnlargeCyclicSet-Mutable` preserves closed cycles. -/
 theorem Env.ClosedCycles.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}

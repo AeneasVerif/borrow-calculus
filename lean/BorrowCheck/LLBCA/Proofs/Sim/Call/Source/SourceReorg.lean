@@ -26,6 +26,10 @@ theorem callee_directReorg_realization
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (hlV : ∀ τ ∈ τs, τ.AllValidLifetimes Γ.toBC)
+    (heargsV : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ.toBC)
+    (hfV : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
     (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
@@ -41,12 +45,12 @@ theorem callee_directReorg_realization
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+      BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (liftContext Γ.toBC Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
         (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S :=
-  callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hlV heargsV hfV
     hσ hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he
 
 /-- Compose the actual prepared source trace through arbitrary intermediate
@@ -69,6 +73,10 @@ theorem callee_reorg_realization
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (hlV : ∀ τ ∈ τs, τ.AllValidLifetimes Γ.toBC)
+    (heargsV : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ.toBC)
+    (hfV : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
     (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
@@ -84,8 +92,8 @@ theorem callee_reorg_realization
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     (∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+      BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (liftContext Γ.toBC Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
         (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S) ∧
@@ -103,8 +111,8 @@ theorem callee_reorg_realization
       (∀ p ∈ E.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ₀) →
       FrameTransport saved E.outFrames →
       (∃ Ω_a',
-        BC.Reorg D Δ.toBC (liftContext Γ a.1 σ.applyLft) (E.toBCWithSymbols ν)
-          (liftContext Γ b.1 σ.applyLft) Ω_a' ∧
+        BC.Reorg D Δ.toBC (liftContext Γ.toBC a.1 σ.applyLft) (E.toBCWithSymbols ν)
+          (liftContext Γ.toBC b.1 σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ b.2) ∧
         PreparedReorgFrameResult D Δ Γ₀ (Γ.lift a.1 σ.applyLft) E
           (Γ.lift b.1 σ.applyLft) Ω_a' ν₀ S) ∧
@@ -122,7 +130,7 @@ theorem callee_reorg_realization
           hs_i, hw_i⟩ := ih hs hws E ν hn ha hi hb hv hframe
         rw [← hbi] at hbB
         obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f⟩ :=
-          callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf
+          callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf hlV heargsV hfV
             hσ hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
             (hframe.trans hf_i) hstep
         rw [hbi] at hbc'
@@ -151,6 +159,10 @@ theorem callee_runtime_reorg
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (hlV : ∀ τ ∈ τs, τ.AllValidLifetimes Γ.toBC)
+    (heargsV : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ.toBC)
+    (hfV : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
     (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
@@ -166,12 +178,12 @@ theorem callee_runtime_reorg
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+      BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (liftContext Γ.toBC Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
         (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ S :=
-  (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hlV heargsV hfV
     hσ hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he).1
 
 end BorrowCheck.LLBCA.Call

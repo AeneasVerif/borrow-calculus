@@ -963,6 +963,57 @@ theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (ReorgEnd.weak_preservation hprefix hweak)
       exact ⟨Λ₂, h₁.trans h₂, hr₂, hm₂⟩
 
+private theorem compat_latestFuture {D : BC.DeclCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, BC.Compat D τ_f τ) : BC.Compat D τ_f (latestFuture τ_f τs) := by
+  induction τs generalizing τ_f with
+  | nil => exact .refl rfl
+  | cons t ts ih =>
+      have ht := h t (by simp)
+      exact ht.trans (ih fun u hu => ht.symm.trans (h u (List.mem_cons_of_mem _ hu)))
+
+/-- `Reorg-DetachDeadBorrow` keeps the weak well-formedness: it only changes initial and
+    current lifetimes, which the weak invariant does not read. -/
+private theorem detach_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α' : Lifetime}
+    {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
+    (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs))
+    (hw₁ : EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁)
+    (hw₂ : EnvWrite Ω₁ π_l (.mutLoan vis ℓ α' α' τ_f τs) Ω') :
+    Ω'.WeakWellFormed D Δ Γ := by
+  have hbw := hs.read hb
+  have hs₁ : Ω₁.WeakWellFormed D Δ Γ := by
+    apply hw₁.weak_runtime_metadata hb hs hbw (by simp only [Value.toBC]; exact .refl rfl)
+    · exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
+    · exact ⟨rfl, rfl⟩
+  have hl₁ := hw₁.detach_loan_read hb hl
+  have hlw := hs₁.read hl₁
+  apply hw₂.weak_runtime_metadata hl₁ hs₁ hlw
+  · cases vis with
+    | false =>
+        simp only [Value.toBC]
+        exact .refl rfl
+    | true =>
+        simp only [Value.toBC]
+        exact .mutLoan (α := some α₀) rfl (.symm (.mutLoan (α := some α') rfl (.refl rfl)))
+  · exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
+  · exact ⟨rfl, rfl⟩
+
+/-- `Reorg-FakeVirtualMutLoan` keeps the weak well-formedness. -/
+private theorem fake_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {π : Path} {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value}
+    {τs : List BC.Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
+    (hw : EnvWrite Ω π (.fakeMutLoan (some α) v) Ω') : Ω'.WeakWellFormed D Δ Γ := by
+  obtain ⟨hvw, hvc, -, hτs⟩ := hs.read hr
+  have hlat := compat_latestFuture (D := D) (τ_f := τ_f) (τs := τs) fun τ hτ => (hτs τ hτ).2
+  apply hw.weak_runtime_metadata hr hs hvw
+  · simp only [Value.toBC]
+    exact .mutLoan (α := some α) rfl (.symm (.mutLoan (α := some α) rfl (hvc.trans hlat)))
+  · exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
+  · exact ⟨rfl, rfl⟩
+
 theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
@@ -1034,6 +1085,16 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         Env.EndLifetimes.memory hmetadata hmem hno⟩
   | enlargeCyclicSets he hΓ =>
       exact directEnd_transfer (.enlargeCyclicSets he) hm hEnv hweak
+  | detachDeadBorrow hbr hl hh hv hf hn hw₁ hw₂ hΓ =>
+      have h₁ := write_erase_identity hEnv hbr hw₁
+        fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
+      exact ⟨Ω_l, .refl rfl, write_erase_identity h₁ (hw₁.detach_loan_read hbr hl) hw₂
+        (fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)),
+        ReorgMemory.of_weak (detach_weak_preservation hweak hbr hl hw₁ hw₂)⟩
+  | fakeVirtualMutLoan hr he hp hs hw hΓ =>
+      exact ⟨Ω_l, .refl rfl, write_erase_identity hEnv hr hw
+        (fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)),
+        ReorgMemory.of_weak (fake_weak_preservation hweak hr hw)⟩
 
 theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
@@ -1225,6 +1286,21 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enlargeCyclicSets he hΓ =>
       subst hΓ
       exact Env.ClosedCycles.enlargeCyclicSets he hs
+  | detachDeadBorrow hbr hl hh hv hf hn hw₁ hw₂ hΓ =>
+      obtain ⟨hlive, hfrozen, hcons, -⟩ := hΓ
+      have hctx : Γ'.toLftCtx = Γ.toLftCtx.addLive _ := BC.LftCtx.ext
+        (by rw [hlive, Finset.union_comm]; rfl) hfrozen hcons
+      have hweak := (detach_weak_preservation hs.1 hbr hl hw₁ hw₂).recontextualize
+        (hs.1.tyVarsWf.addLive hf)
+      rw [← hctx] at hweak
+      have hc₁ := hs.2.write_sameHead hw₁ hbr
+        (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) rfl
+      exact ⟨hweak, hc₁.write_sameHead hw₂ (hw₁.detach_loan_read hbr hl)
+        (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) rfl⟩
+  | fakeVirtualMutLoan hr he hp hsh hw hΓ =>
+      subst hΓ
+      exact ⟨fake_weak_preservation hs.1 hr hw, hs.2.write_sameHead hw hr
+        (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) rfl⟩
 
 private theorem reorg_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {s t : LftCtx × Env}

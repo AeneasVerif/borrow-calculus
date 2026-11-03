@@ -936,7 +936,7 @@
 /// Ω_out: the part of an LLBCα environment after its first frame
 #let eoutframes(o) = $#math.attach(o, br: kw("out"))$
 
-/// frozen_lifetimes(Γ, x): every lifetime of x is empty or frozen in Γ
+/// frozen_lifetimes(Γ, τ): every lifetime of τ outside layout annotations is frozen in Γ (not ∅)
 #let pfrozenlfts(g, x) = $#box[#raw("frozen_lifetimes")$(#g, #x)$]$
 
 #let efresh(o, l) = $#l in.not #o$
@@ -1131,8 +1131,12 @@
 #let pendabledyingenv(dctx, delta, gamma, omega) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #omega)$
 
 
-/// The value contains only concrete, non-optional frozen lifetimes.
+/// frozen_value(Γ, v): the BC view of v and the initial lifetimes of its visible loans and borrows are frozen
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
+/// inits_frozen(Γ, X, v): the initial lifetimes of the visible loans and borrows of v are frozen
+#let pinitsfrozen(gamma, x, value) = $#box[#raw("inits_frozen")] thin (#gamma, #x, #value)$
+/// shell(v): v is a box, a tuple, a constructor application or a fake mutable loan
+#let pshell(value) = $#box[#raw("shell")] (#value)$
 
 #let pvaluewf(dctx, delta, gamma, value) = $#box[#raw("well_formed")] thin (#dctx, #delta, #gamma, #value)$
 

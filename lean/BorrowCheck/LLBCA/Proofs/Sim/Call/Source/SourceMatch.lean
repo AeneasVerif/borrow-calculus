@@ -57,7 +57,7 @@ theorem source_match_folded
       Place Γ E p .immut (.adt T c cons αs' τs' vs ηs τ_h_0?) π_v ∧
       ∀ Ω_r, T_d.ctorExists c = [] → BC.EnvWrite (E.toBCWithSymbols ν) π
         (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_r →
-        ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
+        ∃ E' η, SafeRefine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧

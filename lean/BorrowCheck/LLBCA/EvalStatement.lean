@@ -387,9 +387,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       reorganization before the call introduces the lifetimes and constraints
       needed (in practice: a fresh lifetime `γ`), the type arguments are
       instantiated by replacing all their dead lifetimes (in particular `∅`)
-      with this single `γ` (`replace_dead(Γ₀, γ, τ_j)`, as in BC's
-      `Subtype-FnPtr`), and a reorganization after the call goes back to a
-      lifetime context `Γ''` whose BC view is the one of the original lifetime
+      with this single `γ` (`replace_dead(toBC(Γ₀), γ, τ_j)`, as in BC's
+      `Subtype-FnPtr`; the hidden lifetimes of `Γ₀` are thus replaced too), and a
+      reorganization after the call goes back to a lifetime context `Γ''` whose
+      BC view is the one of the original lifetime
       context `Γ` (`toBC(Γ'') = toBC(Γ)`).
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
@@ -415,7 +416,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) →
+        σ.applyTy a = BC.Value.replaceDead Γ₀.toBC γ τ) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -474,7 +475,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) →
+        σ.applyTy a = BC.Value.replaceDead Γ₀.toBC γ τ) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))

@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 /-! Frozen payload checks for call framing. -/
 
-/-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
+/-- `frozen_lifetimes(Γ, τ)`: every inspected lifetime in a BC type is concrete and frozen. Bottom and
     unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
     `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`.
 
@@ -18,6 +18,7 @@ namespace BorrowCheck.LLBCA
     frozen. The binder of a function pointer is opened with fresh lifetimes,
     which are frozen in the extended context (`BC.LftCtx.addFrozen`): they are
     instantiated with frozen lifetimes when the pointer is called. -/
+@[typst "pfrozenlfts" [true, true] false]
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
@@ -61,8 +62,8 @@ mutual
     lifetime context `Γ`. Bottom and unfolded constructor layout annotations are
     ignored: lifetime ending may replace these annotations by compatible types.
     The lifetimes of hidden shared loans are ignored as well, since BC does not see
-    them. Lean-only: `valuefrozen(Γ, v)` is `Value.Frozen`, which applies this
-    check in the context in which the hidden lifetimes of `Γ` count as frozen. -/
+    them. Helper of the former payload check `Value.Frozen` (not `valuefrozen`, which is
+    `Value.FrozenValue`). -/
 def Value.FrozenIn (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.FrozenIn Γ
@@ -148,12 +149,179 @@ def Values.FrozenIn (Γ : BC.LftCtx) : List Value → Prop
   | v :: vs => v.FrozenIn Γ ∧ Values.FrozenIn Γ vs
 end
 
-/-- `valuefrozen(Γ, v)`: every inspected lifetime of `v` is concrete and frozen, the
-    hidden lifetimes of `Γ` counting as frozen (`doc/Proofs/llbca.typ`,
-    § Environments). -/
+/-- `inits_frozen(Γ, X, v)` (`doc/Proofs/llbca.typ`, § Type variables): the initial
+    lifetimes of the loans and borrows of `v` that BC sees are frozen in `Γ`; the initial
+    lifetime of a mutable borrow that BC sees as dead (`α^? = ∅`) may instead be in `X`.
+    One constructor per clause of the reference (one per value form of a chained equation);
+    the conjunctions of a clause are separate premises. -/
+@[rules "LLBCα frozen initial lifetimes", "InitsFrozen",
+  typst "pinitsfrozen" [true, true, true] false]
+inductive Value.InitsFrozen (Γ : BC.LftCtx) (X : Finset Lifetime) : Value → Prop where
+  | lit : ∀ {v : Value} {q : Option (SymbolId × Bool)} {v_lit : Literal},
+      v = .lit q v_lit →
+      InitsFrozen Γ X v
+  | var : ∀ {v v₀ : Value} {a : String},
+      v = .var a v₀ →
+      InitsFrozen Γ X v
+  | bot : ∀ {v : Value} {v? : Option Value} {τ : BC.Value},
+      v = .bot v? τ →
+      InitsFrozen Γ X v
+  | fnPtr : ∀ {v : Value} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 →
+      InitsFrozen Γ X v
+  | deadMutBorrow : ∀ {v : Value} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
+      InitsFrozen Γ X v
+  | deadShrBorrow : ∀ {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Value},
+      v = .deadShrBorrow α τ₀ τ →
+      InitsFrozen Γ X v
+  | cyclicMutLoan : ∀ {v : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
+      InitsFrozen Γ X v
+  | cyclicMutBorrow : ∀ {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      InitsFrozen Γ X v
+  | cyclicResBorrow : ∀ {v : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+      {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
+      InitsFrozen Γ X v
+  | activatedResBorrow : ∀ {v v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      InitsFrozen Γ X v
+  | activatedResLoan : ∀ {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      InitsFrozen Γ X v
+  | adtFolded : ∀ {v : Value} {T : String} {n : Nat}
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      v = .adt T n false αs? τs υs ηs τ_h_0? →
+      InitsFrozen Γ X v
+  | tuple : ∀ {v : Value} {vs : List Value},
+      v = .tuple vs →
+      (∀ (i : Nat) (hi : i < vs.length), InitsFrozen Γ X vs[i]) →
+      InitsFrozen Γ X v
+  | adt : ∀ {v : Value} {T : String} {n : Nat}
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {τ_h_0? : Option BC.Value},
+      v = .adt T n true αs? τs υs ηs τ_h_0? →
+      (∀ (k : Nat) (hk : k < υs.length), InitsFrozen Γ X υs[k]) →
+      InitsFrozen Γ X v
+  | box : ∀ {v v₀ : Value},
+      v = .box v₀ →
+      InitsFrozen Γ X v₀ →
+      InitsFrozen Γ X v
+  | fakeMutLoan : ∀ {v v₀ : Value} {α : Option Lifetime},
+      v = .fakeMutLoan α v₀ →
+      InitsFrozen Γ X v₀ →
+      InitsFrozen Γ X v
+  | shrLoan : ∀ {v v₀ : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan vis ℓ α v₀ →
+      InitsFrozen Γ X v₀ →
+      InitsFrozen Γ X v
+  | ifThenElse : ∀ {v v₀ : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
+      v = .ifThenElse s b v₀ τ_i_0 τ →
+      InitsFrozen Γ X v₀ →
+      InitsFrozen Γ X v
+  | mutBorrow : ∀ {v v_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
+      (α₀ ∈ Γ.frozen ∨ (α = none ∧ α₀ ∈ X)) →
+      InitsFrozen Γ X v_c →
+      InitsFrozen Γ X v
+  | shrBorrow : ∀ {v : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α : Option Lifetime} {τ : BC.Value},
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
+      (α = none ∨ α₀ ∈ Γ.frozen) →
+      InitsFrozen Γ X v
+  | mutLoan : ∀ {v : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value},
+      v = .mutLoan vis ℓ α₀ α τ_f τs →
+      α₀ ∈ Γ.frozen →
+      InitsFrozen Γ X v
+  | virtualMutLoan : ∀ {v v₀ : Value} {α₀ α : Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value},
+      v = .virtualMutLoan α₀ α v₀ τ_f τs →
+      α₀ ∈ Γ.frozen →
+      InitsFrozen Γ X v
+  | resBorrow : ∀ {v : Value} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+      {τ_p : BC.Value} {τs : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f : BC.Value},
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
+      α₀ ∈ Γ.frozen →
+      β₀ ∈ Γ.frozen →
+      InitsFrozen Γ X v
+  | resLoan : ∀ {v v_c : Value} {res vis : Bool} {ℓ : LoanId} {α₀ : Lifetime}
+      {α : Option Lifetime} {τ_p : BC.Value} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      α₀ ∈ Γ.frozen →
+      β₀ ∈ Γ.frozen →
+      (res = true → InitsFrozen Γ X v_c) →
+      InitsFrozen Γ X v
+  | cyclicResLoan : ∀ {v v_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
+      β₀ ∈ Γ.frozen →
+      InitsFrozen Γ X v
+
+/-- `valuefrozen(Γ, v)`: the BC view of `v` has frozen lifetimes, and so have the initial
+    lifetimes of the loans and borrows of `v` that BC sees (`doc/Proofs/llbca.typ`,
+    § Type variables). Staged: `Value.WellFormed` still uses the former check
+    `Value.Frozen` until the frame-check proofs are migrated. -/
 @[typst "pvaluefrozen" [true, true]]
+def Value.FrozenValue (Γ : LftCtx) (v : Value) : Prop :=
+  BCValueAllFrozenDeep Γ.toLftCtx v.toBC ∧ v.InitsFrozen Γ.toLftCtx ∅
+
+/-- The former payload check (every inspected lifetime frozen, the hidden lifetimes of `Γ`
+    counting as frozen), still used by `Value.WellFormed` and the proofs until they are
+    migrated to `Value.FrozenValue`. -/
 def Value.Frozen (Γ : LftCtx) (v : Value) : Prop :=
   v.FrozenIn Γ.hiddenFrozen
+
+/-- **The framing rule** (`doc/Proofs/llbca.typ`, § Environments). Under the ambient
+    lifetime context `Γ`, every named binding `x ↦ v` outside the current frame has the
+    lifetimes `lifetimes_nl(toBC(v))` of its BC view frozen, and frozen initial lifetimes up
+    to the hidden lifetimes listed by no value of `Ω`
+    (`inits_frozen(Γ, hidden(Γ) ∖ lists(Ω), v)`). Staged: the simulation invariant still
+    carries the former check `Env.OuterFramesFrozen`. -/
+def Env.OuterFramesViewFrozen (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.outFrames.bindings →
+    v.toBC.lifetimes ⊆ Γ.frozen ∧ v.InitsFrozen Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists)
+
+/-- The former outer-frame check (every lifetime of every outer binding frozen, up to the
+    exemptions of `Value.FrozenLifetimes`), still carried by the simulation invariant until
+    the proofs are migrated to `Env.OuterFramesViewFrozen`. -/
+def Env.OuterFramesFrozen (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimes Γ p.2
+
+/-! ### DocGen annotations -/
+attribute [docRule "Literal"] Value.InitsFrozen.lit
+attribute [docRule "Var"] Value.InitsFrozen.var
+attribute [docRule "Bottom"] Value.InitsFrozen.bot
+attribute [docRule "FnPtr"] Value.InitsFrozen.fnPtr
+attribute [docRule "DeadMutableBorrow"] Value.InitsFrozen.deadMutBorrow
+attribute [docRule "DeadSharedBorrow"] Value.InitsFrozen.deadShrBorrow
+attribute [docRule "CyclicMutableLoan"] Value.InitsFrozen.cyclicMutLoan
+attribute [docRule "CyclicMutableBorrow"] Value.InitsFrozen.cyclicMutBorrow
+attribute [docRule "CyclicReservedBorrow"] Value.InitsFrozen.cyclicResBorrow
+attribute [docRule "ActivatedReservedBorrow"] Value.InitsFrozen.activatedResBorrow
+attribute [docRule "ActivatedReservedLoan"] Value.InitsFrozen.activatedResLoan
+attribute [docRule "Adt-Folded"] Value.InitsFrozen.adtFolded
+attribute [docRule "Tuple"] Value.InitsFrozen.tuple
+attribute [docRule "Adt"] Value.InitsFrozen.adt
+attribute [docRule "Box"] Value.InitsFrozen.box
+attribute [docRule "FakeMutableLoan"] Value.InitsFrozen.fakeMutLoan
+attribute [docRule "SharedLoan"] Value.InitsFrozen.shrLoan
+attribute [docRule "IfThenElse"] Value.InitsFrozen.ifThenElse
+attribute [docRule "MutableBorrow"] Value.InitsFrozen.mutBorrow
+attribute [docRule "SharedBorrow"] Value.InitsFrozen.shrBorrow
+attribute [docRule "MutableLoan"] Value.InitsFrozen.mutLoan
+attribute [docRule "VirtualMutableLoan"] Value.InitsFrozen.virtualMutLoan
+attribute [docRule "ReservedBorrow"] Value.InitsFrozen.resBorrow
+attribute [docRule "ReservedLoan"] Value.InitsFrozen.resLoan
+attribute [docRule "CyclicReservedLoan"] Value.InitsFrozen.cyclicResLoan
 
 end BorrowCheck.LLBCA
 

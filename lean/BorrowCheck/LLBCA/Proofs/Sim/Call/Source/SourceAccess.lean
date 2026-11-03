@@ -35,7 +35,7 @@ theorem source_access_layout
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hb : BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν₀ σ Ω))
     (ha : BC.EnvAccess Ξ Ω p k τ π) :
-    ∃ τ_a, BC.EnvAccess (liftContext Γ Ξ σ.applyLft) Ω_a p (substCapa σ k) τ_a π ∧
+    ∃ τ_a, BC.EnvAccess (liftContext Γ.toBC Ξ σ.applyLft) Ω_a p (substCapa σ k) τ_a π ∧
       BC.Value.LayoutEquivalent D τ_a (instantiateValueWithSymbols ν₀ σ τ) := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hν₀ (sourceCallerSymbols f_d σ saved)
   have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
@@ -47,7 +47,7 @@ theorem source_access_layout
     exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
       (Or.inr ⟨a, ha, hs⟩)
   have hlive : ∀ α, BC.LftLive Ξ α →
-      BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) :=
+      BC.LftLive (liftContext Γ.toBC Ξ σ.applyLft) (σ.applyLft α) :=
     fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
   have h₀ := ha.substSymbols η.symm
   have h₁ := envAccess_subst (ht.morph Ξ hsig) hlive h₀

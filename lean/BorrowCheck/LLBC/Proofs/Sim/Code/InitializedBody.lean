@@ -94,7 +94,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩
 
 /-- `Call.initialized_body` for `Eval-CallPtr-Body-*`: the callee is instantiated
-    with `σ(a_j) = replace_dead(Γ₀, γ, τ_j)` on the LLBCα side, and with the type arguments
+    with `σ(a_j) = replace_dead(toBC(Γ₀), γ, τ_j)` on the LLBCα side, and with the type arguments
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
@@ -106,7 +106,7 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
     (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)
     (hτ : τs.length = f_d.typeVars.length)
     (hσt : ∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-      σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ)
+      σ.applyTy a = BC.Value.replaceDead Γ₀.toBC γ τ)
     (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
       EvalOp D Δ Γ₀
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))

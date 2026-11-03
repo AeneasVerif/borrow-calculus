@@ -89,30 +89,15 @@ def Values.eraseCyclicSets : List Value → List Value
   | v :: vs => v.eraseCyclicSets :: Values.eraseCyclicSets vs
 end
 
-/-- `frozen_lifetimes(Γ, v)` — every lifetime occurrence of `v` is empty or
-    *frozen* in `Γ`, i.e. `v` has all-valid lifetimes in the context whose live
+/-- Every lifetime occurrence of `v` is empty or *frozen* in `Γ`, i.e. `v` has all-valid lifetimes in the context whose live
     set is `Γ`'s frozen set, except the lifetimes of hidden shared loans, which
     are invisible to BC, the sets `Α_c` stored in cyclic values, which BC
     does not see either, and the hidden lifetimes of `Γ`, which count as frozen
     (`LftCtx.hiddenFrozen`). As for `Value.AllValidLifetimes` itself, the BC type
     carried by a bottom is *not* constrained: it is only a memory-layout witness.
-
-    See `doc/Proofs/llbca.typ` (§ Environments). -/
-@[typst "pfrozenlfts" [true, true] false]
+    Proof helper of the former frame checks, still used by the proofs. -/
 def Value.FrozenLifetimes (Γ : LftCtx) (v : Value) : Prop :=
   Value.AllValidLifetimes Γ.hiddenFrozen.frozenOnly v.eraseHiddenLoanLifetimes.eraseCyclicSets
-
-/-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
-    `Γ`, every value bound outside the current frame has frozen lifetimes.
-    Bottom layout annotations, hidden shared loans, stored cyclic sets and the
-    hidden lifetimes retain the exemptions of `Value.FrozenLifetimes`.
-
-    A lifetime the caller still relies on must, from the callee's point of view,
-    outlive the callee's body — which is exactly what `Γ.frozen` means. See
-    `doc/Proofs/llbca.typ` (§ Environments). -/
-def Env.OuterFramesFrozen (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.outFrames.bindings,
-    Value.FrozenLifetimes Γ p.2
 
 /-! ### DocGen annotations -/
 
