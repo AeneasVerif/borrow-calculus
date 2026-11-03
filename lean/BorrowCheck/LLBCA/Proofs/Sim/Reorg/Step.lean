@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditionalConstructio
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
 public import BorrowCheck.BC.Proofs.SymbolsEnding
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransportEnd
 
 @[expose] public section
 
@@ -784,8 +785,23 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_r : BC.LftCtx
         (congrArg (BC.Env.substSymbols σ) he).trans (env_symbols_lifetimes_commute _ _ _)⟩
   | @endLifetimes Alpha hgroup hall hend hΓ =>
       subst hΓ
-      -- TODO(selfref): O2 BC's Reorg-EndLifetimes in `toBC(Γ)` ending `Α` is LLBCα's Reorg-EndLifetimes ending `Α ∖ Γ.hidden` (the hidden lifetimes of `Α` are dead in `toBC(Γ)` and kill nothing there): `kill(toBC(Γ), Α) = toBC(kill(Γ, Α ∖ Γ.hidden))`, and `no_outlive_frozen`, endability and lifetime ending of an environment avoiding the hidden lifetimes (in `lifetimes_nl`) agree between `kill(toBC(Γ), Α)` and `kill(Γ, Α ∖ Γ.hidden)`, which differ only by the live, unconstrained hidden lifetimes (End-Bottom only compares annotations by compatibility).
-      sorry
+      /- BC ends `Α` in `toBC(Γ)`; LLBCα ends `Α ∖ hidden(Γ)`: the hidden lifetimes are
+         dead in `toBC(Γ)` and unconstrained, so they kill nothing there. -/
+      have hctx' := hctx.killSet Alpha
+      have hH := hctx.killSet_hidden Alpha
+      have hto := hctx.toBC_killSet Alpha
+      have hdisj : (Alpha \ Γ.hidden) ∩ Γ.hidden = ∅ :=
+        Finset.disjoint_iff_inter_eq_empty.mp Finset.sdiff_disjoint
+      rw [← hto] at hall hend
+      have havoid' : BCEnvAvoids (Γ.killSet (Alpha \ Γ.hidden)).hidden
+          (Ω.toBCWithSymbols σ) := by
+        rw [hH]; exact havoid
+      have hall' := hctx'.endable hD hall
+        (hinv.core.wellFormedAndLive.toBCWithSymbols_wellFormedL σ) havoid'
+      have hend' := hctx'.envEndLifetimes hend havoid'
+      obtain ⟨Ω', hr, hi, σ', hσ', he⟩ := reorganization_endLifetimes_simWithSymbols
+        hinjective hinv (hctx.noOutliveFrozen hgroup) hdisj hall' hend' hD
+      exact ⟨Γ.killSet (Alpha \ Γ.hidden), Ω', hto, rfl, hr, hi, σ', hσ', he⟩
 
 /-- Closure threads the selected namespace from each actual reorganization
 step into the next; it does not require an identity output image. -/
