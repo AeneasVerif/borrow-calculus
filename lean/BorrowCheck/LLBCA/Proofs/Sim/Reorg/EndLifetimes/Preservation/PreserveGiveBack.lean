@@ -397,6 +397,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       restored.Endable D Δ (Γ.killSet Alpha))
     (hlinks : SequenceLinks D Δ
       (Γ.killSet Alpha) Ω.loanSet current restored)
+    (hghost : Value.CmbGhostOrigins D Δ.toBC (Γ.killSet Alpha).toLftCtx current restored)
     (hα_l :
       BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
@@ -635,7 +636,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       (by
         cases vis with
         | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hkept
-        | true => simpa only [↓reduceIte] using hkept.fakeMutLoan_right α'_l)⟩⟩,
+        | true => simpa only [↓reduceIte] using hkept.fakeMutLoan_right α'_l)⟩,
+    Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+      (Env.giveBack_cmlGhostsFrom hborrow hwrite_b hwrite_l hlinks hghost)⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry
@@ -667,6 +670,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current restored)
+    (hghost : Value.CmbGhostOrigins D Δ.toBC (Γ.killSet Alpha).toLftCtx current restored)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
@@ -681,7 +685,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     · exact BC.LftCtx.dead_killSet hβ
   exact hinv.preserve_giveBack_dead hnosb hborrow hloan hdisj
     (BC.LftCtx.dead_killSet hα₀) hdead htoCurrent htoCore hwrite_b hsequence
-    htoRestored hrestoredWf hrestoredEndable hlinks hα_l hwrite_l hvalid₂ hend₂ hkept
+    htoRestored hrestoredWf hrestoredEndable hlinks hghost hα_l hwrite_l hvalid₂ hend₂ hkept
 
 end BorrowCheck.LLBCA
 

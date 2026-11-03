@@ -479,6 +479,56 @@ theorem Env.resolveReserved_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     obtain ⟨previous, hsource, hsub⟩ := hwl.clearLoan_cmb_origin hl hbackL hmid hΩa
     exact ⟨π, β, promise₀, promise, stored₀, stored, previous, hsource, .transRule hsub₁ hsub⟩
 
+/-- A resolution keeps the cyclic pairs: same-loan origins, the ghosts of the pairs moved
+    with the returned current related by plain subtyping (`hghost`), the others unchanged. -/
+theorem Env.resolveReserved_cmlGhostsFrom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Δb : BC.TyVarCtx} {Γb : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime}
+    {f_l f_b₀ f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {current out : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
+    (hto : out.toBC = latestFuture p ts_b)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hghost : Value.CmbGhostOrigins D Δb Γb current out)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    Env.CmlGhostsFrom D Δb Γb Ω Ω₂ := by
+  refine ⟨fun hr => ?_, fun {π} {k} {Α'} {β} {promise₀ promise stored₀ stored} {child} hr => ?_⟩
+  · obtain ⟨π₀, vis₀, α₁, ts₀, hs⟩ := Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
+    exact ⟨π₀, vis₀, _, α₁, ts₀, hs⟩
+  have hbackL : BC.Subtype D Δ.toBC Γ ∅
+      (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
+    cases vis with
+    | false => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
+  have hbackB : BC.Subtype D Δ.toBC Γ ∅
+      (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
+      (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=
+    .refl (by simp only [Value.toBC, hto])
+  have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+  have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := hΩa.envWrite (hΩa hl).cyclicResLoan_mutLoan hwl
+  rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, rfl, hnew⟩ | ⟨Q, hπ, hn, root, hmid, hw⟩
+  · obtain ⟨previous, hsource, -⟩ := hwl.clearLoan_cmb_origin hl hbackL hmid hΩa
+    exact ⟨π, Α', β, promise₀, promise, stored₀, stored, previous, hsource, .refl rfl⟩
+  · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := out)
+        (by
+          intro e
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with ⟨hQ, he⟩ | ⟨Q, rfl, hread⟩
+    · cases he
+    · obtain ⟨Q₀, Α₀, β', a, b, c, σ, w, hsource, hsub⟩ := hghost.read hread
+      exact ⟨π_l ++ (.loan :: Q₀), Α₀, β', a, b, c, σ, w,
+        hl.append (.cyclicResLoan rfl rfl hsource), hsub⟩
+  · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
+    obtain ⟨previous₁, rfl, -⟩ := hw.cmb_source_typed hn hlocal hbackB (hΩ₁a hmid)
+    obtain ⟨previous, hsource, -⟩ := hwl.clearLoan_cmb_origin hl hbackL hmid hΩa
+    exact ⟨π, Α', β, promise₀, promise, stored₀, stored, previous, hsource, .refl rfl⟩
+
 theorem Env.resolveReserved_cmb_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ k : LoanId}
     {β₀ β_l : Lifetime} {β_b β : Option Lifetime}

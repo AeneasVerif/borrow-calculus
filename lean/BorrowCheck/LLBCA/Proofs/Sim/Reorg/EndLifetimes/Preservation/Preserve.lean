@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Seque
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverGhost
 
 @[expose] public section
 
@@ -2607,6 +2608,9 @@ structure Value.EndTransform
       borrow — so it is only related by `Value.RetainedTransform`. -/
   cyclicLinks :
     Value.CyclicLinksR (Value.RetainedTransform D Δ Γ) source target
+  /-- The ghost of every cyclic mutable borrow of the target is a plain supertype of the
+      ghost of its origin (the sealed contexts of the phase rule out Subtype-Ghost). -/
+  cmbGhostOrigins : Value.CmbGhostOrigins D Δ.toBC Γ.toLftCtx source target
   reservedRecords :
     Value.ReservedRecordsR (Value.RetainedTransform D Δ Γ) D Δ Γ source target
   sharedLoanUnique :
@@ -2686,6 +2690,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       hsub.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hsub.sharedBorrowOrigins hD hsourceWf
     cyclicLinks := hsub.cyclicLinks.toR (fun _ => .refl)
+    cmbGhostOrigins := hsubSeal.cmbGhostOrigins rfl
     reservedRecords := Value.ReservedRecordsR.of_subtype (fun _ => .refl) hsub
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
@@ -3590,6 +3595,30 @@ private theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
       · exact ⟨π, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
           .base (by rw [← h.lookup_ne hpos]; exact hlook) hinner,
           .refl, rfl, rfl⟩
+
+/-- A root end-transform keeps the cyclic pairs: same-loan origins, ghosts related by plain
+    subtyping (`Value.EndTransform.cmbGhostOrigins`). -/
+theorem Env.RootEndTransform.cmlGhostsFrom {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target) :
+    Env.CmlGhostsFrom D Δ.toBC Γ.toLftCtx Ω Ω' := by
+  refine ⟨fun hread => ?_, ?_⟩
+  · obtain ⟨π₀, vis₀, β, τs₀, hr, -, -⟩ := h.cyclicMutLoanOrigin hread
+    exact ⟨π₀, vis₀, _, β, τs₀, hr⟩
+  · intro π_b ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    cases hread with
+    | @base root hlook hinner =>
+        by_cases hpos : π_b.pos = changed
+        · subst hpos
+          have hroot : root = target :=
+            Option.some.inj (hlook.symm.trans h.targetLookup)
+          subst root
+          obtain ⟨Q₀, Α₀, β₀, a, b, c, σ, w, hsource, hsub⟩ :=
+            h.transform.cmbGhostOrigins.read hinner
+          exact ⟨⟨π_b.pos, Q₀⟩, Α₀, β₀, a, b, c, σ, w, .base h.sourceLookup hsource, hsub⟩
+        · exact ⟨π_b, Α_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
+            .base (by rw [← h.lookup_ne hpos]; exact hlook) hinner, .refl rfl⟩
 
 theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}

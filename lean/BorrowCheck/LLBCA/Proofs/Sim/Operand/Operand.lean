@@ -1142,14 +1142,17 @@ theorem Copy.initsFrozen_of_frozenDeep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 /-- **A copy through a deep-frozen view is `valuefrozen`** (the replacement of the frozen
     part of `Value.sharedCopyFrozen`; with the view `toBC(source)` it is the replacement of
-    `ToBC.frozenDeep`, which `Value.FrozenValue` gives directly). -/
+    `ToBC.frozenDeep`, which `Value.FrozenValue` gives directly). The view determines neither
+    the off-view positions of the copy nor the lifetimes `β` and types `τ'` that
+    Copy-SharedBorrow chooses there, so `frozen_local` of the copy is a premise (`hlocal`). -/
 theorem Copy.frozenValue_of_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {τ τ' : BC.Value}
     (hc : Copy D Δ Γ source target) (hto : target.toBC = τ')
-    (hcp : BC.Copy D Δ.toBC τ τ') (hτ : BCValueAllFrozenDeep Γ.toLftCtx τ) :
+    (hcp : BC.Copy D Δ.toBC τ τ') (hτ : BCValueAllFrozenDeep Γ.toLftCtx τ)
+    (hlocal : target.FrozenLocal Γ.toLftCtx) :
     target.FrozenValue Γ := by
   have hview : BCValueAllFrozenDeep Γ.toLftCtx target.toBC := hto ▸ bcCopy_frozenDeep hcp hτ
-  exact ⟨hview, hc.initsFrozen_of_frozenDeep hview⟩
+  exact ⟨hview, hc.initsFrozen_of_frozenDeep hview, hlocal⟩
 
 private theorem ToBC.frozenDeep
     {Γ : LftCtx} {v : Value} {τ : BC.Value}

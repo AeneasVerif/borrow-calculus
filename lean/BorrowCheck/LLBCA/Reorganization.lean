@@ -535,11 +535,11 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
 
-/-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a type forgettable in a type
-    declaration, at lifetime arguments that are not dead and with endable
-    forget-selected arguments (`doc/Proofs/llbca.typ`, § Reorganizations). The
-    declaration's lifetime context `lifetimes ∪ lifetimeConstraints` is
-    `T_d.lftCtx hc`, which needs the consistency proof `hc`. -/
+/-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a valid type forgettable in a type
+    declaration, at lifetime arguments that are not dead and satisfy the declared
+    constraints, and with endable forget-selected arguments (`doc/Proofs/llbca.typ`,
+    § Reorganizations). The declaration's lifetime context `lifetimes ∪ lifetimeConstraints`
+    is `T_d.lftCtx hc`, which needs the consistency proof `hc`. -/
 @[typst "pinstforgettable" [true, true, true, true] false]
 def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Value) : Prop :=
   ∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Value) (Α_d : BC.LftSet) (inside : Bool)
@@ -547,8 +547,9 @@ def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Valu
     D.HasTypeDecl T T_d ∧
     T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
     (∃ hc : T_d.Consistent,
-      BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside τ_d) ∧
-    (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
+      BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside τ_d ∧
+      τ_d.AllValidLifetimes (T_d.lftCtx hc)) ∧
+    (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧ BC.AdtLftForgettable D Γ T αs ∧
     (∀ j (hj : j < τs.length), T_d.forget[j]? = some true →
       BC.Value.Endable D Δ.toBC Γ τs[j]) ∧
     τ = τ_d.substDecl T_d (αs.map BC.LftVar.ofOpt) τs

@@ -253,6 +253,25 @@ theorem Env.activateCyclic_endpoint_origin {π : Path} {v : Value}
   · exact .inr (.inr ⟨π_l ++ (.loan :: Q), before, hloan.append (.resLoan rfl rfl hs), he⟩)
 
 include hloan hborrow hcut hto hwrite in
+/-- A cyclic activation keeps every cyclic pair, ghosts included. -/
+theorem Env.activateCyclic_cmlGhostsFrom {Δb : BC.TyVarCtx} {Γb : BC.LftCtx} :
+    Env.CmlGhostsFrom D Δb Γb Ω Ω' := by
+  refine ⟨fun hr => ?_, fun hr => ?_⟩
+  · rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+        (by simp [Value.activationEndpoint]) with he | he | ⟨π₀, before, hs, he⟩
+    · cases he
+    · cases he
+    · have he := Value.activationEndpoint_cyclicMutLoan he
+      subst before
+      exact ⟨π₀, _, _, _, _, hs⟩
+  · rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+        (by simp [Value.activationEndpoint]) with he | he | ⟨π₀, before, hs, he⟩
+    · cases he
+    · cases he
+    · obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_cyclicMutBorrow he
+      exact ⟨π₀, _, _, _, _, _, _, c', hs, .refl rfl⟩
+
+include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_endpoint_target {π : Path} {v : Value}
     (hr : EnvRead Ω π v)
     (hnl : v ≠ .resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)

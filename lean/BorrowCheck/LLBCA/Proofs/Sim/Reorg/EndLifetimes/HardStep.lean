@@ -1129,12 +1129,13 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hdichotomy : Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.deref]) π_l)
     (hcyclicFuture : ¬ Path.Disjoint π_l π_b → HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hcyclicSource : ¬ Path.Disjoint π_l π_b → BCEndableSource D Δ Γ Alpha τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π_l) v τ_f τs) :
     (Path.Disjoint π_l π_b → CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∧
     (¬ Path.Disjoint π_l π_b → CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b) := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
-      hvalid_r, hclean_r, hlinks_r, hkept_r⟩ :=
+      hvalid_r, hclean_r, hlinks_r, hghost_r, hkept_r⟩ :=
     hrestored
   /- `ReorgEnd-MutableBorrow-Kill` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
@@ -1520,7 +1521,25 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             (hwriteInner.listsKept_noAdt (Value.noAdt_of_leaf (fun e => by
                 cases e with
                 | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-                ⟨rfl, fun _ _ _ _ _ _ _ _ he => by cases he⟩))))⟩⟩,
+                ⟨rfl, fun _ _ _ _ _ _ _ _ he => by cases he⟩))))⟩,
+        /- The new cyclic loan keeps the base future type of the mutable loan it replaces. -/
+        Env.CmlCoverSource.transfer hinv.cmlSource fun hr => by
+          rcases Env.cyclicPair_cyclicMutLoanOrigin hborrow hwriteInner hwrite_b hr with
+            ⟨-, he⟩ | ⟨π₀, hs, -⟩
+          · injection he with hvis hℓ hA hα hf hs
+            subst hf
+            exact .inl (hcyclicSource hdisj)
+          · refine .inr ⟨⟨π₀, _, _, _, _, hs⟩, fun hb => ?_⟩
+            rcases Env.cyclicPair_cyclicMutBorrowOrigin hborrow hwriteInner hwrite_b hb with
+              ⟨-, he⟩ | ⟨π_b₀, w, hb₀, -⟩
+            · /- The new borrow belongs to the loan `ℓ` of the mutable loan it replaces, which
+                 is no cyclic loan of `Ω`. -/
+              injection he with hℓ
+              subst hℓ
+              have hpath := hinv.wellFormed.loanUnique hloan hs rfl rfl
+              subst hpath
+              cases hloan.det hs
+            · exact ⟨π_b₀, _, _, _, _, _, _, w, hb₀, id⟩⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)
@@ -1634,7 +1653,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       hinv.preserve_giveBack_dead hnosb
         hborrow hloan hdisj hα₀ hαPending
         rfl rfl hwrite_b hsequence hto_r
-        hwf_r hendable_r hlinks_r
+        hwf_r hendable_r hlinks_r hghost_r
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂ hkept_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
@@ -1736,7 +1755,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       hinv.preserve_giveBack_dead hnosb
         hborrow hloan hdisj hα₀ hαPending
         rfl rfl hwrite_b hsequence hto_r
-        hwf_r hendable_r hlinks_r
+        hwf_r hendable_r hlinks_r hghost_r
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂ hkept_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
@@ -1759,7 +1778,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_disjoint_restored_checked {Δ : TyVarCt
     (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π_l) v τ_f τs) :
     CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l := by
   exact (hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
-    (.inl hdisj) (fun hn => (hn hdisj).elim) hnosb hrestored).1 hdisj
+    (.inl hdisj) (fun hn => (hn hdisj).elim) (fun hn => (hn hdisj).elim) hnosb hrestored).1 hdisj
 
 /-- A no-hard current supplies its physical restoration without generic
     transport; the complete ordinary/cyclic ending construction is shared. -/
@@ -1775,6 +1794,10 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hsource : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      ¬ Path.Disjoint π_l π_b → BCEndableSource D Δ Γ Alpha τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hnh : v.NoHardPendingIn (Γ.killSet Alpha)) :
     (∃ π_l, CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
@@ -1785,7 +1808,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
   · exact .inl ⟨π_l, hinv.end_mutBorrow_disjoint_restored_checked
       hborrow hloan hα₀ hdisj hnosb hrestored⟩
   · exact .inr ((hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
-      hdichotomy (fun _ => hfuture hloan) hnosb hrestored).2 hdisj)
+      hdichotomy (fun _ => hfuture hloan) (hsource hloan) hnosb hrestored).2 hdisj)
 
 /-- Give back the selected borrow using the unrestricted source contract. -/
 theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
@@ -1801,17 +1824,21 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hsource : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      ¬ Path.Disjoint π_l π_b → BCEndableSource D Δ Γ Alpha τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l,
       CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   classical
   by_cases hnh : v.NoHardPendingIn (Γ.killSet Alpha)
-  · exact hinv.end_mutBorrow_dead_noHard_checked hborrow hα₀ hfuture hnosb hnh
+  · exact hinv.end_mutBorrow_dead_noHard_checked hborrow hα₀ hfuture hsource hnosb hnh
   · obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
       hinv.restore_mutBorrow_at hborrow hα₀ hfuture
     have h := hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
-      hdichotomy (fun _ => hfuture hloan) hnosb hrestored
+      hdichotomy (fun _ => hfuture hloan) (hsource hloan) hnosb hrestored
     by_cases hdisj : Path.Disjoint π_l π_b
     · exact .inl ⟨π_l, h.1 hdisj⟩
     · exact .inr (h.2 hdisj)
@@ -1829,11 +1856,15 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hsource : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      ¬ Path.Disjoint π_l π_b → BCEndableSource D Δ Γ Alpha τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l,
       MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     MutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
-  rcases hinv.end_mutBorrow_dead_checked hborrow hα₀ hfuture hnosb with
+  rcases hinv.end_mutBorrow_dead_checked hborrow hα₀ hfuture hsource hnosb with
     ⟨π_l, Ω', v', α', τp₀, τp, τc₀, τc, hs, hb, hl, hv, hm, ht, hi, hn⟩ |
     ⟨Ω', ℓ', τp₀, τp, τc₀, τc, v', hs, hb, hv, hm, ht, hi, hn⟩
   · exact Or.inl ⟨π_l, Ω', v', α', τp₀, τp, τc₀, τc, hs.toReorgEnd, hb, hl, hv, hm, ht, hi, hn⟩
@@ -1852,10 +1883,14 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hsource : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      ¬ Path.Disjoint π_l π_b → BCEndableSource D Δ Γ Alpha τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l, MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
       MutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b :=
-  hinv.end_mutBorrow_dead hborrow (BC.LftCtx.dead_killSet hα₀) hfuture hnosb
+  hinv.end_mutBorrow_dead hborrow (BC.LftCtx.dead_killSet hα₀) hfuture hsource hnosb
 
 end BorrowCheck.LLBCA
 

@@ -254,7 +254,11 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))) ⟨rfl, List.prefix_append _ _⟩
         hwLoan (Value.hiddenLists_eq_empty_of_noAdt (Value.noAdt_mutLoan _ _ _ _ _ _))
         hwBorrow
-        ((hsequence.listsKept rfl).mutBorrow_right _ _ _ _ _)⟩ },
+        ((hsequence.listsKept rfl).mutBorrow_right _ _ _ _ _)⟩
+      cmlSource := Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+        (Env.resolveReserved_cmlGhostsFrom hloan hborrow hdisj hwLoan hwBorrow hto hlinks
+          (hsequence.cmbGhostOrigins rfl)
+          (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)) },
     hn₂, hhard, hcount, hmass,
     (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written,
     hwBorrow.read_written, hto⟩
@@ -358,7 +362,15 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     subst π
     cases hloan₁.det hr
     exact htyped
-  rcases hinv₁.end_mutBorrow_dead_checked hborrow₁ hdead hfutureAny hnosb₁ with
+  have hsourceAny : ∀ {vis' : Bool} {π : Path} {α_l : Lifetime}
+      {f : BC.Value} {ts : List BC.Value},
+      EnvRead Ω₁ π (.mutLoan vis' ℓ β₀ α_l f ts) →
+      ¬ Path.Disjoint π π_b → BCEndableSource D Δ Γ Alpha f := by
+    intro vis' π α_l f ts hr hnd
+    have hpath := hinv₁.wellFormed.loanUnique hloan₁ hr rfl rfl
+    subst π
+    exact (hnd hdisj).elim
+  rcases hinv₁.end_mutBorrow_dead_checked hborrow₁ hdead hfutureAny hsourceAny hnosb₁ with
     ⟨π_l', Ω₂, v, α, p₀', p', c₀', c', hsteps, hb, hl, hvalid, hlt, htarget, hinv₂, hnosb₂⟩ |
     ⟨Ω₂, k, p₀', p', c₀', c', v, hsteps, hb, hvalid, hlt, htarget, hinv₂, hnosb₂⟩
   · exact ⟨Ω₂, hresolve.trans hsteps, hinv₂, hnosb₂, lt_of_lt_of_le hlt hmass, htarget⟩
@@ -391,7 +403,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     Env.brokenCycle_disjoint hwf hbroken
   have hcurrentNoHard := hhard.read hborrow
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
-      v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
+      v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r, hghost_r,
       hkept_r⟩ :=
     hinv.restore_cyclicMutBorrow_at_noHard hborrow hcurrentNoHard
   /- The partner loan the no-hard restorer finds is the very loan whose
@@ -539,7 +551,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     omega
   obtain ⟨hinv₂, hnosb₂⟩ :=
     hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
-      hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hwrite_l
+      hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hghost_r hwrite_l
       hvalid₂ hview₂ hkept₂ hcyc₂ htarget₂ hkept_r
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/

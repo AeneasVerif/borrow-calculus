@@ -348,6 +348,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       restored.Endable D Δ (Γ.killSet Alpha))
     (hrestoredNoHard : restored.NoHardPendingIn (Γ.killSet Alpha))
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c restored)
+    (hghost : Value.CmbGhostOrigins D Δ.toBC (Γ.killSet Alpha).toLftCtx v_c restored)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
@@ -506,7 +507,9 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       (by
         cases vis with
         | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hkept
-        | true => simpa only [↓reduceIte] using hkept.fakeMutLoan_right α_l)⟩⟩,
+        | true => simpa only [↓reduceIte] using hkept.fakeMutLoan_right α_l)⟩,
+    Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+      (Env.dissolve_cmlGhostsFrom hborrow hwrite_b hwrite_l hlinks hghost)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

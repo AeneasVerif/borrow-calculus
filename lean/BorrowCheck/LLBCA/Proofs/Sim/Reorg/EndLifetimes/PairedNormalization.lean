@@ -208,7 +208,12 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
           | true =>
               simpa only [↓reduceIte] using
                 ((hs.listsKept rfl).mutBorrow_right ℓ β₀ β_b f_b_0 f_b).activatedResBorrow_right
-                  _ _ _ _)⟩ }, hnosb₂, ?_⟩
+                  _ _ _ _)⟩
+      cmlSource := Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+        (Env.activateReserved_cmlGhostsFrom hloan hborrow hdisj hlinks hto hwLoan hwBorrow
+          (hs.cmbGhostOrigins rfl)
+          (fun q hq => (hinv.wellFormed.bindingsWf q hq).weak hinv.wellFormed.declsWf)) },
+      hnosb₂, ?_⟩
   have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan
   have hbalanceB := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hb₁ hwBorrow
   have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h

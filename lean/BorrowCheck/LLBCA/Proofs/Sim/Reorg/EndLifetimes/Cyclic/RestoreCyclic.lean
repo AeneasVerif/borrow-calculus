@@ -112,6 +112,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
           (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
           v_f.hardCount Α ≤ v_c.hardCount Α) ∧
         SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c v_f ∧
+        Value.CmbGhostOrigins D Δ.toBC (Γ.killSet Alpha).toLftCtx v_c v_f ∧
         Value.ListsKept v_c v_f := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
     hinv.wellFormed.cmbToCml hborrow
@@ -165,7 +166,8 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
     v_f, hsequence.of_seal, by simpa [latestFuture] using hto_f,
     (Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mp hwf_f, hvalidOut, hclean_f,
     subtypedValSequence.links
-      hinv.wellFormed.declsWf hvalueWf hsequence.of_seal, hsequence.listsKept rfl⟩
+      hinv.wellFormed.declsWf hvalueWf hsequence.of_seal, hsequence.cmbGhostOrigins rfl,
+    hsequence.listsKept rfl⟩
 
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
@@ -183,10 +185,10 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
       RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, v_f, hsequence,
-      hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hkept_f⟩ :=
+      hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hghost_f, hkept_f⟩ :=
     hinv.restore_cyclicMutBorrow_at hborrow
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _,
-    v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hkept_f⟩
+    v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f, hghost_f, hkept_f⟩
 
 /-- A cyclic reservation returns the owner's retained current through the
     borrow's promise sequence, at the borrow's replay index
@@ -265,6 +267,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
           (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
           v_f.hardCount Α ≤ v_c.hardCount Α) ∧
         SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c v_f ∧
+        Value.CmbGhostOrigins D Δ.toBC (Γ.killSet Alpha).toLftCtx v_c v_f ∧
         Value.ListsKept v_c v_f := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
     hinv.wellFormed.cmbToCml hborrow
@@ -294,7 +297,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs.of_seal,
     by simpa [latestFuture] using ht, (Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mp hw,
     hl, hc, subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs.of_seal,
-    hs.listsKept rfl⟩
+    hs.cmbGhostOrigins rfl, hs.listsKept rfl⟩
 
 /-- Return a no-hard cyclic reservation current through its exact promise
     sequence. -/

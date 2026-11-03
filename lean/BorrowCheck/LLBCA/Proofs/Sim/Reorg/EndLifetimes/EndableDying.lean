@@ -8,7 +8,7 @@ import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 
 namespace BorrowCheck.LLBCA
 
-open private BCValueEndableSource BCValueChildSources BCValueEndableSource_childSources
+open private BCValueChildSources BCValueEndableSource_childSources
   Value.EndableEvidence Value.EndableEvidence.toSource
   Env.ReorgInvariant.endableEvidence_of_deadReal Env.ReorgInvariant.envRead_endableTargetFact
   Env.ReorgInvariant.mutBorrow_current_pending Env.ReorgInvariant.pending_resLoan_current
@@ -32,7 +32,7 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
     `endable_source` at any enclosing set `Α`. -/
 private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Α : BC.LftSet} {τ : BC.Value}
-    (hs : BCValueEndableSource D Δ Γ Alpha τ) :
+    (hs : BCEndableSource D Δ Γ Alpha τ) :
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
   rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩ | ⟨Α', T, hsub, hinst⟩
   · obtain ⟨T', hsub', hend'⟩ := BC.Subtype.wrapShrLoans Α' hsub hend
@@ -40,10 +40,11 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   · have htrue : BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
     exact Or.inl ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
-  · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, hargs, hforget, -, -, -, rfl⟩ := hinst
+  · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, hargs, hadt, hforget, -, hvalf, -, rfl⟩ :=
+      hinst
     exact Or.inr ⟨Α', _, hsub,
-      ⟨T, T_d, f, Α_d, inside, αs, τs, hd, hargs.1, hargs.2.1, ⟨hc, hforget⟩, hargs.2.2.1,
-        hargs.2.2.2.1, rfl⟩⟩
+      ⟨T, T_d, f, Α_d, inside, αs, τs, hd, hargs.1, hargs.2.1, ⟨hc, hforget, hvalf⟩,
+        hargs.2.2.1, hadt, hargs.2.2.2.1, rfl⟩⟩
 
 private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}
     (hr : ∃ π, EnvRead Ω π v) (hstep : Read v [e] w) : ∃ π, EnvRead Ω π w := by
@@ -64,7 +65,7 @@ private theorem Env.ReorgInvariant.headSource
       ∃ b root, Ω.bindings[π.pos]? = some (b, root) ∧
         (b = .anon ∨ ¬ Value.KeptPath root π.projs v))
     (hnh : v.HardHeadLive (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
-    BCValueEndableSource D Δ Γ Alpha v.toBC :=
+    BCEndableSource D Δ Γ Alpha v.toBC :=
   (hinv.endableEvidence_of_deadReal hr hd hcases hnh).toSource hinv.wellFormed.declsWf hwf
     (hinv.allValid.read hr)
 
@@ -217,8 +218,7 @@ private theorem Value.endableDying_of_read
         cases res with
         | true =>
             simp only [Value.toBC, BCValueChildSources] at hc
-            exact EndableSource.of_source
-              (hc.2 (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead (.leDead hd hwf.2.2.1) hwf.1))
+            exact EndableSource.of_source hc.2
         | false =>
             cases vis with
             | true =>

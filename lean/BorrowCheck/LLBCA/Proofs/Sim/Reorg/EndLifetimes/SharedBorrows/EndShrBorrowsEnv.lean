@@ -1866,7 +1866,18 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.of_reads fun hr => by
       obtain ⟨source, hsource, hvalue⟩ := hr.endHardShrBorrows_inv
       obtain ⟨u₀, rfl, -⟩ := Value.endHardShrBorrows_adt_inv hvalue.symm
-      exact ⟨_, _, _, _, _, _, _, hsource⟩⟩⟩
+      exact ⟨_, _, _, _, _, _, _, hsource⟩⟩,
+    Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+      ⟨fun hr => by
+        obtain ⟨source, hsource, hvalue⟩ := hr.endHardShrBorrows_inv
+        have hsourceEq := source.endHardShrBorrows_cyclicMutLoan_inv hvalue.symm
+        subst source
+        exact ⟨_, _, _, _, _, hsource⟩,
+      fun hr => by
+        obtain ⟨source, hsource, hvalue⟩ := hr.endHardShrBorrows_inv
+        obtain ⟨c, rfl, -⟩ := source.endHardShrBorrows_cyclicMutBorrow_inv hvalue.symm
+        exact ⟨_, _, _, _, _, _, _, _, hsource, .refl rfl⟩⟩⟩
+
 end BorrowCheck.LLBCA
 
 end

@@ -938,6 +938,8 @@
 
 /// frozen_lifetimes(Γ, τ): every lifetime of τ outside layout annotations is frozen in Γ (not ∅)
 #let pfrozenlfts(g, x) = $#box[#raw("frozen_lifetimes")$(#g, #x)$]$
+/// frozen_local(Γ, v): v has no cyclic mutable loan, and every lifetime of v (except those of layout annotations, hidden shared loans, cyclic sets and folded hidden lists) is frozen in Γ or in the hidden list of a folded value of v whose fields contain it
+#let pfrozenlocal(g, x) = $#box[#raw("frozen_local")$(#g, #x)$]$
 
 #let efresh(o, l) = $#l in.not #o$
 
@@ -1131,7 +1133,7 @@
 #let pendabledyingenv(dctx, delta, gamma, omega) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #omega)$
 
 
-/// frozen_value(Γ, v): the BC view of v and the initial lifetimes of its visible loans and borrows are frozen
+/// frozen_value(Γ, v): the BC view of v and the initial lifetimes of its visible loans and borrows are frozen, and v is frozen_local
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
 /// inits_frozen(Γ, X, v): the initial lifetimes of the visible loans and borrows of v are frozen
 #let pinitsfrozen(gamma, x, value) = $#box[#raw("inits_frozen")] thin (#gamma, #x, #value)$

@@ -649,6 +649,30 @@ theorem Env.returnReserved_cmb_target
       (hΩa hr).cyclicMutBorrow_child
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, htypes⟩
 
+include hloan hborrow hcut hlinks hwrite hbackCut in
+/-- A reserved return keeps the cyclic pairs: same-loan origins, the ghosts of the pairs moved
+    with the returned current related by plain subtyping (`hghost`), the others unchanged. -/
+theorem Env.returnReserved_cmlGhostsFrom {Δb : BC.TyVarCtx} {Γb : BC.LftCtx}
+    (hghost : Value.CmbGhostOrigins D Δb Γb cut returned)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    Env.CmlGhostsFrom D Δb Γb Ω Ω' := by
+  refine ⟨fun hr => ?_,
+    fun {π} {k} {Α_m} {a} {promise₀ promise currentType₀ currentType} {value} hr => ?_⟩
+  · obtain ⟨π₀, visible₀, a₁, suffix₀, hs, -, -⟩ :=
+      Env.returnReserved_cml_origin hloan hcut hlinks hwrite hr
+    exact ⟨π₀, visible₀, _, a₁, suffix₀, hs⟩
+  rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
+  · exact ⟨π, Α_m, a, promise₀, promise, currentType₀, currentType, value, hs, .refl rfl⟩
+  · obtain ⟨R, hr, -⟩ := hs.returnPayload (by intro α w he; cases he)
+    obtain ⟨Q₀, Α₀, b, promise'₀, promise', currentType'₀, currentType', w, hroot, hsub⟩ :=
+      hghost.read hr
+    obtain ⟨before, hs, -⟩ :=
+      hcut.clear_cmb_origin hbackCut hborrow hroot (hΩa hloan).cyclicResLoan_child
+    exact ⟨π_l ++ (.loan :: Q₀), Α₀, b, promise'₀, promise', currentType'₀, currentType', before,
+      hloan.append (.cyclicResLoan rfl rfl hs), hsub⟩
+  · obtain ⟨R, before, rfl, rfl, -⟩ := hw.cyclicMutBorrow_ancestor hn
+    exact ⟨π, Α_m, a, promise₀, promise, currentType₀, currentType, before, hs, .refl rfl⟩
+
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π : Path} {Α_c : BC.LftSet} {visible : Bool} {k : LoanId} {a : Option Lifetime}

@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Seque
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Retarget
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverGhost
 
 @[expose] public section
 
@@ -309,6 +310,7 @@ def RestoredSequenceAt
       (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
       value.hardCount Alpha ≤ source.hardCount Alpha) ∧
     SequenceLinks D Δ Γ Ω.loanSet source value ∧
+    Value.CmbGhostOrigins D Δ.toBC Γ.toLftCtx source value ∧
     Value.ListsKept source value
 
 /-- The index-existential form, for consumers that never have to name the
@@ -452,7 +454,8 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     ⟨v_f, hsequence.of_seal, by
         simpa [latestFuture] using hto_f,
       (Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mp hwf_f, hvalidOut, hclean_f,
-      hsequence.of_seal.links hinv.wellFormed.declsWf hvalueWf, hsequence.listsKept rfl⟩⟩
+      hsequence.of_seal.links hinv.wellFormed.declsWf hvalueWf, hsequence.cmbGhostOrigins rfl,
+      hsequence.listsKept rfl⟩⟩
 
 /-- The index-existential form of `Env.ReorgInvariant.restore_mutBorrow_at`. -/
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
@@ -519,7 +522,8 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
   exact ⟨v_f, hsequence.of_seal, by
       simpa [latestFuture] using hto_f,
     (Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mp hwf_f, hvalidOut, hclean_f,
-    hsequence.of_seal.links hinv.wellFormed.declsWf hwf.1, hsequence.listsKept rfl⟩
+    hsequence.of_seal.links hinv.wellFormed.declsWf hwf.1, hsequence.cmbGhostOrigins rfl,
+    hsequence.listsKept rfl⟩
 
 /-- The deterministic form of `Env.ReorgInvariant.restore_virtualMutLoan`. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
@@ -620,7 +624,8 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan,
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow, out, hs.of_seal,
     by simpa [latestFuture] using ht, (Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mp hw,
-    hl, hc, hs.of_seal.links hinv.wellFormed.declsWf hwCurrent, hs.listsKept rfl⟩
+    hl, hc, hs.of_seal.links hinv.wellFormed.declsWf hwCurrent, hs.cmbGhostOrigins rfl,
+    hs.listsKept rfl⟩
 
 /-- The virtual-loan hard-ending caller already supplies this no-hard current
     certificate; its original and checking lifetime contexts stay separate. -/

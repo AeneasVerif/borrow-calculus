@@ -224,7 +224,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
       hinv.borrowDepAcyclic,
     ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.write_kept hread hwrite
-      ((hsub (hinv.wellFormed.readValue hread).choose_spec).listsKept rfl)⟩⟩,
+      ((hsub (hinv.wellFormed.readValue hread).choose_spec).listsKept rfl)⟩,
+    Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+      (hwrite.endWrite_cmlGhostsFrom hinv.wellFormed hread hlocalTransform htargetRootWf)⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

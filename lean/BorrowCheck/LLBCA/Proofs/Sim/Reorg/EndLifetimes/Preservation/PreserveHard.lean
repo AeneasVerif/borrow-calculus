@@ -107,7 +107,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
     hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
-    ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.write_kept hread hwrite hkept⟩⟩,
+    ⟨hinv.hiddenListsWf.1, hinv.hiddenListsWf.2.write_kept hread hwrite hkept⟩,
+    Env.CmlCoverSource.transfer_ghosts hinv.cmlSource hinv.wellFormed
+      (hwrite.endWrite_cmlGhostsFrom hinv.wellFormed hread htransform htargetRootWf)⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

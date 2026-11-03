@@ -68,6 +68,8 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap ReservedShell.child_inv ReservedShell.child_inv
       (s.child source) (s.child target) (s.notCyclic source) (s.notCyclic target) h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap ReservedShell.child_inv ReservedShell.child_inv
+      (s.child source) (s.child target) (s.notCyclic source) (s.notCyclic target) h.cmbGhostOrigins
     reservedRecords := ?_
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_

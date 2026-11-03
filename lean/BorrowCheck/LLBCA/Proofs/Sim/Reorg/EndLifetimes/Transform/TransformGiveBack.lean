@@ -2093,6 +2093,49 @@ private theorem Env.giveBack_cyclicMutBorrowOrigin {Δ : TyVarCtx}
       hwrite_b.returnBorrow_cyclicMutBorrowOrigin hold
     exact ⟨π, γ, σ_p_0, σ_p, σ_c_0, σ_c, w'_c, hsource₀, .same rfl⟩
 
+/-- A give-back keeps the cyclic pairs: same-loan origins, and the ghosts of the pairs moved
+    with the value given back related by plain subtyping (`hghost`). -/
+theorem Env.giveBack_cmlGhostsFrom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Δb : BC.TyVarCtx} {Γb : BC.LftCtx}
+    {Λ : Finset LoanId} {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
+    {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {source target : Value}
+    {β : Option Lifetime}
+    (hborrow : EnvRead Ω π_b
+      (.mutBorrow ℓ₀ α₀ α_b τ_p_0 τ_p source))
+    (hwrite_b : EnvWrite Ω π_b
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    {vis_l : Bool}
+    (hwrite_l : EnvWrite Ω₁ π_l
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
+    (hghost : Value.CmbGhostOrigins D Δb Γb source target) :
+    Env.CmlGhostsFrom D Δb Γb Ω Ω₂ := by
+  refine ⟨fun hread => ?_, ?_⟩
+  · obtain ⟨π₀, vis₀, δ, δs, hr, -⟩ :=
+      Env.giveBack_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
+    exact ⟨π₀, vis₀, _, δ, δs, hr⟩
+  · intro π ℓ Α_c γ σ_p_0 σ_p σ_c_0 σ_c v_c hread
+    rcases hwrite_l.read_cases hread with
+      ⟨hdisj, hsource⟩ |
+      ⟨S, hπ, hnew⟩ |
+      ⟨S, hπ, hS, old, hold, hwriteOld⟩
+    · obtain ⟨w_c, hsource₀⟩ :=
+        hwrite_b.returnBorrow_cyclicMutBorrowOrigin hsource
+      exact ⟨π, Α_c, γ, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hsource₀, .refl rfl⟩
+    · obtain ⟨R, rfl, hinner⟩ :=
+        hnew.givenBack_inner_return (by simp)
+      obtain ⟨R₀, Α', δ, θ_p_0, θ_p, θ_c_0, θ_c, u_c, hsource, hsub⟩ :=
+        hghost.read hinner
+      exact ⟨π_b ++ (.deref :: R₀), Α', δ, θ_p_0, θ_p, θ_c_0, θ_c, u_c,
+        hborrow.append (.derefMutBorrow rfl rfl hsource), hsub⟩
+    · obtain ⟨R, w_c, hSeq, holdEq, hinner⟩ :=
+        hwriteOld.cyclicMutBorrow_ancestor hS
+      subst old
+      obtain ⟨w'_c, hsource₀⟩ :=
+        hwrite_b.returnBorrow_cyclicMutBorrowOrigin hold
+      exact ⟨π, Α_c, γ, σ_p_0, σ_p, σ_c_0, σ_c, w'_c, hsource₀, .refl rfl⟩
+
 /-- A cyclic mutable loan survives a give-back: it is a leaf, so it is either
     untouched or carried into the value given back by `Value.CyclicLinks`, which
     fixes its base future type. -/

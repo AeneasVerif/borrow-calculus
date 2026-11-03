@@ -607,6 +607,71 @@ private theorem Env.dissolve_cyclicMutBorrowOrigin
       hlinks hread
   exact ⟨π₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, u_c, hsource, htrace.toDissolved⟩
 
+/-- `Env.dissolve_cyclicMutBorrowOriginTrace`, with the ghost: a borrow moved with the
+    retained value has an origin whose ghost is a plain subtype of its own
+    (`hghost`); every other borrow keeps its ghost. -/
+private theorem Env.dissolve_cmbGhostOrigin
+    {Δb : BC.TyVarCtx} {Γb : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
+    {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c v_f : Value}
+    (hborrow : EnvRead Ω π_b
+      (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hwrite_b : EnvWrite Ω π_b
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    {vis_l : Bool}
+    (hwrite_l : EnvWrite Ω₁ π_l
+      (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
+    (hghost : Value.CmbGhostOrigins D Δb Γb v_c v_f)
+    {ℓ : LoanId} {γ : Option Lifetime}
+    {σ_p_0 σ_p σ_c_0 σ_c : BC.Value} {w_c : Value}
+    (hread : EnvRead Ω₂ π (.cyclicMutBorrow ℓ Α_c γ σ_p_0 σ_p σ_c_0 σ_c w_c)) :
+    ∃ π₀ Α' δ θ_p_0 θ_p θ_c_0 θ_c u_c,
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α' δ θ_p_0 θ_p θ_c_0 θ_c u_c) ∧
+      BC.Subtype D Δb Γb ∅ θ_c σ_c := by
+  rcases hwrite_l.read_cases hread with
+    ⟨hdisj, hsource⟩ |
+    ⟨S, hπ, hnew⟩ |
+    ⟨S, hπ, hS, old, hold, hwriteOld⟩
+  · obtain ⟨u_c, hsource₀⟩ :=
+      hwrite_b.returnBorrow_cyclicMutBorrowOrigin hsource
+    exact ⟨π, Α_c, γ, σ_p_0, σ_p, σ_c_0, σ_c, u_c, hsource₀, .refl rfl⟩
+  · obtain ⟨R, rfl, hinner⟩ :=
+      hnew.givenBack_inner_return (by simp)
+    obtain ⟨R₀, Α', δ, θ_p_0, θ_p, θ_c_0, θ_c, u_c, hsource, hsub⟩ :=
+      hghost.read hinner
+    exact ⟨π_b ++ (.cycle :: R₀), Α', δ, θ_p_0, θ_p, θ_c_0, θ_c, u_c,
+      hborrow.append (.cyclicMutBorrow rfl rfl hsource), hsub⟩
+  · obtain ⟨R, u_c, hSeq, holdEq, hinner⟩ :=
+      hwriteOld.cyclicMutBorrow_ancestor hS
+    subst old
+    obtain ⟨u'_c, hsource₀⟩ :=
+      hwrite_b.returnBorrow_cyclicMutBorrowOrigin hold
+    exact ⟨π, Α_c, γ, σ_p_0, σ_p, σ_c_0, σ_c, u'_c, hsource₀, .refl rfl⟩
+
+/-- A dissolve keeps the cyclic pairs (O-dissolve): same-loan origins, and the ghosts of the
+    pairs moved with the retained value related by plain subtyping. -/
+theorem Env.dissolve_cmlGhostsFrom
+    {Δb : BC.TyVarCtx} {Γb : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
+    {ℓ₀ : LoanId} {Α₀ : BC.LftSet} {β_b α_l : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c v_f : Value}
+    (hborrow : EnvRead Ω π_b
+      (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hwrite_b : EnvWrite Ω π_b
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    {vis_l : Bool}
+    (hwrite_l : EnvWrite Ω₁ π_l
+      (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hghost : Value.CmbGhostOrigins D Δb Γb v_c v_f) :
+    Env.CmlGhostsFrom D Δb Γb Ω Ω₂ := by
+  refine ⟨fun hread => ?_, fun hread => ?_⟩
+  · obtain ⟨π₀, vis₀, δ, δs, hr, -⟩ :=
+      Env.dissolve_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
+    exact ⟨π₀, vis₀, _, δ, δs, hr⟩
+  · exact Env.dissolve_cmbGhostOrigin hborrow hwrite_b hwrite_l hghost hread
+
 /-! ## Targets: pushing a read in `Ω` forward to `Ω₂` -/
 
 private theorem Env.dissolve_mutLoanTarget

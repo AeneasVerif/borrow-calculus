@@ -155,6 +155,28 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc
         | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap (e := PathElem.deref)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp_all [Value.childAt]
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp_all [Value.childAt]
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      rfl rfl trivial trivial h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -449,6 +471,28 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc
         | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap (e := PathElem.loan)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      rfl rfl trivial trivial h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -734,6 +778,28 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc
         | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap (e := PathElem.loan)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      rfl rfl trivial trivial h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -1011,6 +1077,28 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc
         | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap (e := PathElem.bot)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      rfl rfl trivial trivial h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -1204,6 +1292,28 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc
         | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap (e := PathElem.var)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp_all [Value.childAt]
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp_all [Value.childAt]
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
+      rfl rfl trivial trivial h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -1460,6 +1570,8 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     sharedBorrowOrigins := ?_
     cyclicLinks :=
       Value.CyclicLinksR.cyclicMutBorrow h.toRetainedTransform h.cyclicLinks
+    cmbGhostOrigins :=
+      Value.CmbGhostOrigins.cyclicMutBorrow h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -1679,6 +1791,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap child child rfl rfl trivial trivial h.cyclicLinks
+    cmbGhostOrigins := Value.CmbGhostOrigins.wrap child child rfl rfl trivial trivial h.cmbGhostOrigins
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -2190,6 +2303,29 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
       htransform htargetRootWf
   exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals,
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
+
+/-- A reorganization write whose local effect is an end-transform keeps the cyclic pairs:
+    same-loan origins, ghosts related by plain subtyping. -/
+theorem EnvWrite.endWrite_cmlGhostsFrom {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (htransform :
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
+        Ω.loanSet old new)
+    (htargetRootWf :
+      ∀ {root target : Value},
+        Ω.lookup π.pos = some root →
+        Write root π.projs new target →
+        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true) :
+    Env.CmlGhostsFrom D Δ.toBC (Γ.killSet Alpha).toLftCtx Ω Ω' := by
+  obtain ⟨binder, source, target, hroot⟩ :=
+    hwrite.rootEndTransform hwf.declsWf hwf hread
+      htransform htargetRootWf
+  exact hroot.cmlGhostsFrom
 
 end BorrowCheck.LLBCA
 

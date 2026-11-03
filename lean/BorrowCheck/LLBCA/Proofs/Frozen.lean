@@ -1127,10 +1127,110 @@ theorem BCValueAllFrozenDeep.openBody_closeBody {Γ : BC.LftCtx} {τ : BC.Value}
   rw [this, BCValueAllFrozenDeep.eraseLayout_iff]
   exact h
 
+/-- `LftFrozenOpt` is monotone in the frozen set. -/
+theorem BC.LftFrozenOpt.mono {Γ Γ' : BC.LftCtx} (hΓΓ' : Γ.frozen ⊆ Γ'.frozen)
+    {α : Option Lifetime} (h : BC.LftFrozenOpt Γ α) : BC.LftFrozenOpt Γ' α := by
+  cases α with
+  | none => exact h.elim
+  | some α => exact hΓΓ' h
+
+mutual
+/-- `frozen_local` is monotone in the frozen set. -/
+theorem Value.FrozenLocal.mono {Γ Γ' : BC.LftCtx} (hΓΓ' : Γ.frozen ⊆ Γ'.frozen) :
+    ∀ v : Value, v.FrozenLocal Γ → v.FrozenLocal Γ'
+  | .lit _ _, h => h
+  | .var _ v, h => Value.FrozenLocal.mono hΓΓ' v h
+  | .tuple vs, h => Values.FrozenLocal.mono hΓΓ' vs h
+  | .mutLoan _ _ _ _ _ _, h =>
+      ⟨hΓΓ' h.1, hΓΓ' h.2.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1,
+        fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (h.2.2.2 τ hτ)⟩
+  | .mutBorrow _ _ _ _ _ v, h =>
+      ⟨hΓΓ' h.1, BC.LftFrozenOpt.mono hΓΓ' h.2.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.1, Value.FrozenLocal.mono hΓΓ' v h.2.2.2.2⟩
+  | .deadMutBorrow _ _ _ _ _, h =>
+      ⟨BC.LftFrozenOpt.mono hΓΓ' h.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.2⟩
+  | .cyclicMutLoan _ _ _ _ _ _, h => h
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v, h =>
+      ⟨BC.LftFrozenOpt.mono hΓΓ' h.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.2.1, Value.FrozenLocal.mono hΓΓ' v h.2.2.2.2.2⟩
+  | .virtualMutLoan _ _ v _ _, h =>
+      ⟨hΓΓ' h.1, hΓΓ' h.2.1, Value.FrozenLocal.mono hΓΓ' v h.2.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.1,
+        fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (h.2.2.2.2 τ hτ)⟩
+  | .fakeMutLoan _ v, h => ⟨BC.LftFrozenOpt.mono hΓΓ' h.1, Value.FrozenLocal.mono hΓΓ' v h.2⟩
+  | .shrLoan _ _ _ v, h =>
+      ⟨h.1.imp id (BC.LftFrozenOpt.mono hΓΓ'), Value.FrozenLocal.mono hΓΓ' v h.2⟩
+  | .shrBorrow _ _ _ _ _, h =>
+      ⟨hΓΓ' h.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.1, BC.LftFrozenOpt.mono hΓΓ' h.2.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2⟩
+  | .deadShrBorrow _ _ _, h =>
+      ⟨BC.LftFrozenOpt.mono hΓΓ' h.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2⟩
+  | .resBorrow _ _ _ _ _ _ _ _ _ _, h => by
+      obtain ⟨ha₀, ha, hb₀, hb, hp, hf₀, hf, hs⟩ := h
+      exact ⟨hΓΓ' ha₀, hΓΓ' ha, hΓΓ' hb₀, BC.LftFrozenOpt.mono hΓΓ' hb,
+        BCValueAllFrozenDeep.mono hΓΓ' hp, BCValueAllFrozenDeep.mono hΓΓ' hf₀,
+        BCValueAllFrozenDeep.mono hΓΓ' hf,
+        fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+  | .activatedResBorrow _ _ _ _ v, h => by
+      obtain ⟨ha, hb, hv, hp, hf⟩ := h
+      exact ⟨BC.LftFrozenOpt.mono hΓΓ' ha, BC.LftFrozenOpt.mono hΓΓ' hb,
+        Value.FrozenLocal.mono hΓΓ' v hv, BCValueAllFrozenDeep.mono hΓΓ' hp,
+        BCValueAllFrozenDeep.mono hΓΓ' hf⟩
+  | .cyclicResBorrow _ _ _ _ _ _ _ _, h => by
+      obtain ⟨hb₀, hb, hf₀, hf, hp, hs⟩ := h
+      exact ⟨hΓΓ' hb₀, BC.LftFrozenOpt.mono hΓΓ' hb, BCValueAllFrozenDeep.mono hΓΓ' hf₀,
+        BCValueAllFrozenDeep.mono hΓΓ' hf, BCValueAllFrozenDeep.mono hΓΓ' hp,
+        fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+  | .resLoan _ _ _ _ _ v _ _ _ _ _, h => by
+      obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := h
+      exact ⟨hΓΓ' ha₀, BC.LftFrozenOpt.mono hΓΓ' ha, hΓΓ' hb₀, BC.LftFrozenOpt.mono hΓΓ' hb,
+        Value.FrozenLocal.mono hΓΓ' v hc, BCValueAllFrozenDeep.mono hΓΓ' hp,
+        BCValueAllFrozenDeep.mono hΓΓ' hf,
+        fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+  | .activatedResLoan _ _ _ _ _ v, h => by
+      obtain ⟨ha, hb, hv, hp, hc, hf⟩ := h
+      exact ⟨BC.LftFrozenOpt.mono hΓΓ' ha, BC.LftFrozenOpt.mono hΓΓ' hb,
+        Value.FrozenLocal.mono hΓΓ' v hv, BCValueAllFrozenDeep.mono hΓΓ' hp,
+        BCValueAllFrozenDeep.mono hΓΓ' hc, BCValueAllFrozenDeep.mono hΓΓ' hf⟩
+  | .cyclicResLoan _ _ _ _ _ _ _ v, h => by
+      obtain ⟨hb₀, hb, hc, hf, hs⟩ := h
+      exact ⟨hΓΓ' hb₀, hΓΓ' hb, Value.FrozenLocal.mono hΓΓ' v hc,
+        BCValueAllFrozenDeep.mono hΓΓ' hf,
+        fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+  | .box v, h => Value.FrozenLocal.mono hΓΓ' v h
+  | .adt _ _ true _ _ vs _ _, h =>
+      ⟨Values.FrozenLocal.mono hΓΓ' vs h.1, fun η hη => hΓΓ' (h.2 η hη)⟩
+  | .adt _ _ false _ _ vs ηs _, h => by
+      obtain ⟨hvs, ⟨αs, hsome, hlfts, htypes⟩, hpin⟩ := h
+      exact ⟨Values.FrozenLocal.mono (Finset.union_subset_union hΓΓ' (subset_refl _)) vs hvs,
+        ⟨αs, hsome, fun α hα => BC.LftFrozenOpt.mono hΓΓ' (hlfts α hα),
+          fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ)⟩,
+        fun hne τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hpin hne τ hτ)⟩
+  | .bot none _, h => h
+  | .bot (some v) _, h => Value.FrozenLocal.mono hΓΓ' v h
+  | .fnPtr _ _ _ _, h =>
+      ⟨fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (h.1 τ hτ),
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.2⟩
+  | .ifThenElse _ _ v _ _, h =>
+      ⟨Value.FrozenLocal.mono hΓΓ' v h.1, BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
+        BCValueAllFrozenDeep.mono hΓΓ' h.2.2⟩
+
+/-- `Value.FrozenLocal.mono` on lists. -/
+theorem Values.FrozenLocal.mono {Γ Γ' : BC.LftCtx} (hΓΓ' : Γ.frozen ⊆ Γ'.frozen) :
+    ∀ vs : List Value, Values.FrozenLocal Γ vs → Values.FrozenLocal Γ' vs
+  | [], h => h
+  | v :: vs, h => ⟨Value.FrozenLocal.mono hΓΓ' v h.1, Values.FrozenLocal.mono hΓΓ' vs h.2⟩
+end
+
 /-- `valuefrozen` is monotone in the frozen set (it does not read the hidden set). -/
 theorem Value.FrozenValue.mono {Γ Γ' : LftCtx} {v : Value}
     (hΓΓ' : Γ.frozen ⊆ Γ'.frozen) (h : v.FrozenValue Γ) : v.FrozenValue Γ' :=
-  ⟨BCValueAllFrozenDeep.mono hΓΓ' h.1, h.2.mono hΓΓ' (subset_refl _)⟩
+  ⟨BCValueAllFrozenDeep.mono hΓΓ' h.1, h.2.1.mono hΓΓ' (subset_refl _),
+    Value.FrozenLocal.mono hΓΓ' v h.2.2⟩
 
 end BorrowCheck.LLBCA
 

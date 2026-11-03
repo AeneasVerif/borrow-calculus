@@ -192,14 +192,22 @@ $
     #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)) \
 & quad and (#jtycopy($Delta$, $a$) arrow.r.double #pcopyable($cal(D)$, $#tobc($Delta$)$, $tau$))
 $
-A type-variable value only constrains what BC sees of its payload, and the initial lifetimes of
-the visible loans and borrows:
+A type-variable value constrains what BC sees of its payload and the initial lifetimes of
+the visible loans and borrows; the other lifetimes of the payload are frozen or hidden by a
+folded value of the payload, so that none of them is revealed or ends while in the payload:
 $
   #pvaluefrozen($Gamma$, $v$) ::= #pfrozenlfts($Gamma$, $#tobc($v$)$)
     and #pinitsfrozen($Gamma$, $emptyset$, $v$)
+    and #pfrozenlocal($Gamma$, $v$)
 $
 where $#pfrozenlfts($Gamma$, $tau$)$ holds when every lifetime of $tau$ outside layout
-annotations is a frozen lifetime of $Gamma$ (not $emptyset$), and, for a set $X$ of lifetimes
+annotations is a frozen lifetime of $Gamma$ (not $emptyset$),
+$#pfrozenlocal($Gamma$, $v$)$ holds when $v$ has no cyclic mutable loan and every lifetime of
+$v$, except those of layout annotations, of hidden shared loans, of the sets $Alpha_c$ and of the
+hidden lists of folded ADT values, is a frozen lifetime of $Gamma$ (not $emptyset$) or is in the
+hidden list $#ov($eta$)$ of a folded ADT value
+$#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $tau^?_(h,0)$)$
+of $v$ whose fields contain it, and, for a set $X$ of lifetimes
 allowed as initial lifetimes of the mutable borrows that BC sees as dead:
 #[
   #show math.equation: set block(breakable: true)
@@ -478,6 +486,63 @@ $#phiddenwf($Gamma$, $Omega$)$, if:
 
 The predicate $#phiddenwf($Gamma$, $Omega$)$ is a conjunct of the simulation invariant
 (@sec-llbca-bc-sim).
+
+*Definition ($#box[#raw("self_cover")]$):* BC checks a cyclic loan only through the ghost
+$tau_c$ of its borrow. The paths $Pi$ of $#kw("uread")$ are lists of the projections $*$, $.k$
+(component $k$ of a tuple) and $.(n, k, #ov($eta$))$ (field $k$ of the constructor $n$); a folded
+header is read with $#ov($eta$)$ for the existential lifetimes of its constructor.
+#[
+  #show math.equation: set block(breakable: true)
+$
+  #kw("uread") (tau, []) &::= {tau} \
+  #kw("uread") (#tmutl($alpha^?$, $tau$), Pi) &::= #kw("uread") (tau, Pi) quad "if" Pi != [] \
+  #kw("uread") (#tshrl($alpha^?$, $tau$), Pi) &::= #kw("uread") (tau, Pi) quad "if" Pi != [] \
+  #kw("uread") (#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$), Pi)
+    &::= #kw("uread") (tau_f, Pi) quad "if" Pi != [] \
+  #kw("uread") (#tbox($tau$), * :: Pi) &::= #kw("uread") (tau, Pi) \
+  #kw("uread") (#tmutb($alpha^?$, $tau_p$, $tau_c$), * :: Pi) &::= #kw("uread") (tau_c, Pi) \
+  #kw("uread") (#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$), * :: Pi) &::= #kw("uread") (tau_p, Pi) \
+  #kw("uread") (#ttuple($#ov($tau_k$)$), .k :: Pi) &::= #kw("uread") (tau_k, Pi) \
+  #kw("uread") (#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$), .(n, k, #ov($eta$)) :: Pi)
+    &::= #kw("uread") (upsilon_k, Pi) \
+  #kw("uread") (#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$), .(n, k, #ov($eta$)) :: Pi)
+    &::= #kw("uread") (tau'_k, Pi)
+    quad "if" #dlookup($cal(D)$, $Tau$) = T_d "and"
+    |#dconsexists($T_d$, $n$)| <= |#ov($eta$)| "and" \
+    & quad quad #ov($tau'_k$) = #dfieldtypes($T_d$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($eta$)$) \
+  #kw("uread") (tau, Pi) &::= emptyset quad "otherwise" \
+  #kw("strip") (#tmutl($ell^?$, $tau$)) &::= #kw("strip") (tau) quad
+    #kw("strip") (#tshrl($ell^?$, $tau$)) ::= #kw("strip") (tau) \
+  #kw("strip") (#tresl($ell^?$, $tau_p$, $tau_c$, $ell'^?$, $tau_f$)) &::= #kw("strip") (tau_f)
+    quad #kw("strip") (tau) ::= tau quad "otherwise"
+$
+]
+with $#kw("uread")^0 (tau, Pi) = {tau}$ and
+$#kw("uread")^(k+1) (tau, Pi) = union.big_(tau' in #kw("uread")^k (tau, Pi)) #kw("uread") (tau', Pi)$.
+Writing $#kw("fallback") (Gamma, tau)$ for
+$exists tau' thin Alpha thin Alpha'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)
+and #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha'$, $#kw("true")$, $tau'$)$
+and $#kw("covers") (Gamma, tau_f, tau_c)$ for
+$#kw("fallback") (Gamma, tau_f) or exists Pi thin k_0. thin Pi != []
+and (forall .(n, k, #ov($eta$)) in Pi. thin {#ov($eta$)} subset.eq #lhidden($Gamma$))
+and forall k >= k_0.
+#kw("uread")^k (tau_c, Pi) != emptyset
+and forall tau in #kw("uread")^k (tau_c, Pi). thin exists Alpha. thin
+#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau_f$, $#kw("strip") (tau)$)$:
+#[
+  #show math.equation: set block(breakable: true)
+$
+  & #kw("self_cover") (cal(D), Delta, Gamma, Omega) ::=
+    forall i thin Pi_b thin ell thin Alpha_c thin beta^? thin tau_(p,0) thin tau_p thin tau_(c,0) thin tau_c thin v_c. \
+  & quad #jread($Omega$, $(i, Pi_b)$, $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)
+    and #pvar in.not Pi_b arrow.r.double \
+  & quad quad forall i_l thin Pi_l thin #kw("vis") thin alpha^? thin tau_f thin tau_s.
+    #jread($Omega$, $(i_l, Pi_l)$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$)
+    and #pvar in.not Pi_l arrow.r.double #kw("covers") (Gamma, tau_f, tau_c)
+$
+]
+The predicate $#kw("self_cover") (cal(D), Delta, Gamma, Omega)$ is a conjunct of the simulation
+invariant (@sec-llbca-bc-sim).
 
 = Path Access <sec-llbca-path-access>
 
@@ -3965,8 +4030,9 @@ constructor. We lift it pointwise to environments using the same notation;
 every value premise retains the supplied target $Gamma$.
 
 *Definition ($#box[#raw("inst_forgettable")]$):* a BC type is an *instantiated
-forgettable* type if it instantiates a type that is forgettable in a type declaration,
-at lifetime arguments that are not dead and with endable forget-selected arguments:
+forgettable* type if it instantiates a valid type that is forgettable in a type declaration,
+at lifetime arguments that are not dead and satisfy the declared constraints, and with endable
+forget-selected arguments:
 $
   #pinstforgettable($cal(D)$, $Delta$, $Gamma$, $tau$) ::= &
     exists Tau, T_d, tau_d, Alpha_d, #kw("inside"), #ov($alpha^?_i$), #ov($tau_j$). thin
@@ -3976,8 +4042,10 @@ $
   & quad and #jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$,
     $#dfield($T_d$, "lifetimes") union #dfield($T_d$, "lifetimeConstraints")$,
     $Alpha_d$, $#kw("inside")$, $tau_d$) \
+  & quad and #jallvalid($#dfield($T_d$, "lifetimes") union #dfield($T_d$, "lifetimeConstraints")$, $tau_d$) \
   & quad and (forall i. thin not (Gamma tack.r #ldead($alpha^?_i$)))
-    and (forall j. thin #dat($T_d$, "forget", $j$) arrow.r.double
+    and #padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?_i$)$) \
+  & quad and (forall j. thin #dat($T_d$, "forget", $j$) arrow.r.double
       #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau_j$)) \
   & quad and tau = tsubst(sigma, tau_d) "with" sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
     #dat($T_d$, "typeVars", $j$) |-> tau_j}
@@ -5686,8 +5754,8 @@ practice: we end $gamma$).
 == Simulation of BC <sec-llbca-bc-sim>
 
 We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
-invariant, not stated in this document apart from its conjunct $#phiddenwf($Gamma$, $Omega$)$
-(@sec-llbca-lifetime-contexts),
+invariant, not stated in this document apart from its conjuncts $#phiddenwf($Gamma$, $Omega$)$
+and $#kw("self_cover") (cal(D), Delta, Gamma, Omega)$ (@sec-llbca-lifetime-contexts),
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
 for the set of symbolic identifiers occurring in it. BC runs in the BC view $#tobc($Gamma$)$ of the

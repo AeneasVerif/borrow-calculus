@@ -125,6 +125,36 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
+/-- Establishment of (CML-src') at phase entry: the cover of every cyclic loan by the ghost of
+    its partner borrow (`self_cover`) survives the killing of `Α` (O-kill). In a well-formed
+    environment neither end of a cyclic pair is frozen, so neither lies below a `var`
+    wrapper. -/
+theorem Env.SelfCover.cmlCoverSource {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {allowDead : Bool}
+    (hself : Env.SelfCover D Δ Γ Ω) (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hhidLive : Γ.hidden ⊆ Γ.live)
+    (hhidKill : ∀ η ∈ Γ.hidden, BC.LftLive (Γ.toLftCtx.killSet Alpha) η) :
+    Env.CmlCoverSource D Δ Γ Alpha Ω := by
+  intro π vis ℓ Α_c α τ_f τs hloan
+  refine .inr fun {π_b} {Α_b} {β} {τ_p_0 τ_p τ_c_0 τ_c} {v_c} hborrow => ?_
+  obtain ⟨π_l, vis', α', τ_f', τs', hloan', -⟩ := hwf.cmbToCml hborrow
+  have hpath := hwf.loanUnique hloan hloan' rfl rfl
+  subst hpath
+  cases hloan.det hloan'
+  have hvarL : PathElem.var ∉ π_l.projs :=
+    hwf.envRead_no_var_of_not_frozen hloan (fun hf => hf)
+  have hvarB : PathElem.var ∉ π_b.projs := by
+    refine hwf.envRead_no_var_of_not_frozen hborrow fun hf => ?_
+    have hdead := (Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf).2.1
+    match β, hf.1 with
+    | some b, hb =>
+        rcases Finset.mem_union.mp hb with h | h
+        · exact hdead.not_live (Γ.frozenLive h)
+        · exact hdead.not_live (hhidLive h)
+  have hcov := hself (i := π_b.pos) (Pi_b := π_b.projs) hborrow hvarB hloan hvarL
+  exact hcov.mono (by simpa using BC.Ctx.Le.killSet_self Γ.toLftCtx Alpha)
+    (fun η hη => Finset.mem_inter.mpr ⟨hη, hhidKill η hη⟩)
+
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -208,6 +238,12 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
+  have hself : Env.SelfCover D Δ Γ Ω := by
+    -- TODO(selfref): design G (#19, `reports/p19-restate.md` Checkpoints 13–18): `self_cover` (`Env.SelfCover`) is not yet a field of `Env.SimInvariant`; its preservation needs L2 for BC's extended ghost steps (Reorg-Subtype-Exists folds and unfolds on the ghosts), the formation case L3 (ReorgEnd-MutableBorrow-Cyclic) and the in-phase O-dissolve (proved: `Value.CmbGhostOrigins`). Everything downstream is proved: `Env.SelfCover.cmlCoverSource` (establishment of (CML-src')), the in-phase transfers (`Env.CmlCoverSource.transfer_ghosts`) and the consumer L1 (`SelfCover.cover_source` in `read_endableEvidence`).
+    sorry
+  have hcmlSource : Env.CmlCoverSource D Δ Γ Alpha Ω :=
+    Env.SelfCover.cmlCoverSource hself hwf.toWellFormed hinv.core.hiddenWf.1.1
+      (hinv.core.hiddenWf.hidden_live_killSet hdisj)
   exact ⟨hinv.core.hiddenWf.1.1, hinv.core.hiddenWf.hidden_live_killSet hdisj, hgroup,
     hendable,
     hwf.allLive,
@@ -237,7 +273,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
       hinv.core.anonDroppable,
     Env.OuterCycleTargetsUnkept.of_closedCycles hclosed,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
-    hinv.borrowDepAcyclic, hhidΩ.listsWf⟩
+    hinv.borrowDepAcyclic, hhidΩ.listsWf, hcmlSource⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

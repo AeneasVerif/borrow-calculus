@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenListsWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.InitsKept
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverSubtype
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.BC.Subtyping
@@ -796,8 +797,8 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- The framing rule, its third conjunct (`inits_kept`). -/
   outerKept : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω)
   /-- `hidden_wf(Γ, Ω)`: the hidden lifetimes are well formed
-      (`doc/Proofs/llbca.typ`, § Lifetime contexts), the conjunct of `sim_inv`
-      the reference states; the held values are included, as for
+      (`doc/Proofs/llbca.typ`, § Lifetime contexts), one of the two conjuncts of
+      `sim_inv` the reference states; the held values are included, as for
       `wellFormedAndLive`. -/
   hiddenWf : Env.HiddenWf Γ (Env.consAnonList held Ω)
 
@@ -805,7 +806,9 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
     environment together with its held intermediate values. With no held
     values, this is the reference's `sim_inv` (`doc/Proofs/llbca.typ`,
-    § Simulation of BC), which the reference names without stating. -/
+    § Simulation of BC), which the reference states only through its conjuncts
+    `hidden_wf` and `self_cover`, except that `self_cover` (`Env.SelfCover`) is not
+    carried yet (see `Env.SimInvariant.toReorgInvariantOf`). -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   /-- The structural part of the invariant. -/
@@ -931,6 +934,132 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Ω :=
   fun hmem => Or.inl (h hmem)
 
+/-- The arguments of an instantiation of `T_d`: its lifetime arguments are not dead
+    in the killed context, its forget-selected type arguments are endable there,
+    and all of them are valid and well formed. -/
+def EndableInstArgs
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (T_d : BC.TypeDecl) (αs : List (Option Lifetime)) (τs : List BC.Value) : Prop :=
+  T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
+    (∀ i (hi : i < αs.length), ¬ BC.LftDead (Γ.killSet Alpha) αs[i]) ∧
+    (∀ j (hj : j < τs.length), T_d.forget[j]? = some true →
+      τs[j].Endable D Δ.toBC (Γ.killSet Alpha)) ∧
+    (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧ BC.Values.AllValidLifetimes Γ τs ∧
+    (∀ v ∈ τs, v.WellFormed D Δ.toBC)
+
+/-- `σ(f)` for a type `f` forgettable in the declaration context of `T_d`, under an
+    instantiation `σ` satisfying `EndableInstArgs` and the declared constraints
+    (`adt_lft_forgettable`): the proof-level form of LLBCα's `InstForgettable`, with the
+    validity of the arguments and, beyond the reference, no `∅` in `f`. -/
+def BCEndableInstForgettable
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (τ : BC.Value) : Prop :=
+  ∃ (T : String) (T_d : BC.TypeDecl) (hc : T_d.Consistent)
+    (αs : List (Option Lifetime)) (τs : List BC.Value)
+    (Α_d : BC.LftSet) (inside : Bool) (f : BC.Value),
+    D.HasTypeDecl T T_d ∧ EndableInstArgs D Δ Γ Alpha T_d αs τs ∧
+    BC.AdtLftForgettable D (Γ.killSet Alpha) T αs ∧
+    BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside f ∧
+    f.WellFormed D T_d.tyVarCtx ∧ f.AllValidLifetimes (T_d.lftCtx hc) ∧
+    f.noEmptyLifetime ∧
+    τ = f.substDecl T_d (αs.map BC.LftVar.ofOpt) τs
+
+/-- An endable source for the BC type `τ` in `kill(Γ, Α)`: `τ` is below an endable, live
+    type, is forgettable, or is below an instantiated declaration-forgettable type. -/
+def BCEndableSource
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (τ : BC.Value) : Prop :=
+  (∃ (Α : BC.LftSet) (τ' : BC.Value),
+    BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ τ' ∧
+    τ'.Endable D Δ.toBC (Γ.killSet Alpha) ∧
+    τ'.AllValidLifetimes Γ) ∨
+  (∃ (Α : BC.LftSet) (inside : Bool),
+    BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α inside τ) ∨
+  ∃ (Α : BC.LftSet) (τ' : BC.Value),
+    BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ τ' ∧
+    BCEndableInstForgettable D Δ Γ Alpha τ'
+
+/-- (CML-src'), relative to the partner's cover (`reports/p19-restate.md`, Checkpoints 13
+    and 14): the base future type of every cyclic mutable loan of `Ω` has an endable source
+    in `kill(Γ, Α)`, or is covered, in `kill(Γ, Α)`, by the ghost of every partner borrow
+    read in `Ω`. The cover is stated in the killed context because the dissolves of the
+    phase retype in `seal(kill(Γ, Α))`. No path is excluded: in a well-formed environment
+    no cyclic mutable loan or borrow lies below a `var` wrapper (neither is frozen). -/
+def Env.CmlCoverSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) : Prop :=
+  ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value},
+    EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    BCEndableSource D Δ Γ Alpha τ_f ∨
+      ∀ {π_b : Path} {Α_b : BC.LftSet} {β : Option Lifetime}
+        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+        EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+        SelfCover.Covers D Δ (Γ.killSet Alpha) τ_f τ_c
+
+/-- (CML-src') survives a step whose cyclic loans either have an endable source or come
+    from a cyclic loan of the same identifier and base future type, each of whose partner
+    ghosts comes from a partner ghost of the source covering at least as much. -/
+theorem Env.CmlCoverSource.transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω' : Env} (h : Env.CmlCoverSource D Δ Γ Alpha Ω)
+    (hfrom : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+      BCEndableSource D Δ Γ Alpha τ_f ∨
+      (∃ (π₀ : Path) (vis₀ : Bool) (Α₀ : BC.LftSet) (α₀ : Option Lifetime)
+        (τs₀ : List BC.Value), EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ Α₀ α₀ τ_f τs₀)) ∧
+      ∀ {π_b : Path} {Α_b : BC.LftSet} {β : Option Lifetime}
+        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+        EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+        ∃ (π_b₀ : Path) (Α_b₀ : BC.LftSet) (β₀ : Option Lifetime)
+          (σ_p_0 σ_p σ_c_0 σ_c : BC.Value) (w_c : Value),
+          EnvRead Ω π_b₀ (.cyclicMutBorrow ℓ Α_b₀ β₀ σ_p_0 σ_p σ_c_0 σ_c w_c) ∧
+          (SelfCover.Covers D Δ (Γ.killSet Alpha) τ_f σ_c →
+            SelfCover.Covers D Δ (Γ.killSet Alpha) τ_f τ_c)) :
+    Env.CmlCoverSource D Δ Γ Alpha Ω' := by
+  intro π vis ℓ Α_c α τ_f τs hr
+  rcases hfrom hr with hs | ⟨⟨π₀, vis₀, Α₀, α₀, τs₀, hr₀⟩, hb⟩
+  · exact .inl hs
+  · rcases h hr₀ with hs | hcov
+    · exact .inl hs
+    · refine .inr fun hb' => ?_
+      obtain ⟨π_b₀, Α_b₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hb₀, himp⟩ := hb hb'
+      exact himp (hcov hb₀)
+
+/-- The cyclic pairs of `Ω'` come from those of `Ω`: every cyclic mutable loan from a loan
+    of the same identifier and base future type, every cyclic mutable borrow from a borrow
+    of the same loan whose ghost is a plain subtype, in `Γ`, of the new ghost. -/
+def Env.CmlGhostsFrom (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
+    Prop :=
+  (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value},
+    EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    ∃ (π₀ : Path) (vis₀ : Bool) (Α₀ : BC.LftSet) (α₀ : Option Lifetime)
+      (τs₀ : List BC.Value), EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ Α₀ α₀ τ_f τs₀)) ∧
+  ∀ {π_b : Path} {ℓ : LoanId} {Α_b : BC.LftSet} {β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+    EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+    ∃ (π₀ : Path) (Α₀ : BC.LftSet) (β₀ : Option Lifetime)
+      (σ_p_0 σ_p σ_c_0 σ_c : BC.Value) (w_c : Value),
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α₀ β₀ σ_p_0 σ_p σ_c_0 σ_c w_c) ∧
+      BC.Subtype D Δ Γ ∅ σ_c τ_c
+
+/-- (CML-src') survives a step whose cyclic pairs come from those of `Ω`
+    (`Env.CmlGhostsFrom` in `kill(Γ, Α)`): a covering ghost stays covering after plain
+    subtyping (L2, `SelfCover.CoversBC.subtype`). -/
+theorem Env.CmlCoverSource.transfer_ghosts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω' : Env} {allowDead : Bool}
+    (h : Env.CmlCoverSource D Δ Γ Alpha Ω)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hfrom : Env.CmlGhostsFrom D Δ.toBC (Γ.killSet Alpha).toLftCtx Ω Ω') :
+    Env.CmlCoverSource D Δ Γ Alpha Ω' := by
+  refine h.transfer fun hr => .inr ⟨hfrom.1 hr, fun hb => ?_⟩
+  obtain ⟨π₀, Α₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hb₀, hsub⟩ := hfrom.2 hb
+  refine ⟨π₀, Α₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hb₀, fun hcov => ?_⟩
+  have hD := hwf.declsWf
+  have hwσ := (Env.wellFormed_read_at hwf.bindingsWf hb₀ hD).2.2.2.2.2.1
+  rw [SelfCover.covers_eq] at hcov ⊢
+  exact hcov.subtype hD hwσ hsub
+
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
@@ -987,6 +1116,10 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       unconstrained, and the hidden lists of `Ω` hold distinct hidden lifetimes
       (Lean-only, as `hiddenLive`). -/
   hiddenListsWf : Env.HiddenListsWf Γ Ω
+  /-- (CML-src'): the base future type of every cyclic mutable loan has an endable source
+      in `kill(Γ, Α)`, or is covered there by the ghost of every partner borrow
+      (Lean-only). -/
+  cmlSource : Env.CmlCoverSource D Δ Γ Alpha Ω
 
 /-- The lifetimes of the hidden lists of the environment stay live in `kill(Γ, Α)`: they are
     hidden (point 2 of `hidden_wf`) and hidden lifetimes survive the killing. -/

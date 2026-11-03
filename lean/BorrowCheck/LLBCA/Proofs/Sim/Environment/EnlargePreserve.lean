@@ -2043,7 +2043,8 @@ theorem Value.InitsKept.of_eraseCyclicSets {Γ : BC.LftCtx} {X : Finset Lifetime
 /-- `valuefrozen` ignores the stored cyclic sets. -/
 theorem Value.FrozenValue.of_eraseCyclicSets {Γ : LftCtx} {v v' : Value} (h : v.FrozenValue Γ)
     (he : v'.eraseCyclicSets = v.eraseCyclicSets) : v'.FrozenValue Γ :=
-  ⟨Value.toBC_eq_of_eraseCyclicSets he ▸ h.1, h.2.of_eraseCyclicSets he⟩
+  ⟨Value.toBC_eq_of_eraseCyclicSets he ▸ h.1, h.2.1.of_eraseCyclicSets he,
+    h.2.2.of_eraseCyclicSets he⟩
 
 /-- `lists(Ω)` ignores the stored cyclic sets. -/
 theorem Env.CyclicSetsEq.hiddenLists_eq {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :

@@ -461,6 +461,46 @@ theorem Values.frozenIn_eraseCyclicSets {Γ : BC.LftCtx} :
         Values.frozenIn_eraseCyclicSets vs]
 end
 
+mutual
+/-- `frozen_local` ignores the stored cyclic sets. -/
+theorem Value.frozenLocal_eraseCyclicSets :
+    ∀ {Γ : BC.LftCtx} (v : Value), v.eraseCyclicSets.FrozenLocal Γ ↔ v.FrozenLocal Γ
+  | _, .lit .. | _, .mutLoan .. | _, .shrBorrow .. | _, .resBorrow ..
+  | _, .deadMutBorrow _ _ _ _ _ | _, .deadShrBorrow _ _ _ | _, .bot none _ | _, .fnPtr .. =>
+      Iff.rfl
+  | _, .cyclicMutLoan .. | _, .cyclicResBorrow .. => Iff.rfl
+  | _, .var _ w | _, .box w | _, .bot (some w) _ => by
+      simp only [Value.eraseCyclicSets, Value.FrozenLocal]
+      exact Value.frozenLocal_eraseCyclicSets w
+  | _, .tuple vs => by
+      simp only [Value.eraseCyclicSets, Value.FrozenLocal]
+      exact Values.frozenLocal_eraseCyclicSets vs
+  | _, .adt _ _ true _ _ vs _ _ => by
+      simp only [Value.eraseCyclicSets, Value.FrozenLocal, Values.frozenLocal_eraseCyclicSets vs]
+  | _, .adt _ _ false _ _ vs _ _ => by
+      simp only [Value.eraseCyclicSets, Value.FrozenLocal, Values.frozenLocal_eraseCyclicSets vs]
+  | _, .mutBorrow _ _ _ _ _ w | _, .cyclicMutBorrow _ _ _ _ _ _ _ w
+  | _, .virtualMutLoan _ _ w _ _ | _, .fakeMutLoan _ w | _, .shrLoan _ _ _ w
+  | _, .activatedResBorrow _ _ _ _ w
+  | _, .resLoan _ _ _ _ _ w _ _ _ _ _ | _, .activatedResLoan _ _ _ _ _ w
+  | _, .cyclicResLoan _ _ _ _ _ _ _ w | _, .ifThenElse _ _ w _ _ => by
+      simp only [Value.eraseCyclicSets, Value.FrozenLocal, Value.frozenLocal_eraseCyclicSets w]
+
+theorem Values.frozenLocal_eraseCyclicSets :
+    ∀ {Γ : BC.LftCtx} (vs : List Value),
+      Values.FrozenLocal Γ (Values.eraseCyclicSets vs) ↔ Values.FrozenLocal Γ vs
+  | _, [] => Iff.rfl
+  | _, v :: vs => by
+      simp only [Values.eraseCyclicSets, Values.FrozenLocal, Value.frozenLocal_eraseCyclicSets v,
+        Values.frozenLocal_eraseCyclicSets vs]
+end
+
+/-- `Value.FrozenLocal` up to the stored cyclic sets. -/
+theorem Value.FrozenLocal.of_eraseCyclicSets {Γ : BC.LftCtx} {v v' : Value}
+    (h : v.FrozenLocal Γ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) : v'.FrozenLocal Γ := by
+  rw [← Value.frozenLocal_eraseCyclicSets, he, Value.frozenLocal_eraseCyclicSets]
+  exact h
+
 /-- `Value.Frozen` ignores the stored cyclic sets. -/
 theorem Value.frozen_eraseCyclicSets {Γ : LftCtx} (v : Value) :
     v.eraseCyclicSets.Frozen Γ ↔ v.Frozen Γ :=

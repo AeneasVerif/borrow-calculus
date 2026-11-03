@@ -407,6 +407,37 @@ theorem Env.activateReserved_cmb_origin
     exact ⟨π, a, promise₀, promise, stored₀, stored, original, ho, .transRule htype htype₀⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
+/-- An activation keeps the cyclic pairs: same-loan origins, the ghosts of the pairs moved
+    with the returned current related by plain subtyping (`hghost`), the others unchanged. -/
+theorem Env.activateReserved_cmlGhostsFrom {Δb : BC.TyVarCtx} {Γb : BC.LftCtx}
+    (hghost : Value.CmbGhostOrigins D Δb Γb current returned)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
+    Env.CmlGhostsFrom D Δb Γb Ω Ω₂ := by
+  refine ⟨fun hr => ?_, fun {π} {k} {Α'} {a} {promise₀ promise stored₀ stored} {value} hr => ?_⟩
+  · obtain ⟨π₀, visible₀, a₀, suffix₀, hs⟩ :=
+      Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
+    exact ⟨π₀, visible₀, _, a₀, suffix₀, hs⟩
+  have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := Env.activateReserved_mid_annotationsWf hloan hwLoan hΩw
+  rcases hwBorrow.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ |
+    ⟨Q, hπ, hn, old, hs, hw⟩
+  · obtain ⟨before, ho, -⟩ := Env.activateReserved_midCmb_origin (Γ := Γ) hloan hwLoan hs hΩw
+    exact ⟨π, Α', a, promise₀, promise, stored₀, stored, before, ho, .refl rfl⟩
+  · obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload (by intro he; cases he)
+    rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
+      ⟨hR, he⟩ | ⟨S, hR, hr⟩
+    · cases he
+    · obtain ⟨S₀, Α₀, a₀, p₀₀, p₀, s₀₀, s₀, w, ho, hsub⟩ := hghost.read hr
+      exact ⟨π_l ++ (.loan :: S₀), Α₀, a₀, p₀₀, p₀, s₀₀, s₀, w,
+        hloan.append (.resLoan rfl rfl ho), hsub⟩
+  · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
+    have hi := EnvRead.inside_from_prefix hs hb₁ hπ
+    obtain ⟨before, rfl, -⟩ := hw.cmb_source_typed (Γ := Γ) hn hi (.refl (activation_borrow_toBC hreturn))
+      (hΩ₁a hs)
+    obtain ⟨original, ho, -⟩ := Env.activateReserved_midCmb_origin (Γ := Γ) hloan hwLoan hs hΩw
+    exact ⟨π, Α', a, promise₀, promise, stored₀, stored, original, ho, .refl rfl⟩
+
+include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmb_target
     {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {value : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored value))

@@ -201,6 +201,25 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         · exact (by
             simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
             exact Value.CyclicLinksR.refl (fun _ => .refl)))
+    cmbGhostOrigins := Value.CmbGhostOrigins.fields
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (fun _ _ => rfl) (fun _ _ => rfl) trivial trivial (by simp)
+      (fun j hj => by
+        by_cases hji : j = i
+        · subst j
+          simpa [List.getElem_set, hi, hget] using h.cmbGhostOrigins
+        · exact (by
+            simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
+            exact Value.CmbGhostOrigins.refl))
     sharedLoanUnique := ?_
     reservedRecords := by
       apply Values.reservedRecords_relR (by simp) _ 0
@@ -774,6 +793,25 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
         · exact (by
             simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
             exact Value.CyclicLinksR.refl (fun _ => .refl)))
+    cmbGhostOrigins := Value.CmbGhostOrigins.fields
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (fun _ _ => rfl) (fun _ _ => rfl) trivial trivial (by simp)
+      (fun j hj => by
+        by_cases hji : j = i
+        · subst j
+          simpa [List.getElem_set, hi, hget] using h.cmbGhostOrigins
+        · exact (by
+            simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
+            exact Value.CmbGhostOrigins.refl))
     sharedLoanUnique := ?_
     reservedRecords := by
       apply Values.reservedRecords_relR (by simp) _ 0

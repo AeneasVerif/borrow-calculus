@@ -117,7 +117,8 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_p v_f ∧
       v_f.hardCountIn (Γ.killSet Alpha) ≤ cut.hardCountIn (Γ.killSet Alpha) ∧
       cut.hardCountIn (Γ.killSet Alpha) < current.hardCountIn (Γ.killSet Alpha) ∧
-      Value.ListsKept current v_f := by
+      Value.ListsKept current v_f ∧
+      Value.CmbGhostOrigins D Δ.toBC (Γ.killSet Alpha).toLftCtx cut v_f := by
   have hD := hinv.wellFormed.declsWf
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hrBorrow := hloan.append (.cyclicResLoan rfl rfl hborrow)
@@ -188,7 +189,8 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     subtypedValSequence.links hD hcut.wellFormed hsp.of_seal,
     subtypedValSequence.links hD hwp.of_empty_alpha hsf, hmass, hcutMass,
     ((hwrite.listsKept_noAdt (Value.noAdt_deadMutBorrow _ _ _ _ _)).trans
-      (hsp.listsKept rfl)).trans (hsfS.listsKept rfl)⟩
+      (hsp.listsKept rfl)).trans (hsfS.listsKept rfl),
+    (hsp.cmbGhostOrigins rfl).trans (hsfS.cmbGhostOrigins rfl)⟩
 
 private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {β : Lifetime} {f target : BC.Value}

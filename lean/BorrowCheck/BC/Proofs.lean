@@ -40,6 +40,7 @@ public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.BC.Proofs.ExtSubtypingErase
+public import BorrowCheck.BC.Proofs.ExtSubtypingCut
 public import BorrowCheck.BC.Proofs.ExtSubtypingCollapse
 public import BorrowCheck.BC.Proofs.ExtSubtypingWellFormed
 public import BorrowCheck.BC.Proofs.LayoutEquivalentSubstDecl

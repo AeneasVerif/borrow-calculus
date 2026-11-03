@@ -37,6 +37,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EntryFacts
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.DetachDeadBorrow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewPath
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCover
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverEnd
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverSubtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverLayout
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverExt
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverGhost
 
 @[expose] public section
 
