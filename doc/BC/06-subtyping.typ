@@ -710,7 +710,9 @@ and now we lost the fact that we can not end 'a without ending 'b first!
 
 The new rule is consistent with the fact that we're essentially creating a "ghost"
 mutable borrow that we then forget (it would be equivalent to create a mutable
-borrow that we then put in an anonymous variable before forgetting it).
+borrow that we then put in an anonymous variable before forgetting it, modulo
+the fact that the current rule can be applied anywhere, including inside a
+shared loan).
 ]
 
 #info[
