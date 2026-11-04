@@ -94,14 +94,14 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Field-Cons -/
-  | fieldCons : ∀ {v τ' υ_f : Value} {T : String} {n : Nat}
-      {τs υs : List Value} {f : Nat}
+  | fieldCons : ∀ {v τ' τ_f : Value} {T : String} {n : Nat}
+      {τs τs_f : List Value} {f : Nat}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .cons T n τs υs →
-      υs[f]? = some υ_f →
-      ps = Proj.field f :: P →
+      v = .cons T n τs τs_f →
+      τs_f[f]? = some τ_f →
+      ps = Proj.consField T n f :: P →
       ps' = PathElem.field f :: Pi →
-      Access Γ υ_f P k τ' Pi →
+      Access Γ τ_f P k τ' Pi →
       Access Γ v ps k τ' ps'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (τ, π)`. -/

@@ -99,15 +99,15 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     x = A(1isize, move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, Box<isize>>(move _x0);
-    p = &mut x.1;
-    _5 = copy x.0;
+    p = &mut (x as A).1;
+    _5 = copy (x as A).0;
     _r2 = drop::<'static, isize>(move _5);
     match _r2 {
       Result::Ok => {
-        _4 = move _r2.0;
+        _4 = move (_r2 as Result::Ok).0;
       },
       Result::Panic => {
-        _d3 = &mut x.1;
+        _d3 = &mut (x as A).1;
         _r4 = drop_glue::<'static, '_d3, Box<isize>>(move _d3);
         match _r4 {
           Result::Ok => {
@@ -128,7 +128,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _0 = ();
     _x7 = &mut p;
     _u1 = storage_dead::<'static, '_x7, &'_1 mut Box<isize>>(move _x7);
-    _d8 = &mut x.1;
+    _d8 = &mut (x as A).1;
     _r9 = drop_glue::<'static, '_d8, Box<isize>>(move _d8);
     match _r9 {
       Result::Ok => {
@@ -172,19 +172,19 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     x = A(1isize, move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, Box<isize>>(move _x0);
-    p = &mut x.1;
+    p = &mut (x as A).1;
     _5 = Box::new(3isize);
-    y = A(copy x.0, move _5);
+    y = A(copy (x as A).0, move _5);
     _x2 = &mut _5;
     _u1 = storage_dead::<'static, '_x2, Box<isize>>(move _x2);
     _7 = move y;
     _r3 = drop::<'static, A>(move _7);
     match _r3 {
       Result::Ok => {
-        _6 = move _r3.0;
+        _6 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
-        _d4 = &mut x.1;
+        _d4 = &mut (x as A).1;
         _r5 = drop_glue::<'static, '_d4, Box<isize>>(move _d4);
         match _r5 {
           Result::Ok => {
@@ -207,7 +207,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _u1 = storage_dead::<'static, '_x8, A>(move _x8);
     _x9 = &mut p;
     _u1 = storage_dead::<'static, '_x9, &'_1 mut Box<isize>>(move _x9);
-    _d10 = &mut x.1;
+    _d10 = &mut (x as A).1;
     _r11 = drop_glue::<'static, '_d10, Box<isize>>(move _d10);
     match _r11 {
       Result::Ok => {
@@ -247,15 +247,15 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     x = A(1isize, move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, Box<isize>>(move _x0);
-    p = &mut x.0;
-    _5 = copy *x.1;
+    p = &mut (x as A).0;
+    _5 = copy *(x as A).1;
     _r2 = drop::<'static, isize>(move _5);
     match _r2 {
       Result::Ok => {
-        _4 = move _r2.0;
+        _4 = move (_r2 as Result::Ok).0;
       },
       Result::Panic => {
-        _d3 = &mut x.1;
+        _d3 = &mut (x as A).1;
         _r4 = drop_glue::<'static, '_d3, Box<isize>>(move _d3);
         match _r4 {
           Result::Ok => {
@@ -276,7 +276,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _0 = ();
     _x7 = &mut p;
     _u1 = storage_dead::<'static, '_x7, &'_1 mut isize>(move _x7);
-    _d8 = &mut x.1;
+    _d8 = &mut (x as A).1;
     _r9 = drop_glue::<'static, '_d8, Box<isize>>(move _d8);
     match _r9 {
       Result::Ok => {
@@ -312,12 +312,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     x = A(1isize, move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, Box<isize>>(move _x0);
-    p = &mut x.0;
-    _5 = move x.1;
+    p = &mut (x as A).0;
+    _5 = move (x as A).1;
     _r2 = drop::<'static, Box<isize>>(move _5);
     match _r2 {
       Result::Ok => {
-        _4 = move _r2.0;
+        _4 = move (_r2 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -360,13 +360,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     x = A(1isize, move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, Box<isize>>(move _x0);
-    p = &mut x.0;
-    y = A(3isize, move x.1);
+    p = &mut (x as A).0;
+    y = A(3isize, move (x as A).1);
     _6 = move y;
     _r2 = drop::<'static, A>(move _6);
     match _r2 {
       Result::Ok => {
-        _5 = move _r2.0;
+        _5 = move (_r2 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -412,7 +412,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _r0 = field_copy_after_field_borrow::<'static>();
     match _r0 {
       Result::Ok => {
-        _1 = move _r0.0;
+        _1 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -424,7 +424,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _r3 = fu_field_copy_after_field_borrow::<'static>();
     match _r3 {
       Result::Ok => {
-        _2 = move _r3.0;
+        _2 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -436,7 +436,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _r5 = field_deref_after_field_borrow::<'static>();
     match _r5 {
       Result::Ok => {
-        _3 = move _r5.0;
+        _3 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -448,7 +448,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _r7 = field_move_after_field_borrow::<'static>();
     match _r7 {
       Result::Ok => {
-        _4 = move _r7.0;
+        _4 = move (_r7 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -460,7 +460,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUseMutBorrowRpass begin
     _r9 = fu_field_move_after_field_borrow::<'static>();
     match _r9 {
       Result::Ok => {
-        _5 = move _r9.0;
+        _5 = move (_r9 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

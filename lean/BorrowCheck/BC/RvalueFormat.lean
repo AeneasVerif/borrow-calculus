@@ -50,11 +50,12 @@ instance (n : Nat) : OfNat Path n where
 def Proj.fmt : Proj → String
   | .deref => "*"
   | .field i => s!".{i}"
+  | .consField T n f => s!"{T}.C{n}.{f}"
 
 def Place.fmt (p : Place) : String :=
   match p.elems with
-  | .field i :: rest =>
-      p.var ++ " " ++ String.join (s!".{i}" :: rest.map Proj.fmt)
+  | .field _ :: _ | .consField .. :: _ =>
+      p.var ++ " " ++ String.join (p.elems.map Proj.fmt)
   | _ => p.var ++ String.join (p.elems.map Proj.fmt)
 
 instance : Repr Place where
@@ -201,11 +202,12 @@ scoped macro_rules
 private def placeElemDelabFmt : Proj → String
   | .deref => "*"
   | .field i => s!".{i}"
+  | .consField T n f => s!"{T}.C{n}.{f}"
 
 private def placeDelabFmt (var : String) (elems : List Proj) : String :=
   match elems with
-  | .field i :: rest =>
-      var ++ " " ++ String.join (s!".{i}" :: rest.map placeElemDelabFmt)
+  | .field _ :: _ | .consField .. :: _ =>
+      var ++ " " ++ String.join (elems.map placeElemDelabFmt)
   | _ => var ++ String.join (elems.map placeElemDelabFmt)
 
 private unsafe def exprToProj (e : Expr) : DelabM PathElem := do
@@ -235,6 +237,8 @@ private unsafe def exprToPlaceElem (e : Expr) : DelabM Proj := do
   else if e.isAppOfArity ``BorrowCheck.BC.Proj.field 1 then
     let i ← Lean.Meta.evalExpr Nat (.const ``Nat []) e.getAppArgs[0]!
     pure (.field i)
+  else if e.isAppOfArity ``BorrowCheck.BC.Proj.consField 3 then
+    Lean.Meta.evalExpr Proj (.const ``BorrowCheck.BC.Proj []) e
   else
     failure
 

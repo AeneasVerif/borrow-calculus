@@ -137,10 +137,11 @@ $
   P ::=& &"               "& "place projection sequence" \
     & #pempty && "empty" \
     & * :: P && "deref" \
-    & .f :: P && "field selection" \
+    & .i :: P && "tuple field selection" \
+    & #pconsfield($Tau$, $n$, $f$) :: P && "constructor field selection" \
 $
 
-Notations like $(*x).f$ are syntactic sugar for $(x, * :: .f :: #pempty)$.
+Notations like $(*x).i$ are syntactic sugar for $(x, * :: .i :: #pempty)$.
 
 *Operands:*
 $

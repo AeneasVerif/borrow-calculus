@@ -58,7 +58,7 @@ crate BorrowCheck.Tests.Nll.UserAnnotations.Issue54570Bootstrapping begin
     let _span_2: Span;
 
     _0 = ();
-    _span_2 = copy variant.1;
+    _span_2 = copy (variant as Spanned).1;
     _0 = ();
     @out = Result::<()>::Ok(move _0);
     return;

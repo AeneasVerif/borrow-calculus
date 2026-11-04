@@ -963,8 +963,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [PlaceProj-Field-Cons],
-      $upsilon s_(f) = upsilon_(f) quad #jplacetyg($Gamma$, $upsilon_(f)$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, $(#tcons($T$, $n$, $tau s$, $upsilon s$))$, $#pfield($f$) :: P$, $k$, $tau'$, $#pfield($f$) :: Pi$)$,
+      $tau s_(f)_(f) = tau_(f) quad #jplacetyg($Gamma$, $tau_(f)$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacetyg($Gamma$, $(#tcons($T$, $n$, $tau s$, $tau s_(f)$))$, $#pconsfield($T$, $n$, $f$) :: P$, $k$, $tau'$, $#pfield($f$) :: Pi$)$,
     ) $)
 ],
   caption: [Place evaluation rules],
@@ -3004,15 +3004,16 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(f) = v_(f)$, $#llbcPlaceVal($Omega$, $π plus.double [#pfield($f$)]$, $v_(f)$, $Q$, $k$, $w$, $π'$)$),
-      $#llbcPlaceVal($Omega$, $π$, $#ttuple($"vs"$)$, $#pfield($f$) :: Q$, $k$, $w$, $π'$)$,
-    ) $,
-    $ #nrule(
-      name: [PlaceProj-Field-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(f) = v_(f)$, $#llbcPlaceVal($Omega$, $π plus.double [#pfield($f$)]$, $v_(f)$, $Q$, $k$, $w$, $π'$)$),
-      $#llbcPlaceVal($Omega$, $π$, $(#vadt($T$, $n$, $tau s$, $"vs"$))$, $#pfield($f$) :: Q$, $k$, $w$, $π'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(i) = v_(i)$, $#llbcPlaceVal($Omega$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $k$, $w$, $π'$)$),
+      $#llbcPlaceVal($Omega$, $π$, $#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $k$, $w$, $π'$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PlaceProj-Field-Adt],
+      $"vs"_(f) = v_(f) quad #llbcPlaceVal($Omega$, $π plus.double [#pfield($f$)]$, $v_(f)$, $Q$, $k$, $w$, $π'$)$,
+      $#llbcPlaceVal($Omega$, $π$, $(#vadt($T$, $n$, $tau s$, $"vs"$))$, $#pconsfield($T$, $n$, $f$) :: Q$, $k$, $w$, $π'$)$,
+    ) $)
 ],
   caption: [LLBC place evaluation rules],
 )
@@ -4039,7 +4040,7 @@
   #align(center, $ #nrule(
       name: [PlaceProj-Field-Adt],
       $upsilon s_(f) = upsilon_(f) quad #jplaceval($Gamma$, $Omega$, $π plus.double [#pfield($f$)]$, $upsilon_(f)$, $Q$, $k$, $v'$, $π'$)$,
-      $#jplaceval($Gamma$, $Omega$, $π$, $(#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$))$, $#pfield($f$) :: Q$, $k$, $v'$, $π'$)$,
+      $#jplaceval($Gamma$, $Omega$, $π$, $(#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$))$, $#pconsfield($T$, $n$, $f$) :: Q$, $k$, $v'$, $π'$)$,
     ) $)
 ],
   caption: [Place evaluation rules],
@@ -4151,7 +4152,7 @@
   #align(center, $ #nrule(
       name: [OuterLoans-Field-Adt],
       $upsilon s_(f) = upsilon_(f) quad #jouterloans($Gamma$, $Omega$, $Α$, $π plus.double [#pfield($f$)]$, $upsilon_(f)$, $Q$, $Α'$, $π'$)$,
-      $#jouterloans($Gamma$, $Omega$, $Α$, $π$, $(#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$))$, $#pfield($f$) :: Q$, $Α'$, $π'$)$,
+      $#jouterloans($Gamma$, $Omega$, $Α$, $π$, $(#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$))$, $#pconsfield($T$, $n$, $f$) :: Q$, $Α'$, $π'$)$,
     ) $)
 ],
   caption: [LLBCα rules for the shared loans enclosing a value],
@@ -6614,12 +6615,13 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(i) = v_(i)$, $#plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$),
       $#plPlaceVal($D$, $S$, $π$, $#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $w$, $π'$)$,
     ) $,
-    $ #nrule(
-      name: [PlaceProj-Field-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(i) = v_(i)$, $#plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$),
-      $#plPlaceVal($D$, $S$, $π$, $(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pfield($i$) :: Q$, $w$, $π'$)$,
-    ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PlaceProj-Field-Adt],
+      $"vs"_(i) = v_(i) quad #plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$,
+      $#plPlaceVal($D$, $S$, $π$, $(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pconsfield($T$, $n$, $i$) :: Q$, $w$, $π'$)$,
+    ) $)
 ],
   caption: [PL place evaluation rules],
 )

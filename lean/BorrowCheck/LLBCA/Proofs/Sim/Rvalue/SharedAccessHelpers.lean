@@ -646,7 +646,7 @@ inductive AccessFuel (Γ : LftCtx) :
       {ps P : BC.Projs} {ps' Pi : BC.PathElems} {k : BC.Capa},
       v = .cons T m τs υs →
       υs[f]? = some υ_f →
-      ps = BC.Proj.field f :: P →
+      ps = BC.Proj.consField T m f :: P →
       ps' = BC.PathElem.field f :: Pi →
       AccessFuel Γ n υ_f P k τ' Pi →
       AccessFuel Γ (n + 1) v ps k τ' ps'

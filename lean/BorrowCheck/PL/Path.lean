@@ -84,7 +84,7 @@ inductive PlaceEval (D : BC.DeclCtx) (S : State) :
       PlaceEval D S π v P w π'
   | fieldAdt : ∀ {π π' : Path} {v w v_i : Value} {T : String} {n i : Nat}
       {τs : List BC.Value} {vs : List Value} {P Q : BC.Projs},
-      v = .adt T n τs vs → vs[i]? = some v_i → P = .field i :: Q →
+      v = .adt T n τs vs → vs[i]? = some v_i → P = .consField T n i :: Q →
       PlaceEval D S (π ++ [PathElem.field i]) v_i Q w π' →
       PlaceEval D S π v P w π'
 

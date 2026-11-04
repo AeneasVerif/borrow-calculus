@@ -310,7 +310,7 @@ crate Golden.OverflowDrop begin
     let _u1: ();
 
     _0 = ();
-    *(*self).0 = 0u32;
+    *(*self as S).0 = 0u32;
     _0 = ();
     _x0 = &mut self;
     _u1 = storage_dead::<'static, '_x0, &'_s1 mut S<'a>>(move _x0);

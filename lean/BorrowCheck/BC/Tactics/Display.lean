@@ -61,9 +61,15 @@ partial def placeTypeName (τ : Expr) (elems : List Proj) : MetaM (Option String
   | .field n :: rest =>
     let fields ←
       if c == ``Value.tuple then Print.Decode.list args[0]!
-      else if c == ``Value.cons then Print.Decode.list args[3]!
       else return none
     match fields[n]? with
+    | some τ' => placeTypeName τ' rest
+    | none => return none
+  | .consField _ _ f :: rest =>
+    let fields ←
+      if c == ``Value.cons then Print.Decode.list args[3]!
+      else return none
+    match fields[f]? with
     | some τ' => placeTypeName τ' rest
     | none => return none
 
@@ -88,7 +94,8 @@ def matchCtorsOf (Ω : Expr) (b : List Print.PStmt) :
     let some τ := bindings.lookup p.var | return none
     let some T ← (try placeTypeName τ p.elems catch _ => pure none) | return none
     let some cs := (types.find? (·.name == T)).bind (·.ctors) | return none
-    return some (Print.pPlace p, T, cs.map (·.name))
+    let some pp := (Print.pPlace p).run (displayCtx types) |>.toOption | return none
+    return some (pp, T, cs.map (·.name))
 
 /-- A block, given literally or as the body `f.body` of a function. -/
 def blockOf (e : Expr) : MetaM (List Print.PStmt) := do

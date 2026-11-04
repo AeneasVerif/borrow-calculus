@@ -57,7 +57,7 @@ crate BorrowCheck.Tests.Borrowck.RefcellBorrowComparison12033 begin
     _r0 = new::<'static, i32>(0i32);
     match _r0 {
       Result::Ok => {
-        x = move _r0.0;
+        x = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -68,7 +68,7 @@ crate BorrowCheck.Tests.Borrowck.RefcellBorrowComparison12033 begin
     _r1 = borrow::<'static, '_11, i32>(move _7);
     match _r1 {
       Result::Ok => {
-        _6 = move _r1.0;
+        _6 = move (_r1 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -79,7 +79,7 @@ crate BorrowCheck.Tests.Borrowck.RefcellBorrowComparison12033 begin
     _r2 = deref::<'static, '_12, '_14, i32>(move _5);
     match _r2 {
       Result::Ok => {
-        _4 = move _r2.0;
+        _4 = move (_r2 as Result::Ok).0;
       },
       Result::Panic => {
         _d3 = &mut _6;

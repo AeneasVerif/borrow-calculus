@@ -1786,7 +1786,7 @@ private theorem shared_access_preparation_fuel_supported
               obtain ⟨root, hrroot, hvroot⟩ :=
                 hprep.preparation.rebuild_cons hinv hr hwhole hiInitial hr₁ hv₁
               have hown :
-                  BC.Access Γ (.cons rootT rootN υs initialFields) [.field i] .immut
+                  BC.Access Γ (.cons rootT rootN υs initialFields) [.consField rootT rootN i] .immut
                     initialFields[i] [.field i] :=
                 .fieldCons rfl (List.getElem?_eq_getElem hiInitial) rfl rfl (.base rfl rfl rfl)
               have hownWrite :

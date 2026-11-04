@@ -52,26 +52,26 @@ crate BorrowCheck.Tests.Borrowck.BorrowckMultipleBorrowsInteriorBoxes begin
     let right_5: &'_6 mut Box<Foo>;
 
     _0 = ();
-    match (*f).0 {
+    match (*f as Foo).0 {
       Option::None => {
       },
       Option::Some => {
-        match (*f).1 {
+        match (*f as Foo).1 {
           Option::None => {
           },
           Option::Some => {
-            left_2 = &mut (*f).0.0;
-            right_3 = &mut (*f).1.0;
-            match (*(*left_2)).0 {
+            left_2 = &mut ((*f as Foo).0 as Option::Some).0;
+            right_3 = &mut ((*f as Foo).1 as Option::Some).0;
+            match (*(*left_2) as Foo).0 {
               Option::None => {
               },
               Option::Some => {
-                match (*(*left_2)).1 {
+                match (*(*left_2) as Foo).1 {
                   Option::None => {
                   },
                   Option::Some => {
-                    left_4 = &mut (*(*left_2)).0.0;
-                    right_5 = &mut (*(*left_2)).1.0;
+                    left_4 = &mut ((*(*left_2) as Foo).0 as Option::Some).0;
+                    right_5 = &mut ((*(*left_2) as Foo).1 as Option::Some).0;
                     @out = Result::<()>::Panic;
                     return;
                   },

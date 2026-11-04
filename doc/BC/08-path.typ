@@ -17,7 +17,9 @@ $
   pi ::= (i, Pi)
 $
 
-In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
+In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by
+the $#ploan$ projection, and by the constructor field projections, which only record the
+field index $f$ in $Pi$.
 
 We define two judgements for reading and writing at an environment path $pi$. These are
 structural operations on already resolved paths: they may traverse a borrow with the empty

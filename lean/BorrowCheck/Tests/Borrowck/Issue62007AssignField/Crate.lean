@@ -78,7 +78,7 @@ crate BorrowCheck.Tests.Borrowck.Issue62007AssignField begin
     _r0 = new::<'static, &'_31 mut T>();
     match _r0 {
       Result::Ok => {
-        result = move _r0.0;
+        result = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<Vec<&'_s0 mut T>>::Panic;
@@ -87,11 +87,11 @@ crate BorrowCheck.Tests.Borrowck.Issue62007AssignField begin
     }
     loop {
       _4 = &two_phase result;
-      _5 = &mut (*list.0).0;
+      _5 = &mut (*list.0 as List).0;
       _r1 = push::<'static, '_40, &'_36 mut T, Global>(move _4, move _5);
       match _r1 {
         Result::Ok => {
-          _3 = move _r1.0;
+          _3 = move (_r1 as Result::Ok).0;
         },
         Result::Panic => {
           _d2 = &mut result;
@@ -107,11 +107,11 @@ crate BorrowCheck.Tests.Borrowck.Issue62007AssignField begin
           return;
         },
       }
-      _7 = &two_phase (*list.0).1;
+      _7 = &two_phase (*list.0 as List).1;
       _r4 = as_mut::<'static, '_53, Box<List<T>>>(move _7);
       match _r4 {
         Result::Ok => {
-          _6 = move _r4.0;
+          _6 = move (_r4 as Result::Ok).0;
         },
         Result::Panic => {
           _d5 = &mut result;
@@ -134,7 +134,7 @@ crate BorrowCheck.Tests.Borrowck.Issue62007AssignField begin
         Option::Some => {
         },
       }
-      n = move _6.0;
+      n = move (_6 as Option::Some).0;
       _9 = &mut *(*n);
       list.0 = move _9;
       continue;

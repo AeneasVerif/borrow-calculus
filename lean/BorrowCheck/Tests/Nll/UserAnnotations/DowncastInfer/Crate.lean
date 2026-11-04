@@ -61,15 +61,15 @@ crate BorrowCheck.Tests.Nll.UserAnnotations.DowncastInfer begin
       Option::None => {
       },
       Option::Some => {
-        match x.0 {
+        match (x as Option::Some).0 {
           Option::None => {
           },
           Option::Some => {
-            match x.0.0 {
+            match ((x as Option::Some).0 as Option::Some).0 {
               Option::None => {
               },
               Option::Some => {
-                v = copy x.0.0.0;
+                v = copy (((x as Option::Some).0 as Option::Some).0 as Option::Some).0;
                 _0 = ();
                 _x3 = &mut v;
                 _u1 = storage_dead::<'static, '_x3, i32>(move _x3);

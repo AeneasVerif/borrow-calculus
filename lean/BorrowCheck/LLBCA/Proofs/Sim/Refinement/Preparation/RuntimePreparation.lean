@@ -452,7 +452,7 @@ theorem PlaceEval.adt_step
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     {child out : Value} {i : Nat} {Q : Projs}
     (h : PlaceEval Γ Ω pre (.adt T n cons αs τs values)
-      (.field i :: Q) .immut out π) (hi : values[i]? = some child) :
+      (.consField T n i :: Q) .immut out π) (hi : values[i]? = some child) :
     PlaceEval Γ Ω (pre ++ [PathElem.field i]) child Q .immut out π := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv

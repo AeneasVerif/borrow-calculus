@@ -82,7 +82,7 @@ crate BorrowCheck.Tests.Nll.Issue22323TempDestruction begin
     _r0 = construct::<'static>();
     match _r0 {
       Result::Ok => {
-        _4 = move _r0.0;
+        _4 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -93,7 +93,7 @@ crate BorrowCheck.Tests.Nll.Issue22323TempDestruction begin
     _r1 = borrow::<'static, '_5>(move _3);
     match _r1 {
       Result::Ok => {
-        _2 = move _r1.0;
+        _2 = move (_r1 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -105,7 +105,7 @@ crate BorrowCheck.Tests.Nll.Issue22323TempDestruction begin
     _r4 = consume_borrowed::<'static, '_6>(move _2);
     match _r4 {
       Result::Ok => {
-        _s_1 = move _r4.0;
+        _s_1 = move (_r4 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -160,7 +160,7 @@ crate BorrowCheck.Tests.Nll.Issue22323TempDestruction begin
     let _u3: ();
     let _x4: &'_x4 mut Borrowed<'a>;
 
-    _d0 = &mut self.0;
+    _d0 = &mut (self as Borrowed).0;
     _r1 = drop_glue::<'static, '_d0, Guard<'a, Value>>(move _d0);
     match _r1 {
       Result::Ok => {

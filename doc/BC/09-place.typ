@@ -88,8 +88,8 @@ We can only project fields of constructors (we can not access the fields of a fo
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Cons],
-      $#jplacetyg($Gamma$, $upsilon_f$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$), $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
+      $#jplacetyg($Gamma$, $tau_i$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($tau_i$)$), $#pconsfield($Tau$, $n$, $i$) :: P$, $k$, $tau'$, $.f :: Pi$)$,
     ) $,
   ),
   caption: [Place evaluation rules],

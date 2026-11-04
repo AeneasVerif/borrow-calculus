@@ -108,7 +108,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef begin
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -144,12 +144,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef begin
     let _x6: &'_x6 mut &'_s0 mut Rec;
 
     _0 = ();
-    _4 = &*(*v).0;
+    _4 = &*(*v as Rec).0;
     _3 = &*_4;
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -185,12 +185,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef begin
     let _x6: &'_x6 mut &'_s0 mut Outer;
 
     _0 = ();
-    _4 = &*(*v).0.0.0;
+    _4 = &*(((*v as Outer).0 as Inner).0 as Innermost).0;
     _3 = &*_4;
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -231,7 +231,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef begin
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -267,12 +267,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef begin
     let _x6: &'_x6 mut &'_s0 Rec;
 
     _0 = ();
-    _4 = &*(*v).0;
+    _4 = &*(*v as Rec).0;
     _3 = &*_4;
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -308,12 +308,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckUniqViaRef begin
     let _x6: &'_x6 mut &'_s0 Outer;
 
     _0 = ();
-    _4 = &*(*v).0.0.0;
+    _4 = &*(((*v as Outer).0 as Inner).0 as Innermost).0;
     _3 = &*_4;
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;

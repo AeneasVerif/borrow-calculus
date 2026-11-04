@@ -26,8 +26,8 @@ crate BorrowCheck.Examples.Sec01_24_MutableIterator.Ex34_MutIterNext begin
         @out = Option::<&'b mut T>::None;
       }
       List::Cons => {
-        hd = &mut (**it).0;
-        tl = &mut *(**it).1;
+        hd = &mut (**it as List::Cons).0;
+        tl = &mut *(**it as List::Cons).1;
         *it = move tl;
         @out = Option::<&'b mut T>::Some(move hd);
       }

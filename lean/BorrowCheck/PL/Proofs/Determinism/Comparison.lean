@@ -232,7 +232,7 @@ theorem PlaceEval.deterministic {D : BC.DeclCtx} {S : State} {π : Path}
           rw [hv] at hv₂
           rw [hP] at hP₂
           injection hP₂ with hfield hQ
-          injection hfield with hidx
+          injection hfield with _ _ hidx
           subst hQ
           subst hidx
           injection hv₂ with _ _ _ hvs

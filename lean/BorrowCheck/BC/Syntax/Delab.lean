@@ -259,6 +259,8 @@ def place (e : Expr) : MetaM Place := do
     match c' with
     | ``Proj.deref => pure Proj.deref
     | ``Proj.field => return .field (← nat pArgs[0]!)
+    | ``Proj.consField =>
+      return .consField (← str pArgs[0]!) (← nat pArgs[1]!) (← nat pArgs[2]!)
     | _ => unexpected "projection" p
   return ⟨← str args[0]!, projs⟩
 
@@ -600,19 +602,6 @@ def pLit : Literal.Val → String
       if n.toInt < 0 then s!"(-{(-n.toInt).toNat}{τ.fmt})" else s!"{n.toInt}{τ.fmt}"
     else s!"{n.toNat}{τ.fmt}"
 
-def pPlace (p : Place) : String := Id.run do
-  let mut s := p.var
-  let mut lastDeref := false
-  for pr in p.elems do
-    match pr with
-    | .deref =>
-      s := s!"*{s}"
-      lastDeref := true
-    | .field n =>
-      s := if lastDeref then s!"({s}).{n}" else s!"{s}.{n}"
-      lastDeref := false
-  return s
-
 def findType (T : String) : PM PTypeDecl := do
   match (← read).types.find? (·.name == T) with
   | some d => pure d
@@ -623,9 +612,36 @@ def pTurbofish (ls : List String) (τs : List Value) : PM String := do
   let ts ← τs.mapM (pTy .comma)
   if ls.isEmpty && ts.isEmpty then pure "" else pure s!"::<{commaSep (ls ++ ts)}>"
 
+/-- `::C` (nothing for a struct): the constructor `n` of `T`, by its index when the
+    type is unknown (display mode). -/
+def pCtorSuffix (T : String) (n : Nat) : PM String := do
+  match (← read).types.find? (·.name == T) with
+  | some { ctors := some cs, .. } =>
+    match cs[n]? with
+    | some { name := some c, .. } => pure s!"::{c}"
+    | some { name := none, .. } => pure ""
+    | none => throw s!"'{T}' has no constructor {n}"
+  | _ => if (← read).lenient then pure s!"::{n}" else throw s!"the constructors of '{T}' are not known"
+
+def pPlace (p : Place) : PM String := do
+  let mut s := p.var
+  let mut lastDeref := false
+  for pr in p.elems do
+    match pr with
+    | .deref =>
+      s := s!"*{s}"
+      lastDeref := true
+    | .field n =>
+      s := if lastDeref then s!"({s}).{n}" else s!"{s}.{n}"
+      lastDeref := false
+    | .consField T n f =>
+      s := s!"({s} as {T}{← pCtorSuffix T n}).{f}"
+      lastDeref := false
+  return s
+
 partial def pOp : Operand → PM String
-  | .move p => pure s!"move {pPlace p}"
-  | .copy p => pure s!"copy {pPlace p}"
+  | .move p => do pure s!"move {(← pPlace p)}"
+  | .copy p => do pure s!"copy {(← pPlace p)}"
   | .lit l => pure (pLit l)
   | .tuple [] => pure "()"
   | .tuple [o] => return s!"({← pOp o},)"
@@ -654,10 +670,10 @@ def pBinOp : BinOp → String
 
 def pRv : Rvalue → PM String
   | .op o => pOp o
-  | .mutBorrow p => pure s!"&mut {pPlace p}"
-  | .resBorrow p => pure s!"&two_phase {pPlace p}"
-  | .shrBorrow p =>
-    let s := pPlace p
+  | .mutBorrow p => do pure s!"&mut {(← pPlace p)}"
+  | .resBorrow p => do pure s!"&two_phase {(← pPlace p)}"
+  | .shrBorrow p => do
+    let s ← pPlace p
     pure (if s.startsWith "*" then s!"& {s}" else s!"&{s}")
   | .binOp o a b => return s!"{← pOp a} {pBinOp o} {← pOp b}"
   | .unOp .not a => return s!"!{← pOp a}"
@@ -693,17 +709,14 @@ def projTy (τ : Value) (pr : Proj) : PM Value := do
     match τs[n]? with
     | some τ => pure τ
     | none => throw s!"no field {n} in a tuple of size {τs.length}"
-  | .field n, .adt T _ τs => do
+  | .consField T' n f, .adt T _ τs => do
+    unless T' == T do throw s!"a field of '{T'}' projected out of a value of type '{T}'"
     let d ← findType T
     let some cs := d.ctors | throw s!"the fields of the external type '{T}' are not known"
     let xs := d.typeVars.map (·.1)
-    let cands := cs.filterMap fun c => c.fields[n]?.map (substTy xs τs ·.ty)
-    match cands with
-    | τ :: rest =>
-      unless rest.all (·.fmt == τ.fmt) do
-        throw s!"the type of the field {n} of '{T}' depends on the constructor"
-      pure τ
-    | [] => throw s!"'{T}' has no field {n}"
+    match cs[n]? >>= (·.fields[f]?) with
+    | some fd => pure (substTy xs τs fd.ty)
+    | none => throw s!"the constructor {n} of '{T}' has no field {f}"
   | _, _ => throw s!"cannot compute the type of a place projection of {τ.fmt}"
 
 def placeTy (p : Place) : PM Value := do
@@ -716,12 +729,12 @@ def placeTy (p : Place) : PM Value := do
 def matchedCtors (p : Place) : PM (String × List (Option String)) := do
   try
     let τ ← placeTy p
-    let .adt T _ _ := τ | throw s!"the matched place {pPlace p} is not of a data type"
+    let .adt T _ _ := τ | throw s!"the matched place {(← pPlace p)} is not of a data type"
     let d ← findType T
     let some cs := d.ctors | throw s!"the constructors of the external type '{T}' are not known"
     return (T, cs.map (·.name))
   catch e =>
-    match (← read).matchCtors.find? (·.1 == pPlace p) with
+    match (← read).matchCtors.find? (·.1 == (← pPlace p)) with
     | some (_, r) => pure r
     | none => throw e
 
@@ -745,37 +758,37 @@ def pCallArgs (ops : List Operand) : PM String := do
 mutual
 
 partial def pStmt : PStmt → PM Format
-  | .assign p rv => return s!"{pPlace p} = {← pRv rv};"
+  | .assign p rv => return s!"{(← pPlace p)} = {← pRv rv};"
   | .abort => pure "abort;"
-  | .free p => pure s!"free {pPlace p};"
+  | .free p => do pure s!"free {(← pPlace p)};"
   | .call p f αs τs ops => do
-    return s!"{pPlace p} = {f}{← pTurbofish (αs.map (s!"'{·.name}")) τs}{← pCallArgs ops};"
+    return s!"{(← pPlace p)} = {f}{← pTurbofish (αs.map (s!"'{·.name}")) τs}{← pCallArgs ops};"
   | .callPtr p op αs ops => do
     let gen := if αs.isEmpty then "" else s!"::<{commaSep (αs.map (s!"'{·.name}"))}>"
-    return s!"{pPlace p} = ({← pOp op}){gen}{← pCallArgs ops};"
+    return s!"{(← pPlace p)} = ({← pOp op}){gen}{← pCallArgs ops};"
   | .ret => pure "return;"
   | .brk n => pure (if n == 0 then "break;" else s!"break {n};")
   | .cont n => pure (if n == 0 then "continue;" else s!"continue {n};")
   | .nop => pure "nop;"
   | .switch p [(.bool true, []), (.bool false, [.abort])] none =>
-    return f!"assert_abort!({pPlace p});"
+    return f!"assert_abort!({(← pPlace p)});"
   | .switch p [(.bool true, bt), (.bool false, bf)] none => do
     let t ← pBlock bt
-    if bf.isEmpty then return f!"if {pPlace p} " ++ t
-    return f!"if {pPlace p} " ++ t ++ " else " ++ (← pBlock bf)
+    if bf.isEmpty then return f!"if {(← pPlace p)} " ++ t
+    return f!"if {(← pPlace p)} " ++ t ++ " else " ++ (← pBlock bf)
   | .switch p arms fb => do
     let mut lines : Array Format := #[]
     for (l, b) in arms do
       lines := lines.push (f!"{pLit l} => " ++ (← pBlock b))
     if let some b := fb then
       lines := lines.push (f!"_ => " ++ (← pBlock b))
-    return braces f!"switch {pPlace p} " lines.toList
+    return braces f!"switch {(← pPlace p)} " lines.toList
   | .mtch p arms => do
-    if arms.isEmpty then return f!"match {pPlace p} \{ }"
+    if arms.isEmpty then return f!"match {(← pPlace p)} \{ }"
     let mut lines : Array Format := #[]
     for (n, b) in arms do
       lines := lines.push (f!"{← pArmCtor p n} => " ++ (← pBlock b))
-    return braces f!"match {pPlace p} " lines.toList
+    return braces f!"match {(← pPlace p)} " lines.toList
   | .loop b => return "loop " ++ (← pBlock b)
 
 /-- `{ s₀ s₁ … }`, on one line for at most one simple statement. -/
@@ -1182,19 +1195,19 @@ partial def stxStmt : PStmt → PM Syntax
     let t ← stxBlock bt
     let els ← if bf.isEmpty then pure mkNullNode
       else pure (mkNullNode #[atom "else", ← stxBlock bf])
-    return kindNode `dIf #[atom "if", textNode (pPlace p), t, els]
+    return kindNode `dIf #[atom "if", textNode ((← pPlace p)), t, els]
   | .switch p arms fb => do
     let mut as := #[]
     for (l, b) in arms do
       as := as.push (kindNode `dArm #[textNode (pLit l), atom "=>", ← stxBlock b])
     if let some b := fb then
       as := as.push (kindNode `dArm #[textNode "_", atom "=>", ← stxBlock b])
-    return kindNode `dSwitch #[atom "switch", textNode (pPlace p), atom "{", mkNullNode as, atom "}"]
+    return kindNode `dSwitch #[atom "switch", textNode ((← pPlace p)), atom "{", mkNullNode as, atom "}"]
   | .mtch p arms => do
     let mut as := #[]
     for (n, b) in arms do
       as := as.push (kindNode `dArm #[textNode (← pArmCtor p n), atom "=>", ← stxBlock b])
-    return kindNode `dMatch #[atom "match", textNode (pPlace p), atom "{", mkNullNode as, atom "}"]
+    return kindNode `dMatch #[atom "match", textNode ((← pPlace p)), atom "{", mkNullNode as, atom "}"]
   | .loop b => return kindNode `dLoop #[atom "loop", ← stxBlock b]
   | s => simple s
 where

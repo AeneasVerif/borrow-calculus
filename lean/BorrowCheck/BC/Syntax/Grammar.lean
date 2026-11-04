@@ -132,6 +132,9 @@ syntax:max (name := placeOut) "@" noWs &"out" : bc_place
 syntax (name := placeDeref) "*" bc_place:lead : bc_place
 syntax:max (name := placeField) bc_place:max noWs dotP projIdx : bc_place
 syntax:max (name := placeParen) "(" bc_place ")" : bc_place
+/-- `(p as T::C).k`, `(p as S).k`: the field `k` of a constructor. -/
+syntax:max (name := placeConsField) "(" bc_place &" as " ident
+  (atomic("::" ident))? ")" noWs dotP projIdx : bc_place
 
 /-! ### Operands -/
 

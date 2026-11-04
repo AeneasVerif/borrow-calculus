@@ -339,7 +339,7 @@ We lift the relation to environments pointwise:
 = Path access (read/write)
 
 $
-  P ::= #pempty | * :: P | .f :: P \
+  P ::= #pempty | * :: P | .i :: P | #pconsfield($Tau$, $n$, $f$) :: P \
   Pi ::= #pempty | * :: Pi | .f :: Pi | #ploan :: Pi | #pcycle :: Pi \
   pi ::= (i, Pi)
 $
@@ -556,15 +556,15 @@ A CRL can not be traversed (it is essentially a mutable loan).
     ) $),
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
-      $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
-      $#jvplace($Omega$, $pi$, $(#ov($v_f$))$, $.f :: P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi pconcat [.i]$, $v_i$, $P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $(#ov($v_i$))$, $.i :: P$, $k$, $w$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Adt],
       $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
       $#jvplace($Omega$, $pi$,
         $(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_f$)$))$,
-        $.f :: P$, $k$, $w$, $pi'$)$,
+        $#pconsfield($Tau$, $n$, $f$) :: P$, $k$, $w$, $pi'$)$,
     ) $,
   ),
   caption: [LLBC place evaluation rules],

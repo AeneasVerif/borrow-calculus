@@ -922,6 +922,9 @@
 
 #let pfield(i) = $.#i$
 
+/// Constructor field projection: T.C_n.f
+#let pconsfield(adt, n, f) = $#dcons(adt, n).#f$
+
 #let omove(p) = $#kw("move") thin #p$
 
 #let ocopy(p) = $#kw("copy") thin #p$

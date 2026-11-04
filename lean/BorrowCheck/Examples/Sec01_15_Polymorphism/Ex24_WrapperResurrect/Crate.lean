@@ -18,10 +18,10 @@ crate BorrowCheck.Examples.Sec01_15_Polymorphism.Ex24_WrapperResurrect begin
     r = &x;
     w = Wrapper::<(&'a u32, u32)>((move r, 0u32));
     x = 0u32;
-    b = copy w.0.1 == 0u32;
+    b = copy (w as Wrapper).0.1 == 0u32;
     assert_abort!(b);
     r = &x;
-    w.0.0 = move r;
+    (w as Wrapper).0.0 = move r;
     @out = ();
     return;
   }

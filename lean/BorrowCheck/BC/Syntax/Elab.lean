@@ -29,6 +29,8 @@
 
   Places, operands, rvalues
   - `x` (an input or a local), `@out`, `*p`, `p.n` ↦ `⟨"x", []⟩`, `outPlace`, `p ++ [.deref]`, `p ++ [.field n]`
+  - `(p as T::C).k`, `(p as S).k`       ↦ `p ++ [.consField "T" n k]`, `n` the index of `C`
+    (`0` for a struct `S`)
   - `move p`, `copy p`                    ↦ `.move p`, `.copy p`
   - `true`, `false`, `3u32`, `(-3i32)`    ↦ `.lit (.bool …)`, `.lit (.int .u32 3)`, …
   - `(op₀, op₁, …)`                       ↦ `.tuple […]` (as for types)
@@ -357,30 +359,6 @@ def trLit (stx : Syntax) : TrM (Term × String) := do
     let t ← `(Literal.Val.int $(mkCIdent c) (BitVec.ofNat _ $(quote n)))
     return (t, s!"{n}{tyName}")
 
-/-- A place, as its variable and its projections. -/
-partial def trPlaceAux (stx : Syntax) : TrM (Term × Array Term) := do
-  let stx := unchoice stx
-  let k := stx.getKind
-  if k == ``placeVar then
-    let x := identStr stx[0]
-    if let some vs := (← read).vars then
-      unless vs.contains x do throwErrorAt stx "unknown variable '{x}'"
-    return (quote x, #[])
-  if k == ``placeOut then return (← `(outVar), #[])
-  if k == ``placeParen then return ← trPlaceAux stx[1]
-  if k == ``placeDeref then
-    let (x, ps) ← trPlaceAux stx[1]
-    return (x, ps.push (← `(Proj.deref)))
-  if k == ``placeField then
-    let (x, ps) ← trPlaceAux stx[0]
-    let some n := stx[2][0].getAtomVal.toNat? | throwErrorAt stx[2] "expected a field index"
-    return (x, ps.push (← `(Proj.field $(quote n))))
-  throwErrorAt stx "unexpected place syntax"
-
-def trPlace (stx : Syntax) : TrM Term := do
-  let (x, ps) ← trPlaceAux stx
-  `(Place.mk $x $(← mkList ps))
-
 /-! ### Operands and rvalues -/
 
 /-- The parts of a name path `head::<args>::name(ops)`. -/
@@ -411,6 +389,62 @@ def trGenerics (stx : Syntax) (what : String) (gen : Option (Array Syntax))
     throwErrorAt stx "{what} takes {nLfts} lifetime and {nTys} type arguments"
   return (← mkList (← lfts.mapM fun l => do trLifetime (← lftArg l)), ← mkList (← tys.mapM trTy))
 
+/-- The constructor `T::C` (or the struct `S`) of a name path: the type, its entry in the
+    table and the index of the constructor. -/
+def trCtor (stx : Syntax) (p : NamePathParts) : TrM (String × TypeInfo × Nat) := do
+  let T := identStr p.head
+  let some ti := (← read).table.findType? T
+    | throwErrorAt p.head "'{T}' is not a type (calls and function pointers are \
+        only allowed as the right-hand side of an assignment)"
+  if ti.external then throwErrorAt p.head "the constructors of '{T}' are not known"
+  let n ← match p.name with
+    | none =>
+      unless ti.ctors.size == 1 && ti.ctors[0]! == none do
+        throwErrorAt stx "'{T}' is not a struct: expected '{T}::C'"
+      pure 0
+    | some c =>
+      let cn := identStr c
+      match ti.ctors.findIdx? (· == some cn) with
+      | some n => pure n
+      | none => throwErrorAt c "'{T}' has no constructor '{cn}'"
+  return (T, ti, n)
+
+/-- A place, as its variable and its projections. -/
+partial def trPlaceAux (stx : Syntax) : TrM (Term × Array Term) := do
+  let stx := unchoice stx
+  let k := stx.getKind
+  if k == ``placeVar then
+    let x := identStr stx[0]
+    if let some vs := (← read).vars then
+      unless vs.contains x do throwErrorAt stx "unknown variable '{x}'"
+    return (quote x, #[])
+  if k == ``placeOut then return (← `(outVar), #[])
+  if k == ``placeParen then return ← trPlaceAux stx[1]
+  if k == ``placeDeref then
+    let (x, ps) ← trPlaceAux stx[1]
+    return (x, ps.push (← `(Proj.deref)))
+  if k == ``placeConsField then
+    let (x, ps) ← trPlaceAux stx[1]
+    let p : NamePathParts :=
+      { head := stx[3]
+        generics := none
+        name := if stx[4].getNumArgs == 0 then none else some stx[4][1]
+        args := none }
+    let (T, ti, n) ← trCtor stx p
+    let some f := stx[7][0].getAtomVal.toNat? | throwErrorAt stx[7] "expected a field index"
+    unless f < ti.fieldNames[n]!.size do
+      throwErrorAt stx[7] "the constructor has {ti.fieldNames[n]!.size} fields"
+    return (x, ps.push (← `(Proj.consField $(quote T) $(quote n) $(quote f))))
+  if k == ``placeField then
+    let (x, ps) ← trPlaceAux stx[0]
+    let some n := stx[2][0].getAtomVal.toNat? | throwErrorAt stx[2] "expected a field index"
+    return (x, ps.push (← `(Proj.field $(quote n))))
+  throwErrorAt stx "unexpected place syntax"
+
+def trPlace (stx : Syntax) : TrM Term := do
+  let (x, ps) ← trPlaceAux stx
+  `(Place.mk $x $(← mkList ps))
+
 mutual
 
 partial def trOp (stx : Syntax) : TrM Term := do
@@ -434,21 +468,7 @@ partial def trOp (stx : Syntax) : TrM Term := do
 /-- A name path in operand position: a constructor application. -/
 partial def trCons (stx : Syntax) : TrM Term := do
   let p := namePathParts stx
-  let T := identStr p.head
-  let some ti := (← read).table.findType? T
-    | throwErrorAt p.head "'{T}' is not a type (calls and function pointers are \
-        only allowed as the right-hand side of an assignment)"
-  if ti.external then throwErrorAt p.head "the constructors of '{T}' are not known"
-  let n ← match p.name with
-    | none =>
-      unless ti.ctors.size == 1 && ti.ctors[0]! == none do
-        throwErrorAt stx "'{T}' is not a struct: expected '{T}::C'"
-      pure 0
-    | some c =>
-      let cn := identStr c
-      match ti.ctors.findIdx? (· == some cn) with
-      | some n => pure n
-      | none => throwErrorAt c "'{T}' has no constructor '{cn}'"
+  let (T, ti, n) ← trCtor stx p
   let (_, τs) ← trGenerics stx s!"'{T}'" p.generics 0 ti.typeVars.size
   let ops := p.args.getD #[]
   let nFields := ti.fieldNames[n]!.size

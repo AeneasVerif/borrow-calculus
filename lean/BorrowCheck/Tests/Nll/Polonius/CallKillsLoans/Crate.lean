@@ -73,7 +73,7 @@ crate BorrowCheck.Tests.Nll.Polonius.CallKillsLoans begin
       _r0 = next::<'static, '_6>(move _4);
       match _r0 {
         Result::Ok => {
-          v = move _r0.0;
+          v = move (_r0 as Result::Ok).0;
         },
         Result::Panic => {
           _x1 = &mut _2;

@@ -142,7 +142,7 @@ theorem borrowChecks_move_after_copy' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_7", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_7", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -215,7 +215,7 @@ theorem borrowChecks_move_after_fu_copy' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_7", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_7", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -314,7 +314,7 @@ theorem borrowChecks_fu_move_after_copy' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_6", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_6", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -390,7 +390,7 @@ theorem borrowChecks_fu_move_after_fu_copy' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_6", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_6", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -667,7 +667,7 @@ theorem borrowChecks_move_after_move' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -742,7 +742,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s1 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -775,7 +775,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   -- x.0, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 0]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "B" 0 0]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1167,7 +1167,7 @@ theorem borrowChecks_fu_move_after_move' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_10", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_10", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -1271,7 +1271,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   -- x.0, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 0]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "B" 0 0]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1305,7 +1305,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s1 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1802,7 +1802,7 @@ theorem borrowChecks_copy_after_assign_after_move' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1942,7 +1942,7 @@ theorem borrowChecks_copy_after_field_assign_after_move' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -2038,7 +2038,7 @@ theorem borrowChecks_borrow_after_assign_after_move' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_10", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_10", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -2216,7 +2216,7 @@ theorem borrowChecks_borrow_after_field_assign_after_move' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -2332,7 +2332,7 @@ theorem borrowChecks_move_after_assign_after_move' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -2433,7 +2433,7 @@ theorem borrowChecks_move_after_assign_after_fu_move' (ext : Externals) :
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve

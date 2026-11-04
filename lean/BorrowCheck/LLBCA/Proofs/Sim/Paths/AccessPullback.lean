@@ -500,7 +500,7 @@ private theorem InitialAccess.cons
     (hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j])
     (h : InitialAccess D Δ Γ vs[i] (ws[i]'(by omega)) Q Pi_current target) :
     InitialAccess D Δ Γ (.cons T n τs vs) (.cons T n σs ws)
-      (.field i :: Q) (.field i :: Pi_current) target := by
+      (.consField T n i :: Q) (.field i :: Pi_current) target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw⟩ := h
   obtain ⟨hb', hr'⟩ := shared_set hi hb hr
   refine ⟨.cons T n τs (vs.set i e), leaf, .field i :: Pi,
@@ -556,7 +556,7 @@ private theorem InitialAccess.struct
     (h : InitialAccess D Δ Γ (T_d.fieldTypes 0 αs τs)[i] (ws[i]'(by omega))
       Q Pi_current target) :
     InitialAccess D Δ Γ (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 σs ws)
-      (.field i :: Q) (.field i :: Pi_current) target := by
+      (.consField T 0 i :: Q) (.field i :: Pi_current) target := by
   have hlenα : αs.length = T_d.lifetimes.length := by
     obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormedL.adt_iff.mp hw.toL
     obtain rfl := hT.unique hd

@@ -11,7 +11,10 @@ namespace BorrowCheck.BC
 /-- A place projection element (user-facing, no loan projection). -/
 inductive Proj where
   | deref : Proj
+  /-- `.i`: the field `i` of a tuple. -/
   | field : Nat → Proj
+  /-- `T.C_n.f`: the field `f` of the constructor `n` of `T`. -/
+  | consField : String → Nat → Nat → Proj
   deriving DecidableEq, Inhabited
 
 abbrev Projs := List Proj
@@ -269,6 +272,7 @@ def Literal.castBool (τ_int : IntTy) : Bool → Literal.Val
 /-! ### DocGen annotations -/
 attribute [typst "pderef"] Proj.deref
 attribute [typst "pfield" [true] false] Proj.field
+attribute [typst "pconsfield" [true, true, true] false] Proj.consField
 attribute [typst "omove" [false] false] Operand.move
 attribute [typst "ocopy" [false] false] Operand.copy
 attribute [typst "olit" [true] false] Operand.lit

@@ -171,15 +171,15 @@ inductive PlaceEval (Ω : Env) :
       v = .resLoan ℓ v₀ τ →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k w π' →
       PlaceEval Ω π v P k w π'
-  | fieldTuple : ∀ {π π' : Path} {v w v_f : Value} {vs : List Value}
-      {f : Nat} {P Q : Projs} {k : Capa},
-      v = .tuple vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
-      PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
+  | fieldTuple : ∀ {π π' : Path} {v w v_i : Value} {vs : List Value}
+      {i : Nat} {P Q : Projs} {k : Capa},
+      v = .tuple vs → vs[i]? = some v_i → P = BC.Proj.field i :: Q →
+      PlaceEval Ω (π ++ [PathElem.field i]) v_i Q k w π' →
       PlaceEval Ω π v P k w π'
   | fieldAdt : ∀ {π π' : Path} {v w v_f : Value} {T : String}
       {n : Nat} {τs : List BC.Value} {vs : List Value} {f : Nat}
       {P Q : Projs} {k : Capa},
-      v = .adt T n τs vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
+      v = .adt T n τs vs → vs[f]? = some v_f → P = BC.Proj.consField T n f :: Q →
       PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
       PlaceEval Ω π v P k w π'
 

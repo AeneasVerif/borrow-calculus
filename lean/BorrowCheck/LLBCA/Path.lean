@@ -444,7 +444,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       {υs : List Value} {f : Nat} {P Q : Projs} {k : Capa},
       v = .adt T n cons αs? τs υs →
       υs[f]? = some υ_f →
-      P = Proj.field f :: Q →
+      P = Proj.consField T n f :: Q →
       PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
 
@@ -563,7 +563,7 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       {τs : List BC.Value} {υs : List Value} {f : Nat} {P Q : Projs},
       v = .adt T n cons αs? τs υs →
       υs[f]? = some υ_f →
-      P = Proj.field f :: Q →
+      P = Proj.consField T n f :: Q →
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
 

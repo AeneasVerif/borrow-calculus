@@ -67,11 +67,11 @@ crate Golden.Drops begin
     let _x4: &'_x4 mut MyStruct<'a>;
     let _x5: &'_x5 mut MyStruct<'a>;
 
-    _2 = &mut *s.0;
+    _2 = &mut *(s as MyStruct).0;
     _0 = &mut *_2;
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, &'_4 mut u32>(move _x0);
-    _d2 = &mut s.1;
+    _d2 = &mut (s as MyStruct).1;
     _r3 = drop_glue::<'static, '_d2, WithDrop>(move _d2);
     match _r3 {
       Result::Ok => {
@@ -119,8 +119,8 @@ crate Golden.Drops begin
     let _x9: &'_x9 mut &'_s1 mut Wrap<'p>;
 
     _0 = ();
-    _2 = checked_add_i32::<'static>(copy *(*self).0, 1i32);
-    _3 = &mut *(*self).0;
+    _2 = checked_add_i32::<'static>(copy *(*self as Wrap).0, 1i32);
+    _3 = &mut *(*self as Wrap).0;
     _c0 = move _2.1;
     if _c0 {
       _x1 = &mut _4;
@@ -135,7 +135,7 @@ crate Golden.Drops begin
       return;
     } else {
     }
-    _4 = &mut *(*self).0;
+    _4 = &mut *(*self as Wrap).0;
     *_4 = move _2.0;
     _0 = ();
     _x6 = &mut _4;

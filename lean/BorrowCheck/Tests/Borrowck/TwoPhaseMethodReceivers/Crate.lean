@@ -74,11 +74,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseMethodReceivers begin
     _x3 = &mut _4;
     _u2 = storage_dead::<'static, '_x3, &'_8 i32>(move _x3);
     _6 = &two_phase *a;
-    _7 = &*(*a).0;
+    _7 = &*(*a as Foo).0;
     _r4 = method::<'static, '_19, '_22, '_23>(move _6, move _7);
     match _r4 {
       Result::Ok => {
-        _5 = move _r4.0;
+        _5 = move (_r4 as Result::Ok).0;
       },
       Result::Panic => {
         _x5 = &mut _8;

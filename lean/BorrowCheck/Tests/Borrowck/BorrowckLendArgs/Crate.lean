@@ -81,7 +81,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckLendArgs begin
     _r0 = borrow::<'static, '_4>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _d1 = &mut v;
@@ -145,7 +145,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckLendArgs begin
     _r0 = borrow::<'static, '_6>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -192,7 +192,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckLendArgs begin
     _r0 = borrow::<'static, '_4>(move _3);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _d1 = &mut v;

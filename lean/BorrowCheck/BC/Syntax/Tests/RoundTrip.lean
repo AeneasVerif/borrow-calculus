@@ -74,7 +74,7 @@ crate X begin
   }
 
   fn h<T>(l: List<T>) {
-    match l { List::Nil => { nop; } List::Cons => { free l.1; } }
+    match l { List::Nil => { nop; } List::Cons => { free (l as List::Cons).1; } }
     @out = ();
     return;
   }
@@ -137,7 +137,7 @@ crate X begin
     pr = Pair::<u32>(copy r, 0u32);
     pp = &mut pr;
     pp = &two_phase pr;
-    r = &(*pp).1;
+    r = &(*pp as Pair).1;
     r = & *r;
     r = &*pp.1;
     u = Unit;
@@ -243,7 +243,7 @@ fn g<'a>(x: &'a u32) -> u32 {
 fn h<T>(l: List<T>) {
   match l {
     List::Nil => { nop; }
-    List::Cons => { free l.1; }
+    List::Cons => { free (l as List::Cons).1; }
   }
   @out = ();
   return;
@@ -307,7 +307,7 @@ fn ops<'a>(r: &'a u32, b: Box<List<u32>>, s: (List<u32>, Box<Box<Shape>>), q: fn
   pr = Pair::<u32>(copy r, 0u32);
   pp = &mut pr;
   pp = &two_phase pr;
-  r = &(*pp).1;
+  r = &(*pp as Pair).1;
   r = & *r;
   r = & *pp.1;
   u = Unit;
@@ -432,7 +432,7 @@ crate Y begin
   fn h<T>(l: List<T>) {
     match l {
       List::Nil => { nop; }
-      List::Cons => { free l.1; }
+      List::Cons => { free (l as List::Cons).1; }
     }
     @out = ();
     return;
@@ -496,7 +496,7 @@ crate Y begin
     pr = Pair::<u32>(copy r, 0u32);
     pp = &mut pr;
     pp = &two_phase pr;
-    r = &(*pp).1;
+    r = &(*pp as Pair).1;
     r = & *r;
     r = & *pp.1;
     u = Unit;
@@ -641,7 +641,7 @@ fn g<'a>(x: &'a u32) -> u32 {
 fn h<T>(l: List<T>) {
   match l {
     List::Nil => { nop; }
-    List::Cons => { free l.1; }
+    List::Cons => { free (l as List::Cons).1; }
   }
   @out = ();
   return;
@@ -705,7 +705,7 @@ fn ops<'a>(r: &'a u32, b: Box<List<u32>>, s: (List<u32>, Box<Box<Shape>>), q: fn
   pr = Pair::<u32>(copy r, 0u32);
   pp = &mut pr;
   pp = &two_phase pr;
-  r = &(*pp).1;
+  r = &(*pp as Pair).1;
   r = & *r;
   r = & *pp.1;
   u = Unit;
@@ -852,6 +852,31 @@ crate E13 begin
 end
 
 /-! ### Errors of the elaborator -/
+
+/-- error: the constructor has 1 fields -/
+#guard_msgs in
+crate EF1 begin
+  enum L<+T> { N(T) }
+
+  fn f(x: L<u32>) -> u32 { @out = copy (x as L::N).1; return; }
+end
+
+/-- error: 'L' is not a struct: expected 'L::C' -/
+#guard_msgs in
+crate EF3 begin
+  enum L<+T> { N(T) }
+
+  fn f(x: L<u32>) -> u32 { @out = copy (x as L).0; return; }
+end
+
+/-- error: 'L' has no constructor 'M' -/
+#guard_msgs in
+crate EF2 begin
+  enum L<+T> { N(T) }
+
+  fn f(x: L<u32>) -> u32 { @out = copy (x as L::M).0; return; }
+end
+
 
 /-- error: unknown type 'Foo' -/
 #guard_msgs in

@@ -359,7 +359,7 @@ theorem SourceConstructorRefines.initial_supportRec
         (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl)) hl hf
   | @cons_at T n args vs i new hi h ih =>
       obtain ⟨hl, hf⟩ := ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
-      have ha : Access Γ (.cons T n args vs) [.field i] .immut vs[i] [.field i] :=
+      have ha : Access Γ (.cons T n args vs) [.consField T n i] .immut vs[i] [.field i] :=
         .fieldCons rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl rfl)
       exact ha.write_initial_support
         (.fieldCons rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl)) hl hf

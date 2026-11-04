@@ -47,7 +47,7 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_constraint '_23 '_19
   refine wpBlock_cons Relation.ReflTransGen.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.shrBorrowBorrow (α := ⟨"_19"⟩) (β := ⟨"_23"⟩)
-    (p := ⟨"a", [.deref, .field 0]⟩) (P := []) rfl ?hp ?hlive ?hge ?hP ?hvalid rfl rfl)
+    (p := ⟨"a", [.deref, .consField "Foo" 0 0]⟩) (P := []) rfl ?hp ?hlive ?hge ?hP ?hvalid rfl rfl)
   case hp => bc_solve
   case hlive => bc_solve
   case hge => bc_solve
