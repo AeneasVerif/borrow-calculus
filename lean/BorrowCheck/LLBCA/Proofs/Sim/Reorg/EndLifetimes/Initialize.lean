@@ -220,22 +220,9 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
-  have hsame : Env.CyclicPairsSameFrame Ω := by
-    constructor
-    · intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c ts v hloan hborrow
-      obtain ⟨π_b₀, _, _, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
-      have hpath : π_b₀ = π_b := hwf.toWellFormed.cmbUnique hborrow hborrow₀
-      have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
-      rw [hpos]
-    · intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b f_l f_b₀ f_b p ts_l ts_b c hloan hborrow
-      obtain ⟨π_l₀, _, _, _, _, _, hloan₀, hprefix⟩ := hclosed.2 hborrow
-      have hpath : π_l₀ = π_l := hwf.loanUnique hloan hloan₀ rfl rfl
-      have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1
-      rw [hpos]
   exact ⟨hgroup,
     hendable,
     hwf.allLive,
-    hinv.core.outerFrozen,
     ⟨Ω.toBC, rfl, hend⟩,
     /- `Env.ReorgInvariant` asks for the *permissive* mode: `ReorgEnd-SharedLoan`
        retargets a shared loan of a dead lifetime while preserving its
@@ -259,10 +246,16 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
       (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
         (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1))
       (hinv.core.anonDroppable : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω),
-    hsame,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic,
-    (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha⟩
+    (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha,
+    by
+      have hlinks : Env.PinnedLinks D Δ Γ Ω := by simpa [Env.consAnonList] using hinv.pinnedLinks
+      have hle := BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
+        (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)
+      intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+      obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hlinks _ _ _ _ _ _ _ hr
+      exact ⟨π_l, vis, α_l, τ_f, τs, hl, hs.mono hle, ht.mono hle⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

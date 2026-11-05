@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.LLBCA.Proofs.RetargetPinnedLinks
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
 
 @[expose] public section
@@ -1129,7 +1130,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                   hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
                   hsubH (Ω := Ω)
-                  rfl hal_v hwt_v (hhid.2.2.2 _ v hnamed).anchorsDead hborrow_v hshared_v
+                  rfl hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
                   hal_target hD
               have hsub_base : Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet v out :=
@@ -1774,6 +1775,59 @@ private theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
         EnvRead.base hsourceLook hsource, rfl,
         htrace, hbranches⟩
 
+private theorem BindingRetargets.envRead_pinnedMutBorrow_target {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
+      Ω.bindings Ω'.bindings)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π' : Path) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c) ∧
+      BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ τ'_p τ_p := by
+  cases hread with
+  | @base source hlook hinner =>
+      obtain ⟨sourceBinding, hsourceGet, hsourceValue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      obtain ⟨targetBinding, htargetGet, hrel⟩ :=
+        BindingRetargets.getElem?_source h hsourceGet
+      have htargetLook :
+          Ω'.lookup π.pos = some targetBinding.2 := by
+        unfold Env.lookup
+        rw [htargetGet]
+        rfl
+      unfold BindingRetargets at hrel
+      rw [hsourceValue] at hrel
+      obtain ⟨Q', τ'_p, τ'_c, v'_c, htarget, _, hsub⟩ :=
+        hrel.2.2.1.pinnedMutBorrowTargets.read hinner
+      exact ⟨⟨π.pos, Q'⟩, τ'_p, τ'_c, v'_c, EnvRead.base htargetLook htarget, hsub⟩
+
+private theorem BindingRetargets.envRead_pinnedMutBorrow_origin {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
+      Ω.bindings Ω'.bindings)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π₀ : Path) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c) ∧
+      π₀.pos = π.pos ∧
+      PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
+  cases hread with
+  | @base target hlook hinner =>
+      obtain ⟨targetBinding, htargetGet, htargetValue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      obtain ⟨sourceBinding, hsourceGet, hrel⟩ :=
+        BindingRetargets.getElem?_target h htargetGet
+      have hsourceLook :
+          Ω.lookup π.pos = some sourceBinding.2 := by
+        unfold Env.lookup
+        rw [hsourceGet]
+        rfl
+      unfold BindingRetargets at hrel
+      rw [htargetValue] at hrel
+      obtain ⟨Q₀, β₀, σ_p, σ_c, w_c, hsource, htrace⟩ :=
+        hrel.2.2.1.pinnedMutBorrowOrigin hinner
+      exact ⟨⟨π.pos, Q₀⟩, β₀, σ_p, σ_c, w_c, EnvRead.base hsourceLook hsource, rfl, htrace⟩
+
 private theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2286,10 +2340,10 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
       hrelated.1,
       BC.Subtype.trans
         hpromise hrelated.2⟩
-  · -- TODO(selfref): Q0 port. Environment subtyping relocates a pinned mutable borrow
-    -- (Subtype-PinnedMutableBorrow keeps its content); the PMB analogue of
-    -- `BindingRetargets.envRead_mutBorrow_target` is not written yet.
-    sorry
+  · obtain ⟨π_b', τ_p', τ_c', v_c', hborrow', hpromise⟩ :=
+      BindingRetargets.envRead_pinnedMutBorrow_target h hborrow
+    exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p', v_c', Or.inr ⟨τ_c', hαn, hborrow'⟩,
+      hrelated.1, BC.Subtype.trans hpromise hrelated.2⟩
 
 private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -2621,10 +2675,6 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π := by
-  /- TODO(selfref): Q0 port. Pinned mutable borrows are relocated by environment subtyping
-     like mutable borrows (`deref`, content fixed), but their origin lemma and the
-     path-uniqueness transport (PMB analogues of `envRead_mutBorrow_origin` and
-     `EnvRead.mutBorrow_paths_eq_of_trace`) are not written yet. -/
   have hreserved := BindingRetargets.reservedRecordsRel h
   have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω' π v → v.mutBorrowId = some ℓ →
@@ -2638,7 +2688,9 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
       ⟨α₀, α, τ_p_0, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
       ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
     rotate_right
-    · sorry
+    · obtain ⟨π₀, β₀, σ_p, σ_c, w₀, hsource, hpos, htrace⟩ :=
+        BindingRetargets.envRead_pinnedMutBorrow_origin h hread
+      exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
         BindingRetargets.envRead_mutBorrow_origin h hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
@@ -2652,13 +2704,6 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
         hreserved.cyclicResBorrow_origin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
   intro π π' ℓ v v' hread hread' hid hid'
-  by_cases hpmb : (∃ a b c d w, v = .pinnedMutBorrow ℓ a b c d w) ∨
-      (∃ a b c d w, v' = .pinnedMutBorrow ℓ a b c d w)
-  · sorry
-  have hnp : ∀ a b c d w, v ≠ .pinnedMutBorrow ℓ a b c d w :=
-    fun a b c d w he => hpmb (Or.inl ⟨a, b, c, d, w, he⟩)
-  have hnp' : ∀ a b c d w, v' ≠ .pinnedMutBorrow ℓ a b c d w :=
-    fun a b c d w he => hpmb (Or.inr ⟨a, b, c, d, w, he⟩)
   obtain ⟨π₀, v₀, hsource, hid₀, hkind, hpos, htrace⟩ := pullback hread hid
   obtain ⟨π₀', v₀', hsource', hid₀', hkind', hpos', htrace'⟩ :=
     pullback hread' hid'
@@ -2671,43 +2716,55 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
   have htargetTrace :
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
     rw [← htrace, ← htrace']
-  rcases Value.mutBorrowId_eq_some_of_not_pinned hid hnp with
+  rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ_p_0, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
-  · rcases Value.mutBorrowId_eq_some_of_not_pinned hid' hnp' with
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
     ⟨α'₀, α', τ'_p_0, τ'_p, w', rfl⟩ | ⟨Α_c', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, w', rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
     · exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
         htargetPos htargetTrace
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
-  · rcases Value.mutBorrowId_eq_some_of_not_pinned hid' hnp' with
+    · simp [Value.borrowKindIdx] at hsame
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
     ⟨α'₀, α', τ'_p_0, τ'_p, w', rfl⟩ | ⟨Α_c', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, w', rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
         htargetPos htargetTrace
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
-  · rcases Value.mutBorrowId_eq_some_of_not_pinned hid' hnp' with
+    · simp [Value.borrowKindIdx] at hsame
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
         (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
         (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
-  · rcases Value.mutBorrowId_eq_some_of_not_pinned hid' hnp' with
+    · simp [Value.borrowKindIdx] at hsame
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
         (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
         (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+    · simp [Value.borrowKindIdx] at hsame
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    · simp [Value.borrowKindIdx] at hsame
+    · simp [Value.borrowKindIdx] at hsame
+    · simp [Value.borrowKindIdx] at hsame
+    · simp [Value.borrowKindIdx] at hsame
+    · exact EnvRead.pinnedMutBorrow_paths_eq_of_trace hread hread' htargetPos htargetTrace
 
 private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -3305,7 +3362,14 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
   obtain ⟨hhp, hpl, hfks⟩ : Env.HiddenPinned Ω' ∧ Env.PinnedLinks D Δ Γ Ω' ∧
       Env.FrozenKillSteps D Δ Γ Ω' := by
     -- TODO(selfref): Q2/Q5. Transport `hidden_pinned`, `pinned_links` and
-    -- `frozen_kill_steps` along environment subtyping (`Reorg-Subtype` retargeting).
+    -- `frozen_kill_steps` along environment subtyping (`Reorg-Subtype` retargeting). A current
+    -- `∅` of a shared or reserved borrow stays `∅` (the target is valid, so a new current
+    -- lifetime is live and cannot be below `∅`), and the initial lifetimes are kept. Missing:
+    -- facts on the output of `BC.Subtype.retargetValue` that general LLBCα subtyping does not
+    -- give: no `Subtype-VirtualMutableLoan-Right` wrapping (it adds an initial lifetime that may
+    -- be hidden, and makes its content invisible), no visibility change, and an unchanged
+    -- promise for the mutable borrows at invisible positions (`Subtype-MutableBorrow` may lower
+    -- `τ_p`, which breaks their kill-step typing).
     sorry
   refine ⟨⟨hwf',
     fun hm hb => (BindingRetargets.anonDroppable hpointwise hinv.core.anonDroppable hm hb).mono

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupProvenance
 
@@ -324,13 +325,9 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
        (target death of β, and `β = ∅` is compatible with source-frozen lifetimes), while
        the value it writes back into the cyclic *loan* is derived from the
        borrow's retained value. The caller supplies the conclusion;
-       `Env.ReorgInvariant.dissolve` discharges it by splitting on the loan's
-       frame: inside the current frame the write is invisible to the invariant
-       (`Env.OuterFramesFrozen.envWrite_of_lt`), and outside it
-       `Env.CyclicPairsSameFrame` puts the partner borrow outside too, so
-       `Env.ReorgInvariant.restore_cyclicMutBorrow_at` hands back a *frozen*
-       restored value. See `doc/Proofs/llbca.typ`, § Environments. -/
-    (hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂)
+       `Env.ReorgInvariant.dissolve` discharges it from
+       `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. See `doc/Proofs/llbca.typ`,
+       § Environments. -/
     (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω₂.hidden []) := by
@@ -491,19 +488,10 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
   have hnosb₂ : Ω₂.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω₂.hidden []) := by
     rw [hctx]
     exact Env.dissolve_noHardShrBorrow hborrow hwrite_b hwrite_l hlinks hnosb
-  /- The dissolved pair is itself the witness that the two written places lie on
-     the same side of the frame boundary. -/
-  have hpairs₂ : Env.CyclicPairsSameFrame Ω₂ := by
-    have hsame := hinv.cyclicPairsSameFrame.1 hloan hborrow
-    refine Env.CyclicPairsSameFrame.envWrite₂
-      hinv.cyclicPairsSameFrame hinv.wellFormed hwf₂ hwrite_b hwrite_l ?_
-    by_cases hπ : π_l.pos < Ω.curFrame.bindings.length
-    case pos => exact Or.inl ⟨hsame.mp hπ, hπ⟩
-    case neg => exact Or.inr ⟨fun hb => hπ (hsame.mpr hb), hπ⟩
   obtain ⟨hendable₂, hdrop₂⟩ := hinv.killSide_selfref hstep
   exact ⟨⟨hinv.group, hendable₂,
-    hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hdrop₂, hpairs₂,
+    hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
+    hwf₂, hdrop₂,
     Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
       hborrow hwrite_b ((hwrite_b.read_disjoint hdisj.symm).mpr hloan) hwrite_l
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow (by
@@ -516,7 +504,17 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
           | false | true => simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
               using Call.sequence_varPayloads hsequence),
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
-      hwrite_b hsequence hwrite_l, hhw'⟩,
+      hwrite_b hsequence hwrite_l, hhw',
+    by
+      have h := Env.dissolve_pinnedLinksAt (Γ := (Γ.killSet Alpha).extend Ω.hidden []) (Alpha := ∅)
+        hD (by rw [BC.LftCtx.killSet_empty]; exact hwfΞ)
+        (by rw [BC.LftCtx.killSet_empty]; exact hbindings₁)
+        hborrow hloan hdisj hwrite_b (by rw [BC.LftCtx.killSet_empty]; exact hdata_b) hwrite_l
+        (by rw [BC.LftCtx.killSet_empty]; exact hdata_l)
+        (by rw [BC.LftCtx.killSet_empty]; exact hlinks) hwf₂.borrowUnique
+        (by rw [BC.LftCtx.killSet_empty]; exact hinv.pinnedLinks.at)
+      rw [BC.LftCtx.killSet_empty] at h
+      exact h.toPinnedLinks_of_hidden hhidMem⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes, decided in

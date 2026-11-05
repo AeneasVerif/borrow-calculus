@@ -162,7 +162,6 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
     BorrowCheck.LLBCA.BC.Subtype.retargetValue hsubH (Ω := Ω) rfl
       (hwf.allLive_of_envRead hread) hwt
-      (hhw.2.2.2 _ old (List.mem_of_getElem? hget)).anchorsDead
       (hwf.mutBorrowLinkedH_of_envRead hread)
       (hwf.sharedBorrowLinkedH_of_envRead hread) hread.loanSet_subset
       (BC.Value.AllValidLifetimes.monoLive (fun _ h => BC.LftCtx.live_extend_nil h) hvalid)
@@ -217,7 +216,8 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hto : out.toBC = τ) (hmv : τ.isMoveable D Δ.toBC) :
     EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out (Ω.update i (.bot none τ)) ∧
     Env.SimInvariant D Δ Γ [out] (Ω.update i (.bot none τ)) ∧
-    (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) := by
+    (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) ∧
+    Env.HeldPinned [out] (Ω.update i (.bot none τ)) := by
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
@@ -226,9 +226,14 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hpl : Place Γ Ω ⟨x, []⟩ .mut out ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have hr : EnvRead Ω ⟨i, []⟩ out := .base hlook (.base rfl rfl)
+  have hanc : out.AnchorsHidden := by
+    obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+    have hh : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    exact hh.2.2.2 b out hmem
   have hmoveable := toBC_moveable hw hw.tyVarsWf.move hclosed
     (place_outsideCycleContent hclosed hpl) hr
-    (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hto hmv
+    (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hanc
+    hto hmv
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl
@@ -247,10 +252,12 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwτ : τ.WellFormed D Δ.toBC := by
     rw [← hto]
     exact ((place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
-  have hsel := Env.selfrefFields_evalOp (held := []) (Ω := Ω)
-    (Ω' := Ω.update i (.bot none τ)) (.move rfl hpl hmoveable hcompat hwr)
+  have hvis := Env.visiblePath_of_mutable (π := ⟨i, []⟩) hfind hmut hu (by simp)
+  have hsel := Env.selfrefFields_move hr hwr hvis
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
-  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
+  have hheld : Env.HeldPinned [out] (Ω.update i (.bot none τ)) :=
+    Env.heldPinned_moveOut hr hwr hvis rfl hinv.hiddenPinned
+  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_, hheld⟩
   · have hhw : Env.HiddenWf Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf
     refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),

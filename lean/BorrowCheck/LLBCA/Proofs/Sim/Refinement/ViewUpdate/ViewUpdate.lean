@@ -401,8 +401,8 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have halC := hwf.allLive_read_selfref hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
-          (hwf.anchorsHidden_read_selfref hreadC)).mono (BC.Ctx.Le.extend_nil _ _)
+        (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono
+          (BC.Ctx.Le.extend_nil _ _)
       have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -425,10 +425,17 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | pinnedMutBorrow hv hτ =>
       cases htarget.trans hτ
   | folded hv hne hs =>
-      -- TODO(selfref): a folded value is seen through its folded type only; the
-      -- constructor view needed by `match` requires the place to be unfolded first
-      -- (no `SharedSubtype` route from a folded enum value to its constructor type).
-      sorry
+      subst hv
+      rw [← htarget] at hs
+      have hshape := hs.toShape
+      simp only [BC.Value.shape] at hshape
+      injection hshape with hTT
+      subst hTT
+      obtain ⟨ρ', hr'⟩ := hpl.envRead_output hroot
+      obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr'
+      obtain ⟨T_d', hT', hn, hex⟩ := hwv.foldedHidden.2 (hne.elim id hwv.foldedHidden.1)
+      obtain rfl := hT'.unique hT
+      exact ⟨_, _, _, _, _, π, _, _, _, hn, hpl, fun h => (hex h).elim⟩
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]
@@ -574,8 +581,8 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have halC := hwf.allLive_read_selfref hreadC
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
-            (hwf.anchorsHidden_read_selfref hreadC)).mono (BC.Ctx.Le.extend_nil _ _)
+          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono
+            (BC.Ctx.Le.extend_nil _ _)
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -591,10 +598,11 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         clear decrV
         grind [BC.Literal.Val.toType]
     | folded hv hne hs =>
-        -- TODO(selfref): a folded value reaches a constructor type only through
-        -- `Subtype-Adt-Struct`; inverting it (index `0`, no hidden lifetimes) needs a
-        -- BC inversion lemma for `SharedSubtype (adt …) (cons …)` under transitivity.
-        sorry
+        subst hv
+        rw [← htarget] at hs
+        obtain ⟨ρ', hr'⟩ := hpl.envRead_output hroot
+        obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hr'
+        exact (hwv.foldedHidden.not_cons hne hs).elim
     | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
     | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt
     | bot | mutLoanRight | shrLoanRight =>

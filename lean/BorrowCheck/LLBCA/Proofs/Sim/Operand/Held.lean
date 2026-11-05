@@ -155,6 +155,12 @@ theorem envWrite_consAnonList_inv {Ω_base Ω_out : Env} {held : List Value} {i 
       · rw [hout]; exact update_consAnonList held Ω_base i v'
       · exact (lookup_consAnonList held Ω_base i).symm.trans hl
 
+/-- The held values carry no hidden initial lifetime that BC would see once they are written into
+    a named binding: `hidden_pinned` for the held prefix. Proof-side: the operand and rvalue
+    simulations output it for their results, which `hidden_pinned` does not cover. -/
+def Env.HeldPinned (held : List Value) (Ω : Env) : Prop :=
+  ∀ v ∈ held, ∀ a ∈ v.initLfts, a ∉ (Env.consAnonList held Ω).hidden
+
 end BorrowCheck.LLBCA
 
 end

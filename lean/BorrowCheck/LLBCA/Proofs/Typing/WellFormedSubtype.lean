@@ -464,16 +464,19 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       refine ⟨?_, by simp [hζ, hcons'], by simp [hφ, hcons']⟩
       by_contra hne
       exact Bool.false_ne_true ((hη hne).2.symm.trans hcons')
-    have hnc' : cons' = false → ηs.length = (T_d.ctorExists n).length ∧ ηs.Nodup := by
+    have hnc' : cons' = false → ηs.length = (T_d.ctorExists n).length ∧ ηs.Nodup ∧
+        (ζ' ≠ none → ηs ≠ []) := by
       intro hcons'
       cases cons with
-      | false => exact hnc rfl
+      | false =>
+        obtain ⟨hlenη, hnd, hanc⟩ := hnc rfl
+        exact ⟨hlenη, hnd, fun hz => hanc (by simpa [hζ, hcons'] using hz)⟩
       | true =>
-        have hηnil := (hc rfl).1
-        subst hηnil
+        obtain ⟨hηnil, hζnil, -⟩ := hc rfl
+        subst hηnil hζnil
         obtain ⟨T_d', hd', hnil⟩ := hex (by simp [hcons'])
         obtain rfl := hd.unique hd'
-        exact ⟨by simp [hnil], List.nodup_nil⟩
+        exact ⟨by simp [hnil], List.nodup_nil, fun hz => (hz (by simp [hζ, hcons'])).elim⟩
     refine ⟨T_d, hd, hshape', hlenα', hlenττ'.symm.trans hlenτ, hnlt, hc', hnc', ?_, ?_, ?_,
       hvs'Wf, hargs'⟩
     · rw [BC.TypeDecl.length_fieldTypes, ← hlen]

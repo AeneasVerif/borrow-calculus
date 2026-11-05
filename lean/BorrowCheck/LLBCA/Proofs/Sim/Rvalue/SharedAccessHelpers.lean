@@ -478,7 +478,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) (hanc : v.AnchorsHidden) :
+    (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
     SharedSubtypeVT D Δ Γ v τ := by
   rw [← hto]
   cases hread with
@@ -486,7 +486,7 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
-      exact (hreadWf.shared_toBC hwf.declsWf hanc).mono (BC.Ctx.Le.extend_nil Γ _)
+      exact (hreadWf.shared_toBC hwf.declsWf).mono (BC.Ctx.Le.extend_nil Γ _)
 
 /-- Membership in the future-view list of a loan is a BC subtype of the base
     future type. -/
@@ -513,10 +513,10 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
     (hseq : subtypeSequence D Δ Γ Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
-    (h : HasType D Δ Γ Α' v τ_f) (hanc : v.AnchorsHidden) :
+    (h : HasType D Δ Γ Α' v τ_f) :
     SharedSubtypeVT D Δ Γ v τ_view := by
   have hsub : BC.Subtype D Δ.toBC Γ Α' v.toBC τ_f := h
-  have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD hanc
+  have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
   have hwfBC : BC.Value.WellFormedL D Δ.toBC v.toBC := hwf.toBC
   have hf : SharedSubtypeVT D Δ Γ v τ_f :=
     SharedSubtypeVT.trans hD hwf hbase (hsub.toSharedRec)

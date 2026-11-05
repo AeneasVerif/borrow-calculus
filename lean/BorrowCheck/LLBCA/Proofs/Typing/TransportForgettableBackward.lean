@@ -251,11 +251,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨lfts, rfl⟩ := hsome
               by_cases hfold : ηs = [] ∧ ζ = none
               case neg =>
-                /- TODO(selfref): a folded value with hidden lifetimes or a fold anchor has
-                   its fields typed in `kill(Γ, ζ)` at the hidden instantiation, and
-                   Forgettable-Adt checks them in `Γ_h = Γ ∪ {η⃗, ζ ≤ η⃗}`; deriving their
-                   forgettability there from BC's forgettability of the folded type is
-                   obligation P5/P15 of the LLBCα design for self-referential types. -/
+                /- TODO(selfref): P5/P15. By `W` (`ζ^? ≠ ∅ ⇒ η⃗ ≠ []`) this case is
+                   `η⃗ ≠ []`: the fields are typed in `kill(Γ, ζ)` at the hidden instantiation,
+                   and Forgettable-Adt checks them in `Γ_h = Γ ∪ {η⃗, ζ ≤ η⃗}`; BC's
+                   forgettability of the folded type does not unfold to the fields at `η⃗`.
+                   Route: replace the BC round-trip by a direct "Subtype preserves Forgettable"
+                   lemma keeping the fields' `Γ_h` forgettability (R3,
+                   `reports/bc3-anchor-investigation.md`). -/
                 sorry
               obtain ⟨rfl, rfl⟩ := hfold
               simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]

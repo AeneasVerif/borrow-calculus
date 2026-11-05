@@ -322,6 +322,66 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
+private theorem Values.snapshot_initLfts (bases : SnapTable) (A : BC.LftSet) (vs : List Value)
+    (h : ∀ i (hi : i < vs.length),
+      (vs[i].cyclicSnapshot bases false A).initLfts = vs[i].initLfts) :
+    Values.initLfts (Values.cyclicSnapshot bases false A vs) = Values.initLfts vs := by
+  induction vs with
+  | nil => simp only [Values.cyclicSnapshot, Values.initLfts]
+  | cons v vs ih =>
+      rw [Values.cyclicSnapshot]
+      have hv : (v.cyclicSnapshot bases false A).initLfts = v.initLfts := h 0 (by simp)
+      simp only [Values.initLfts, hv, ih (fun i hi => h (i + 1) (by simpa using hi))]
+
+/-- Outside retained regions the pass keeps every borrow and loan with its lifetimes, so the
+    initial lifetimes BC sees are unchanged. -/
+theorem Value.cyclicSnapshot_initLfts (bases : SnapTable) (A : BC.LftSet) (v : Value) :
+    (v.cyclicSnapshot bases false A).initLfts = v.initLfts := by
+  cases v with
+  | ifThenElse s b c τ_i_0 τ =>
+      simp only [Value.cyclicSnapshot, Value.initLfts, c.cyclicSnapshot_initLfts bases A]
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      simp only [Value.cyclicSnapshot, Value.initLfts, c.cyclicSnapshot_initLfts bases _]
+  | box c =>
+      simp only [Value.cyclicSnapshot, Value.initLfts, c.cyclicSnapshot_initLfts bases A]
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
+      simp only [Value.cyclicSnapshot, Value.initLfts, c.cyclicSnapshot_initLfts bases _]
+  | fakeMutLoan α c =>
+      simp only [Value.cyclicSnapshot, Value.initLfts, c.cyclicSnapshot_initLfts bases A]
+  | shrLoan vis ℓ α c =>
+      simp only [Value.cyclicSnapshot, Value.initLfts, c.cyclicSnapshot_initLfts bases _]
+  | lit | var | mutLoan | cyclicMutBorrow | virtualMutLoan | pinnedMutBorrow | deadMutBorrow
+  | deadShrBorrow | bot | shrBorrow | fnPtr | resBorrow | cyclicResBorrow | activatedResLoan
+  | activatedResBorrow | cyclicResLoan | cyclicMutLoan =>
+      simp only [Value.cyclicSnapshot, Value.initLfts]
+  | tuple cs =>
+      have hm : Values.initLfts (Values.cyclicSnapshot bases false A cs) = Values.initLfts cs := by
+        apply Values.snapshot_initLfts
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_initLfts bases A
+      simp only [Value.cyclicSnapshot, Value.initLfts, hm]
+  | adt T n cons αs τs cs =>
+      have hm : Values.initLfts (Values.cyclicSnapshot bases false A cs) = Values.initLfts cs := by
+        apply Values.snapshot_initLfts
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_initLfts bases A
+      cases cons with
+      | false =>
+          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+            Bool.false_eq_true, ↓reduceIte, Value.initLfts]
+      | true =>
+          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+            Bool.false_eq_true, ↓reduceIte, Value.initLfts,
+            SnapTable.realizeFields_of_not _ _ (Or.inl rfl), hm]
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
 private theorem Values.anchorsHidden_iff {vs : List Value} :
     Values.AnchorsHidden vs ↔ ∀ v ∈ vs, v.AnchorsHidden := by
   induction vs with
@@ -508,17 +568,22 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinkedH_of_envRead hroot),
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinkedH_of_envRead hroot), hanon, ?_,
       Value.hidden_cyclicSnapshot_selfref bases ∅ v, hanc, hnamed⟩
-    -- TODO(selfref): Q6. The snapshot of an outer-frame binding rewrites the views BC sees
-    -- (cyclic loans take the table's views); the positive `outer_frozen` needs those views'
-    -- lifetimes and the initial lifetimes to stay in `Γ.frozen`, which the former erased
-    -- validity transport (`cyclicSnapshot_erasedValid`) does not give.
-    sorry
+    intro _ hsrc
+    have hclosed : Ω.ClosedCycles := by
+      have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
+      rwa [Env.consAnonList_nil] at hc
+    rw [v.cyclicSnapshot_toBC bases ∅ (hclosed.cyclesHidden hlook),
+      v.cyclicSnapshot_initLfts bases ∅]
+    exact hsrc
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
   have hpairs' := v.cyclicSnapshot_pairs false hΩ.declsWf hv hb hp hpairs
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases false ∅)
       (Ω.update i (v.cyclicSnapshot bases false ∅)) := .base hlook (.base rfl rfl) rfl
-  refine ⟨.cyclic hlook hr hcheck hpairs' hwrite, ?_⟩
-  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hwrite
+  have hinit : (v.cyclicSnapshot bases false ∅).initLfts ⊆ v.initLfts := fun a ha => by
+    rwa [Value.cyclicSnapshot_initLfts] at ha
+  refine ⟨.cyclic hlook hr hcheck hpairs' hob hinit hwrite, ?_⟩
+  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hob hinit
+    hwrite
 
 /-- Local source bounds and same-binding partners suffice for a checked pass.
     This form permits a fixed source table while other bindings are prepared. -/

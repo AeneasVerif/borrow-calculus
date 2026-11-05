@@ -86,7 +86,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     · exact hlBorrow.2.2.2.2.2.2.2 t ht
   obtain ⟨returned, hs, ht, hw, hl, hclean⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
-    hcurWfA (have h := hinv.anchorsDead_read_selfref hloan; h) rfl hlLoan.2.2.2.2.1 hvalid hseq
+    hcurWfA rfl hlLoan.2.2.2.2.1 hvalid hseq
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   let loanNew := if res then
     Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)

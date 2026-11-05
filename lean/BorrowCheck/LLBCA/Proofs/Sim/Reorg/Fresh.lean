@@ -2186,7 +2186,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
       have hhidc : ∀ η ∈ v_c.hidden, BC.LftLive Ξ η := fun η hη => hlive (hhid η hη)
       have hcNormalized := SharedSubtypeVT.endLifetimesCtxRec hD
         (SharedEndCtx.of_liveSubset hctx.live) hc hwc.bcWellFormed (hwc.weak hD) hhidc hwc'
-        (Value.EndLifetimes.refl_of_valid hD (hwc.weak hD) hlcΞ) hcEnd hlcΞ
+        (Value.EndLifetimes.refl_of_valid hD (hwc.weak hD) hlcΞ) hcEnd hlcΞ (hwc.foldsHidden hD)
       have hc' := recurse hfreshΓ hctx.targetFresh hwc hlcΞ hhidc hcEnd.allValid_right hkc'.closed
         hcNormalized (by apply Prod.Lex.left; simp; omega)
       have ha₀ : Ξ.endLft (some a₀) = some a₀ := BC.LftCtx.endLft_eq_self (hlive hla)
@@ -2986,9 +2986,45 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     h.hiddenPinned, hlinks.1, hlinks.2⟩
 where
   hlinks : Env.PinnedLinks D Δ (Γ.addLive α) Ω ∧ Env.FrozenKillSteps D Δ (Γ.addLive α) Ω := by
-    -- TODO(selfref): Q2/Q5. Transport `pinned_links` and `frozen_kill_steps` along
-    -- `Reorg-FreshLifetime` (BC subtyping/`has_type` under `Γ.addLive α` for a fresh `α`).
-    sorry
+    have hw := h.core.wellFormedAndLive
+    have hfreshH : (Γ.extend Ω.hidden []).fresh α := BC.LftCtx.fresh_extend_nil hfresh hαX
+    have hcomm := BC.LftCtx.addLive_extend_nil Γ α Ω.hidden
+    have hnot : ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes (Γ.extend Ω.hidden []) τ →
+        α ∉ τ.lifetimes :=
+      fun hτ => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshH hτ
+    constructor
+    · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hb
+      obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ :=
+        h.pinnedLinks π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hb
+      have hll := hw.allLive_read hl
+      have hlb := hw.allLive_read hb
+      obtain ⟨_, hwl⟩ := hw.toWellFormed.wellFormed_read hl
+      obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read hb
+      rw [hcomm]
+      refine ⟨π_l, vis, α_l, τ_f, τs, hl, ?_, ?_⟩
+      · exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne hwb.2.2.2.2.1.toL
+          (hnot hlb.2.2.1) (hnot hll.2.2.1) (hwb.2.2.2.2.1.closed _) (hwl.2.2.2.1.closed _) hs
+      · exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne
+          (Value.WellFormed.toBC hwb.2.2.2.1)
+          (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+          (hnot hll.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+          (hwl.2.2.2.1.closed _) ht
+    · rintro π_b ℓ α₀ α' τ_p_0 τ_p w ⟨hb, hnv, hcond⟩
+      have hlb := hw.allLive_read hb
+      obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read hb
+      obtain ⟨hn, hs⟩ := h.frozenKillSteps π_b ℓ α₀ α' τ_p_0 τ_p w ⟨hb, hnv, hcond⟩
+      have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
+        BC.LftLiveOpt.ne_fresh hfreshH hlb.1
+      have tr : ∀ {Γ₀ : BC.LftCtx}, HasType D Δ Γ₀ ∅ w τ_p →
+          HasType D Δ (Γ₀.addLive α) ∅ w τ_p := fun ht =>
+        BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
+          (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+          (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+          (hwb.2.2.2.2.closed _) ht
+      rw [hcomm]
+      refine ⟨fun hnone => tr (hn hnone), fun hsome => ?_⟩
+      rw [BC.LftCtx.addLive_kill hfreshH hα₀]
+      exact tr (hs hsome)
 
 theorem TyVarCtx.WellFormed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {α : Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)

@@ -76,10 +76,10 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
       simp [Value.loanSet, Value.loans]
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases h
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current
+  | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c current =>
       cases h
       simp [Value.loanSet, Value.loans]
-  | pinnedMutBorrow => cases h
   | lit l
   | var name v
   | tuple vs
@@ -206,8 +206,8 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases he
         | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
         | mutBorrow id α₀ α τ_p current
-        | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current => cases hid; rfl
-        | pinnedMutBorrow => cases hid
+        | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current
+        | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c current => cases hid; rfl
         | lit l
         | var name v
         | tuple vs
@@ -299,8 +299,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hread' : EnvRead (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f f) Ω')
           ⟨i + 1, P⟩ u := .base hlookup hread
       cases u with
-      | pinnedMutBorrow => cases hid
-      | mutBorrow | cyclicMutBorrow =>
+      | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
           cases hid
           have hp := congrArg Path.pos (hu.borrowUnique hroot hread' rfl rfl)
           simp at hp

@@ -608,7 +608,7 @@ private theorem shared_access_preparation_fuel_supported
                       have hsmall := nextFuel.isLt
                       have hread := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
                       have himage := hwf.toWellFormed.cml_payload_observation hr hborrow hm hs
-                      have hvchild := (hwf.sharedSubtype_refl hread rfl (hwf.anchorsHidden_read_selfref hread)).trans hwf.declsWf
+                      have hvchild := (hwf.sharedSubtype_refl hread rfl).trans hwf.declsWf
                         (Env.wellFormed_read_at hwf.bindingsWf hread hwf.declsWf) himage
                       obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                         shared_access_preparation_fuel_supported (hnextFuel hborrow) hinv hread hvchild
@@ -897,7 +897,7 @@ private theorem shared_access_preparation_fuel_supported
                   hwf.toWellFormed.cml_payload_observation hr hborrow hm hs
                 have hvchild := SharedSubtypeVT.trans hwf.declsWf
                   (Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf)
-                  (hwf.sharedSubtype_refl hrchild rfl (hwf.anchorsHidden_read_selfref hrchild))
+                  (hwf.sharedSubtype_refl hrchild rfl)
                   himage
                 obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                   shared_access_preparation_fuel_supported (hnextFuel hborrow)
@@ -1124,7 +1124,7 @@ private theorem shared_access_preparation_fuel_supported
                       hwf.toWellFormed.cml_payload_observation hr hborrow hm hs
                     have hvchild := SharedSubtypeVT.trans hwf.declsWf
                       (Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf)
-                      (hwf.sharedSubtype_refl hrchild rfl (hwf.anchorsHidden_read_selfref hrchild)) himage
+                      (hwf.sharedSubtype_refl hrchild rfl) himage
                     obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                       shared_access_preparation_fuel_supported (hnextFuel hborrow)
                         hinv hrchild hvchild hw hl₀ hl hσc hsub
@@ -1153,7 +1153,7 @@ private theorem shared_access_preparation_fuel_supported
                     have hbase := BC.SubtypeM.transRule
                       (((hlocal.2.2.2.2.1.mem_subtype hm).mono
                         (BC.Ctx.Le.extend_nil Γ _)).toSharedRec) hs
-                    have hvchild := (hwf.sharedSubtype_refl hrchild rfl (hwf.anchorsHidden_read_selfref hrchild)).trans hwf.declsWf hwchild
+                    have hvchild := (hwf.sharedSubtype_refl hrchild rfl).trans hwf.declsWf hwchild
                       (.transRule (htyped.toSharedRec) hbase)
                     obtain ⟨nextFuel, hnextFuel⟩ :=
                       hpchild.preparationFuel hwf.toWellFormed ⟨_, _, _, _, _, _, _, _, _, rfl⟩
@@ -1449,7 +1449,7 @@ private theorem shared_access_preparation_fuel_supported
                       hwf.toWellFormed.cml_payload_observation hr hborrow hm hs
                     have hvchild := SharedSubtypeVT.trans hwf.declsWf
                       (Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf)
-                      (hwf.sharedSubtype_refl hrchild rfl (hwf.anchorsHidden_read_selfref hrchild)) himage
+                      (hwf.sharedSubtype_refl hrchild rfl) himage
                     obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                       shared_access_preparation_fuel_supported (hnextFuel hborrow)
                         hinv hrchild hvchild hw hl₀ hl hσc hsub
@@ -1690,7 +1690,7 @@ private theorem shared_access_preparation_fuel_supported
                   hwf.toWellFormed.cml_payload_observation hr hborrow hm hs
                 have hvchild := SharedSubtypeVT.trans hwf.declsWf
                   (Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf)
-                  (hwf.sharedSubtype_refl hrchild rfl (hwf.anchorsHidden_read_selfref hrchild))
+                  (hwf.sharedSubtype_refl hrchild rfl)
                   himage
                 obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                   shared_access_preparation_fuel_supported (hnextFuel hborrow)
@@ -1924,7 +1924,7 @@ private theorem shared_access_preparation_fuel_supported
               have himage := BC.SubtypeM.transRule himageCons hbelow
               have hvchild := SharedSubtypeVT.trans hwf.declsWf
                 (Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf)
-                (hwf.sharedSubtype_refl hrchild rfl (hwf.anchorsHidden_read_selfref hrchild))
+                (hwf.sharedSubtype_refl hrchild rfl)
                 himage
               obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                 shared_access_preparation_fuel_supported (hnextFuel hborrow)
@@ -1952,9 +1952,9 @@ private theorem shared_access_preparation_fuel_supported
           | mutLoanRight | shrLoanRight =>
               simp_all only [reduceCtorEq]
           | folded he hne hfs =>
-            -- TODO(selfref): a folded value reaches a constructor type only through
-            -- `Subtype-Adt-Struct`; its constructor access needs the place unfolded first.
-            sorry
+            subst v
+            exact ((Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).foldedHidden.not_cons
+              hne hfs).elim
           | fnPtr hfe =>
               subst hfe
               obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp

@@ -37,6 +37,7 @@ private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
   cases v with
   | mutBorrow => simp [Value.loans]
   | cyclicMutBorrow => simp [Value.loans]
+  | pinnedMutBorrow => simp [Value.loans]
   | resLoan | cyclicResLoan => simp [Value.loans]
   | _ => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 

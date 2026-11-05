@@ -7,35 +7,6 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-/-- The image facts of a cyclic representation: every cyclic mutable loan and every
-    (cyclic) reserved borrow of the old value has, at the same path of the new value,
-    a node of the same kind whose latest future view lies below the old one at the
-    empty index, and every abstract ADT of the old value has, at the same path, a node
-    whose image lies below the abstract one at the empty index. Being index-free, these
-    facts survive every filter of the BC image. The operational representation
-    relation itself requires only shared bounds. -/
-structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (v w : Value) : Prop where
-  cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
-    Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-    ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
-  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
-    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
-    ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
-  crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
-    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
-    ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
-      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
-  adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {cs : List Value} {d : Value} {ηs ζ φ},
-    Read v P (.adt T n false αs τs cs ηs ζ φ) → Read w P d →
-    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC
-
 theorem CyclicRepr.OrdinaryBases.subread
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w c d : Value} {P : PathElems}
@@ -569,11 +540,7 @@ theorem CyclicRepr.toBC_sharedSubtype
                   simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
                     at hlenf hhas
                   cases ζ with
-                  | some β =>
-                      /- TODO(selfref): P14. The flip of a value folded by
-                         Reorg-Forget-MutableBorrow (`ζ = β`): its fields are typed in
-                         `kill(Γ, β)` only, while the BC view of the flip needs them in `Γ`. -/
-                      sorry
+                  | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
                   | none =>
                   simp only [Value.toBC, coeLft_eq_map]
                   refine .consAdt rfl rfl hT

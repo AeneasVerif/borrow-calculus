@@ -22,7 +22,7 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
   | .box v => v.BorrowBound R
-  | .pinnedMutBorrow _ _ _ _ _ v => v.BorrowBound R
+  | .pinnedMutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .tuple vs => Values.BorrowBound R vs
   | .adt _ _ _ _ _ vs _ _ _ => Values.BorrowBound R vs
   | .virtualMutLoan _ _ v _ _ => v.BorrowBound R
@@ -63,12 +63,10 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
       subst hv
       exact ih h
   | derefMutBorrow hv hP hr ih
-  | cyclicMutBorrow hv hP hr ih =>
-      subst hv
-      exact ih h.2
+  | cyclicMutBorrow hv hP hr ih
   | pinnedMutBorrow hv hP hr ih =>
       subst hv
-      exact ih h
+      exact ih h.2
   | fieldTuple hv hget hP hr ih
   | fieldAdt hv hget hP hr ih =>
       subst hv
@@ -85,7 +83,8 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
       exact h.1
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current
+  | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c current =>
       cases hid
       exact h.1
   | lit q l
@@ -93,7 +92,6 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | tuple vs
   | box v
   | deadMutBorrow α τ_p τ_c v
-  | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c v
   | mutLoan vis id α₀ α τ_f τs
   | cyclicMutLoan vis id Α_c α τ_f τs
   | virtualMutLoan α₀ α v τ_f τs
@@ -170,7 +168,8 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     exact ih (fun hr => h (.derefBox rfl rfl hr))
   case pinnedMutBorrow =>
     intro ℓ α₀ τ_p_0 τ_p τ_c v ih h
-    exact ih (fun hr => h (.pinnedMutBorrow rfl rfl hr))
+    exact ⟨h (.base rfl rfl) rfl,
+      ih (fun hr => h (.pinnedMutBorrow rfl rfl hr))⟩
   case mutBorrow =>
     intro ℓ α₀ α τ_p_0 τ_p v ih h
     exact ⟨h (.base rfl rfl) rfl,
@@ -311,7 +310,7 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
       simp only [Read.cons_iff, Value.childAt, Option.some.injEq] at hr
       obtain ⟨_, rfl, hr⟩ := hr
       exact ih hr hzero hnew
-  | derefBox hv hP hout hw ih | pinnedMutBorrow hv hP hout hw ih =>
+  | derefBox hv hP hout hw ih =>
       subst hv
       subst hP
       subst hout
@@ -320,7 +319,8 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
       exact ⟨fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans],
         (ih hr hzero hnew).2⟩
   | derefMutBorrow hv hP hout hw ih
-  | cyclicMutBorrow hv hP hout hw ih =>
+  | cyclicMutBorrow hv hP hout hw ih
+  | pinnedMutBorrow hv hP hout hw ih =>
       subst hv
       subst hP
       subst hout

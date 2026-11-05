@@ -205,7 +205,7 @@ private theorem no_live_reserved_empty_future
       have hchildTarget := BC.SubtypeM.transRule (htyped.toSharedRec)
         (.transRule hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
-        ((hchild.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref hread)).mono
+        ((hchild.shared_toBC hwf.declsWf).mono
           (BC.Ctx.Le.extend_nil Γ Ω.hidden)) hchildTarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
@@ -222,10 +222,11 @@ private theorem no_live_reserved_empty_future
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | folded he hne hs =>
-    -- TODO(selfref): R1. `SharedSubtype-Folded` leaves the view `σ` free up to BC shared
-    -- subtyping from `T⟨α⃗, τ⃗⟩`; excluding a live reserved-loan view needs the shape
-    -- inversion of BC shared subtyping from a folded type.
-    sorry
+    rcases hs.live_reserved_source (β := none) hwf.declsWf hα with
+      ⟨_, _, _, _, _, hsrc⟩ | ⟨_, _, hsrc⟩ | ⟨_, _, hsrc⟩
+    · cases hsrc
+    · cases hsrc
+    · cases hsrc
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
   | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)

@@ -304,11 +304,7 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
                 simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
                   at hlen htyped
                 cases ζ with
-                | some β =>
-                    /- TODO(selfref): P14. The field of a value folded by
-                       Reorg-Forget-MutableBorrow (`ζ = β`) is typed in `kill(Γ, β)` only,
-                       while its copyability is needed in `Γ`. -/
-                    sorry
+                | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
                 | none =>
                 have hty : HasType D Δ Γ Α υs[f] (T_d.fieldTypes n αs τs [])[f] :=
                   (htyped trivial f hf (by omega)).mono hle

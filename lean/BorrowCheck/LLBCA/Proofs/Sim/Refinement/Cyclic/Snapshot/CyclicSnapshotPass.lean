@@ -212,10 +212,13 @@ theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : V
           have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
           exact Value.cyclicSnapshot_spineVis bases A vs[i]
       | false => simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis]
+  | ifThenElse _ _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases A c
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
+  | cyclicResLoan | cyclicResBorrow | fnPtr =>
       simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
 termination_by sizeOf v
 decreasing_by

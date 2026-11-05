@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryRoots
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
 
 @[expose] public section
 
@@ -45,7 +46,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
-    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ) :
+    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ)
+    (hheld : Env.HeldPinned ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
@@ -146,13 +148,136 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Env.consAnonList [] target).HiddenPinned ∧
       Env.PinnedLinks D Δ Γ.freeze (Env.consAnonList [] target) ∧
       Env.FrozenKillSteps D Δ Γ.freeze (Env.consAnonList [] target) := by
-    -- TODO(selfref): Q5/Q6. Call entry turns every caller binding into an outer binding:
-    -- the positive `outer_frozen` needs `τ.lifetimes ∪ init_lfts` of each named caller binding
-    -- live in `Γ` (from `htLive`, with `hidden_wf`/`hidden_pinned` excluding the hidden
-    -- lifetimes); `hidden_pinned`, `pinned_links` and `frozen_kill_steps` must be transported
-    -- along the relocation `entry_reads` (paths shift by the new frame, the arguments become
-    -- named and visible).
-    sorry
+    /- Call entry turns the caller frame into an outer frame and the held arguments into named
+       parameters. The arguments carry no hidden initial lifetime (`hheld`); the views and
+       initial lifetimes of the named caller bindings are live in `Γ` (`hidden_wf`,
+       `hidden_pinned`, `Value.initLfts_live`), hence frozen in `Γ.freeze`; an outer borrow
+       whose initial lifetime is not frozen in `Γ.freeze` has a hidden one (it is live in
+       `Γ ∪ {hidden(Ω), ∅}`), so it was subject to `frozen_kill_steps` already. -/
+    have hD : D.WellFormed := hsourceWF.declsWf
+    have hle : BC.Ctx.Le (Γ.extend source.hidden []) (Γ.freeze.extend source.hidden []) :=
+      BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live
+    have htb : target.bindings = (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+      simp [target, Env.pushCallFrame, Env.bindings, List.filterMap_append]
+    have hsb : source.bindings = args.map (fun v => (BC.Binder.anon, v)) ++ Ω.bindings :=
+      Env.bindings_consAnonList _ _
+    have hlenC : (FunDecl.envCall f_d σ values).bindings.length =
+        locals.length + args.length + 1 := by
+      have h := congrArg List.length htarget
+      simp only [List.length_map, htb, List.length_append, List.length_cons] at h
+      omega
+    have hnamedMap : ∀ i x v, source.bindings[i]? = some (BC.Binder.named x, v) →
+        target.bindings[entryRoot locals.length args.length i]? =
+          some (BC.Binder.named x, v) := by
+      intro i x v h
+      rw [hsb] at h
+      by_cases hi : i < args.length
+      · rw [List.getElem?_append_left (by simpa using hi)] at h
+        simp [hi] at h
+      · rw [List.getElem?_append_right (by simp; omega)] at h
+        simp only [List.length_map] at h
+        rw [htb, entryRoot, if_neg hi, List.getElem?_append_right (by omega), hlenC]
+        have he : locals.length + i + 1 - (locals.length + args.length + 1) =
+            i - args.length := by omega
+        rw [he]
+        exact h
+    have hvisMap : ∀ π₀ : Path, source.VisiblePath π₀ →
+        target.VisiblePath (rootPath (entryRoot locals.length args.length) π₀) := by
+      rintro π₀ ⟨x, v, hget, hv⟩
+      exact ⟨x, v, hnamedMap _ _ _ hget, hv⟩
+    have hreadBack : ∀ (i : Nat) (P : PathElems) (v : Value),
+        EnvRead target ⟨entryRoot locals.length args.length i, P⟩ v →
+          EnvRead source ⟨i, P⟩ v := by
+      intro i P v h
+      cases h with
+      | base hl hr => exact .base ((entry_lookup hsource htarget i).symm.trans hl) hr
+    have hIFHfwd : ∀ (π₀ : Path) (α₀ : Lifetime), source.InsideFoldedHiding π₀ α₀ →
+        target.InsideFoldedHiding (rootPath (entryRoot locals.length args.length) π₀) α₀ := by
+      rintro π₀ α₀ ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hmem⟩
+      refine ⟨rootPath (entryRoot locals.length args.length) π_f, e, S, T, n, αs, τs, υs, ηs,
+        ζ, φ, by simp [rootPath, hpos], hprojs, hfwd hr, hmem⟩
+    have hINFNHback : ∀ (π₀ : Path) (α₀ : Lifetime),
+        target.InsideFoldedNotHiding (rootPath (entryRoot locals.length args.length) π₀) α₀ →
+          source.InsideFoldedNotHiding π₀ α₀ := by
+      rintro π₀ α₀ ⟨⟨p, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, hr, hη, hυ, hvυ⟩
+      simp only [rootPath] at hpos hprojs
+      subst hpos
+      exact ⟨⟨π₀.pos, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hprojs,
+        hreadBack _ _ _ hr, hη, hυ, hvυ⟩
+    have hliveΓ : ∀ a, BC.LftLive Γs a → a ∉ source.hidden → a ∈ Γ.live := by
+      intro a hl hn
+      rcases (BC.LftCtx.extend_nil_live _ _ a).mp hl with h | h
+      · exact h
+      · exact absurd h hn
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · change Env.OuterFramesFrozen Γ.freeze target
+      intro x v hm
+      have hm' : (BC.Binder.named x, v) ∈ Ω.bindings := by
+        simpa [target, Env.outFrames_pushCallFrame _ _ (FunDecl.envCall_noFrame f_d σ values)]
+          using hm
+      have hmS : (BC.Binder.named x, v) ∈ source.bindings := by
+        rw [hsb]
+        exact List.mem_append_right _ hm'
+      have hval := hsourceWF.allLive _ hmS
+      intro a ha
+      refine Finset.mem_union_left _ (hliveΓ a ?_ ?_)
+      · rcases Finset.mem_union.mp ha with ha | ha
+        · exact BC.Value.lifetimes_allLive
+            (toBC_allLive ((hsourceWF.bindingsWf _ hmS).weak hD) hval rfl) a ha
+        · exact Value.initLfts_live v hval a ha
+      · intro hh
+        rcases Finset.mem_union.mp ha with ha | ha
+        · have hm₀ : a ∈ source.hidden.toFinset ∩ v.toBC.lifetimes :=
+            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, ha⟩
+          rw [hhidS.2.2.1 x v hmS] at hm₀
+          simp at hm₀
+        · have hm₀ : a ∈ source.hidden.toFinset ∩ v.initLfts :=
+            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, ha⟩
+          rw [hinv.hiddenPinned x v hmS] at hm₀
+          simp at hm₀
+    · change target.HiddenPinned
+      intro x v hm
+      rw [hhidT]
+      rw [htb] at hm
+      rcases List.mem_append.mp hm with hc | hΩ
+      · have hv : v ∈ (FunDecl.envCall f_d σ values).bindings.map Prod.snd :=
+          List.mem_map.mpr ⟨_, hc, rfl⟩
+        simp [FunDecl.envCall, Env.bindings, List.filterMap_map] at hv
+        refine Finset.eq_empty_of_forall_notMem fun a ha => ?_
+        obtain ⟨hh, hi⟩ := Finset.mem_inter.mp ha
+        rcases hv with ⟨_, _, _, rfl⟩ | ⟨_, _, k, hk, rfl⟩ | rfl
+        · simp [Value.initLfts] at hi
+        · have hlt : k < f_d.inputs.length := by
+            have := List.mem_zipIdx hk
+            omega
+          exact hheld (values k) (List.mem_reverse.mpr
+            (List.mem_map.mpr ⟨k, List.mem_range.mpr hlt, rfl⟩)) a hi
+            (List.mem_toFinset.mp hh)
+        · simp [Value.initLfts] at hi
+      · exact hinv.hiddenPinned x v (by rw [hsb]; exact List.mem_append_right _ hΩ)
+    · change Env.PinnedLinks D Δ Γ.freeze target
+      intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+      obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+      obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
+        hinv.pinnedLinks π₀ ℓ α₀ τ_p_0 τ_p τ_c v_c hr₀
+      rw [hhidT]
+      exact ⟨rootPath (entryRoot locals.length args.length) π_l, vis, α_l, τ_f, τs, hfwd hl,
+        BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
+    · change Env.FrozenKillSteps D Δ Γ.freeze target
+      rintro π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+      obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+      have hα : α₀ ∈ source.hidden := by
+        rcases hcond with h | ⟨-, hfr⟩
+        · rwa [hhidT] at h
+        · by_contra hn
+          have hlive : BC.LftLive Γs α₀ := (hsourceWF.allLive_read hr₀).1
+          exact hfr (Finset.mem_union_left _ (hliveΓ α₀ hlive hn))
+      obtain ⟨hn, hk⟩ := hinv.frozenKillSteps π₀ ℓ α₀ α τ_p_0 τ_p w
+        ⟨hr₀, fun hv => hnv (hvisMap _ hv), Or.inl hα,
+          hfold.imp_right fun hn' hi => hn' (hIFHfwd _ _ hi)⟩
+      rw [hhidT]
+      exact ⟨fun h => HasType.mono hle (hn (h.imp_right (hINFNHback _ _))),
+        fun h => HasType.mono (hle.kill (some α₀)) (hk h)⟩
   refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1, hsel.2.2.2⟩
   · rw [Env.consAnonList_nil]
     exact hwf

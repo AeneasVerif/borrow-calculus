@@ -210,7 +210,7 @@ theorem store_held_result_namespace
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
@@ -255,7 +255,7 @@ theorem store_held_result_namespace
   have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
+    store_held_result hinv hheld hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
   have hback := hwr₀.substSymbols ν
   change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
     ((Ω_r'.substSymbols ρ).substSymbols ν) at hback

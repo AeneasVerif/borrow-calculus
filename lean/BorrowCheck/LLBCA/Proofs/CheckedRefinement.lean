@@ -91,6 +91,8 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       CyclicRepr D Δ (Γ.extend Ω.hidden []) v v' →
       CheckBinding D Δ Γ Ω i v' →
       CyclicPairs D Δ (Γ.extend Ω.hidden []) v' →
+      CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) v v' →
+      v'.initLfts ⊆ v.initLfts →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'
 

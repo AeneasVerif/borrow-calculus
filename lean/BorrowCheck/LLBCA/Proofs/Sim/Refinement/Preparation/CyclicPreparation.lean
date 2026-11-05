@@ -438,10 +438,12 @@ theorem CyclicPreparation.of_root
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Γ.extend Ω.hidden []) v w)
     (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Γ.extend Ω.hidden []) w)
+    (hob : CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) v w)
+    (hinit : w.initLfts ⊆ v.initLfts)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
     (hvis : CyclicRepr.SpineVis v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by
-  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hw) (.refl rfl),
+  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hob hinit hw) (.refl rfl),
     hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_⟩
   · rw [hw.root_eq hlook]
     obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook

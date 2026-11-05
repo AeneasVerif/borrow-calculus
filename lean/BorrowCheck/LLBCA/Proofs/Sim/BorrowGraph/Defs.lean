@@ -47,6 +47,7 @@ def PathElems.derefCount (Pi : PathElems) : Nat :=
 def Value.toMutOrCyclicBorrow : Value → Option (LoanId × Value)
   | .mutBorrow ℓ _ _ _ _ v_c => some (ℓ, v_c)
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ v_c => some (ℓ, v_c)
+  | .pinnedMutBorrow ℓ _ _ _ _ v_c => some (ℓ, v_c)
   | _ => none
 
 /-- The current value for an exclusive-borrow identifier can reside at its

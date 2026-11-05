@@ -4540,6 +4540,7 @@ $zeta^?$ becomes the fold anchor.
       $forall k < n. quad #jreadty($v_k$, $Pi_k$, $u_k$)
         quad #jfoldv($cal(D)$, $Delta$, $Gamma$, $beta$, $#ov($gamma$)_k$, $u_k$, $u'_k$)
         quad #jwritety($v_k$, $Pi_k$, $u'_k$, $v_(k+1)$)$,
+      $forall k < n. quad #ov($gamma$)_k != []$,
       $#pnodup($#ov($gamma$)_0 #pconcat dots #pconcat #ov($gamma$)_(n-1)$)
         quad H subset.eq Gamma.#kw("live")
         quad H inter Gamma.#kw("frozen") = emptyset
@@ -4582,6 +4583,8 @@ $zeta^?$ becomes the fold anchor.
 
 Reorg-Fold and Reorg-Forget-MutableBorrow remove the hidden lifetimes from $Gamma$.
 Reorg-Unfold reveals them under the names that BC chooses, renaming them in all of $Omega$.
+Reorg-Forget-MutableBorrow folds only constructors with existential lifetimes, so that a folded
+value with a fold anchor has hidden lifetimes.
 Reorg-RenameHidden renames, in all of $Omega$, lifetimes that BC does not see (in particular
 the hidden ones), away from the names BC is about to choose.
 Reorg-CollapseLifetimes does not collapse hidden lifetimes, which keeps them pairwise distinct.
@@ -4601,7 +4604,7 @@ $
   and n < #dfield($T_d$, "constructors").#kw("length") \
 & quad and (#kw("cons") arrow.r.double #ov($eta_l$) = [] and zeta^? = emptyset and not phi)
   and (not #kw("cons") arrow.r.double #ov($eta_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length")
-    and #pnodup($#ov($eta_l$)$)) \
+    and #pnodup($#ov($eta_l$)$) and (zeta^? != emptyset arrow.r.double #ov($eta_l$) != [])) \
 & quad and #kw("let") thin #ov($alpha^?_i$) = (#kw("if") thin #kw("cons") thin #kw("then") thin
     [emptyset, ..., emptyset] thin #kw("else") thin #ov($alpha^?$)),
   thin #ov($gamma^?_l$) = (#kw("if") thin #kw("cons") thin #kw("then") thin

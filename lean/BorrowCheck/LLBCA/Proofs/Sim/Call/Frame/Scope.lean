@@ -218,7 +218,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | enlargeCyclicSets he hg => exact scope_enlargeCyclicSets he
   | fold hp hf hl hfr hc hw hg => exact scope_write hw
   | unfold hp hd hT h1 hfr hρ hg hw => exact (scope_write hw).trans (scope_rename _ _)
-  | forgetMutBorrow hp hPi hγ hH hv hu hu' h0 hk hnd hl hfr hβ hc hw hg => exact scope_write hw
+  | forgetMutBorrow hp hPi hγ hH hv hu hu' h0 hk hne hnd hl hfr hβ hc hw hg => exact scope_write hw
   | renameHidden hi hΓ hx hg he => rw [he]; exact scope_rename _ _
   | endDeadShrBorrow hr hw hg => exact scope_write hw
   | pinDeadMutBorrow hr hs hw hg => exact scope_write hw
@@ -240,7 +240,7 @@ theorem scope_directRefine (h : DirectRefine D Δ Γ Ω Ω') :
   | physical hl hs hc hw => exact scope_write hw
   | initial hl hr hs hs' hw hc he => exact scope_write he
   | current hl hr ha hs hs' hw hc he => exact scope_write he
-  | cyclic hl hr hc hp hw => exact scope_write hw
+  | cyclic hl hr hc hp hob hinit hw => exact scope_write hw
 
 theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by

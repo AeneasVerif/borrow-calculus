@@ -20,7 +20,7 @@ theorem DirectRefine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | current hlook _ _ _ _ _ hcheck hw =>
       rw [hw.root_eq hlook]
       exact hcheck.hidden_eq hlook
-  | cyclic hlook _ hcheck _ hw =>
+  | cyclic hlook _ hcheck _ _ _ hw =>
       rw [hw.root_eq hlook]
       exact hcheck.hidden_eq hlook
 

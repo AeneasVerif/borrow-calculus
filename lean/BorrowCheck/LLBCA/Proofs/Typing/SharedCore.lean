@@ -200,12 +200,7 @@ theorem Value.sharedCore_toBC
               simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
                 at hlen hcompat htyped
               cases ζ with
-              | some β =>
-                  /- TODO(selfref): the fields of a value folded at a kill-step are typed in
-                     `kill(Γ, ζ)` (fold anchor), so the pin `sharedCore(v) ⊑^& toBC(v)` of the
-                     structural clause needs their shared views in `Γ` from types in
-                     `kill(Γ, ζ)`: obligation P14 of the LLBCα design for self-referential types. -/
-                  sorry
+              | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
               | none =>
               simp only [Value.sharedCore_adt_nil, Value.toBC]
               apply BC.SubtypeM.transRule hcore

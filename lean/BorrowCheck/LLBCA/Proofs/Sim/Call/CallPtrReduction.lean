@@ -232,6 +232,50 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hvalid i (by omega))
 
+/-- An rvalue evaluated in a valid environment has a valid value. -/
+theorem evalRv_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : BC.Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω' : BC.Env}
+    (hD : D.WellFormed) (h : BC.EvalRv D Δ Γ Ω rv τ Ω') (hΩ : BC.Env.AllValidLifetimes Γ Ω) :
+    τ.AllValidLifetimes Γ := by
+  cases h with
+  | op hrv hop => exact evalOp_value_allValid hop hΩ
+  | mutBorrow hrv hacc hcompat hp hβ hge hw hτ =>
+      subst hτ
+      exact .mutBorrow (α := some _) rfl hβ hp (envAccess_allValid hΩ hacc)
+  | resBorrow hrv hτ hacc hα hβ hle hcp hcf hp hf hw =>
+      subst hτ
+      exact .resBorrow (α := some _) (β := some _) rfl hα hβ hp hf
+  | shrBorrowFresh hrv hacc hβ hge ha hw hτ =>
+      subst hτ
+      exact .shrBorrow (α := some _) rfl hβ ha
+  | shrBorrowBorrow hrv hacc hβ hge hacc' ha hτ hΩ' =>
+      subst hτ
+      exact .shrBorrow (α := some _) rfl hβ ha
+  | shrBorrowLoan hrv hacc hβ hge hacc' ha hτ hΩ' =>
+      subst hτ
+      exact .shrBorrow (α := some _) rfl hβ ha
+  | boolNot hrv hop hτ | binOpCmp hrv hop₁ hop₂ hτ | binOpBoolCmp hrv hop₁ hop₂ hτ
+  | binOpBoolBit hrv hop₁ hop₂ hτ =>
+      subst hτ
+      exact .lit rfl
+  | binOpArith hrv hop₁ hop₂ hτ | intNot hrv hop hτ | intNeg hrv hop hsigned hτ
+  | binOpBit hrv hop₁ hop₂ hτ | binOpShift hrv hop₁ hop₂ hτ | intCast hrv hop hτ
+  | boolCast hrv hop hτ =>
+      subst hτ
+      exact .lit rfl
+  | new hrv hop hτ =>
+      subst hτ
+      exact .box rfl (evalOp_value_allValid hop hΩ)
+  | fnPtr hrv hf hlenα hlenτ hfresh hsig hfn hlive hΓ' hτs hwτs hmove hcopy hforget hsym hτ hΩ' =>
+      rw [hτ, hsig, hf.fnSig_eq]
+      refine _root_.BorrowCheck.BC.FunDecl.sig_allValid hD hf ?_ ?_ (fun τ hτ => (hτs τ hτ).allValid)
+        (fun τ hτ => (hwτs τ hτ).closed)
+      · have h := hfresh.mono (Finset.subset_union_left.trans Finset.subset_union_left)
+        exact ⟨rfl, h.2.1, h.2.2⟩
+      · intro κ hκ
+        obtain ⟨α, hα, rfl⟩ := List.mem_map.mp hκ
+        exact (hlive α hα).liveOpt
+
 /-- Writing along a path does not depend on the written value. -/
 theorem write_exists {v a b o : BC.Value} {P : BC.PathElems} (h : BC.Write v P a o) :
     ∃ o', BC.Write v P b o' := by

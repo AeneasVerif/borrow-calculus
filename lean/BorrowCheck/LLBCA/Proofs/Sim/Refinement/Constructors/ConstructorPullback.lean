@@ -932,10 +932,8 @@ theorem SharedSubtypeVT.constructor_source
       cases τ with
       | box | tuple | mutBorrow | shrBorrow => exact absurd hs.toShape (by simp [BC.Value.shape])
       | cons =>
-          -- TODO(selfref): `SharedSubtype-Folded` reaches a constructor type only through
-          -- `Subtype-Adt-Struct`; identifying the folded value's constructor index with
-          -- the target's needs a BC inversion of `SharedSubtype (adt …) (cons …)`.
-          sorry
+          subst hv
+          exact (hw.foldedHidden.not_cons hne hs).elim
       | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot | fnPtr | symbolic
       | ifThenElse => trivial
   | resLoan hv ha hb hp hc hm hs =>
@@ -1161,6 +1159,7 @@ private theorem SharedSubtypeVT.lift_cons_pullback
       (.cons T c τs initialFields))
     (hnew : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values ηs ζ φ)
       (.cons T c υs targetFields))
+    (hh : (Value.adt T c cons αv τv values ηs ζ φ).FoldedHidden D)
     (hlenτ : τs.length = υs.length)
     (hheader : ∀ j (hj : j < τs.length), BC.Compat D τs[j] υs[j])
     (hfields : ∀ i (hi : i < values.length) (hiI : i < initialFields.length)
@@ -1170,8 +1169,8 @@ private theorem SharedSubtypeVT.lift_cons_pullback
     ∃ ξ, BC.ConstructorRefines D (.cons T c τs initialFields) ξ ∧
       SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values ηs ζ φ) ξ ∧
       BC.SharedSubtype D Δ.toBC Γ ξ (.cons T c υs targetFields) := by
-  obtain ⟨rfl, rfl, hlenArgs, hc, hlenI, hsI⟩ := hold.cons_fields
-  obtain ⟨-, -, hlenArgs', hc', hlenNew, hsNew⟩ := hnew.cons_fields
+  obtain ⟨rfl, rfl, hlenArgs, hc, hlenI, hsI⟩ := hold.cons_fields hh
+  obtain ⟨-, -, hlenArgs', hc', hlenNew, hsNew⟩ := hnew.cons_fields hh
   have hresult (i : Fin values.length) :
       ∃ ξ, BC.ConstructorRefines D initialFields[i.val] ξ ∧
         SharedSubtypeVT D Δ Γ values[i.val] ξ ∧
@@ -1219,6 +1218,7 @@ private theorem SharedSubtypeVT.adt_pullback_form
       SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values ηs ζ φ)
         (.cons T c τs initialFields) := by
   subst hΓ
+  have hfh := (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).foldedHidden
   have hh := sharedAdtHead_back hbase rfl
   cases initial with
   | symbolic | ifThenElse => cases hh
@@ -1229,7 +1229,7 @@ private theorem SharedSubtypeVT.adt_pullback_form
       obtain ⟨as, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hicl.1
       exact ⟨_, _, BC.ConstructorRefines.fold hT hc hex,
         hbase.unfold_constructor_of_subtype hwf.declsWf hT hc hex hw,
-        hold.adt_constructor hT hnew.cons_fields.1⟩
+        hold.adt_constructor hT (hnew.cons_fields hfh).1 hfh⟩
   | cons U n ts vs =>
       have he := hbase.toShape
       simp only [BC.Value.shape, BC.Shape.adt.injEq] at he
@@ -1700,10 +1700,10 @@ theorem SharedSubtypeVT.constructor_pullback
       have hicl' := ((hform.sharedSubtypeRec (Γ := Γ) hD hwF).closed_iff hD).mpr hicl
       obtain ⟨hT, hc, hlenτ, hheader, hlenIB, hbi⟩ :=
         hbase'.structural_componentsRec hD hw' hicl' hlb
-      obtain ⟨-, -, hlenArgsI, hcompI, hlenVI, hsI⟩ := hold'.cons_fields
-      obtain ⟨-, -, hlenArgsT, hcompT, hlenVT, hsT⟩ := hnew.cons_fields
+      obtain ⟨-, -, hlenArgsI, hcompI, hlenVI, hsI⟩ := hold'.cons_fields hvw.foldedHidden
+      obtain ⟨-, -, hlenArgsT, hcompT, hlenVT, hsT⟩ := hnew.cons_fields hvw.foldedHidden
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        hold'.lift_cons_pullback hnew hlenτ hheader (by
+        hold'.lift_cons_pullback hnew hvw.foldedHidden hlenτ hheader (by
           intro i hiValue hiInitial hiNew
           have hiBase : i < baseFields.length := by omega
           exact constructor_pullback hwf hΓ
@@ -1729,10 +1729,10 @@ theorem SharedSubtypeVT.constructor_pullback
       have hlb' := ((BC.ConstructorRefines.fold hT hc hex).initial_supportRec hD hwbF.toV).1 Γ hlb
       obtain ⟨hT', hc', hlenτ, hheader, hlenIB, hbi⟩ :=
         hbase'.structural_componentsRec hD hw' hicl' hlb'
-      obtain ⟨-, -, hlenArgsI, hcompI, hlenVI, hsI⟩ := hold'.cons_fields
-      obtain ⟨-, -, hlenArgsT, hcompT, hlenVT, hsT⟩ := hnew.cons_fields
+      obtain ⟨-, -, hlenArgsI, hcompI, hlenVI, hsI⟩ := hold'.cons_fields hvw.foldedHidden
+      obtain ⟨-, -, hlenArgsT, hcompT, hlenVT, hsT⟩ := hnew.cons_fields hvw.foldedHidden
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        hold'.lift_cons_pullback hnew hlenτ hheader (by
+        hold'.lift_cons_pullback hnew hvw.foldedHidden hlenτ hheader (by
           intro i hiValue hiInitial hiNew
           have hiBase : i < (T_d.fieldTypes n βs υs []).length := by omega
           exact constructor_pullback hwf hΓ

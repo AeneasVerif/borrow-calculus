@@ -578,14 +578,17 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Erased caller lifetimes stay valid in the lifetime-ending context: the
     outer frames are frozen up to hidden-loan lifetimes and frozen lifetimes
     are never ended. -/
-theorem ending_outer_erasedValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
+theorem ending_outer_erasedValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
     ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
         ((Γ.killSet Alpha).extend Ω.hidden []) := by
-  -- TODO(selfref): Q6. The positive `outer_frozen` only freezes the BC lifetimes and the initial
-  -- lifetimes of the *named* outer bindings; the erased view of every outer binding (anonymous
-  -- ones included) needs a lemma bounding its valid lifetimes by those frozen ones.
+  -- TODO(selfref): Q6/R1. False under the positive `outer_frozen`: anonymous outer bindings and
+  -- BC-invisible positions of named ones may hold callee lifetimes (design §2.5), which `Alpha`
+  -- may end. The `checked_cleanup_outer` route ("the callee leaves the outer frames unchanged
+  -- up to `HiddenEq`") must be replaced by "the BC views and `init_lfts` of the named outer
+  -- bindings are unchanged" (Q6 outer-frame rework, design R1).
   sorry
 
 private theorem batch_values_eq (Γ : BC.LftCtx) (vs : List Value)

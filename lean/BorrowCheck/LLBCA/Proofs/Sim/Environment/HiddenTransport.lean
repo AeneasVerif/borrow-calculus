@@ -857,23 +857,6 @@ theorem Read.anchorsDead {Γ : LftCtx} {w r : Value} {P : PathElems} (h : Read w
       exact ih (fun h => hP (List.mem_cons_of_mem _ h))
         (hget ▸ Values.AnchorsDead.get ha _ hi)
 
-/-- TODO(selfref): P14 during Reorg-EndLifetimes. `hidden_wf_end` makes the fold anchors of a
-    value read in `Ω` dead in `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}` along a path without a `⊥`
-    element (proved below). Along a path entering the content of a `⊥`, the anchors written by
-    Reorg-Forget-MutableBorrow are live until the forgotten borrow's lifetime ends, and
-    `anchors_dead` does not enter bottoms; the backward transports
-    (`transportSubtypeSequenceBackward`) need it for the values the ReorgEnd steps give back. -/
-theorem Env.ReorgInvariant.anchorsDead_read_selfref {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {π : Path} {v : Value}
-    (hr : EnvRead Ω π v) : v.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []) := by
-  by_cases hb : PathElem.bot ∈ π.projs
-  · sorry
-  · cases hr with
-    | base hlook hread =>
-        obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-        exact Read.anchorsDead hread hb (hinv.hiddenWf.2.2.2 b _ hmem)
-
 theorem Values.hidden_set_perm {x y : Value} {R N : List Lifetime}
     (he : (x.hidden ++ R).Perm (y.hidden ++ N)) :
     ∀ {vs : List Value} {k : Nat}, vs[k]? = some y →

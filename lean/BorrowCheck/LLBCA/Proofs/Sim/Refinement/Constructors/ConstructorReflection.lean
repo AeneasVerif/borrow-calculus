@@ -33,10 +33,10 @@ theorem Value.adt_constructor_image_shared
   subst hη
   cases ζ with
   | some β =>
-      /- TODO(selfref): P14. An anchored folded value (`ζ^? = β`, admitted by
-         SharedSubtype-Cons) has its fields typed in `kill(Γ, β)` only, so its constructor
-         image is not shown below its folded image in `Γ`. -/
-      sorry
+      obtain ⟨T_d, -, -, -, -, -, hc, hnc, -⟩ := hw
+      cases cons with
+      | true => cases (hc rfl).2.1
+      | false => exact ((hnc rfl).2.2 (Option.some_ne_none β) rfl).elim
   | none =>
   cases cons with
   | true => simp only [Value.toBC]; exact .refl rfl
@@ -346,10 +346,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | folded he hne hfs =>
-          -- TODO(selfref): a folded value reaches a constructor type only through
-          -- `Subtype-Adt-Struct`; reflecting it into the snapshot image needs the
-          -- folded value's fields, which `SharedSubtype-Folded` does not relate.
-          sorry
+          subst v
+          exact (hw.foldedHidden.not_cons hne hfs).elim
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -766,7 +764,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
         | some a => simp only [BC.LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       by_cases hmutable : BC.SharedSubtype D Δ.toBC bases.ctx v.toBC (.mutBorrow (some β) f old)
       · have hold := SharedSubtypeVT.trans hD hw
-          (hw.shared_toBC hD (Value.anchorsHidden_storedView_selfref hw)) hmutable
+          (hw.shared_toBC hD) hmutable
         have hlold : (BC.Value.mutBorrow (some β) f old).AllValidLifetimes bases.ctx :=
           (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
         have hview := SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw hv hold hlold hnewLive hs
@@ -863,7 +861,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
               | none => exact ((BC.LftDead.empty.leDead hβ).not_live (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)).elim
               | some b => exact hv.2.1
             have hchild := hs.activatedBorrow_reserved_current hD hw hv hbLive hnewLive
-              (Value.anchorsHidden_storedView_selfref hw.2.1)
             have hi : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC
                 (.mutBorrow (some β) f old) :=
               .transRule (hw.2.2.toSharedRec) (.mutBorrow rfl rfl hβ hf hp.of_empty_alpha)

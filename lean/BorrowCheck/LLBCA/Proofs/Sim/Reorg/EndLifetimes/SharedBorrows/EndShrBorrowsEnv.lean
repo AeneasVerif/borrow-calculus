@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 
@@ -1414,6 +1415,54 @@ private theorem Env.hidden_endHardShrBorrows (Ξ : BC.LftCtx) (Ω : Env) :
   simp only [Env.hidden, Env.bindings_endHardShrBorrows, List.flatMap_map]
   exact List.flatMap_congr fun p _ => Value.hidden_endHardShrBorrows Ξ p.2
 
+/-- A cyclic loan and its borrow lie in one binding under `Env.ClosedCycles`, hence in one
+    frame. -/
+theorem Env.CyclicPairsSameFrame.of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hclosed : Ω.ClosedCycles) :
+    Env.CyclicPairsSameFrame Ω := by
+  constructor
+  · intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c ts v hloan hborrow
+    obtain ⟨π_b₀, _, _, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
+    have hpath : π_b₀ = π_b := hwf.cmbUnique hborrow hborrow₀
+    have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
+    rw [hpos]
+  · intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b f_l f_b₀ f_b p ts_l ts_b c hloan hborrow
+    obtain ⟨π_l₀, _, _, _, _, _, hloan₀, hprefix⟩ := hclosed.2 hborrow
+    have hpath : π_l₀ = π_l := hwf.loanUnique hloan hloan₀ rfl rfl
+    have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1
+    rw [hpos]
+
+/-- Ending the hard shared borrows maps the bindings pointwise, so it neither moves the frame
+    boundary nor moves a cyclic loan or borrow to another binding. -/
+theorem Env.CyclicPairsSameFrame.endHardShrBorrows {Ω : Env} {Ξ : BC.LftCtx}
+    (h : Env.CyclicPairsSameFrame Ω) :
+    Env.CyclicPairsSameFrame (Ω.endHardShrBorrows Ξ) := by
+  have hlen :
+      (Ω.endHardShrBorrows Ξ).curFrame.bindings.length =
+        Ω.curFrame.bindings.length := by
+    rw [Env.curFrame_bindings_endHardShrBorrows, List.length_map]
+  constructor
+  · intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs v_c hloan hborrow
+    obtain ⟨sourceLoan, hsourceLoan, hloanValue⟩ := hloan.endHardShrBorrows_inv
+    obtain ⟨sourceBorrow, hsourceBorrow, hborrowValue⟩ := hborrow.endHardShrBorrows_inv
+    have hloanEq := sourceLoan.endHardShrBorrows_cyclicMutLoan_inv hloanValue.symm
+    obtain ⟨sourceCurrent, hborrowEq, _⟩ :=
+      sourceBorrow.endHardShrBorrows_cyclicMutBorrow_inv hborrowValue.symm
+    subst hloanEq
+    subst hborrowEq
+    rw [hlen]
+    exact h.1 hsourceLoan hsourceBorrow
+  · intro π_l π_b vis ℓ Α_l Α_b β₀ β β_b₀ β_b f_l f_b₀ f_b p ts_l ts_b current hl hb
+    obtain ⟨sourceLoan, hloan, hle⟩ := hl.endHardShrBorrows_inv
+    obtain ⟨sourceBorrow, hborrow, hbe⟩ := hb.endHardShrBorrows_inv
+    obtain ⟨c₀, hv, hc⟩ := sourceLoan.endHardShrBorrows_cyclicResLoan_inv hle.symm
+    have hv' := sourceBorrow.endHardShrBorrows_cyclicResBorrow_inv hbe.symm
+    subst sourceLoan
+    subst sourceBorrow
+    rw [hlen]
+    exact h.2 hloan hborrow
+
 theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -1465,17 +1514,6 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       hbindingSource p hp
     rw [hv]
     exact (hinv.allValid source hsource).endHardShrBorrows
-  /- Ending the hard shared borrows is a pointwise transformation of the
-     values that adds neither a BC lifetime nor an initial lifetime; bare binder
-     tags are untouched. -/
-  have hfrozenOut :
-      Env.OuterFramesFrozen Γ (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) := by
-    intro b v hp
-    rw [Env.outFrames_bindings_endHardShrBorrows] at hp
-    obtain ⟨⟨qb, qv⟩, hq, hpq⟩ := List.mem_map.mp hp
-    simp only [Prod.mk.injEq] at hpq
-    obtain ⟨rfl, rfl⟩ := hpq
-    exact (Value.outerLifetimes_endHardShrBorrows _ qv).trans (hinv.outerFrozen b qv hq)
   have hendable :
       Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
         ((Γ.killSet Alpha).extend
@@ -1695,37 +1733,9 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       rw [hhid]
       exact hshared.sbToSlOf hinv.wellFormed.sbToSlH hshrLive
   }
-  /- Ending the hard shared borrows maps the bindings pointwise, so it neither
-     moves the frame boundary nor moves a cyclic loan or borrow to another
-     binding: the pair of the source environment sits at the same two paths. -/
-  have hpairs : Env.CyclicPairsSameFrame (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) := by
-    have hlen :
-        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).curFrame.bindings.length =
-          Ω.curFrame.bindings.length := by
-      rw [Env.curFrame_bindings_endHardShrBorrows, List.length_map]
-    constructor
-    · intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs v_c hloan hborrow
-      obtain ⟨sourceLoan, hsourceLoan, hloanValue⟩ := hloan.endHardShrBorrows_inv
-      obtain ⟨sourceBorrow, hsourceBorrow, hborrowValue⟩ := hborrow.endHardShrBorrows_inv
-      have hloanEq := sourceLoan.endHardShrBorrows_cyclicMutLoan_inv hloanValue.symm
-      obtain ⟨sourceCurrent, hborrowEq, _⟩ :=
-        sourceBorrow.endHardShrBorrows_cyclicMutBorrow_inv hborrowValue.symm
-      subst hloanEq
-      subst hborrowEq
-      rw [hlen]
-      exact hinv.cyclicPairsSameFrame.1 hsourceLoan hsourceBorrow
-    · intro π_l π_b vis ℓ Α_l Α_b β₀ β β_b₀ β_b f_l f_b₀ f_b p ts_l ts_b current hl hb
-      obtain ⟨sourceLoan, hloan, hle⟩ := hl.endHardShrBorrows_inv
-      obtain ⟨sourceBorrow, hborrow, hbe⟩ := hb.endHardShrBorrows_inv
-      obtain ⟨c₀, hv, hc⟩ := sourceLoan.endHardShrBorrows_cyclicResLoan_inv hle.symm
-      have hv' := sourceBorrow.endHardShrBorrows_cyclicResBorrow_inv hbe.symm
-      subst sourceLoan
-      subst sourceBorrow
-      rw [hlen]
-      exact hinv.cyclicPairsSameFrame.2 hloan hborrow
-  exact ⟨hinv.group, hendable, hvalid, hfrozenOut,
+  exact ⟨hinv.group, hendable, hvalid,
     ⟨(Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).toBC, rfl, hendTarget⟩,
-    hwfTarget, hdrop, hpairs,
+    hwfTarget, hdrop,
     (by
       intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b f_l f_b₀ f_b p ts_l ts_b current hl hb
       obtain ⟨sourceLoan, hloan, hle⟩ := hl.endHardShrBorrows_inv
@@ -1738,7 +1748,25 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ)
       (Ξ := (Γ.killSet Alpha).extend Ω.hidden []) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic,
     (Env.HiddenWfEnd.reorgEnd_selfref
-      (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω) hinv.hiddenWf).2⟩
+      (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω) hinv.hiddenWf).2,
+    by
+      apply Env.PinnedLinksAt.toPinnedLinks_of_hidden (Ω := Ω) _ (fun a => by rw [hhid])
+      intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hborrow
+      obtain ⟨sourceBorrow, hsourceBorrow, hvalue⟩ := hborrow.endHardShrBorrows_inv
+      obtain ⟨sourceCurrent, hsourceEq, hcurrentEq⟩ :=
+        sourceBorrow.endHardShrBorrows_pinnedMutBorrow_inv hvalue.symm
+      subst sourceBorrow
+      obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hpf, htype⟩ := hinv.pinnedLinks.at hsourceBorrow
+      subst hcurrentEq
+      obtain ⟨Α, hwf_vc⟩ :=
+        hinv.wellFormed.wellFormed_read
+          (hsourceBorrow.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
+      have hresult :=
+        Value.endHardShrBorrows_result (Ξ := (Γ.killSet Alpha).extend Ω.hidden [])
+          hinv.wellFormed.declsWf (fun _ hα => .mem hα) hwf_vc
+          (hinv.allValid.read (hsourceBorrow.append (.pinnedMutBorrow rfl rfl (.base rfl rfl))))
+      exact ⟨π_l, vis, α_l, τ_f, τs, hloan.endHardShrBorrows, hpf,
+        BC.Subtype.trans hresult.subtypeBack htype⟩⟩
 end BorrowCheck.LLBCA
 
 end

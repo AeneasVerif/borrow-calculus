@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsInvari
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementPinned
 
 @[expose] public section
 
@@ -95,15 +96,26 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
       hanon hp⟩
   · exact ⟨hwf', hal, hmb, hsb, hforget⟩
 
+/-- The self-referential invariants of a simulation invariant without held values. -/
+private theorem Env.SimInvariant.selfref_nil {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω := by
+  simpa only [Env.consAnonList_nil] using
+    (⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩ :
+      (Env.consAnonList [] Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
+        Env.FrozenKillSteps D Δ Γ (Env.consAnonList [] Ω))
+
 /-- The common tail of the view refinements: the guards give the invariant of the updated
-    environment, once its well-formedness is known. -/
+    environment, once its well-formedness and its self-referential invariants are known. -/
 private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcheck : CheckBinding D Δ Γ Ω i v') (hlook : Ω.lookup i = some v)
     (hwf' : Env.WellFormed D Δ Γ (Ω.update i v'))
     (hclosed' : Env.ClosedCycles (Ω.update i v'))
-    (hacyc' : (Ω.update i v').BorrowDepAcyclic) :
+    (hacyc' : (Ω.update i v').BorrowDepAcyclic)
+    (hsel : (Ω.update i v').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
+      Env.FrozenKillSteps D Δ Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -114,14 +126,6 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid := hcheck.hidden_eq hlook
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => by rw [hhid]; exact (hguards p hp).2.1⟩
-  have hsel :
-      (Ω.update i v').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
-      Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
-    -- TODO(selfref): Q2/Q5. A checked root replacement (view refinement) must preserve
-    -- `hidden_pinned`, `pinned_links` and `frozen_kill_steps`; `CheckBinding` carries no
-    -- check on the initial lifetimes, the pinned borrows or the kill-step typings of the
-    -- replacement.
-    sorry
   refine ⟨⟨?_, ?_, hf⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   rotate_left 5
   · simpa only [Env.consAnonList_nil] using hsel.1
@@ -227,8 +231,13 @@ theorem DirectRefine.initial_preserves
     (fun p hp => by rw [hhid]; exact (hguards p hp).1)
     (fun p hp => (hguards p hp).2.2.1)
     (fun p hp => (hguards p hp).2.2.2.1)
+  obtain ⟨⟨b, old⟩, hget, hold⟩ := Option.map_eq_some_iff.mp hlook
+  simp only at hold
+  subst old
   exact CheckBinding.simInvariant hinv hcheck hlook hwf' (henv.closedCycles hclosed)
     (henv.borrowDepAcyclic hinv.borrowDepAcyclic)
+    (Env.selfrefInvariants_initialViews hget (InitialViews.of_write hread hsub hwrite)
+      hinv.selfref_nil)
 
 /-- Lift current-view transport through the actual root update. -/
 theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
@@ -276,8 +285,14 @@ theorem DirectRefine.current_preserves
     (fun p hp => by rw [hhid]; exact (hguards p hp).1)
     (fun p hp => (hguards p hp).2.2.1)
     (fun p hp => (hguards p hp).2.2.2.1)
+  obtain ⟨b, old, hget, -, -, -, -, hforget, -, hvh, -⟩ := id hcheck
+  have hold : old = v := Option.some.inj
+    ((by simp only [Env.lookup, hget, Option.map_some] : Ω.lookup i = some old).symm.trans hlook)
+  subst old
   exact CheckBinding.simInvariant hinv hcheck hlook hwf' (henv.closedCycles hclosed)
     (henv.borrowDepAcyclic hinv.borrowDepAcyclic)
+    (Env.selfrefInvariants_currentViews hwf.declsWf hget hspine hwrite hvh hwfNew hforget
+      hinv.selfref_nil)
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -300,6 +315,8 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Γ.extend Ω.hidden []) v v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hpairs : CyclicPairs D Δ (Γ.extend Ω.hidden []) v')
+    (hob : CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) v v')
+    (hinit : v'.initLfts ⊆ v.initLfts)
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -319,8 +336,15 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   have hwf' := henv.wellFormed_of_currentForget (BC.Ctx.Le.refl _) hwf.toWellFormed hhid
     (fun p hp => by rw [hhid]; exact (hguards p hp).1)
     (fun p hp => by rw [hhid]; exact hpairs' p hp)
+  have hvh' : v'.hidden = v.hidden := by
+    obtain ⟨b', old, hget', -, -, -, -, -, -, hvh₀, -⟩ := hcheck
+    rw [hget] at hget'
+    cases hget'
+    exact hvh₀
+  have hsel := Env.selfrefInvariants_cyclicRepr hwf.declsWf hget hrel hob
+    (hwf.bindingsWf _ (List.mem_of_getElem? hget)) hvh' hinit hinv.selfref_nil
   exact CheckBinding.simInvariant hinv hcheck hlook hwf' (henv.closedCycles hclosed)
-    (henv.borrowDepAcyclic hinv.borrowDepAcyclic)
+    (henv.borrowDepAcyclic hinv.borrowDepAcyclic) hsel
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/
@@ -331,9 +355,12 @@ theorem DirectRefine.cyclic_preserves
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Γ.extend Ω.hidden []) v v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hpairs : CyclicPairs D Δ (Γ.extend Ω.hidden []) v')
+    (hob : CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) v v')
+    (hinit : v'.initLfts ⊆ v.initLfts)
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
-  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hroot
+  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hob hinit
+    hroot
 
 /-- Universal preservation for all four checked generators. -/
 theorem DirectRefine.preserves
@@ -348,8 +375,8 @@ theorem DirectRefine.preserves
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
       exact DirectRefine.current_preserves hinv hlook hspine hs hw hc hroot
-  | cyclic hlook hr hc hp hw =>
-      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hw
+  | cyclic hlook hr hc hp hob hinit hw =>
+      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hob hinit hw
 
 /-- Every finite checked refinement chain preserves the unchanged simulation
     invariant and the counted borrow-dependency acyclicity condition. -/

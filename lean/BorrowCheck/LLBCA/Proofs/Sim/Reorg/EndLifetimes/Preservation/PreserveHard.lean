@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveSimple
 
@@ -57,7 +58,6 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       old.Frozen ((Γ.killSet Alpha).extend Ω.hidden []) →
       new.Frozen ((Γ.killSet Alpha).extend Ω.hidden []))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
-    (hfrozen' : Env.OuterFramesFrozen Γ Ω')
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old) :
@@ -130,17 +130,21 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
   have hwf' : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
     rw [← hctx] at hwf'Ξ
     exact (Env.WellFormed.extend_hidden_iff hX').mp hwf'Ξ
+  have hpinLinks' : Env.PinnedLinks D Δ (Γ.killSet Alpha) Ω' := by
+    have h := hwrite.endWrite_pinnedLinksAt
+      (by rw [hk0]; exact hwfΞ) hread (by rw [hk0]; exact htransform) htargetRootWf
+      (by rw [hk0]; exact hliveΞ) hwf'.borrowUnique (by rw [hk0]; exact hinv.pinnedLinks.at)
+    rw [hk0] at h
+    exact h.toPinnedLinks_of_hidden hhidMem
   obtain ⟨hendable', hdrop'⟩ := hinv.killSide_selfref hstep
   rw [hctx]
   exact ⟨⟨hinv.group, hendable',
-    hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
+    hvalid', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hdrop',
-    Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite,
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
     hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
-    hhw'⟩,
+    hhw', hpinLinks'⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

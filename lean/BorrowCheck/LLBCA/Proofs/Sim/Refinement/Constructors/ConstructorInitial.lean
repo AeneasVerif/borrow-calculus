@@ -1055,13 +1055,39 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
   | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
+/-- The facts of the local well-formedness of a folded ADT value that exclude its constructor
+    views: hidden lifetimes or a fold anchor imply existential lifetimes
+    (`ζ^? ≠ ∅ ⇒ η⃗ ≠ []` and `|η⃗| = |exists(T_d, n)|`). -/
+def Value.FoldedHidden (D : BC.DeclCtx) : Value → Prop
+  | .adt T n false _ _ _ ηs ζ _ => (ζ ≠ none → ηs ≠ []) ∧ (ηs ≠ [] →
+      ∃ T_d, D.HasTypeDecl T T_d ∧ n < T_d.constructors.length ∧ T_d.ctorExists n ≠ [])
+  | _ => True
+
+theorem Value.WellFormed.foldedHidden
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool} {v : Value}
+    (hw : v.WellFormed D Δ Γ Α ad) : v.FoldedHidden D := by
+  cases v with
+  | adt T n cons αs τs υs ηs ζ φ =>
+      cases cons with
+      | true => trivial
+      | false =>
+          obtain ⟨T_d, hT, -, -, -, hn, -, hnc, -⟩ := hw
+          obtain ⟨hlen, -, hanc⟩ := hnc rfl
+          refine ⟨hanc, fun hne => ⟨T_d, hT, hn, fun hex => ?_⟩⟩
+          exact hne (List.length_eq_zero_iff.mp (by rw [hlen, hex]; rfl))
+  | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
+  | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
+  | shrLoan | resBorrow | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan
+  | activatedResLoan | box | bot | fnPtr | ifThenElse => trivial
+
 theorem SharedSubtypeVT.adt_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs ηs ζ φ) (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
-    (hT : D.HasTypeDecl T T_d) (hηs : ηs = []) :
+    (hT : D.HasTypeDecl T T_d) (hηs : ηs = [])
+    (hh : (Value.adt T c cons αs τs vs ηs ζ φ).FoldedHidden D) :
     SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs ηs ζ φ)
       (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   subst hηs
@@ -1080,10 +1106,8 @@ theorem SharedSubtypeVT.adt_constructor
       subst hf
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
   | folded hv hne hs =>
-      -- TODO(selfref): R1. A folded value with a fold anchor (and no hidden lifetimes) is seen
-      -- only through `SharedSubtype-Folded`; its constructor view needs per-field shared
-      -- views that the folded BC premise does not provide.
-      sorry
+      cases hv
+      exact (hne.elim (fun h => h rfl) fun hζ => hh.1 hζ rfl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
@@ -1195,6 +1219,28 @@ private theorem constructorChoice_of_shared
     (h : BC.SharedSubtype D Δ Γ source (.cons T c args fields)) :
     constructorChoice T Td c source :=
   constructorChoice_back h T Td c hT ⟨rfl, rfl⟩
+
+/-- A folded value with hidden lifetimes or a fold anchor has no constructor view:
+    `Subtype-Adt-Struct` excludes existential lifetimes. -/
+theorem Value.FoldedHidden.not_cons
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {T U : String} {n c : Nat} {αs? : Option (List (Option Lifetime))}
+    {αs : List (Option BC.LftVar)}
+    {τs τs' σs fs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool}
+    (h : (Value.adt T n false αs? τs υs ηs ζ φ).FoldedHidden D)
+    (hne : ηs ≠ [] ∨ ζ ≠ none)
+    (hs : BC.SharedSubtype D Δ Γ (.adt T αs τs') (.cons U c σs fs)) :
+    False := by
+  obtain ⟨T_d, hT, hn, hex⟩ := h.2 (hne.elim id h.1)
+  have hshape := hs.toShape
+  simp only [BC.Value.shape] at hshape
+  injection hshape with hU
+  subst hU
+  obtain ⟨-, hone, -, hex0⟩ := constructorChoice_of_shared hT hs
+  have hn0 : n = 0 := by omega
+  subst hn0
+  exact hex hex0
 
 private theorem cons_wrap_fields
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}

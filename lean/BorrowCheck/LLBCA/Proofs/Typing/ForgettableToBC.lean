@@ -253,10 +253,12 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           subst hc
           cases hφ : φ with
           | true =>
-              /- TODO(selfref): a value folded by Reorg-Forget-MutableBorrow (`φ`) carries no
-                 BC evidence for the forgettability of its folded type (Forgettable-Adt guards
-                 that premise by `¬φ`); BC's forgettability of the folded type at the forget
-                 site is obligation P15 of the LLBCα design for self-referential types. -/
+              /- TODO(selfref): P15. False as stated: a value folded by
+                 Reorg-Forget-MutableBorrow (`φ`) carries no BC evidence for the forgettability
+                 of its folded type (Forgettable-Adt guards that premise by `¬φ`), and BC's
+                 Forgettable-Adt needs the declared forget clause, which the folded constructor
+                 never had to satisfy. Route (R3): restate `Forgettable.toBC` for `φ`-free
+                 values and replace its BC round-trip consumers (`ViewUpdatePreserve`). -/
               sorry
           | false =>
               -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`

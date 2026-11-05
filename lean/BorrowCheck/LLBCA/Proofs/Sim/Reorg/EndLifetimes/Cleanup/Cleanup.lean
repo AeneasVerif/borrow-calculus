@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 
 @[expose] public section
 
@@ -440,59 +441,96 @@ theorem DirectSimpleEnd.hidden_eq {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectSim
   | cyclicMutLoan hr _ _ hw =>
       exact hw.hidden_eq hr (by simp only [Value.hidden])
 
+private theorem endLftOpt_eq_some {Γ : BC.LftCtx} {α : Option Lifetime} {x : Lifetime}
+    (h : endLftOpt Γ α = some x) : α = some x := by
+  unfold endLftOpt at h
+  split at h
+  · cases h
+  · exact h
+
 /-- **The *outer frames are frozen* invariant survives a simple end step.**
 
     Every `DirectSimpleEnd` rule replaces one or two dead optional lifetimes by `∅` and
-    rebuilds the value out of its own components, so — exactly as for
-    `DirectSimpleEnd.allValid` — it preserves `all_valid_lifetimes` at *any*
-    context, in particular at the frozen one
-    (`doc/Proofs/llbca.typ`, § Environments). -/
+    rebuilds the value out of its own components, so the lifetimes of its BC view and its
+    initial lifetimes BC sees can only shrink (`doc/Proofs/llbca.typ`, § Environments). -/
 theorem DirectSimpleEnd.outerFramesFrozen
     {Γ Γ' : BC.LftCtx}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
     (hfrozen : Env.OuterFramesFrozen Γ' Ω) :
     Env.OuterFramesFrozen Γ' Ω' := by
-  have hhid : ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden := fun a ha => by rwa [h.hidden_eq]
+  have hsub : ∀ {π : Path} {old new : Value}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
+      new.toBC.lifetimes ∪ new.initLfts ⊆ old.toBC.lifetimes ∪ old.initLfts →
+      Env.OuterFramesFrozen Γ' Ω' :=
+    fun hr hw hs => hfrozen.envWrite hr hw (fun hold => hs.trans hold)
   cases h with
-  | resLoanKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
-      exact hfrozen.envWrite hr hw hhid (fun hs => ⟨hs.1, trivial, hs.2.2⟩)
+  | resLoanKeep hr hd hl hw =>
+      rename_i π res vis ℓ α₀ α p c β₀ β f ts
+      refine hsub hr hw ?_
+      intro x hx
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa [Value.toBC, Value.initLfts] using hx
+          | true => simpa [Value.toBC, Value.initLfts] using hx
+      | true =>
+          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          tauto
   | resBorrowKeep hr hd hl hw =>
-      exact hfrozen.envWrite hr hw hhid (fun hs => ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩)
-  | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
-      exact hfrozen.envWrite hr hw hhid (fun hs => ⟨LftCtx.endLft_valid hs.1, LftCtx.endLft_valid hs.2.1, hs.2.2⟩)
-  | deadMutBorrow hread hmem hwrite =>
-      rename_i π α τ_p τ_c inner
-      refine hfrozen.envWrite hread hwrite hhid (fun hold => ?_)
-      exact ⟨trivial, hold.2.1, hold.2.2⟩
-  | deadShrBorrow hread hmem hwrite =>
-      rename_i π α τ inner
-      refine hfrozen.envWrite hread hwrite hhid (fun hold => ?_)
-      exact ⟨trivial, hold.2⟩
-  | shrBorrowKeep hread hmem hdead hlive hwrite =>
-      rename_i π ℓ α₀ τ₀ α τ
-      exact hfrozen.envWrite hread hwrite hhid
-        (fun hold => ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩)
-  | shrLoan hread hmem hdead hwrite =>
-      rename_i π vis ℓ α v
-      exact hfrozen.envWrite hread hwrite hhid
-        (fun hold => ⟨by rw [ite_self]; trivial, hold.2⟩)
-  | mutBorrowKeep hread hmem hdead hlive hwrite =>
-      rename_i π ℓ α₀ α τ_p v
-      exact hfrozen.envWrite hread hwrite hhid
-        (fun hold => ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩)
-  | cyclicMutBorrowKeep hread hmem hwrite =>
-      rename_i π ℓ Α_c β τ_p τ_c v
-      exact hfrozen.envWrite hread hwrite hhid
-        (fun hold => ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩)
-  | fakeMutLoan hread hmem hdead hwrite =>
-      rename_i π α v
-      exact hfrozen.envWrite hread hwrite hhid
-        (fun hold => ⟨trivial, hold.2⟩)
-  | cyclicMutLoan hread hmem hdead hwrite =>
-      rename_i π vis ℓ α τ_f τs
-      exact hfrozen.envWrite hread hwrite hhid
-        (fun hold => ⟨trivial, hold.2⟩)
+      rename_i π res_b ℓ α₀ α p ts β₀ β f₀ f
+      refine hsub hr hw ?_
+      intro x hx
+      cases res_b with
+      | false =>
+          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          tauto
+      | true =>
+          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          tauto
+  | cyclicResBorrowKeep hr hd hl hw =>
+      refine hsub hr hw ?_
+      intro x hx
+      simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      tauto
+  | activatedResLoan hr hd hw =>
+      rename_i π α p c β f v
+      refine hsub hr hw ?_
+      intro x hx
+      have hα := @endLftOpt_eq_some Γ α x
+      have hβ := @endLftOpt_eq_some Γ β x
+      simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      tauto
+  | activatedResBorrow hr hd hw =>
+      rename_i π α p β f v
+      refine hsub hr hw ?_
+      intro x hx
+      have hα := @endLftOpt_eq_some Γ α x
+      have hβ := @endLftOpt_eq_some Γ β x
+      simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      tauto
+  | deadMutBorrow hread hmem hwrite | deadShrBorrow hread hmem hwrite
+  | shrBorrowKeep hread hmem _ _ hwrite | mutBorrowKeep hread hmem _ _ hwrite
+  | cyclicMutBorrowKeep hread hmem hwrite | fakeMutLoan hread hmem _ hwrite =>
+      refine hsub hread hwrite ?_
+      intro x hx
+      simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      tauto
+  | @shrLoan π vis ℓ α v hread hmem _ hwrite =>
+      refine hsub hread hwrite ?_
+      intro x hx
+      cases vis with
+      | false => simpa [Value.toBC, Value.initLfts] using hx
+      | true =>
+          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          tauto
+  | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hread hmem _ hwrite =>
+      refine hsub hread hwrite ?_
+      intro x hx
+      cases vis with
+      | false => simpa [Value.toBC, Value.initLfts] using hx
+      | true =>
+          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          tauto
 
 /-- A simple end step drops a lifetime to `∅` and never introduces a new loan or
     borrow, so it cannot create a hard obligation. This is what lets

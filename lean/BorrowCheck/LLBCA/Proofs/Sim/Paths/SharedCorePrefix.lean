@@ -299,7 +299,7 @@ theorem PlaceEval.sharedCore_observation_forward
         intro σ hσ
         have hκ := hσ.toSharedCore hD hw
         simp only [Value.sharedCore] at hκ
-        exact (hchild.shared_toBC hD (hwf.anchorsHidden_read_selfref hread)).trans hD hchild
+        exact (hchild.shared_toBC hD).trans hD hchild
           (.transRule hb hκ)
       exact ih hP hread (forward hsbase) htbase (forward hs)
         (hread.sharedCore_sourceDepth hwf hΓ hacyc (forward hsbase) hlb hd)

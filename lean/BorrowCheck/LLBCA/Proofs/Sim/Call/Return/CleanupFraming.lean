@@ -36,7 +36,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hwfΞ
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
-  have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv.group hinv.outerFrozen)
+  have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv)
   have hbatchClosed :
       ∀ b ∈ (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).outFrames.bindings,
         b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles := by
@@ -89,9 +89,10 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ((Γ.killSet Alpha).extend Ω.hidden [])).outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
         ((Γ.killSet Alpha).extend Ω.hidden []) := by
-    have h := ending_outer_erasedValid hibatch.group hibatch.outerFrozen
+    have h := ending_outer_erasedValid hibatch
     rwa [hctxB] at h
-  have hframe := (checked_cleanup_outer hibatch.cyclicPairsSameFrame hvalidB hbatchClosed
+  have hframe := (checked_cleanup_outer
+    (Env.CyclicPairsSameFrame.of_closedCycles hinv.wellFormed hclosed).endHardShrBorrows hvalidB hbatchClosed
     hchecked hwfF).1
   exact ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
     hvf, hbatchFrame ▸ hframe⟩

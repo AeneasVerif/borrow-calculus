@@ -73,17 +73,6 @@ private theorem sizeOf_lt_rightWrapper {v out : Value}
   · simp_wf
     omega
 
-/-- TODO(selfref): P14. `anchors_hidden` of a well-formed value that is not read from a named
-    position: a value of the stored-view chain of a (virtual) mutable loan, built by subtyping
-    from the loan's `anchors_hidden` source, or the contents of a `⊥` entered by the snapshot
-    reflection (`ConstructorReflection`). False as stated in general (an anchored folded value
-    under `⊥` is well formed); closing it needs the preservation of `anchors_hidden` by
-    `Subtype` along the chains, and the `⊥` contents excluded at the reflection. -/
-theorem Value.anchorsHidden_storedView_selfref {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool} {w : Value}
-    (_hwf : w.WellFormed D Δ Γ Α ad) : w.AnchorsHidden := by
-  sorry
-
 theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ Γ' Γwf : LftCtx}
@@ -1560,7 +1549,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 Αw hret (hwfs i (Nat.le_of_lt hi)) hsharedi)
             hΓwf hret hwf.1 hmem
             (fun hwfa htoa => by
-              have hexact := hwfa.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwfa)
+              have hexact := hwfa.shared_toBC hD
               rw [htoa] at hexact
               exact SharedSubtypeVT.trans hD hwfa
                 (.mutLoanRight rfl
@@ -2323,9 +2312,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             Αw hret (Values.WellFormed.get hwf.adt_values k hkv)
             (hfields k hkv hk')
       | folded hsource hne hs =>
-          -- TODO(selfref): `SharedSubtype-Folded` reads the BC view of the source header
-          -- `T⟨α⃗, τ⃗⟩`, which `Subtype-Adt` may move by BC subtyping (or unfold, losing
-          -- the folded form); the shared view need not survive the step.
+          -- TODO(selfref): `SharedSubtype-Folded` reads the BC view of the current header
+          -- `T⟨α⃗, τ⃗⟩`, which `Subtype-Adt` moves up by BC subtyping (`T⟨α⃗⟩ ≤ T⟨α⃗'⟩`); the
+          -- target header need not be below the view (no unfolding: `η⃗ ≠ []` by W). Closing
+          -- it needs a pinned initial header for folded values, as borrows pin their views.
           sorry
       | cons hsource hτ hlenτV hbccompat hlenμ hfieldsv =>
           injection hsource

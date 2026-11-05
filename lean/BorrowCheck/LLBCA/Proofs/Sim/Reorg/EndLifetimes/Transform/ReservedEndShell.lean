@@ -70,6 +70,22 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
       (s.child source) (s.child target) (s.notCyclic source) (s.notCyclic target) h.cyclicLinks
     reservedRecords := ?_
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.ofChildren
+      (by
+        intro ℓ α₀ p₀ p τ v he
+        cases s with
+        | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he)
+      (fun e u hu => by
+        obtain ⟨rfl, rfl⟩ := ReservedShell.child_inv hu
+        exact ⟨_, s.child target, h.pinnedMutBorrowTargets⟩)
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.ofChildren
+      (by
+        intro ℓ α₀ p₀ p τ v he
+        cases s with
+        | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he)
+      (fun e u hu => by
+        obtain ⟨rfl, rfl⟩ := ReservedShell.child_inv hu
+        exact ⟨_, s.child source, h.pinnedMutBorrowOrigins⟩)
     borrowEdgeOrigin := ?_
   }
   · cases s with

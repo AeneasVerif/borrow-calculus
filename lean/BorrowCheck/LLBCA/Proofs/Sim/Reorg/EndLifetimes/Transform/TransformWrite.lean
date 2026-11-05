@@ -158,6 +158,12 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.deref)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.deref) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -454,6 +460,12 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.loan)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.loan) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -741,6 +753,12 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.loan)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.loan) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1020,6 +1038,12 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.bot)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.bot) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1214,6 +1238,12 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.var)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.var) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1472,6 +1502,12 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
       Value.CyclicLinksR.cyclicMutBorrow h.toRetainedTransform h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.cycle)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.cycle) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1692,6 +1728,12 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     cyclicLinks := Value.CyclicLinksR.wrap child child rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.ifThenElse)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.ifThenElse) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · cases b with
@@ -2191,6 +2233,56 @@ Reorganization is allowed to reach inside a cyclic mutable borrow —
 stored there must be ended like any other — and `Value.endTransform_write`
 handles such a write through `Value.EndTransform.cyclicMutBorrow`, so no
 restriction on the write path is needed. -/
+
+/-- A single end-write keeps the loan of every pinned mutable borrow. -/
+theorem EnvWrite.endWrite_pinnedLoans {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (htransform :
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
+        Ω.loanSet old new)
+    (htargetRootWf :
+      ∀ {root target : Value},
+        Ω.lookup π.pos = some root →
+        Write root π.projs new target →
+        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
+    (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω' := by
+  obtain ⟨binder, source, target, hroot⟩ :=
+    hwrite.rootEndTransform hwf.declsWf hwf hread
+      htransform htargetRootWf hhidLive
+  exact hroot.pinnedLoans hpin
+
+/-- A single end-write keeps `pinned_links`, given the unicity of borrows afterwards. -/
+theorem EnvWrite.endWrite_pinnedLinksAt {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (htransform :
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
+        Ω.loanSet old new)
+    (htargetRootWf :
+      ∀ {root target : Value},
+        Ω.lookup π.pos = some root →
+        Write root π.projs new target →
+        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω' π v → EnvRead Ω' π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
+    (hpin : Env.PinnedLinksAt D Δ (Γ.killSet Alpha) Ω) :
+    Env.PinnedLinksAt D Δ (Γ.killSet Alpha) Ω' := by
+  obtain ⟨binder, source, target, hroot⟩ :=
+    hwrite.rootEndTransform hwf.declsWf hwf hread
+      htransform htargetRootWf hhidLive
+  exact hroot.pinnedLinksAt huniq hpin
 
 /-- Environment well-formedness (and the absence of hard shared borrows) after a
     reorganization write whose local effect is an end-transform and whose

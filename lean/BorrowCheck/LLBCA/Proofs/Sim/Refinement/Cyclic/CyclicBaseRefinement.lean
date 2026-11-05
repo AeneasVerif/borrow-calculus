@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.OrdinaryBasesWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicBasePairs
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.SupportedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
@@ -29,6 +30,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
   | ifThenElse hv hp hout hw ih =>
       subst_vars
       simp only [CyclicRepr.SpineVis]
+      exact ih (hr.after_child rfl) h
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)
@@ -212,6 +214,12 @@ theorem EnvWrite.refine_cyclicBase
       have hrepr : CyclicRepr D Δ (Γ.extend Ω.hidden []) root target :=
         hwrite.refine_cyclicBase_repr hread
           (hcfH.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1)
+      have hob : CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) root target :=
+        CyclicRepr.OrdinaryBases.of_write hread hwrite
+          (CyclicRepr.OrdinaryBases.cyclicResBorrow
+            (hcfH.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1))
+      have hinit : target.initLfts ⊆ root.initLfts := fun a ha => by
+        rwa [hwrite.initLfts_congr hread (by simp only [Value.initLfts])] at ha
       have hhid : ∀ η ∈ root.hidden, η ∈ (Γ.extend Ω.hidden []).live := fun η hη =>
         (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcfH hroot hhid
@@ -225,10 +233,14 @@ theorem EnvWrite.refine_cyclicBase
         · intro hAnon
           exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcfH hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)
-        · -- TODO(selfref): Q6. A cyclic-base refinement of an outer-frame binding moves the
-          -- BC view of a cyclic loan; the positive `outer_frozen` needs the new view's
-          -- lifetimes in `Γ.frozen`, which the erased validity transport does not give.
-          sorry
+        · intro _ hsrc
+          have hi := himages π.pos
+          rw [hget, Env.bindings_update Ω π.pos target hget,
+            List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hi
+          cases hi with
+          | some h =>
+              rw [h.2, hwrite.initLfts_congr hread (by simp only [Value.initLfts])]
+              exact hsrc
         · exact hwrite.hidden_eq fun r hr' => by
             cases hread.det hr'
             rfl
@@ -245,7 +257,7 @@ theorem EnvWrite.refine_cyclicBase
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
-        ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
+        ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem) hob hinit
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
@@ -399,6 +411,11 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ (Γ.extend Ω.hidden []) root target :=
         hwrite.refine_cyclicBase_repr hread hs
+      have hob : CyclicRepr.OrdinaryBases D Δ (Γ.extend Ω.hidden []) root target :=
+        CyclicRepr.OrdinaryBases.of_write hread hwrite
+          (CyclicRepr.OrdinaryBases.cyclicResBorrow hs)
+      have hinit : target.initLfts ⊆ root.initLfts := fun a ha => by
+        rwa [hwrite.initLfts_congr hread (by simp only [Value.initLfts])] at ha
       have hhid : ∀ η ∈ root.hidden, η ∈ (Γ.extend Ω.hidden []).live := fun η hη =>
         (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
       have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs
@@ -413,10 +430,14 @@ theorem EnvWrite.rebase_cyclicBase_from_current
         · intro hAnon
           exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)
-        · -- TODO(selfref): Q6. A cyclic-base refinement of an outer-frame binding moves the
-          -- BC view of a cyclic loan; the positive `outer_frozen` needs the new view's
-          -- lifetimes in `Γ.frozen`, which the erased validity transport does not give.
-          sorry
+        · intro _ hsrc
+          have hi := himages π.pos
+          rw [hget, Env.bindings_update Ω π.pos target hget,
+            List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hi
+          cases hi with
+          | some h =>
+              rw [h.2, hwrite.initLfts_congr hread (by simp only [Value.initLfts])]
+              exact hsrc
         · exact hwrite.hidden_eq fun r hr' => by
             cases hread.det hr'
             rfl
@@ -433,7 +454,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
-        ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
+        ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem) hob hinit
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread

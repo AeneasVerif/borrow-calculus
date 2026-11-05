@@ -1552,9 +1552,12 @@ theorem Value.cyclicSnapshot_wellFormed_of
             | true => rfl
             | false => cases hor
       have hnc' : (cons || hidden) = false →
-          ([] : List Lifetime).length = (T_d.ctorExists n).length ∧ ([] : List Lifetime).Nodup := by
+          ([] : List Lifetime).length = (T_d.ctorExists n).length ∧ ([] : List Lifetime).Nodup ∧
+            ((if (!cons && hidden) = true then (none : Option Lifetime) else none) ≠ none →
+              ([] : List Lifetime) ≠ []) := by
         intro hor
-        exact hnc (Bool.or_eq_false_iff.mp hor).1
+        obtain ⟨hlenη, hnd, -⟩ := hnc (Bool.or_eq_false_iff.mp hor).1
+        exact ⟨hlenη, hnd, fun h => (h (ite_self _)).elim⟩
       have hτfNew : T_d.fieldTypes n
           (if (cons || hidden) = true then List.replicate T_d.lifetimes.length none
             else (if (!cons && hidden) = true then none else αs).getD []) τs

@@ -201,7 +201,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
         (cons = true → ηs = [] ∧ ζ = none ∧ φ = false) ∧
-        (cons = false → ηs.length = (T_d.ctorExists n).length ∧ ηs.Nodup) ∧
+        (cons = false → ηs.length = (T_d.ctorExists n).length ∧ ηs.Nodup ∧
+          (ζ ≠ none → ηs ≠ [])) ∧
         let αs := if cons then List.replicate T_d.lifetimes.length none else αs?.getD []
         let γs := if cons then List.replicate (T_d.ctorExists n).length none
           else ηs.map some

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.OrdinaryBasesWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.VisibleSpinePreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 
@@ -329,7 +330,11 @@ theorem EnvWrite.visible_currentRefine
         | base hl hr =>
             obtain rfl := Option.some.inj (hl.symm.trans hlook)
             exact hr
-      refine .step (.cyclic hlook hrel ?_ hpairs
+      have hob := CyclicRepr.OrdinaryBases.of_write hrd hw
+        (CyclicRepr.OrdinaryBases.shrBorrow (D := D) (Δ := Δ) (Γ := Γ.extend Ω.hidden []))
+      have hinit : out.initLfts ⊆ root.initLfts := fun a ha => by
+        rwa [hw.initLfts_congr hrd (by simp only [Value.initLfts])] at ha
+      refine .step (.cyclic hlook hrel ?_ hpairs hob hinit
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_⟩
       · intro hAnon

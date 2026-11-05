@@ -112,7 +112,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
               hΓΓ' hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by
-            have hexact := hwf.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwf)
+            have hexact := hwf.shared_toBC hD
             rw [hto] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
@@ -221,6 +221,12 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
     sharedLoanUnique := ?_
     reservedRecords := hsteps.reservedRecords.wrap rfl rfl
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.loan)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) hlinks.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.loan) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) hlinks.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap

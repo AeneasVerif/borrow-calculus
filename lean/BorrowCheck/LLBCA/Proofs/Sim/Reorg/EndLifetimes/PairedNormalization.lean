@@ -2,6 +2,7 @@
    Source certificates are derived before any returned sequence is requested. -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ReservedActivation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivateShared
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
@@ -88,31 +89,6 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     unfold Env.AllValidLifetimes
     rw [BC.LftCtx.extend_nil_congr Γ hhidMem]
     exact hwBorrow.allValid_in hl₁ (Value.resBorrow_activated_lifetimes hlBorrow hl)
-  have hnotFrozen : ¬ BC.LftLive (Γ.frozenOnly.extend Ω.hidden []) α₀ := by
-    intro h
-    rcases (BC.LftCtx.extend_nil_live _ _ α₀).1 h with h | h
-    · exact (BC.LftDead.of_extend_nil hdead).not_live
-        (hinv.group.frozen_live (by simpa [BC.LftCtx.frozenOnly] using h))
-    · exact hdead.not_live ((BC.LftCtx.extend_nil_live _ _ α₀).2 (Or.inr h))
-  have hcurL : π_l.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    exact hnotFrozen (Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hout).1
-  have hcurB : π_b.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    exact hnotFrozen (Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hborrow hout).1
-  have hf₂ : Env.OuterFramesFrozen Γ Ω₂ := by
-    refine hinv.outerFrozen.of_outFrames (fun q hq => ?_)
-    have hcurB₁ : π_b.pos < Ω₁.curFrame.bindings.length := by
-      rw [hwLoan.curFrame_bindings_length]
-      exact hcurB
-    cases hwBorrow with
-    | base _ _ hΩ₂ =>
-        subst hΩ₂
-        rw [Env.outFrames_bindings_update_of_lt _ _ _ hcurB₁] at hq
-        cases hwLoan with
-        | base _ _ hΩ₁ =>
-            subst hΩ₁
-            rwa [Env.outFrames_bindings_update_of_lt _ _ _ hcurL] at hq
   have hwf₂H := Env.activateReserved_wellFormed hwfH hliveΞ hloan hborrow hdisj hlinks
     hwLoan hwBorrow hlocal₁ hlocal hdead hcurrent hfuture hs hw hto hnosb
     (fun x hx => hliveΞ x ((hhidMem x).1 hx))
@@ -151,12 +127,9 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     { group := hinv.group
       endable := hendable₂
       allValid := hl₂
-      outerFrozen := hf₂
       bcEnd := ⟨Ω₂.toBC, rfl, he₂⟩
       wellFormed := hwf
       anonDroppable := hdrop₂
-      cyclicPairsSameFrame := hinv.cyclicPairsSameFrame.envWrite₂
-        hinv.wellFormed hwf hwLoan hwBorrow (.inl ⟨hcurL, hcurB⟩)
       cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.transfer_two_writes
         hinv.cyclicResPairsUnderVar hinv.wellFormed hwf hloan hwLoan hb₁ hwBorrow
         (hinv.wellFormed.envRead_no_var_of_not_frozen hloan
@@ -169,7 +142,10 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
         (by simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
               using Call.sequence_varPayloads hs)
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
-      hiddenWf := hhw₂ }, by rw [hctx₂]; exact hnosb₂⟩
+      hiddenWf := hhw₂
+      pinnedLinks :=
+        (Env.activateReserved_pinnedLinksAt hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwfH
+          hwf.borrowUnique hinv.pinnedLinks.at).toPinnedLinks_of_hidden hhidMem }, by rw [hctx₂]; exact hnosb₂⟩
 
 /-- Execute the existing paired activation with a supplied, physically proved
     sequence. This separates preservation from materialization. -/
@@ -305,7 +281,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     ⟨BC.Subtype.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
   obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
-    hcurWfA (have h := hinv.anchorsDead_read_selfref hloan; h) hnh rfl hlLoan.2.2.2.2.1
+    hcurWfA hnh rfl hlLoan.2.2.2.2.1
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ

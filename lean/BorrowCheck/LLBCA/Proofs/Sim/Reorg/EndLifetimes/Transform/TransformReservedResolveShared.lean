@@ -390,7 +390,7 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
       current.toBC τ :=
     .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.2.1.mem_subtype hτ)
   have hv := SharedSubtypeVT.trans hwf.declsWf hwCurrent
-    (hwCurrent.shared_toBC hwf.declsWf (Value.anchorsHidden_storedView_selfref hwCurrent))
+    (hwCurrent.shared_toBC hwf.declsWf)
     (hs.toSharedRec)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 

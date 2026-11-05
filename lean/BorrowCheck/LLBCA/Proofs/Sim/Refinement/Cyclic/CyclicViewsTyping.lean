@@ -370,15 +370,17 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Values.WellFormed.get hsrc.adt_values i (by omega))
         (Values.WellFormed.get hw.adt_values i hi)
   | folded hv hne hs =>
-      rw [hv] at hrel
+      rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, ζ', φ', rfl, hq, hr, hζq⟩ := hrel.invert
-      rcases hq with ⟨rfl, rfl⟩ | ⟨-, rfl, rfl, -⟩
+      rcases hq with ⟨rfl, rfl⟩ | ⟨-, rfl, rfl, T_d', hT', hex⟩
       · obtain ⟨rfl, rfl⟩ := hζq rfl
         exact .folded rfl hne hs
-      · -- TODO(selfref): R1. A cyclic representation may expose a folded value with a fold
-        -- anchor as a constructor value; `SharedSubtype-Cons` then needs per-field shared
-        -- views that `SharedSubtype-Folded`'s BC premise on `T⟨α⃗, τ⃗⟩` does not give.
-        sorry
+      · /- A folded value has hidden lifetimes (well-formedness), hence existential
+           lifetimes, so it is never represented as a constructor value. -/
+        obtain ⟨T_d, hT, -, -, -, -, -, hnc, -⟩ := hsrc
+        obtain rfl := hT'.unique hT
+        obtain ⟨hlenη, -, hanc⟩ := hnc rfl
+        exact ((hne.elim id hanc) (List.length_eq_zero_iff.mp (by rw [hlenη, hex]; rfl))).elim
   | pinnedMutBorrow hv hσ hge hp hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert

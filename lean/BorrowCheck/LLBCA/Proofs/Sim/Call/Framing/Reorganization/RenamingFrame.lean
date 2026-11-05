@@ -170,11 +170,13 @@ theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
   rw [rename_outFrames]
   have hv : ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimesH Γ Ω.hidden p.2 ∧
       (p.2.substLifetimes σ).initLfts = p.2.initLfts := by
-    -- TODO(selfref): Q6. The positive `outer_frozen` only constrains the BC view and the
-    -- initial lifetimes of the *named* outer bindings, while this transport needs every outer
-    -- binding's lifetimes fixed by `σ` (`FrozenLifetimesH`, the former negative reading) and
-    -- `σ` to fix their initial lifetimes; the caller-frame transport must be re-derived from
-    -- the positive form (design §6, Q6).
+    -- TODO(selfref): Q6. False under the positive `outer_frozen`: a callee lifetime may occur
+    -- at a BC-invisible position of a caller binding (design §2.5, after a reveal), and `σ` may
+    -- rename it, so the erased-validity conjunct of `FrameTransport.bindings`
+    -- (`∀ Ξ, valid p → valid q`) fails, and so does the `initLfts` conjunct for anonymous
+    -- outer bindings. The fix is to restrict those conjuncts of `FrameTransport` to the BC view
+    -- and `init_lfts` of named bindings (its consumers are in `Call/Source` and `Call/Return`,
+    -- other owners); for named bindings they hold, since `σ` fixes `Γ.frozen`.
     sorry
   exact rename_frameTransport hfixed hfixedH (fun p hp => (hv p hp).1)
     (hsaved.fixed_types (fixed_types_of_fixed_env hsavedFixed))

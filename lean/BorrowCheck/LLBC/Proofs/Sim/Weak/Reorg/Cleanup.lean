@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.CycleCreation
+public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.PinnedEnd
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeSequence
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedCyclicActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedActivation
@@ -65,9 +66,11 @@ private theorem Env.resolveReserved_identity_weak
         exact ⟨ρ', b₀, b', p₀, p'', c', Or.inl hbr',
           hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL
             ((hbr'.weak_value hbindings₂).2.2.1).closed).symm⟩
-      · obtain ⟨ρ', c', hbr'⟩ :=
+      · obtain ⟨ρ', p'', τ'_c, c', hbr', hp⟩ :=
           Env.resolveReserved_pinnedMutBorrow_target hl hb hdisj hwl hwb hlinks hbr
-        exact ⟨ρ', b₀, b, p₀, p', c', Or.inr ⟨τ_c, hβ, hbr'⟩, hc⟩
+        exact ⟨ρ', b₀, b, p₀, p'', c', Or.inr ⟨τ'_c, hβ, hbr'⟩,
+          hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.2.1).toL
+            ((hbr'.weak_value hbindings₂).2.2.2.1).closed).symm⟩
   · intro π k b₀ b p₀ p' c hr
     rcases Env.resolveReserved_mutBorrow_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
       ⟨π₀, b', p'', c', ho, hp⟩
@@ -263,11 +266,10 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hs.mutBorrow_giveBack hb hl hdisj hwb hseq hwl
   | mutBorrowCyclic hb hl hd hα hinner hw =>
       exact hs.create_cyclic_pair hb hl hinner hw
-  | pinnedMutBorrowKill | pinnedMutBorrowCyclic =>
-      -- TODO(selfref): weak well-formedness after the pinned-borrow kill rules needs the pinned
-      -- analogues of `Env.WeakWellFormed.mutBorrow_giveBack` and `create_cyclic_pair` (the pinned
-      -- borrow gives its content back to its loan, or becomes a cyclic pair).
-      sorry
+  | pinnedMutBorrowKill hb hl hdisj hd hα hwb hsrc houter hseq hwl =>
+      exact hs.pinnedMutBorrow_giveBack hb hl hdisj hwb hseq hwl
+  | pinnedMutBorrowCyclic hb hl hd hα hinner hw =>
+      exact hs.create_cyclic_pair_pinned hb hl hinner hw
   | cyclicMutBorrow hb hl hdisj hwb hsrc houter hseq hwl =>
       exact hs.cyclicBorrow_giveBack hb hl hdisj hwb hseq hwl
   | cyclicMutBorrowKeep hr hw => exact hw.weak_cyclicMutBorrow_keep hs hr

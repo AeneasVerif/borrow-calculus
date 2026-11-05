@@ -1,8 +1,10 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEndpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.OuterExit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndableDying
@@ -161,7 +163,10 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
   obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
     Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic) hhw'
-      (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hnoneFin hendLift)
+      ((Env.OuterFramesFrozen.reorgEnd_exit hgroup
+          (by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen)
+          (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)
+          hendingSteps).endLifetimes hreorgInvFin.group hnoneFin hendLift)
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup
       hreorgInv.endableDying rfl hendingSteps hnoneFin hclosedFin

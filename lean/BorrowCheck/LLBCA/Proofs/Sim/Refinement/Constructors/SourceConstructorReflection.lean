@@ -38,11 +38,10 @@ private theorem snapshot_source_bound
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {bases : SnapTable} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
-    (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases)
-    (hanc : v.AnchorsHidden) :
+    (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC v.toBC :=
   Value.cyclicSnapshot_constructor_reflection hD hw hv (toBC_allLive (hw.weak hD) hv rfl)
-    hw.toBC_V.1 hb (.refl rfl) (hw.shared_toBC hD hanc) (.refl D _)
+    hw.toBC_V.1 hb (.refl rfl) (hw.shared_toBC hD) (.refl D _)
 
 set_option maxRecDepth 4096
 
@@ -66,7 +65,7 @@ theorem Value.source_constructor_reflection
   have hlc : τ₀.Closed := (himage.closed_iff hwf.declsWf).mp (hw.weak hwf.declsWf).toBC_closed
   obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback hwf hΓ hacyc hr
     (toBC_allLive (hw.weak hwf.declsWf) hv rfl) hl hlc himage hcf
-    (hw.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref hr)) hs
+    (hw.shared_toBC hwf.declsWf) hs
   exact .transRule (source_constructor_reflection_exact hwf hΓ hacyc hr htable hnew hc) ht
 termination_by (sizeOf v, 1)
 decreasing_by
@@ -99,7 +98,7 @@ private theorem source_constructor_reflection_exact
         (v.cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre)).toBC η := by
     have he := hcf.eq_of_opaque ho
     rw [he]
-    exact snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
+    exact snapshot_source_bound hwf.declsWf hw hv hb
   cases v with
   | lit tag l =>
       cases tag with
@@ -112,14 +111,14 @@ private theorem source_constructor_reflection_exact
               have he := source_refines_symbolic_or_conditional_eq hcf
                 (.inl ⟨s, l.toBC, by simp only [Value.toBC]⟩)
               rw [he]
-              exact snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
+              exact snapshot_source_bound hwf.declsWf hw hv hb
   | ifThenElse s b child τ_i_0 other =>
       have he := source_refines_symbolic_or_conditional_eq hcf (by
         cases b with
         | false => exact .inr ⟨s, other, child.toBC, by simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]⟩
         | true => exact .inr ⟨s, child.toBC, other, by simp only [Value.toBC, ↓reduceIte]⟩)
       rw [he]
-      exact snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
+      exact snapshot_source_bound hwf.declsWf hw hv hb
   | var a child => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | bot child τ => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | fnPtr f τs τ_fn =>
@@ -407,8 +406,7 @@ private theorem source_constructor_reflection_exact
             (by simpa only [Value.toBC] using (hw.weak hwf.declsWf).toBCWF)).1 bases.ctx
             (toBC_allLive (hw.weak hwf.declsWf) hv (by simp only [Value.toBC]))
           have htyped := hw.2.2.toSharedRec
-          have hhold := (hw.2.1.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref
-            (hr.append (Read.activatedResBorrow rfl rfl (.base rfl rfl))))).trans
+          have hhold := (hw.2.1.shared_toBC hwf.declsWf).trans
             hwf.declsWf hw.2.1 htyped
           simp only [Value.sharedCore] at hmax
           have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).trans hwf.declsWf hw.2.1 hmax
@@ -510,7 +508,8 @@ private theorem source_constructor_reflection_exact
               simp only [Value.toBC, coeLft_eq_map] at htov
               rcases hcf.adt_inv with he | ⟨c, fields, Td, he, hT, hidx, hex, hlen, hc⟩
               · rw [he]
-                simpa only [Value.toBC, coeLft_eq_map] using snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
+                simpa only [Value.toBC, coeLft_eq_map] using
+                  snapshot_source_bound hwf.declsWf hw hv hb
               · subst η
                 have hanc := hwf.anchorsHidden_read_selfref hr
                 obtain ⟨Td'', hT'', -, -, -, hn'', -, hnc, -⟩ := id hw

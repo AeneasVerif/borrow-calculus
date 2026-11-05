@@ -2768,18 +2768,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
     composes to the `SharedSubtype-Adt` field premise `vs[k] ≤ˢ (fieldTypes m ᾱ τ̄)[k]`. -/
 theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Α allowDead) (hanc : v.AnchorsHidden) :
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Α allowDead) :
     SharedSubtypeVT D Δ Γ v v.toBC := by
   have key : ∀ n, ∀ {Α : BC.LftSet} {allowDead : Bool} {v : Value},
-      v.WellFormed D Δ Γ Α allowDead → v.AnchorsHidden →
+      v.WellFormed D Δ Γ Α allowDead →
       sizeOf v < n → SharedSubtypeVT D Δ Γ v v.toBC := by
     intro n
     induction n with
     | zero =>
-        intro Α allowDead v hwf hanc hsize
+        intro Α allowDead v hwf hsize
         omega
     | succ n ih =>
-        intro Α allowDead v hwf hanc hsize
+        intro Α allowDead v hwf hsize
         cases v with
         | fnPtr f τs τ_fn =>
             simpa only [Value.toBC] using hwf.fnPtr_selfView
@@ -2800,7 +2800,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 | true =>
                     exact .symbolicSubtype rfl (by simp only [Value.toBC]) (.lit rfl rfl hscalar)
         | ifThenElse s b v τ_i_0 τ =>
-            have hinner := ih hwf.1 hanc (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
+            have hinner := ih hwf.1 (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
             cases b with
             | false =>
                 exact .ifThenElseFalse rfl (by simp [Value.toBC]) hwf.2.2.2.1 hinner
@@ -2814,7 +2814,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               rfl (by simp only [Value.toBC])
               (by simp) (fun i hi => by
                 simpa only [List.getElem_map] using
-                  ih (Values.WellFormed.get hwf i hi) (Values.AnchorsHidden.get hanc i hi)
+                  ih (Values.WellFormed.get hwf i hi)
                     (by
                       have hcomponent := Value.getElem_size_lt vs i hi
                       omega))
@@ -2835,7 +2835,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
             exact .mutBorrow rfl (by simp only [Value.toBC])
               hwf.1 (hwf.2.2.1.toSharedRec)
-              (ih hwf.2.2.2.1 hanc (by simp_all; omega))
+              (ih hwf.2.2.2.1 (by simp_all; omega))
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
             obtain ⟨_, _, hwfP, _, hsub, hshr, _⟩ := hwf
             exact .deadMutBorrow rfl (by simp only [Value.toBC])
@@ -2851,7 +2851,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             obtain ⟨hsub, -, hty, hwfv, -, -⟩ := hwf
             exact .pinnedMutBorrow rfl (by simp only [Value.toBC]; rfl) (.deadLe .empty)
               (hsub.toSharedRec)
-              (SharedSubtypeVT.trans hD hwfv (ih hwfv hanc (by simp_all; omega))
+              (SharedSubtypeVT.trans hD hwfv (ih hwfv (by simp_all; omega))
                 hty.toSharedRec)
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             cases vis with
@@ -2874,13 +2874,13 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         | fakeMutLoan α v =>
             exact .fakeMutLoan rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl)
-              (ih hwf hanc (by
+              (ih hwf (by
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega))
         | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
             have hsource := hwf
             obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
-            have hview := ih hc hanc (by
+            have hview := ih hc (by
               simp only [Value.resLoan.sizeOf_spec] at hsize
               omega)
             have hwlatest : (latestFuture τ_f τs).WellFormedL D Δ.toBC := by
@@ -2933,7 +2933,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               (latestFuture_mem τ_p τs) (hwf.2.2.2.1.toSharedRec)
               (.refl rfl)
         | activatedResLoan α τ_p τ_c β τ_f v_l =>
-            have hi := ih hwf.2.2.1 hanc (by
+            have hi := ih hwf.2.2.1 (by
               simp only [Value.activatedResLoan.sizeOf_spec] at hsize
               omega)
             exact .activatedResLoan rfl (by simp only [Value.toBC]) hwf.1
@@ -2941,7 +2941,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               (SharedSubtypeVT.trans hD hwf.2.2.1 hi
                 (hwf.2.2.2.toSharedRec))
         | activatedResBorrow α τ_p β τ_f v_b =>
-            have hi := ih hwf.2.1 hanc (by
+            have hi := ih hwf.2.1 (by
               simp only [Value.activatedResBorrow.sizeOf_spec] at hsize
               omega)
             exact .activatedResBorrow (α' := α) rfl (by simp only [Value.toBC])
@@ -2955,14 +2955,14 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             cases vis with
             | true =>
                 exact .shrLoan (β := α) rfl (by simp only [Value.toBC])
-                  (ih hwf.2 hanc (by
+                  (ih hwf.2 (by
                     simp only [Value.shrLoan.sizeOf_spec] at hsize
                     omega))
             | false =>
                 exact .shrLoanLeft rfl
                   (by
                     simp only [Value.toBC]
-                    exact ih hwf.2 hanc (by
+                    exact ih hwf.2 (by
                       simp only [Value.shrLoan.sizeOf_spec] at hsize
                       omega))
         | shrBorrow ℓ α₀ τ₀ α τ =>
@@ -2971,7 +2971,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             exact .deadShrBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl) hwf.2.2.1
         | box v =>
-            exact .box rfl (by simp only [Value.toBC]) (ih hwf hanc (by
+            exact .box rfl (by simp only [Value.toBC]) (ih hwf (by
               simp only [Value.box.sizeOf_spec] at hsize
               omega))
         | bot v τ =>
@@ -2984,7 +2984,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             have hfields : ∀ k (hk : k < vs.length),
                 SharedSubtypeVT D Δ Γ vs[k] vs[k].toBC := by
               intro k hk
-              refine ih (Values.WellFormed.get hvs k hk) (Values.AnchorsHidden.get hanc.2 k hk) ?_
+              refine ih (Values.WellFormed.get hvs k hk) ?_
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
@@ -3004,7 +3004,13 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 obtain ⟨lfts, rfl⟩ := hsome
                 obtain ⟨hηlen, -⟩ := hnc rfl
                 simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hlen hhas
-                obtain rfl : ζ = none := hanc.1
+                by_cases hζ : ζ = none
+                swap
+                · /- An anchored folded value is seen through its folded type
+                     (SharedSubtype-Folded). -/
+                  exact .folded rfl (.inr hζ)
+                    (BC.SubtypeM.refl (Δ := Δ.toBC) (by simp only [Value.toBC]))
+                subst hζ
                 cases ηs with
                 | cons η ηs =>
                     /- A folded value with hidden lifetimes is seen through its folded
@@ -3024,7 +3030,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       simpa [HasType, BC.LftCtx.kill] using h
                     exact SharedSubtypeVT.trans hD hwfk (hfields k hk)
                       (hsub'.toSharedRec)
-  exact key (sizeOf v + 1) hwf hanc (Nat.lt_succ_self _)
+  exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA
 

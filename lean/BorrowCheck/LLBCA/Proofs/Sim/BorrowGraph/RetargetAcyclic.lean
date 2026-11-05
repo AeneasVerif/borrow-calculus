@@ -358,11 +358,11 @@ mutual
     the zero-distance loan list in its current value. -/
 def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .ifThenElse _ _ v _ _ => v.ownerZeroKeys
-  | .mutBorrow ℓ _ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ _ _ v
+  | .mutBorrow ℓ _ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ _ _ v | .pinnedMutBorrow ℓ _ _ _ _ v
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
-  | .shrLoan _ _ _ v | .pinnedMutBorrow _ _ _ _ _ v
+  | .shrLoan _ _ _ v
   | .bot (some v) _ | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v =>
       v.ownerZeroKeys
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.ownerZeroKeys vs
@@ -456,13 +456,13 @@ private theorem Value.ownerZeroKeys_root {v c : Value} {ℓ : LoanId}
     (h : v.toBorrowCurrent = some (ℓ, c)) : (ℓ, c.zeroLoans) ∈ v.ownerZeroKeys := by
   cases v with
   | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow | resLoan | cyclicResLoan =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | resLoan | cyclicResLoan =>
       simp only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       exact List.mem_cons_self
   | lit | var | tuple | mutLoan | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
   | shrBorrow | deadShrBorrow | box | adt | bot | cyclicMutLoan | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResBorrow | fnPtr | pinnedMutBorrow =>
+  | activatedResBorrow | cyclicResBorrow | fnPtr =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
 theorem Read.ownerZeroKeys_mem {v w c : Value} {P : PathElems} {ℓ : LoanId}
@@ -470,11 +470,11 @@ theorem Read.ownerZeroKeys_mem {v w c : Value} {P : PathElems} {ℓ : LoanId}
     (ℓ, c.zeroLoans) ∈ v.ownerZeroKeys := by
   induction hr with
   | base hp hv => subst hv; exact Value.ownerZeroKeys_root hc
-  | derefMutBorrow hv hp hi ih | cyclicMutBorrow hv hp hi ih
+  | derefMutBorrow hv hp hi ih | cyclicMutBorrow hv hp hi ih | pinnedMutBorrow hv hp hi ih
   | resLoan hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst hv
       exact List.mem_cons_of_mem _ (ih hc)
-  | var hv hp hi ih | derefBox hv hp hi ih | pinnedMutBorrow hv hp hi ih
+  | var hv hp hi ih | derefBox hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih
   | shrLoan hv hp hi ih | bot hv hp hi ih | activatedResLoan hv hp hi ih
   | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
@@ -508,9 +508,11 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           · obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) h rfl
             exact ⟨.cycle :: P, w, d, .cyclicMutBorrow rfl rfl hr, hc, hz⟩
       | pinnedMutBorrow id α₀ τ_p_0 p c v =>
-          simp only [Value.ownerZeroKeys] at h
-          obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) h rfl
-          exact ⟨.deref :: P, w, d, .pinnedMutBorrow rfl rfl hr, hc, hz⟩
+          simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
+          rcases h with ⟨rfl, rfl⟩ | h
+          · exact ⟨[], _, v, .base rfl rfl, rfl, rfl⟩
+          · obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) h rfl
+            exact ⟨.deref :: P, w, d, .pinnedMutBorrow rfl rfl hr, hc, hz⟩
       | resLoan res id α₀ α p c vis β₀ β f ts =>
           simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩ | h
@@ -645,7 +647,10 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
             hsub.cyclicLinks.borrowOrigin hinner
           exact ⟨⟨π.pos, Q₀⟩, _, inner, .base hlook₀ hread₀, rfl, rfl⟩
       | pinnedMutBorrow id α₀ τ_p_0 τ_p τ_c inner =>
-          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at hid
+          have hm := hinner.ownerZeroKeys_mem hid
+          rw [hsub.ownerZeroKeys] at hm
+          obtain ⟨Q, w, c, hr₀, hc, hz⟩ := Value.ownerZeroKeys_read hm
+          exact ⟨⟨π.pos, Q⟩, w, c, .base hlook₀ hr₀, hc, hz⟩
       | lit l
       | var name v
       | tuple vs

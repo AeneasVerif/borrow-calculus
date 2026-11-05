@@ -803,12 +803,16 @@ theorem Env.selfrefFields_conditionalWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {cut : Path} {v : Value}
     {s : SymbolId} {b : Bool} {τ : BC.Value}
     (hr : EnvRead Ω cut v) (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω')
+    (hvis : Ω.VisiblePath cut)
     (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
     Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
-  -- TODO(selfref): Q2/Q5. Every path through the wrapped place gains an `ifThenElse` step;
-  -- missing is the path-relocation lemma for `pinned_links` and `frozen_kill_steps` (and the
-  -- visibility of the relocated paths, since the conditional value is BC-visible).
-  sorry
+  refine Env.selfrefFields_wrap (e₀ := .ifThenElse) hr hw ?_ rfl (fun he => by cases he)
+    (fun he => by cases he) rfl (Or.inl hvis)
+    (fun a ha => Or.inl (by simpa [Value.initLfts] using ha)) h
+  intro e c
+  cases e with
+  | ifThenElse => simp [Value.childAt, eq_comm]
+  | _ => simp [Value.childAt]
 
 theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {cut ρflag : Path} {v : Value}
@@ -854,6 +858,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
             · exact Or.inl (hτΓ a ha))
     exact Env.HiddenWf.tail_consAnon h rfl
   have hsel := Env.selfrefFields_conditionalWrite (D := D) (Δ := Δ) (Γ := Γ) hr hw
+    (Env.visiblePath_of_mutable (hp.findVarPos_of_closed hinv.closedCycles) hm hu hn)
     (by simpa [Env.consAnonList] using
       (⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩ :
         (Env.consAnonList [] Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧

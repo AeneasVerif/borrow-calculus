@@ -1797,7 +1797,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
             (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by
-              have hexact := hwfw.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwfw)
+              have hexact := hwfw.shared_toBC hD
               rw [htoView] at hexact
               exact SharedSubtypeVT.trans hD hwfw
                 (.mutLoanRight rfl

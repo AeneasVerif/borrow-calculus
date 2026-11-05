@@ -17,7 +17,7 @@ theorem store_held_result
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
@@ -102,7 +102,7 @@ theorem store_held_result
               have hwrite : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v (Ω.update i_l new) :=
                 .base hlook_new hwrite_new rfl
               have hacyc : ((Ω.update i_l new).pushAnon old).BorrowDepAcyclic :=
-                held_moveable_write_acyclic hinv hval hto hm hp hwrite
+                held_moveable_write_acyclic hinv hto hm hp hwrite
               have hclosedOld : Value.ClosedCycles old :=
                 hsafe.2
               have hclosedValue : Value.ClosedCycles v := Env.ClosedCycles.head_consAnon hclosed
@@ -115,6 +115,8 @@ theorem store_held_result
                 simpa only [Env.pushAnon, Env.consAnon] using hcons
               have hhidSwap := Env.mem_hidden_swap hlook hread.toRead hwrite_new
               have hself := Env.selfrefFields_assign hlook hread hwrite_new
+                (Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi))
+                (Env.lt_curFrame_length_of_findVarPos hfind) hheld
                 ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,

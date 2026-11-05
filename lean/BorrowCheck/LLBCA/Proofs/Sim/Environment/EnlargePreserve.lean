@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
@@ -1725,10 +1726,49 @@ theorem Env.PinnedLinks.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
 theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.FrozenKillSteps D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.FrozenKillSteps D Δ Γ Ω' := by
-  -- TODO(selfref): Q5. Pull the mutable borrow back along `Env.CyclicSetsEq` (as in
-  -- `Env.PinnedLinks.of_cyclicSetsEq`); missing is the invariance of `Env.VisiblePath` under
-  -- erasing the stored cyclic sets (`Value.VisibleAlong` of `v.eraseCyclicSets`).
-  sorry
+  rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+  obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
+  simp only [Value.eraseCyclicSets] at he
+  obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
+  rw [heq.hidden, ← heq.outsideCurFrame_iff] at hcond
+  have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀ := by
+    refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads'
+      (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_) hi)
+    obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hrQ heq
+    cases x with
+    | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
+        simp only [Value.eraseCyclicSets, Value.adt.injEq] at hex
+        obtain ⟨rfl, rfl, rfl, rfl, rfl, -, rfl, rfl, rfl⟩ := hex
+        exact ⟨Q, e, S, τs, υs', hP, hx⟩
+    | bot o τ =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | _ => simp [Value.eraseCyclicSets] at hex
+  obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α τ_p_0 τ_p u
+    ⟨hv, fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis), hcond, hfold₀⟩
+  have hnh : Ω'.InsideFoldedNotHiding π_b α₀ → Ω.InsideFoldedNotHiding π_b α₀ := by
+    rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩
+    obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hrQ heq.symm
+    cases x with
+    | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
+        simp only [Value.eraseCyclicSets, Value.adt.injEq] at hex
+        obtain ⟨rfl, rfl, rfl, rfl, rfl, hυs, rfl, rfl, rfl⟩ := hex
+        rw [Values.eraseCyclicSets_eq_map, Values.eraseCyclicSets_eq_map] at hυs
+        have hk := congrArg (fun l => l[k]?) hυs
+        simp only [List.getElem?_map, hυ, Option.map_some] at hk
+        obtain ⟨υ', hυ', he'⟩ := Option.map_eq_some_iff.mp hk.symm
+        refine ⟨ρ, k, S, T, n, αs, τs, υs', ηs, ζ, φ, υ', hpos, hQ, hx, hη, hυ', ?_⟩
+        rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
+        exact hvυ
+    | bot o τ =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | _ => simp [Value.eraseCyclicSets] at hex
+  rw [heq.hidden]
+  exact ⟨fun hα => (hn (hα.imp_right hnh)).of_eraseCyclicSets hu.symm,
+    fun hα => (hs hα).of_eraseCyclicSets hu.symm⟩
 
 /-! ### Preservation of the invariants -/
 

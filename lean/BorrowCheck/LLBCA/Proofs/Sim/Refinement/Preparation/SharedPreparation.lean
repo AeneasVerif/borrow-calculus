@@ -92,7 +92,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
-  | cyclic hlook hrepr hcheck hpairs hwrite =>
+  | cyclic hlook hrepr hcheck hpairs hob hinit hwrite =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'

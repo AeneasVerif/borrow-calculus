@@ -59,6 +59,51 @@ theorem InitialViewsList.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
 termination_by sizeOf vs
 end
 
+mutual
+/-- Initial-view changes keep the initial lifetimes BC sees. -/
+theorem InitialViews.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : LLBCA.InitialViews D Δ Γ v w) : w.initLfts = v.initLfts := by
+  unfold LLBCA.InitialViews at h
+  split at h
+  case h_2 => simp only [Value.initLfts, InitialViewsList.initLfts_eq h]
+  case h_3 => simp only [Value.initLfts, InitialViews.initLfts_eq h]
+  case h_4 | h_8 | h_9 | h_13 | h_17 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.initLfts, InitialViews.initLfts_eq hc]
+  case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 =>
+      obtain ⟨hh, -⟩ := h
+      cases hh
+      simp only [Value.initLfts]
+  case h_11 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      rename_i T n cons αs τs vs ηs ζ φ ws
+      cases cons with
+      | false => simp only [Value.initLfts]
+      | true => simp only [Value.initLfts, InitialViewsList.initLfts_eq hc]
+  case h_18 =>
+      cases h
+      rfl
+termination_by sizeOf v
+
+theorem InitialViewsList.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {vs ws : List Value} (h : InitialViewsList D Δ Γ vs ws) :
+    Values.initLfts ws = Values.initLfts vs := by
+  cases vs with
+  | nil =>
+      cases ws with
+      | nil => rfl
+      | cons w ws => cases h
+  | cons v vs =>
+      cases ws with
+      | nil => cases h
+      | cons w ws =>
+          simp only [Values.initLfts, InitialViews.initLfts_eq h.1,
+            InitialViewsList.initLfts_eq h.2]
+termination_by sizeOf vs
+end
+
 theorem Env.InitialViews.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.InitialViews D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
   have key : ∀ (l₁ l₂ : List (Binder × Value)),
@@ -203,10 +248,13 @@ theorem InitialViews.borrowRecognizer
   case h_5 =>
       have hid := congrArg Prod.fst h.1
       exact .some ⟨hid, h.2⟩
+  case h_6 =>
+      have hid := congrArg Prod.fst h.1
+      exact .some ⟨hid, h.2⟩
   case h_13 | h_16 =>
       have hid := congrArg (fun p => p.2.1) h.1
       exact .some ⟨hid, h.2⟩
-  case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17 =>
+  case h_1 | h_2 | h_3 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17 =>
       exact .none
   case h_18 =>
       cases h

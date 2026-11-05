@@ -21,7 +21,9 @@ private theorem Read.weakActivation_leaf {leaf v : Value} {P : PathElems}
 
 theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _,
+    Value.PinnedMutBorrowTargets.refl,
+    (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).pinnedMutBorrowOrigins⟩
   · constructor
     intro Q res ℓ α₀ α tf ts hr
     exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
@@ -218,9 +220,11 @@ theorem Env.activateReserved_identity_weak
         have hpwf := (hb'.weak_value hb₂).2.2.1
         exact ⟨ρ', b₀, b', p₀, p', c', Or.inl hb',
           hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
-      · obtain ⟨ρ', c', hb'⟩ :=
+      · obtain ⟨ρ', p', τ'_c, c', hb', hp⟩ :=
           Env.activateReserved_pinnedMutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
-        exact ⟨ρ', b₀, b, p₀, p, c', Or.inr ⟨τ_c, hβ, hb'⟩, hc⟩
+        have hpwf := (hb'.weak_value hb₂).2.2.2.1
+        exact ⟨ρ', b₀, b, p₀, p', c', Or.inr ⟨τ'_c, hβ, hb'⟩,
+          hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
   · intro π k b₀ b p₀ p c hr
     rcases Env.activateReserved_mutBorrow_origin hloan hlinks hwLoan hwBorrow hr with he |
       ⟨π₀, b', p', c', ho, hp⟩

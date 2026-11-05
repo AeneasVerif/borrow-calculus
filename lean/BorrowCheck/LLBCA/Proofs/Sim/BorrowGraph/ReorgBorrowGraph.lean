@@ -45,9 +45,9 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | ifThenElse => cases hbid
     | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
     | mutBorrow id β₀ β τ v
-    | cyclicMutBorrow id Α_c β τ_p_0 τ τ_c_0 σ v => cases hbid; exact h
+    | cyclicMutBorrow id Α_c β τ_p_0 τ τ_c_0 σ v
+    | pinnedMutBorrow id β τ_p_0 τ σ v => cases hbid; exact h
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
-    | pinnedMutBorrow id β τ_p_0 τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
@@ -220,13 +220,22 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simpa only [Value.BorrowBound] using hb.read hr
   | shrBorrowKill hr hdead hw =>
       exact hb.write hw hr (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
-  | pinnedMutBorrowKill | pinnedMutBorrowCyclic =>
-      -- TODO(selfref): Q3. A pinned mutable borrow is not an owner of the zero-distance
-      -- borrow graph (`toMutOrCyclicBorrow`), so the loan edges its kill (or its cyclic
-      -- end) creates are not bounded by `BorrowDep Ω`; the graph must track PMB owners.
-      sorry
+  | pinnedMutBorrowCyclic hborrow hloan hdead hchoice hwInner hw =>
+      obtain ⟨mid, hprefix, hrest⟩ := EnvRead.split
+        (π₀ := _) (π₁ := PathElem.deref :: _) hloan
+      have heq := EnvRead.det hprefix hborrow
+      subst mid
+      simp only [Read.cons_iff, Value.childAt, Option.some.injEq] at hrest
+      obtain ⟨_, rfl, hreadInner⟩ := hrest
+      have hborrowBound := hb.read hborrow
+      obtain ⟨hz, hbound⟩ := hwInner.borrowBound (R := R) hreadInner
+        (fun _ h => h) trivial
+      apply hb.write hw hborrow
+      · exact fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]
+      · exact ⟨hz _ hborrowBound.1, hbound hborrowBound.2⟩
   | mutBorrowKill hborrow hloan hdisj hdead hchoice hw₁ hsrc houter hseq hw₂
-  | cyclicMutBorrow hborrow hloan hdisj hw₁ hsrc houter hseq hw₂ =>
+  | cyclicMutBorrow hborrow hloan hdisj hw₁ hsrc houter hseq hw₂
+  | pinnedMutBorrowKill hborrow hloan hdisj hdead hchoice hw₁ hsrc houter hseq hw₂ =>
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hborrowBound := hb.read hborrow
       have henv₁ : Env.BorrowBound R _ :=
@@ -345,7 +354,10 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | pinnedMutBorrow hv hw hp₀ hp hc hinner ih =>
       subst hv
       subst hw
-      exact ⟨rfl, ih.2⟩
+      refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+      intro ℓ hmem
+      rw [ih.1] at hmem
+      exact hb.1 ℓ hmem
   | tuple hv hw hlen hfields ih
   | adt hv hw _ _ hlenτ htypes hlen hfields _ ih =>
       subst hv
@@ -454,7 +466,10 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
   case pinnedMutBorrow =>
     intro ℓ α₀ τ_p_0 τ_p τ_c v ih
     simp only [Value.substLifetimes]
-    exact ⟨rfl, ih.2⟩
+    refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+    intro t ht
+    rw [ih.1] at ht
+    exact hb.1 t ht
   case mutBorrow =>
     intro ℓ α₀ α τ_p_0 τ_p v ih
     simp only [Value.substLifetimes]
@@ -631,7 +646,10 @@ theorem Value.rename_borrowBound (ρ : Lifetime → Lifetime) (v : Value)
   case pinnedMutBorrow =>
     intro ℓ α₀ τ_p_0 τ_p τ_c v ih
     simp only [Value.rename]
-    exact ⟨rfl, ih.2⟩
+    refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+    intro t ht
+    rw [ih.1] at ht
+    exact hb.1 t ht
   case mutBorrow =>
     intro ℓ α₀ α τ_p_0 τ_p v ih
     simp only [Value.rename]
@@ -775,7 +793,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       apply hb.write hw hr
       · intro a hz
         simpa only [Value.ZeroBound, Value.zeroLoans] using hz
-      · simpa only [Value.BorrowBound] using (hb.read hr).2
+      · simpa only [Value.BorrowBound] using hb.read hr
   | fold hp hf _ _ _ hw _ =>
       have hr := hp.borrowGraph_read
       cases hf with
@@ -794,7 +812,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
         simpa only [Value.ZeroBound, Value.zeroLoans, Value.rename] using h
       · simpa only [Value.BorrowBound, Value.rename] using hold
   | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
-      hlenu hlenu' hv₀ hsteps _ _ _ _ _ hw _ =>
+      hlenu hlenu' hv₀ hsteps _ _ _ _ _ _ hw _ =>
       have hr := hp.borrowGraph_read
       have hold := hb.read hr
       -- Each fold keeps the zero-distance loans and the bound of the borrowed value.

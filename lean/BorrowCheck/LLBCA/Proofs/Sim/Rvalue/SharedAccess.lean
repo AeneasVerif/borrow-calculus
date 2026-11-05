@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 
 @[expose] public section
 
@@ -236,8 +238,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            (HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.1 hm hty
-              (hwf.anchorsHidden_read_selfref hrc)).mono (BC.Ctx.Le.extend_nil _ _)
+            (HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.1 hm hty).mono
+              (BC.Ctx.Le.extend_nil _ _)
           have hview' := SharedSubtypeVT.trans hwf.declsWf hwc hview hc
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hi hcap c hview' _ rfl _ rfl
@@ -633,8 +635,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       have halC := hwf.allLive_read_selfref hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
-          (hwf.anchorsHidden_read_selfref hreadC)).mono (BC.Ctx.Le.extend_nil _ _)
+        (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono
+          (BC.Ctx.Le.extend_nil _ _)
       rcases hshared.mutLoan_source_inv with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |
@@ -935,18 +937,46 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           clear decr
           simp only [reduceCtorEq] at *
   | folded hv hne hs =>
-      -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
+      /- A folded ADT admits no projection in BC: its view `σ` is the folded type up to
+         loans, which are skipped as dead or shared ones, and never a constructor type. -/
       subst hv
       subst σ₀
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
-      | _ =>
-          -- TODO(selfref): R1. `SharedSubtype-Folded` only gives `T⟨α⃗, τ⃗⟩ ≤^& σ`; ruling out
-          -- every BC access step other than `Access-Base` on `σ` needs the shape inversion of
-          -- BC shared subtyping from a folded type (no BC rule unfolds or wraps it).
-          sorry
+      | enterMutableLoan hv hdead hP hPi haccInner =>
+          subst hv hP hPi
+          exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+            hwf hacyc hVempty hCardEmpty haccInner hcap _
+            (.folded rfl hne (.transRule hs (.mutLoanDeadLeft rfl rfl (by decide) hdead
+              (.refl rfl))))
+            P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
+      | enterSharedLoan hv hk hP hPi haccInner =>
+          subst hv hP hPi
+          exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+            hwf hacyc hVempty hCardEmpty haccInner hcap _
+            (.folded rfl hne (.transRule hs (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))))
+            P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
+      | enterReservedLoan hv hl hk hP hPi haccInner =>
+          subst hv
+          rename_i a₀ b₀ _ _
+          cases a₀ with
+          | none => exact hl.elim
+          | some a =>
+              rcases BC.SharedSubtype.live_reserved_source (β := b₀) hs hwf.declsWf hl with
+                ⟨_, _, _, _, _, hsrc⟩ | ⟨_, _, hsrc⟩ | ⟨_, _, hsrc⟩
+              · cases hsrc
+              · cases hsrc
+              · cases hsrc
+      | fieldCons hv =>
+          subst hv
+          obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead hread
+          exact (hwv.foldedHidden.not_cons hne hs).elim
+      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | fieldTuple hv =>
+          subst hv
+          have hshape := hs.toShape
+          simp only [BC.Value.shape, reduceCtorEq] at hshape
   | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs φ
       hv hσ hlenτ hcompat hlen hcomponents ih =>
       subst hv
@@ -1041,7 +1071,7 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   subst k
   obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead hread
   exact placeEval_shared_subtype hwf hacyc hacc (.immut rfl rfl) v
-    (hwf.sharedSubtype_refl hread hto (hwf.anchorsHidden_read_selfref hread))
+    (hwf.sharedSubtype_refl hread hto)
     _ rfl _ rfl pre ρ hal
     (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 

@@ -8,6 +8,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 
@@ -1940,7 +1941,8 @@ private theorem toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
       (∃ α₀ α τ_p₀ τ_p, v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_c) ∨
       (∃ Α_c β τ_p_0 τ_p τ_c_0 τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
-      (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
+      (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) ∨
+      (∃ α₀ τ_p_0 τ_p τ_c, v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) := by
   cases v with
   | mutBorrow | cyclicMutBorrow | pinnedMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
@@ -1969,7 +1971,7 @@ theorem Value.toBorrowCurrent_of_expand {s : SymbolId} {c : Bool} {y v : Value}
     ∃ v₀, y.toBorrowCurrent = some (ℓ, v₀) ∧ v = v₀.expandFn s c := by
   rcases toBorrowCurrent_eq_some_iff.mp h with
     ⟨α₀, α, τ_p₀, τ_p, he⟩ | ⟨Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, he⟩ | ⟨res, α₀, α, p, vis, β₀, β, f, ts, he⟩ |
-    ⟨vis, Α_c, β₀, β, f, ts, he⟩
+    ⟨vis, Α_c, β₀, β, f, ts, he⟩ | ⟨α₀, τ_p_0, τ_p, τ_c, he⟩
   · obtain ⟨_, _, v₀, rfl, -, -, rfl⟩ := Value.expand_eq_mutBorrow he hy
     exact ⟨v₀, rfl, rfl⟩
   · obtain ⟨_, _, _, _, v₀, rfl, -, -, -, -, rfl⟩ := Value.expand_eq_cyclicMutBorrow he hy
@@ -1977,6 +1979,8 @@ theorem Value.toBorrowCurrent_of_expand {s : SymbolId} {c : Bool} {y v : Value}
   · obtain ⟨_, v₀, _, _, rfl, -, rfl, -, -⟩ := Value.expand_eq_resLoan he hy
     exact ⟨v₀, rfl, rfl⟩
   · obtain ⟨_, _, v₀, rfl, -, -, rfl⟩ := Value.expand_eq_cyclicResLoan he hy
+    exact ⟨v₀, rfl, rfl⟩
+  · obtain ⟨_, _, _, v₀, rfl, -, -, -, rfl⟩ := Value.expand_eq_pinnedMutBorrow he hy
     exact ⟨v₀, rfl, rfl⟩
 
 theorem Value.toMutOrCyclicLoan_of_expand {s : SymbolId} {c : Bool} {y : Value}
@@ -2066,6 +2070,315 @@ theorem Env.ClosedCycles.expandFn {Ω : Env} (h : Ω.ClosedCycles) (s : SymbolId
       v_c.expandFn s c, ?_, trPath_prefix hrl (fun _ _ _ _ he => by cases he) rfl hp⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
 
+/-- Simplification keeps the converted children of a value that is not a conditional guarded
+    by `s`. -/
+theorem Value.visibleChildAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem)
+    (hv : ∀ b' w τ_i_0 τ, v ≠ .ifThenElse s b' w τ_i_0 τ) :
+    (v.expandFn s b).visibleChildAt e = (v.visibleChildAt e).map (Value.expandFn s b) := by
+  cases v with
+  | tuple vs =>
+      cases e with
+      | field i => simp [Value.expandFn, Value.visibleChildAt]
+      | _ => simp [Value.expandFn, Value.visibleChildAt]
+  | adt T n cons =>
+      cases cons with
+      | true =>
+          cases e with
+          | field i => simp [Value.expandFn, Value.visibleChildAt]
+          | _ => simp [Value.expandFn, Value.visibleChildAt]
+      | false => simp [Value.expandFn, Value.visibleChildAt]
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | loan => simp [Value.expandFn, Value.visibleChildAt]
+          | _ => simp [Value.expandFn, Value.visibleChildAt]
+      | false => simp [Value.expandFn, Value.visibleChildAt]
+  | mutBorrow | box =>
+      cases e with
+      | deref => simp [Value.expandFn, Value.visibleChildAt]
+      | _ => simp [Value.expandFn, Value.visibleChildAt]
+  | fakeMutLoan | shrLoan =>
+      cases e with
+      | loan => simp [Value.expandFn, Value.visibleChildAt]
+      | _ => simp [Value.expandFn, Value.visibleChildAt]
+  | ifThenElse s' b' w τ_i_0 τ =>
+      have hs : s ≠ s' := fun he => hv b' w τ_i_0 τ (by rw [he])
+      cases e with
+      | ifThenElse => simp [Value.expandFn, Value.visibleChildAt, hs]
+      | _ => simp [Value.expandFn, Value.visibleChildAt, hs]
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.expandFn, Value.visibleChildAt]
+      | some u => simp [Value.expandFn, Value.visibleChildAt]
+  | _ => simp [Value.expandFn, Value.visibleChildAt]
+
+/-- Simplification keeps visible paths visible, along the translated path. -/
+theorem Value.VisibleAlong.expandFn {s : SymbolId} {c : Bool} {v y : Value} {P : PathElems}
+    (h : Read v P y) (hv : v.VisibleAlong P) :
+    (v.expandFn s c).VisibleAlong (Value.trProjs s v P) := by
+  induction P generalizing v with
+  | nil => exact Value.visibleAlong_nil _
+  | cons e P ih =>
+      obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
+      obtain ⟨w', hw', hvw⟩ := Value.visibleAlong_cons.mp hv
+      obtain rfl : w' = w :=
+        Option.some.inj ((Value.childAt_of_visibleChildAt hw').symm.trans hw)
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
+        cases e with
+        | ifThenElse =>
+            simp only [Value.childAt, Option.some.injEq] at hw
+            subst hw
+            rw [Value.trProjs_cons_guard]
+            simpa only [Value.expandFn, ↓reduceIte] using ih hr hvw
+        | _ => simp [Value.childAt] at hw
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
+        rw [Value.trProjs_cons_of_ne hne hw]
+        refine Value.visibleAlong_cons.mpr ⟨w'.expandFn s c, ?_, ih hr hvw⟩
+        rw [Value.visibleChildAt_expand s c v e hne, hw']
+        rfl
+
+/-- A path whose translation is visible after simplification is visible before it: only guard
+    conditionals, which are visible, are removed. -/
+theorem Value.VisibleAlong.of_expandFn {s : SymbolId} {c : Bool} {v y : Value} {P : PathElems}
+    (h : Read v P y) (hv : (v.expandFn s c).VisibleAlong (Value.trProjs s v P)) :
+    v.VisibleAlong P := by
+  induction P generalizing v with
+  | nil => exact Value.visibleAlong_nil _
+  | cons e P ih =>
+      obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
+        cases e with
+        | ifThenElse =>
+            simp only [Value.childAt, Option.some.injEq] at hw
+            subst hw
+            rw [Value.trProjs_cons_guard] at hv
+            simp only [Value.expandFn, ↓reduceIte] at hv
+            exact ih hr hv
+        | _ => simp [Value.childAt] at hw
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
+        rw [Value.trProjs_cons_of_ne hne hw] at hv
+        obtain ⟨c', hc', hvc⟩ := Value.visibleAlong_cons.mp hv
+        rw [Value.visibleChildAt_expand s c v e hne] at hc'
+        obtain ⟨w', hw', rfl⟩ := Option.map_eq_some_iff.mp hc'
+        have hww : w' = w :=
+          Option.some.inj ((Value.childAt_of_visibleChildAt hw').symm.trans hw)
+        subst hww
+        exact Value.visibleAlong_cons.mpr ⟨w', hw', ih hr hvc⟩
+
+/-- A folded ancestor without hidden lifetimes along the translation of a path, after
+    simplification, is the simplification of one along the path. -/
+theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathElems} :
+    ∀ {v y : Value}, Read v P y →
+    ∀ {Q' : PathElems} {k : Nat} {S' : PathElems} {T : String} {n : Nat}
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value},
+      Value.trProjs s v P = Q' ++ .field k :: S' →
+      Read (v.expandFn s c) Q' (.adt T n false αs τs υs ηs ζ φ) → υs[k]? = some υ →
+      υ.VisibleAlong S' →
+      ∃ (Q : PathElems) (S : PathElems) (αs₀ : Option (List (Option Lifetime)))
+        (τs₀ : List BC.Value) (υs₀ : List Value) (υ₀ : Value),
+        P = Q ++ .field k :: S ∧ Read v Q (.adt T n false αs₀ τs₀ υs₀ ηs ζ φ) ∧
+        υs₀[k]? = some υ₀ ∧ υ₀.VisibleAlong S := by
+  induction P with
+  | nil =>
+      intro v y _ Q' k S' T n αs τs υs ηs ζ φ υ htr
+      simp [Value.trProjs] at htr
+  | cons e P ih =>
+      intro v y h Q' k S' T n αs τs υs ηs ζ φ υ htr hrd hυ hvυ
+      obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
+        cases e with
+        | ifThenElse =>
+            simp only [Value.childAt, Option.some.injEq] at hw
+            subst hw
+            rw [Value.trProjs_cons_guard] at htr
+            simp only [Value.expandFn, ↓reduceIte] at hrd
+            obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, rfl, hQ, hυ₀, hv₀⟩ := ih hr htr hrd hυ hvυ
+            exact ⟨.ifThenElse :: Q, S, αs₀, τs₀, υs₀, υ₀, rfl,
+              Read.cons_iff.mpr ⟨u, rfl, hQ⟩, hυ₀, hv₀⟩
+        | _ => simp [Value.childAt] at hw
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
+        rw [Value.trProjs_cons_of_ne hne hw] at htr
+        cases Q' with
+        | nil =>
+            simp only [List.nil_append, List.cons.injEq] at htr
+            obtain ⟨rfl, hS'⟩ := htr
+            have hv := Read.det hrd (.base rfl rfl)
+            cases v with
+            | adt T₀ n₀ cons₀ αs₀ τs₀ υs₀ ηs₀ ζ₀ φ₀ =>
+                cases cons₀ with
+                | true => simp [Value.expandFn] at hv
+                | false =>
+                    simp only [Value.expandFn, Bool.false_eq_true, ↓reduceIte,
+                      Value.adt.injEq] at hv
+                    obtain ⟨rfl, rfl, -, rfl, -, hυs, rfl, rfl, rfl⟩ := hv
+                    simp only [Value.childAt] at hw
+                    rw [hυs, List.getElem?_map, hw, Option.map_some, Option.some.injEq] at hυ
+                    subst hυ hS'
+                    exact ⟨[], P, αs, τs₀, υs₀, w, rfl, .base rfl rfl, hw,
+                      Value.VisibleAlong.of_expandFn hr hvυ⟩
+            | ifThenElse s' b' u τ_i_0 τ =>
+                by_cases hs : s = s'
+                · subst hs
+                  exact absurd rfl (hne b' u τ_i_0 τ)
+                · simp [Value.expandFn, hs] at hv
+            | bot o τ =>
+                cases o with
+                | none => simp [Value.expandFn] at hv
+                | some u => simp [Value.expandFn] at hv
+            | _ => simp [Value.expandFn] at hv
+        | cons q Q'' =>
+            simp only [List.cons_append, List.cons.injEq] at htr
+            obtain ⟨rfl, htr'⟩ := htr
+            obtain ⟨c', hc', hcr⟩ := Read.cons_iff.mp hrd
+            rw [Value.childAt_expand s c v e hne, hw, Option.map_some, Option.some.injEq] at hc'
+            subst hc'
+            obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, rfl, hQ, hυ₀, hv₀⟩ := ih hr htr' hcr hυ hvυ
+            exact ⟨e :: Q, S, αs₀, τs₀, υs₀, υ₀, rfl, Read.cons_iff.mpr ⟨w, hw, hQ⟩, hυ₀, hv₀⟩
+
+/-- Simplification keeps visible paths visible, along the translated path. -/
+theorem Env.VisiblePath.expandFn {s : SymbolId} {c : Bool} {Ω : Env} {π : Path} {y : Value}
+    (hr : EnvRead Ω π y) (hv : Ω.VisiblePath π) :
+    (Ω.expandFn s c).VisiblePath (Env.trPath s Ω π) := by
+  obtain ⟨x, root, hget, hvis⟩ := hv
+  cases hr with
+  | @base root' hl hread =>
+      have hroot : root' = root := by
+        unfold Env.lookup at hl
+        rw [hget] at hl
+        exact (Option.some.inj hl).symm
+      subst hroot
+      refine ⟨x, root'.expandFn s c, ?_, ?_⟩
+      · simp only [Env.trPath, Env.expand_bindings, List.getElem?_map, hget, Option.map_some]
+      · simp only [Env.trPath, hl]
+        exact Value.VisibleAlong.expandFn hread hvis
+
+theorem Env.outsideCurFrame_expandFn {s : SymbolId} {c : Bool} {Ω : Env} {π : Path} :
+    (Ω.expandFn s c).OutsideCurFrame (Env.trPath s Ω π) ↔ Ω.OutsideCurFrame π := by
+  unfold Env.OutsideCurFrame
+  rw [Env.expand_curFrame, Env.expand_bindings, List.length_map]
+  rfl
+
+/-- Simplification preserves `outer_frozen`, `hidden_pinned`, `pinned_links` and
+    `frozen_kill_steps`: it keeps the initial lifetimes, does not add lifetimes to the BC views,
+    keeps the visible paths visible, and transports the typings. -/
+theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolId} {c : Bool}
+    (hg : Ω.GuardsAgree s c) (hof : Env.OuterFramesFrozen Γ Ω)
+    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    Env.OuterFramesFrozen Γ (Ω.expandFn s c) ∧ Env.HiddenPinned (Ω.expandFn s c) ∧
+      Env.PinnedLinks D Δ Γ (Ω.expandFn s c) ∧ Env.FrozenKillSteps D Δ Γ (Ω.expandFn s c) := by
+  obtain ⟨hp, hl, hf⟩ := h
+  have hD := hwal.declsWf
+  have hH := Env.hidden_expandFn s c Ω
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro x v' hm
+    rw [Env.expand_outFrames, Env.expand_bindings] at hm
+    obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
+    obtain ⟨hb, rfl⟩ := Prod.mk.inj he
+    have hq' : (BC.Binder.named x, q.2) ∈ Ω.outFrames.bindings := by
+      rw [← hb]
+      exact hq
+    have h0 := hof x q.2 hq'
+    rw [Value.toBC_expand s c q.2 (hg.outFrames hq), Value.initLfts_expandFn]
+    intro a ha
+    rcases Finset.mem_union.mp ha with ha | ha
+    · exact h0 (Finset.mem_union_left _ (BC.Value.mem_lifetimes_expandFn s c _ ha))
+    · exact h0 (Finset.mem_union_right _ ha)
+  · intro x v' hm
+    rw [Env.expand_bindings] at hm
+    obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
+    obtain ⟨hb, rfl⟩ := Prod.mk.inj he
+    have hq' : (BC.Binder.named x, q.2) ∈ Ω.bindings := by
+      rw [← hb]
+      exact hq
+    rw [hH, Value.initLfts_expandFn]
+    exact hp x q.2 hq'
+  · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀_0, τ_p₀, τ_c₀, v₀, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.expand_eq_pinnedMutBorrow hx.symm hy
+    obtain ⟨π_l, vis, α_l, τ_f, τs, hml, hs, ht⟩ := hl π' ℓ α₀ τ_p₀_0 τ_p₀ τ_c₀ v₀ hry
+    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read hry
+    obtain ⟨p', P'⟩ := π'
+    have hgv : v₀.GuardsAgree s c :=
+      hg.read (hry.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
+    rw [hH]
+    refine ⟨Env.trPath s Ω π_l, vis, α_l, τ_f.expandFn s c, τs.map (BC.Value.expandFn s c),
+      ?_, ?_, ?_⟩
+    · simpa only [Value.expandFn] using hml.expandFn (s := s) (c := c)
+    · exact BC.Subtype.expandRec hD s c hs hwb.2.2.2.2.1.toL (hwb.2.2.2.2.1.closed _)
+    · exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv ht
+  · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+    obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+    rw [hH, Env.outsideCurFrame_expandFn] at hcond
+    have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding π' α₀ := by
+      refine hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads'
+        (fun Q e S T n αs τs υs ηs ζ φ hP hrQ => ?_) hi)
+      have htr := Env.trPath_append (s := s) hrQ (e :: S)
+      have hπ' : π' = (⟨π'.pos, Q⟩ : Path) ++ (e :: S) := by
+        obtain ⟨k, P⟩ := π'
+        change P = Q ++ e :: S at hP
+        subst hP
+        rfl
+      rw [← hπ'] at htr
+      have hne : ∀ b w τ_i_0 τ, Value.adt T n false αs τs υs ηs ζ φ ≠ .ifThenElse s b w τ_i_0 τ :=
+        fun _ _ _ _ h => by cases h
+      have hcons : ∃ R, Value.trProjs s (.adt T n false αs τs υs ηs ζ φ) (e :: S) = e :: R := by
+        cases hc : (Value.adt T n false αs τs υs ηs ζ φ).childAt e with
+        | none =>
+            refine ⟨S, ?_⟩
+            simp only [Value.trProjs, hc, Value.isGuard_false hne, Bool.false_and,
+              Bool.false_eq_true, ↓reduceIte]
+        | some w => exact ⟨_, Value.trProjs_cons_of_ne hne hc⟩
+      obtain ⟨R, hR⟩ := hcons
+      refine ⟨(Env.trPath s Ω ⟨π'.pos, Q⟩).projs, e, R, τs.map (BC.Value.expandFn s c),
+        υs.map (Value.expandFn s c), ?_, ?_⟩
+      · rw [htr, hR]
+        rfl
+      · have h₁ := EnvRead.expandFn (s := s) (c := c) hrQ
+        simp only [Value.expandFn, Bool.false_eq_true, ↓reduceIte] at h₁
+        exact h₁
+    have hnh : (Ω.expandFn s c).InsideFoldedNotHiding (Env.trPath s Ω π') α₀ →
+        Ω.InsideFoldedNotHiding π' α₀ := by
+      rintro ⟨ρ, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩
+      cases hry with
+      | @base root hl hread =>
+          obtain ⟨ρp, Q'⟩ := ρ
+          change ρp = π'.pos at hpos
+          subst hpos
+          have htr : Value.trProjs s root π'.projs = Q' ++ .field k :: S' := by
+            have h₀ : (Env.trPath s Ω π').projs = Value.trProjs s root π'.projs := by
+              simp only [Env.trPath, hl]
+            rw [← h₀]
+            exact hQ
+          cases hrQ with
+          | @base root' hl' hread' =>
+              change (Ω.expandFn s c).lookup π'.pos = some root' at hl'
+              rw [Env.lookup_expand, hl, Option.map_some, Option.some.injEq] at hl'
+              subst hl'
+              obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, hP, hQr, hυ₀, hv₀⟩ :=
+                Value.foldedNotHiding_of_expandFn hread htr hread' hυ hvυ
+              exact ⟨⟨π'.pos, Q⟩, k, S, T, n, αs₀, τs₀, υs₀, ηs, ζ, φ, υ₀, rfl, hP,
+                .base hl hQr, hη, hυ₀, hv₀⟩
+    obtain ⟨hn, hs⟩ := hf π' ℓ α₀ α τ_p₀_0 τ_p₀ v₀
+      ⟨hry, fun hv => hnv (Env.VisiblePath.expandFn hry hv), hcond, hfold₀⟩
+    obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read hry
+    obtain ⟨p', P'⟩ := π'
+    have hgv : v₀.GuardsAgree s c :=
+      hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+    rw [hH]
+    exact ⟨fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hn (hα.imp_right hnh)),
+      fun hα => HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv (hs hα)⟩
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -2075,13 +2388,9 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD := hwal.declsWf
-  obtain ⟨hof, hhp, hpl, hfks⟩ :
-      Env.OuterFramesFrozen Γ (Ω.expandFn s c) ∧ Env.HiddenPinned (Ω.expandFn s c) ∧
-        Env.PinnedLinks D Δ Γ (Ω.expandFn s c) ∧ Env.FrozenKillSteps D Δ Γ (Ω.expandFn s c) := by
-    -- TODO(selfref): Q2/Q5/Q6. Transport the positive `outer_frozen`, `hidden_pinned`,
-    -- `pinned_links` and `frozen_kill_steps` along simplification: needs
-    -- `init_lfts(expand(v)) ⊆ init_lfts(v)` and the read/visibility transport of `expand`.
-    sorry
+  obtain ⟨hof, hhp, hpl, hfks⟩ :=
+    Env.selfrefFields_expandFn hwal hg hinv.core.outerFrozen
+      ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩

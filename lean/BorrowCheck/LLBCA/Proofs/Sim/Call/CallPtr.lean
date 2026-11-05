@@ -963,7 +963,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           have hfresh : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr hγΓ
           obtain ⟨hpre, hiγ⟩ := reorganization_freshBelow_sim hfresh hγX hi
           have hopγ := callPtr_bc_op_transfer (γ := γ) hi hstart hop
-          obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes⟩ :=
+          obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes, -⟩ :=
             arguments_sim_framed_namespace (Γ := Γ.freshBelow γ) (ops := [op]) (Ωr := Ωs)
               (υr := fun _ => BC.Value.fnPtr nfn C τs τ_fnout)
               hinj hf (fun c hc' => .assum (Finset.mem_union_left _ (hc hc'))) hty hstart

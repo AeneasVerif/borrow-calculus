@@ -273,9 +273,12 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
       h.pinnedLinks π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
     exact ⟨π_l, vis, α_l, τ_f, τs, hl, BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
-  · -- TODO(selfref): Q5. `frozen_kill_steps` mentions `Γ.frozen` in its premise; the
-    -- restoration only relates `Γ` and `Γ'` by `BC.Ctx.Le` both ways, which does not give
-    -- `Γ'.frozen ⊆ Γ.frozen`.
+  · -- TODO(selfref): Q5/Q6/Q9. `frozen_kill_steps` mentions the frozen set in its premise: in
+    -- the restored caller context `Γ'` the mutable borrows outside the current frame whose
+    -- initial lifetime is frozen during the call (`Γ.frozen`, the caller's whole live set) but
+    -- not in `Γ'` become subject to it. Their kill-steps hold before the call, but the lemma
+    -- receives only the body-end invariant, and `FrameTransport` keeps the BC views and initial
+    -- lifetimes of the caller frames, not the contents of their invisible borrows.
     sorry
 
 /-- Original caller well-formedness supplies frozen provenance for every

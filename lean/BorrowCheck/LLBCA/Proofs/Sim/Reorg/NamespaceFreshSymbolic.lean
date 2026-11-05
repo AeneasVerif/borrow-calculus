@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 
 @[expose] public section
 
@@ -254,12 +255,12 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem Env.selfrefFields_retag {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {tag : Option (SymbolId × Bool)} {lv : Literal} {t : SymbolId}
     (hr : EnvRead Ω π (.lit tag lv)) (hw : EnvWrite Ω π (.lit (some (t, true)) lv) Ω')
+    (hvis : Ω.VisiblePath π)
     (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
-  -- TODO(selfref): Q2/Q5. Only a literal's symbolic tag changes, so `initLfts`, the
-  -- pinned borrows and the mutable borrows are read back unchanged up to that literal;
-  -- missing: invariance of `has_type` of a borrow content under retagging a literal inside it.
-  sorry
+    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' :=
+  Env.selfrefFields_replaceLeaf hr hw hvis (fun e => by cases e with | _ => rfl)
+    (fun e => by cases e with | _ => rfl) (fun he => by cases he) (fun he => by cases he)
+    (fun he => by cases he) rfl (by simp [Value.initLfts]) h
 
 /-- Introducing a globally fresh physical symbol at a leading named literal
     preserves every field of the frozen simulation invariant. -/
@@ -276,14 +277,11 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨0, []⟩ (.lit (some (t, true)) lv)
       ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
     .base rfl (.base rfl rfl) rfl
-  have hsel := Env.selfrefFields_retag hr hw
+  have hsel := Env.selfrefFields_retag hr hw ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
   refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
     hinv.core.outerFrozen.envWrite hr hw
-      (fun a ha => by
-        simp only [Env.consAnonList] at ha ⊢
-        rwa [hw.hidden_eq hr (by simp only [Value.hidden])])
-      (fun _ => trivial)⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2⟩
+      (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -936,6 +934,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hew : EnvWrite Ω π (.lit (some (t, true)) lv) (Ω.update π.pos out) :=
         .base hl hw rfl
       have hsel := Env.selfrefFields_retag (.base hl hread) hew
+        (Env.visiblePath_of_mutable hfind hm hu hn)
         ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
       refine ⟨Ω.update π.pos out, hew,
         ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2⟩⟩
@@ -958,10 +957,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           rw [hnamed] at hbanon
           cases hbanon
       · exact hinv.core.outerFrozen.envWrite (.base hl hread) hew
-          (fun a ha => by
-            simp only [Env.consAnonList] at ha ⊢
-            rwa [hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
-          (fun _ => trivial)
+          (fun _ => by simp [Value.toBC, Value.initLfts, BC.Value.lifetimes])
       · exact hinv.closedCycles.envWrite hew Value.ClosedCycles.lit
           (hp.cycleFreePath hinv.closedCycles)
       · exact Env.BorrowBound.acyclic_of_origin

@@ -147,6 +147,35 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
       HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
 
+/-- The image facts of a cyclic representation: every cyclic mutable loan and every
+    (cyclic) reserved borrow of the old value has, at the same path of the new value,
+    a node of the same kind whose latest future view lies below the old one at the
+    empty index, and every abstract ADT of the old value has, at the same path, a node
+    whose image lies below the abstract one at the empty index. Being index-free, these
+    facts survive every filter of the BC image. The operational representation
+    relation itself requires only shared bounds. -/
+structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (v w : Value) : Prop where
+  cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
+  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
+    ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f) ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
+  crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
+    ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
+  adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {cs : List Value} {d : Value} {ηs ζ φ},
+    Read v P (.adt T n false αs τs cs ηs ζ φ) → Read w P d →
+    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC
+
 end BorrowCheck.LLBCA
 
 end

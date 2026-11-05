@@ -107,7 +107,6 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
     (hv : (Value.activatedResBorrow α p β f child).AllValidLifetimes Γ)
     (hβ : BC.LftLiveNonempty Γ β)
     (ht : (BC.Value.resBorrow reservation promise (some observer) future).AllValidLifetimes Γ)
-    (hanc : child.AnchorsHidden)
     (h : SharedSubtypeVT D Δ Γ (.activatedResBorrow α p β f child)
       (.resBorrow reservation promise (some observer) future)) :
     SharedSubtypeVT D Δ Γ child (.mutBorrow (some observer) future promise) := by
@@ -115,7 +114,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
   | none => cases hβ
   | some β =>
       have hold : SharedSubtypeVT D Δ Γ child (.mutBorrow (some β) f p) :=
-        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD hanc)
+        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
           (hw.2.2.toSharedRec)
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         (BC.Value.AllValidLifetimes.ofUnfoldStep

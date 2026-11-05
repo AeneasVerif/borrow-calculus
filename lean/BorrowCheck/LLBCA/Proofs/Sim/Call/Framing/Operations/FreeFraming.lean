@@ -59,16 +59,13 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 theorem Env.selfrefFields_free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ : Env} {π : Path} {v : Value} {τ_b : BC.Value}
     (hr : EnvRead Ω π (.box v)) (hwl : EnvWrite Ω π (.bot none τ_b) Ω₁)
+    (hvis : Ω.VisiblePath π)
     (h : (Env.consAnonList [] Ω).HiddenPinned ∧
       Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
       Env.FrozenKillSteps D Δ Γ (Env.consAnonList [] Ω)) :
     (Ω₁.pushAnon v).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω₁.pushAnon v) ∧
       Env.FrozenKillSteps D Δ Γ (Ω₁.pushAnon v) := by
-  -- TODO(selfref): Q2/Q5. The box content moves to the stack (its paths lose the place prefix
-  -- and the `deref`); missing are the path-relocation lemmas for `pinned_links` and
-  -- `frozen_kill_steps` and visibility of the relocated paths, as for
-  -- `Env.selfrefFields_assign`.
-  sorry
+  exact Env.selfrefFields_consAnon_unbox (Env.selfrefFields_move hr hwl hvis h)
 
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/
@@ -138,7 +135,9 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         (empty_payloads_var_frozen (by simp [varPayloads])))
   have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
     simpa only [hto_v] using hcompat
-  have hself := Env.selfrefFields_free (place_envRead hpl) hwl ⟨hpin, hlinks, hfks⟩
+  have hself := Env.selfrefFields_free (place_envRead hpl) hwl
+    (Env.visiblePath_of_mutable (Place.findVarPos_of_closed hpl hclosed) hmut hup hnb)
+    ⟨hpin, hlinks, hfks⟩
   have hhidPush : ∀ a, a ∈ (Ω₁.pushAnon v).hidden ↔ a ∈ Ω.hidden := by
     intro a
     have h := Env.mem_hidden_movePlace (place_envRead hpl) hwl (by simp only [Value.hidden])

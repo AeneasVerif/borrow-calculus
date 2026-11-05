@@ -157,7 +157,8 @@ theorem arguments_sim_framed_namespace
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) := by
+      (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) ∧
+      (∀ k ≤ ops.length, Env.HeldPinned ((List.range k).map υs).reverse (Ωs k)) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
@@ -169,11 +170,12 @@ theorem arguments_sim_framed_namespace
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      (∀ k < i, (υs k).toBCWithSymbols ν = υr k) := by
+      (∀ k < i, (υs k).toBCWithSymbols ν = υr k) ∧
+      (∀ k ≤ i, Env.HeldPinned ((List.range k).map υs).reverse (Ωs k)) := by
     intro i hi
     induction i with
     | zero =>
-        refine ⟨fun _ => Ω, fun _ => .lit none ⟨false, .bool false⟩, rfl, ?_, ?_, ?_⟩
+        refine ⟨fun _ => Ω, fun _ => .lit none ⟨false, .bool false⟩, rfl, ?_, ?_, ?_, ?_⟩
         · intro k hk
           omega
         · intro k hk
@@ -182,14 +184,20 @@ theorem arguments_sim_framed_namespace
           exact ⟨hstart.symm, hinv, rfl, hvars⟩
         · intro k hk
           omega
+        · intro k hk
+          have hk0 : k = 0 := by omega
+          subst k
+          intro v hv
+          simp at hv
     | succ i ih =>
-        obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := ih (by omega)
+        obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes, hheldS⟩ := ih (by omega)
         obtain ⟨himage, hinv_i, hframe_i, hvars_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
-        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
-          operand_sim_held_framed_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv, hheld_next⟩ :=
+          operand_sim_held_framed_pinned_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
+            (hheldS i (by omega))
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
@@ -197,7 +205,7 @@ theorem arguments_sim_framed_namespace
         have hlast : ((List.range (i + 1)).map υs').reverse =
             value :: ((List.range i).map υs).reverse := by
           simp [List.range_succ, hprefix i (by omega), υs']
-        refine ⟨Ωs', υs', ?_, ?_, ?_, ?_⟩
+        refine ⟨Ωs', υs', ?_, ?_, ?_, ?_, ?_⟩
         · simpa [Ωs'] using hzero
         · intro k hk op hget
           by_cases hki : k < i
@@ -227,6 +235,14 @@ theorem arguments_sim_framed_namespace
           · have hk' : k = i := by omega
             subst k
             simpa [υs'] using hto
+        · intro k hk
+          by_cases hki : k ≤ i
+          · have hne : k ≠ i + 1 := by omega
+            simpa [Ωs', hne, hprefix k hki] using hheldS k hki
+          · have hk' : k = i + 1 := by omega
+            subst k
+            simp only [Ωs', if_pos rfl, hlast]
+            exact hheld_next
   exact build ops.length (by omega)
 
 /-- The BC image of an environment satisfying the invariant has valid lifetimes. -/

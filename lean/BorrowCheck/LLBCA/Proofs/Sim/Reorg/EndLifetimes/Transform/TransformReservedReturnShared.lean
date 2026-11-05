@@ -442,7 +442,7 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   intro σ hσ
   have hs := BC.Subtype.trans ht (hdecl.mem_subtype hσ)
   have hv := SharedSubtypeVT.trans hD hw
-    (hw.shared_toBC hD (Value.anchorsHidden_storedView_selfref hw)) (hs.toSharedRec)
+    (hw.shared_toBC hD) (hs.toSharedRec)
   exact h.subtypeSteps.sharedSubtype hD ⟨Α, hw⟩ hv
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

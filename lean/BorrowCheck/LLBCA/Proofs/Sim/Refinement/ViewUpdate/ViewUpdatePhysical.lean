@@ -109,7 +109,6 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
             (Values.AllValidLifetimes.get hal.2.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
-            (Values.AnchorsHidden.get hanc.2 i hiSource).anchorsDead
             (hΩ.mutBorrowLinked_of_envRead hr_i)
             (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩

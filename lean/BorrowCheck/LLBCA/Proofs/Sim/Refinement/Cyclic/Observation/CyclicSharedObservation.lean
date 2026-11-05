@@ -153,7 +153,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
         cases cons with
         | false => exact List.eq_nil_of_length_eq_zero (by rw [(hnc rfl).1, hex]; rfl)
         | true => exact (hcons rfl).1
-      exact ⟨[], _, .nil rfl, hr, hs.adt_constructor hT hη⟩
+      exact ⟨[], _, .nil rfl, hr, hs.adt_constructor hT hη hw.foldedHidden⟩
   | derefBox hv hP hp ih
   | derefMutBorrow hv hP hk hp ih
   | derefMutBorrowDerefCapa hv hP hk hle hp ih

@@ -369,6 +369,23 @@ theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
     exact ⟨π', visible, a₀, a, f, ts, ht, hrel⟩
 
 include hloan hborrow hcut hto hwrite in
+/-- The cyclic activation keeps the loan of every pinned mutable borrow. -/
+theorem Env.activateCyclic_pinnedLoans (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω' := by
+  intro π k b₀ p₀ p t c hr
+  rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+      (by simp [Value.activationEndpoint]) with
+    he | he | ⟨π₀, before, hs, he⟩
+  · cases he
+  · cases he
+  · obtain ⟨c₀, rfl, -⟩ := Value.activationEndpoint_pinnedMutBorrow he
+    obtain ⟨π_l', visible, a₀, a, f, ts, hl⟩ := hpin hs
+    obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hl
+      (by intro he; cases he) (by intro he; cases he)
+    have he := Value.activationEndpoint_mutLoan he
+    subst after
+    exact ⟨π', visible, a₀, a, f, ts, ht⟩
+
+include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k Α' a f ts}, EnvRead Ω' π (.cyclicMutLoan visible k Α' a f ts) →
       ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧ HasType D Δ Γ ∅ c f := by
@@ -485,6 +502,25 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
         (by intro he; cases he) (by intro he; cases he)
       obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he
       exact ⟨π', visible, b_l, f', ts', c', ht, by simpa only [HasType, hc] using htype₀, hf⟩
+
+include hloan hborrow hcut hto hwrite in
+/-- A nested reserved activation keeps `pinned_links`: every pinned mutable borrow keeps its
+    header and the BC image of its content. -/
+theorem Env.activateCyclic_pinnedLinksAt (hpin : Env.PinnedLinksAt D Δ Γ Ω) :
+    Env.PinnedLinksAt D Δ Γ Ω' := by
+  intro π k b₀ p₀ p t c hr
+  rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+      (by simp [Value.activationEndpoint]) with
+    he | he | ⟨π₀, before, hs, he⟩
+  · cases he
+  · cases he
+  · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_pinnedMutBorrow he
+    obtain ⟨π_l', visible, a, f, ts, hl, hpf, htype⟩ := hpin hs
+    obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hl
+      (by intro he; cases he) (by intro he; cases he)
+    have he := Value.activationEndpoint_mutLoan he
+    subst after
+    exact ⟨π', visible, a, f, ts, ht, hpf, by simpa only [HasType, hc] using htype⟩
 
 end Nested
 

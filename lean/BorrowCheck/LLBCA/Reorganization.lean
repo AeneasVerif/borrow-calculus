@@ -95,6 +95,28 @@ def Env.ClosedCycles (Ω : Env) : Prop :=
 def Env.VisiblePath (Ω : Env) (π : Path) : Prop :=
   ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.VisibleAlong π.projs
 
+/-- `π` lies inside a folded value of `Ω` hiding `α₀`: a strict prefix of `π` reads a folded
+    ADT value whose hidden lifetimes contain `α₀` (`doc/Proofs/llbca.typ`, § Self-referential
+    values, *Frozen kill-steps*). -/
+def Env.InsideFoldedHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (e : PathElem) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ e :: S ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∈ ηs
+
+/-- `π` is visible in a folded value of `Ω` not hiding `α₀`: a strict prefix of `π` reads a
+    folded ADT value whose hidden lifetimes do not contain `α₀`, and the rest of `π` is a field
+    `k` followed by a visible position of the `k`-th field (`doc/Proofs/llbca.typ`,
+    § Self-referential values, *Frozen kill-steps*). -/
+def Env.InsideFoldedNotHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
+    υ.VisibleAlong S
+
 /-- `π` lies outside the current frame of `Ω`. -/
 def Env.OutsideCurFrame (Ω : Env) (π : Path) : Prop :=
   Ω.curFrame.bindings.length ≤ π.pos
@@ -113,15 +135,18 @@ def Env.PinnedLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : 
 
 /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)`: a mutable borrow at a path that is not visible, whose
     initial lifetime is hidden, or lies outside the current frame and is not frozen, keeps its
-    kill-step; a dead one keeps it with its initial lifetime live (`doc/Proofs/llbca.typ`,
+    kill-step; a dead one keeps it with its initial lifetime live, and so does a live one that
+    becomes visible when a folded value not hiding its initial lifetime is unfolded; a live one
+    inside a folded value hiding its initial lifetime is exempt (`doc/Proofs/llbca.typ`,
     § Self-referential values, *Frozen kill-steps*). -/
 @[typst "pfrozenkillsteps" [true, true, true, true] false]
 def Env.FrozenKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) →
-    (α = none → HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
+    (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) ∧
+    (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
+    (α = none ∨ Ω.InsideFoldedNotHiding π_b α₀ → HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p) ∧
     (α ≠ none → HasType D Δ ((Γ.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)
 
 abbrev Values.noLifetimeFor
@@ -1138,9 +1163,9 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-Forget-MutableBorrow: forget a live mutable borrow, whose kill-step may
-      fold `n` constructor applications of its current value, at the value paths
-      `Π_k`, hiding the lifetimes `H`. The lists `vs` (`v_0, …, v_n`), `us` and
-      `us'` and the lengths `n + 1`, `n` and `n` are Lean-only artefacts for the
+      fold `n` constructor applications with existential lifetimes of its current value,
+      at the value paths `Π_k`, hiding the lifetimes `H`. The lists `vs` (`v_0, …, v_n`),
+      `us` and `us'` and the lengths `n + 1`, `n` and `n` are Lean-only artefacts for the
       indexed families of the reference. -/
   | forgetMutBorrow : ∀ {p : BC.Place} {π : Path} {ℓ : LoanId} {β₀ β : Lifetime}
       {τ_p_0 τ_p : BC.Value} {v₀ : Value} {n : Nat}
@@ -1158,6 +1183,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
         Write vs[k] Pis[k] us'[k] vs[k + 1]) →
+      (∀ k (hk : k < n), γss[k] ≠ []) →
       γss.flatten.Nodup →
       H ⊆ Γ.live →
       H ∩ Γ.frozen = ∅ →

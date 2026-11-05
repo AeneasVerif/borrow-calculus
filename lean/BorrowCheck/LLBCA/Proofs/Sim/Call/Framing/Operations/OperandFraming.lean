@@ -49,14 +49,15 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.AnonPinnedStep (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
+  obtain ⟨Ω', v, he, hi, hb, ht, hstep⟩ :=
     opMove_sim_held_of_namespace hinj hinv hacc hmv hwr
   have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
     hinv.closedCycles he
   exact ⟨Ω', v, he, hi, hb, ht,
     by simpa only [outFrames_consAnonList] using hout,
-    move_operand_var_frozen hvars he⟩
+    move_operand_var_frozen hvars he, hstep⟩
 
 theorem literal_operand_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
@@ -182,7 +183,7 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
-    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, -⟩ :=
       opMove_sim_held_framed_of_namespace hinj hinv hP.2 hacc hm hw
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
@@ -206,7 +207,7 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
-  · intro Ω vals T n αs τargs ηs ζ φ hP
+  · intro Ω vals T n αs τargs hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
 
@@ -237,6 +238,85 @@ theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Ω', v, he, hi, hb, ht,
     (outFrames_consAnonList (v :: held) Ω').symm.trans hout, hv⟩
 
+/-- `operand_choices_framed_of_namespace`, also keeping `hidden_pinned` of the held values above
+    the base depth `N`. -/
+theorem operand_choices_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {ν : SymbolId → SymbolId} (saved : Env) (N : Nat)
+    (hinj : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ₀) :
+    OperandRealizationWithNamespace D Δ Γ ν (fun Ω =>
+      (Ω.outFrames = saved ∧
+        ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.AnonPinnedAbove N Ω) := by
+  constructor
+  · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hstep⟩ :=
+      opMove_sim_held_framed_of_namespace hinj hinv hP.1.2 hacc hm hw
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1.1))
+    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, hstep _ hP.2⟩
+  · intro held Ω p τ τ' π hinv hP hacc hc
+    obtain ⟨v, he, hi, ht, hv⟩ :=
+      opCopy_sim_held_framed_of_namespace hinj hf hcs hty hinv hP.1.2 hacc hc
+    exact ⟨Ω, v, he, hi, rfl, ht, ⟨hP.1.1, hv⟩,
+      opCopy_anonPinnedStep_of_namespace hinj he hinv.hiddenWf hacc hc ht _ hP.2⟩
+  · intro held Ω lv hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opLit_sim_held_framed_of_namespace (lv := lv) ν hinv hP.1.2
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1.1))
+    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, EvalOp.lit_anonPinnedStep he _ hP.2⟩
+  · intro held Ω lv hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opLiteralValue_sim_held_framed_of_namespace (lv := lv) ν hinv hP.1.2
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1.1))
+    exact ⟨Ω', v, he, hi, hb, ht, ⟨hframes, hv⟩, EvalOp.lit_anonPinnedStep he _ hP.2⟩
+  · intro Ω vals hP
+    exact ⟨⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1.1,
+      stack_pack_var_frozen (by simp [varPayloads]) hP.1.2⟩, hP.2.pack_tuple⟩
+  · intro Ω vals T n αs τargs hP
+    exact ⟨⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1.1,
+      stack_pack_var_frozen (by simp [varPayloads]) hP.1.2⟩, hP.2.pack_cons⟩
+
+/-- `operand_sim_held_framed_of_namespace`, also giving the held-value fact of the result. -/
+theorem operand_sim_held_framed_pinned_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {ν : SymbolId → SymbolId}
+    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    (hinj : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ₀)
+    (hbc : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+      (operandWithSymbols ν op) τ Ω_r')
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hp : Env.HeldPinned held Ω) :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.HeldPinned (v :: held) Ω' := by
+  rw [operandWithSymbols_eq_self] at hbc
+  obtain ⟨Ω', v, he, hi, hb, ht, ⟨hout, hv⟩, hP⟩ :=
+    operand_sim_held_realization_of_namespace
+      (operand_choices_framed_pinned_of_namespace Ω.outFrames Ω.bindings.length hinj hf hcs hty)
+      hbc hinv rfl ⟨⟨outFrames_consAnonList held Ω, hvars⟩,
+        Env.AnonPinnedAbove.of_heldPinned hp⟩
+  have hlen : Ω'.bindings.length = Ω.bindings.length := by
+    have h := EvalOp.bindings_length he
+    simp only [Env.bindings_consAnonList, List.length_append] at h
+    omega
+  rw [← hlen] at hP
+  exact ⟨Ω', v, he, hi, hb, ht,
+    (outFrames_consAnonList (v :: held) Ω').symm.trans hout, hv, hP.heldPinned⟩
+
 /-- Select all primitive witnesses needed by the actual arbitrary-operand
 recursion. Its additional predicate records the literal complete caller tail,
 not merely a marker shape, and original opaque-payload provenance. -/
@@ -254,7 +334,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hacc
     have hwν : BC.EnvWrite (Ω.toBCWithSymbols id) π (.bot τ) Ω_r' := by
       simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hw
-    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, -⟩ :=
       opMove_sim_held_framed_of_namespace Function.injective_id hinv hP.2 haccν hm hwν
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
@@ -284,7 +364,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
-  · intro Ω vals T n αs τargs ηs ζ φ hP
+  · intro Ω vals T n αs τargs hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
 

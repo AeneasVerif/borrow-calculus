@@ -404,10 +404,11 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         simp only [Option.toList_none, List.flatMap_nil, BC.LftCtx.extend_nil_nil] at hf
         exact forgotten_shape hD (Values.WellFormed.get hw.adt_values i hi)
           (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) hf
-      · /- TODO(selfref): P8. The fields of a folded value with hidden lifetimes or an anchor
+      · /- TODO(selfref): P8. By `W` (`ζ^? ≠ ∅ ⇒ η⃗ ≠ []`) this case is `η⃗ ≠ []`. The fields
            are forgettable in `Γ_h = Γ ∪ {η⃗, ζ ≤ η⃗}` only (Forgettable-Adt), while their
-           well-formedness and validity are stated in `Γ`; the move shape of the fields
-           needs the two in one context. -/
+           well-formedness and validity are stated in `Γ`; the move shape of the fields needs
+           the two in one context: `forgotten_shape` must conclude in the field context `Γ_h`
+           (R2 lemma package, `reports/bc3-anchor-investigation.md` §4.3). -/
         sorry
   | bot hv =>
       rename_i ov τ

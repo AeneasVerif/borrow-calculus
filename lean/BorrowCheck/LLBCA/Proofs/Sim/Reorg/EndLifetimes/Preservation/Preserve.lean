@@ -2647,6 +2647,24 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field i | ifThenElse => simp [Value.childAt] at hchild)
       rfl rfl trivial trivial hlinks.cyclicLinks
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.ofChildren
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true])
+      (fun e c hc => by
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst c
+            exact ⟨_, rfl, hlinks.pinnedMutBorrowTargets⟩
+        | var | deref | ifThenElse | cycle | bot | field => simp [Value.childAt] at hc)
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.ofChildren
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true])
+      (fun e c hc => by
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst c
+            exact ⟨_, rfl, hlinks.pinnedMutBorrowOrigins⟩
+        | var | deref | ifThenElse | cycle | bot | field => simp [Value.childAt] at hc)
   }
   · constructor
     intro Q vis ℓ γ₀ γ σ_f σs hread
@@ -2915,6 +2933,8 @@ structure Value.EndTransform
     ∀ {ℓ ℓ' : LoanId},
       target.BorrowEdge ℓ ℓ' →
       source.BorrowEdge ℓ ℓ'
+  pinnedMutBorrowTargets : source.PinnedMutBorrowTargets D Δ Γ target
+  pinnedMutBorrowOrigins : source.PinnedMutBorrowOrigins target
 private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} (hD : D.WellFormed)
@@ -2984,6 +3004,8 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     reservedRecords := Value.ReservedRecordsR.of_subtype (fun _ => .refl) hsub
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
+    pinnedMutBorrowTargets := hsub.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := hsub.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · constructor
@@ -3347,6 +3369,63 @@ private theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
             exact hlook)
             hinner,
           rfl, rfl, rfl⟩
+
+private theorem Env.RootEndTransform.pinnedMutBorrowTarget {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+      changed binder source target)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π' : Path) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c) ∧
+      BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ v'_c.toBC v_c.toBC := by
+  cases hread with
+  | @base root hlook hinner =>
+      by_cases hpos : π.pos = changed
+      · cases hpos
+        have hroot : root = source :=
+          Option.some.inj
+            (hlook.symm.trans h.sourceLookup)
+        subst root
+        obtain ⟨Q', τ'_p, τ'_c, v'_c, htarget, _, hpromise, hcontent⟩ :=
+          h.transform.pinnedMutBorrowTargets.readC hinner
+        exact ⟨⟨π.pos, Q'⟩, τ'_p, τ'_c, v'_c, .base h.targetLookup htarget, hpromise, hcontent⟩
+      · exact ⟨π, τ_p, τ_c, v_c,
+          .base (by
+            rw [h.lookup_ne hpos]
+            exact hlook)
+            hinner,
+          .refl rfl, .refl rfl⟩
+
+private theorem Env.RootEndTransform.pinnedMutBorrowOrigin {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+      changed binder source target)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c)) :
+    ∃ (π₀ : Path) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c) ∧
+      π₀.pos = π.pos ∧
+      PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
+  cases hread with
+  | @base root hlook hinner =>
+      by_cases hpos : π.pos = changed
+      · cases hpos
+        have hroot : root = target :=
+          Option.some.inj
+            (hlook.symm.trans h.targetLookup)
+        subst root
+        obtain ⟨Q₀, β₀, σ_p, σ_c, w_c, hsource, htrace⟩ :=
+          h.transform.pinnedMutBorrowOrigins.read hinner
+        exact ⟨⟨π.pos, Q₀⟩, β₀, σ_p, σ_c, w_c, .base h.sourceLookup hsource, rfl, htrace⟩
+      · exact ⟨π, α₀, τ_p, τ_c, v_c,
+          .base (by
+            rw [← h.lookup_ne hpos]
+            exact hlook)
+            hinner,
+          rfl, rfl⟩
 
 theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -3715,10 +3794,41 @@ theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
       hrelated.1,
       BC.Subtype.trans
         hpromise hrelated.2⟩
-  · -- TODO(selfref): Q3. `Env.RootEndTransform` has no clause locating the image of a pinned
-    -- mutable borrow (`ReorgEnd-PinnedMutableBorrow*` kill rules), so the partner of a surviving
-    -- mutable loan cannot be followed through the transform.
-    sorry
+  · obtain ⟨π_b', τ_p', τ_c', v_c', hborrow', hpromise, -⟩ :=
+      h.pinnedMutBorrowTarget hborrow
+    exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p', v_c', .inr ⟨τ_c', hα, hborrow'⟩,
+      hrelated.1, BC.Subtype.trans hpromise hrelated.2⟩
+
+/-- A root end-transform keeps the loan of every pinned mutable borrow. -/
+theorem Env.RootEndTransform.pinnedLoans {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+      changed binder source target)
+    (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω' := by
+  intro π_b' ℓ α₀ τ_p_0 τ_p τ_c v_c hborrow'
+  obtain ⟨π_b, β₀, σ_p, σ_c, w_c, hborrow, -, -⟩ := h.pinnedMutBorrowOrigin hborrow'
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan⟩ := hpin hborrow
+  obtain ⟨π_l', vis', α_l', τs', hloan', -⟩ := h.mutLoanTarget hloan
+  exact ⟨π_l', vis', α_l₀, α_l', τ_f, τs', hloan'⟩
+
+/-- A root end-transform keeps `pinned_links`, given the unicity of borrows afterwards. -/
+theorem Env.RootEndTransform.pinnedLinksAt {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+      changed binder source target)
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω' π v → EnvRead Ω' π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
+    (hlinks : Env.PinnedLinksAt D Δ Γ Ω) : Env.PinnedLinksAt D Δ Γ Ω' := by
+  refine hlinks.transport
+    (Env.pinnedOrigin_of_target (fun hr => ?_) (fun hr => h.pinnedMutBorrowTarget hr) huniq)
+    (fun _ hloan => ?_)
+  · obtain ⟨π₀, β₀, σ_p, σ_c, w_c, hr₀, -, -⟩ := h.pinnedMutBorrowOrigin hr
+    exact ⟨π₀, β₀, σ_p, σ_c, w_c, hr₀⟩
+  · obtain ⟨π_l', vis', α_l', τs', hloan', -⟩ := h.mutLoanTarget hloan
+    exact ⟨π_l', vis', α_l', τs', hloan'⟩
 
 theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -4177,14 +4287,6 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π := by
   have hreserved := h.reservedRecordsRel
-  have pinned : ∀ {π π' : Path} {ℓ : LoanId} {v' : Value} {α₀ : Lifetime}
-      {τ_p₀ τ_p τ_c : BC.Value} {w : Value},
-      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) → EnvRead Ω' π' v' →
-      v'.mutBorrowId = some ℓ → π' = π := by
-    -- TODO(selfref): Q3. `Env.RootEndTransform` has no clause pulling a pinned mutable borrow
-    -- of the output back to the input (`Value.EndTransform` lacks PMB origins), so uniqueness
-    -- of its loan identifier cannot be transported.
-    sorry
   have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω' π v → v.mutBorrowId = some ℓ →
       (∀ α₀ τ_p₀ τ_p τ_c w, v ≠ .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) →
@@ -4210,6 +4312,35 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
     · obtain ⟨π₀, β₀, ts₀, g₀, f₀, hr, hf, hpos, ht⟩ := hreserved.cyclicResBorrow_origin hread
       exact ⟨π₀, _, hr, rfl, rfl, hpos, ht⟩
     · exact absurd rfl (hnp _ _ _ _ _)
+  have pinned : ∀ {π π' : Path} {ℓ : LoanId} {v' : Value} {α₀ : Lifetime}
+      {τ_p₀ τ_p τ_c : BC.Value} {w : Value},
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w) → EnvRead Ω' π' v' →
+      v'.mutBorrowId = some ℓ → π' = π := by
+    intro π π' ℓ v' α₀ τ_p₀ τ_p τ_c w hread hread' hid'
+    obtain ⟨π₀, β₀, σ_p, σ_c, w₀, hsource, hpos, htrace⟩ := h.pinnedMutBorrowOrigin hread
+    by_cases hp' : ∃ α'₀ τ'_p₀ τ'_p τ'_c w', v' = .pinnedMutBorrow ℓ α'₀ τ'_p₀ τ'_p τ'_c w'
+    · obtain ⟨α'₀, τ'_p₀, τ'_p, τ'_c, w', rfl⟩ := hp'
+      obtain ⟨π₀', β'₀, σ'_p, σ'_c, w'₀, hsource', hpos', htrace'⟩ :=
+        h.pinnedMutBorrowOrigin hread'
+      have hsourceEq : π₀' = π₀ := hwf.borrowUnique hsource hsource' rfl rfl
+      subst hsourceEq
+      exact EnvRead.pinnedMutBorrow_paths_eq_of_trace hread hread'
+        (by rw [← hpos, ← hpos']) (by rw [← htrace, ← htrace'])
+    · push Not at hp'
+      obtain ⟨π₀', v₀', hsource', hid₀', hkind', _, _⟩ := pullback hread' hid' hp'
+      have hsourceEq : π₀' = π₀ := hwf.borrowUnique hsource hsource' rfl hid₀'
+      subst hsourceEq
+      have hvalue := EnvRead.det hsource hsource'
+      subst hvalue
+      rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+        ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
+        ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
+        ⟨_, _, _, _, _, rfl⟩
+      · simp [Value.borrowKindIdx] at hkind'
+      · simp [Value.borrowKindIdx] at hkind'
+      · simp [Value.borrowKindIdx] at hkind'
+      · simp [Value.borrowKindIdx] at hkind'
+      · exact absurd rfl (hp' _ _ _ _ _)
   intro π π' ℓ v v' hread hread' hid hid'
   by_cases hp : ∃ α₀ τ_p₀ τ_p τ_c w, v = .pinnedMutBorrow ℓ α₀ τ_p₀ τ_p τ_c w
   · obtain ⟨_, _, _, _, _, rfl⟩ := hp

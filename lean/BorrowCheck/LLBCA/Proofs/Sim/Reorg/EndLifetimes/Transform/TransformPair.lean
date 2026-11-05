@@ -211,6 +211,30 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         simpa only [List.getElem_set_self (by simpa using hi), hget] using h.reservedRecords
       · rw [List.getElem_set_ne (fun he => hji he.symm)]
         exact Value.ReservedRecordsR.refl (fun _ => .refl) _
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.ofChildren
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true])
+      (fun e c hc => by
+        cases e with
+        | field j =>
+            simp only [Value.childAt] at hc ⊢
+            by_cases hji : j = i
+            · subst j
+              rw [hlookup] at hc
+              cases hc
+              exact ⟨target, by simp [hi], h.pinnedMutBorrowTargets⟩
+            · exact ⟨c, by rw [List.getElem?_set_ne (Ne.symm hji)]; exact hc,
+                Value.PinnedMutBorrowTargets.refl⟩
+        | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc)
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.ofChildren
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true])
+      (fun e c' hc' => by
+        cases e with
+        | field j =>
+            simp only [Value.childAt] at hc' ⊢
+            rcases List.set_lookup_cases hi hc' with ⟨rfl, rfl⟩ | ⟨_, hs⟩
+            · exact ⟨source, hlookup, h.pinnedMutBorrowOrigins⟩
+            · exact ⟨c', hs, Value.PinnedMutBorrowOrigins.self⟩
+        | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc')
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -786,6 +810,30 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
         simpa only [List.getElem_set_self (by simpa using hi), hget] using h.reservedRecords
       · rw [List.getElem_set_ne (fun he => hji he.symm)]
         exact Value.ReservedRecordsR.refl (fun _ => .refl) _
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.ofChildren
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true])
+      (fun e c hc => by
+        cases e with
+        | field j =>
+            simp only [Value.childAt] at hc ⊢
+            by_cases hji : j = i
+            · subst j
+              rw [hlookup] at hc
+              cases hc
+              exact ⟨target, by simp [hi], h.pinnedMutBorrowTargets⟩
+            · exact ⟨c, by rw [List.getElem?_set_ne (Ne.symm hji)]; exact hc,
+                Value.PinnedMutBorrowTargets.refl⟩
+        | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc)
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.ofChildren
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true])
+      (fun e c' hc' => by
+        cases e with
+        | field j =>
+            simp only [Value.childAt] at hc' ⊢
+            rcases List.set_lookup_cases hi hc' with ⟨rfl, rfl⟩ | ⟨_, hs⟩
+            · exact ⟨source, hlookup, h.pinnedMutBorrowOrigins⟩
+            · exact ⟨c', hs, Value.PinnedMutBorrowOrigins.self⟩
+        | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc')
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap

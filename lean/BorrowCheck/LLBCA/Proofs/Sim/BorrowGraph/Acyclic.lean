@@ -114,6 +114,29 @@ Statement/block simulation, including function calls, depends on these results:
 `Eval-Assign` on the first, and reorganization steps on the second.
 There is no remaining CALL-specific admission. -/
 
+/-- Writing a held value without zero-distance loans at a mutable place, and keeping the
+    displaced value anonymously, preserves counted acyclicity. -/
+theorem Env.BorrowDepAcyclic.assign_restore_of_zeroLoans {Γ : LftCtx}
+    {Ω₁ Ω₂ : Env} {p : BC.Place} {v_rv v_dest : Value} {π_dest : Path}
+    (ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic) (hzero : v_rv.zeroLoans = [])
+    (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
+    (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
+    (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
+  have hb : (Env.consAnon v_rv Ω₁).BorrowBound
+      (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) :=
+    (Env.consAnon v_rv Ω₁).borrowBound_self
+  obtain ⟨hvalue, henv⟩ := Env.borrowBound_consAnon_iff.mp hb
+  have hdest := hpl.read_at_output
+  have hout : (Env.consAnon v_dest Ω₂).BorrowBound
+      (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) := by
+    apply Env.borrowBound_consAnon_iff.mpr
+    refine ⟨henv.read hdest, ?_⟩
+    exact henv.write hwrite hdest
+      (fun _ _ => by simp [Value.ZeroBound, hzero]) hvalue
+  intro ℓ n hd
+  exact (Env.BorrowDepAcyclic.pushAnon_of_consAnon
+    (hout.acyclic_of_origin ha)) hd
+
 /-- **`Eval-Assign` preserves the counted invariant.**
 
     The held post-rvalue simulation invariant supplies counted acyclicity.
@@ -139,22 +162,8 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     simp [Env.consAnonList, Env.bindings_consAnon]
   have hzero := hrv.zeroLoans ((hwf.bindingsWf _ hmem).to_allowDead hwf.declsWf)
     (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
-  have ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic :=
-    hinv₁.borrowDepAcyclic
-  have hb : (Env.consAnon v_rv Ω₁).BorrowBound
-      (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) :=
-    (Env.consAnon v_rv Ω₁).borrowBound_self
-  obtain ⟨hvalue, henv⟩ := Env.borrowBound_consAnon_iff.mp hb
-  have hdest := hpl.read_at_output
-  have hout : (Env.consAnon v_dest Ω₂).BorrowBound
-      (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) := by
-    apply Env.borrowBound_consAnon_iff.mpr
-    refine ⟨henv.read hdest, ?_⟩
-    exact henv.write hwrite hdest
-      (fun _ _ => by simp [Value.ZeroBound, hzero]) hvalue
   intro ℓ n hd
-  exact (Env.BorrowDepAcyclic.pushAnon_of_consAnon
-    (hout.acyclic_of_origin ha)) hd
+  exact Env.BorrowDepAcyclic.assign_restore_of_zeroLoans hinv₁.borrowDepAcyclic hzero hpl hwrite hd
 
 /-- **Reorganization preserves the counted invariant.**
 

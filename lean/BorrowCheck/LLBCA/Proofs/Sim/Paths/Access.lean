@@ -714,15 +714,6 @@ theorem Env.HiddenWf.held_toBC_of_valid {Γ : LftCtx} {Ω : Env} {v : Value}
   rw [hhw.2.1] at hm
   exact Finset.notMem_empty a hm
 
-/-- TODO(selfref): P15. The BC view of an rvalue result of the simulation is valid in `Γ`: its
-    lifetimes come from the statement (checked live by BC) or from the BC views of named
-    bindings, which `hidden_wf` and `all_valid` place in `lifetimes(Γ)`. The invariant does not
-    record this for held values, so it is stated on the evaluation. -/
-theorem EvalRv.toBC_valid_selfref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {rv : BC.Rvalue}
-    {v : Value} (_hinv : Env.SimInvariant D Δ Γ [] Ω) (_hrv : EvalRv D Δ Γ Ω rv v Ω') :
-    ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes := by
-  sorry
-
 end BorrowCheck.LLBCA
 
 end

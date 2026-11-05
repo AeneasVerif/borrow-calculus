@@ -54,8 +54,8 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     OpSimHeldWith D Δ Γ P held Ω (.lit lv) (.lit (.val lv)) Ω.toBC
   tuple : ∀ {Ω vals}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.tuple vals) Ω)
-  cons : ∀ {Ω vals T n αs τargs} {ηs ζ φ}, P (Env.consAnonList vals.reverse Ω) →
-    P (Env.consAnon (.adt T n true αs τargs vals ηs ζ φ) Ω)
+  cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →
+    P (Env.consAnon (.adt T n true αs τargs vals [] none false) Ω)
 
 /-- The same runtime witness, interpreted in one fixed physical namespace. -/
 def OpSimHeldWithNamespace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
@@ -95,7 +95,7 @@ structure OperandRealizationWithNamespace (D : BC.DeclCtx) (Δ : TyVarCtx)
       (Ω.toBCWithSymbols ν)
   tuple : ∀ {Ω vals}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.tuple vals) Ω)
-  cons : ∀ {Ω vals T n αs τargs} {ηs ζ φ}, P (Env.consAnonList vals.reverse Ω) →
-    P (Env.consAnon (.adt T n true αs τargs vals ηs ζ φ) Ω)
+  cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →
+    P (Env.consAnon (.adt T n true αs τargs vals [] none false) Ω)
 
 end BorrowCheck.LLBCA

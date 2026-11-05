@@ -6,28 +6,15 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditionalConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
 public import BorrowCheck.BC.Proofs.SymbolsEnding
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Rename
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldSubtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHide
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RenameInv
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-/- TODO(selfref): the frame transport of a reveal in a callee (Reorg-Unfold, and Eval-Match-Adt
-   on a declaration with existential lifetimes). A reveal renames hidden names of a folded value
-   globally (`ρ · Ω`) into fresh lifetimes of `Γ'`, which are live and not frozen. Names hidden
-   at the call may occur in the caller's frames, at positions BC does not see (leftovers,
-   contents of bottoms, of cyclic values and of folded values, pinned views), so after the reveal
-   `outer_frozen(Γ', Ω')` fails for them: the "framing rule" only exempts hidden lifetimes. This
-   is the cross-frame problem of `reports/dbsl-design.md` (§0, the four items common to both
-   options: B-end, ending every dead shared borrow first, `frozen_kill_steps` (§2.8) and the
-   framing exception for BC-invisible positions (§2.7)), queued after the build is green. Every
-   reveal site takes its frame transport from this lemma; it is false under the current
-   invariant. -/
-theorem Env.OuterFramesFrozen.reveal_selfref {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
-    {ρ : Lifetime → Lifetime} (_h : Env.OuterFramesFrozen Γ Ω)
-    (_hρ : ∀ a, a ∉ Ω.hidden → ρ a = a) (_hfrozen : Γ'.frozen = Γ.frozen)
-    (_hout : Ω'.outFrames = (Ω.rename ρ).outFrames) :
-    Env.OuterFramesFrozen Γ' Ω' := by
-  sorry
 
 theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
@@ -486,20 +473,84 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
       (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
         Ω'.toBCWithSymbols σ' = Ω_r') := by
   cases hbc with
-  | fold =>
-      /- TODO(selfref): Reorg-Fold hides the existential lifetimes `γ⃗` of a constructor
-         application (`Γ' = kill(Γ, {γ⃗})`); LLBCα has no folded ADT value with hidden
-         lifetimes yet, so simulating it needs the LLBCα design for self-referential types. -/
-      sorry
-  | unfold =>
-      /- TODO(selfref): Reorg-Unfold reveals the existential lifetimes of a structure as fresh
-         lifetimes (P6); its frame transport is `Env.OuterFramesFrozen.reveal_selfref`. -/
-      sorry
-  | forgetMutBorrow =>
-      /- TODO(selfref): Reorg-Forget-MutableBorrow folds constructor applications of the
-         current along borrow-free paths while forgetting the borrow, hiding the lifetimes
-         `H`; simulating it needs the LLBCα design for self-referential types. -/
-      sorry
+  | @fold p π τ τ' γs hacc hfold hlive hfrz hcons hend hwrite hΓ hvalid =>
+      by_cases hγ : γs = []
+      · /- A fold hiding no lifetime is Subtype-Cons-Adt at a place reached with `mut`, i.e. a
+           BC Reorg-Subtype step. -/
+        subst hγ
+        rw [hΓ, List.toFinset_nil, killSet_emptyset_eq] at hvalid ⊢
+        exact reorganization_subtype_simWithSymbols hinjective hinv
+          (bcEnvSubtype_of_access_write hacc hwrite (bcFold_nil_subtype hfold)) hvalid hD
+      · have hh : HideCtx Γ γs := ⟨hlive, hfrz, hcons⟩
+        subst hΓ
+        obtain ⟨Ω', hr, hi, hs⟩ := reorganization_fold_hide_sim hinjective hh
+          (hinv.equiv hh.le_base hh.base_le) hacc hfold (hend hγ) hwrite hvalid
+        have heq : DirectReorg D Δ Γ Ω (hideBase Γ γs) Ω := .equiv hh.le_base hh.base_le rfl
+        exact ⟨Ω', Relation.ReflTransGen.head (b := (hideBase Γ γs, Ω)) heq hr, hi, hs⟩
+  | @unfold p π T αs τs T_d γs hacc hT hone hfresh hΓ hwrite =>
+      by_cases hex : T_d.ctorExists 0 = []
+      · /- Unfolding a structure without existential lifetimes reveals nothing: it is
+           Subtype-Adt-Struct at a place reached with `mut`, i.e. a BC Reorg-Subtype step. -/
+        have hγ : γs = [] :=
+          List.eq_nil_of_length_eq_zero (by rw [hfresh.1, hex, List.length_nil])
+        subst hγ
+        rw [hΓ, BC.LftCtx.extend_nil_nil]
+        have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+        have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
+        have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
+        obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
+        have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
+          Ω.toBCWithSymbols_congr_of_symbols hη
+        have haccη := hacc
+        rw [← hinput] at haccη
+        have hwfa := access_toBCWithSymbols_wellFormed η hw haccη
+        simp only [BC.Value.WellFormedL] at hwfa
+        obtain ⟨⟨T_d', hT', hlenα, -⟩, -⟩ := hwfa
+        obtain rfl := hT.unique hT'
+        have hva := BC.Value.AllValidLifetimes_adt.mp (access_toBCWithSymbols_valid η hw hhw haccη)
+        have hroot : BC.Env.AllValidLifetimes Γ (Ω.toBCWithSymbols σ) := by
+          intro q hq
+          obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+          exact (allValidLifetimes_substSymbols σ Γ r.2).mpr (bindings_toBC_allValid hw hhw r hr)
+        have hnew : (BC.Value.cons T 0 τs
+            (T_d.fieldTypes 0 αs τs (([] : List BC.Lifetime).map some))).AllValidLifetimes Γ :=
+          BC.Value.AllValidLifetimes_cons.mpr fun υ hυ =>
+            BC.TypeDecl.fieldTypes_allLive hD hT
+              (fun α hα => BC.LftLiveOptV_ofOpt.mp (hva.1 _ (List.mem_map_of_mem hα))) hva.2 0
+              (by simp) hυ
+        exact reorganization_subtype_simWithSymbols hinjective hinv
+          (bcEnvSubtype_of_access_write hacc hwrite
+            (bcUnfold_nil_subtype hT hone hex (by simpa using hlenα.symm)))
+          (bcEnvWrite_allValid hwrite hroot hnew) hD
+      · /- TODO(selfref): Reorg-Unfold of a structure with existential lifetimes. The reveal's
+           renaming is handled by `unfold_reveal_reduce` (Reorg/RenameInv: Reorg-SubstLifetimes
+           mapping `η⃗` to BC's `γ⃗`, then LLBCα Reorg-Unfold with `η⃗ = γ⃗`, identity renaming), so
+           no equivariance of `sim_inv` under `ρ · Ω` is needed. Missing: (i) the LLBCα value
+           at the BC place is a folded ADT `Adt(T, 0, false, αs, τs, υs, η⃗, ∅, φ)`
+           (`access_toBC_mut_supported_of_namespace`; excluded: a hidden `SL`/`RL`/`CRL` wrapper
+           whose BC view is the ADT); (ii) `sim_inv` in `Γ ∪ {γ⃗, ∅}` after the plain unfold
+           write (the reverse of `fold_hide_sim`; the newly visible borrows must have their
+           initial lifetimes unhidden or be pinned first, policy P fix (a)); (iii) Reorg-Subtype
+           from the normalized fields and layouts to BC's `fieldTypes(0, αs, τs, γ⃗)`. -/
+        sorry
+  | @forgetMutBorrow p π β τ_p τ_c n Pis γss τs υs υs' H hacc hlenPi hlenγ hlenτ hlenυ hlenυ'
+      h0 hH hsteps hnd hlive hfrz hβ hcons hdisj hend hkill hforg hwrite hΓ hvalid =>
+      by_cases hHe : H = ∅
+      · /- Forgetting a borrow hiding no lifetime: its folds hide nothing, so they are
+           Subtype-Cons-Adt along borrow-free paths, and the forget is Subtype-Bot at a place
+           reached with `mut`, i.e. a BC Reorg-Subtype step. -/
+        subst hHe
+        rw [hΓ, killSet_emptyset_eq] at hvalid ⊢
+        exact reorganization_subtype_simWithSymbols hinjective hinv
+          (bcForget_nil_envSubtype hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hsteps hkill hforg
+            hwrite) hvalid hD
+      · /- TODO(selfref): Reorg-Forget-MutableBorrow hiding `H ≠ ∅`: LLBCα
+           Reorg-Forget-MutableBorrow folds only the constructors with existential lifetimes
+           (`reports/bc3-w1-r1.md`), so BC's folds with `γ⃗_k = []` must first be realized as
+           LLBCα subtyping of the current in `kill(Γ, β)`; then the pins of policy P (premise
+           from `H ≠ ∅ ⇒ endable(Γ, Ω)`), `frozen_kill_steps` for the MBs left below the bottom
+           (its forgettability), and the move of the invariant to `kill(Γ, H)` (P1, P5). -/
+        sorry
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ
       exact freshSymbolic_simWithSymbols hinv hinjective hplace hfresh hwrite

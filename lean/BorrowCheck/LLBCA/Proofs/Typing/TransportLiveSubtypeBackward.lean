@@ -717,7 +717,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hanc : v.AnchorsDead Γ)
     (hvalid : v.AllValidLifetimesH Γ' Γh)
     (hl : ∀ α, BC.LftLive Γ' α → BC.LftLive Γh α)
     (hto : (v.toBC = τ))
@@ -748,7 +747,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
       (∀ {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v : Value}
         {τ τ' : BC.Value},
         v.loanSet ⊆ Λ →
-        (v.toBC = τ) → v.WellFormed D Δ Γ Α true → v.AnchorsDead Γ →
+        (v.toBC = τ) → v.WellFormed D Δ Γ Α true →
         v.AllValidLifetimesH Γ' Γh →
         BC.Value.AllValidLifetimes Γ' τ' →
         BC.SubtypeTF D Δ.toBC Γ Α τ τ' →
@@ -766,7 +765,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
         {v : Value} {τ : BC.Value} {τs : List BC.Value},
         Λ₀ ⊆ Λ →
         v.loanSet ⊆ Λ →
-        (v.toBC = τ) → v.WellFormed D Δ Γ Α true → v.AnchorsDead Γ →
+        (v.toBC = τ) → v.WellFormed D Δ Γ Α true →
         v.AllValidLifetimesH Γ' Γh →
         (∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ) →
         subtypeSequence D Δ Γ Α τ τs →
@@ -787,15 +786,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
     induction n with
     | zero =>
         constructor
-        · intro Γ Α Λ v τ τ' hΛ hto hwf hanc hvalid
+        · intro Γ Α Λ v τ τ' hΛ hto hwf hvalid
             hallτ' hsub hsize hk
           omega
-        · intro Γ Α Λ₀ Λ v τ τs hΛ₀ hΛ hto hwf hanc
+        · intro Γ Α Λ₀ Λ v τ τs hΛ₀ hΛ hto hwf
             hvalid hallτs hseq hsize hk
           omega
     | succ n ih =>
         constructor
-        · intro Γ Α Λ v τ τ' hΛ hto hwf hanc hvalid
+        · intro Γ Α Λ v τ τ' hΛ hto hwf hvalid
             hallτ' hsub hsize hk
           /- The BC types at both ends of the subtyping derivation are well
              formed: `τ` because it is the conversion of the well-formed source
@@ -841,7 +840,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 rw [Value.loanSet_shrLoan]
                 exact Finset.mem_insert_of_mem hk))
             obtain ⟨w', hsubV, hto', hwf', hwork', hvalid', hclean', hrc'⟩ :=
-              ih.1 (Λ := insert ℓ Λ) hΛInner htoInner hwf.2 hanc
+              ih.1 (Λ := insert ℓ Λ) hΛInner htoInner hwf.2
                 hvalid.2 hallτ' hsub (by
                   simp only [Value.liveTransportWork] at hsize
                   omega) (by simpa only [Value.resTrueCount] using hk)
@@ -880,7 +879,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 obtain ⟨out, hs, he, hw, hwork, hlive, hcount, hrc⟩ :=
                   ih.1 (v := .lit (some (s, false)) lv) (Λ := Λ)
                     (by simp [Value.loanSet, Value.loans])
-                    (by simp only [Value.toBC]) trivial trivial trivial hallτ' hcont (by
+                    (by simp only [Value.toBC]) trivial trivial hallτ' hcont (by
                       simp [Value.liveTransportWork] at hsize ⊢
                       omega) (by simp only [Value.resTrueCount]; omega)
                 refine ⟨out, .transRule (.symbolicElim rfl rfl)
@@ -1081,7 +1080,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hΛinner : inner.loanSet ⊆ Λ := by
                     simpa only [Value.loanSet, Value.loans] using hΛ
                   obtain ⟨inner', hs, he', hw', hwork, hl', hcount, hrc⟩ :=
-                    ih.1 hΛinner htoInner hwf.1 hanc hvalid.1 (by have h := hallτ'; avl_simp at h; exact h.1) h₀ (by
+                    ih.1 hΛinner htoInner hwf.1 hvalid.1 (by have h := hallτ'; avl_simp at h; exact h.1) h₀ (by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.ifThenElse.sizeOf_spec] at hsize ⊢
                       omega) (by simpa only [Value.resTrueCount] using hk)
@@ -1101,7 +1100,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hΛinner : inner.loanSet ⊆ Λ := by
                     simpa only [Value.loanSet, Value.loans] using hΛ
                   obtain ⟨inner', hs, he', hw', hwork, hl', hcount, hrc⟩ :=
-                    ih.1 hΛinner htoInner hwf.1 hanc hvalid.1 (by have h := hallτ'; avl_simp at h; exact h.2) h₁ (by
+                    ih.1 hΛinner htoInner hwf.1 hvalid.1 (by have h := hallτ'; avl_simp at h; exact h.2) h₁ (by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.ifThenElse.sizeOf_spec] at hsize ⊢
                       omega) (by simpa only [Value.resTrueCount] using hk)
@@ -1243,7 +1242,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         List.toFinset_append, Finset.mem_insert, Finset.mem_union]
                         using Or.inr hk))
                   obtain ⟨current', hs, he', hw', hwork, hl', hcount, hrc⟩ :=
-                    ih.1 hΛc rfl hwf.2.2.2.1 hanc hvalid.2.2.2.2.1
+                    ih.1 hΛc rfl hwf.2.2.2.1 hvalid.2.2.2.2.1
                       (by have h := hallτ'; avl_simp at h; exact h.2.2.2.1) (hc.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)) (by
                         simp only [Value.liveTransportWork, bcValueWork, ↓reduceIte,
                           BC.Value.resLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -1552,7 +1551,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     omega
                   obtain ⟨current', hs, he', hw', -, hl', hcount, hrc⟩ :=
                     (ihk _ hkc (current.liveTransportWork + bcValueWork e₀ + 1)).1
-                      (Λ := insert ℓ Λ) hΛc rfl hwf.2.2.2.1 hanc hvalid.2.2.2.2.1
+                      (Λ := insert ℓ Λ) hΛc rfl hwf.2.2.2.1 hvalid.2.2.2.2.1
                       (hvalid₀ Γ' (toBC_allLiveH (hwf.2.2.2.1.weak hD) hvalid.2.2.2.2.1 rfl))
                       ((hce₀.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)).toTransFreeRec
                         hD (hwf.2.2.2.1.weak hD).toBCWF hcc hce₀c)
@@ -1578,7 +1577,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         ts).liveTransportWork + bcValueWork τ' + 1)).1
                       (v := .resLoan false ℓ α₀ none p current' true β₀ b f₀ ts)
                       (Λ := Λ ∪ _) Finset.subset_union_right (by simp only [Value.toBC])
-                      (hwf.subtype hD hfirst) (hfirst.anchorsDead hanc) hl hallτ' hcont (Nat.lt_succ_self _)
+                      (hwf.subtype hD hfirst) hl hallτ' hcont (Nat.lt_succ_self _)
                       (Nat.le_refl _)
                   have hstep := Subtype.trans hfirst hs₂
                     (Finset.union_subset Finset.subset_union_left
@@ -1611,7 +1610,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hwf.2.2.2.toTransFreeRec hD (hwf.2.2.1.weak hD).toBCWF (hwf.2.2.1.weak hD).toBC_closed
                       ((hwf.2.2.2.closed_iff hD).mp (hwf.2.2.1.weak hD).toBC_closed)
                   obtain ⟨middle, hs, he', hw', hwork, hl', hcount, hrc⟩ :=
-                    ih.1 (v := inner) (τ' := .mutLoan b f) hΛ rfl hwf.2.2.1 hanc hvalid.2.2.1
+                    ih.1 (v := inner) (τ' := .mutLoan b f) hΛ rfl hwf.2.2.1 hvalid.2.2.1
                       (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2.2)⟩) htyped (by
                         simp only [Value.liveTransportWork] at hsize
                         omega) (by simpa only [Value.resTrueCount] using hk)
@@ -1635,7 +1634,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     omega
                   obtain ⟨out, hs₂, he₂, hw₂, hwork₂, hl₂, hcount₂, hrc₂⟩ :=
                     ih.1 (Λ := Λ ∪ middle.loanSet) Finset.subset_union_right
-                      he' hw' (hfirst.anchorsDead hanc) hl' hallτ' hcont (by
+                      he' hw' hl' hallτ' hcont (by
                         simp only [Value.liveTransportWork] at hsize
                         omega) hrc₀
                   have hstep := Subtype.trans hfirst hs₂
@@ -1726,7 +1725,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨out, hs, he', hw', hwork, hl', hcount, hrc⟩ :=
                     ih.1 (v := .resBorrow false ℓ α₀ a p₀ ts β₀ b fpin f)
                       hΛ (by simp only [Value.toBC]) (hwf.subtype hD hfirst)
-                      hanc hvalid hallτ' hcont (by omega) (by simp only [Value.resTrueCount]; omega)
+                      hvalid hallτ' hcont (by omega) (by simp only [Value.resTrueCount]; omega)
                   refine ⟨out, Subtype.trans hfirst hs
                     (Finset.union_subset (Finset.Subset.refl Λ) hΛ),
                     he', hw', by omega, hl', ?_, by simpa only [Value.resTrueCount] using hrc⟩
@@ -1748,7 +1747,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hwf.2.2.toTransFreeRec hD (hwf.2.1.weak hD).toBCWF (hwf.2.1.weak hD).toBC_closed
                       ((hwf.2.2.closed_iff hD).mp (hwf.2.1.weak hD).toBC_closed)
                   obtain ⟨middle, hs, he', hw', hwork, hl', hcount, hrc⟩ :=
-                    ih.1 (v := inner) (τ' := .mutBorrow b f p) hΛ rfl hwf.2.1 hanc hvalid.2.2.1
+                    ih.1 (v := inner) (τ' := .mutBorrow b f p) hΛ rfl hwf.2.1 hvalid.2.2.1
                       (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2), (by have h := hallτ; avl_simp at h; exact h.2.2.1)⟩) htyped (by
                         simp only [Value.liveTransportWork] at hsize
                         omega) (by simpa only [Value.resTrueCount] using hk)
@@ -1760,7 +1759,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     omega
                   obtain ⟨out, hs₂, he₂, hw₂, hwork₂, hl₂, hcount₂, hrc₂⟩ :=
                     ih.1 (Λ := Λ ∪ middle.loanSet) Finset.subset_union_right
-                      he' hw' (hfirst.anchorsDead hanc) hl' hallτ' hcont (by
+                      he' hw' hl' hallτ' hcont (by
                         simp only [Value.liveTransportWork] at hsize
                         omega) hrc₀
                   have hstep := Subtype.trans hfirst hs₂
@@ -1830,7 +1829,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               rcases α with _ | α
               · obtain ⟨v', hsubV, hto', hwf', hwork',
                     hvalid', hclean', hrc'⟩ :=
-                  ih.1 hΛ hto hwf hanc hvalid (by have h := hallτ'; avl_simp at h; exact h.2)
+                  ih.1 hΛ hto hwf hvalid (by have h := hallτ'; avl_simp at h; exact h.2)
                     hinner (by
                       simp only [bcValueWork,
                         BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -1879,7 +1878,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hinner.mono (BC.Ctx.Le.kill_dead_reverse hdead)
                   obtain ⟨v', hsubV, hto', hwf', hwork',
                       hvalid', hclean', hrc'⟩ :=
-                    ih.1 hΛ hto hwf hanc hvalid (by have h := hallτ'; avl_simp at h; exact h.2)
+                    ih.1 hΛ hto hwf hvalid (by have h := hallτ'; avl_simp at h; exact h.2)
                       hinner' (by
                         simp only [bcValueWork,
                           BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -1902,7 +1901,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               rename_i α τ_inner
               obtain ⟨v', hsubV, hto', hwf', hwork',
                   hvalid', hclean', hrc'⟩ :=
-                ih.1 hΛ hto hwf hanc hvalid (by have h := hallτ'; avl_simp at h; exact h.2) hinner
+                ih.1 hΛ hto hwf hvalid (by have h := hallτ'; avl_simp at h; exact h.2) hinner
                   (by
                     simp only [bcValueWork,
                       BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -1927,7 +1926,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   hvalid', hclean', hrc'⟩ :=
                 ih.1 (Finset.Subset.trans hΛ
                     (Finset.subset_insert ℓ Λ)) hto
-                  (hwf.mono_alpha (Finset.subset_insert _ _)) hanc hvalid (by have h := hallτ'; avl_simp at h; exact h.2)
+                  (hwf.mono_alpha (Finset.subset_insert _ _)) hvalid (by have h := hallτ'; avl_simp at h; exact h.2)
                   hinner (by
                     simp only [bcValueWork,
                       BC.Value.shrLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -2142,7 +2141,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     ih.1 (Λ := insert ℓ Λ)
                       (Finset.Subset.trans hΛInner
                         (Finset.subset_insert ℓ Λ))
-                      htoInner hwf.2.2.2.1 hanc hvalid.2.2.2.2 (by have h := hallτ'; avl_simp at h; exact h.2.2)
+                      htoInner hwf.2.2.2.1 hvalid.2.2.2.2 (by have h := hallτ'; avl_simp at h; exact h.2.2)
                       (hcurrent.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)) (by
                         simp only [Value.liveTransportWork, bcValueWork,
                           BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -2620,7 +2619,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       obtain ⟨v_f, hseqV, hto_f, hwf_f,
                           hwork_f, hvalid_f, hclean_f, hrc_f⟩ :=
                         ih.2 Finset.Subset.rfl hΛ rfl
-                          hwf.1 hanc hvalid.2.2.1
+                          hwf.1 hvalid.2.2.1
                           (by
                             intro t ht
                             rcases List.mem_cons.mp ht with rfl | ht
@@ -2642,7 +2641,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       obtain ⟨v', hsubFinal, hto', hwf',
                           hwork', hvalid', hclean', hrc'⟩ :=
                         ih.1 hΛFinal hto_f hwf_f
-                          (hsubExpose.anchorsDead hanc) hvalid_f (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
+                          hvalid_f (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
                             simp only [Value.liveTransportWork, bcValueWork,
                               bcListWork,
                               BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize hwork_f ⊢
@@ -2737,7 +2736,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         obtain ⟨v_f, hseqV, hto_f, hwf_f,
                             hwork_f, hvalid_f, hclean_f, hrc_f⟩ :=
                           ih.2 Finset.Subset.rfl hΛ rfl
-                            hwf.1 hanc hvalid.2.2.1
+                            hwf.1 hvalid.2.2.1
                             (by
                               intro t ht
                               rcases List.mem_cons.mp ht with rfl | ht
@@ -2759,7 +2758,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         obtain ⟨v', hsubFinal, hto', hwf',
                             hwork', hvalid', hclean', hrc'⟩ :=
                           ih.1 hΛFinal hto_f hwf_f
-                            (hsubExpose.anchorsDead hanc) hvalid_f (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
+                            hvalid_f (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
                               simp only [Value.liveTransportWork, bcValueWork,
                                 bcListWork,
                                 BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize hwork_f ⊢
@@ -2807,7 +2806,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   change v_inner.WellFormed D Δ Γ Α true at hwf
                   obtain ⟨v', hsubV, hto', hwf', hwork',
                       hvalid', hclean', hrc'⟩ :=
-                    ih.1 hΛ htoInner hwf hanc hvalid.2
+                    ih.1 hΛ htoInner hwf hvalid.2
                       (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
                         simp only [Value.liveTransportWork, bcValueWork,
                           BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
@@ -3024,7 +3023,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα⟩
                         · exact ⟨γ, Finset.mem_insert_of_mem hγ,
                             BC.LftLe.refl rfl⟩))
-                      hanc hvalid.2 (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
+                      hvalid.2 (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
                         simp only [Value.liveTransportWork, bcValueWork,
                           BC.Value.shrLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
                         omega) (by simpa only [Value.resTrueCount] using hk)
@@ -3133,7 +3132,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨v', hsubV, hto', hwf', hwork',
                       hvalid', hclean', hrc'⟩ :=
                     ih.1 hΛ htoInner hwf
-                      hanc hvalid (by avl_simp at hallτ'; exact hallτ')
+                      hvalid (by avl_simp at hallτ'; exact hallτ')
                       hinner (by
                         simp only [Value.liveTransportWork, bcValueWork,
                           BC.Value.box.sizeOf_spec] at hsize ⊢
@@ -3367,7 +3366,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             hworkOne, hvalidOne, hcleanOne, hrcOne⟩ :=
                           ih.1 hΛi (htos i hiElem)
                             (Values.WellFormed.get hwf i hiElem)
-                            (Values.anchorsDead_get hanc i hiElem) (Values.AllValidLifetimesH.get hvalid i hiElem)
+                            (Values.AllValidLifetimesH.get hvalid i hiElem)
                             (BC.Values.AllValidLifetimes.get hallτ' i hiTarget)
                             (hcomponents i (by omega)) (by
                               have hvWork :=
@@ -3613,7 +3612,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨v_f, hseqV, hto_f, hwf_f,
                       hwork_f, hvalid_f, hclean_f, hrc_f⟩ :=
                     ih.2 Finset.Subset.rfl hΛ rfl hwf.1
-                      hanc hvalid.2.2.1
+                      hvalid.2.2.1
                       (by
                         intro t ht
                         rcases List.mem_cons.mp ht with rfl | ht
@@ -3635,7 +3634,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨v', hsubFinal, hto', hwf',
                       hwork', hvalid', hclean', hrc'⟩ :=
                     ih.1 hΛFinal hto_f hwf_f
-                      (hsubExpose.anchorsDead hanc) hvalid_f hallτ' hinner (by
+                      hvalid_f hallτ' hinner (by
                         simp only [Value.liveTransportWork, bcValueWork,
                           bcListWork] at hsize hwork_f ⊢
                         omega) (le_trans hrc_f (by simpa only [Value.resTrueCount] using hk))
@@ -3670,7 +3669,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   change v_inner.WellFormed D Δ Γ Α true at hwf
                   obtain ⟨v', hsubV, hto', hwf', hwork',
                       hvalid', hclean', hrc'⟩ :=
-                    ih.1 hΛ htoInner hwf hanc hvalid.2
+                    ih.1 hΛ htoInner hwf hvalid.2
                       hallτ' hinner (by
                         simp only [Value.liveTransportWork, bcValueWork] at hsize ⊢
                         omega) (by simpa only [Value.resTrueCount] using hk)
@@ -3839,7 +3838,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         rcases Finset.mem_insert.mp hγ with rfl | hγ
                         · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
                         · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩))
-                      hanc hvalid.2 hallτ' hinner (by
+                      hvalid.2 hallτ' hinner (by
                         simp only [Value.liveTransportWork, bcValueWork] at hsize ⊢
                         omega) (by simpa only [Value.resTrueCount] using hk)
                   exact ⟨v', .shrLoanDeadLeft rfl hdead hsubV,
@@ -3921,7 +3920,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         rcases Finset.mem_insert.mp hγ with rfl | hγ
                         · exact ⟨β, hmem, by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hle⟩
                         · exact ⟨γ, hγ, BC.LftLe.refl rfl⟩))
-                      hanc hvalid.2 hallτ' hinner (by
+                      hvalid.2 hallτ' hinner (by
                         simp only [Value.liveTransportWork] at hsize ⊢
                         omega) (by simpa only [Value.resTrueCount] using hk)
                   refine ⟨.shrLoan false ℓ α₁ v',
@@ -4420,7 +4419,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (by simp only [Value.toBC, coeLfts_eq_map]), ?_, ?_, ?_, ?_⟩
                   · refine ⟨T_d, hd, by simp,
                       (by intro xs hx; cases Option.some.inj hx; exact hlenβ''), by omega,
-                      hnnlt, by simp, fun _ => ⟨by simp [hex], List.nodup_nil⟩, ?_, ?_, ?_,
+                      hnnlt, by simp, fun _ => ⟨by simp [hex], List.nodup_nil, fun h => (h rfl).elim⟩, ?_, ?_, ?_,
                       hwfvs₁, (BC.Value.WellFormed.adt_iff.mp hwfτ'C).2.1⟩
                     · simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
                       omega
@@ -4580,7 +4579,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             hworkOne, hvalidOne, hcleanOne, hrcOne⟩ :=
                           ih.1 hΛi (htos i hiElem)
                             (Values.WellFormed.get hwfvs₁ i hiElem)
-                            (Values.anchorsDead_get hanc.2 i hiElem) (Values.AllValidLifetimesH.get hvalidvs i hiElem)
+                            (Values.AllValidLifetimesH.get hvalidvs i hiElem)
                             (BC.Values.AllValidLifetimes.get hallμs' i hiTarget)
                             (hfields i (by omega)) (by
                               have hvWork :=
@@ -4856,8 +4855,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hηlen, -⟩ := hnc rfl
                   obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa [hex] using hηlen)
                   simp only [List.map_nil] at hlenvf hhasvs
-                  /- `anchors_dead`: the anchor is dead, so the fields typed in `kill(Γ, ζ)` are
-                     typed in `Γ`. -/
+                  /- `W`: with `η⃗ = []` the value has no fold anchor, so the fields typed in
+                     `kill(Γ, ζ)` are typed in `Γ`. -/
                   have hhasΓ : ∀ k (hk : k < vs.length)
                       (hk' : k < (T_d.fieldTypes 0 lfts τs' []).length),
                       HasType D Δ Γ Α vs[k] (T_d.fieldTypes 0 lfts τs' [])[k] := by
@@ -4865,7 +4864,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have h := hhasvs trivial k hk hk'
                     cases ζ with
                     | none => exact h
-                    | some β => exact BC.Subtype.mono (BC.Ctx.Le.kill_dead_reverse hanc.1) h
+                    | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
                   have hvalidvs : Values.AllValidLifetimesH Γ' Γh vs :=
                     hvalid.2.2.2
                   have hallυs : BC.Values.AllValidLifetimes Γ' υs := by
@@ -4927,7 +4926,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             hworkOne, hvalidOne, hcleanOne, hrcOne⟩ :=
                           ih.1 hΛi rfl
                             (Values.WellFormed.get hwfvs i hiElem)
-                            (Values.anchorsDead_get hanc.2 i hiElem) (Values.AllValidLifetimesH.get hvalidvs i hiElem)
+                            (Values.AllValidLifetimesH.get hvalidvs i hiElem)
                             (BC.Values.AllValidLifetimes.get hallυs i hiυ)
                             (hσsub.toTransFreeRec hD ((Values.WellFormed.get hwfvs i hiElem).weak hD).toBCWF
                               ((Values.WellFormed.get hwfvs i hiElem).weak hD).toBC_closed
@@ -5103,7 +5102,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i hv htype
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hvalid hallτ' hsubBC
-        · intro Γ Α Λ₀ Λ v τ τs hΛ₀ hΛ hto hwf hanc
+        · intro Γ Α Λ₀ Λ v τ τs hΛ₀ hΛ hto hwf
             hvalid hallτs hseq hsize hk
           cases τs with
           | nil =>
@@ -5114,7 +5113,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 hto ▸ hwf.toBC
               obtain ⟨v₁, hsub₁, hto₁, hwf₁, hwork₁,
                   hvalid₁, hclean₁, hrc₁⟩ :=
-                ih.1 hΛ hto hwf hanc hvalid
+                ih.1 hΛ hto hwf hvalid
                   (hallτs τ' (by simp)) (hseq.1.toTransFreeRec hD (hto ▸ (hwf.weak hD).toBCWF)
                     (hto ▸ (hwf.weak hD).toBC_closed)
                     ((hseq.1.closed_iff hD).mp (hto ▸ (hwf.weak hD).toBC_closed))) (by
@@ -5132,7 +5131,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               obtain ⟨v_f, hrest, hto_f, hwf_f, hwork_f,
                   hvalid_f, hclean_f, hrc_f⟩ :=
                 ih.2 hΛ₀Next hΛNext hto₁ hwf₁
-                  (hsub₁.anchorsDead hanc) hvalid₁ (fun t ht => hallτs t (by simp [ht])) hseq.2
+                  hvalid₁ (fun t ht => hallτs t (by simp [ht])) hseq.2
                   (by
                     simp only [bcListWork, List.length_cons] at hsize
                     omega) (le_trans hrc₁ hk)
@@ -5149,7 +5148,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
   · obtain ⟨v', hsub', hto', hwf', _, hvalid',
       hclean', -⟩ :=
     (key v.resTrueCount (v.liveTransportWork + bcValueWork τ' + 1)).1
-      (Λ := Λ) hΛ hto hwf hanc hvalid hallτ'
+      (Λ := Λ) hΛ hto hwf hvalid hallτ'
       (hsub.toTransFreeRec hD (hto ▸ (hwf.weak hD).toBCWF) (hto ▸ (hwf.weak hD).toBC_closed)
         ((hsub.closed_iff hD).mp (hto ▸ (hwf.weak hD).toBC_closed))) (by omega) (Nat.le_refl _)
     exact ⟨v', hsub', hto', hwf', hvalid', hclean'⟩
@@ -5157,7 +5156,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
     obtain ⟨v', hseq', hto', hwf', _, hvalid',
         hclean', -⟩ :=
       (key v.resTrueCount (v.liveTransportWork + bcListWork τs + τs.length + 1)).2
-        hΛ₀ hΛ hto hwf hanc hvalid hallτs hseq (by omega) (Nat.le_refl _)
+        hΛ₀ hΛ hto hwf hvalid hallτs hseq (by omega) (Nat.le_refl _)
     exact ⟨v', hseq', hto', hwf', hvalid', hclean'⟩
 
 /-- `transportSubtypeBackwardCoreH` with a single validity context. -/
@@ -5167,7 +5166,6 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hanc : v.AnchorsDead Γ)
     (hvalid : v.AllValidLifetimes Γ')
     (hto : (v.toBC = τ))
     (hallτ' : BC.Value.AllValidLifetimes Γ' τ')
@@ -5189,7 +5187,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
         (∀ (Alpha : Finset Lifetime),
           (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
           v'.hardCount Alpha ≤ v.hardCount Alpha)) := by
-  have hcore := transportSubtypeBackwardCoreH (Γh := Γ') hD hΛ hwf hanc
+  have hcore := transportSubtypeBackwardCoreH (Γh := Γ') hD hΛ hwf
     (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hto hallτ' hsub
   refine ⟨?_, ?_⟩
   · obtain ⟨v', hs, he, hw, hv, hc⟩ := hcore.1
@@ -5210,7 +5208,6 @@ theorem transportNoHardSubtypeSequenceBackward {Δ : TyVarCtx}
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hanc : v.AnchorsDead Γ)
     (hnh : v.NoHardPendingIn Γ)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ')
@@ -5223,7 +5220,7 @@ theorem transportNoHardSubtypeSequenceBackward {Δ : TyVarCtx}
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) := by
-  obtain ⟨v', hs, he, hw, hv, hc⟩ := (transportSubtypeBackwardCore hD hΛ hwf hanc hvalid
+  obtain ⟨v', hs, he, hw, hv, hc⟩ := (transportSubtypeBackwardCore hD hΛ hwf hvalid
     hto (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ)).2 hΛ₀ hallτs hseq
   have hlive := Value.hardCountIn_eq_zero.mp (Value.hardCountIn_eq_zero_iff_noHard.mpr hnh)
   refine ⟨v', hs, he, hw, hv, ?_⟩
@@ -5248,7 +5245,6 @@ theorem transportLiveSubtypeSequenceBackward {Δ : TyVarCtx}
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hanc : v.AnchorsDead Γ)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
@@ -5260,7 +5256,7 @@ theorem transportLiveSubtypeSequenceBackward {Δ : TyVarCtx}
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) := by
-  exact transportNoHardSubtypeSequenceBackward hD hΛ₀ hΛ hwf hanc hvalid.noHardPendingIn
+  exact transportNoHardSubtypeSequenceBackward hD hΛ₀ hΛ hwf hvalid.noHardPendingIn
     hto hvalid hallτs hseq
 end BorrowCheck.LLBCA
 

@@ -697,7 +697,7 @@ theorem PlaceEval.constructor_observation_forward
         (BC.Subtype.toSharedRec (hlw.2.2.1.mem_subtype (List.mem_cons_self)))
       have hbound := BC.SubtypeM.transRule himage hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hwf.declsWf hcw
-        (hcw.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref hrchild))
+        (hcw.shared_toBC hwf.declsWf)
         hbound)
 
 end BorrowCheck.LLBCA

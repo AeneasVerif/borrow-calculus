@@ -108,8 +108,6 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Under `Env.ClosedCycles` the loan additionally lies inside that borrow;
       during lifetime-ending reorganization that containment is deliberately
       dropped, because breaking the cycle is exactly what moves the loan out.
-      What survives the whole phase is the weaker
-      `Env.CyclicPairsSameFrame`: the pair stays in one frame.
 
       Both halves of the pair store the same lifetime set `Α_c`. -/
   cmlToCmbH : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
@@ -1076,11 +1074,8 @@ private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyV
 /-- **A step that rewrites only one side of the frame boundary preserves
     `Env.CyclicPairsSameFrame`.**
 
-    Every step of `Reorg-EndLifetimes` rewrites one or two bindings, and by the
-    frame dichotomy (`Env.lt_curFrame_of_envRead_mutBorrow`) or by this very
-    invariant those bindings all lie on the same side of the boundary; reads on
-    the other side are then untouched, which is all
-    `Env.cyclicPairsSameFrame_side` needs. -/
+    When the rewritten bindings all lie on the same side of the boundary, reads on
+    the other side are untouched, which is all `Env.cyclicPairsSameFrame_side` needs. -/
 theorem Env.CyclicPairsSameFrame.of_untouchedSide {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (h : Env.CyclicPairsSameFrame Ω)
@@ -1294,25 +1289,126 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCt
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Γh Ω :=
   fun hmem => Or.inl (h hmem)
 
+/-- Every pinned mutable borrow has a mutable loan of the same identifier: the link part of
+    `pinned_links` (`doc/Proofs/llbca.typ`, § Self-referential values), without its typing (the
+    loan's well-formedness link `mlToMbH` then relates the two). Proof-side: it is what
+    `Env.ReorgInvariant.pinnedLinks` gives through `Reorg-EndLifetimes`, where
+    `ReorgEnd-PinnedMutableBorrow-Kill` consumes the loan. -/
+def Env.PinnedLoans (Ω : Env) : Prop :=
+  ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+    ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+      EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs)
+
+/-- `pinned_links` with its typings stated in a fixed context `Ξ`: `Env.PinnedLinks D Δ Γ Ω` is
+    `Env.PinnedLinksAt D Δ (Γ ∪ {hidden(Ω), ∅}) Ω`. -/
+def Env.PinnedLinksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : LftCtx) (Ω : Env) : Prop :=
+  ∀ ⦃π_b : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃τ_p_0 τ_p τ_c : BC.Value⦄ ⦃v_c : Value⦄,
+    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+    ∃ (π_l : Path) (vis : Bool) (α_l : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
+      BC.Subtype D Δ.toBC Ξ ∅ τ_p τ_f ∧
+      HasType D Δ Ξ ∅ v_c τ_f
+
+theorem Env.PinnedLinks.at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.PinnedLinks D Δ Γ Ω) : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω :=
+  fun _ _ _ _ _ _ _ hr => h _ _ _ _ _ _ _ hr
+
+theorem Env.PinnedLinksAt.toPinnedLinks {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (h : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω) :
+    Env.PinnedLinks D Δ Γ Ω :=
+  fun _ _ _ _ _ _ _ hr => h hr
+
+theorem Env.PinnedLinksAt.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
+    {Ω : Env} (h : Env.PinnedLinksAt D Δ Ξ Ω) : Env.PinnedLoans Ω := by
+  intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hl, -, -⟩ := h hr
+  exact ⟨π_l, vis, α₀, α_l, τ_f, τs, hl⟩
+
+theorem Env.PinnedLinksAt.toPinnedLinks_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.PinnedLinksAt D Δ (Γ.extend Ω.hidden []) Ω')
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) : Env.PinnedLinks D Δ Γ Ω' := by
+  apply Env.PinnedLinksAt.toPinnedLinks
+  rw [BC.LftCtx.extend_nil_congr Γ hhid]
+  exact h
+
+/-- Transport of `pinned_links` along a step, from an origin map for the pinned mutable borrows
+    (same loan, initial lifetime and initial view; promised view and content's BC image below
+    the origin's) and a target map for the loans of the pinned borrows that survive. -/
+theorem Env.PinnedLinksAt.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
+    {Ω Ω' : Env} (h : Env.PinnedLinksAt D Δ Ξ Ω)
+    (horigin : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {v_c : Value},
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 σ_p σ_c w_c) ∧
+        BC.Subtype D Δ.toBC Ξ ∅ τ_p σ_p ∧ BC.Subtype D Δ.toBC Ξ ∅ v_c.toBC w_c.toBC)
+    (hloan : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {v_c : Value} {π_l : Path} {vis : Bool} {α_l : Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value},
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      ∃ (π_l' : Path) (vis' : Bool) (α_l' : Lifetime) (τs' : List BC.Value),
+        EnvRead Ω' π_l' (.mutLoan vis' ℓ α₀ α_l' τ_f τs')) :
+    Env.PinnedLinksAt D Δ Ξ Ω' := by
+  intro π ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  obtain ⟨π₀, σ_p, σ_c, w_c, hr₀, hp, hv⟩ := horigin hr
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hpf, ht⟩ := h hr₀
+  obtain ⟨π_l', vis', α_l', τs', hl'⟩ := hloan hr hl
+  exact ⟨π_l', vis', α_l', τ_f, τs', hl', BC.Subtype.trans hp hpf, BC.Subtype.trans hv ht⟩
+
+/-- An origin map with content follows from a plain origin map, a target map with content, and
+    the unicity of borrows after the step. -/
+theorem Env.pinnedOrigin_of_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
+    {Ω Ω' : Env}
+    (hback : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {v_c : Value},
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (β₀ : Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ τ_p_0 σ_p σ_c w_c))
+    (hfwd : ∀ {π₀ : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {v_c : Value},
+      EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      ∃ (π' : Path) (τ'_p τ'_c : BC.Value) (v'_c : Value),
+        EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c) ∧
+        BC.Subtype D Δ.toBC Ξ ∅ τ'_p τ_p ∧ BC.Subtype D Δ.toBC Ξ ∅ v'_c.toBC v_c.toBC)
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω' π v → EnvRead Ω' π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π) :
+    ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (σ_p σ_c : BC.Value) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ α₀ τ_p_0 σ_p σ_c w_c) ∧
+        BC.Subtype D Δ.toBC Ξ ∅ τ_p σ_p ∧ BC.Subtype D Δ.toBC Ξ ∅ v_c.toBC w_c.toBC := by
+  intro π ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  obtain ⟨π₀, β₀, σ_p, σ_c, w_c, hr₀⟩ := hback hr
+  obtain ⟨π', τ'_p, τ'_c, v'_c, hr', hp, hv⟩ := hfwd hr₀
+  have hπ : π' = π := huniq hr hr' rfl rfl
+  subst hπ
+  have hval := EnvRead.det hr hr'
+  injection hval with _ hα _ hτp _ hvc
+  subst hα hτp hvc
+  exact ⟨π₀, σ_p, σ_c, w_c, hr₀, hp, hv⟩
+
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
-    The ten conditions are carried as **named fields**, in the order below.
+    The conditions are carried as **named fields**, in the order below.
 
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), relaxed root by root to
     `NoHardPendingIn` (`Env.EndableOrNoHard`), and looks at the named
-    bindings of the *current frame* only. Nothing more is needed: by
-    `outerFrozen` a value outside the current frame has only `∅` or frozen
-    lifetimes, while `group` keeps every frozen lifetime live after killing
-    the predecessors of `Α`. Thus every borrow or loan whose concrete initial
-    lifetime is dead in that target context lives in the current frame
-    (`Env.lt_curFrame_of_envRead_mutBorrow`).
+    bindings of the *current frame* only.
 
-    `cyclicPairsSameFrame` is *derived*, not assumed: at phase entry it follows
-    from `Env.ClosedCycles`, which the phase then drops, and it is what
-    `outerFrozen` needs to survive `ReorgEnd-CyclicMutableBorrow` — see
-    `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
+    `outer_frozen` is **not** carried as a field: it follows, after any run of runtime steps,
+    from its value at phase entry and `closed_cycles` there (`Env.OuterFramesFrozen.reorgEnd_exit`,
+    with the step lemma `DirectReorgEnd.outerFramesFrozen`).
+
+    `Env.CyclicPairsSameFrame` is **not** carried either: a give-back whose borrow and loan sit
+    on opposite sides of the frame boundary (a callee ending a revealed lifetime whose loan lies
+    in a caller binding) may separate a cyclic pair whose cycle was broken earlier in the phase.
+    Where needed it is derived from `Env.ClosedCycles` (`Env.CyclicPairsSameFrame.of_closedCycles`). -/
 structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
@@ -1323,8 +1419,6 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
-  /-- The *outer frames are frozen* invariant. -/
-  outerFrozen : Env.OuterFramesFrozen Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
   bcEnd : ∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
@@ -1332,8 +1426,6 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
   /-- Persistent anonymous bindings are droppable, in `kill(Γ, Α) ∪ {hidden(Ω), ∅}`. -/
   anonDroppable : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
-  /-- A cyclic loan and its borrow stay in the same frame. -/
-  cyclicPairsSameFrame : Env.CyclicPairsSameFrame Ω
   /-- Matching CRL and CRB reads agree on whether they are under a variable
       wrapper, separately from their current-frame/outer-frame parity. -/
   cyclicResPairsUnderVar : Env.CyclicResPairsUnderVar Ω
@@ -1343,6 +1435,16 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       lifetime ending*), checked against the context `Γ` the phase starts from: a give-back may
       expose the content of a bottom, whose anchors are dead until the closing End. -/
   hiddenWf : Env.HiddenWfEnd Γ Alpha Ω
+  /-- `pinned_links(D, Δ, kill(Γ, Α), Ω)`: every pinned mutable borrow has its mutable loan, its
+      promised view is below the loan's base future type and its content is typed at it, in
+      `kill(Γ, Α) ∪ {hidden(Ω), ∅}`. It is what `ReorgEnd-PinnedMutableBorrow-Kill` consumes. -/
+  pinnedLinks : Env.PinnedLinks D Δ (Γ.killSet Alpha) Ω
+
+/-- Every pinned mutable borrow has its mutable loan (`Env.PinnedLoans`). -/
+theorem Env.ReorgInvariant.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (h : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) : Env.PinnedLoans Ω :=
+  h.pinnedLinks.at.pinnedLoans
 
 /-- Anonymous droppability lowered from `kill(Γ, Α) ∪ {hidden(Ω), ∅}` to `kill(Γ, Α)`. -/
 theorem Env.ReorgInvariant.anonDroppable_lower {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

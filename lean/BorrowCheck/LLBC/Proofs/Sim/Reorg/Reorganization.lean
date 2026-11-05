@@ -582,6 +582,110 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Ω'_l, .mutBorrowCyclic hb_l hl_l hwc_l hLayout hw_l,
     hEnv', hm.write hb hw hnewMemory hheader⟩
 
+/-- The LLBC image of `ReorgEnd-PinnedMutableBorrow-Kill`: a pinned borrow converts to the same
+    LLBC mutable borrow as an ordinary one, so `end_mutBorrow` applies with the pinned header. -/
+theorem end_pinnedMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftCtx}
+    {Ω Ω₁ Ω' : Env} {Ω_l : LLBC.Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {α₀ α_l : Lifetime} {α'_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
+    {ts : List BC.Value} {v_c v_f : Value} {Α : BC.LftSet}
+    (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
+    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f ts)) (hd : Path.Disjoint π_b π_l)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hs : subtypedValSequence D Δ Γ Α Ω.loanSet v_c (τ_f :: ts) v_f)
+    (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α'_l v_f else v_f) Ω')
+    (hweak : v_c.WeakWellFormed D Δ)
+    (hpre : Ω.WeakWellFormed D Δ Γ₀) (hpost : Ω'.WeakWellFormed D Δ Γ₁) :
+    ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
+  obtain ⟨π_b_l, wb, hπ_b, hb_l, hr_b⟩ := hb.toLLBC hEnv
+  rw [ToLLBC.cases_iff] at hr_b
+  obtain ⟨w_c, rfl, hr_c⟩ := hr_b
+  obtain ⟨π_l_l, wl, hπ_l, hl_l, hr_l⟩ := hl.toLLBC hEnv
+  rw [ToLLBC.cases_iff] at hr_l
+  obtain ⟨τ_l, rfl, hAnn_l⟩ := hr_l
+  have hmb := hm.read hb
+  have hmc := hmb.read (.pinnedMutBorrow rfl rfl (.base rfl rfl))
+  obtain ⟨τ_b, hLayout, hCompat⟩ :=
+    OperandPreservation.LayoutTree.compatible hm.declsWf hmb.layout
+      (.pinnedMutBorrow rfl hr_c rfl)
+  simp only [Value.toBC] at hCompat
+  have htype : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC := by
+    simpa only [Value.toBC] using hmb.root.layout.bcWf
+  have hmemB := Value.MemoryWf.deadMutBorrow (α := none) (τ_p_0 := τ_p_0) (τ_c_0 := τ_c_0) htype
+  have hrelB : ToLLBC D Δ (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) (.bot τ_b) :=
+    .deadMutBorrow rfl ((mut_lifetime_compat D Δ none none τ_p τ_c).trans hCompat.symm) rfl
+  have hshapeB : (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c).toBC.shape =
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC.shape := by
+    simp [Value.toBC, BC.Value.shape]
+  have htoF := sequence_toBC hs
+  have hshapeL : (Value.mutLoan vis ℓ α₀ α_l τ_f ts).toBC.shape =
+      (if vis then Value.fakeMutLoan α'_l v_f else v_f).toBC.shape := by
+    cases vis with
+    | false => simp [Value.toBC, htoF]
+    | true => simp [Value.toBC, htoF, BC.Value.shape]
+  apply giveback_transfer hm hEnv hb hl hd hb_l hl_l hπ_b hπ_l hmc hr_c hwb hmemB hrelB
+    hshapeB hs hwl hshapeL ?_ hpre hpost
+  intro Λ₁ Λ₂ hd hB hL
+  exact .mutBorrow hb_l hl_l hd hLayout hB hL
+
+/-- The LLBC image of `ReorgEnd-PinnedMutableBorrow-Cyclic`: LLBC's `Reorg-MutableBorrow-Cyclic`
+    on the mutable borrow the pinned one converts to. -/
+theorem create_cyclicPinnedMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Ω Ω' : Env} {Ω_l : LLBC.Env} {π_b : Path} {Pi_l : PathElems}
+    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {ts : List BC.Value} {v_c v'_c : Value}
+    (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
+    (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hl : EnvRead Ω (π_b ++ (PathElem.deref :: Pi_l)) (.mutLoan vis ℓ α₀ α_l τ_f ts))
+    (hwc : Write v_c Pi_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts) v'_c)
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω')
+    (hΔc : Δ.TypesClosed := by types_closed) :
+    ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
+  obtain ⟨root, hr₀, hr₁⟩ := hl.split
+  have he := hr₀.det hb
+  subst root
+  have hri : Read v_c Pi_l (.mutLoan vis ℓ α₀ α_l τ_f ts) := hr₁.after_child rfl
+  obtain ⟨π_b_l, wb, hπ_b, hb_l, hr_b⟩ := hb.toLLBC hEnv
+  rw [ToLLBC.cases_iff] at hr_b
+  obtain ⟨w_c, rfl, hr_c⟩ := hr_b
+  obtain ⟨Pi_l_l, wl, hPi_l, hl_l, hr_l⟩ := hri.toLLBC hr_c
+  rw [ToLLBC.cases_iff] at hr_l
+  obtain ⟨τ_l, rfl, hAnn_l⟩ := hr_l
+  have hmc := (hm.read hb).read (.pinnedMutBorrow rfl rfl (.base rfl rfl))
+  have hml := hmc.read hri
+  have hmemLoan := cml_from_ml_memory (Α_c := Α_c) (β := α'_l) hm.declsWf hml (.mutLoan rfl hAnn_l rfl)
+  have hloanShape : (Value.mutLoan vis ℓ α₀ α_l τ_f ts).toBC.shape =
+      (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts).toBC.shape := by
+    cases vis with
+    | false => simp [Value.toBC]
+    | true => simp [Value.toBC, BC.Value.shape]
+  have hloanCompat := BC.Compat.ofShape hml.root.layout.bcWf hmemLoan.root.layout.bcWf hloanShape
+  have hmc' := Value.MemoryWf.write hm.declsWf hwc hri hmc hmemLoan hloanCompat
+  have hheader : BC.Compat D (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c).toBC
+      (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC :=
+    .refl (by simp [Value.toBC])
+  have hnewHeader : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC := by
+    simpa only [Value.toBC] using (hm.read hb).root.layout.bcWf
+  have hnewMemory := Value.MemoryWf.cyclicMutBorrow (β := none) (ℓ := ℓ) (Α_c := Α_c)
+    (τ_p_0 := τ_p_0) (τ_c_0 := τ_c_0) hnewHeader hmc'
+  have hrelLoan : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts) (.cyclicMutLoan ℓ τ_l) :=
+    .cyclicMutLoan rfl hAnn_l rfl
+  obtain ⟨Pi'_l_l, w'_c, hPi', hwc_l, hr'_c⟩ := hwc.toLLBC hr_c hrelLoan
+  have hPiEq := Option.some.inj (hPi'.symm.trans hPi_l)
+  subst Pi'_l_l
+  obtain ⟨τ_b, hLayout, hCompat⟩ :=
+    OperandPreservation.LayoutTree.compatible hm.declsWf (hm.read hb).layout
+      (.pinnedMutBorrow rfl hr_c rfl)
+  have hrelNew : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c)
+      (.cyclicMutBorrow ℓ τ_b w'_c) := by
+    refine .cyclicMutBorrow rfl ?_ hr'_c rfl
+    simpa only [Value.toBC, Option.bind_eq_bind, Option.bind_none] using hCompat.symm
+  obtain ⟨π'_b_l, Ω'_l, hπ', hw_l, hEnv'⟩ := hw.toLLBC hEnv hrelNew
+  have hπEq := Option.some.inj (hπ'.symm.trans hπ_b)
+  subst π'_b_l
+  exact ⟨Ω'_l, .mutBorrowCyclic hb_l hl_l hwc_l hLayout hw_l,
+    hEnv', hm.write hb hw hnewMemory hheader⟩
+
 private theorem reserved_disjoint_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {Ω_l : LLBC.Env} {π_l π_b : Path} {π_l_l π_b_l : LLBC.Path}
     {vl vb newLoan newBorrow current returned : Value} {wc wl wb : LLBC.Value}
@@ -946,11 +1050,11 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         htargetWeak
   | mutBorrowCyclic hb hl hdead hlife hwc hw =>
       exact create_cyclicMutBorrow hm hEnv hb hl hwc rfl hw
-  | pinnedMutBorrowKill | pinnedMutBorrowCyclic =>
-      -- TODO(selfref): the LLBC image of the pinned-borrow kill rules is the LLBC mutable-borrow
-      -- ending (`end_mutBorrow`, `create_cyclicMutBorrow`): a pinned borrow converts to the
-      -- same LLBC mutable borrow, but those lemmas are stated for an ordinary borrow.
-      sorry
+  | pinnedMutBorrowKill hb hl hd hdead hlife hwb hsrc houter hs hwl =>
+      exact end_pinnedMutBorrow hm hEnv hb hl hd hwb hs hwl (hweakEnv.read hb).2.2.1 hweakEnv
+        htargetWeak
+  | pinnedMutBorrowCyclic hb hl hdead hlife hwc hw =>
+      exact create_cyclicPinnedMutBorrow hm hEnv hb hl hwc hw
   | cyclicMutBorrow hb hl hd hwb hsrc houter hs hwl =>
       exact end_cyclicMutBorrow hm hEnv hb hl hd hwb hs hwl (hweakEnv.read hb).2.2.1 hweakEnv
         htargetWeak
@@ -1281,7 +1385,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨w, unfold_toLLBC hD hwv₁ hlen hc hv, ValueChange.refl D _ w,
         Value.MemoryWf.of_weak hD hweak.tyVarsWf hnew⟩
   | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
-      hlenu hlenu' hv₀ hsteps _ _ _ _ _ hw _ =>
+      hlenu hlenu' hv₀ hsteps _ _ _ _ _ _ hw _ =>
       have hD := hm.declsWf
       have hΔ := hweak.tyVarsWf
       have hr := hp.read_at_output
@@ -1632,7 +1736,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
           hchildren ⟨rfl, rfl⟩,
         Env.ClosedCycles.write_sameShape hcc₁ hr₁ hw rfl hchildren⟩
   | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
-      hlenu hlenu' hv₀ hsteps _ _ hfr _ hc hw hΓ =>
+      hlenu hlenu' hv₀ hsteps _ _ _ hfr _ hc hw hΓ =>
       subst hΓ
       have hD := hs.1.declsWf
       have hΔ := hs.1.tyVarsWf

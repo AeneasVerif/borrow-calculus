@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.UnderVar
 
@@ -235,6 +236,12 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   have hwf' : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
     rw [← hhid] at hwf'Ξ
     exact (Env.WellFormed.extend_hidden_iff hX').mp hwf'Ξ
+  have hpinLinks' : Env.PinnedLinks D Δ (Γ.killSet Alpha) Ω' := by
+    have h := hwrite.endWrite_pinnedLinksAt
+      (by rw [hk0]; exact hwfΞ) hread hlocalTransform htargetRootWf
+      (by rw [hk0]; exact hliveΞ) hwf'.borrowUnique (by rw [hk0]; exact hinv.pinnedLinks.at)
+    rw [hk0] at h
+    exact h.toPinnedLinks_of_hidden (fun a => by rw [hhid])
   /- Droppability, in `Ξ`. -/
   have hdropΞ : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω' := by
     have hbw : ∀ p ∈ Ω.bindings,
@@ -276,17 +283,15 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     exact hlocalPres.endable
   rw [hhid]
   exact ⟨⟨hinv.group, hendable',
-    hvalid', hstep.outerFramesFrozen hinv.outerFrozen,
+    hvalid',
     ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', by rw [hhid]; exact hdropΞ,
-    Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite,
     hstep.cyclicResPairsUnderVar hinv.cyclicResPairsUnderVar hwfΞ (hhid ▸ hwf'Ξ),
     (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
       hinv.borrowDepAcyclic,
     (Env.HiddenWfEnd.reorgEnd_selfref
       (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep))
-      hinv.hiddenWf).2⟩,
+      hinv.hiddenWf).2, hpinLinks'⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

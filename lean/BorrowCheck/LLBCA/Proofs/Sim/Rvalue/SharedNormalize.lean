@@ -311,8 +311,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         have halC := hwf.allLive_read_selfref hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
-            (hwf.anchorsHidden_read_selfref hreadC)).mono (BC.Ctx.Le.extend_nil _ _)
+          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono
+            (BC.Ctx.Le.extend_nil _ _)
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=

@@ -121,6 +121,10 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     cyclicLinks := Value.CyclicLinks.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinks)
     reservedRecords := hseq.reservedRecords
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.chain
+      hfirst' hlast' (fun i hi => (hsubs' i hi).pinnedMutBorrowTargets)
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.chain
+      hfirst' hlast' (fun i hi => (hsubs' i hi).pinnedMutBorrowOrigins)
   }
 
 private theorem Value.AllValidLifetimes.mutLoansLive_killSet
@@ -372,6 +376,63 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       · exact Or.inl ⟨fun h => hnotlb h.2, fun h => hnotbl h.2⟩
   · exact Or.inl ⟨fun h => hpos h.1, fun h => hpos h.1.symm⟩
 
+/-- `EnvRead.mutLoan_disjoint_or_inside` for a pinned mutable borrow. -/
+theorem EnvRead.mutLoan_disjoint_or_inside_pinned {Ω : Env} {π_l π_b : Path}
+    {vis : Bool} {ℓ ℓ_b : LoanId} {α₀ α_l α_b₀ : Lifetime}
+    {τ_f τ_p_0 τ_p τ_c : BC.Value}
+    {τs : List BC.Value} {v_c : Value}
+    (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hborrow : EnvRead Ω π_b (.pinnedMutBorrow ℓ_b α_b₀ τ_p_0 τ_p τ_c v_c)) :
+    Path.Disjoint π_l π_b ∨
+      Path.IsPrefix (π_b ++ [PathElem.deref]) π_l := by
+  obtain ⟨pos_l, P_l⟩ := π_l
+  obtain ⟨pos_b, P_b⟩ := π_b
+  by_cases hpos : pos_l = pos_b
+  · subst hpos
+    rcases Classical.em (P_l <+: P_b) with ⟨Q, hQ⟩ | hnotlb
+    · -- the borrow would be reachable *from* the loan, which is a leaf
+      subst hQ
+      obtain ⟨w, hw, hinner⟩ := EnvRead.split hborrow
+      obtain rfl : w = Value.mutLoan vis ℓ α₀ α_l τ_f τs :=
+        EnvRead.det hw hloan
+      cases hinner with
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | base hpath hvalue => simp at hvalue
+      | var hvalue _ _ => simp at hvalue
+      | derefBox hvalue _ _ => simp at hvalue
+      | derefMutBorrow hvalue _ _ => simp at hvalue
+      | pinnedMutBorrow hvalue _ _ => simp at hvalue
+      | cyclicMutBorrow hvalue _ _ => simp at hvalue
+      | virtualMutLoan hvalue _ _ => simp at hvalue
+      | fakeMutLoan hvalue _ _ => simp at hvalue
+      | bot hvalue _ _ => simp at hvalue
+      | shrLoan hvalue _ _ => simp at hvalue
+      | fieldTuple hvalue _ _ _ => simp at hvalue
+      | fieldAdt hvalue _ _ _ => simp at hvalue
+      | ifThenElse hvalue _ _ => simp at hvalue
+    · rcases Classical.em (P_b <+: P_l) with ⟨Q, hQ⟩ | hnotbl
+      · -- the loan is reachable from the borrow: the first step is `deref`
+        subst hQ
+        obtain ⟨w, hw, hinner⟩ := EnvRead.split hloan
+        obtain rfl : w = Value.pinnedMutBorrow ℓ_b α_b₀ τ_p_0 τ_p τ_c v_c :=
+          EnvRead.det hw hborrow
+        cases Q with
+        | nil =>
+            cases hinner with
+            | base _ hvalue => simp at hvalue
+            | _ => simp only [reduceCtorEq] at *
+        | cons e Q' =>
+            cases hinner with
+            | pinnedMutBorrow hvalue hpath _ =>
+                obtain rfl : e = PathElem.deref := by
+                  simp only [List.cons.injEq] at hpath
+                  exact hpath.1
+                exact Or.inr ⟨rfl, ⟨Q', by simp⟩⟩
+            | base _ hvalue => simp at hvalue
+            | _ => simp only [reduceCtorEq] at *
+      · exact Or.inl ⟨fun h => hnotlb h.2, fun h => hnotbl h.2⟩
+  · exact Or.inl ⟨fun h => hpos h.1, fun h => hpos h.1.symm⟩
+
 /-- The deterministic form: the restored sequence is reported at the index the
     well-formedness descent reaches at the loan's own path, `Env.alphaAt`, which
     is exactly the index a write at that path will ask about. -/
@@ -427,7 +488,72 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       hinv.wellFormed.declsWf
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hvalueWf (have h := hinv.anchorsDead_read_selfref hborrow; h) rfl
+      hvalueWf rfl
+      hvalueValid
+      (by
+        intro t ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hloanValid.2.2.1
+        · exact hloanValid.2.2.2 t ht)
+      hseq
+  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
+    ⟨v_f, hsequence, by
+        simpa [latestFuture] using hto_f,
+      hwf_f, hvalidOut, hclean_f,
+      hsequence.links hinv.wellFormed.declsWf hvalueWf⟩⟩
+
+/-- `Env.ReorgInvariant.restore_mutBorrow_at` for a pinned mutable borrow, whose loan is given by
+    `pinned_links`. -/
+theorem Env.ReorgInvariant.restore_pinnedMutBorrow_at {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b
+      (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c))
+    (hα₀ : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α₀))
+    (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      HasType D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v_c τ_f) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
+      (Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.deref]) π_l) ∧
+      RestoredSequenceAt D Δ ((Γ.killSet Alpha).extend Ω.hidden []) (Γ.extend Ω.hidden []) Ω
+        (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_l) v_c τ_f τs := by
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, -, -⟩ := hinv.pinnedLinks.at hborrow
+  have hdisj :
+      Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.deref]) π_l :=
+    EnvRead.mutLoan_disjoint_or_inside_pinned hloan hborrow
+  have hcurrent : BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v_c.toBC τ_f :=
+    hfuture hloan
+  have hwfLoan :=
+    Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hloan
+  have hseq :
+      subtypeSequence D Δ ((Γ.killSet Alpha).extend Ω.hidden []) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_l)
+        v_c.toBC (τ_f :: τs) :=
+    ⟨hcurrent.of_empty_alpha, hwfLoan.2.2.1⟩
+  have hvalueWf :
+      v_c.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_l) true :=
+    (Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha
+      fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
+  have hvalueValid :=
+    (hinv.allValid.read hborrow).2.2.2.2
+  have hroot :=
+    hborrow.append
+      (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))
+  have hloanValid :=
+    hinv.allValid.read hloan
+  obtain ⟨v_f, hsequence, hto_f, hwf_f,
+      hvalidOut, hclean_f⟩ :=
+    transportSubtypeSequenceBackward
+      hinv.wellFormed.declsWf
+      (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+      Finset.Subset.rfl hroot.loanSet_subset
+      hvalueWf rfl
       hvalueValid
       (by
         intro t ht
@@ -495,7 +621,7 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
       hinv.wellFormed.declsWf
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hwf.1 (have h := hinv.anchorsDead_read_selfref hread; h) rfl
+      hwf.1 rfl
       hvalid.2.2.1
       (by
         intro t ht
@@ -597,7 +723,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   have hroot := hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
-    Finset.Subset.rfl hroot.loanSet_subset hwCurrent (have h := hinv.anchorsDead_read_selfref hborrow; h) hnh
+    Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh
     rfl (hinv.allValid.read hborrow).2.2.2.2
     (by
       intro τ hτ
@@ -629,7 +755,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
   have hroot := hread.append (.virtualMutLoan rfl rfl (.base rfl rfl))
   obtain ⟨out, hs, ht, hw', hl', hc⟩ := transportNoHardSubtypeSequenceBackward
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
-    Finset.Subset.rfl hroot.loanSet_subset hw.1 (have h := hinv.anchorsDead_read_selfref hread; h) hnh rfl
+    Finset.Subset.rfl hroot.loanSet_subset hw.1 hnh rfl
     hl.2.2.1
     (by
       intro τ hτ

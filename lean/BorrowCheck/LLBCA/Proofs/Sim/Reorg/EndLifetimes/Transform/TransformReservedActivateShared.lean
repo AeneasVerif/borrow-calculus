@@ -444,7 +444,7 @@ theorem Env.activateReserved_wellFormed
     have ht := BC.Subtype.trans (BC.Subtype.of_empty_alpha hcurrent)
       (hwB.2.2.2.2.1.mem_subtype hm)
     have hv := SharedSubtypeVT.trans hD hwCurrent
-      (hwCurrent.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwCurrent))
+      (hwCurrent.shared_toBC hD)
       (ht.toSharedRec)
     exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γ' b t f'}, BC.Ctx.Le Γ Γ' → BC.LftGe Γ' (some β₀) b →

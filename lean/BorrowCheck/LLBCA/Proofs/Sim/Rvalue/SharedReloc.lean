@@ -97,6 +97,21 @@ theorem place_noShrDeref_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       subst hprojs
       exact EnvRead.base hlook hread.toRead
 
+/-- A `.noShrDeref` place lies in the binding of its variable. -/
+theorem place_noShrDeref_findVarPos {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {v : Value} {i : Nat} {Pi : PathElems}
+    (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
+    Ω.findVarPos p.var = some i := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi', hpath, -⟩ :=
+        placeEval_shared_read (hclosed.root hlook) hpe rfl
+      simp only [Path.mk.injEq, List.nil_append] at hpath
+      obtain ⟨hpos, -⟩ := hpath
+      subst hpos
+      exact hfind
+
 theorem writeExists_of_place_shared
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}

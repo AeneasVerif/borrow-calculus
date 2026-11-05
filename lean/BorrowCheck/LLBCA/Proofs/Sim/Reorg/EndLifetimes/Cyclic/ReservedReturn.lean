@@ -43,7 +43,11 @@ theorem SequenceLinks.compose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rfl rfl (twoLinkChain h₀.sharedBorrowOrigins h₁.sharedBorrowOrigins)
     cyclicLinks := Value.CyclicLinks.chain (vl := [source, middle, target]) (n := 2)
       rfl rfl (twoLinkChain h₀.cyclicLinks h₁.cyclicLinks)
-    reservedRecords := ReservedRecords.rel_trans h₀.reservedRecords h₁.reservedRecords }
+    reservedRecords := ReservedRecords.rel_trans h₀.reservedRecords h₁.reservedRecords
+    pinnedMutBorrowTargets := h₀.pinnedMutBorrowTargets.trans h₁.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.chain
+      (vl := [source, middle, target]) (n := 2)
+      rfl rfl (twoLinkChain h₀.pinnedMutBorrowOrigins h₁.pinnedMutBorrowOrigins) }
 
 /-- Cutting the hard CRB inside its actual owner current is locally safe.
     In particular, a Frozen occurrence would freeze its dead real lifetime,
@@ -160,11 +164,9 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2 t ht
-  have hancCut : cut.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []) :=
-    Write.anchorsDead hwrite trivial (have h := hinv.anchorsDead_read_selfref hloan; h)
   obtain ⟨v_p, hsp, htp, hwp, hlp, hcp⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
-    Finset.subset_union_left Finset.subset_union_right hcutWf hancCut rfl hlCut hlP hseqP
+    Finset.subset_union_left Finset.subset_union_right hcutWf rfl hlCut hlP hseqP
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
   have htypeF : BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_l) v_p.toBC f_l := by
     rw [htp']
@@ -179,7 +181,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
   obtain ⟨v_f, hsf, htf, hwf, hlf, hcf⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
     Finset.subset_union_left Finset.subset_union_right hwp.of_empty_alpha
-    (hsp.anchorsDead hancCut) rfl hlp hlF hseqF
+    rfl hlp hlF hseqF
   have htf' : v_f.toBC = latestFuture f_l ts_l := by simpa [latestFuture] using htf
   have hmass : v_f.hardCountIn ((Γ.killSet Alpha).extend Ω.hidden []) ≤ cut.hardCountIn ((Γ.killSet Alpha).extend Ω.hidden []) :=
     le_trans (Value.hardCountIn_le_of_forall hcf) (Value.hardCountIn_le_of_forall hcp)

@@ -398,7 +398,7 @@ theorem call_frozen_induction_step
           have hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
               BC.EvalOp D Δ.toBC Γ (Ωs k) (operandWithSymbols ν op) (υs k) (Ωs (k + 1)) := by
             simpa only [hmops, operandWithSymbols_eq_self] using hops
-          obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
+          obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes, hheldArgs⟩ :=
             arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
               hty hstart hsteps hi hv
           have hwf := hD.funDecl hdecl
@@ -494,6 +494,7 @@ theorem call_frozen_induction_step
             rw [← htypes k hk', Value.toBCWithSymbols] at hv
             exact (allValidLifetimes_substSymbols ν Γ _).mp hv
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared hargsBC
+            (by simpa only [hleninputs] using hheldArgs ops.length (Nat.le_refl _))
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
                 HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
@@ -683,7 +684,7 @@ theorem call_frozen_induction_step
               have hmove_desired := (hrawLayout.isMoveable Δ.toBC).mp hmove_out
               obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
                 hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
-                hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
+                hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r, hheld_r⟩ :=
                 widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_desired
                   hvalid_desired hmove_desired
               have hreturned : v_out.toBCWithSymbols ν = τ_out := by
@@ -746,7 +747,8 @@ theorem call_frozen_induction_step
                 exact hmove_desired
               obtain ⟨v_dest, π_runtime, Ω_dest, hplace_dest, hforget_dest,
                 hcompat_dest, hwrite_dest, hi_final, himage_final, hframes_final, hv_final⟩ :=
-                store_held_result_namespace hinj hi_return hv_return hval_out hreturned hmoved
+                store_held_result_namespace hinj hi_return
+                  (hheld_r.of_values_eq hpop_values) hv_return hval_out hreturned hmoved
                   hacc_return hdrop hcompat hwrite_return
               have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
               have hmember : BC.Outcome.state .unit Γ

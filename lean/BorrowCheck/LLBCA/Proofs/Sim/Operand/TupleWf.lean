@@ -161,7 +161,7 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
           (held := vs.reverse) (Ω := Ω) (k := k)
           (P := projs) (r := r)).2 h
 
-private theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
+theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
     ∃ σt, TupleStackCorr vs.length σt σs ∧

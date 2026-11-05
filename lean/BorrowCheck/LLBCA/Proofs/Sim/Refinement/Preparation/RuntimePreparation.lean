@@ -521,7 +521,8 @@ theorem SharedSubtypeVT.cons_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values ηs ζ φ) (.cons T n σs types)) :
+    (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values ηs ζ φ) (.cons T n σs types))
+    (hh : (Value.adt T n cons αs τs values ηs ζ φ).FoldedHidden D) :
     ηs = [] ∧ ζ = none ∧ ∃ hlenτ : τs.length = σs.length,
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
       ∃ hlen : values.length = types.length,
@@ -534,10 +535,8 @@ theorem SharedSubtypeVT.cons_fields
       simp_all only [reduceCtorEq]
   | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; exact ⟨rfl, rfl, hlenτ, hh, hlen, hs⟩
   | folded hv hne hs =>
-      -- TODO(selfref): `SharedSubtype-Folded` reaches a constructor type through
-      -- `Subtype-Adt-Struct`; the field-wise inversion needs the folded value to be
-      -- excluded for an existential-free struct (no hidden lifetimes, no anchor).
-      sorry
+      cases hv
+      exact (hh.not_cons hne hs).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -557,22 +556,35 @@ theorem MatchPreparation.rebuild_cons
     (hs' : SharedSubtypeVT D Δ Γ child new) :
     ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.cons T n σs (types.set i new)) := by
   have hinit {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ q as vs ηs ζ φ, v = .adt T n q as τs vs ηs ζ φ) :
-      ∃ q as ws ηs ζ φ, w = .adt T n q as τs ws ηs ζ φ := by
-    obtain ⟨q, as, vs, ηs, ζ, φ, rfl⟩ := hp
+      (hp : ∃ q as vs ηs ζ φ, v = .adt T n q as τs vs ηs ζ φ ∧ v.FoldedHidden D) :
+      ∃ q as ws ηs ζ φ, w = .adt T n q as τs ws ηs ζ φ ∧ w.FoldedHidden D := by
+    obtain ⟨q, as, vs, ηs, ζ, φ, rfl, hfh⟩ := hp
     obtain ⟨ws, rfl, hvs⟩ := h.invert
-    exact ⟨q, as, ws, ηs, ζ, φ, rfl⟩
+    refine ⟨q, as, ws, ηs, ζ, φ, rfl, ?_⟩
+    cases q with
+    | true => trivial
+    | false => exact hfh
   have hcyc {Γ_s v w} (h : CyclicRepr D Δ Γ_s v w)
-      (hp : ∃ q as vs ηs ζ φ, v = .adt T n q as τs vs ηs ζ φ) :
-      ∃ q as ws ηs ζ φ, w = .adt T n q as τs ws ηs ζ φ := by
-    obtain ⟨q, as, vs, ηs, ζ, φ, rfl⟩ := hp
-    obtain ⟨q', as', ws, ζ', φ', rfl, -⟩ := h.invert
-    exact ⟨q', as', ws, ηs, ζ', φ', rfl⟩
-  obtain ⟨w, hroot, q, as, ws, ηs', ζ', φ', rfl⟩ :=
-    h.read_property hinit hcyc hr ⟨cons, αs, values, ηs, ζ, φ, rfl⟩
+      (hp : ∃ q as vs ηs ζ φ, v = .adt T n q as τs vs ηs ζ φ ∧ v.FoldedHidden D) :
+      ∃ q as ws ηs ζ φ, w = .adt T n q as τs ws ηs ζ φ ∧ w.FoldedHidden D := by
+    obtain ⟨q, as, vs, ηs, ζ, φ, rfl, hfh⟩ := hp
+    obtain ⟨q', as', ws, ζ', φ', rfl, hq, -, hζq⟩ := h.invert
+    refine ⟨q', as', ws, ηs, ζ', φ', rfl, ?_⟩
+    cases q' with
+    | true => trivial
+    | false =>
+        obtain ⟨rfl, -⟩ := hζq rfl
+        rcases hq with ⟨rfl, -⟩ | ⟨-, hflip, -⟩
+        · exact hfh
+        · cases hflip
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
+  obtain ⟨w, hroot, q, as, ws, ηs', ζ', φ', rfl, hfh⟩ :=
+    h.read_property hinit hcyc hr ⟨cons, αs, values, ηs, ζ, φ, rfl, hw.foldedHidden⟩
   obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
   cases hroot.det hroot'
-  obtain ⟨rfl, rfl, hlenτ, hh, hlen, hfields⟩ := hsold.cons_fields
+  obtain ⟨rfl, rfl, hlenτ, hh, hlen, hfields⟩ := hsold.cons_fields hfh
   have hiw : i < ws.length := by omega
   have heq := (hroot.append
     (Read.fieldAdt rfl (List.getElem?_eq_getElem hiw) rfl (.base rfl rfl))).det hr'

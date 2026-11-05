@@ -260,18 +260,68 @@ theorem callee_runtime_direct
         (htw'.substSymbols (↑η)) hwrite' rfl)
     | true => exact .single (.addIfThenElseTrue hga haa hcv hl''
         (htw'.substSymbols (↑η)) hwrite' rfl)
+  have hsubtype {Ω' : BC.Env} (hs : BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω')
+      (hvalid : BC.Env.AllValidLifetimes Ξ Ω') :
+      ∃ Ω_a',
+        BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+          (liftContext Γ Ξ σ.applyLft) Ω_a' ∧
+        BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
+        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
+          (liftContext Γ Ξ σ.applyLft) Ω_a' ν₀ S := by
+    have hwθ := env_wellFormed_substSymbols θ hwΩ
+    have hsθ := envSubtype_renameSymbols θ hD hwΩ hs
+    have hsraw := envSubtype_subst hD f_d.typeVars.toFinset hm
+      (type_variable_forget_support f_d) (type_variable_names_support f_d)
+      (callee_type_variable_forgettable hD hσty hw hl hf
+        (fun _ hc => liftContext_caller_constraint hc))
+      (callee_type_variable_wellFormed hσty hw) htypes
+      (fun p hp => (hwθ p hp).toWF) hsθ
+    have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
+    have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
+        (runtimeSourceEnv η θ σ Ω') := by
+      intro p hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      exact (allValidLifetimes_substSymbols η _ _).mpr
+        (callee_allValid_subst hσty hfallback hcl hl
+          ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
+    have hsactual := hb.subtype_leftV hD (actual_source_wellFormed hi ν) hws hsB
+    exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactual hvalidB), .refl _,
+      (runtime_subtype_framed S hi hν hv hsactual hvalidB).rebase hagree⟩
+  have hselfref : ∃ Ω_a',
+      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+      BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
+      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
+        (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S := by
+    /- TODO(selfref): Reorg-Fold hiding `γ⃗ ≠ []`, Reorg-Unfold, and Reorg-Forget-MutableBorrow
+       hiding `H ≠ ∅` on the runtime image of a prepared callee environment (the cases without
+       hidden lifetimes are BC subtyping steps, handled below like Reorg-Subtype). The BC side
+       is available up to layout equivalence (`callee_directReorg`: Fold and Unfold;
+       Forget-MutableBorrow open), but the caller-level simulations of the three rules
+       (`reorganization_step_sim`, `Reorg/Step`) are themselves open (Fold and
+       Forget-MutableBorrow need the pins of policy P, Unfold the pins before exposure; its
+       frame transport `Env.OuterFramesFrozen.reveal_selfref` is proved). Once they exist, this
+       is their instance at `E.toBCWithSymbols ν`, transported along `hb` as the Fresh-Symbolic
+       case is, with the frame result from the same transports as `runtime_fresh_framed`. -/
+    sorry
   cases he with
-  | fold | unfold | forgetMutBorrow =>
-      /- TODO(selfref): Reorg-Fold, Reorg-Unfold and Reorg-Forget-MutableBorrow on the runtime
-         image of a prepared callee environment. The BC side is available up to layout
-         equivalence (`callee_directReorg`: Fold and Unfold; Forget-MutableBorrow open), but the
-         LLBCα side has nothing to reuse yet: the caller-level simulations of the three rules
-         (`reorganization_step_sim`, `Reorg/Step`) are themselves open (Fold and
-         Forget-MutableBorrow need B-fold, Unfold needs `Env.OuterFramesFrozen.reveal_selfref`,
-         false under the current invariant). Once they exist, this case is their instance at
-         `E.toBCWithSymbols ν`, transported along `hb` as the Fresh-Symbolic case is, with the
-         frame result from the same transports as `runtime_fresh_framed`. -/
-      sorry
+  | @fold p π τ τ' γs hacc hfold _ _ _ _ hwrite hΓ hvalid =>
+      by_cases hγ : γs = []
+      · subst hγ
+        rw [hΓ, List.toFinset_nil, killSet_emptyset_eq] at hvalid ⊢
+        exact hsubtype (bcEnvSubtype_of_access_write hacc hwrite (bcFold_nil_subtype hfold)) hvalid
+      · exact hselfref
+  | unfold => exact hselfref
+  | @forgetMutBorrow p π β τ_p τ_c n Pis γss τs υs υs' H hacc hlenPi hlenγ hlenτ hlenυ hlenυ'
+      h0 hH hsteps _ _ _ _ _ _ _ hkill hforg hwrite hΓ hvalid =>
+      by_cases hHe : H = ∅
+      · subst hHe
+        rw [hΓ, killSet_emptyset_eq] at hvalid ⊢
+        exact hsubtype (bcForget_nil_envSubtype hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hsteps
+          hkill hforg hwrite) hvalid
+      · exact hselfref
   | @freshSymbolic s p π l hnew ha hwrite hΓ =>
       subst Ξ'
       have hnewθ : θ s ∉ (Ω.substSymbols θ).symbols := by
@@ -303,27 +353,7 @@ theorem callee_runtime_direct
       exact hcondition false hg ha hc hl' hw' hwrite
   | subtype hΓ hs hvalid =>
       subst Ξ'
-      have hwθ := env_wellFormed_substSymbols θ hwΩ
-      have hsθ := envSubtype_renameSymbols θ hD hwΩ hs
-      have hsraw := envSubtype_subst hD f_d.typeVars.toFinset hm
-        (type_variable_forget_support f_d) (type_variable_names_support f_d)
-        (callee_type_variable_forgettable hD hσty hw hl hf
-          (fun _ hc => liftContext_caller_constraint hc))
-        (callee_type_variable_wellFormed hσty hw) htypes
-        (fun p hp => (hwθ p hp).toWF) hsθ
-      have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
-      have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
-          (runtimeSourceEnv η θ σ Ω') := by
-        intro p hp
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-        obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-        obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-        exact (allValidLifetimes_substSymbols η _ _).mpr
-          (callee_allValid_subst hσty hfallback hcl hl
-            ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
-      have hsactual := hb.subtype_leftV hD (actual_source_wellFormed hi ν) hws hsB
-      exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactual hvalidB), .refl _,
-        (runtime_subtype_framed S hi hν hv hsactual hvalidB).rebase hagree⟩
+      exact hsubtype hs hvalid
   | equiv hle hge hΩ =>
       subst Ω'
       have hle' := liftContext_le hσlft hfresh

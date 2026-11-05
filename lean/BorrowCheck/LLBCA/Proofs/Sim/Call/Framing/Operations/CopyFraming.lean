@@ -188,9 +188,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow,
       hhw.consAnon hcopied.hidden_nil hcopied.anchorsHidden,
-      (Env.selfrefFields_evalOp (Ω' := Ω) (.copy rfl hp hcopied rfl) ⟨hpin, hlinks, hfks⟩).1,
-      (Env.selfrefFields_evalOp (Ω' := Ω) (.copy rfl hp hcopied rfl) ⟨hpin, hlinks, hfks⟩).2.1,
-      (Env.selfrefFields_evalOp (Ω' := Ω) (.copy rfl hp hcopied rfl) ⟨hpin, hlinks, hfks⟩).2.2⟩
+      (Env.selfrefFields_pushCopy hcopied ⟨hpin, hlinks, hfks⟩).1,
+      (Env.selfrefFields_pushCopy hcopied ⟨hpin, hlinks, hfks⟩).2.1,
+      (Env.selfrefFields_pushCopy hcopied ⟨hpin, hlinks, hfks⟩).2.2⟩
   exact ⟨out, .copy rfl hp hcopied rfl,
     houtInv, hto, houtVars⟩
 
