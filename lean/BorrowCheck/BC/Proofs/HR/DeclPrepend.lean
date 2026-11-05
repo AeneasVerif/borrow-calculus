@@ -132,9 +132,9 @@ private theorem fresh_of {βs : List Lifetime} {X Y : Finset Lifetime}
   fun β hβ hm => h β hβ (hs hm)
 
 private theorem fresh_list {βs : List Lifetime} {X : Finset Lifetime} {τs : List Value}
-    (h : ∀ β ∈ βs, β ∉ X) (hs : τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ⊆ X) :
-    ∀ β ∈ βs, ∀ τ ∈ τs, β ∉ τ.allLifetimes :=
-  fun β hβ _ hτ hm => h β hβ (hs (Values.mem_foldl_allLifetimes hτ hm))
+    (h : ∀ β ∈ βs, β ∉ X) (hs : τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ⊆ X) :
+    ∀ β ∈ βs, ∀ τ ∈ τs, β ∉ τ.fullLifetimes :=
+  fun β hβ _ hτ hm => h β hβ (hs (Values.mem_foldl_fullLifetimes hτ hm))
 
 /-- **Instantiation commutes with opening, with renaming.** Instantiating `T_d`
     and then opening the binder `k` at `γ⃗` is opening it at `β⃗` (fresh for the
@@ -143,20 +143,20 @@ private theorem fresh_list {βs : List Lifetime} {X : Finset Lifetime} {τs : Li
 theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetime}
     (hnd : βs.Nodup) (hlen : γs.length = βs.length) (τ : Value) :
     ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Value),
-      (∀ β ∈ βs, β ∉ τ.allLifetimes) →
+      (∀ β ∈ βs, β ∉ τ.fullLifetimes) →
       (τ.substDecl T_d (αs.map (·.map (LftVar.shift k))) (ρs.map (Value.shiftLft k))).openLft
           k (γs.map some) =
         (τ.openLft k (βs.map some)).substDecl (T_d.prependLfts βs)
           (γs.map (fun γ => some (LftVar.free γ)) ++ αs.map (·.map (LftVar.shift k))) (ρs.map (Value.shiftLft k)) := by
   apply Value.rec
     (motive_1 := fun τ => ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Value),
-      (∀ β ∈ βs, β ∉ τ.allLifetimes) →
+      (∀ β ∈ βs, β ∉ τ.fullLifetimes) →
       (τ.substDecl T_d (αs.map (·.map (LftVar.shift k))) (ρs.map (Value.shiftLft k))).openLft
           k (γs.map some) =
         (τ.openLft k (βs.map some)).substDecl (T_d.prependLfts βs)
           (γs.map (fun γ => some (LftVar.free γ)) ++ αs.map (·.map (LftVar.shift k))) (ρs.map (Value.shiftLft k)))
     (motive_2 := fun τs => ∀ (k : Nat) (αs : List (Option LftVar)) (ρs : List Value),
-      (∀ β ∈ βs, ∀ τ ∈ τs, β ∉ τ.allLifetimes) →
+      (∀ β ∈ βs, ∀ τ ∈ τs, β ∉ τ.fullLifetimes) →
       (τs.map (Value.substDecl T_d (αs.map (·.map (LftVar.shift k)))
           (ρs.map (Value.shiftLft k)))).map (Value.openLft k (γs.map some)) =
         (τs.map (Value.openLft k (βs.map some))).map (Value.substDecl (T_d.prependLfts βs)
@@ -172,12 +172,12 @@ theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetim
     | some ρ => simp only [Option.map_some, Option.getD_some, Value.openLft_shiftLft]
   case tuple =>
     intro τs ih k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [ih k αs ρs (fresh_list h subset_rfl)]
   case mutBorrow =>
     intro α p q ihp ihq k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [TypeDecl.substLftVar_openLft_prepend hnd hlen k αs (fresh_of h (by intro x hx; simp [hx])),
       ihp k αs ρs (fresh_of h (by intro x hx; simp [hx])),
@@ -185,19 +185,19 @@ theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetim
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i α p ih k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [TypeDecl.substLftVar_openLft_prepend hnd hlen k αs (fresh_of h (by intro x hx; simp [hx])),
       ih k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case box | bot =>
     intros
     rename_i p ih k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [ih k αs ρs h]
   case resBorrow =>
     intro α p β f ihp ihf k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [TypeDecl.substLftVar_openLft_prepend hnd hlen k αs (fresh_of h (by intro x hx; simp [hx])),
       TypeDecl.substLftVar_openLft_prepend hnd hlen k αs (α := β)
@@ -206,7 +206,7 @@ theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetim
       ihf k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case resLoan =>
     intro α p q β f ihp ihq ihf k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [TypeDecl.substLftVar_openLft_prepend hnd hlen k αs (fresh_of h (by intro x hx; simp [hx])),
       TypeDecl.substLftVar_openLft_prepend hnd hlen k αs (α := β)
@@ -216,7 +216,7 @@ theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetim
       ihf k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
   case adt =>
     intro T γs τs ih k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [ih k αs ρs (fresh_list h Finset.subset_union_right)]
     congr 1
@@ -229,13 +229,13 @@ theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetim
     exact ⟨γ, hγ, by simpa [LftVar.freeLifetimes] using hx⟩
   case cons =>
     intro T n τs υs ih ihυ k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [ih k αs ρs (fresh_list h Finset.subset_union_left),
       ihυ k αs ρs (fresh_list h Finset.subset_union_right)]
   case fnPtr =>
     intro n C τs τ ihs ih k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     have hA : (αs.map (·.map (LftVar.shift k))).map (·.map (LftVar.shift 0)) =
         (αs.map (·.map (LftVar.shift 0))).map (·.map (LftVar.shift (k + 1))) := by
       simp only [List.map_map, Function.comp_def, Option.map_map,
@@ -251,7 +251,7 @@ theorem Value.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetim
       ih (k + 1) _ _ (fresh_of h (by intro x hx; simp [hx]))]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k αs ρs h
-    simp only [Value.allLifetimes] at h
+    simp only [Value.fullLifetimes] at h
     simp only [Value.substDecl, Value.openLft]
     rw [ih₀ k αs ρs (fresh_of h (by intro x hx; simp [hx])),
       ih₁ k αs ρs (fresh_of h (by intro x hx; simp [hx]))]

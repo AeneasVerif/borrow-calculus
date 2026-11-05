@@ -11,7 +11,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b tail : BC.Block}
-    (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
@@ -33,7 +33,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk x τ hget
-    exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
+    exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk x τ hget)
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
       Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_
@@ -47,7 +47,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b tail : BC.Block}
-    (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
@@ -78,7 +78,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have hop : ops[k]? = some (.lit lv) := by
       rw [List.getElem?_eq_getElem hk, hlv]
     simpa [υs, hop] using
-      input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget)
+      input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk lv x τ hop hget)
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
       Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_

@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Switch.SymbolicBranch
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.BC.Proofs.ExpandAnnotations
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
@@ -344,8 +345,15 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
           rename_i π s b_true b_false Ω_true Ω_false Out_true Out_false
-          rw [BC.Env.Expand.eq_expandFn hexp_true] at htrue
-          rw [BC.Env.Expand.eq_expandFn hexp_false] at hfalse
+          -- The expansions chosen by BC only differ from the structural ones in their
+          -- layout annotations: `Reorg-Subtype` reaches them from the structural ones.
+          have hwΩ : ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC :=
+            fun p hp => (Call.actual_source_wellFormed hinv ν p hp).toWF
+          have hvΩ := Call.Env.SimInvariant.image_allValid hinv ν
+          replace htrue := BC.EvalBlock.reorg_prepend
+            (BC.Env.Expand.reorg_expandFn hD hwΩ hvΩ hexp_true) htrue
+          replace hfalse := BC.EvalBlock.reorg_prepend
+            (BC.Env.Expand.reorg_expandFn hD hwΩ hvΩ hexp_false) hfalse
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
             Call.source_symbolicPlace_tagged hinj hinv hacc
           subst hguard

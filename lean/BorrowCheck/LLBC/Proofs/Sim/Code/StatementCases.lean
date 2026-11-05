@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.StatementCases
 public import BorrowCheck.LLBC.Proofs.Sim.Code.Rvalues
 public import BorrowCheck.LLBC.Proofs.Sim.Code.Program
-public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansion
+public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansionRel
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.CodeStatementCases
@@ -220,15 +220,17 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Bl
       exact hn
 
 /-- The ordinary target switch observes the original store: the simplification
-    of the conditionals does not change the LLBC image. -/
+    of the conditionals (by any expansion) does not change the LLBC image. -/
 theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     {q : Option (SymbolId × Bool)} {transparent c : Bool}
     {branches : BC.PartialMap BC.Literal.Val BC.Block} {b_true b_false : BC.Block}
+    {Ω_c : Env}
     (he : s = .switch p branches none)
     (htrue : branches[BC.Literal.Val.bool true]? = some b_true)
     (hfalse : branches[BC.Literal.Val.bool false]? = some b_false)
     (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
-    (ih : BlockCodeSimulation D Δ Γ (Ω.expandFn symbol c) n
+    (hexp : Env.Expand symbol c Ω Ω_c)
+    (ih : BlockCodeSimulation D Δ Γ Ω_c n
       (if c then b_true else b_false) o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
@@ -249,11 +251,10 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
       branches_l.map (Program.eraseBlock) := by
     simpa only [Call.substLitBranches_eq_map, Program.eraseLitBranches_eq_map, BC.PartialMap.map_map] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
-  have hExpanded := SymbolicExpansion.envToLLBC hs.declsWf hs.1.bindingsWf
-    hEnv symbol c
-  have hstate : ExecutionState D Δ Γ (Ω.expandFn symbol c) :=
-    ⟨SymbolicExpansion.env_weakWellFormed hs.1 _ _,
-      SymbolicExpansion.env_closedCycles hs.2 _ _⟩
+  have hExpanded := SymbolicExpansion.envToLLBC_rel hs.declsWf hs.1.bindingsWf hexp hEnv
+  have hstate : ExecutionState D Δ Γ Ω_c :=
+    ⟨SymbolicExpansion.env_weakWellFormed_rel hs.1 hexp,
+      SymbolicExpansion.env_closedCycles_rel hs.2 hexp⟩
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hstate Ω_l hExpanded
   have hp_lit : LLBC.Place Ω_l p .immut (.lit (.bool c)) π_l := by
     simpa only [Capa.toLLBC] using hp_l

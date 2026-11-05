@@ -169,7 +169,7 @@ theorem Value.AllValidLifetimes_ifThenElse {Γ : LftCtx} {s : SymbolId} {τ₀ �
   · exact fun h => .ifThenElse rfl h.1 h.2
 
 theorem Value.AllValidLifetimes_fnPtr {Γ : LftCtx} {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    Value.AllValidLifetimes Γ (Value.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) ∧
+    Value.AllValidLifetimes Γ (Value.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes) ∧
       LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) ∧
       (∀ τ' ∈ τs, Value.AllValidLifetimes (Γ.addLives βs) (τ'.openBody (βs.map some))) ∧
       Value.AllValidLifetimes (Γ.addLives βs) (τ.openBody (βs.map some)) := by
@@ -337,7 +337,7 @@ theorem Value.AllLiveLifetimes_ifThenElse {Γ : LftCtx} {s : SymbolId} {τ₀ τ
   · exact fun h => .ifThenElse rfl h.1 h.2
 
 theorem Value.AllLiveLifetimes_fnPtr {Γ : LftCtx} {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    Value.AllLiveLifetimes Γ (Value.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) ∧
+    Value.AllLiveLifetimes Γ (Value.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes) ∧
       LftVarConstraint.AllLive (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) ∧
       (∀ τ' ∈ τs, Value.AllLiveLifetimes (Γ.addLives βs) (τ'.openBody (βs.map some))) ∧
       Value.AllLiveLifetimes (Γ.addLives βs) (τ.openBody (βs.map some)) := by
@@ -505,7 +505,7 @@ theorem Value.noLifetimeFor_ifThenElse {Γ : LftCtx} {s : SymbolId} {τ₀ τ₁
   · exact fun h => .ifThenElse rfl h.1 h.2
 
 theorem Value.noLifetimeFor_fnPtr {Γ : LftCtx} {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
-    Value.noLifetimeFor Γ (Value.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) ∧
+    Value.noLifetimeFor Γ (Value.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes) ∧
       LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) ∧
       (∀ τ' ∈ τs, Value.noLifetimeFor (Γ.addLives βs) (τ'.openBody (βs.map some))) ∧
       Value.noLifetimeFor (Γ.addLives βs) (τ.openBody (βs.map some)) := by

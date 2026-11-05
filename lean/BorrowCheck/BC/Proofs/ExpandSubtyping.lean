@@ -307,19 +307,20 @@ theorem Value.substDecl_expand_layoutEquivalent
   case fnPtr =>
     intro n C vs w _ _ ihopen T_d αs τs hok hw hc hs
     obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).allLifetimes ∪
-        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb).allLifetimes ∪
+      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).fullLifetimes ∪
+        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn
+          gs gb).fullLifetimes ∪
         ((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt)
-          (τs.map (Value.expandFn gs gb))).allLifetimes) n
+          (τs.map (Value.expandFn gs gb))).fullLifetimes) n
     have hT : ∀ β ∈ ηs, β ∉ T_d.boundLifetimes := fun β hβ hm =>
       hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hm)))
-    have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.allLifetimes := by
+    have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.fullLifetimes := by
       intro x hx β hβ hm
       refine hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _
         (Finset.mem_union_right _ ?_)))
-      simp only [Value.allLifetimes, Finset.mem_union]
+      simp only [Value.fullLifetimes, Finset.mem_union]
       rcases hx with hx | rfl
-      · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx hm))
+      · exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx hm))
       · exact Or.inr hm
     have hβs : (ηs.map some).length = n := by simpa using hlenη
     have hwo := Value.WellFormedL.fnPtr_open hok.decls hw hc (ηs.map some) hβs
@@ -964,14 +965,14 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).allLifetimes ∪
-        (w.expandFn gs gb).allLifetimes → x ∈ X ∪ v.allLifetimes ∪ w.allLifetimes := by
+    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).lifetimes ∪
+        (w.expandFn gs gb).lifetimes → x ∈ X ∪ v.lifetimes ∪ w.lifetimes := by
       intro X x hx
       simp only [Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · exact Or.inl (Or.inl hx)
-      · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
-      · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
+      · exact Or.inl (Or.inr (Value.lifetimes_expand gs gb _ x hx))
+      · exact Or.inr (Value.lifetimes_expand gs gb _ x hx)
     refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb)
@@ -1432,14 +1433,14 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).allLifetimes ∪
-        (w.expandFn gs gb).allLifetimes → x ∈ X ∪ v.allLifetimes ∪ w.allLifetimes := by
+    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).lifetimes ∪
+        (w.expandFn gs gb).lifetimes → x ∈ X ∪ v.lifetimes ∪ w.lifetimes := by
       intro X x hx
       simp only [Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · exact Or.inl (Or.inl hx)
-      · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
-      · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
+      · exact Or.inl (Or.inr (Value.lifetimes_expand gs gb _ x hx))
+      · exact Or.inr (Value.lifetimes_expand gs gb _ x hx)
     refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb)
@@ -1680,14 +1681,14 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).allLifetimes ∪
-        (w.expandFn gs gb).allLifetimes → x ∈ X ∪ v.allLifetimes ∪ w.allLifetimes := by
+    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).lifetimes ∪
+        (w.expandFn gs gb).lifetimes → x ∈ X ∪ v.lifetimes ∪ w.lifetimes := by
       intro X x hx
       simp only [Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · exact Or.inl (Or.inl hx)
-      · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
-      · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
+      · exact Or.inl (Or.inr (Value.lifetimes_expand gs gb _ x hx))
+      · exact Or.inr (Value.lifetimes_expand gs gb _ x hx)
     refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb)

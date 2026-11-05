@@ -79,7 +79,7 @@ def splitLemmas : List Name :=
 /-- The equations used to normalize the arguments of a judgement (BC functions
     defined by well-founded recursion do not reduce by unification). -/
 def normLemmas : List Name :=
-  [``Value.allLifetimes, ``Value.lifetimes, ``Value.symbols, ``Value.typeVars,
+  [``Value.lifetimes, ``Value.symbols, ``Value.typeVars,
    ``Value.tyvars, ``Value.substDecl, ``TypeDecl.fieldTypes, ``Value.substFunDecl,
    ``Value.noEmptyLifetime, ``Value.substLifetimes, ``Env.substLifetimes,
    ``Value.openBody, ``Value.openLft, ``Value.closeBody, ``Value.closeLft, ``Value.shiftLft,
@@ -91,7 +91,7 @@ def normLemmas : List Name :=
    ``LftVarConstraint.closeLft, ``FunDecl.sig, ``DeclCtx.fnSig,
    ``TypeDecl.substConstraints, ``LftVar.shift, ``LftCtx.lifetimes, ``LftConstraint.lifetimes,
    ``LftVarConstraint.mapFree, ``LftVar.mapFree, ``substDeadB,
-   ``Values.allLifetimes, ``Literal.Val.ty, ``Literal.Val.toType,
+   ``Values.lifetimes, ``Literal.Val.ty, ``Literal.Val.toType,
    ``FunDecl.binders, ``TypeDecl.default, ``List.findIdx?_cons, ``List.findIdx?_nil, ``outVar,
    ``LftVar.rename, ``FunDecl.env, ``Env.update,
    ``Block.typeVars, ``Statement.typeVars, ``Statement.typeVarsLitBranches,

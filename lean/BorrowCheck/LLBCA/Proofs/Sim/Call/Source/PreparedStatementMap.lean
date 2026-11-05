@@ -35,6 +35,7 @@ theorem renamedCheckingBodyMap
       intros
       simp only [statementWithSymbols]
     wellFormed := hΦwf
+    layout := fun _ _ h => env_layout_substSymbols h ρ
     atomic := ?_
     reorg := ?_
     subtype := ?_

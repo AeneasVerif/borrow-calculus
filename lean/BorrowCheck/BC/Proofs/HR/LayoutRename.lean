@@ -171,8 +171,8 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
       intro k hk0 hw hc hk
       classical
       obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-        ((Value.fnPtr n C τs τ).allLifetimes ∪
-          ((Value.fnPtr n C τs τ).mapOptLifetimes k).allLifetimes) n
+        ((Value.fnPtr n C τs τ).fullLifetimes ∪
+          ((Value.fnPtr n C τs τ).mapOptLifetimes k).fullLifetimes) n
       let k' : Option Lifetime → Option Lifetime := fun o =>
         match o with
         | some a => if a ∈ ηs then some a else k (some a)
@@ -182,12 +182,12 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
       have hηmap : (ηs.map some).map k' = ηs.map some := by
         simp only [List.map_map]
         exact List.map_congr_left (fun a ha => hk'η a ha)
-      have hcomp : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.allLifetimes,
-          a ∈ (Value.fnPtr n C τs τ).allLifetimes := by
+      have hcomp : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.fullLifetimes,
+          a ∈ (Value.fnPtr n C τs τ).fullLifetimes := by
         intro x hx a ha
-        simp only [Value.allLifetimes, Finset.mem_union]
+        simp only [Value.fullLifetimes, Finset.mem_union]
         rcases hx with hx | rfl
-        · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
+        · exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx ha))
         · exact Or.inr ha
       have hagree : ∀ x, (x ∈ τs ∨ x = τ) → x.mapOptLifetimes k' = x.mapOptLifetimes k := by
         intro x hx
@@ -209,7 +209,7 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
         intro x hx a ha
         rcases (Value.mem_lifetimes_openLft ηs x 0 a).2 ha with ha | ha
         · have ha' : a ∉ ηs := fun haη => hfr a haη (Finset.mem_union_left _
-            (hcomp x hx a (Value.lifetimes_subset_allLifetimes x ha)))
+            (hcomp x hx a (Value.lifetimes_subset_fullLifetimes x ha)))
           have hk' : k (some a) = some a := hk a (by
             simp only [Value.lifetimes, Finset.mem_union]
             rcases hx with hx | rfl

@@ -261,8 +261,8 @@ theorem FunDecl.sig_allValid {D : DeclCtx} (hD : D.WellFormed) {f : String}
       (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).AllValidLifetimes (Γ.addLives βs) :=
     fun τ hτ => Value.substDecl_allValid τ (Value.allValid_own (hdeclc τ hτ)) hκ
       (fun v hv => (hτs v hv).mono fun a ha => LftLive.addLives_iff.mpr (Or.inl ha))
-  have hfrsig : Fresh βs.length βs (Γ.lifetimes ∪ (f_d.sig βs κs τs).allLifetimes) :=
-    hβ.union_of_not_mem fun β hb => FunDecl.not_mem_allLifetimes_sig f_d βs κs τs (Or.inl hb)
+  have hfrsig : Fresh βs.length βs (Γ.lifetimes ∪ (f_d.sig βs κs τs).lifetimes) :=
+    hβ.union_of_not_mem fun β hb => FunDecl.not_mem_lifetimes_sig f_d βs κs τs (Or.inl hb)
   rw [FunDecl.sig] at hfrsig ⊢
   refine Value.AllValidLifetimes_fnPtr.mpr ⟨βs, hfrsig, ?_, fun τ' hτ' => ?_, ?_⟩
   · rw [LftOptConstraint.openBody_closeBody]
@@ -326,8 +326,8 @@ theorem FunDecl.sig_endLifetimes {D : DeclCtx} (hD : D.WellFormed) {f : String}
       (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).Closed := fun τ hτ =>
     Value.LC_substDecl τ [] _ τs ((hdecl τ hτ).closed _)
       (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα) (Values.LC_iff.mpr hok.closed)
-  have hfrsig : Fresh βs.length βs (Γ.lifetimes ∪ (f_d.sig βs κs τs).allLifetimes) :=
-    hβ.union_of_not_mem fun β hb => FunDecl.not_mem_allLifetimes_sig f_d βs κs τs (Or.inl hb)
+  have hfrsig : Fresh βs.length βs (Γ.lifetimes ∪ (f_d.sig βs κs τs).lifetimes) :=
+    hβ.union_of_not_mem fun β hb => FunDecl.not_mem_lifetimes_sig f_d βs κs τs (Or.inl hb)
   have hconstr : endConstraints (Γ.addLives βs) (f_d.instConstraints κs) =
       f_d.instConstraints (endLftArgs (Γ.addLives βs) κs) := by
     simp only [endConstraints, FunDecl.instConstraints, List.map_map, Function.comp_def,

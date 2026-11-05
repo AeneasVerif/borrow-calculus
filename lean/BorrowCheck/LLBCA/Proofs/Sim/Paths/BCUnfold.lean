@@ -51,7 +51,7 @@ def bcValidStep (Γ : LftCtx) : BC.Value → Prop
   | .ifThenElse _ τ₀ τ₁ => τ₀.AllValidLifetimes Γ ∧ τ₁.AllValidLifetimes Γ
   | .fnPtr n C τs τ =>
       ∃ βs : List BC.Lifetime,
-        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) ∧
+        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) ∧
         BC.LftVarConstraint.AllValid (Γ.addLives βs)
           (BC.LftVarConstraint.openBody (βs.map some) C) ∧
         BC.Values.AllValidLifetimes (Γ.addLives βs) (τs.map (·.openBody (βs.map some))) ∧
@@ -218,7 +218,7 @@ def bcLiveStep (Γ : LftCtx) : BC.Value → Prop
   | .ifThenElse _ τ₀ τ₁ => τ₀.AllLiveLifetimes Γ ∧ τ₁.AllLiveLifetimes Γ
   | .fnPtr n C τs τ =>
       ∃ βs : List BC.Lifetime,
-        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) ∧
+        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) ∧
         BC.LftVarConstraint.AllLive (Γ.addLives βs)
           (BC.LftVarConstraint.openBody (βs.map some) C) ∧
         BC.Values.AllLiveLifetimes (Γ.addLives βs) (τs.map (·.openBody (βs.map some))) ∧

@@ -383,15 +383,15 @@ inductive SubtypeM :
   | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {τ_fn τ'_fn : Value} {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
       {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime},
-      γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
+      γ ∉ Γ.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes →
       Γ' = Γ.freshBelow γ →
       Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ →
       Value.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      Fresh n' βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
+      Fresh n' βs (Γ'.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
       Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C') →
-      δ ∉ Γ''.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
+      δ ∉ Γ''.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes →
       Γ''' = Γ''.freshBelow δ →
       ιs.length = n →
       (∀ ι ∈ ιs, LftLive Γ''' ι) →
@@ -779,7 +779,7 @@ inductive Value.AllValidLifetimes : LftCtx → Value → Prop where
   | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ : Value} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
+      Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
       LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) →
       (∀ i (hi : i < τs.length),
         AllValidLifetimes (Γ.addLives βs) (τs[i].openBody (βs.map some))) →
@@ -874,7 +874,7 @@ inductive Value.AllLiveLifetimes : LftCtx → Value → Prop where
   | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ : Value} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
+      Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
       LftVarConstraint.AllLive (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) →
       (∀ i (hi : i < τs.length),
         AllLiveLifetimes (Γ.addLives βs) (τs[i].openBody (βs.map some))) →

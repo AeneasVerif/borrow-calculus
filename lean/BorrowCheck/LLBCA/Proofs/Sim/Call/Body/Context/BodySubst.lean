@@ -145,19 +145,20 @@ theorem Value.AllLiveLifetimes.mapOpt {Γ Γ' : LftCtx}
     exact ⟨ih₀ Γ Γ' g hg h.1, ih₁ Γ Γ' g hg h.2⟩
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ Γ' g hg h
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Γ'.lifetimes ∪ ((Value.fnPtr n C τs τ).mapOptLifetimes g).allLifetimes)) n
-    obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
+    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
+      (Γ'.lifetimes ∪ ((Value.fnPtr n C τs τ).mapOptLifetimes g).lifetimes)) n
+    obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono ((Finset.union_subset_union subset_rfl
+      (Value.lifetimes_subset_fullLifetimes _)).trans Finset.subset_union_left))
     have hfr' := hfr.mono
-      (Y := Γ'.lifetimes ∪ ((Value.fnPtr n C τs τ).mapOptLifetimes g).allLifetimes)
+      (Y := Γ'.lifetimes ∪ ((Value.fnPtr n C τs τ).mapOptLifetimes g).lifetimes)
       Finset.subset_union_right
-    obtain ⟨hlC, hlτs, hlτ⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+    obtain ⟨hlC, hlτs, hlτ⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
       (τs := τs) (τ := τ)
-    have hnot : ∀ x, x ∈ (Value.fnPtr n C τs τ).allLifetimes → ∀ β ∈ βs, β ≠ x :=
+    have hnot : ∀ x, x ∈ (Value.fnPtr n C τs τ).fullLifetimes → ∀ β ∈ βs, β ≠ x :=
       fun x hx β hβ hβx => hfr.not_mem hβ (hβx ▸ Finset.mem_union_left _
         (Finset.mem_union_right _ hx))
     have hg' := LftLiveNonempty.fixOn_addLives hg βs
-    have hcomp : ∀ v : Value, (∀ x ∈ v.allLifetimes, x ∈ (Value.fnPtr n C τs τ).allLifetimes) →
+    have hcomp : ∀ v : Value, (∀ x ∈ v.fullLifetimes, x ∈ (Value.fnPtr n C τs τ).fullLifetimes) →
         ((v.openBody (βs.map some)).mapOptLifetimes (Lifetime.fixOn βs g)).AllLiveLifetimes
           (Γ'.addLives βs) →
         ((v.mapOptLifetimes g).openBody (βs.map some)).AllLiveLifetimes (Γ'.addLives βs) := by
@@ -278,11 +279,11 @@ theorem Value.AllValidLifetimes.subst_ty {ty : String → Value}
         Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩) := by
       simp only [Value.subst, hsh, hCeq]
     rw [heq]
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).allLifetimes) n
+    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+      (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) n
     obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
     have hfr' : Fresh n βs (Γ.lifetimes ∪
-        (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).allLifetimes) :=
+        (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) :=
       hfr.mono (fun x hx => by
         rcases Finset.mem_union.mp hx with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
@@ -389,11 +390,11 @@ theorem Value.AllLiveLifetimes.subst_ty {ty : String → Value}
         Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩) := by
       simp only [Value.subst, hsh, hCeq]
     rw [heq]
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).allLifetimes) n
+    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+      (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) n
     obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
     have hfr' : Fresh n βs (Γ.lifetimes ∪
-        (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).allLifetimes) :=
+        (Value.fnPtr n C (τs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩)).lifetimes) :=
       hfr.mono (fun x hx => by
         rcases Finset.mem_union.mp hx with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
@@ -550,7 +551,7 @@ theorem constraints_rename_id (C : List BC.LftVarConstraint) :
 /-- Closing lifetimes commutes with instantiating type variables by closed types
     that do not mention them. -/
 theorem closeLft_subst_ty {ty : String → BC.Value} (hcl : ∀ a, (ty a).ClosedIn [])
-    {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).allLifetimes)
+    {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).fullLifetimes)
     (τ : BC.Value) :
     ∀ k, (τ.closeLft k γs).subst ⟨id, ty⟩ = (τ.subst ⟨id, ty⟩).closeLft k γs := by
   have hsh : (⟨id, ty⟩ : BC.Subst).shift = ⟨id, ty⟩ := BC.Subst.shift_eq_of_LC hcl

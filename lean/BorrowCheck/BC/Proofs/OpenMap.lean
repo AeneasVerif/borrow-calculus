@@ -38,7 +38,7 @@ theorem Value.mapOpt_openBody_of_not_mem {g g' : Option Lifetime → Option Life
     {ηs βs : List Lifetime} (h0 : g' none = g none)
     (hg' : ∀ x, x ∉ ηs → g' (some x) = g (some x))
     (hmap : (ηs.map some).map g' = βs.map some)
-    {x : Value} (hx : ∀ a ∈ x.allLifetimes, a ∉ ηs) :
+    {x : Value} (hx : ∀ a ∈ x.fullLifetimes, a ∉ ηs) :
     (x.mapOptLifetimes g).openBody (βs.map some) =
       (x.openBody (ηs.map some)).mapOptLifetimes g' := by
   rw [Value.openBody, Value.openBody, Value.mapOptLifetimes_openLft, hmap,
@@ -81,7 +81,7 @@ theorem LftVar.exists_map_ofOpt_of_map_mapFree {g : Option Lifetime → Option L
 /-- Opening a mapped binder at arbitrary lifetimes is mapping its opening at
     distinct lifetimes `ηs` not occurring in it. -/
 theorem Value.openBody_eq_mapOpt_of_fresh {x : Value} {ηs βs : List Lifetime}
-    (hnd : ηs.Nodup) (hlen : ηs.length = βs.length) (hx : ∀ a ∈ x.allLifetimes, a ∉ ηs)
+    (hnd : ηs.Nodup) (hlen : ηs.length = βs.length) (hx : ∀ a ∈ x.fullLifetimes, a ∉ ηs)
     (g : Option Lifetime → Option Lifetime) :
     ∃ g' : Option Lifetime → Option Lifetime,
       (x.mapOptLifetimes g).openBody (βs.map some) =
@@ -92,7 +92,7 @@ theorem Value.openBody_eq_mapOpt_of_fresh {x : Value} {ηs βs : List Lifetime}
 /-- Opening a binder at arbitrary lifetimes is mapping its opening at distinct
     lifetimes `ηs` not occurring in it. -/
 theorem Value.openBody_eq_mapOpt_of_fresh' {x : Value} {ηs βs : List Lifetime}
-    (hnd : ηs.Nodup) (hlen : ηs.length = βs.length) (hx : ∀ a ∈ x.allLifetimes, a ∉ ηs) :
+    (hnd : ηs.Nodup) (hlen : ηs.length = βs.length) (hx : ∀ a ∈ x.fullLifetimes, a ∉ ηs) :
     ∃ g' : Option Lifetime → Option Lifetime,
       x.openBody (βs.map some) = (x.openBody (ηs.map some)).mapOptLifetimes g' := by
   obtain ⟨g', h⟩ := Value.openBody_eq_mapOpt_of_fresh hnd hlen hx (fun a => a)

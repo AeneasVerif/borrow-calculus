@@ -40,7 +40,7 @@ theorem subst_shift_of_LC {σ : BC.Subst} {τ : BC.Value}
     not mentioning its bound lifetimes instantiates its type arguments. -/
 theorem sig_subst_ty {D : BC.DeclCtx} (hD : D.WellFormed) {f : String} {f_d : BC.FunDecl}
     (hf : D.HasFunDecl f f_d) {ty : String → BC.Value} (hcl : ∀ a, (ty a).ClosedIn [])
-    {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).allLifetimes)
+    {γs : List Lifetime} (hnd : γs.Nodup) (hfr : ∀ a, ∀ γ ∈ γs, γ ∉ (ty a).fullLifetimes)
     (αs : List (Option Lifetime)) {τs : List BC.Value}
     (hlτ : τs.length = f_d.typeVars.length) :
     (f_d.sig γs αs τs).subst ⟨id, ty⟩ =

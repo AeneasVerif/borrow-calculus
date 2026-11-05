@@ -471,12 +471,79 @@ theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
       rwa [BC.LftCtx.addFrozen_substLifetimes, ← BC.Value.openBody,
         BC.Value.substLifetimes_openBody] at this
 
+/-- **Deep frozenness ignores the layout annotations.** -/
+theorem BCValueAllFrozenDeep.eraseLayout_iff :
+    ∀ (τ : BC.Value) {Γ : BC.LftCtx},
+      BCValueAllFrozenDeep Γ τ.eraseLayout ↔ BCValueAllFrozenDeep Γ τ := by
+  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  case lit => intros; simp only [BC.Value.eraseLayout]
+  case var => intros; simp only [BC.Value.eraseLayout]
+  case symbolic => intros; simp only [BC.Value.eraseLayout]
+  case bot => intros; simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep]
+  case tuple =>
+    intro τs ih Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, List.forall_mem_map]
+    exact forall₂_congr fun τ hτ => ih τ hτ
+  case mutBorrow =>
+    intro α τ_p τ_c ihp ihc Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ihp, ihc]
+  case shrBorrow =>
+    intro α τ ih Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
+  case mutLoan =>
+    intro α τ ih Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
+  case shrLoan =>
+    intro α τ ih Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
+  case resLoan =>
+    intro α τ_p τ_c β τ_f ihp ihc ihf Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ihp, ihc, ihf]
+  case resBorrow =>
+    intro α τ_p β τ_f ihp ihf Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ihp, ihf]
+  case box =>
+    intro τ ih Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
+  case adt =>
+    intro T αs τs ih Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, List.forall_mem_map]
+    exact and_congr_right fun _ => forall₂_congr fun τ hτ => ih τ hτ
+  case cons =>
+    intro T n τs υs _ ihυ Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, List.forall_mem_map]
+    exact forall₂_congr fun υ hυ => ihυ υ hυ
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ Γ
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih₀, ih₁]
+  case fnPtr =>
+    intro n C τs τ _ _ ihop Γ
+    have hlft : (BC.Value.fnPtr n C (τs.map BC.Value.eraseLayout) τ.eraseLayout).lifetimes =
+        (BC.Value.fnPtr n C τs τ).lifetimes := by
+      have := BC.Value.lifetimes_eraseLayout_eq (.fnPtr n C τs τ)
+      simpa only [BC.Value.eraseLayout] using this
+    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, hlft]
+    constructor
+    · rintro ⟨βs, hfr, hC, hfz, hτs, hτ⟩
+      refine ⟨βs, hfr, hC, hfz, fun τ' hτ' => ?_, ?_⟩
+      · exact ((ihop 0 (βs.map some)).1 τ' hτ').mp
+          (by rw [BC.Value.eraseLayout_openLft]; exact hτs _ (List.mem_map_of_mem hτ'))
+      · exact ((ihop 0 (βs.map some)).2).mp (by rw [BC.Value.eraseLayout_openLft]; exact hτ)
+    · rintro ⟨βs, hfr, hC, hfz, hτs, hτ⟩
+      refine ⟨βs, hfr, hC, hfz, fun x hx => ?_, ?_⟩
+      · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hx
+        rw [BC.Value.openBody, ← BC.Value.eraseLayout_openLft]
+        exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
+      · rw [BC.Value.openBody, ← BC.Value.eraseLayout_openLft]
+        exact ((ihop 0 (βs.map some)).2).mpr hτ
+
 /-- `BCValueAllFrozenDeep` of a function pointer holds at every fresh choice of
     opening lifetimes. -/
 theorem BCValueAllFrozenDeep.fnPtr_forall {Γ : BC.LftCtx} {n : Nat}
     {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value}
     (h : BCValueAllFrozenDeep Γ (.fnPtr n C τs τ)) {βs' : List Lifetime}
-    (hfr' : BC.Fresh n βs' (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes)) :
+    (hfr' : BC.Fresh n βs' (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes)) :
     BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs'.map some) C) ∧
       (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs'.map some) C),
         α ∈ (Γ.addFrozen βs').frozen) ∧
@@ -484,14 +551,19 @@ theorem BCValueAllFrozenDeep.fnPtr_forall {Γ : BC.LftCtx} {n : Nat}
       BCValueAllFrozenDeep (Γ.addFrozen βs') (τ.openBody (βs'.map some)) := by
   simp only [BCValueAllFrozenDeep] at h
   obtain ⟨βs, hfr, hC, hfz, hτs, hτ⟩ := h
-  obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := BC.fnPtr_fresh_swap hfr hfr'
+  obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := BC.fnPtr_fresh_swap_eraseLayout hfr hfr'
   have hctx : (Γ.addFrozen βs).substLifetimes ρ = Γ.addFrozen βs' := by
     rw [BC.LftCtx.addFrozen_substLifetimes, hΓ, hβ]
-  have hopen : ∀ σ : BC.Value, σ.substLifetimes ρ = σ →
-      (σ.openBody (βs.map some)).substLifetimes ρ = σ.openBody (βs'.map some) := by
-    intro σ hσ
-    rw [BC.Value.substLifetimes_openBody, hσ, hβ]
-  refine ⟨?_, ?_, fun τ' hτ' => ?_, ?_⟩
+  -- `ρ` fixes the components up to their layout annotations, which are ignored
+  have hopen : ∀ σ : BC.Value, (σ.substLifetimes ρ).eraseLayout = σ.eraseLayout →
+      BCValueAllFrozenDeep (Γ.addFrozen βs) (σ.openBody (βs.map some)) →
+      BCValueAllFrozenDeep (Γ.addFrozen βs') (σ.openBody (βs'.map some)) := by
+    intro σ hσ hv
+    have := BCValueAllFrozenDeep.substLifetimes_perm ρ _ hv
+    rw [hctx, BC.Value.substLifetimes_openBody, hβ, ← BCValueAllFrozenDeep.eraseLayout_iff,
+      BC.Value.eraseLayout_openBody_congr _ hσ] at this
+    exact (BCValueAllFrozenDeep.eraseLayout_iff _).mp this
+  refine ⟨?_, ?_, fun τ' hτ' => hopen τ' (hτsρ τ' hτ') (hτs τ' hτ'), hopen τ hτρ hτ⟩
   · rw [← BC.fnPtr_fresh_swap_constraints hβ hCρ]
     exact BC.LftVarConstraint.closed_substLifetimes_iff.mpr hC
   · intro α hα
@@ -500,10 +572,6 @@ theorem BCValueAllFrozenDeep.fnPtr_forall {Γ : BC.LftCtx} {n : Nat}
     obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hα
     rw [← hctx]
     exact Finset.mem_image_of_mem ρ (hfz a ha)
-  · have := BCValueAllFrozenDeep.substLifetimes_perm ρ _ (hτs τ' hτ')
-    rwa [hctx, hopen τ' (hτsρ τ' hτ')] at this
-  · have := BCValueAllFrozenDeep.substLifetimes_perm ρ _ hτ
-    rwa [hctx, hopen τ hτρ] at this
 
 /-- Deep frozen BC types remain frozen when the frozen set grows. -/
 theorem BCValueAllFrozenDeep.mono_core :
@@ -571,7 +639,7 @@ theorem BCValueAllFrozenDeep.mono_core :
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ Γ' hΓΓ' h
     obtain ⟨βs, hfr⟩ := BC.Fresh.exists
-      (Γ.lifetimes ∪ Γ'.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
+      (Γ.lifetimes ∪ Γ'.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) n
     obtain ⟨hC, hfz, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono (by
       intro x hx
       simp only [Finset.mem_union] at hx ⊢
@@ -682,18 +750,19 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
     exact ⟨ih₀ Γ g hg0 hg h.1, ih₁ Γ g hg0 hg h.2⟩
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ g hg0 hg h
-    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes ∪
-      ((BC.Value.fnPtr n C τs τ).mapOptLifetimes g).allLifetimes) n
-    obtain ⟨hC, hfz, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono fun x hx => Finset.mem_union_left _ hx)
+    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).fullLifetimes ∪
+      ((BC.Value.fnPtr n C τs τ).mapOptLifetimes g).lifetimes) n
+    obtain ⟨hC, hfz, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono ((Finset.union_subset_union subset_rfl
+      (BC.Value.lifetimes_subset_fullLifetimes _)).trans Finset.subset_union_left))
     have hfr' : BC.Fresh n βs (Γ.lifetimes ∪
-        ((BC.Value.fnPtr n C τs τ).mapOptLifetimes g).allLifetimes) :=
+        ((BC.Value.fnPtr n C τs τ).mapOptLifetimes g).lifetimes) :=
       hfr.mono fun x hx => by
         rcases Finset.mem_union.mp hx with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
         · exact Finset.mem_union_right _ hx
-    obtain ⟨hlC, hlτs, hlτ⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C)
+    obtain ⟨hlC, hlτs, hlτ⟩ := BC.Value.fullLifetimes_fnPtr_components (n := n) (C := C)
       (τs := τs) (τ := τ)
-    have hnot : ∀ x, x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes → ∀ β ∈ βs, β ≠ x :=
+    have hnot : ∀ x, x ∈ (BC.Value.fnPtr n C τs τ).fullLifetimes → ∀ β ∈ βs, β ≠ x :=
       fun x hx β hβ hβx => hfr.not_mem hβ (hβx ▸ Finset.mem_union_left _
         (Finset.mem_union_right _ hx))
     have hg' : ∀ α : Option Lifetime, BC.LftFrozenOpt (Γ.addFrozen βs) α →
@@ -715,7 +784,7 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
           · rw [hgb] at this; exact Finset.mem_union_left _ this
     have hg0' : BC.Lifetime.fixOn βs g none = none := hg0
     have hcomp : ∀ v : BC.Value,
-        (∀ x ∈ v.allLifetimes, x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes) →
+        (∀ x ∈ v.fullLifetimes, x ∈ (BC.Value.fnPtr n C τs τ).fullLifetimes) →
         BCValueAllFrozenDeep (Γ.addFrozen βs)
           ((v.openBody (βs.map some)).mapOptLifetimes (BC.Lifetime.fixOn βs g)) →
         BCValueAllFrozenDeep (Γ.addFrozen βs)
@@ -860,81 +929,6 @@ theorem BCValueAllFrozenDeep.closed_eraseLayout :
     exact ⟨BC.LftVarConstraint.closedIn_of_openBody hfr.1 hC,
       fun τ' hτ' => hopen τ' ((ihop 0 (βs.map some)).1 τ' hτ' (hτs _ hτ')),
       hopen τ ((ihop 0 (βs.map some)).2 hτ)⟩
-
-/-- **Deep frozenness ignores the layout annotations.** -/
-theorem BCValueAllFrozenDeep.eraseLayout_iff :
-    ∀ (τ : BC.Value) {Γ : BC.LftCtx},
-      BCValueAllFrozenDeep Γ τ.eraseLayout ↔ BCValueAllFrozenDeep Γ τ := by
-  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intros; simp only [BC.Value.eraseLayout]
-  case var => intros; simp only [BC.Value.eraseLayout]
-  case symbolic => intros; simp only [BC.Value.eraseLayout]
-  case bot => intros; simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep]
-  case tuple =>
-    intro τs ih Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, List.forall_mem_map]
-    exact forall₂_congr fun τ hτ => ih τ hτ
-  case mutBorrow =>
-    intro α τ_p τ_c ihp ihc Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ihp, ihc]
-  case shrBorrow =>
-    intro α τ ih Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
-  case mutLoan =>
-    intro α τ ih Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
-  case shrLoan =>
-    intro α τ ih Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
-  case resLoan =>
-    intro α τ_p τ_c β τ_f ihp ihc ihf Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ihp, ihc, ihf]
-  case resBorrow =>
-    intro α τ_p β τ_f ihp ihf Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ihp, ihf]
-  case box =>
-    intro τ ih Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih]
-  case adt =>
-    intro T αs τs ih Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, List.forall_mem_map]
-    exact and_congr_right fun _ => forall₂_congr fun τ hτ => ih τ hτ
-  case cons =>
-    intro T n τs υs _ ihυ Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, List.forall_mem_map]
-    exact forall₂_congr fun υ hυ => ihυ υ hυ
-  case ifThenElse =>
-    intro s τ₀ τ₁ ih₀ ih₁ Γ
-    simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep, ih₀, ih₁]
-  case fnPtr =>
-    intro n C τs τ _ _ ihop Γ
-    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
-    have hfr' : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).eraseLayout.allLifetimes) := by
-      refine hfr.mono fun x hx => ?_
-      rcases Finset.mem_union.mp hx with hx | hx
-      · exact Finset.mem_union_left _ hx
-      · exact Finset.mem_union_right _ (BC.Value.allLifetimes_eraseLayout _ x hx)
-    constructor
-    · intro h
-      obtain ⟨hC, hfz, hτs, hτ⟩ := BCValueAllFrozenDeep.fnPtr_forall
-        (by simpa only [BC.Value.eraseLayout] using h) (by simpa only [BC.Value.eraseLayout] using hfr')
-      simp only [BCValueAllFrozenDeep]
-      refine ⟨βs, hfr, hC, hfz, ?_, ?_⟩
-      · intro τ' hτ'
-        exact ((ihop 0 (βs.map some)).1 τ' hτ').mp
-          (by rw [BC.Value.eraseLayout_openLft]; exact hτs _ (List.mem_map_of_mem hτ'))
-      · exact ((ihop 0 (βs.map some)).2).mp (by rw [BC.Value.eraseLayout_openLft]; exact hτ)
-    · intro h
-      obtain ⟨hC, hfz, hτs, hτ⟩ := h.fnPtr_forall hfr
-      simp only [BC.Value.eraseLayout, BCValueAllFrozenDeep]
-      refine ⟨βs, by simpa only [BC.Value.eraseLayout] using hfr', hC, hfz, ?_, ?_⟩
-      · intro x hx
-        obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hx
-        rw [BC.Value.openBody, ← BC.Value.eraseLayout_openLft]
-        exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
-      · rw [BC.Value.openBody, ← BC.Value.eraseLayout_openLft]
-        exact ((ihop 0 (βs.map some)).2).mpr hτ
 
 /-- Closing a deep-frozen type at `βs` and opening it back at `βs` keeps it
     deep-frozen (it only changes its layout annotations). -/

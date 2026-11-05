@@ -735,8 +735,8 @@ private theorem BC.Value.AllValidLifetimes.endLifetimes
           (BC.endConstraints (Ξ₀.addLives βs) (BC.LftVarConstraint.openFree (βs.map some) C)))
           τs' (τ''₀.closeBody βs) with hX
       obtain ⟨δs, hδlen, hδnd, hδout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-        (Γ'.lifetimes ∪ X.allLifetimes) n
-      have hδ : BC.Fresh n δs (Γ'.lifetimes ∪ X.allLifetimes) :=
+        (Γ'.lifetimes ∪ X.lifetimes) n
+      have hδ : BC.Fresh n δs (Γ'.lifetimes ∪ X.lifetimes) :=
         ⟨hδlen, hδnd, Finset.eq_empty_of_forall_notMem fun x hx => by
           obtain ⟨hxδ, hxX⟩ := Finset.mem_inter.mp hx
           exact hδout x (List.mem_toFinset.mp hxδ) hxX⟩
@@ -1745,18 +1745,18 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
     exact ⟨ih₀ Γ g hg0 hg h.1, ih₁ Γ g hg0 hg h.2⟩
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ g hg0 hg h
-    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes ∪
-      ((BC.Value.fnPtr n C τs τ).mapOptLifetimesNoLayout g).allLifetimes) n
+    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes ∪
+      ((BC.Value.fnPtr n C τs τ).mapOptLifetimesNoLayout g).lifetimes) n
     obtain ⟨hC, hfz, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono fun x hx => Finset.mem_union_left _ hx)
     have hfr' : BC.Fresh n βs (Γ.lifetimes ∪
-        ((BC.Value.fnPtr n C τs τ).mapOptLifetimesNoLayout g).allLifetimes) :=
+        ((BC.Value.fnPtr n C τs τ).mapOptLifetimesNoLayout g).lifetimes) :=
       hfr.mono fun x hx => by
         rcases Finset.mem_union.mp hx with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
         · exact Finset.mem_union_right _ hx
-    obtain ⟨hlC, hlτs, hlτ⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C)
+    obtain ⟨hlC, hlτs, hlτ⟩ := BC.Value.lifetimes_fnPtr_components (n := n) (C := C)
       (τs := τs) (τ := τ)
-    have hnot : ∀ x, x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes → ∀ β ∈ βs, β ≠ x :=
+    have hnot : ∀ x, x ∈ (BC.Value.fnPtr n C τs τ).lifetimes → ∀ β ∈ βs, β ≠ x :=
       fun x hx β hβ hβx => hfr.not_mem hβ (hβx ▸ Finset.mem_union_left _
         (Finset.mem_union_right _ hx))
     have hg' : ∀ α : Option Lifetime, BC.LftFrozenOpt (Γ.addFrozen βs) α →
@@ -1778,7 +1778,7 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
           · rw [hgb] at this; exact Finset.mem_union_left _ this
     have hg0' : BC.Lifetime.fixOn βs g none = none := hg0
     have hcomp : ∀ v : BC.Value,
-        (∀ x ∈ v.allLifetimes, x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes) →
+        (∀ x ∈ v.lifetimes, x ∈ (BC.Value.fnPtr n C τs τ).lifetimes) →
         BCValueAllFrozenDeep (Γ.addFrozen βs)
           ((v.openBody (βs.map some)).mapOptLifetimesNoLayout (BC.Lifetime.fixOn βs g)) →
         BCValueAllFrozenDeep (Γ.addFrozen βs)
@@ -1894,7 +1894,7 @@ private theorem BCValueAllFrozenDeep.endLifetimes_core :
           · exact (Γ.frozenOnly.liveValid c hc).2
         simp only [BC.LftCtx.lifetimes, Finset.mem_union]
         exact Or.inl (Or.inl (havoid x hxf))
-      have hfrβ : BC.Fresh n βs (Γ.frozenOnly.lifetimes ∪ (BC.Value.fnPtr n C τs τ₀).allLifetimes) :=
+      have hfrβ : BC.Fresh n βs (Γ.frozenOnly.lifetimes ∪ (BC.Value.fnPtr n C τs τ₀).lifetimes) :=
         hfr.mono fun x hx => by
           rcases Finset.mem_union.mp hx with hx | hx
           · exact Finset.mem_union_left _ (hΓ₁ x hx)
@@ -1916,7 +1916,7 @@ private theorem BCValueAllFrozenDeep.endLifetimes_core :
       · refine BC.Fresh.of_forall hfr.1 hfr.2.1 fun β hβ hx => ?_
         rcases Finset.mem_union.mp hx with hx | hx
         · exact hfr.not_mem hβ (Finset.mem_union_left _ (hΓ₁ β hx))
-        · exact BC.Value.not_mem_allLifetimes_fnPtr_closeBody hβ n _ τs'' τ''₀ hx
+        · exact BC.Value.not_mem_lifetimes_fnPtr_closeBody hβ n _ τs'' τ''₀ hx
       · rw [BC.LftOptConstraint.openBody_closeBody]
         exact BC.LftVarConstraint.closed_map_toVar _
       · intro α hα

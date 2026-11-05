@@ -100,7 +100,7 @@ theorem endConstraints_openFree {Ξ : BC.LftCtx} {βs : List Lifetime}
 /-- `KillRel` is preserved by opening a binder at lifetimes not occurring in the
     source, made live. -/
 private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
-    ∀ (a b : BC.Value) (k : Nat), (∀ β ∈ βs, β ∉ a.allLifetimes) → BC.KillRel Ξ a b →
+    ∀ (a b : BC.Value) (k : Nat), (∀ β ∈ βs, β ∉ a.lifetimes) → BC.KillRel Ξ a b →
       BC.KillRel (Ξ.addLives βs) (a.openLft k (βs.map some)) (b.openLft k (βs.map some)) := by
   intro a
   induction a using BC.Value.induct with
@@ -120,16 +120,16 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       intro b k hf hr
       match b with
       | .tuple ss =>
-          simp only [BC.Value.allLifetimes] at hf
+          simp only [BC.Value.lifetimes] at hf
           simp only [BC.KillRel, BC.Value.openLft] at hr ⊢
           exact killRels_map (fun a ha b hab => ih a ha b k (fun β hβ h => hf β hβ
-            (BC.Values.mem_foldl_allLifetimes ha h)) hab) hr
+            (BC.Values.mem_foldl_lifetimes ha h)) hab) hr
   | fnPtr n C ts t ihs ih =>
       intro b k hf hr
       match b with
       | .fnPtr m C' ss u =>
           obtain ⟨rfl, rfl, hrs, hr⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.KillRel, BC.Value.openLft]
           refine ⟨trivial, ?_, ?_,
             ih u (k + 1) (fun β hβ => (hf β hβ).2) hr⟩
@@ -143,13 +143,13 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
             simp only [BC.LftCtx.killOpt] at h₁ h₂
             rw [h₁, h₂]
           · exact killRels_map (fun a ha b hab => ihs a ha b (k + 1) (fun β hβ h => (hf β hβ).1.2
-              (BC.Values.mem_foldl_allLifetimes ha h)) hab) hrs
+              (BC.Values.mem_foldl_lifetimes ha h)) hab) hrs
   | mutBorrow α p c ihp ihc =>
       intro b k hf hr
       match b with
       | .mutBorrow β p' c' =>
           obtain ⟨rfl, hp, hc⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨killOpt_openLft k α (fun β hβ => (hf β hβ).1.1),
             ihp p' k (fun β hβ => (hf β hβ).1.2) hp, ihc c' k (fun β hβ => (hf β hβ).2) hc⟩
@@ -158,7 +158,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .shrBorrow β τ' =>
           obtain ⟨rfl, hτ⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨killOpt_openLft k α (fun β hβ => (hf β hβ).1),
             ih τ' k (fun β hβ => (hf β hβ).2) hτ⟩
@@ -167,7 +167,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .mutLoan β τ' =>
           obtain ⟨rfl, hτ⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨killOpt_openLft k α (fun β hβ => (hf β hβ).1),
             ih τ' k (fun β hβ => (hf β hβ).2) hτ⟩
@@ -176,7 +176,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .shrLoan β τ' =>
           obtain ⟨rfl, hτ⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨killOpt_openLft k α (fun β hβ => (hf β hβ).1),
             ih τ' k (fun β hβ => (hf β hβ).2) hτ⟩
@@ -185,7 +185,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .resLoan α' p' c' β' f' =>
           obtain ⟨rfl, rfl, hp, hc, hfr⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨killOpt_openLft k α (fun γ hγ => (hf γ hγ).1.1.1.1),
             killOpt_openLft k β (fun γ hγ => (hf γ hγ).1.2),
@@ -197,7 +197,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .resBorrow α' p' β' f' =>
           obtain ⟨rfl, rfl, hp, hfr⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨killOpt_openLft k α (fun γ hγ => (hf γ hγ).1.1.1),
             killOpt_openLft k β (fun γ hγ => (hf γ hγ).1.2),
@@ -207,7 +207,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       intro b k hf hr
       match b with
       | .box τ' =>
-          simp only [BC.Value.allLifetimes] at hf
+          simp only [BC.Value.lifetimes] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ih τ' k hf hr
   | adt T αs ts ih =>
@@ -215,10 +215,10 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .adt U βs' ss =>
           obtain ⟨rfl, rfl, hrs⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.KillRel, BC.Value.openLft]
           refine ⟨trivial, ?_, killRels_map (fun a ha b hab => ih a ha b k (fun β hβ h => (hf β hβ).2
-            (BC.Values.mem_foldl_allLifetimes ha h)) hab) hrs⟩
+            (BC.Values.mem_foldl_lifetimes ha h)) hab) hrs⟩
           simp only [List.map_map, Function.comp_def]
           refine List.map_congr_left fun α hα => killOpt_openLft k α fun β hβ hm => (hf β hβ).1 ?_
           simp only [List.mem_toFinset, List.mem_flatMap]
@@ -232,10 +232,10 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .cons U m ss ws =>
           obtain ⟨rfl, rfl, hshapes, hfields⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes] at hf
           simp only [BC.KillRel, BC.Value.openLft]
           refine ⟨trivial, trivial, ?_, killRels_map (fun a ha b hab => ihv a ha b k
-            (fun β hβ h => (hf β hβ).2 (BC.Values.mem_foldl_allLifetimes ha h)) hab) hfields⟩
+            (fun β hβ h => hf β hβ (BC.Values.mem_foldl_lifetimes ha h)) hab) hfields⟩
           simp only [List.map_map, Function.comp_def, BC.Value.shape_openLft]
           exact hshapes
   | bot τ ih =>
@@ -255,7 +255,7 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
       match b with
       | .ifThenElse t σ₀ σ₁ =>
           obtain ⟨rfl, h₀, h₁⟩ := hr
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hf
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hf
           simp only [BC.Value.openLft, BC.KillRel]
           exact ⟨trivial, ih₀ σ₀ k (fun β hβ => (hf β hβ).1) h₀, ih₁ σ₁ k (fun β hβ => (hf β hβ).2) h₁⟩
 
@@ -311,19 +311,21 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
           have hcb₀ := hcb
           simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb
           obtain ⟨βs, hlen, hnd, hfr⟩ := BC.Lifetime.exists_fresh_list
-            (Ξ.lifetimes ∪ (BC.Value.fnPtr n C ts t).allLifetimes ∪
-              (BC.Value.fnPtr n (BC.LftVarConstraint.mapFree Ξ.endLft C) ss u).allLifetimes) n
-          have hfresh : BC.Fresh n βs (Ξ.lifetimes ∪ (BC.Value.fnPtr n C ts t).allLifetimes) := by
+            (Ξ.lifetimes ∪ (BC.Value.fnPtr n C ts t).lifetimes ∪
+              (BC.Value.fnPtr n (BC.LftVarConstraint.mapFree Ξ.endLft C) ss u).fullLifetimes) n
+          have hfresh : BC.Fresh n βs (Ξ.lifetimes ∪ (BC.Value.fnPtr n C ts t).lifetimes) := by
             refine ⟨hlen, hnd, ?_⟩
             ext x
             simp only [Finset.mem_inter, List.mem_toFinset, Finset.notMem_empty, iff_false,
               not_and]
             exact fun hx h => hfr x hx (Finset.mem_union_left _ h)
-          have hfa : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr n C ts t).allLifetimes :=
+          have hfa : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr n C ts t).lifetimes :=
             fun β hβ h => hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_right _ h))
-          have hfb : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr n (BC.LftVarConstraint.mapFree Ξ.endLft C) ss u).allLifetimes :=
+          have hfb : ∀ β ∈ βs,
+              β ∉ (BC.Value.fnPtr n (BC.LftVarConstraint.mapFree Ξ.endLft C) ss u).fullLifetimes :=
             fun β hβ h => hfr β hβ (Finset.mem_union_right _ h)
-          simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hfa hfb
+          simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at hfa
+          simp only [BC.Value.fullLifetimes, Finset.mem_union, not_or] at hfb
           have hl : (βs.map some).length = n := by simp [hlen]
           have hwa' := BC.Value.WellFormedL.fnPtr_open hD hwa hca₀ (βs.map some) hl
           have hwb' := BC.Value.WellFormedL.fnPtr_open hD hwb hcb₀ (βs.map some) hl
@@ -344,7 +346,7 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
             exact (ihopen 0 (βs.map some)).1 _ (List.getElem_mem hi)
               (hwa'.2.1 _ (List.getElem_mem hi)) (hwb'.2.1 _ (List.getElem_mem hi'))
               (killRel_openLft _ _ 0 (fun β hβ h => (hfa β hβ).1.2
-                (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hi) h))
+                (BC.Values.mem_foldl_lifetimes (List.getElem_mem hi) h))
                 (hrs.get i hi hi'))
               (BC.Value.LC_openBody hl (hca.2.1 _ (List.getElem_mem hi)))
               (BC.Value.LC_openBody hl (hcb.2.1 _ (List.getElem_mem hi')))
@@ -352,7 +354,7 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
             have hi' : i < ss.length := by omega
             simp only [List.getElem_map]
             exact (BC.Value.closeBody_openBody hnd (fun β hβ h => (hfb β hβ).1.2
-              (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hi') h))).symm
+              (BC.Values.mem_foldl_fullLifetimes (List.getElem_mem hi') h))).symm
           · exact (ihopen 0 (βs.map some)).2 hwa'.2.2 hwb'.2.2
               (killRel_openLft _ _ 0 (fun β hβ => (hfa β hβ).2) hr)
               (BC.Value.LC_openBody hl hca.2.2) (BC.Value.LC_openBody hl hcb.2.2)

@@ -71,8 +71,8 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
 - the type variables it binds have pairwise distinct names;
 - its input and local variables have pairwise distinct names, all distinct from
   the reserved name $#xout$;
-- every free lifetime and every type variable referred to in an input type or in the
-  output type is bound in $f_d$;
+- every free lifetime (ignoring layout annotations) and every type variable referred to
+  in an input type or in the output type is bound in $f_d$;
 - every type variable referred to in the type of a local variable is bound in $f_d$;
 - every type variable referred to anywhere in its body, including type arguments
   of calls, function pointer creations and constructors, is bound in $f_d$;

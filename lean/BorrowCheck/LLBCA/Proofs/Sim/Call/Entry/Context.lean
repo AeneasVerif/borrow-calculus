@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForget
 
 @[expose] public section
@@ -97,11 +97,13 @@ theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {m : Nat}
     {υs : Nat → Value} {υr : Nat → BC.Value}
-    (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hwf : f_d.WellFormed D)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
       αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
       τs[j]? = some (σ.applyTy a))
+    (hlenτ : τs.length = f_d.typeVars.length)
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (htypes : ∀ k < m, (υs k).toBC = υr k)
     (hargs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       BC.Subtype D Δ.toBC Γ ∅ (υr k) (τ.substFunDecl f_d αs τs)) :
@@ -112,10 +114,11 @@ theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
   intro k hk x τ hget
   show BC.Subtype D Δ.toBC Γ.freeze ∅ (υs k).toBC (τ.subst σ)
   rw [htypes k hk]
-  rw [subst_eq_substFunDecl_of_signature hwf hσlft hσty
-    (List.mem_append_left _ (List.mem_map.mpr
-      ⟨(x, τ), List.mem_of_getElem? hget, rfl⟩))]
-  exact (hargs k hk x τ hget).mono hΓ
+  obtain ⟨hLE, hw₁, hw₂⟩ := subst_layoutEquivalent_substFunDecl_of_signature hD hwf hσlft hσty
+    hlenτ hargsWF (List.mem_append_left _ (List.mem_map.mpr
+      ⟨(x, τ), List.mem_of_getElem? hget, rfl⟩))
+  exact .transRule ((hargs k hk x τ hget).mono hΓ)
+    (hLE.subtypeRecCS hD .regular Δ.toBC Γ.freeze ∅ hw₁.closed hw₂.closed hw₁.toL hw₂.toL).2
 
 end BorrowCheck.LLBCA.Call
 

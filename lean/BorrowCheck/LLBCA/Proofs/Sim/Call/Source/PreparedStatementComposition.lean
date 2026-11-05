@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 public import BorrowCheck.BC.Proofs.PartialMap
 public import BorrowCheck.BC.Proofs.StatementRank
 public import BorrowCheck.BC.Proofs.ExpandGraph
+public import BorrowCheck.BC.Proofs.ExpandAnnotations
 
 @[expose] public section
 
@@ -226,6 +227,9 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
   loop_eq : ∀ b, S (.loop b) = .loop (B b)
   wellFormed : ∀ Ω, (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     ∀ p ∈ (Φ Ω).bindings, p.2.WellFormedV D Δ
+  /-- The map respects layout equivalence. -/
+  layout : ∀ Ω Ω', BC.Env.LayoutEquivalent D Ω Ω' →
+    BC.Env.LayoutEquivalent D (Φ Ω) (Φ Ω')
   atomic : ∀ Ξ Ω Ω_a s Out,
     compoundSourceStatement s = false →
     statementSymbols s = ∅ →
@@ -413,18 +417,23 @@ theorem CheckingBodyMap.statement
         Out_true Out_false hs hdom htrue hfalse ha hexp_true hbody_true hexp_false hbody_false
         hsubset =>
         subst s
-        rw [BC.Env.Expand.eq_expandFn hexp_true] at hbody_true
-        rw [BC.Env.Expand.eq_expandFn hexp_false] at hbody_false
         simp only [statementSymbols, Finset.union_eq_empty] at hsym
         obtain ⟨symbol_a, ha_a, hbranch⟩ :=
           M.symbolic Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
-        obtain ⟨hr_true, hw_true, hws_true⟩ := hbranch true
-        obtain ⟨hr_false, hw_false, hws_false⟩ := hbranch false
-        obtain ⟨C_true, he_true, hC_true⟩ := M.block hD hbody_true (literalBranchSymbols_get hsym.1 htrue) hsig hws_true
-          _ hw_true hr_true
-        obtain ⟨C_false, he_false, hC_false⟩ := M.block hD hbody_false (literalBranchSymbols_get hsym.1 hfalse) hsig
-          hws_false
-          _ hw_false hr_false
+        obtain ⟨hr_true, hw_true, -⟩ := hbranch true
+        obtain ⟨hr_false, hw_false, -⟩ := hbranch false
+        -- The expansions chosen by the source only differ from the structural ones in
+        -- their layout annotations.
+        have hr_true' := hr_true.trans
+          (M.layout _ _ (hexp_true.layoutEquivalent_expandFn hD hw))
+        have hr_false' := hr_false.trans
+          (M.layout _ _ (hexp_false.layoutEquivalent_expandFn hD hw))
+        obtain ⟨C_true, he_true, hC_true⟩ := M.block hD hbody_true
+          (literalBranchSymbols_get hsym.1 htrue) hsig (hexp_true.wellFormedV hD hw)
+          _ hw_true hr_true'
+        obtain ⟨C_false, he_false, hC_false⟩ := M.block hD hbody_false
+          (literalBranchSymbols_get hsym.1 hfalse) hsig (hexp_false.wellFormedV hD hw)
+          _ hw_false hr_false'
         refine ⟨C_true ∪ C_false, ?_, ?_⟩
         · rw [M.switch_eq]
           have hlc : ∀ q ∈ Ω_a.bindings, q.2.LCv [] := fun q hq => (hwa q hq).1.toLCv

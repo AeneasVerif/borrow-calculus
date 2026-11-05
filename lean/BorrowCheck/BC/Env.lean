@@ -137,7 +137,11 @@ def Value.IsLitType : Value → Prop
   | .lit (.val _) => True
   | _ => False
 
-/-- Lifetimes occurring in a BC type, ignoring bottom and constructor layout annotations. -/
+/-- `lifetimes(τ)`: the free lifetimes occurring in a BC type, including the ones of
+    the constraints of function pointers and ignoring layout annotations (bottom
+    annotations and the type arguments of unfolded constructors)
+    (`doc/BC/04-lifetimes.typ`, *Lifetimes of a type*). -/
+@[typst "plfts" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ => ∅
@@ -165,49 +169,10 @@ def Value.lifetimes : Value → Finset Lifetime
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.lifetimes ∪ τ₁.lifetimes
 
-/-- `lifetimes(τ)`: every lifetime occurring in a BC type, *including* the ones of
-    a bottom annotation.
-
-    `Value.lifetimes` deliberately ignores a bottom's annotation, which is only
-    layout information. Two conditions have to see it: declaration consistency
-    (`doc/BC/15-adt.typ`), which must constrain every occurrence, and the
-    freshness of the substitution of `Eval-Call-Body-Return`
-    (`doc/Proofs/llbca.typ`, § Statement evaluation) — the callee frame is built
-    out of bottoms carrying σ-instantiated annotations, and those annotations
-    survive `popFrame`. -/
-@[typst "plfts" [true] false]
-def Value.allLifetimes : Value → Finset Lifetime
-  | .lit _ => ∅
-  | .var _ => ∅
-  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .mutBorrow α τ_p τ_c =>
-      LftVar.freeLifetimes α ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes
-  | .shrBorrow α τ => LftVar.freeLifetimes α ∪ τ.allLifetimes
-  | .mutLoan α τ => LftVar.freeLifetimes α ∪ τ.allLifetimes
-  | .shrLoan α τ => LftVar.freeLifetimes α ∪ τ.allLifetimes
-  | .resBorrow α τ_p β τ_f =>
-      LftVar.freeLifetimes α ∪ τ_p.allLifetimes ∪ LftVar.freeLifetimes β ∪ τ_f.allLifetimes
-  | .resLoan α τ_p τ_c β τ_f =>
-      LftVar.freeLifetimes α ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes ∪
-        LftVar.freeLifetimes β ∪ τ_f.allLifetimes
-  | .box τ => τ.allLifetimes
-  | .adt _ αs τs =>
-      (αs.flatMap (fun α => (LftVar.toFree? α).toList)).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .cons _ _ τs υs =>
-      τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
-        υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
-  | .bot τ => τ.allLifetimes
-  | .fnPtr _ C τs τ =>
-      LftVarConstraint.lifetimes C ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪ τ.allLifetimes
-  | .symbolic _ _ => ∅
-  | .ifThenElse _ τ₀ τ₁ => τ₀.allLifetimes ∪ τ₁.allLifetimes
-
 /-- `lifetimes(τ⃗)`: the lifetimes of a list of types. -/
 @[typst "plfts" [true] false]
-def Values.allLifetimes (τs : List Value) : Finset Lifetime :=
-  τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+def Values.lifetimes (τs : List Value) : Finset Lifetime :=
+  τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
 
 /-- Symbolic identifiers occurring outside layout annotations. -/
 @[typst "symbof" [true] false]
@@ -519,7 +484,7 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       {τs τs' τs'' : List Value} {τ₀ τ'₀ τ''₀ : Value} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
       τ' = .fnPtr n C τs' τ'₀ →
-      Fresh n βs τ.allLifetimes →
+      Fresh n βs τ.lifetimes →
       (hlen : τs.length = τs''.length) →
       (hlen' : τs.length = τs'.length) →
       (∀ k (hk : k < τs.length), Expand s b (τs[k].openBody (βs.map some)) τs''[k]) →

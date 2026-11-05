@@ -7,10 +7,10 @@ public import BorrowCheck.BC.Proofs.ExpandFn
 # LLBCα symbolic value expansion as a function
 
 The definition layer mechanizes `expand(s, b, v)` (`doc/Proofs/llbca.typ`,
-§ Statement evaluation) as a relation (`Value.Expand`, `Env.Expand`). It is
-contained in the graph of the structural function below
-(`Value.Expand.eq_expandFn`, in `BorrowCheck.LLBCA.Proofs.ExpandGraph`), which
-the proofs reason about.
+§ Statement evaluation) as a relation (`Value.Expand`, `Env.Expand`). The
+structural function below is one of its expansions (`Value.Expand.expandFn`, in
+`BorrowCheck.LLBCA.Proofs.ExpandGraph`), which the proofs reason about; the other
+expansions only differ from it in the layout annotations of their BC types.
 -/
 
 @[expose] public section

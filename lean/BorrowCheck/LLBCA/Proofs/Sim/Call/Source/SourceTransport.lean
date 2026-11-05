@@ -219,7 +219,7 @@ theorem callee_sourceTransport
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hlLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
@@ -239,7 +239,7 @@ theorem callee_sourceTransport
     · have : σ.ty a = .var a := hfallback a ha
       rw [this]
       trivial
-  have hZτ : ∀ a, (σ.ty a).allLifetimes ⊆ BC.Values.allLifetimes τs := by
+  have hZτ : ∀ a, (σ.ty a).fullLifetimes ⊆ BC.Values.fullLifetimes τs := by
     intro a x hx
     by_cases ha : a ∈ f_d.typeVars
     · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
@@ -247,7 +247,7 @@ theorem callee_sourceTransport
         List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)), hx⟩)
     · have : σ.ty a = .var a := hfallback a ha
       rw [this] at hx
-      simp [BC.Value.allLifetimes] at hx
+      simp [BC.Value.fullLifetimes] at hx
   have htypes : ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ.toBC := by
     intro a ha
     change a ∈ f_d.typeVars at ha
@@ -315,9 +315,32 @@ theorem callee_sourceTransport
       (fun υ hu => callee_moveable_subst hσty hmove hu)
       (fun υ hu => callee_copyable_subst hσty hcopy hu)
       (fun υ υ' hc => hcopyA Ξ hc)
-      ((liftContext Γ Ξ σ.applyLft).live ∪ BC.Values.allLifetimes τs)
+      ((liftContext Γ Ξ σ.applyLft).live ∪ BC.Values.fullLifetimes τs)
       (fun a => (hZτ a).trans Finset.subset_union_right) ?_
-      (fun a ha => value_subst_symbols_empty hσsym ha) he hwΩ
+      (fun a ha => value_subst_symbols_empty hσsym ha) ?hoff he hwΩ
+    case hoff =>
+      intro y hy
+      have hyf : y ∉ f_d.lifetimes := fun h =>
+        hy (BC.LftCtx.live_sub_lifetimes _ _ (Ξ.frozenLive (hs y h)))
+      have hF := hfresh.2 y hyf
+      have hinj : ∀ x, σ.applyLft x = σ.applyLft y → x = y := by
+        intro x he
+        by_cases hx : x ∈ f_d.lifetimes
+        · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
+          have hm' := List.mem_of_getElem? (hσlft i _ (List.getElem?_eq_getElem hi))
+          exact (hF.2.1 (he ▸ hm')).elim
+        · exact hfresh.1 x y hx hyf he
+      have hnotlive : σ.applyLft y ∉ (liftContext Γ Ξ σ.applyLft).live := by
+        intro h
+        rcases (liftContext_live _ _ _ _).mp h with h | ⟨β, hβ, he⟩
+        · exact hF.1 h
+        · exact hy (hinj β he ▸ BC.LftCtx.live_sub_lifetimes _ _ hβ)
+      refine ⟨fun h => hnotlive (BC.LftCtx.lifetimes_sub_live _ _ h), fun h => ?_, hinj⟩
+      rcases Finset.mem_union.mp h with h | h
+      · exact hnotlive h
+      · obtain h | ⟨v, hv, h⟩ := BC.Values.mem_foldl_union_iff.mp h
+        · simp at h
+        · exact (hfull y hyf).1 v hv h
     intro Ξ₁ βs C g a hβ hmor ha hfa
     have hvars : ∀ x, BC.TyVarForget f_d.tyVarCtx x →
         BC.Forgettable D Δ.toBC ((liftContext Γ Ξ σ.applyLft).extend βs C) ∅ false
@@ -539,7 +562,7 @@ theorem callee_sourceTransport
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
     obtain ⟨ρ, hρ, hchecking, hinst, hfix, -, -, hprepared'⟩ :=
-      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs
+      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hfull hs
         hw hl heargs hf hν₀ himport hprepared hwΩ he
     have himages : ∀ a, (σ.applyTy a).symbols ⊆ imported := by
       intro a s hs
@@ -567,7 +590,7 @@ theorem callee_sourceTransport
       rw [hconj, hfix]
       exact hb
     obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
-      callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
+      callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hfull hs hw hl heargs hf
         hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
     rw [hconj] at hlayout
     exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,

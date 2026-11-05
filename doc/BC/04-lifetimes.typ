@@ -270,7 +270,9 @@ variables $#ov($beta_i$)$ in $tau$ with bound variables.
 We refer the reader to the mechanization for the precise definitions. // nit-ok: mechanization-in-reference
 
 *Lifetimes of a type:* $#plfts($tau$)$ is the set of _free_ lifetimes occuring in $tau$,
-including the lifetimes appearing in the lifetime constraints of function pointers; we define
+including the lifetimes appearing in the lifetime constraints of function pointers, and
+ignoring layout annotations (bottom annotations and the type arguments of unfolded
+constructors); we define
 $#plfts($Gamma$) ::= Gamma.#kw("live") union Gamma.#kw("frozen") union
 #plfts($Gamma.#kw("constraints")$)$.
 

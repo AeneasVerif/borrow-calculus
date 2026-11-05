@@ -4668,7 +4668,7 @@ $
 $
 
 We write $#plfts($x$)$ for the set of lifetimes occurring in the type, value
-or environment $x$. For an environment, this collects lifetimes from its values, including their
+or environment $x$, ignoring layout annotations. For an environment, this collects lifetimes from its values, including their
 embedded BC types.
 
 $

@@ -253,7 +253,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
           -- … and a shared supertype of the signature at some arguments `κ^?⃗`,
           -- the fresh lifetimes `β⃗` being bound by `τ_fn,0`
           (∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
-            BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.allLifetimes τs) ∧
+            BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.lifetimes τs) ∧
             -- the vector `κ^?⃗` instantiates every lifetime parameter of `f`
             κs.length = f_d.lifetimes.length ∧
             BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn_0 ∧
@@ -272,7 +272,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
             τ_j.isMoveable D Δ.toBC) ∧
           (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
             ∃ βs' : List BC.Lifetime,
-              BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) ∧
+              BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.lifetimes ∪ BC.Values.lifetimes τs) ∧
               BC.Forgettable D Δ.toBC
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
           /- (*) for every fresh lifetime `γ` and every type argument `τ_j`, there are
@@ -283,7 +283,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
           (∀ γ, Γ.fresh γ → ∀ j τ_j, τs'[j]? = some τ_j →
             ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Value),
               BC.Fresh n βs'
-                (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.allLifetimes ∪ τ'_j.allLifetimes) ∧
+                (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.lifetimes ∪ τ'_j.lifetimes) ∧
               τ'_j = BC.Value.replaceDead
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) γ τ_j ∧
               BC.Value.WellFormed D Δ.toBC τ'_j ∧

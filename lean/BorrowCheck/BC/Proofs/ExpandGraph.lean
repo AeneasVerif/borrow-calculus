@@ -1,6 +1,9 @@
 /-
-  The expansion relation `Value.Expand` is the graph of the structural function
-  `Value.expandFn` (doc/BC/14-statements.typ, symbolic value expansion).
+  The structural function `Value.expandFn` is an expansion (`Value.Expand`,
+  doc/BC/14-statements.typ, symbolic value expansion). It is not the only one:
+  `Expand-FnPtr` may capture lifetimes of layout annotations, so the other expansions
+  only agree with it up to their layout annotations
+  (`BorrowCheck.BC.Proofs.ExpandAnnotations`).
 -/
 module
 
@@ -14,83 +17,28 @@ namespace BorrowCheck.BC
 /-- Closing back the opened expansion of a function-pointer component gives its
     structural expansion, provided the opening lifetimes are fresh. -/
 private theorem closeBody_expandFn_openBody {s : SymbolId} {b : Bool} {βs : List Lifetime}
-    (hnd : βs.Nodup) {τ : Value} (h : ∀ β ∈ βs, β ∉ τ.allLifetimes) :
+    (hnd : βs.Nodup) {τ : Value} (h : ∀ β ∈ βs, β ∉ τ.fullLifetimes) :
     ((τ.openBody (βs.map some)).expandFn s b).closeBody βs = τ.expandFn s b := by
   rw [Value.openBody, Value.openLft_expand, ← Value.openBody]
   exact Value.closeBody_openBody hnd
-    (fun β hβ hm => h β hβ (Value.allLifetimes_expand s b τ β hm))
+    (fun β hβ hm => h β hβ (Value.fullLifetimes_expand s b τ β hm))
 
 /-- A component of a function pointer has no lifetime fresh for the pointer. -/
 private theorem fresh_component {n : Nat} {βs : List Lifetime} {C : List LftVarConstraint}
-    {τs : List Value} {τ₀ : Value} (hf : Fresh n βs (Value.fnPtr n C τs τ₀).allLifetimes) :
-    (∀ k (hk : k < τs.length), ∀ β ∈ βs, β ∉ τs[k].allLifetimes) ∧
-      ∀ β ∈ βs, β ∉ τ₀.allLifetimes := by
-  have hnot : ∀ β ∈ βs, β ∉ (Value.fnPtr n C τs τ₀).allLifetimes := by
+    {τs : List Value} {τ₀ : Value} (hf : Fresh n βs (Value.fnPtr n C τs τ₀).fullLifetimes) :
+    (∀ k (hk : k < τs.length), ∀ β ∈ βs, β ∉ τs[k].fullLifetimes) ∧
+      ∀ β ∈ βs, β ∉ τ₀.fullLifetimes := by
+  have hnot : ∀ β ∈ βs, β ∉ (Value.fnPtr n C τs τ₀).fullLifetimes := by
     intro β hβ hm
-    have : β ∈ βs.toFinset ∩ (Value.fnPtr n C τs τ₀).allLifetimes :=
+    have : β ∈ βs.toFinset ∩ (Value.fnPtr n C τs τ₀).fullLifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hβ, hm⟩
     rw [hf.2.2] at this
     exact Finset.notMem_empty β this
   refine ⟨fun k hk β hβ hm => hnot β hβ ?_, fun β hβ hm => hnot β hβ ?_⟩
-  · simp only [Value.allLifetimes, Finset.mem_union]
-    exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes (List.getElem_mem hk) hm))
-  · simp only [Value.allLifetimes, Finset.mem_union]
+  · simp only [Value.fullLifetimes, Finset.mem_union]
+    exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes (List.getElem_mem hk) hm))
+  · simp only [Value.fullLifetimes, Finset.mem_union]
     exact Or.inr hm
-
-/-- Every expansion is the structural expansion. -/
-theorem Value.Expand.eq_expandFn {s : SymbolId} {b : Bool} {τ τ' : Value}
-    (h : Value.Expand s b τ τ') : τ' = τ.expandFn s b := by
-  induction h with
-  | lit h h' => subst h h'; rw [Value.expandFn]
-  | var h h' => subst h h'; rw [Value.expandFn]
-  | tuple h h' hlen _ ih =>
-      subst h h'
-      simp only [Value.expandFn, Value.tuple.injEq]
-      apply List.ext_getElem (by simpa only [List.length_map] using hlen.symm)
-      intro i h₁ h₂
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using h₂)
-  | mutBorrow h h' _ _ ihp ihc => subst h h'; simp only [Value.expandFn, ihp, ihc]
-  | shrBorrow h h' _ ih => subst h h'; simp only [Value.expandFn, ih]
-  | resBorrow h h' _ _ ihp ihf => subst h h'; simp only [Value.expandFn, ihp, ihf]
-  | box h h' _ ih => subst h h'; simp only [Value.expandFn, ih]
-  | adt h h' hlen _ ih =>
-      subst h h'
-      simp only [Value.expandFn, Value.adt.injEq, true_and]
-      apply List.ext_getElem (by simpa only [List.length_map] using hlen.symm)
-      intro i h₁ h₂
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using h₂)
-  | cons h h' hlen _ ih =>
-      subst h h'
-      simp only [Value.expandFn, Value.cons.injEq, true_and]
-      apply List.ext_getElem (by simpa only [List.length_map] using hlen.symm)
-      intro i h₁ h₂
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using h₂)
-  | mutLoan h h' _ ih => subst h h'; simp only [Value.expandFn, ih]
-  | shrLoan h h' _ ih => subst h h'; simp only [Value.expandFn, ih]
-  | resLoan h h' _ _ _ ihp ihc ihf => subst h h'; simp only [Value.expandFn, ihp, ihc, ihf]
-  | bot h h' => subst h h'; rw [Value.expandFn]
-  | @fnPtr τ τ' n C τs τs' τs'' τ₀ τ'₀ τ''₀ βs h h' hfresh hlen hlen' _ hclose _ hclose₀ ihs ih =>
-      subst h h'
-      obtain ⟨hfs, hf₀⟩ := fresh_component hfresh
-      simp only [Value.expandFn, Value.fnPtr.injEq, true_and]
-      refine ⟨?_, ?_⟩
-      · apply List.ext_getElem (by simpa only [List.length_map] using hlen'.symm)
-        intro i h₁ h₂
-        have hi : i < τs.length := by simpa only [List.length_map] using h₂
-        rw [List.getElem_map, hclose i hi, ihs i hi]
-        exact closeBody_expandFn_openBody hfresh.2.1 (hfs i hi)
-      · rw [hclose₀, ih]
-        exact closeBody_expandFn_openBody hfresh.2.1 hf₀
-  | symbolic h h' => subst h h'; rw [Value.expandFn]
-  | ifThenElseTrue h hb _ ih =>
-      subst h hb
-      simp only [Value.expandFn, ↓reduceIte, ih]
-  | ifThenElseFalse h hb _ ih =>
-      subst h hb
-      simp only [Value.expandFn, ↓reduceIte, Bool.false_eq_true, ih]
-  | ifThenElseOther h hs h' _ _ ih₀ ih₁ =>
-      subst h h'
-      simp only [Value.expandFn, hs, ↓reduceIte, ih₀, ih₁]
 
 /-- The structural expansion of a value closed outside its layout annotations is
     an expansion (the rules only relate free lifetimes). -/
@@ -172,13 +120,14 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) (τ : Value) (hlc : τ.L
       exact .bot rfl rfl
   | fnPtr n C τs τ₀ =>
       simp only [Value.LCv] at hlc
-      obtain ⟨βs, hfresh⟩ := Fresh.exists (Value.fnPtr n C τs τ₀).allLifetimes n
+      obtain ⟨βs, hfresh⟩ := Fresh.exists (Value.fnPtr n C τs τ₀).fullLifetimes n
       obtain ⟨hfs, hf₀⟩ := fresh_component hfresh
       have hlen : (βs.map some).length = n := by
         simpa only [List.length_map] using hfresh.1
       rw [Value.expandFn]
       refine .fnPtr (τs'' := τs.map fun τ => (τ.openBody (βs.map some)).expandFn s b)
-        (τ''₀ := (τ₀.openBody (βs.map some)).expandFn s b) rfl rfl hfresh
+        (τ''₀ := (τ₀.openBody (βs.map some)).expandFn s b) rfl rfl
+        (hfresh.mono (Value.lifetimes_subset_fullLifetimes _))
         (by simp only [List.length_map]) (by simp only [List.length_map]) ?_ ?_ ?_ ?_
       · intro k hk
         rw [List.getElem_map]
@@ -211,27 +160,6 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) (τ : Value) (hlc : τ.L
       · simp only [Value.expandFn, hs, ↓reduceIte]
         exact .ifThenElseOther rfl hs rfl (ih' _ (by simp only [Value.size]; omega) hlc.1)
           (ih' _ (by simp only [Value.size]; omega) hlc.2)
-
-/-- `Value.Expand` is, on values closed outside their layout annotations, the
-    graph of `Value.expandFn`. -/
-theorem Value.Expand.iff_eq_expandFn {s : SymbolId} {b : Bool} {τ τ' : Value}
-    (hlc : τ.LCv []) : Value.Expand s b τ τ' ↔ τ' = τ.expandFn s b :=
-  ⟨Value.Expand.eq_expandFn, fun h => h ▸ Value.Expand.expandFn s b τ hlc⟩
-
-/-- Every expansion of an environment is its structural expansion. -/
-theorem Env.Expand.eq_expandFn {s : SymbolId} {b : Bool} {Ω Ω' : Env}
-    (h : Env.Expand s b Ω Ω') : Ω' = Ω.expandFn s b := by
-  obtain ⟨bs⟩ := Ω
-  obtain ⟨bs'⟩ := Ω'
-  simp only [Env.Expand] at h
-  simp only [Env.expandFn, Env.mk.injEq]
-  induction h with
-  | nil => rfl
-  | cons hp _ ih =>
-      obtain ⟨hx, hτ⟩ := hp
-      rw [List.map_cons, ← ih]
-      congr 1
-      exact Prod.ext hx.symm (Value.Expand.eq_expandFn hτ)
 
 /-- The structural expansion of an environment closed outside its layout
     annotations is an expansion. -/

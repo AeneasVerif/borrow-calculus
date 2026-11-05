@@ -256,7 +256,7 @@ theorem BC.Value.AllFrozen.toDeep :
     simp only [BC.Value.AllFrozen] at h
     obtain ⟨hcC, hcτs, hcτ⟩ := hc
     obtain ⟨hC, hτs, hτ⟩ := h
-    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
+    obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) n
     have hlen : βs.length = n := hfr.1
     have hsub : Γ.frozen ⊆ (Γ.addFrozen βs).frozen := Finset.subset_union_left
     simp only [BCValueAllFrozenDeep]
@@ -310,7 +310,7 @@ theorem BC.Forgettable.ofEmptyTyVars {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     (hw : τ.WellFormed D BC.TyVarCtx.empty)
     (h : BC.Forgettable D BC.TyVarCtx.empty Γ ∅ inside τ) :
     BC.Forgettable D Δ Γ ∅ inside τ := by
-  let F := Γ.live ∪ τ.allLifetimes
+  let F := Γ.live ∪ τ.fullLifetimes
   let αs : List (Option Lifetime) := F.toList.map (fun β => some (id β))
   have harg : ∀ {a : Lifetime}, a ∈ F → (BC.lftDecl F).lftArg αs a = some a :=
     fun ha => BC.lftDecl_lftArg (σ := id) ha

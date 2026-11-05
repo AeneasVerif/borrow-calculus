@@ -24,6 +24,7 @@ public import BorrowCheck.BC.Proofs.LftMapTransport
 public import BorrowCheck.Tactics.LCv
 public import BorrowCheck.Tactics.SubstFree
 public import BorrowCheck.BC.Proofs.EndRename
+public import BorrowCheck.BC.Proofs.EndReopen
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
 
@@ -317,11 +318,11 @@ private theorem Value.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.Wel
           Value.WellFormedLayout.iff_closed_L.mpr ⟨hl, hw⟩
         simp only [Value.nodes] at hn
         obtain ⟨βs, hfr⟩ := Fresh.exists (Ξ'.lifetimes ∪
-          (Value.fnPtr n C τs τ₀).allLifetimes ∪ τ'.allLifetimes ∪ τ₁.allLifetimes) n
-        obtain ⟨es, e₀, hlenE, hendsE, hendE₀, -, hτ'eq⟩ := h₀.fnPtr_at (βs := βs)
+          (Value.fnPtr n C τs τ₀).lifetimes ∪ τ'.fullLifetimes ∪ τ₁.fullLifetimes) n
+        obtain ⟨es, e₀, hlenE, hendsE, hendE₀, -, hτ'eq⟩ := h₀.fnPtr_at hD hw hl (βs := βs)
           (hfr.mono (Finset.union_subset (Finset.union_subset (fun x hx => by simp [hx])
             (fun x hx => by simp [hx])) (fun x hx => by simp [hx])))
-        obtain ⟨ss, s₀, hlenS, hendsS, hendS₀, -, hτ₁eq⟩ := h₁.fnPtr_at (βs := βs)
+        obtain ⟨ss, s₀, hlenS, hendsS, hendS₀, -, hτ₁eq⟩ := h₁.fnPtr_at hD hw hl (βs := βs)
           (hfr.mono (Finset.union_subset (Finset.union_subset (fun x hx => by simp [hx])
             (fun x hx => by simp [hx])) (fun x hx => by simp [hx])))
         obtain ⟨-, hwS, hwS₀⟩ := hwf.fnPtr_at hD hfr.1
@@ -339,11 +340,19 @@ private theorem Value.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.Wel
           (hendsS k hk).closed hD (hwS _ (List.getElem_mem hk)).closed
         have hce₀ : e₀.Closed := hendE₀.closed hD hwS₀.closed
         have hcs₀ : s₀.Closed := hendS₀.closed hD hwS₀.closed
-        have hfr' : ∀ a ∈ βs, a ∉ τ'.allLifetimes ∪ τ₁.allLifetimes := fun a ha h =>
-          hfr.not_mem ha (by simp only [Finset.mem_union] at h ⊢; tauto)
         have hlE : τs.length = es.length := hlenE
         have hlS : τs.length = ss.length := hlenS
         subst hτ'eq hτ₁eq
+        -- the pointers are closed at `β⃗`, which therefore occurs nowhere in them
+        have hfr' : ∀ a ∈ βs, a ∉ (Value.fnPtr n (LftOptConstraint.closeBody βs
+              (endConstraints (Ξ'.addLives βs) (LftVarConstraint.openFree (βs.map some) C)))
+            (es.map (Value.closeBody βs)) (e₀.closeBody βs)).fullLifetimes ∪
+            (Value.fnPtr n (LftOptConstraint.closeBody βs
+              (endConstraints (Ξ'.addLives βs) (LftVarConstraint.openFree (βs.map some) C)))
+            (ss.map (Value.closeBody βs)) (s₀.closeBody βs)).fullLifetimes := fun a ha h => by
+          rcases Finset.mem_union.mp h with h | h
+          · exact Value.not_mem_fullLifetimes_fnPtr_closeBody ha n _ _ _ h
+          · exact Value.not_mem_fullLifetimes_fnPtr_closeBody ha n _ _ _ h
         refine Value.LayoutEquivalent.fnPtr_fresh (by simp; omega) βs hfr.1 hfr.2.1 hfr'
           (fun k hk => ?_) ?_
         · have hk' : k < τs.length := by simp only [List.length_map] at hk; omega
@@ -530,7 +539,7 @@ private theorem Value.exists_endLifetimesAux {D : DeclCtx} (hD : D.WellFormed) {
   | fnPtr n C τs τ₀ _ _ hopen =>
       intro Ξ hl hw
       simp only [Value.LCv, Values.LCv_iff] at hl
-      obtain ⟨βs, hfr⟩ := Fresh.exists (Ξ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes) n
+      obtain ⟨βs, hfr⟩ := Fresh.exists (Ξ.lifetimes ∪ (Value.fnPtr n C τs τ₀).lifetimes) n
       have hβ : (βs.map some).length = n := by simp [hfr.1]
       have hwo := Value.WellFormed.fnPtr_at hD hw hfr.1
       obtain ⟨hopens, hopen₀⟩ := hopen 0 (βs.map some)

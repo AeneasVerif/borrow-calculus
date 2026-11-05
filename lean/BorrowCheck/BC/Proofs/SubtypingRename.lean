@@ -25,11 +25,11 @@ instance (ρ : Equiv.Perm Lifetime) : LftRenaming ρ := ⟨ρ.bijective⟩
 /-- Renaming a function pointer keeps a fresh choice of opening lifetimes fresh. -/
 theorem Fresh.substLifetimes_fnPtr (ρ : Equiv.Perm Lifetime) {Γ : LftCtx} {n : Nat}
     {βs : List Lifetime} {τ : Value}
-    (h : Fresh n βs (Γ.lifetimes ∪ τ.allLifetimes)) :
-    Fresh n (βs.map ρ) ((Γ.substLifetimes ρ).lifetimes ∪ (τ.substLifetimes ρ).allLifetimes) := by
+    (h : Fresh n βs (Γ.lifetimes ∪ τ.lifetimes)) :
+    Fresh n (βs.map ρ) ((Γ.substLifetimes ρ).lifetimes ∪ (τ.substLifetimes ρ).lifetimes) := by
   have := h.substLifetimes ρ
   rwa [Finset.image_union, ← LftCtx.lifetimes_substLifetimes,
-    ← Value.allLifetimes_substLifetimes] at this
+    ← Value.lifetimes_substLifetimes] at this
 
 section
 variable (σ : Lifetime → Lifetime) [LftRenaming σ]
@@ -66,12 +66,24 @@ theorem LftCtx.extend_substLifetimesR (Γ : LftCtx) (βs : List Lifetime)
   LftCtx.extend_substLifetimes (LftRenaming.perm σ) Γ βs C
 
 theorem Fresh.substLifetimesR {n : Nat} {βs : List Lifetime} {Γ : LftCtx} {a b : Value}
-    (h : Fresh n βs (Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes)) :
+    (h : Fresh n βs (Γ.lifetimes ∪ a.lifetimes ∪ b.lifetimes)) :
     Fresh n (βs.map σ) ((LftCtx.substLifetimes σ Γ).lifetimes ∪
-      (a.substLifetimes σ).allLifetimes ∪ (b.substLifetimes σ).allLifetimes) := by
+      (a.substLifetimes σ).lifetimes ∪ (b.substLifetimes σ).lifetimes) := by
   have := Fresh.substLifetimes (LftRenaming.perm σ) h
   rw [Finset.image_union, Finset.image_union] at this
-  rw [Value.allLifetimes_substLifetimes, Value.allLifetimes_substLifetimes,
+  rw [Value.lifetimes_substLifetimes, Value.lifetimes_substLifetimes,
+    show LftCtx.substLifetimes σ Γ = LftCtx.substLifetimes (LftRenaming.perm σ) Γ from rfl,
+    LftCtx.lifetimes_substLifetimes]
+  exact this
+
+/-- `Fresh.substLifetimesR` for the lifetimes including the layout annotations. -/
+theorem Fresh.substLifetimesR_full {n : Nat} {βs : List Lifetime} {Γ : LftCtx} {a b : Value}
+    (h : Fresh n βs (Γ.lifetimes ∪ a.fullLifetimes ∪ b.fullLifetimes)) :
+    Fresh n (βs.map σ) ((LftCtx.substLifetimes σ Γ).lifetimes ∪
+      (a.substLifetimes σ).fullLifetimes ∪ (b.substLifetimes σ).fullLifetimes) := by
+  have := Fresh.substLifetimes (LftRenaming.perm σ) h
+  rw [Finset.image_union, Finset.image_union] at this
+  rw [Value.fullLifetimes_substLifetimes, Value.fullLifetimes_substLifetimes,
     show LftCtx.substLifetimes σ Γ = LftCtx.substLifetimes (LftRenaming.perm σ) Γ from rfl,
     LftCtx.lifetimes_substLifetimes]
   exact this
@@ -117,10 +129,10 @@ theorem LftCtx.freshBelow_substLifetimesR (Γ : LftCtx) (γ : Lifetime) :
 
 /-- The fresh `γ` of a function-pointer rule stays fresh after renaming. -/
 theorem Lifetime.not_mem_substLifetimesR {γ : Lifetime} {Γ : LftCtx} {a b : Value}
-    (h : γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) :
+    (h : γ ∉ Γ.lifetimes ∪ a.lifetimes ∪ b.lifetimes) :
     σ γ ∉ (LftCtx.substLifetimes σ Γ).lifetimes ∪
-      (a.substLifetimes σ).allLifetimes ∪ (b.substLifetimes σ).allLifetimes := by
-  have hf : Fresh 1 [γ] (Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) := by
+      (a.substLifetimes σ).lifetimes ∪ (b.substLifetimes σ).lifetimes := by
+  have hf : Fresh 1 [γ] (Γ.lifetimes ∪ a.lifetimes ∪ b.lifetimes) := by
     refine ⟨rfl, List.nodup_singleton _, ?_⟩
     ext x
     simp only [List.toFinset_cons, List.toFinset_nil, insert_empty_eq, Finset.mem_inter,
@@ -128,6 +140,21 @@ theorem Lifetime.not_mem_substLifetimesR {γ : Lifetime} {Γ : LftCtx} {a b : Va
     rintro rfl
     exact h
   have := (Fresh.substLifetimesR σ hf).not_mem (List.mem_singleton_self _)
+  simpa only [List.map_cons, List.map_nil] using this
+
+/-- `Lifetime.not_mem_substLifetimesR` for the lifetimes including the layout annotations. -/
+theorem Lifetime.not_mem_substLifetimesR_full {γ : Lifetime} {Γ : LftCtx} {a b : Value}
+    (h : γ ∉ Γ.lifetimes ∪ a.fullLifetimes ∪ b.fullLifetimes) :
+    σ γ ∉ (LftCtx.substLifetimes σ Γ).lifetimes ∪
+      (a.substLifetimes σ).fullLifetimes ∪ (b.substLifetimes σ).fullLifetimes := by
+  have hf : Fresh 1 [γ] (Γ.lifetimes ∪ a.fullLifetimes ∪ b.fullLifetimes) := by
+    refine ⟨rfl, List.nodup_singleton _, ?_⟩
+    ext x
+    simp only [List.toFinset_cons, List.toFinset_nil, insert_empty_eq, Finset.mem_inter,
+      Finset.mem_singleton, Finset.notMem_empty, iff_false, not_and]
+    rintro rfl
+    exact h
+  have := (Fresh.substLifetimesR_full σ hf).not_mem (List.mem_singleton_self _)
   simpa only [List.map_cons, List.map_nil] using this
 
 end
@@ -1024,14 +1051,14 @@ theorem Ctx.Le.substLifetimes (ρ : Equiv.Perm Lifetime) {Γ Γ' : LftCtx} (h : 
 
 /-- The lifetimes of the components of a function pointer are lifetimes of the
     pointer. -/
-theorem Value.allLifetimes_fnPtr_components {n : Nat} {C : List LftVarConstraint}
+theorem Value.lifetimes_fnPtr_components {n : Nat} {C : List LftVarConstraint}
     {τs : List Value} {τ : Value} :
-    (∀ x ∈ LftVarConstraint.lifetimes C, x ∈ (Value.fnPtr n C τs τ).allLifetimes) ∧
-      (∀ τ' ∈ τs, ∀ x ∈ τ'.allLifetimes, x ∈ (Value.fnPtr n C τs τ).allLifetimes) ∧
-      (∀ x ∈ τ.allLifetimes, x ∈ (Value.fnPtr n C τs τ).allLifetimes) := by
-  simp only [Value.allLifetimes, Finset.mem_union]
+    (∀ x ∈ LftVarConstraint.lifetimes C, x ∈ (Value.fnPtr n C τs τ).lifetimes) ∧
+      (∀ τ' ∈ τs, ∀ x ∈ τ'.lifetimes, x ∈ (Value.fnPtr n C τs τ).lifetimes) ∧
+      (∀ x ∈ τ.lifetimes, x ∈ (Value.fnPtr n C τs τ).lifetimes) := by
+  simp only [Value.lifetimes, Finset.mem_union]
   exact ⟨fun x hx => Or.inl (Or.inl hx),
-    fun τ' hτ' x hx => Or.inl (Or.inr (Values.mem_foldl_allLifetimes hτ' hx)),
+    fun τ' hτ' x hx => Or.inl (Or.inr (Values.mem_foldl_lifetimes hτ' hx)),
     fun x hx => Or.inr hx⟩
 
 /-- A permutation fixing the lifetimes of constraints leaves them unchanged. -/
@@ -1048,30 +1075,30 @@ theorem LftVarConstraint.substLifetimes_eq_self {f : Lifetime → Lifetime}
     context `Γ` and the pointers. -/
 theorem fnPtr_swap_fresh {Γ Γ'' : LftCtx} {n : Nat} {C C' : List LftVarConstraint}
     {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
-    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C' τs' τ').allLifetimes)) :
+    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+      (Value.fnPtr n C' τs' τ').lifetimes)) :
     ∃ (βs' : List Lifetime) (ρ : Equiv.Perm Lifetime),
-      Fresh n βs' (Γ''.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-        (Value.fnPtr n C' τs' τ').allLifetimes) ∧
+      Fresh n βs' (Γ''.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+        (Value.fnPtr n C' τs' τ').lifetimes) ∧
       βs.map ρ = βs' ∧
       (∀ x ∈ Γ.lifetimes, ρ x = x) ∧
-      (∀ x ∈ (Value.fnPtr n C τs τ).allLifetimes, ρ x = x) ∧
-      (∀ x ∈ (Value.fnPtr n C' τs' τ').allLifetimes, ρ x = x) ∧
+      (∀ x ∈ (Value.fnPtr n C τs τ).lifetimes, ρ x = x) ∧
+      (∀ x ∈ (Value.fnPtr n C' τs' τ').lifetimes, ρ x = x) ∧
       (∀ β ∈ βs', β ∉ Γ''.lifetimes) := by
   obtain ⟨hlenβ, hndβ, hdisjβ⟩ := hfr
-  have hβ : ∀ β ∈ βs, β ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C' τs' τ').allLifetimes := by
+  have hβ : ∀ β ∈ βs, β ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+      (Value.fnPtr n C' τs' τ').lifetimes := by
     intro β hβ hX
     have : β ∈ βs.toFinset ∩ _ := Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hβ, hX⟩
     rw [hdisjβ] at this
     exact Finset.notMem_empty _ this
   obtain ⟨βs', hlen', hnd', hfr'⟩ := Lifetime.exists_fresh_list
-    (Γ''.lifetimes ∪ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C' τs' τ').allLifetimes ∪ βs.toFinset) n
+    (Γ''.lifetimes ∪ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+      (Value.fnPtr n C' τs' τ').lifetimes ∪ βs.toFinset) n
   have hdisj : ∀ β ∈ βs, β ∉ βs' := fun β hβ hβ' =>
     hfr' β hβ' (Finset.mem_union_right _ (List.mem_toFinset.mpr hβ))
-  have hfix : ∀ x, (x ∈ Γ.lifetimes ∨ x ∈ (Value.fnPtr n C τs τ).allLifetimes ∨
-      x ∈ (Value.fnPtr n C' τs' τ').allLifetimes) → Lifetime.swapList βs βs' x = x := by
+  have hfix : ∀ x, (x ∈ Γ.lifetimes ∨ x ∈ (Value.fnPtr n C τs τ).lifetimes ∨
+      x ∈ (Value.fnPtr n C' τs' τ').lifetimes) → Lifetime.swapList βs βs' x = x := by
     intro x hx
     apply Lifetime.swapList_fix
     · intro hxβ

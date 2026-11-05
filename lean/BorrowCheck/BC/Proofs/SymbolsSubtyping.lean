@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.LayoutEquivalentSubtyping
+public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
@@ -373,19 +374,20 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
   case fnPtr =>
     intro n C vs w _ _ ihopen T_d αs τs hok hw hc hs
     obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).allLifetimes ∪
-        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ).allLifetimes ∪
+      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).fullLifetimes ∪
+        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols
+          ρ).fullLifetimes ∪
         ((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt)
-          (τs.map (Value.substSymbols ρ))).allLifetimes) n
+          (τs.map (Value.substSymbols ρ))).fullLifetimes) n
     have hT : ∀ β ∈ ηs, β ∉ T_d.boundLifetimes := fun β hβ hm =>
       hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hm)))
-    have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.allLifetimes := by
+    have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.fullLifetimes := by
       intro x hx β hβ hm
       refine hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _
         (Finset.mem_union_right _ ?_)))
-      simp only [Value.allLifetimes, Finset.mem_union]
+      simp only [Value.fullLifetimes, Finset.mem_union]
       rcases hx with hx | rfl
-      · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx hm))
+      · exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx hm))
       · exact Or.inr hm
     have hβs : (ηs.map some).length = n := by simpa using hlenη
     have hwo := Value.WellFormedL.fnPtr_open hok.decls hw hc (ηs.map some) hβs
@@ -955,15 +957,15 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
       ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
       hCcl hsat ?_ ?_
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hγ
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
       simp only [Value.substSymbols]
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₁]
       simp only [Value.substSymbols]
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hfr
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hδ
     · intro k hk
       simp only [List.length_map] at hk
@@ -1444,15 +1446,15 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
       ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
       hCcl hsat ?_ ?_
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hγ
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
       simp only [Value.substSymbols]
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₁]
       simp only [Value.substSymbols]
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hfr
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hδ
     · intro k hk
       simp only [List.length_map] at hk
@@ -1633,15 +1635,15 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
       ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
       hCcl hsat ?_ ?_
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hγ
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
       simp only [Value.substSymbols]
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₁]
       simp only [Value.substSymbols]
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hfr
-    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+    · rw [Value.lifetimes_substSymbols, Value.lifetimes_substSymbols]
       exact hδ
     · intro k hk
       simp only [List.length_map] at hk

@@ -39,7 +39,7 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
         (by simpa only [List.length_map] using hlen') ?_ ?_ ?_ ?_ hclC hC
       · have he : Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ₀.substSymbols ρ) =
             (Value.fnPtr n C τs τ₀).substSymbols ρ := by simp only [Value.substSymbols]
-        rw [he, Value.allLifetimes_substSymbols]
+        rw [he, Value.lifetimes_substSymbols]
         exact hfr
       · intro k hk
         have hk' : k < τs.length := by simpa only [List.length_map] using hk

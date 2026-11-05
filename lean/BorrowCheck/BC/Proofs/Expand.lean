@@ -276,8 +276,8 @@ theorem Value.AllValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool)
     exact ihv v hv (h v hv)
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ h
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C (τs.map (Value.expandFn s b)) (τ.expandFn s b)).allLifetimes) n
+    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).lifetimes ∪
+      (Value.fnPtr n C (τs.map (Value.expandFn s b)) (τ.expandFn s b)).lifetimes) n
     obtain ⟨hC, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono Finset.subset_union_left)
     rw [Value.expandFn, Value.AllValidLifetimes_fnPtr]
     refine ⟨βs, hfr.mono fun x hx => ?_, hC, ?_, ?_⟩
@@ -304,40 +304,40 @@ theorem Value.AllValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool)
       exact ⟨ihl h.1, ihr h.2⟩
 
 /-- Simplification does not introduce lifetimes. -/
-theorem Value.allLifetimes_expand (gs : SymbolId) (gb : Bool) (τ : Value) :
-    ∀ x ∈ (τ.expandFn gs gb).allLifetimes, x ∈ τ.allLifetimes := by
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ x ∈ (τ.expandFn gs gb).allLifetimes,
-      x ∈ τ.allLifetimes) → ∀ x ∈ (τs.map (Value.expandFn gs gb)).foldl
-        (fun acc τ => acc ∪ τ.allLifetimes) ∅,
-        x ∈ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+theorem Value.lifetimes_expand (gs : SymbolId) (gb : Bool) (τ : Value) :
+    ∀ x ∈ (τ.expandFn gs gb).lifetimes, x ∈ τ.lifetimes := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ x ∈ (τ.expandFn gs gb).lifetimes,
+      x ∈ τ.lifetimes) → ∀ x ∈ (τs.map (Value.expandFn gs gb)).foldl
+        (fun acc τ => acc ∪ τ.lifetimes) ∅,
+        x ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs ih x hx
-    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
       (Finset.notMem_empty x)
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-    exact Values.mem_foldl_allLifetimes hτ₀ (ih τ₀ hτ₀ x hxτ)
+    exact Values.mem_foldl_lifetimes hτ₀ (ih τ₀ hτ₀ x hxτ)
   induction τ using Value.induct with
-  | lit | var | symbolic => intro x hx; simp [Value.expandFn, Value.allLifetimes] at hx
+  | lit | var | symbolic => intro x hx; simp [Value.expandFn, Value.lifetimes] at hx
   | bot v _ => intro x hx; simpa only [Value.expandFn] using hx
   | tuple τs ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes] at hx ⊢
       exact hlist τs ih x hx
   | mutBorrow α p c ihp ihc =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (ihp x hx))
       · exact Or.inr (ihc x hx)
   | shrBorrow α τ ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       exact hx.imp id (ih x)
   | mutLoan α τ ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       exact hx.imp id (ih x)
   | shrLoan α τ ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       exact hx.imp id (ih x)
   | resLoan α p c β f ihp ihc ihf =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       rcases hx with (((hx | hx) | hx) | hx) | hx
       · exact Or.inl (Or.inl (Or.inl (Or.inl hx)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr (ihp x hx))))
@@ -345,23 +345,23 @@ theorem Value.allLifetimes_expand (gs : SymbolId) (gb : Bool) (τ : Value) :
       · exact Or.inl (Or.inr hx)
       · exact Or.inr (ihf x hx)
   | resBorrow α p β f ihp ihf =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       rcases hx with ((hx | hx) | hx) | hx
       · exact Or.inl (Or.inl (Or.inl hx))
       · exact Or.inl (Or.inl (Or.inr (ihp x hx)))
       · exact Or.inl (Or.inr hx)
       · exact Or.inr (ihf x hx)
   | box τ ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes] at hx ⊢
       exact ih x hx
   | adt T αs τs ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       exact hx.imp id (hlist τs ih x)
   | cons T n ts vs iht ihv =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
-      exact hx.imp id (hlist vs ihv x)
+      intro x hx; simp only [Value.expandFn, Value.lifetimes] at hx ⊢
+      exact hlist vs ihv x hx
   | fnPtr n C τs τ ihs ih =>
-      intro x hx; simp only [Value.expandFn, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      intro x hx; simp only [Value.expandFn, Value.lifetimes, Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (hlist τs ihs x hx))
@@ -373,13 +373,92 @@ theorem Value.allLifetimes_expand (gs : SymbolId) (gb : Bool) (τ : Value) :
         cases gb with
         | false =>
             simp only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] at hx
-            simp only [Value.allLifetimes, Finset.mem_union]
+            simp only [Value.lifetimes, Finset.mem_union]
             exact Or.inr (ihb x hx)
         | true =>
             simp only [Value.expandFn, ↓reduceIte] at hx
-            simp only [Value.allLifetimes, Finset.mem_union]
+            simp only [Value.lifetimes, Finset.mem_union]
             exact Or.inl (iha x hx)
-      · simp only [Value.expandFn, hs, ↓reduceIte, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      · simp only [Value.expandFn, hs, ↓reduceIte, Value.lifetimes, Finset.mem_union] at hx ⊢
+        exact hx.imp (iha x) (ihb x)
+
+/-- Simplification does not introduce lifetimes. -/
+theorem Value.fullLifetimes_expand (gs : SymbolId) (gb : Bool) (τ : Value) :
+    ∀ x ∈ (τ.expandFn gs gb).fullLifetimes, x ∈ τ.fullLifetimes := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ x ∈ (τ.expandFn gs gb).fullLifetimes,
+      x ∈ τ.fullLifetimes) → ∀ x ∈ (τs.map (Value.expandFn gs gb)).foldl
+        (fun acc τ => acc ∪ τ.fullLifetimes) ∅,
+        x ∈ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ := by
+    intro τs ih x hx
+    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_fullLifetimes_iff.mp hx).resolve_left
+      (Finset.notMem_empty x)
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact Values.mem_foldl_fullLifetimes hτ₀ (ih τ₀ hτ₀ x hxτ)
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro x hx; simp [Value.expandFn, Value.fullLifetimes] at hx
+  | bot v _ => intro x hx; simpa only [Value.expandFn] using hx
+  | tuple τs ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes] at hx ⊢
+      exact hlist τs ih x hx
+  | mutBorrow α p c ihp ihc =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl hx)
+      · exact Or.inl (Or.inr (ihp x hx))
+      · exact Or.inr (ihc x hx)
+  | shrBorrow α τ ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      exact hx.imp id (ih x)
+  | mutLoan α τ ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      exact hx.imp id (ih x)
+  | shrLoan α τ ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      exact hx.imp id (ih x)
+  | resLoan α p c β f ihp ihc ihf =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (((hx | hx) | hx) | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl hx)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr (ihp x hx))))
+      · exact Or.inl (Or.inl (Or.inr (ihc x hx)))
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr (ihf x hx)
+  | resBorrow α p β f ihp ihf =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with ((hx | hx) | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl hx))
+      · exact Or.inl (Or.inl (Or.inr (ihp x hx)))
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr (ihf x hx)
+  | box τ ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes] at hx ⊢
+      exact ih x hx
+  | adt T αs τs ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      exact hx.imp id (hlist τs ih x)
+  | cons T n ts vs iht ihv =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      exact hx.imp id (hlist vs ihv x)
+  | fnPtr n C τs τ ihs ih =>
+      intro x hx; simp only [Value.expandFn, Value.fullLifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl hx)
+      · exact Or.inl (Or.inr (hlist τs ihs x hx))
+      · exact Or.inr (ih x hx)
+  | ifThenElse s a b iha ihb =>
+      intro x hx
+      by_cases hs : gs = s
+      · subst s
+        cases gb with
+        | false =>
+            simp only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] at hx
+            simp only [Value.fullLifetimes, Finset.mem_union]
+            exact Or.inr (ihb x hx)
+        | true =>
+            simp only [Value.expandFn, ↓reduceIte] at hx
+            simp only [Value.fullLifetimes, Finset.mem_union]
+            exact Or.inl (iha x hx)
+      · simp only [Value.expandFn, hs, ↓reduceIte, Value.fullLifetimes, Finset.mem_union] at hx ⊢
         exact hx.imp (iha x) (ihb x)
 
 end BorrowCheck.BC

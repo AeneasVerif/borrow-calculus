@@ -108,10 +108,10 @@ theorem subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   classical
   let T_d : BC.TypeDecl :=
     { f_d.binders with
-      lifetimes := τ.allLifetimes.toList.map (fun α => ⟨α, .invariant⟩) }
-  let αs := τ.allLifetimes.toList.map (fun α => some (BC.LftVar.free (σ.applyLft α)))
+      lifetimes := τ.fullLifetimes.toList.map (fun α => ⟨α, .invariant⟩) }
+  let αs := τ.fullLifetimes.toList.map (fun α => some (BC.LftVar.free (σ.applyLft α)))
   have hnames : (T_d.lifetimes.map BC.LftBinder.name).Nodup := by
-    simpa [T_d, Function.comp_def] using Finset.nodup_toList τ.allLifetimes
+    simpa [T_d, Function.comp_def] using Finset.nodup_toList τ.fullLifetimes
   have heq : τ.subst σ = τ.substDecl T_d αs τs := by
     apply subst_eq_substDecl_of_support
     · intro α hα
@@ -140,6 +140,31 @@ theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (τ.subst σ).WellFormed D Δ :=
   (subst_wellFormedLayout hD hnd hlenτ hσty (fun v hv => (hargsWF v hv).toLayout) hτ.toLayout
     hscope).toWF
+
+/-- The two call substitutions of a signature type are layout equivalent (they differ at
+    most in the lifetimes of the layout annotations,
+    `subst_erase_eq_substFunDecl_of_signature`), and both are well formed. -/
+theorem subst_layoutEquivalent_substFunDecl_of_signature {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {τ : BC.Value} (hD : D.WellFormed) (hwf : f_d.WellFormed D)
+    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
+      αs[i]? = some (σ.applyLft α))
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+      τs[j]? = some (σ.applyTy a))
+    (hlenτ : τs.length = f_d.typeVars.length)
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hτ : τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output]) :
+    BC.Value.LayoutEquivalent D (τ.subst σ) (τ.substFunDecl f_d αs τs) ∧
+      (τ.subst σ).WellFormed D Δ ∧ (τ.substFunDecl f_d αs τs).WellFormed D Δ := by
+  have hwτ : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+    simp only [List.map_append, List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
+    rcases hτ with ⟨p, hp, rfl⟩ | rfl
+    · exact Or.inl (Or.inl ⟨p, hp, rfl⟩)
+    · exact Or.inr rfl)
+  have hw₁ := subst_wellFormed hD hwf.2.1 hlenτ hσty hargsWF hwτ (hwf.2.2.2.2.1 τ hτ).2
+  have hw₂ := substFunDecl_wellFormed (αs := αs) hD hlenτ hargsWF hwτ
+  obtain ⟨he, ha⟩ := subst_erase_eq_substFunDecl_of_signature hwf hσlft hσty hτ
+  exact ⟨BC.Value.LayoutEquivalent.of_erase hD hw₁.toLayout hw₂.toLayout he ha, hw₁, hw₂⟩
 
 /-- `declared_types_subst_wellFormed` for layouts. -/
 theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

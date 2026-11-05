@@ -394,7 +394,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       D.HasFunDecl f f_d →
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      Fresh n βs (Γ.lifetimes ∪ LftVar.lifetimesOf αs ∪ Values.allLifetimes τs) →
+      Fresh n βs (Γ.lifetimes ∪ LftVar.lifetimesOf αs ∪ Values.lifetimes τs) →
       τ_fn = D.fnSig f βs (LftVar.openFreeList (βs.map some) αs) τs →
       τ_fn = .fnPtr n C τs' τ' →
       (∀ α ∈ αs, LftLiveNonempty (Γ.addLives βs) (LftVar.openFree (βs.map some) α)) →

@@ -1,15 +1,12 @@
 /-
   BorrowCheck.BC.Proofs.EndRename — lifetime ending, strong lifetime ending,
   strong endability and `has_dead_borrow` are invariant under renaming the
-  lifetimes along a permutation, hence do not depend on the choice of the fresh
-  lifetimes opening a function-pointer binder.
+  lifetimes along a permutation.
 
   As in `BC/Proofs/Equivariance.lean`: renaming along a permutation `ρ` maps a
-  witness `β⃗` to the witness `ρ(β⃗)` (`*.substLifetimes`); a permutation
-  exchanging two fresh choices fixes the context and the pointer (and, for the
-  judgements with an output, the output), so the premises of the
-  function-pointer rules hold at every fresh choice as soon as they hold at one
-  (`*.fnPtr_at`). Proof-only.
+  witness `β⃗` to the witness `ρ(β⃗)` (`*.substLifetimes`). The re-choice of the
+  opening lifetimes of `End-FnPtr` (which may occur in the layout annotations of the
+  pointer) is in `BC.Proofs.EndReopen`. Proof-only.
 -/
 module
 
@@ -626,17 +623,30 @@ theorem Ctx.Le.addLives_extend (Γ : LftCtx) (βs : List Lifetime) (C : List Lft
 /-! ### Every fresh choice of opening lifetimes -/
 
 /-- A function pointer closed at `β⃗` does not mention `β⃗`. -/
-theorem Value.not_mem_allLifetimes_fnPtr_closeBody {βs : List Lifetime} {β : Lifetime}
+theorem Value.not_mem_lifetimes_fnPtr_closeBody {βs : List Lifetime} {β : Lifetime}
     (hβ : β ∈ βs) (n : Nat) (E : List LftOptConstraint) (τs : List Value) (τ : Value) :
     β ∉ (Value.fnPtr n (LftOptConstraint.closeBody βs E) (τs.map (Value.closeBody βs))
-      (τ.closeBody βs)).allLifetimes := by
-  simp only [Value.allLifetimes, Finset.mem_union, not_or]
+      (τ.closeBody βs)).lifetimes := by
+  simp only [Value.lifetimes, Finset.mem_union, not_or]
   refine ⟨⟨LftVarConstraint.not_mem_lifetimes_closeLft hβ _, fun h => ?_⟩,
-    Value.not_mem_allLifetimes_closeLft hβ τ 0⟩
-  obtain ⟨τ', hτ', hm⟩ := (Values.mem_foldl_allLifetimes_iff.mp h).resolve_left
+    Value.not_mem_lifetimes_closeLft hβ τ 0⟩
+  obtain ⟨τ', hτ', hm⟩ := (Values.mem_foldl_lifetimes_iff.mp h).resolve_left
     (Finset.notMem_empty β)
   obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτ'
-  exact Value.not_mem_allLifetimes_closeLft hβ τ₀ 0 hm
+  exact Value.not_mem_lifetimes_closeLft hβ τ₀ 0 hm
+
+/-- A function pointer closed at `β⃗` does not mention `β⃗`. -/
+theorem Value.not_mem_fullLifetimes_fnPtr_closeBody {βs : List Lifetime} {β : Lifetime}
+    (hβ : β ∈ βs) (n : Nat) (E : List LftOptConstraint) (τs : List Value) (τ : Value) :
+    β ∉ (Value.fnPtr n (LftOptConstraint.closeBody βs E) (τs.map (Value.closeBody βs))
+      (τ.closeBody βs)).fullLifetimes := by
+  simp only [Value.fullLifetimes, Finset.mem_union, not_or]
+  refine ⟨⟨LftVarConstraint.not_mem_lifetimes_closeLft hβ _, fun h => ?_⟩,
+    Value.not_mem_fullLifetimes_closeLft hβ τ 0⟩
+  obtain ⟨τ', hτ', hm⟩ := (Values.mem_foldl_fullLifetimes_iff.mp h).resolve_left
+    (Finset.notMem_empty β)
+  obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτ'
+  exact Value.not_mem_fullLifetimes_closeLft hβ τ₀ 0 hm
 
 /-- `Fresh` for a union of three sets, from the freshness for the first two and
     the avoidance of the third. -/
@@ -647,165 +657,6 @@ theorem Fresh.union_of_not_mem {n : Nat} {βs : List Lifetime} {X Y : Finset Lif
   simp only [Finset.mem_inter, List.mem_toFinset, Finset.mem_union, Finset.notMem_empty,
     iff_false, not_and, not_or]
   exact fun hx => ⟨h.not_mem hx, hY x hx⟩
-
-/-- **The premises of `End-FnPtr` hold at every fresh choice of opening
-    lifetimes** (fresh for the context, the pointer and its ending). -/
-theorem Value.EndLifetimes.fnPtr_at {D : DeclCtx} {Γ : LftCtx} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ₀ out : Value}
-    (h : (Value.fnPtr n C τs τ₀).EndLifetimes D Γ out) {βs : List Lifetime}
-    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes ∪ out.allLifetimes)) :
-    ∃ (τs'' : List Value) (τ''₀ : Value) (hlen : τs.length = τs''.length),
-      (∀ k (hk : k < τs.length),
-        EndLifetimes D (Γ.addLives βs) (τs[k].openBody (βs.map some)) (τs''[k]'(hlen ▸ hk))) ∧
-      EndLifetimes D (Γ.addLives βs) (τ₀.openBody (βs.map some)) τ''₀ ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-      out = .fnPtr n (LftOptConstraint.closeBody βs
-          (endConstraints (Γ.addLives βs) (LftVarConstraint.openFree (βs.map some) C)))
-        (τs''.map (Value.closeBody βs)) (τ''₀.closeBody βs) := by
-  cases h with
-  | @fnPtr _ _ _ _ _ _ τ₁₀ _ _ C' _ τs' τs₁ βs₁ h₀ h₁ hfr₁ hΓ' hlen hlen' hends hτs' hend hτ'₀ hC
-      hC' =>
-    cases h₀
-    subst hΓ' hτ'₀ hC' h₁
-    have hout : ∀ k (hk : k < τs.length), τs'[k] = τs₁[k].closeBody βs₁ := hτs'
-    have hτs'eq : τs' = τs₁.map (Value.closeBody βs₁) :=
-      List.ext_getElem (by simp; omega) (fun k hk _ => by
-        simp only [List.getElem_map]; exact hout k (by omega))
-    subst hτs'eq
-    have hfr₁' := hfr₁.union_of_not_mem (Y := (Value.fnPtr n
-      (LftOptConstraint.closeBody βs₁
-        (endConstraints (Γ.addLives βs₁) (LftVarConstraint.openFree (βs₁.map some) C)))
-      (τs₁.map (Value.closeBody βs₁)) (τ₁₀.closeBody βs₁)).allLifetimes)
-      (fun β hβ => Value.not_mem_allLifetimes_fnPtr_closeBody hβ n _ _ _)
-    obtain ⟨ρ, hβρ, hfix⟩ := hfr₁'.exists_perm hfr
-    have hΓρ : Γ.substLifetimes ρ = Γ := LftCtx.substLifetimes_eq_self ρ fun x hx =>
-      hfix x (Finset.mem_union_left _ (Finset.mem_union_left _ hx))
-    obtain ⟨hCv, hτsv, hτv⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
-      (τs := τs) (τ := τ₀)
-    have hfixv : ∀ x ∈ (Value.fnPtr n C τs τ₀).allLifetimes, ρ x = x := fun x hx =>
-      hfix x (Finset.mem_union_left _ (Finset.mem_union_right _ hx))
-    have hCρ : LftVarConstraint.substLifetimes ρ C = C :=
-      LftVarConstraint.substLifetimes_eq_self fun x hx => hfixv x (hCv x hx)
-    have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ y = y) →
-        (Γ.addLives βs₁).substLifetimes ρ = Γ.addLives βs ∧
-        (x.openBody (βs₁.map some)).substLifetimes ρ = x.openBody (βs.map some) := fun x hx =>
-      fnPtr_fresh_swap_open hβρ hΓρ (Value.substLifetimes_eq_self hx)
-    have houtρ := Value.substLifetimes_eq_self (f := ρ) (τ := Value.fnPtr n
-      (LftOptConstraint.closeBody βs₁
-        (endConstraints (Γ.addLives βs₁) (LftVarConstraint.openFree (βs₁.map some) C)))
-      (τs₁.map (Value.closeBody βs₁)) (τ₁₀.closeBody βs₁))
-      (fun x hx => hfix x (Finset.mem_union_right _ hx))
-    rw [Value.substLifetimes_fnPtr, endConstraints_closeBody_substLifetimes,
-      Value.closeBody_substLifetimes ρ.injective, hΓρ, hCρ, hβρ, List.map_map] at houtρ
-    refine ⟨τs₁.map (Value.substLifetimes ρ), τ₁₀.substLifetimes ρ, by simpa using hlen,
-      fun k hk => ?_, ?_, ?_, ?_⟩
-    · have := (hends k hk).substLifetimes ρ
-      rw [(hopen _ fun y hy => hfixv y (hτsv _ (List.getElem_mem hk) y hy)).1,
-        (hopen _ fun y hy => hfixv y (hτsv _ (List.getElem_mem hk) y hy)).2] at this
-      simpa only [List.getElem_map] using this
-    · have := hend.substLifetimes ρ
-      rwa [(hopen _ fun y hy => hfixv y (hτv y hy)).1,
-        (hopen _ fun y hy => hfixv y (hτv y hy)).2] at this
-    · have := LftVarConstraint.closed_openBody_substLifetimes ρ hC
-      rwa [hCρ, hβρ] at this
-    · rw [← houtρ]
-      congr 1
-      simp only [List.map_map]
-      refine List.map_congr_left (fun x _ => ?_)
-      simp only [Function.comp_apply, Value.closeBody_substLifetimes ρ.injective, hβρ]
-  | _ => simp only [reduceCtorEq] at *
-
-theorem Value.StrongEndLifetimes.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ₀ out : Value}
-    (h : (Value.fnPtr n C τs τ₀).StrongEndLifetimes D Δ Γ out)
-    (hclean : ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ) {βs : List Lifetime}
-    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes ∪ out.allLifetimes)) :
-    ∃ (τs'' : List Value) (τ''₀ : Value) (hlen : τs.length = τs''.length),
-      (∀ k (hk : k < τs.length),
-        StrongEndLifetimes D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some)) (τs''[k]'(hlen ▸ hk))) ∧
-      StrongEndLifetimes D Δ (Γ.addLives βs) (τ₀.openBody (βs.map some)) τ''₀ ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-      out = .fnPtr n (LftOptConstraint.closeBody βs
-          (endConstraints (Γ.addLives βs) (LftVarConstraint.openFree (βs.map some) C)))
-        (τs''.map (Value.closeBody βs)) (τ''₀.closeBody βs) := by
-  cases h with
-  | @fnPtrLive _ _ _ _ _ _ τ₁₀ _ _ C' _ τs' τs₁ βs₁ h₀ h₁ _ hfr₁ hΓ' hlen hlen' hends hτs' hend hτ'₀
-      hC hC' =>
-    cases h₀
-    subst hΓ' hτ'₀ hC' h₁
-    have hout : ∀ k (hk : k < τs.length), τs'[k] = τs₁[k].closeBody βs₁ := hτs'
-    have hτs'eq : τs' = τs₁.map (Value.closeBody βs₁) :=
-      List.ext_getElem (by simp; omega) (fun k hk _ => by
-        simp only [List.getElem_map]; exact hout k (by omega))
-    subst hτs'eq
-    have hfr₁' := hfr₁.union_of_not_mem (Y := (Value.fnPtr n
-      (LftOptConstraint.closeBody βs₁
-        (endConstraints (Γ.addLives βs₁) (LftVarConstraint.openFree (βs₁.map some) C)))
-      (τs₁.map (Value.closeBody βs₁)) (τ₁₀.closeBody βs₁)).allLifetimes)
-      (fun β hβ => Value.not_mem_allLifetimes_fnPtr_closeBody hβ n _ _ _)
-    obtain ⟨ρ, hβρ, hfix⟩ := hfr₁'.exists_perm hfr
-    have hΓρ : Γ.substLifetimes ρ = Γ := LftCtx.substLifetimes_eq_self ρ fun x hx =>
-      hfix x (Finset.mem_union_left _ (Finset.mem_union_left _ hx))
-    obtain ⟨hCv, hτsv, hτv⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
-      (τs := τs) (τ := τ₀)
-    have hfixv : ∀ x ∈ (Value.fnPtr n C τs τ₀).allLifetimes, ρ x = x := fun x hx =>
-      hfix x (Finset.mem_union_left _ (Finset.mem_union_right _ hx))
-    have hCρ : LftVarConstraint.substLifetimes ρ C = C :=
-      LftVarConstraint.substLifetimes_eq_self fun x hx => hfixv x (hCv x hx)
-    have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ y = y) →
-        (Γ.addLives βs₁).substLifetimes ρ = Γ.addLives βs ∧
-        (x.openBody (βs₁.map some)).substLifetimes ρ = x.openBody (βs.map some) := fun x hx =>
-      fnPtr_fresh_swap_open hβρ hΓρ (Value.substLifetimes_eq_self hx)
-    have houtρ := Value.substLifetimes_eq_self (f := ρ) (τ := Value.fnPtr n
-      (LftOptConstraint.closeBody βs₁
-        (endConstraints (Γ.addLives βs₁) (LftVarConstraint.openFree (βs₁.map some) C)))
-      (τs₁.map (Value.closeBody βs₁)) (τ₁₀.closeBody βs₁))
-      (fun x hx => hfix x (Finset.mem_union_right _ hx))
-    rw [Value.substLifetimes_fnPtr, endConstraints_closeBody_substLifetimes,
-      Value.closeBody_substLifetimes ρ.injective, hΓρ, hCρ, hβρ, List.map_map] at houtρ
-    refine ⟨τs₁.map (Value.substLifetimes ρ), τ₁₀.substLifetimes ρ, by simpa using hlen,
-      fun k hk => ?_, ?_, ?_, ?_⟩
-    · have := (hends k hk).substLifetimes ρ
-      rw [(hopen _ fun y hy => hfixv y (hτsv _ (List.getElem_mem hk) y hy)).1,
-        (hopen _ fun y hy => hfixv y (hτsv _ (List.getElem_mem hk) y hy)).2] at this
-      simpa only [List.getElem_map] using this
-    · have := hend.substLifetimes ρ
-      rwa [(hopen _ fun y hy => hfixv y (hτv y hy)).1,
-        (hopen _ fun y hy => hfixv y (hτv y hy)).2] at this
-    · have := LftVarConstraint.closed_openBody_substLifetimes ρ hC
-      rwa [hCρ, hβρ] at this
-    · rw [← houtρ]
-      congr 1
-      simp only [List.map_map]
-      refine List.map_congr_left (fun x _ => ?_)
-      simp only [Function.comp_apply, Value.closeBody_substLifetimes ρ.injective, hβρ]
-  | fnPtrDead h₀ _ hdead _ =>
-    cases h₀
-    exact absurd hdead hclean
-  | _ => simp only [reduceCtorEq] at *
-
-/-- **The premises of `StrongEndable-FnPtr` hold at every fresh choice of opening
-    lifetimes**, when the pointer uses no dead lifetime. -/
-theorem Value.StrongEndable.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat}
-    {C : List LftVarConstraint} {τs : List Value} {τ₀ : Value}
-    (h : (Value.fnPtr n C τs τ₀).StrongEndable D Δ Γ)
-    (hclean : ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ) {βs : List Lifetime}
-    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes)) :
-    (∀ k (hk : k < τs.length),
-      StrongEndable D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some))) ∧
-    StrongEndable D Δ (Γ.addLives βs) (τ₀.openBody (βs.map some)) := by
-  cases h with
-  | fnPtrDead h₀ hdead => cases h₀; exact absurd hdead hclean
-  | @fnPtrLive _ _ _ _ _ _ βs₁ h₀ _ hfr₁ hτs hτ =>
-    cases h₀
-    obtain ⟨ρ, hβ, hΓ, -, hτsρ, hτρ⟩ := fnPtr_fresh_swap hfr₁ hfr
-    refine ⟨fun k hk => ?_, ?_⟩
-    · have := Value.StrongEndable.substLifetimes ρ (hτs k hk)
-      rwa [(fnPtr_fresh_swap_open hβ hΓ (hτsρ _ (List.getElem_mem hk))).1,
-        (fnPtr_fresh_swap_open hβ hΓ (hτsρ _ (List.getElem_mem hk))).2] at this
-    · have := Value.StrongEndable.substLifetimes ρ hτ
-      rwa [(fnPtr_fresh_swap_open hβ hΓ hτρ).1, (fnPtr_fresh_swap_open hβ hΓ hτρ).2] at this
-  | _ => simp only [reduceCtorEq] at *
 
 end BorrowCheck.BC
 

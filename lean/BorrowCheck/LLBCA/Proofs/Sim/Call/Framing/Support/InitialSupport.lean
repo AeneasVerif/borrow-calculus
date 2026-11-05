@@ -197,15 +197,17 @@ private theorem bc_frozen_intersection_core :
   | fnPtr n C τs τ _ _ ihopen =>
       intro Γ₀ Γ hf hv
       obtain ⟨βs, hβ⟩ := BC.Fresh.exists
-        (Γ.lifetimes ∪ Γ₀.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
-      have hβΓ : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
+        (Γ.lifetimes ∪ Γ₀.lifetimes ∪ (BC.Value.fnPtr n C τs τ).fullLifetimes) n
+      have hβΓ : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) :=
         hβ.mono (by
           intro x hx
+          have := BC.Value.lifetimes_subset_fullLifetimes (BC.Value.fnPtr n C τs τ) (x := x)
           simp only [Finset.mem_union] at hx ⊢
           tauto)
-      have hβΓ₀ : BC.Fresh n βs (Γ₀.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
+      have hβΓ₀ : BC.Fresh n βs (Γ₀.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) :=
         hβ.mono (by
           intro x hx
+          have := BC.Value.lifetimes_subset_fullLifetimes (BC.Value.fnPtr n C τs τ) (x := x)
           simp only [Finset.mem_union] at hx ⊢
           tauto)
       obtain ⟨hC, hfz, hτsf, hτf⟩ := BCValueAllFrozenDeep.fnPtr_forall hf hβΓ

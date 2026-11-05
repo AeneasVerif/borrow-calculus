@@ -88,7 +88,7 @@ theorem TypeDecl.extendArgs_ofOpt (T_d : TypeDecl) (αs : List (Option Lifetime)
     extended declaration. -/
 theorem Value.substDecl_openBody_fresh {T_d : TypeDecl} {βs : List Lifetime}
     (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) {x : Value}
-    (hx : ∀ β ∈ βs, β ∉ x.allLifetimes) (αs : List (Option Lifetime)) {τs : List Value}
+    (hx : ∀ β ∈ βs, β ∉ x.fullLifetimes) (αs : List (Option Lifetime)) {τs : List Value}
     (hτs : ∀ τ ∈ τs, τ.Closed) :
     (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
         (τs.map (Value.shiftLft 0))).openBody (βs.map some) =

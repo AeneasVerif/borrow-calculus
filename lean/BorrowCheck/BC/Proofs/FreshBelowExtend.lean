@@ -350,7 +350,7 @@ theorem Forgettable.freshBelow {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
 theorem Forgettable.extend_rechoose {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {n : Nat} {C : List LftVarConstraint} {X : Finset Lifetime} (Z : Finset Lifetime)
     {inside : Bool} {τ : Value} {βs : List Lifetime}
-    (hτX : ∀ x ∈ τ.allLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
+    (hτX : ∀ x ∈ τ.fullLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
     (hfr : Fresh n βs (Γ.lifetimes ∪ X))
     (h : Forgettable D Δ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C)) ∅ inside τ) :
     ∃ βs', Fresh n βs' (Γ.lifetimes ∪ X ∪ Z) ∧
@@ -387,7 +387,7 @@ theorem LftCtx.substLifetimes_freshBelow_comm (ρ : Lifetime → Lifetime) (A : 
 theorem Forgettable.extend_freshBelow_rechoose {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γ : Lifetime} {n : Nat} {C : List LftVarConstraint} {X : Finset Lifetime}
     (Z : Finset Lifetime) {inside : Bool} {τ : Value} {βs : List Lifetime}
-    (hτX : ∀ x ∈ τ.allLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
+    (hτX : ∀ x ∈ τ.fullLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
     (hfr : Fresh n βs (Γ.lifetimes ∪ {γ} ∪ X))
     (h : Forgettable D Δ
       ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C)).freshBelow γ) ∅ inside τ) :

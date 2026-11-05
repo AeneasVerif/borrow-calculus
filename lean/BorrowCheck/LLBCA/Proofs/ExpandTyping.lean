@@ -527,10 +527,10 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           rw [BC.Value.expand_eq_self s c _ (by rw [hsigsym]; exact Finset.notMem_empty s)]
             at hsub'
           have hpin' := hpin.expandRec hD s c hw₀.toL (by lcv_close)
-          have hX : Γ.lifetimes ∪ (τ_fn_0.expandFn s c).allLifetimes ∪ BC.Values.allLifetimes τs ⊆
-              Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs :=
+          have hX : Γ.lifetimes ∪ (τ_fn_0.expandFn s c).lifetimes ∪ BC.Values.lifetimes τs ⊆
+              Γ.lifetimes ∪ τ_fn_0.lifetimes ∪ BC.Values.lifetimes τs :=
             Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _)
-              (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx)) (Finset.Subset.refl _)
+              (fun x hx => BC.Value.lifetimes_expand s c τ_fn_0 x hx)) (Finset.Subset.refl _)
           simp only [Value.expandFn]
           refine ⟨f_d, hf, hlτ, n, C₀, τs_fn.map (BC.Value.expandFn s c), τ'.expandFn s c,
             by subst heq; simp only [BC.Value.expandFn], ⟨βs, κs, hfr, hκ, hsub', hsigv⟩, hτ hwτ,
@@ -540,7 +540,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             exact ⟨βs', hfr'.mono hX, hF⟩
           · obtain ⟨βs', τ'_j, hfr', hinst, hw', hm, hcp, hfg⟩ := hfresh γ hγ j τ_j hj
             exact ⟨βs', τ'_j, hfr'.mono (Finset.union_subset_union (Finset.union_subset_union
-              (Finset.Subset.refl _) (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx))
+              (Finset.Subset.refl _) (fun x hx => BC.Value.lifetimes_expand s c τ_fn_0 x hx))
               (Finset.Subset.refl _)), hinst, hw', hm, hcp, hfg⟩
           · obtain ⟨n', C', τs'', τ''', rfl⟩ := hshape
             exact ⟨n', C', τs''.map (BC.Value.expandFn s c), τ'''.expandFn s c,

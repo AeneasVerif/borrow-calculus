@@ -350,8 +350,8 @@ private theorem allLiveLifetimes_of_substSymbols (ρ : SymbolId → SymbolId) :
       | fnPtr he hfr hC hτs hτ =>
           injection he with hn hC' hτs' hτ'; subst hn hC' hτs' hτ'
           rename_i βs
-          have hfr' : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) := by
-            have h := BC.Value.allLifetimes_substSymbols ρ (BC.Value.fnPtr n C τs τ)
+          have hfr' : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) := by
+            have h := BC.Value.lifetimes_substSymbols ρ (BC.Value.fnPtr n C τs τ)
             simp only [BC.Value.substSymbols] at h
             rwa [h] at hfr
           obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
@@ -407,8 +407,8 @@ theorem call_frozen_induction_step
             intro τ hτ
             exact wellFormed_of_namespace hinj
               (hwargs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
-          obtain ⟨σ, hσlft, hσty, hfresh, hfallback⟩ :=
-            exists_freshSubst_with_type_fallback f_d Γ αs τs (Ωls ops.length)
+          obtain ⟨σ, hσlft, hσty, hfresh, hfallback, hfull⟩ :=
+            exists_freshSubst_full f_d Γ αs τs (Ωls ops.length)
               hwf.1 hwf.2.1 hlenα hlenτraw
           obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
             hstages ops.length (Nat.le_refl _)
@@ -431,7 +431,7 @@ theorem call_frozen_induction_step
               obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
               exact hsymbols _ (List.mem_append_left _
                 (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))
-            apply input_hasType_subst hwf hσlft hσty hget
+            apply input_hasType_subst hD hwf hσlft hσty hlenτraw hwargsRaw hget
             apply hasType_of_namespace_layout hD hinj (hwvalues k hk)
               (substFunDecl_wellFormed hD hlenτraw hwargsRaw hwτ)
               (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ).symm
@@ -494,7 +494,7 @@ theorem call_frozen_induction_step
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf hα)
           have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
-            hfresh hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hcopyRaw hforgetRaw
+            hfresh hfull hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hcopyRaw hforgetRaw
             hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
@@ -629,14 +629,14 @@ theorem call_frozen_induction_step
                   hlookup_actual hsub_actual
               obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse
               have hid : χ ∘ ν = id := funext hχ
-              have hdecl_out : f_d.output.subst σ = f_d.output.substFunDecl f_d αs τs :=
-                subst_eq_substFunDecl_of_signature hwf hσlft hσty
-                  (List.mem_append_right _ (List.mem_singleton_self _))
               have houtputLayout : BC.Value.LayoutEquivalent D
                   ((f_d.output.subst σ).substSymbols ν) τ_out := by
-                rw [hdecl_out, hout]
-                exact substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw
-                  hwout_s houtputSymbols
+                rw [hout]
+                exact ((subst_layoutEquivalent_substFunDecl_of_signature hD hwf hσlft hσty
+                  hlenτraw hwargsRaw (List.mem_append_right _
+                    (List.mem_singleton_self _))).1.substSymbols ν).trans
+                  (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw
+                    hwout_s houtputSymbols)
               have hrawLayout := houtputLayout.substSymbols χ
               simp only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] at hrawLayout
               have hwraw := callee_wellFormed_subst hD hwf.2.1 hlenτraw hσty hwargsRaw

@@ -8,7 +8,7 @@ module
 public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SubstDecl
-public import BorrowCheck.BC.Proofs.ToShared
+public import BorrowCheck.BC.Proofs.FnPtrSame
 public import BorrowCheck.BC.Proofs.HR.LCv
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.BC.Proofs.OpenMap
@@ -372,7 +372,7 @@ theorem Lifetime.exists_renaming_list {ηs γs : List Lifetime} (hnd : ηs.Nodup
     renaming its opening at fresh lifetimes. -/
 private theorem Value.substLifetimes_openBody_fresh {ρ ρ' : Lifetime → Lifetime}
     {ηs γs : List Lifetime} (hρ' : ∀ x, x ∉ ηs → ρ' x = ρ x) (hmap : ηs.map ρ' = γs)
-    {x : Value} (hx : ∀ a ∈ x.allLifetimes, a ∉ ηs) :
+    {x : Value} (hx : ∀ a ∈ x.fullLifetimes, a ∉ ηs) :
     (x.substLifetimes ρ).openBody (γs.map some) =
       (x.openBody (ηs.map some)).substLifetimes ρ' := by
   rw [Value.substLifetimes_openBody, hmap,
@@ -452,20 +452,20 @@ theorem Value.LayoutEquivalent.substLifetimes {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro ρ
       obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-        ((Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes) n
+        ((Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n C τs' τ').fullLifetimes) n
       have hcomp : ∀ (X : List Value) (y : Value), ∀ x ∈ X,
-          ∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C X y).allLifetimes := by
+          ∀ a ∈ x.fullLifetimes, a ∈ (Value.fnPtr n C X y).fullLifetimes := by
         intro X y x hx a ha
-        simp only [Value.allLifetimes, Finset.mem_union]
-        exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
-      have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.allLifetimes,
-          a ∈ (Value.fnPtr n C X y).allLifetimes := by
+        simp only [Value.fullLifetimes, Finset.mem_union]
+        exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx ha))
+      have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.fullLifetimes,
+          a ∈ (Value.fnPtr n C X y).fullLifetimes := by
         intro X y a ha
-        simp only [Value.allLifetimes, Finset.mem_union]
+        simp only [Value.fullLifetimes, Finset.mem_union]
         exact Or.inr ha
-      have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).allLifetimes → a ∉ ηs :=
+      have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).fullLifetimes → a ∉ ηs :=
         fun a ha haη => hfr a haη (Finset.mem_union_left _ ha)
-      have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').allLifetimes → a ∉ ηs :=
+      have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').fullLifetimes → a ∉ ηs :=
         fun a ha haη => hfr a haη (Finset.mem_union_right _ ha)
       simp only [Value.substLifetimes]
       refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen)
@@ -494,25 +494,25 @@ theorem Value.LayoutEquivalent.fnPtr_fresh {D : DeclCtx} {n : Nat}
     {C : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
     (hlen : τs.length = τs'.length) (ηs : List Lifetime) (hlenη : ηs.length = n)
     (hnd : ηs.Nodup)
-    (hfr : ∀ a ∈ ηs, a ∉ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C τs' τ').allLifetimes)
+    (hfr : ∀ a ∈ ηs, a ∉ (Value.fnPtr n C τs τ).fullLifetimes ∪
+      (Value.fnPtr n C τs' τ').fullLifetimes)
     (hs : ∀ i (hi : i < τs.length), LayoutEquivalent D (τs[i].openBody (ηs.map some))
       ((τs'[i]'(hlen ▸ hi)).openBody (ηs.map some)))
     (hτ : LayoutEquivalent D (τ.openBody (ηs.map some)) (τ'.openBody (ηs.map some))) :
     LayoutEquivalent D (.fnPtr n C τs τ) (.fnPtr n C τs' τ') := by
   have hcomp : ∀ (X : List Value) (y : Value), ∀ x ∈ X,
-      ∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C X y).allLifetimes := by
+      ∀ a ∈ x.fullLifetimes, a ∈ (Value.fnPtr n C X y).fullLifetimes := by
     intro X y x hx a ha
-    simp only [Value.allLifetimes, Finset.mem_union]
-    exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
-  have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.allLifetimes,
-      a ∈ (Value.fnPtr n C X y).allLifetimes := by
+    simp only [Value.fullLifetimes, Finset.mem_union]
+    exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx ha))
+  have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.fullLifetimes,
+      a ∈ (Value.fnPtr n C X y).fullLifetimes := by
     intro X y a ha
-    simp only [Value.allLifetimes, Finset.mem_union]
+    simp only [Value.fullLifetimes, Finset.mem_union]
     exact Or.inr ha
-  have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).allLifetimes → a ∉ ηs :=
+  have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).fullLifetimes → a ∉ ηs :=
     fun a ha haη => hfr a haη (Finset.mem_union_left _ ha)
-  have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').allLifetimes → a ∉ ηs :=
+  have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').fullLifetimes → a ∉ ηs :=
     fun a ha haη => hfr a haη (Finset.mem_union_right _ ha)
   have hid : ∀ x : Value, x.substLifetimes id = x := fun x =>
     Value.substLifetimes_eq_self (fun _ _ => rfl)
@@ -602,7 +602,7 @@ private theorem Value.mapOpt_openBody_fresh {g g' : Option Lifetime → Option L
     {ηs βs : List Lifetime} (h0 : g' none = g none)
     (hg' : ∀ x, x ∉ ηs → g' (some x) = g (some x))
     (hmap : (ηs.map some).map g' = βs.map some)
-    {x : Value} (hx : ∀ a ∈ x.allLifetimes, a ∉ ηs) :
+    {x : Value} (hx : ∀ a ∈ x.fullLifetimes, a ∉ ηs) :
     (x.mapOptLifetimes g).openBody (βs.map some) =
       (x.openBody (ηs.map some)).mapOptLifetimes g' := by
   rw [Value.openBody, Value.openBody, Value.mapOptLifetimes_openLft, hmap,
@@ -732,20 +732,20 @@ theorem Value.LayoutEquivalent.mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
       subst he₀; subst he₁
       intro g hlc hlc' hw hw'
       obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-        ((Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes) n
+        ((Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n C τs' τ').fullLifetimes) n
       have hcomp : ∀ (X : List Value) (y : Value), ∀ x ∈ X,
-          ∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C X y).allLifetimes := by
+          ∀ a ∈ x.fullLifetimes, a ∈ (Value.fnPtr n C X y).fullLifetimes := by
         intro X y x hx a ha
-        simp only [Value.allLifetimes, Finset.mem_union]
-        exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
-      have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.allLifetimes,
-          a ∈ (Value.fnPtr n C X y).allLifetimes := by
+        simp only [Value.fullLifetimes, Finset.mem_union]
+        exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx ha))
+      have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.fullLifetimes,
+          a ∈ (Value.fnPtr n C X y).fullLifetimes := by
         intro X y a ha
-        simp only [Value.allLifetimes, Finset.mem_union]
+        simp only [Value.fullLifetimes, Finset.mem_union]
         exact Or.inr ha
-      have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).allLifetimes → a ∉ ηs :=
+      have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).fullLifetimes → a ∉ ηs :=
         fun a ha haη => hfr a haη (Finset.mem_union_left _ ha)
-      have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').allLifetimes → a ∉ ηs :=
+      have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').fullLifetimes → a ∉ ηs :=
         fun a ha haη => hfr a haη (Finset.mem_union_right _ ha)
       have hw₀ := (Value.WellFormedL.fnPtr_iff_at hD ηs hlenη hlc).mp hw
       have hw₁ := (Value.WellFormedL.fnPtr_iff_at hD ηs hlenη hlc').mp hw'
@@ -1074,9 +1074,9 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       obtain ⟨γ, hγ⟩ := Infinite.exists_notMem_finset (Γ.lifetimes ∪
-        (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes)
-      have hγ' : γ ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes ∪
-          (Value.fnPtr n C τs τ).allLifetimes := by
+        (Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n C τs' τ').fullLifetimes)
+      have hγ' : γ ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs' τ').fullLifetimes ∪
+          (Value.fnPtr n C τs τ).fullLifetimes := by
         simp only [Finset.mem_union, not_or] at hγ ⊢
         exact ⟨⟨hγ.1.1, hγ.2⟩, hγ.1.2⟩
       set g := Γ.substDead γ with hg
@@ -1090,10 +1090,10 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       have hlcm' := (Value.closedIn_mapOptLifetimes_iff g _).mpr hlc'
       simp only [Value.mapOptLifetimes] at hwm hwm' hlcm hlcm'
       obtain ⟨βs, hlenβ, hnd, hfr⟩ := Lifetime.exists_fresh_list
-        ((Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-          (Value.fnPtr n C τs' τ').allLifetimes) n
+        ((Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes ∪
+          (Value.fnPtr n C τs' τ').fullLifetimes) n
       have hmk : ∀ Y : Finset Lifetime, (∀ x ∈ Y, x ∈ (Γ.freshBelow γ).lifetimes ∪
-          (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes) →
+          (Value.fnPtr n C τs τ).fullLifetimes ∪ (Value.fnPtr n C τs' τ').fullLifetimes) →
           Fresh n βs Y := by
         intro Y hY
         refine ⟨hlenβ, hnd, ?_⟩

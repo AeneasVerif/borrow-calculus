@@ -16,6 +16,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.LayoutEquivalentSubtyping
+public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.Substitution
 
 @[expose] public section
@@ -843,12 +844,12 @@ theorem LftVarConstraint.lifetimes_sanitize (A : List Nat) (C : List LftVarConst
     LftVar.freeLifetimes_sanitize]
 
 /-- Sanitizing does not change the free lifetimes of a value. -/
-theorem Value.allLifetimes_sanitize (τ : Value) :
-    ∀ A, (τ.sanitize A).allLifetimes = τ.allLifetimes := by
+theorem Value.lifetimes_sanitize (τ : Value) :
+    ∀ A, (τ.sanitize A).lifetimes = τ.lifetimes := by
   have hlist : ∀ (τs : List Value) (A : List Nat),
-      (∀ τ ∈ τs, (τ.sanitize A).allLifetimes = τ.allLifetimes) →
-      (τs.map (Value.sanitize A)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ =
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+      (∀ τ ∈ τs, (τ.sanitize A).lifetimes = τ.lifetimes) →
+      (τs.map (Value.sanitize A)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ =
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs A ih
     rw [List.foldl_map]
     exact List.foldl_ext _ _ _ (fun acc τ hτ => by rw [ih τ hτ])
@@ -857,40 +858,39 @@ theorem Value.allLifetimes_sanitize (τ : Value) :
   | var => intro A; simp only [Value.sanitize]
   | symbolic => intro A; simp only [Value.sanitize]
   | tuple vs ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, hlist vs A (fun v hv => ih v hv A)]
+      intro A; simp only [Value.sanitize, Value.lifetimes, hlist vs A (fun v hv => ih v hv A)]
   | mutBorrow α p q ihp ihq =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, ihp A, ihq A, LftVar.freeLifetimes_sanitize]
+      simp only [Value.sanitize, Value.lifetimes, ihp A, ihq A, LftVar.freeLifetimes_sanitize]
   | shrBorrow α v ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, ih A, LftVar.freeLifetimes_sanitize]
+      intro A; simp only [Value.sanitize, Value.lifetimes, ih A, LftVar.freeLifetimes_sanitize]
   | mutLoan α v ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, ih A, LftVar.freeLifetimes_sanitize]
+      intro A; simp only [Value.sanitize, Value.lifetimes, ih A, LftVar.freeLifetimes_sanitize]
   | shrLoan α v ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, ih A, LftVar.freeLifetimes_sanitize]
+      intro A; simp only [Value.sanitize, Value.lifetimes, ih A, LftVar.freeLifetimes_sanitize]
   | resBorrow α p β f ihp ihf =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, ihp A, ihf A, LftVar.freeLifetimes_sanitize]
+      simp only [Value.sanitize, Value.lifetimes, ihp A, ihf A, LftVar.freeLifetimes_sanitize]
   | resLoan α p q β f ihp ihq ihf =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, ihp A, ihq A, ihf A,
+      simp only [Value.sanitize, Value.lifetimes, ihp A, ihq A, ihf A,
         LftVar.freeLifetimes_sanitize]
-  | box v ih => intro A; simp only [Value.sanitize, Value.allLifetimes, ih A]
+  | box v ih => intro A; simp only [Value.sanitize, Value.lifetimes, ih A]
   | adt T αs vs ih =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, hlist vs A (fun v hv => ih v hv A),
+      simp only [Value.sanitize, Value.lifetimes, hlist vs A (fun v hv => ih v hv A),
         List.flatMap_map, LftVar.toFree?_sanitize]
-  | cons T n ts vs iht ihv =>
+  | cons T n ts vs _ ihv =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, hlist ts A (fun v hv => iht v hv A),
-        hlist vs A (fun v hv => ihv v hv A)]
-  | bot v ih => intro A; simp only [Value.sanitize, Value.allLifetimes, ih A]
+      simp only [Value.sanitize, Value.lifetimes, hlist vs A (fun v hv => ihv v hv A)]
+  | bot v _ => intro A; simp only [Value.sanitize, Value.lifetimes]
   | fnPtr n C τs τ ihs ih =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes,
+      simp only [Value.sanitize, Value.lifetimes,
         hlist τs (n :: A) (fun v hv => ihs v hv (n :: A)), ih (n :: A),
         LftVarConstraint.lifetimes_sanitize]
   | ifThenElse s a b iha ihb =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, iha A, ihb A]
+      intro A; simp only [Value.sanitize, Value.lifetimes, iha A, ihb A]
 
 /-! ### Sanitizing preserves subtyping -/
 

@@ -128,55 +128,55 @@ theorem LftVarConstraint.not_mem_lifetimes_closeLft_of {k : Nat} {βs : List Lif
       (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, Or.inr h'⟩)) hm
 
 /-- Closing at `β⃗` introduces no lifetime. -/
-theorem Value.not_mem_allLifetimes_closeLft_of {βs : List Lifetime} {x : Lifetime}
-    (τ : Value) : x ∉ τ.allLifetimes → ∀ k, x ∉ (τ.closeLft k βs).allLifetimes := by
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, x ∉ τ.allLifetimes →
-      ∀ k, x ∉ (τ.closeLft k βs).allLifetimes) →
-      x ∉ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ →
-      ∀ k, x ∉ (τs.map (Value.closeLft k βs)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+theorem Value.not_mem_lifetimes_closeLft_of {βs : List Lifetime} {x : Lifetime}
+    (τ : Value) : x ∉ τ.lifetimes → ∀ k, x ∉ (τ.closeLft k βs).lifetimes := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, x ∉ τ.lifetimes →
+      ∀ k, x ∉ (τ.closeLft k βs).lifetimes) →
+      x ∉ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ →
+      ∀ k, x ∉ (τs.map (Value.closeLft k βs)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs ih h k hx
-    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
       (Finset.notMem_empty x)
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-    exact ih τ₀ hτ₀ (fun h' => h (Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
+    exact ih τ₀ hτ₀ (fun h' => h (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
       k hxτ
   have hl := fun k (a : Option LftVar) (h : x ∉ LftVar.freeLifetimes a) =>
     LftVar.not_mem_freeLifetimes_closeLft_of (k := k) (βs := βs) h
   induction τ using Value.induct with
-  | lit | var | symbolic => intro _ k; simp [Value.closeLft, Value.allLifetimes]
+  | lit | var | symbolic => intro _ k; simp [Value.closeLft, Value.lifetimes]
   | tuple τs ih =>
-      intro h k; simp only [Value.closeLft, Value.allLifetimes] at h ⊢; exact hlist τs ih h k
+      intro h k; simp only [Value.closeLft, Value.lifetimes] at h ⊢; exact hlist τs ih h k
   | mutBorrow α p c ihp ihc =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨⟨hl k α h.1.1, ihp h.1.2 k⟩, ihc h.2 k⟩
   | shrBorrow α τ ih =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨hl k α h.1, ih h.2 k⟩
   | mutLoan α τ ih =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨hl k α h.1, ih h.2 k⟩
   | shrLoan α τ ih =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨hl k α h.1, ih h.2 k⟩
   | resLoan α p c β' f ihp ihc ihf =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨⟨⟨⟨hl k α h.1.1.1.1, ihp h.1.1.1.2 k⟩, ihc h.1.1.2 k⟩, hl k β' h.1.2⟩, ihf h.2 k⟩
   | resBorrow α p β' f ihp ihf =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨⟨⟨hl k α h.1.1.1, ihp h.1.1.2 k⟩, hl k β' h.1.2⟩, ihf h.2 k⟩
   | box τ ih =>
-      intro h k; simp only [Value.closeLft, Value.allLifetimes] at h ⊢; exact ih h k
+      intro h k; simp only [Value.closeLft, Value.lifetimes] at h ⊢; exact ih h k
   | bot τ ih =>
-      intro h k; simp only [Value.closeLft, Value.allLifetimes] at h ⊢; exact ih h k
+      intro _ k; simp only [Value.closeLft, Value.lifetimes]; exact Finset.notMem_empty x
   | adt T αs τs ih =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       refine ⟨fun hm => ?_, hlist τs ih h.2 k⟩
       simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at hm
       obtain ⟨_, ⟨a, ha, rfl⟩, hm⟩ := hm
@@ -185,16 +185,86 @@ theorem Value.not_mem_allLifetimes_closeLft_of {βs : List Lifetime} {x : Lifeti
       exact ⟨a, ha, by simpa [LftVar.freeLifetimes] using h'⟩
   | cons T n τs υs ihτ ihυ =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
-      exact ⟨hlist τs ihτ h.1 k, hlist υs ihυ h.2 k⟩
+      simp only [Value.closeLft, Value.lifetimes] at h ⊢
+      exact hlist υs ihυ h k
   | fnPtr n C τs τ ihs ih =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨⟨LftVarConstraint.not_mem_lifetimes_closeLft_of h.1.1, hlist τs ihs h.1.2 (k + 1)⟩,
         ih h.2 (k + 1)⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h k
-      simp only [Value.closeLft, Value.allLifetimes, Finset.mem_union, not_or] at h ⊢
+      simp only [Value.closeLft, Value.lifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨ih₀ h.1 k, ih₁ h.2 k⟩
+
+/-- Closing at `β⃗` introduces no lifetime. -/
+theorem Value.not_mem_fullLifetimes_closeLft_of {βs : List Lifetime} {x : Lifetime}
+    (τ : Value) : x ∉ τ.fullLifetimes → ∀ k, x ∉ (τ.closeLft k βs).fullLifetimes := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, x ∉ τ.fullLifetimes →
+      ∀ k, x ∉ (τ.closeLft k βs).fullLifetimes) →
+      x ∉ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ →
+      ∀ k, x ∉ (τs.map (Value.closeLft k βs)).foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ := by
+    intro τs ih h k hx
+    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_fullLifetimes_iff.mp hx).resolve_left
+      (Finset.notMem_empty x)
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact ih τ₀ hτ₀ (fun h' => h (Values.mem_foldl_fullLifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
+      k hxτ
+  have hl := fun k (a : Option LftVar) (h : x ∉ LftVar.freeLifetimes a) =>
+    LftVar.not_mem_freeLifetimes_closeLft_of (k := k) (βs := βs) h
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro _ k; simp [Value.closeLft, Value.fullLifetimes]
+  | tuple τs ih =>
+      intro h k; simp only [Value.closeLft, Value.fullLifetimes] at h ⊢; exact hlist τs ih h k
+  | mutBorrow α p c ihp ihc =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨⟨hl k α h.1.1, ihp h.1.2 k⟩, ihc h.2 k⟩
+  | shrBorrow α τ ih =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨hl k α h.1, ih h.2 k⟩
+  | mutLoan α τ ih =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨hl k α h.1, ih h.2 k⟩
+  | shrLoan α τ ih =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨hl k α h.1, ih h.2 k⟩
+  | resLoan α p c β' f ihp ihc ihf =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨⟨⟨⟨hl k α h.1.1.1.1, ihp h.1.1.1.2 k⟩, ihc h.1.1.2 k⟩, hl k β' h.1.2⟩, ihf h.2 k⟩
+  | resBorrow α p β' f ihp ihf =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨⟨⟨hl k α h.1.1.1, ihp h.1.1.2 k⟩, hl k β' h.1.2⟩, ihf h.2 k⟩
+  | box τ ih =>
+      intro h k; simp only [Value.closeLft, Value.fullLifetimes] at h ⊢; exact ih h k
+  | bot τ ih =>
+      intro h k; simp only [Value.closeLft, Value.fullLifetimes] at h ⊢; exact ih h k
+  | adt T αs τs ih =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      refine ⟨fun hm => ?_, hlist τs ih h.2 k⟩
+      simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at hm
+      obtain ⟨_, ⟨a, ha, rfl⟩, hm⟩ := hm
+      refine hl k a (fun h' => h.1 ?_) (by simpa [LftVar.freeLifetimes] using hm)
+      simp only [List.mem_toFinset, List.mem_flatMap]
+      exact ⟨a, ha, by simpa [LftVar.freeLifetimes] using h'⟩
+  | cons T n τs υs ihτ ihυ =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨hlist τs ihτ h.1 k, hlist υs ihυ h.2 k⟩
+  | fnPtr n C τs τ ihs ih =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
+      exact ⟨⟨LftVarConstraint.not_mem_lifetimes_closeLft_of h.1.1, hlist τs ihs h.1.2 (k + 1)⟩,
+        ih h.2 (k + 1)⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h k
+      simp only [Value.closeLft, Value.fullLifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨ih₀ h.1 k, ih₁ h.2 k⟩
 
 /-! ### Instantiation introduces no new lifetime (all positions) -/
@@ -211,15 +281,27 @@ private theorem LftVar.rename_eq_self_of_not_mem {σ : Lifetime → Lifetime} {a
 /-- **Instantiation introduces no new lifetime**, layout annotations included:
     a lifetime of `σ(τ)` is a free lifetime of the lifetime arguments or a lifetime
     of the type arguments. -/
-theorem Value.not_mem_allLifetimes_substDecl {T_d : TypeDecl} {αs : List (Option LftVar)}
+theorem Value.not_mem_lifetimes_substDecl {T_d : TypeDecl} {αs : List (Option LftVar)}
     {τs : List Value} {b : Lifetime} (τ : Value)
-    (hα : ∀ α ∈ αs, b ∉ LftVar.freeLifetimes α) (hτ : ∀ v ∈ τs, b ∉ v.allLifetimes) :
-    b ∉ (τ.substDecl T_d αs τs).allLifetimes := by
+    (hα : ∀ α ∈ αs, b ∉ LftVar.freeLifetimes α) (hτ : ∀ v ∈ τs, b ∉ v.lifetimes) :
+    b ∉ (τ.substDecl T_d αs τs).lifetimes := by
+  intro hb
+  rcases Value.mem_substDecl_lifetimes τ hb with h | ⟨v, hv, hbv⟩
+  · exact hα _ h (by simp [LftVar.freeLifetimes, LftVar.toFree?])
+  · exact hτ v hv hbv
+
+/-- **Instantiation introduces no new lifetime**, layout annotations included:
+    a lifetime of `σ(τ)` is a free lifetime of the lifetime arguments or a lifetime
+    of the type arguments. -/
+theorem Value.not_mem_fullLifetimes_substDecl {T_d : TypeDecl} {αs : List (Option LftVar)}
+    {τs : List Value} {b : Lifetime} (τ : Value)
+    (hα : ∀ α ∈ αs, b ∉ LftVar.freeLifetimes α) (hτ : ∀ v ∈ τs, b ∉ v.fullLifetimes) :
+    b ∉ (τ.substDecl T_d αs τs).fullLifetimes := by
   classical
   intro hb
   set x := τ.substDecl T_d αs τs with hx
-  let F : Finset Lifetime := x.allLifetimes ∪ {b} ∪
-    αs.toFinset.biUnion LftVar.freeLifetimes ∪ τs.toFinset.biUnion Value.allLifetimes
+  let F : Finset Lifetime := x.fullLifetimes ∪ {b} ∪
+    αs.toFinset.biUnion LftVar.freeLifetimes ∪ τs.toFinset.biUnion Value.fullLifetimes
   obtain ⟨γs, hlen, -, hγ⟩ := Lifetime.exists_fresh_list F 1
   obtain ⟨γ, rfl⟩ : ∃ γ, γs = [γ] := by
     match γs, hlen with
@@ -228,7 +310,7 @@ theorem Value.not_mem_allLifetimes_substDecl {T_d : TypeDecl} {αs : List (Optio
   have hmemα : ∀ α ∈ αs, ∀ y ∈ LftVar.freeLifetimes α,
       y ∈ αs.toFinset.biUnion LftVar.freeLifetimes :=
     fun α hα y hy => Finset.mem_biUnion.mpr ⟨α, List.mem_toFinset.mpr hα, hy⟩
-  have hmemτ : ∀ v ∈ τs, ∀ y ∈ v.allLifetimes, y ∈ τs.toFinset.biUnion Value.allLifetimes :=
+  have hmemτ : ∀ v ∈ τs, ∀ y ∈ v.fullLifetimes, y ∈ τs.toFinset.biUnion Value.fullLifetimes :=
     fun v hv y hy => Finset.mem_biUnion.mpr ⟨v, List.mem_toFinset.mpr hv, hy⟩
   have hγb : γ ≠ b := fun h => hγF (by simp [F, h])
   let ρ := Equiv.swap b γ
@@ -243,9 +325,9 @@ theorem Value.not_mem_allLifetimes_substDecl {T_d : TypeDecl} {αs : List (Optio
     exact Finset.mem_union_right _ (h ▸ hmemτ v hv y hy)
   have hxρ : x.substLifetimes ρ = x := by
     rw [hx, Value.substDecl_substLifetimes, hαs, hτs]
-  have himg := Value.allLifetimes_substLifetimes ρ x
+  have himg := Value.fullLifetimes_substLifetimes ρ x
   rw [hxρ] at himg
-  have : γ ∈ x.allLifetimes := by
+  have : γ ∈ x.fullLifetimes := by
     rw [himg]
     exact Finset.mem_image.mpr ⟨b, hb, Equiv.swap_apply_left b γ⟩
   exact hγF (by simp [F, this])
@@ -294,16 +376,16 @@ theorem FunDecl.sig_substLifetimes {σ : Lifetime → Lifetime} (hσ : Function.
 
 /-- A lifetime of an instantiated signature is not bound by it, and is a lifetime
     argument or a lifetime of the type arguments. -/
-theorem FunDecl.not_mem_allLifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
+theorem FunDecl.not_mem_lifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
     (αs : List (Option Lifetime)) (τs : List Value) {b : Lifetime}
-    (h : b ∈ γs ∨ (some b ∉ αs ∧ ∀ v ∈ τs, b ∉ v.allLifetimes)) :
-    b ∉ (f_d.sig γs αs τs).allLifetimes := by
-  have hval : ∀ τ : Value, b ∉ ((τ.substDecl f_d.binders (αs.map LftVar.ofOpt) τs).closeBody γs).allLifetimes := by
+    (h : b ∈ γs ∨ (some b ∉ αs ∧ ∀ v ∈ τs, b ∉ v.lifetimes)) :
+    b ∉ (f_d.sig γs αs τs).lifetimes := by
+  have hval : ∀ τ : Value, b ∉ ((τ.substDecl f_d.binders (αs.map LftVar.ofOpt) τs).closeBody γs).lifetimes := by
     intro τ
     rcases h with hb | ⟨hα, hτ⟩
-    · exact Value.not_mem_allLifetimes_closeLft hb _ 0
-    · refine Value.not_mem_allLifetimes_closeLft_of _ ?_ 0
-      refine Value.not_mem_allLifetimes_substDecl τ (fun α hαm hb => ?_) hτ
+    · exact Value.not_mem_lifetimes_closeLft hb _ 0
+    · refine Value.not_mem_lifetimes_closeLft_of _ ?_ 0
+      refine Value.not_mem_lifetimes_substDecl τ (fun α hαm hb => ?_) hτ
       obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hαm
       rcases a with _ | a
       · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
@@ -337,9 +419,61 @@ theorem FunDecl.not_mem_allLifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
       rcases hm with hm | hm
       · exact hl _ hm
       · exact hl _ hm
-  simp only [FunDecl.sig, Value.allLifetimes, Finset.mem_union, not_or]
+  simp only [FunDecl.sig, Value.lifetimes, Finset.mem_union, not_or]
   refine ⟨⟨hC, fun hm => ?_⟩, hval _⟩
-  obtain ⟨v, hv, hbv⟩ := (Values.mem_foldl_allLifetimes_iff.mp hm).resolve_left
+  obtain ⟨v, hv, hbv⟩ := (Values.mem_foldl_lifetimes_iff.mp hm).resolve_left
+    (Finset.notMem_empty b)
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hv
+  exact hval _ hbv
+
+/-- A lifetime of an instantiated signature is not bound by it, and is a lifetime
+    argument or a lifetime of the type arguments. -/
+theorem FunDecl.not_mem_fullLifetimes_sig (f_d : FunDecl) (γs : List Lifetime)
+    (αs : List (Option Lifetime)) (τs : List Value) {b : Lifetime}
+    (h : b ∈ γs ∨ (some b ∉ αs ∧ ∀ v ∈ τs, b ∉ v.fullLifetimes)) :
+    b ∉ (f_d.sig γs αs τs).fullLifetimes := by
+  have hval : ∀ τ : Value, b ∉ ((τ.substDecl f_d.binders (αs.map LftVar.ofOpt) τs).closeBody γs).fullLifetimes := by
+    intro τ
+    rcases h with hb | ⟨hα, hτ⟩
+    · exact Value.not_mem_fullLifetimes_closeLft hb _ 0
+    · refine Value.not_mem_fullLifetimes_closeLft_of _ ?_ 0
+      refine Value.not_mem_fullLifetimes_substDecl τ (fun α hαm hb => ?_) hτ
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hαm
+      rcases a with _ | a
+      · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
+      · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
+        exact hα (hb ▸ ha)
+  have hC : b ∉ LftVarConstraint.lifetimes
+      (LftOptConstraint.closeBody γs (f_d.instConstraints αs)) := by
+    rcases h with hb | ⟨hα, -⟩
+    · exact LftVarConstraint.not_mem_lifetimes_closeLft hb _
+    · refine LftVarConstraint.not_mem_lifetimes_closeLft_of ?_
+      intro hm
+      obtain ⟨c, hc, hm⟩ := LftVarConstraint.mem_lifetimes_iff.mp hm
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      obtain ⟨c₁, -, rfl⟩ := List.mem_map.mp hc₀
+      have hl : ∀ a, b ∈ LftVar.freeLifetimes (LftVar.ofOpt (f_d.binders.lftArg αs a)) →
+          False := by
+        intro a hb
+        unfold TypeDecl.lftArg at hb
+        cases hi : f_d.binders.lifetimes.findIdx? (fun x => x.name = a) with
+        | none => simp [hi, LftVar.freeLifetimes, LftVar.toFree?] at hb
+        | some i =>
+            simp only [hi] at hb
+            cases hαi : αs[i]? with
+            | none => simp [hαi, LftVar.freeLifetimes, LftVar.toFree?] at hb
+            | some o =>
+                simp only [hαi, Option.getD_some] at hb
+                rcases o with _ | o
+                · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
+                · simp [LftVar.freeLifetimes, LftVar.toFree?] at hb
+                  exact hα (hb ▸ List.mem_of_getElem? hαi)
+      rcases hm with hm | hm
+      · exact hl _ hm
+      · exact hl _ hm
+  simp only [FunDecl.sig, Value.fullLifetimes, Finset.mem_union, not_or]
+  refine ⟨⟨hC, fun hm => ?_⟩, hval _⟩
+  obtain ⟨v, hv, hbv⟩ := (Values.mem_foldl_fullLifetimes_iff.mp hm).resolve_left
     (Finset.notMem_empty b)
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hv
   exact hval _ hbv
@@ -353,8 +487,8 @@ theorem FunDecl.sig_rename_fresh (f_d : FunDecl) {γs γs' : List Lifetime}
     (hγ : γs.map ρ = γs')
     (hfix : ∀ x, x ∉ γs → x ∉ γs' → ρ x = x)
     (hα : ∀ x ∈ γs', some x ∉ αs)
-    (hτ : ∀ x ∈ γs', ∀ v ∈ τs, x ∉ v.allLifetimes)
-    (hτγ : ∀ x ∈ γs, ∀ v ∈ τs, x ∉ v.allLifetimes) :
+    (hτ : ∀ x ∈ γs', ∀ v ∈ τs, x ∉ v.fullLifetimes)
+    (hτγ : ∀ x ∈ γs, ∀ v ∈ τs, x ∉ v.fullLifetimes) :
     f_d.sig γs' (αs.map (Option.map ρ)) τs = f_d.sig γs αs τs := by
   have hτs : τs.map (Value.substLifetimes ρ) = τs :=
     (List.map_congr_left (fun v hv => Value.substLifetimes_eq_self (fun x hx =>
@@ -364,8 +498,8 @@ theorem FunDecl.sig_rename_fresh (f_d : FunDecl) {γs γs' : List Lifetime}
         rw [hγ, hτs]
     _ = (f_d.sig γs αs τs).substLifetimes ρ := (FunDecl.sig_substLifetimes ρ.injective _ _ _ _).symm
     _ = f_d.sig γs αs τs := Value.substLifetimes_eq_self (fun x hx => hfix x ?_ ?_)
-  · exact fun h => FunDecl.not_mem_allLifetimes_sig f_d γs αs τs (Or.inl h) hx
-  · exact fun h => FunDecl.not_mem_allLifetimes_sig f_d γs αs τs (Or.inr ⟨hα x h,
+  · exact fun h => FunDecl.not_mem_fullLifetimes_sig f_d γs αs τs (Or.inl h) hx
+  · exact fun h => FunDecl.not_mem_fullLifetimes_sig f_d γs αs τs (Or.inr ⟨hα x h,
       fun v hv => hτ x h v hv⟩) hx
 
 /-! ### Re-choosing the fresh lifetimes of an extended context -/
@@ -398,7 +532,7 @@ theorem Fresh.exists_swap {n : Nat} {βs : List Lifetime} {X Y : Finset Lifetime
 theorem Forgettable.extend_ctxLe {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (hle : Ctx.Le Γ Γ') {n : Nat} {C : List LftVarConstraint} {X : Finset Lifetime}
     {inside : Bool} {τ : Value} {βs : List Lifetime}
-    (hτX : ∀ x ∈ τ.allLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
+    (hτX : ∀ x ∈ τ.fullLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
     (hfr : Fresh n βs (Γ.lifetimes ∪ X))
     (h : Forgettable D Δ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C)) ∅ inside τ) :
     ∃ βs', Fresh n βs' (Γ'.lifetimes ∪ X) ∧

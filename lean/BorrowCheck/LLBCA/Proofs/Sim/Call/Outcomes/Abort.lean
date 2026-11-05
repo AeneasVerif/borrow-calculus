@@ -29,7 +29,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b : BC.Block} (n : Nat)
-    (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
@@ -51,7 +51,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk x τ hget
-    exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
+    exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk x τ hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]
@@ -64,7 +64,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b : BC.Block} (n : Nat)
-    (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
@@ -95,7 +95,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     have hop : ops[k]? = some (.lit lv) := by
       rw [List.getElem?_eq_getElem hk, hlv]
     simpa [υs, hop] using
-      input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget)
+      input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk lv x τ hop hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]
@@ -108,13 +108,13 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {b : BC.Block} (n : Nat)
-    (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs []) .abort := by
-  exact abort_literal_arguments n hdecl hwf hlenα hlenτ hwargs (by simp [hinputs])
+  exact abort_literal_arguments n hD hdecl hwf hlenα hlenτ hwargs (by simp [hinputs])
     (by simp) (by simp) hbody
 
 /-- One typed operand needs no held-prefix erasure. The fresh substitution
@@ -123,7 +123,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω_m : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {op : BC.Operand} {v : Value}
     {b : BC.Block} (n : Nat)
-    (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
+    (hD : D.WellFormed) (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
@@ -148,7 +148,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro k hk x τ hget
     have hk0 : k = 0 := by omega
     subst k
-    exact input_hasType_subst hwf hσlft hσty hget (htypes x τ hget)
+    exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes x τ hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]

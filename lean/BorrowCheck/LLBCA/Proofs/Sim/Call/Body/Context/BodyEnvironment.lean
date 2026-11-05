@@ -76,8 +76,9 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
-    (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
-    (ha : τ.ArityOk D) (h : τ.EndLifetimes D (Ξ.killSet Alpha) τ') :
+    (hZ : ∀ a, (σ.ty a).fullLifetimes ⊆ Z)
+    (ha : τ.ArityOk D) (hwτ : τ.WellFormedLayout D f_d.tyVarCtx)
+    (h : τ.EndLifetimes D (Ξ.killSet Alpha) τ') :
     (τ.subst σ).EndLifetimes D
       ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) (τ'.subst σ) := by
   have hctx := liftContext_killSet hσlft hfresh hsig hgroup
@@ -92,7 +93,7 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
     exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
   apply endLifetimes_subst hD (fun hd => hm.dead hd) ?_ ?_ hcl Z hZ htypes
-    (fun a hn => hfallback a hn) h ha
+    (fun a hn => hfallback a hn) h ha hwτ
   · intro α ha
     rw [hctx]
     exact (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
@@ -174,7 +175,7 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
-    (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
+    (hZ : ∀ a, (σ.ty a).fullLifetimes ⊆ Z)
     (ha : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hgroup : BC.NoOutliveFrozen Ξ Alpha)
     (he : BC.Endable D f_d.tyVarCtx (Ξ.killSet Alpha) Ω)
@@ -190,10 +191,11 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       hw hl heargs hf (ha q hq).toLayout (he q hq)
   · unfold BC.Env.EndLifetimes at hfinish ⊢
     exact subst_bindings_relation
+      (P := fun v => v.ArityOk D ∧ v.WellFormedLayout D f_d.tyVarCtx)
       (fun _ _ hs ha =>
         callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hgroup hw hl hcl Z hZ
-          ha hs)
-      hfinish (fun p hp => (ha p hp).toLayout.arityOk)
+          ha.1 ha.2 hs)
+      hfinish (fun p hp => ⟨(ha p hp).toLayout.arityOk, (ha p hp).toLayout⟩)
 
 theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}

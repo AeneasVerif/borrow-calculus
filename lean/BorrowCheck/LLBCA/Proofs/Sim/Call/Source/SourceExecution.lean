@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.ExpandGraph
+public import BorrowCheck.BC.Proofs.ExpandAnnotations
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
 
 @[expose] public section
@@ -269,8 +270,6 @@ private theorem source_statement_step
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
           rename_i π s b_true b_false Ω_true Ω_false Out_true Out_false
-          rw [BC.Env.Expand.eq_expandFn hexp_true] at htrue
-          rw [BC.Env.Expand.eq_expandFn hexp_false] at hfalse
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
@@ -290,13 +289,13 @@ private theorem source_statement_step
           have hnotSaved : s_r ∉ saved.symbols := by
             intro hm
             exact hnotImported (himported (Finset.mem_union_left _ hm))
-          have hselect : ∃ Out_c,
-              BC.EvalBlock D f_d.tyVarCtx Ξ (Ω_s.expandFn s c)
+          have hselect : ∃ Ω_c Out_c, BC.Env.Expand s c Ω_s Ω_c ∧
+              BC.EvalBlock D f_d.tyVarCtx Ξ Ω_c
                 (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
             cases c with
-            | true => exact ⟨_, htrue, fun o ho => hout (Or.inl ho)⟩
-            | false => exact ⟨_, hfalse, fun o ho => hout (Or.inr ho)⟩
-          obtain ⟨Out_c, hbody, hsub⟩ := hselect
+            | true => exact ⟨_, _, hexp_true, htrue, fun o ho => hout (Or.inl ho)⟩
+            | false => exact ⟨_, _, hexp_false, hfalse, fun o ho => hout (Or.inr ho)⟩
+          obtain ⟨Ω_c, Out_c, hexp_c, hbody, hsub⟩ := hselect
           have havoid : ∀ a ∈ f_d.tyVarCtx.names,
               s ∉ ((σ.applyTy a).substSymbols ν₀).symbols := by
             intro a ha hm
@@ -309,16 +308,24 @@ private theorem source_statement_step
           obtain ⟨hi', himage, hagreeE, hvars⟩ :=
             symbolic_switch_branch_state hinj hinv hplace
           rw [hguard] at himage
-          have hb' : BC.Env.LayoutEquivalent D
+          have hb₀ : BC.Env.LayoutEquivalent D
               ((E.expandFn s_r c).toBCWithSymbols ν)
               (instantiateEnvWithSymbols ν₀ σ (Ω_s.expandFn s c)) := by
             rw [himage, instantiateEnvWithSymbols_expand c havoid hw]
             exact hb.expandFn s c
-          have hw' := BC.Env.expand_wellFormed hD s c hw
-          have hsubset : (Ω_s.expandFn s c).symbols ⊆ Ω_s.symbols :=
-            BC.Env.symbols_expand_subset s c _
+          -- The expansion chosen by BC only differs from the structural one in its
+          -- layout annotations.
+          have hw' := hexp_c.wellFormedV hD hw
+          have hlayout_c := hexp_c.layoutEquivalent_expandFn hD hw
+          have hb' : BC.Env.LayoutEquivalent D
+              ((E.expandFn s_r c).toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_c) :=
+            hb₀.trans (source_env_layout_instantiate saved hinj₀ hD (fun x _ => ht.closed x)
+              hlayout_c (BC.Env.expand_wellFormed hD s c hw) hw')
+          have hsubset : Ω_c.symbols ⊆ Ω_s.symbols := by
+            rw [← hlayout_c.symbols]
+            exact BC.Env.symbols_expand_subset s c _
           have hp' : PreparedSourceNamespace (imported.image ν₀)
-              ((∅ : Finset SymbolId).image ν₀) (Ω_s.expandFn s c) := by
+              ((∅ : Finset SymbolId).image ν₀) Ω_c := by
             unfold PreparedSourceNamespace at hprepared ⊢
             exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
           have hguardsOut : ∀ q ∈ E.outFrames.bindings, q.2.GuardsAgree s_r c :=

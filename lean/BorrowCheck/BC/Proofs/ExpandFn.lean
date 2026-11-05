@@ -8,10 +8,11 @@ public import BorrowCheck.BC.Env
 The reference defines `expand(s, b, τ)` (`doc/BC/14-statements.typ`, symbolic
 value expansion) as a function; the definition layer mechanizes it as a relation
 (`Value.Expand`, which opens the binder of a function pointer with fresh
-lifetimes). Expansion does not touch lifetimes, so the relation is contained in
-the graph of the structural function below, and coincides with it on values
-whose lifetimes are free outside binders (`Value.Expand.iff_eq_expandFn`, in
-`BorrowCheck.BC.Proofs.ExpandGraph`): the proofs reason about the function.
+lifetimes). The structural function below is an expansion of the values whose
+lifetimes are free outside binders (`Value.Expand.expandFn`, in
+`BorrowCheck.BC.Proofs.ExpandGraph`): the proofs reason about the function. The
+other expansions only differ from it in their layout annotations, where closing the
+binder may capture lifetimes (`BorrowCheck.BC.Proofs.ExpandAnnotations`).
 -/
 
 @[expose] public section

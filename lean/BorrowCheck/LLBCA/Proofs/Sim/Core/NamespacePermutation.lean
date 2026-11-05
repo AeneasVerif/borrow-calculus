@@ -43,41 +43,41 @@ theorem toBCWithSymbols_perm_pullback (η : Equiv.Perm SymbolId) (Ω : Env) :
     funext η.symm_apply_apply
   rw [h, BC.Env.substSymbols_id]
 
-private theorem foldl_allLifetimes_map {f : BC.Value → BC.Value} :
-    ∀ {τs : List BC.Value}, (∀ τ ∈ τs, (f τ).allLifetimes = τ.allLifetimes) →
-      ∀ acc, (τs.map f).foldl (fun acc τ => acc ∪ τ.allLifetimes) acc =
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) acc
+private theorem foldl_lifetimes_map {f : BC.Value → BC.Value} :
+    ∀ {τs : List BC.Value}, (∀ τ ∈ τs, (f τ).lifetimes = τ.lifetimes) →
+      ∀ acc, (τs.map f).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc
   | [], _, _ => rfl
   | τ :: τs, h, acc => by
       simp only [List.map_cons, List.foldl_cons, h τ List.mem_cons_self]
-      exact foldl_allLifetimes_map (fun τ' h' => h τ' (List.mem_cons_of_mem _ h')) _
+      exact foldl_lifetimes_map (fun τ' h' => h τ' (List.mem_cons_of_mem _ h')) _
 
 /-- Renaming the symbols does not change the lifetimes of a type. -/
-private theorem allLifetimes_substSymbols (ρ : SymbolId → SymbolId) (τ : BC.Value) :
-    (τ.substSymbols ρ).allLifetimes = τ.allLifetimes := by
+private theorem lifetimes_substSymbols (ρ : SymbolId → SymbolId) (τ : BC.Value) :
+    (τ.substSymbols ρ).lifetimes = τ.lifetimes := by
   induction τ using BC.Value.induct with
-  | lit | var | symbolic | bot => simp only [BC.Value.substSymbols, BC.Value.allLifetimes]
+  | lit | var | symbolic | bot => simp only [BC.Value.substSymbols, BC.Value.lifetimes]
   | tuple τs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes]
-      exact foldl_allLifetimes_map ih _
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes]
+      exact foldl_lifetimes_map ih _
   | mutBorrow α p c ihp ihc =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ihp, ihc]
-  | shrBorrow α τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
-  | mutLoan α τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
-  | shrLoan α τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, ihp, ihc]
+  | shrBorrow α τ ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
+  | mutLoan α τ ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
+  | shrLoan α τ ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ihp, ihc, ihf]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, ihp, ihc, ihf]
   | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ihp, ihf]
-  | box τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, ihp, ihf]
+  | box τ ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
   | adt T αs τs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, foldl_allLifetimes_map ih]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, foldl_lifetimes_map ih]
   | cons T n τs υs _ ihυ =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, foldl_allLifetimes_map ihυ]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, foldl_lifetimes_map ihυ]
   | fnPtr n C τs τ ihs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, foldl_allLifetimes_map ihs, ih]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, foldl_lifetimes_map ihs, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih₀, ih₁]
+      simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih₀, ih₁]
 
 /-- Renaming the symbols does not change the validity of the lifetimes of a
     type. -/
@@ -127,8 +127,8 @@ theorem allValidLifetimes_substSymbols (ρ : SymbolId → SymbolId)
   | fnPtr n C τs τ _ _ ihopen =>
       intro Γ
       have hl : (BC.Value.fnPtr n C (τs.map (BC.Value.substSymbols ρ))
-          (τ.substSymbols ρ)).allLifetimes = (BC.Value.fnPtr n C τs τ).allLifetimes := by
-        have h := allLifetimes_substSymbols ρ (.fnPtr n C τs τ)
+          (τ.substSymbols ρ)).lifetimes = (BC.Value.fnPtr n C τs τ).lifetimes := by
+        have h := lifetimes_substSymbols ρ (.fnPtr n C τs τ)
         simpa only [BC.Value.substSymbols] using h
       simp only [BC.Value.substSymbols]
       rw [BC.Value.AllValidLifetimes_fnPtr, BC.Value.AllValidLifetimes_fnPtr, hl]

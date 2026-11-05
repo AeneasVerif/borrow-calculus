@@ -45,7 +45,7 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .bot _ => True
   | .fnPtr n C τs τ =>
       ∃ βs : List Lifetime,
-        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) ∧
+        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) ∧
         BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) ∧
         (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs.map some) C),
           α ∈ (Γ.addFrozen βs).frozen) ∧

@@ -39,82 +39,82 @@ private theorem constraints_fixed {ρ : Lifetime → Lifetime} {C : List BC.LftV
 
 /-- Full literal support is fixed, including every bottom annotation. -/
 theorem substLifetimes_fixed {ρ : Lifetime → Lifetime} :
-    ∀ τ : BC.Value, (∀ α ∈ τ.allLifetimes, ρ α = α) → τ.substLifetimes ρ = τ := by
+    ∀ τ : BC.Value, (∀ α ∈ τ.fullLifetimes, ρ α = α) → τ.substLifetimes ρ = τ := by
   intro τ
   induction τ using BC.Value.induct with
   | lit l => intro h; simp only [BC.Value.substLifetimes]
   | symbolic s l => intro h; simp only [BC.Value.substLifetimes]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [BC.Value.substLifetimes, ih₀ h.1, ih₁ h.2]
   | var a => intro h; simp only [BC.Value.substLifetimes]
   | tuple τs ih =>
       intro h
-      simp only [BC.Value.allLifetimes] at h
+      simp only [BC.Value.fullLifetimes] at h
       simp only [BC.Value.substLifetimes]
       exact congrArg BC.Value.tuple
-        (map_fixed (fun τ hτ => ih τ hτ (allLifetimes_support_of_mem h hτ)))
+        (map_fixed (fun τ hτ => ih τ hτ (fullLifetimes_support_of_mem h hτ)))
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [BC.Value.substLifetimes, option_fixed h.1.1, ihp h.1.2, ihc h.2]
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro h
       have ha := option_fixed (α := α)
-        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
       have hb := option_fixed (α := β)
-        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
-      have hp := ihp (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
-      have hc := ihc (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
-      have hf := ihf (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
+      have hp := ihp (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
+      have hc := ihc (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
+      have hf := ihf (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
       simp only [BC.Value.substLifetimes, ha, hb, hp, hc, hf]
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro h
       have ha := option_fixed (α := α)
-        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
       have hb := option_fixed (α := β)
-        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
-      have hp := ihp (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
-      have hf := ihf (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
+      have hp := ihp (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
+      have hf := ihf (fun γ hγ => h γ (by simp [BC.Value.fullLifetimes, hγ]))
       simp only [BC.Value.substLifetimes, ha, hb, hp, hf]
   | shrBorrow α τ ih =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [BC.Value.substLifetimes, option_fixed h.1, ih h.2]
   | mutLoan α τ ih =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [BC.Value.substLifetimes, option_fixed h.1, ih h.2]
   | shrLoan α τ ih =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [BC.Value.substLifetimes, option_fixed h.1, ih h.2]
   | box τ ih =>
       intro h
-      simp only [BC.Value.allLifetimes] at h
+      simp only [BC.Value.fullLifetimes] at h
       simp only [BC.Value.substLifetimes]
       exact congrArg BC.Value.box (ih h)
   | adt T αs τs ih =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have ht := map_fixed (fun τ hτ => ih τ hτ (allLifetimes_support_of_mem h.2 hτ))
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      have ht := map_fixed (fun τ hτ => ih τ hτ (fullLifetimes_support_of_mem h.2 hτ))
       simp only [BC.Value.substLifetimes, lifetime_args_fixed h.1, ht]
   | cons T n τs υs ihτ ihυ =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have ht := map_fixed (fun τ hτ => ihτ τ hτ (allLifetimes_support_of_mem h.1 hτ))
-      have hv := map_fixed (fun υ hυ => ihυ υ hυ (allLifetimes_support_of_mem h.2 hυ))
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      have ht := map_fixed (fun τ hτ => ihτ τ hτ (fullLifetimes_support_of_mem h.1 hτ))
+      have hv := map_fixed (fun υ hυ => ihυ υ hυ (fullLifetimes_support_of_mem h.2 hυ))
       simp only [BC.Value.substLifetimes, ht, hv]
   | bot τ ih =>
       intro h
-      simp only [BC.Value.allLifetimes] at h
+      simp only [BC.Value.fullLifetimes] at h
       simp only [BC.Value.substLifetimes]
       exact congrArg BC.Value.bot (ih h)
   | fnPtr n C τs τ ihs ih =>
       intro h
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have ht := map_fixed (fun τ hτ => ihs τ hτ (allLifetimes_support_of_mem h.1.2 hτ))
+      simp only [BC.Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      have ht := map_fixed (fun τ hτ => ihs τ hτ (fullLifetimes_support_of_mem h.1.2 hτ))
       simp only [BC.Value.substLifetimes, constraints_fixed h.1.1, ht, ih h.2]
 
 theorem substLifetimes_subst_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetime}

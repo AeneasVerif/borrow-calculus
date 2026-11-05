@@ -43,6 +43,7 @@ theorem parametric_sourceTransport
       (Ts.map BC.Value.var)[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs (Ts.map BC.Value.var) saved)
+    (hfull : SubstFreshFull σ f_d (Ts.map BC.Value.var) saved)
     (hnames : ∀ T ∈ Ts, Δ'.Contains T)
     (hmoveC : ∀ j T, Ts[j]? = some T → f_d.moveClause j = true → TyVarMove Δ' T)
     (hforgetC : ∀ j T, Ts[j]? = some T → f_d.forgetClause j = true → TyVarForget Δ' T)
@@ -62,7 +63,7 @@ theorem parametric_sourceTransport
     | some T =>
         rw [hT] at hj
         exact ⟨T, rfl, (Option.some.inj hj).symm⟩
-  refine callee_sourceTransport hD hwf (by simpa using hlenτ) hσlft hσty hfallback hfresh
+  refine callee_sourceTransport hD hwf (by simpa using hlenτ) hσlft hσty hfallback hfresh hfull
     ?hw ?hsym ?hlive ?hend ?hmove ?hforget ?hcall hΓ₀
   case hw =>
     intro τ hτ

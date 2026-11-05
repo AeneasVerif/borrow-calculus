@@ -290,7 +290,7 @@ theorem callee_directReorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -322,7 +322,7 @@ theorem callee_directReorg
     · have : σ.ty a = .var a := hfallback a ha
       rw [this]
       trivial
-  have hZ : ∀ a, (σ.ty a).allLifetimes ⊆ BC.Values.allLifetimes τs := by
+  have hZ : ∀ a, (σ.ty a).fullLifetimes ⊆ BC.Values.fullLifetimes τs := by
     intro a x hx
     by_cases ha : a ∈ f_d.typeVars
     · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
@@ -330,7 +330,7 @@ theorem callee_directReorg
         List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)), hx⟩)
     · have : σ.ty a = .var a := hfallback a ha
       rw [this] at hx
-      simp [BC.Value.allLifetimes] at hx
+      simp [BC.Value.fullLifetimes] at hx
   cases h with
   | @freshSymbolic s p π l hnew ha hwrite hΓ =>
       subst Ξ'
@@ -395,11 +395,11 @@ theorem callee_directReorg
   | collapseLifetimes hm he hn hf hΓ hΩ =>
       subst Ξ'; subst Ω'
       rw [env_substSymbols_substLifetimes]
-      exact callee_reorg_collapseLifetimes hσlft hσty hfallback hfresh hsig hm he hn hf
+      exact callee_reorg_collapseLifetimes hσlft hσty hfallback hfresh hfull hsig hm he hn hf
   | substLifetimes hi hf hΓ hΩ =>
       subst Ξ'; subst Ω'
       rw [env_substSymbols_substLifetimes]
-      exact callee_reorg_substLifetimes hσlft hσty hfallback hfresh hsig hi hf
+      exact callee_reorg_substLifetimes hσlft hσty hfallback hfresh hfull hsig hi hf
   | endLifetimes hg he hfinish hΓ =>
       subst Ξ'
       exact callee_reorg_end hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
@@ -419,7 +419,7 @@ theorem callee_reorg_preserving_source
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -449,7 +449,7 @@ theorem callee_reorg_preserving_source
     | @tail t u hpre hstep ih =>
         intro hs hw₀
         obtain ⟨hr, hs', hw'⟩ := ih hs hw₀
-        refine ⟨hr.tail (callee_directReorg hD hσlft hσty hfallback hfresh
+        refine ⟨hr.tail (callee_directReorg hD hσlft hσty hfallback hfresh hfull
           hs' hw hl heargs hf hθ havoid hw' hstep), ?_,
           directReorg_wellFormed_full hD hstep hw'⟩
         intro α ha
@@ -465,7 +465,7 @@ theorem callee_reorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -478,7 +478,7 @@ theorem callee_reorg
     (h : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbols θ))
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ (Ω'.substSymbols θ)) :=
-  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hfull hsig hw hl heargs hf
     hθ havoid hwΩ h).1
 
 /-- Compatibility name used by prepared statement transport. -/
@@ -496,7 +496,7 @@ theorem callee_prepared_reorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -541,7 +541,7 @@ theorem callee_prepared_reorg
       rw [← hη _ hmem]
       exact η.apply_symm_apply (ρ s)
     exact hρ.2.2 s (he ▸ Finset.mem_image.mpr ⟨θ s, hmem, rfl⟩)
-  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hfull hsig hw hl heargs hf
     hθ havoid hwΩ h
   have hwraw : ∀ p ∈ (substEnv σ (Ω.substSymbols θ)).bindings,
       p.2.WellFormedV D Δ.toBC := by

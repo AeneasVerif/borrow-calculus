@@ -100,19 +100,19 @@ theorem BC.Value.AllValidLifetimes.fnPtr_at {Γ : BC.LftCtx} {n : Nat}
   obtain ⟨γs, ⟨hγlen, hγnd, hγfresh⟩, hC, hτs, hτ⟩ :=
     BorrowCheck.BC.Value.AllValidLifetimes_fnPtr.mp h
   let ρ := BC.Lifetime.listMap γs βs
-  have hγout : ∀ x ∈ Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes, x ∉ γs := by
+  have hγout : ∀ x ∈ Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes, x ∉ γs := by
     intro x hx hxγ
-    have : x ∈ γs.toFinset ∩ (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
+    have : x ∈ γs.toFinset ∩ (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hxγ, hx⟩
     rw [hγfresh] at this
     exact Finset.notMem_empty x this
-  have hfix : ∀ x ∈ Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes, ρ x = x :=
+  have hfix : ∀ x ∈ Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes, ρ x = x :=
     fun x hx => BC.Lifetime.listMap_of_not_mem (hγout x hx)
   have hmap : γs.map ρ = βs := BC.Lifetime.map_listMap hγnd (by rw [hγlen, hlen])
   have hlive : ∀ α, BC.LftLive (Γ.addLives γs) α → BC.LftLive (Γ.addLives βs) (ρ α) := by
     intro α hα
     rcases BC.LftLive.addLives_iff.mp hα with hα | hα
-    · have hmem : α ∈ Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes :=
+    · have hmem : α ∈ Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes :=
         Finset.mem_union_left _ (by
           simp only [BorrowCheck.BC.LftCtx.lifetimes, Finset.mem_union]
           exact Or.inl (Or.inl hα))
@@ -121,18 +121,18 @@ theorem BC.Value.AllValidLifetimes.fnPtr_at {Γ : BC.LftCtx} {n : Nat}
     · refine BC.LftLive.addLives_iff.mpr (Or.inr ?_)
       rw [← hmap]
       exact List.mem_map_of_mem hα
-  have hτfix : ∀ σ ∈ τ :: τs, ∀ x ∈ σ.allLifetimes, ρ x = x := by
+  have hτfix : ∀ σ ∈ τ :: τs, ∀ x ∈ σ.lifetimes, ρ x = x := by
     intro σ hσ x hx
     refine hfix x (Finset.mem_union_right _ ?_)
-    simp only [BorrowCheck.BC.Value.allLifetimes, Finset.mem_union]
+    simp only [BorrowCheck.BC.Value.lifetimes, Finset.mem_union]
     rcases List.mem_cons.mp hσ with rfl | hσ
     · exact Or.inr hx
-    · exact Or.inl (Or.inr (BorrowCheck.BC.Values.mem_foldl_allLifetimes hσ hx))
+    · exact Or.inl (Or.inr (BorrowCheck.BC.Values.mem_foldl_lifetimes hσ hx))
   have hCfix : BC.LftVarConstraint.substLifetimes ρ C = C := by
     apply BorrowCheck.BC.LftVarConstraint.substLifetimes_eq_self
     intro x hx
     refine hfix x (Finset.mem_union_right _ ?_)
-    simp only [BorrowCheck.BC.Value.allLifetimes, Finset.mem_union]
+    simp only [BorrowCheck.BC.Value.lifetimes, Finset.mem_union]
     exact Or.inl (Or.inl hx)
   refine ⟨?_, ?_, ?_⟩
   · have := BC.LftVarConstraint.AllValid.rename hlive hC
@@ -141,17 +141,25 @@ theorem BC.Value.AllValidLifetimes.fnPtr_at {Γ : BC.LftCtx} {n : Nat}
     intro σ' hσ'
     obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hσ'
     have := BC.Value.AllValidLifetimes.rename hlive (hτs _ hσ)
-    rwa [BorrowCheck.BC.Value.substLifetimes_openBody, hmap,
-      BorrowCheck.BC.Value.substLifetimes_eq_self (hτfix σ (List.mem_cons_of_mem _ hσ))]
-      at this
+    -- `ρ` fixes the component up to its layout annotations, which `valid` ignores
+    rw [BorrowCheck.BC.Value.substLifetimes_openBody, hmap,
+      ← BorrowCheck.BC.Value.allValid_eraseLayout_iff,
+      BorrowCheck.BC.Value.eraseLayout_openBody_congr _
+        (BorrowCheck.BC.Value.eraseLayout_substLifetimes_eq_self
+          (hτfix σ (List.mem_cons_of_mem _ hσ)))] at this
+    exact (BorrowCheck.BC.Value.allValid_eraseLayout_iff _).mp this
   · have := BC.Value.AllValidLifetimes.rename hlive hτ
-    rwa [BorrowCheck.BC.Value.substLifetimes_openBody, hmap,
-      BorrowCheck.BC.Value.substLifetimes_eq_self (hτfix τ List.mem_cons_self)] at this
+    rw [BorrowCheck.BC.Value.substLifetimes_openBody, hmap,
+      ← BorrowCheck.BC.Value.allValid_eraseLayout_iff,
+      BorrowCheck.BC.Value.eraseLayout_openBody_congr _
+        (BorrowCheck.BC.Value.eraseLayout_substLifetimes_eq_self (hτfix τ List.mem_cons_self))]
+      at this
+    exact (BorrowCheck.BC.Value.allValid_eraseLayout_iff _).mp this
 
 /-- Introduction of `Γ ⊢ valid(fn_ptr)` at some fresh opening lifetimes. -/
 theorem BC.Value.AllValidLifetimes.fnPtr_intro {Γ : BC.LftCtx} {n : Nat}
     {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value} {βs : List Lifetime}
-    (hβ : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes))
+    (hβ : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes))
     (h : BC.FnPtrValidAt Γ C τs τ βs) :
     (BC.Value.fnPtr n C τs τ).AllValidLifetimes Γ := by
   refine BorrowCheck.BC.Value.AllValidLifetimes_fnPtr.mpr ⟨βs, hβ, h.1, fun τ' hτ' => ?_, h.2.2⟩
@@ -388,8 +396,8 @@ theorem BC.Value.AllValidLifetimes.of_both :
   | fnPtr n C τs τ _ _ ihopen =>
       intro Γ₁ Γ₂ Γ₃ hmap h₁ h₂
       obtain ⟨βs, hβlen, hβnd, hβout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-        (Γ₃.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
-      have hβ : BC.Fresh n βs (Γ₃.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
+        (Γ₃.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) n
+      have hβ : BC.Fresh n βs (Γ₃.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) :=
         ⟨hβlen, hβnd, Finset.eq_empty_of_forall_notMem fun x hx => by
           obtain ⟨hxβ, hxX⟩ := Finset.mem_inter.mp hx
           exact hβout x (List.mem_toFinset.mp hxβ) hxX⟩
@@ -900,8 +908,8 @@ theorem BC.Value.AllValidLifetimes.closeOpen {βs δs : List Lifetime}
             (τs.map (BC.Value.closeOpen (k + 1) βs δs))
             (BC.Value.closeOpen (k + 1) βs δs τ) with hX
       obtain ⟨γs, hγlen, hγnd, hγout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-        (Γ₂.lifetimes ∪ X.allLifetimes ∪ βs.toFinset) n
-      have hγ : BC.Fresh n γs (Γ₂.lifetimes ∪ X.allLifetimes) :=
+        (Γ₂.lifetimes ∪ X.lifetimes ∪ βs.toFinset) n
+      have hγ : BC.Fresh n γs (Γ₂.lifetimes ∪ X.lifetimes) :=
         ⟨hγlen, hγnd, Finset.eq_empty_of_forall_notMem fun x hx => by
           obtain ⟨hxγ, hxX⟩ := Finset.mem_inter.mp hx
           exact hγout x (List.mem_toFinset.mp hxγ) (Finset.mem_union_left _ hxX)⟩

@@ -154,7 +154,7 @@ private theorem tyArg_shift_mapOpt {T_d T₁ : TypeDecl} {g : Option Lifetime �
     `g`, the type arguments up to `g` (`τ` has no `∅`, which `g` might rewrite while
     instantiation keeps it). -/
 theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Option Lifetime) :
-    ∀ τ : Value, τ.noEmptyLifetime → ∀ {S : Finset Lifetime}, τ.allLifetimes ⊆ S →
+    ∀ τ : Value, τ.noEmptyLifetime → ∀ {S : Finset Lifetime}, τ.fullLifetimes ⊆ S →
       ∀ {αs αs₁ : List (Option LftVar)} {τs τs₁ : List Value},
       (∀ x ∈ S, LftVar.mapFree g (T_d.lftArg αs x) = T₁.lftArg αs₁ x) →
       (∀ a, ((T_d.tyArg τs a).getD (.var a)).mapOptLifetimes g = (T₁.tyArg τs₁ a).getD (.var a)) →
@@ -162,8 +162,8 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   have hsub : ∀ {s t S : Finset Lifetime}, s ∪ t ⊆ S → s ⊆ S ∧ t ⊆ S := fun h =>
     ⟨fun x hx => h (Finset.mem_union_left _ hx), fun x hx => h (Finset.mem_union_right _ hx)⟩
   have hlist : ∀ {ts : List Value} {t : Value} {S : Finset Lifetime}, t ∈ ts →
-      ts.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ⊆ S → t.allLifetimes ⊆ S :=
-    fun hm h x hx => h (Values.mem_foldl_allLifetimes hm hx)
+      ts.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ⊆ S → t.fullLifetimes ⊆ S :=
+    fun hm h x hx => h (Values.mem_foldl_fullLifetimes hm hx)
   intro τ
   induction τ using Value.induct with
   | lit | symbolic => intros; simp [Value.mapOptLifetimes, Value.substDecl]
@@ -171,7 +171,7 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | tuple ts ih =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       simp only [Value.substDecl, Value.mapOptLifetimes, List.map_map]
       congr 1
       exact List.map_congr_left (fun t ht => by
@@ -179,7 +179,7 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | mutBorrow α p c ihp ihc =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hb₁, hbc⟩ := hsub hb
       obtain ⟨hbα, hbp⟩ := hsub hb₁
       simp only [Value.substDecl, Value.mapOptLifetimes, ihp hn.2.1 hbp hα hτ,
@@ -187,14 +187,14 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hbα, hbt⟩ := hsub hb
       simp only [Value.substDecl, Value.mapOptLifetimes, ih hn.2 hbt hα hτ,
         LftVar.mapFree_substLftVar hα α hn.1 hbα]
   | resBorrow α p β f ihp ihf =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hb₁, hbf⟩ := hsub hb
       obtain ⟨hb₂, hbβ⟩ := hsub hb₁
       obtain ⟨hbα, hbp⟩ := hsub hb₂
@@ -204,7 +204,7 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | resLoan α p c β f ihp ihc ihf =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hb₁, hbf⟩ := hsub hb
       obtain ⟨hb₂, hbβ⟩ := hsub hb₁
       obtain ⟨hb₃, hbc⟩ := hsub hb₂
@@ -215,12 +215,12 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | box t ih | bot t ih =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       simp only [Value.substDecl, Value.mapOptLifetimes, ih hn hb hα hτ]
   | adt U βs ts ih =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hbβ, hbt⟩ := hsub hb
       simp only [Value.substDecl, Value.mapOptLifetimes, List.map_map]
       congr 1
@@ -233,7 +233,7 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | cons U n ts us iht ihu =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hbt, hbu⟩ := hsub hb
       simp only [Value.substDecl, Value.mapOptLifetimes, List.map_map]
       congr 1
@@ -244,7 +244,7 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | fnPtr n C ts t ihs ih =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hb₁, hbt⟩ := hsub hb
       obtain ⟨hbC, hbs⟩ := hsub hb₁
       have hα' := lftArg_shift_mapFree hα
@@ -267,7 +267,7 @@ theorem Value.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Op
   | ifThenElse s t₀ t₁ ih₀ ih₁ =>
       intro hn S hb αs αs₁ τs τs₁ hα hτ
       simp only [Value.noEmptyLifetime] at hn
-      simp only [Value.allLifetimes] at hb
+      simp only [Value.fullLifetimes] at hb
       obtain ⟨hb₀, hb₁⟩ := hsub hb
       simp only [Value.substDecl, Value.mapOptLifetimes, ih₀ hn.1 hb₀ hα hτ, ih₁ hn.2 hb₁ hα hτ]
 

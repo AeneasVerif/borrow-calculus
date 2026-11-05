@@ -1,7 +1,8 @@
 /-
-  The LLBCα expansion relation `Value.Expand` is contained in the graph of the
-  structural function `Value.expandFn`, and coincides with it on weakly
-  well-formed values (`doc/Proofs/llbca.typ`, § Statement evaluation).
+  The structural function `Value.expandFn` is an LLBCα expansion (`Value.Expand`) of
+  weakly well-formed values (`doc/Proofs/llbca.typ`, § Statement evaluation). The
+  other expansions only agree with it up to the layout annotations of their BC types
+  (`BorrowCheck.BC.Proofs.ExpandAnnotations`).
 -/
 module
 
@@ -13,116 +14,6 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-/-- A pointwise BC expansion of a list of types is its structural expansion. -/
-theorem _root_.BorrowCheck.BC.Values.Expand.eq_map {s : SymbolId} {b : Bool}
-    {τs τs' : List BC.Value} (h : BC.Values.Expand s b τs τs') :
-    τs' = τs.map (BC.Value.expandFn s b) := by
-  induction h with
-  | nil => rfl
-  | cons hx _ ih => rw [List.map_cons, BC.Value.Expand.eq_expandFn hx, ih]
-
-private theorem map_eq_of_getElem {vs vs' : List Value} (hlen : vs.length = vs'.length)
-    (h : ∀ k (hk : k < vs.length), vs'[k] = Value.expandFn s b vs[k]) :
-    vs' = vs.map (Value.expandFn s b) := by
-  apply List.ext_getElem (by simpa only [List.length_map] using hlen.symm)
-  intro i h₁ h₂
-  rw [List.getElem_map]
-  exact h i (by simpa only [List.length_map] using h₂)
-
-/-- Every LLBCα expansion is the structural expansion. -/
-theorem Value.Expand.eq_expandFn {s : SymbolId} {b : Bool} {v v' : Value}
-    (h : Value.Expand s b v v') : v' = v.expandFn s b := by
-  induction h with
-  | lit h h' => subst h h'; rw [Value.expandFn]
-  | var h h' _ ih => subst h h'; rw [Value.expandFn, ih]
-  | tuple h h' hlen _ ih =>
-      subst h h'
-      rw [Value.expandFn, map_eq_of_getElem hlen ih]
-  | mutLoan h h' hf hs =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hf, BC.Values.Expand.eq_map hs]
-  | mutBorrow h h' h₀ h₁ _ ih =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁, ih]
-  | deadMutBorrow h h' h₀ h₁ h₂ h₃ =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁,
-        BC.Value.Expand.eq_expandFn h₂, BC.Value.Expand.eq_expandFn h₃]
-  | cyclicMutLoan h h' hf hs =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hf, BC.Values.Expand.eq_map hs]
-  | cyclicMutBorrow h h' h₀ h₁ h₂ h₃ _ ih =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁,
-        BC.Value.Expand.eq_expandFn h₂, BC.Value.Expand.eq_expandFn h₃, ih]
-  | virtualMutLoan h h' _ hf hs ih =>
-      subst h h'
-      rw [Value.expandFn, ih, BC.Value.Expand.eq_expandFn hf, BC.Values.Expand.eq_map hs]
-  | fakeMutLoan h h' _ ih => subst h h'; rw [Value.expandFn, ih]
-  | shrLoan h h' _ ih => subst h h'; rw [Value.expandFn, ih]
-  | shrBorrow h h' h₀ h₁ =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁]
-  | deadShrBorrow h h' h₀ h₁ =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁]
-  | resBorrow h h' hp hs hf₀ hf =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hp, BC.Values.Expand.eq_map hs,
-        BC.Value.Expand.eq_expandFn hf₀, BC.Value.Expand.eq_expandFn hf]
-  | activatedResBorrow h h' hp hf _ ih =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hp, BC.Value.Expand.eq_expandFn hf, ih]
-  | cyclicResBorrow h h' hf₀ hf hp hs =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hf₀, BC.Value.Expand.eq_expandFn hf,
-        BC.Value.Expand.eq_expandFn hp, BC.Values.Expand.eq_map hs]
-  | resLoan h h' hp _ hf hs ih =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hp, ih, BC.Value.Expand.eq_expandFn hf,
-        BC.Values.Expand.eq_map hs]
-  | activatedResLoan h h' hp hc hf _ ih =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hp, BC.Value.Expand.eq_expandFn hc,
-        BC.Value.Expand.eq_expandFn hf, ih]
-  | cyclicResLoan h h' hf hs _ ih =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn hf, BC.Values.Expand.eq_map hs, ih]
-  | box h h' _ ih => subst h h'; rw [Value.expandFn, ih]
-  | adtCons h h' hlen _ ih =>
-      subst h h'
-      rw [Value.expandFn, if_pos rfl, map_eq_of_getElem hlen ih]
-  | adt h h' hτs hlen _ ih =>
-      subst h h'
-      rw [Value.expandFn, if_neg Bool.false_ne_true, BC.Values.Expand.eq_map hτs,
-        map_eq_of_getElem hlen ih]
-  | botNone h h' => subst h h'; rw [Value.expandFn]
-  | botSome h h' _ ih => subst h h'; rw [Value.expandFn, ih]
-  | fnPtr h h' h₀ h₁ =>
-      subst h h'
-      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁]
-  | ifThenElseSame h _ ih => subst h; rw [Value.expandFn, if_pos rfl, ih]
-  | ifThenElseOther h hs h' _ h₀ h₁ ih =>
-      subst h h'
-      rw [Value.expandFn, if_neg hs, ih, BC.Value.Expand.eq_expandFn h₀,
-        BC.Value.Expand.eq_expandFn h₁]
-
-/-- Every LLBCα expansion of an environment is its structural expansion. -/
-theorem Env.Expand.eq_expandFn {s : SymbolId} {b : Bool} {Ω Ω' : Env}
-    (h : Env.Expand s b Ω Ω') : Ω' = Ω.expandFn s b := by
-  obtain ⟨es⟩ := Ω
-  obtain ⟨es'⟩ := Ω'
-  simp only [Env.Expand] at h
-  simp only [Env.expandFn, Env.mk.injEq]
-  induction h with
-  | nil => rfl
-  | cons hx _ ih =>
-      rw [List.map_cons, ← ih]
-      congr 1
-      rcases hx with ⟨rfl, rfl⟩ | ⟨binder, v, v', rfl, rfl, hv⟩
-      · rfl
-      · rw [Value.Expand.eq_expandFn hv]
 
 private theorem bc_expand (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {τ : BC.Value} (h : τ.WellFormed D δ) : BC.Value.Expand s b τ (τ.expandFn s b) :=

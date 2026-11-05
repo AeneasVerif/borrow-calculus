@@ -150,7 +150,7 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     (hlft : ∀ α ∈ T_d.boundLifetimes, ∃ β : Lifetime, T_d.lftArg αs α = some (.free β))
     (hvar : ∀ a, TyVarCopy T_d.tyVarCtxCopy a →
       Copyable D Δ ((T_d.tyArg τs a).getD (.var a))) :
-    ∀ {f : Value}, Copyable D T_d.tyVarCtxCopy f → f.allLifetimes ⊆ T_d.boundLifetimes →
+    ∀ {f : Value}, Copyable D T_d.tyVarCtxCopy f → f.lifetimes ⊆ T_d.boundLifetimes →
       Copyable D Δ (f.substDecl T_d αs τs) := by
   intro f h
   induction h with
@@ -167,7 +167,7 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
   | @shrBorrow _ α τ₀ hv =>
       intro hb
       subst hv
-      obtain ⟨β, hβ⟩ := hlft α (hb (by simp [Value.allLifetimes, LftVar.freeLifetimes,
+      obtain ⟨β, hβ⟩ := hlft α (hb (by simp [Value.lifetimes, LftVar.freeLifetimes,
         LftVar.toFree?]))
       refine .shrBorrow (α := β) (τ := τ₀.substDecl T_d αs τs) ?_
       simp only [Value.substDecl, TypeDecl.substLftVar, hβ]
@@ -178,20 +178,20 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
       refine .tuple rfl (fun i hi => ?_)
       simp only [List.getElem_map]
       exact ih i (by simpa using hi) (fun α hα => hb (by
-        simp only [Value.allLifetimes]
-        exact Values.mem_foldl_allLifetimes (List.getElem_mem _) hα))
+        simp only [Value.lifetimes]
+        exact Values.mem_foldl_lifetimes (List.getElem_mem _) hα))
   | @shrLoan _ α₀ _ hv _ ih =>
       intro hb
       subst hv
       have hin := ih (fun α hα => hb (by
-        simp only [Value.allLifetimes, Finset.mem_union]
+        simp only [Value.lifetimes, Finset.mem_union]
         exact Or.inr hα))
       simp only [Value.substDecl]
       cases α₀ with
       | none => exact .shrLoan (α := none) rfl hin
       | some a =>
           obtain ⟨β, hβ⟩ := hlft a (hb (by
-            simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
+            simp [Value.lifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
           refine .shrLoan (α := some β) ?_ hin
           simp [TypeDecl.substLftVar, hβ]
   | symbolic hv =>
@@ -205,10 +205,10 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
       simp only [Value.substDecl]
       exact .ifThenElse rfl
         (ih₀ (fun α hα => hb (by
-          simp only [Value.allLifetimes]
+          simp only [Value.lifetimes]
           exact Finset.mem_union_left _ hα)))
         (ih₁ (fun α hα => hb (by
-          simp only [Value.allLifetimes]
+          simp only [Value.lifetimes]
           exact Finset.mem_union_right _ hα)))
   | fnPtr hv =>
       intro _
@@ -220,7 +220,7 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
       subst hv
       have hβs : ∀ β ∈ βs, ∃ β', T_d.lftArg αs β = some (.free β') := fun β hβ =>
         hlft β (hb (by
-          simp only [Value.allLifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
+          simp only [Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
             List.mem_map]
           exact Or.inl ⟨_, ⟨_, ⟨β, hβ, rfl⟩, rfl⟩, by simp [LftVar.ofOpt, LftVar.toFree?]⟩))
       refine .adt (αs := βs.map (fun β => (LftVar.toFree? (T_d.lftArg αs β)).getD β))
@@ -233,8 +233,8 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
         simp [LftVar.ofOpt, TypeDecl.substLftVar, hβ', LftVar.toFree?]
       · simp only [List.getElem_map]
         exact ih j (by simpa using hj) hcj (fun α hα => hb (by
-          simp only [Value.allLifetimes, Finset.mem_union]
-          exact Or.inr (Values.mem_foldl_allLifetimes (List.getElem_mem _) hα)))
+          simp only [Value.lifetimes, Finset.mem_union]
+          exact Or.inr (Values.mem_foldl_lifetimes (List.getElem_mem _) hα)))
   | cons hv _ ih =>
       intro hb
       subst hv
@@ -242,8 +242,8 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
       refine .cons rfl (fun k hk => ?_)
       simp only [List.getElem_map]
       exact ih k (by simpa using hk) (fun α hα => hb (by
-        simp only [Value.allLifetimes, Finset.mem_union]
-        exact Or.inr (Values.mem_foldl_allLifetimes (List.getElem_mem _) hα)))
+        simp only [Value.lifetimes]
+        exact Values.mem_foldl_lifetimes (List.getElem_mem _) hα))
 
 /-- **The instantiated fields of a copyable folded ADT are copyable**: they are
     copyable in the declaration's context extended by its copy clause
@@ -264,7 +264,7 @@ theorem Copyable.fieldTypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {T
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hcopy : Copyable D T_d.tyVarCtxCopy f := hwfT.2.2.2.2.1 C hC _ hctor f hf
-  have hbound : f.allLifetimes ⊆ T_d.boundLifetimes := (hwfT.1.1 _ hctor f hf).1
+  have hbound : f.lifetimes ⊆ T_d.boundLifetimes := (hwfT.1.1 _ hctor f hf).1
   refine Copyable.substDecl (fun α hα => ?_) (fun a ha => ?_) hcopy hbound
   · have hmem := TypeDecl.lftArg_mem (αs := (αs.map some).map LftVar.ofOpt) hα
       (by simpa using hlenα)

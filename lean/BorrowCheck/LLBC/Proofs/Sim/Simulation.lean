@@ -6,7 +6,6 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Subtyping.Mutable
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Suffix
 public import BorrowCheck.LLBC.Proofs.Sim.Code.StatementCases
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansion
-public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -62,8 +61,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case switchSymbolic =>
     intros
     rename_i hs hdom htrue hfalse hbc hp hexp hbody ih
-    rw [Env.Expand.eq_expandFn hexp] at ih
-    exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp ih
+    exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp hexp ih
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih

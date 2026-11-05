@@ -35,7 +35,7 @@ open scoped Classical
 theorem BC.Value.substLifetimes_closeBody_fresh {B : BC.Value} (hB : B.Closed)
     (f : Lifetime → Lifetime) {γs γs' : List Lifetime} (hmap : γs.map f = γs')
     (hnd : γs'.Nodup)
-    (hfr : ∀ x ∈ γs', x ∉ ((B.closeBody γs).substLifetimes f).allLifetimes) :
+    (hfr : ∀ x ∈ γs', x ∉ ((B.closeBody γs).substLifetimes f).fullLifetimes) :
     (B.closeBody γs).substLifetimes f = (B.substLifetimes f).closeBody γs' := by
   have h₁ : ((B.closeBody γs).substLifetimes f).openBody (γs'.map some) =
       B.substLifetimes f := by
@@ -79,7 +79,7 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
     {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d) {γs γs' : List Lifetime}
     {αs : List (Option Lifetime)} {τs : List BC.Value} (hτs : ∀ τ ∈ τs, τ.Closed)
     (g : Lifetime → Lifetime) (hmap : γs.map g = γs') (hnd : γs'.Nodup)
-    (hfr : ∀ x ∈ γs', x ∉ ((f_d.sig γs αs τs).substLifetimes g).allLifetimes) :
+    (hfr : ∀ x ∈ γs', x ∉ ((f_d.sig γs αs τs).substLifetimes g).fullLifetimes) :
     (f_d.sig γs αs τs).substLifetimes g =
       f_d.sig γs' (αs.map (Option.map g)) (τs.map (BC.Value.substLifetimes g)) := by
   have hwf := hD.funDecl hf
@@ -99,7 +99,7 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
       (fun _ hα => BC.LftVar.closed_of_mem_map_ofOpt hα) (BC.Values.LC_iff.mpr hτs)
   have hlen : γs.length = γs'.length := by rw [← hmap, List.length_map]
   simp only [BC.FunDecl.sig, BC.Value.substLifetimes_fnPtr] at hfr ⊢
-  obtain ⟨hC, hτs', hτ'⟩ := BC.Value.allLifetimes_fnPtr_components (n := γs.length)
+  obtain ⟨hC, hτs', hτ'⟩ := BC.Value.fullLifetimes_fnPtr_components (n := γs.length)
     (C := BC.LftVarConstraint.substLifetimes g
       (BC.LftOptConstraint.closeBody γs (f_d.instConstraints αs)))
     (τs := (f_d.inputs.map fun p =>

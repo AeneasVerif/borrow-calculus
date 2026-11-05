@@ -943,41 +943,41 @@ theorem LftVarConstraint.lifetimes_sanitizeW_subset (A : List Nat) (C : List Lft
   exact h
 
 /-- The free lifetimes of a sanitized value: those of the value, and the filler. -/
-theorem Value.allLifetimes_sanitizeW_subset (τ : Value) :
-    ∀ A, (τ.sanitizeW δ A).allLifetimes ⊆
-      τ.allLifetimes ∪ LftVar.freeLifetimes (LftVar.ofOpt δ) := by
+theorem Value.fullLifetimes_sanitizeW_subset (τ : Value) :
+    ∀ A, (τ.sanitizeW δ A).fullLifetimes ⊆
+      τ.fullLifetimes ∪ LftVar.freeLifetimes (LftVar.ofOpt δ) := by
   have hlist : ∀ (τs : List Value) (A : List Nat),
-      (∀ τ ∈ τs, (τ.sanitizeW δ A).allLifetimes ⊆
-        τ.allLifetimes ∪ LftVar.freeLifetimes (LftVar.ofOpt δ)) →
-      (τs.map (Value.sanitizeW δ A)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ⊆
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪ LftVar.freeLifetimes (LftVar.ofOpt δ) := by
+      (∀ τ ∈ τs, (τ.sanitizeW δ A).fullLifetimes ⊆
+        τ.fullLifetimes ∪ LftVar.freeLifetimes (LftVar.ofOpt δ)) →
+      (τs.map (Value.sanitizeW δ A)).foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ⊆
+        τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪ LftVar.freeLifetimes (LftVar.ofOpt δ) := by
     intro τs A ih
     rw [List.foldl_map]
     exact foldl_union_subsetW _ _ τs _ ih
   have hα := LftVar.freeLifetimes_sanitizeW_subset (δ := δ)
   induction τ using Value.induct with
-  | lit => intro A; simp [Value.sanitizeW, Value.allLifetimes]
-  | var => intro A; simp [Value.sanitizeW, Value.allLifetimes]
-  | symbolic => intro A; simp [Value.sanitizeW, Value.allLifetimes]
+  | lit => intro A; simp [Value.sanitizeW, Value.fullLifetimes]
+  | var => intro A; simp [Value.sanitizeW, Value.fullLifetimes]
+  | symbolic => intro A; simp [Value.sanitizeW, Value.fullLifetimes]
   | tuple vs ih =>
       intro A
-      simpa only [Value.sanitizeW, Value.allLifetimes] using hlist vs A (fun v hv => ih v hv A)
+      simpa only [Value.sanitizeW, Value.fullLifetimes] using hlist vs A (fun v hv => ih v hv A)
   | mutBorrow α p q ihp ihq =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · rcases Finset.mem_union.mp (hα A α hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihp A hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihq A hx) with h | h <;> tauto
   | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with hx | hx
       · rcases Finset.mem_union.mp (hα A α hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ih A hx) with h | h <;> tauto
   | resBorrow α p β f ihp ihf =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with ((hx | hx) | hx) | hx
       · rcases Finset.mem_union.mp (hα A α hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihp A hx) with h | h <;> tauto
@@ -985,7 +985,7 @@ theorem Value.allLifetimes_sanitizeW_subset (τ : Value) :
       · rcases Finset.mem_union.mp (ihf A hx) with h | h <;> tauto
   | resLoan α p q β f ihp ihq ihf =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with (((hx | hx) | hx) | hx) | hx
       · rcases Finset.mem_union.mp (hα A α hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihp A hx) with h | h <;> tauto
@@ -993,10 +993,10 @@ theorem Value.allLifetimes_sanitizeW_subset (τ : Value) :
       · rcases Finset.mem_union.mp (hα A β hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihf A hx) with h | h <;> tauto
   | box v ih | bot v ih =>
-      intro A; simpa only [Value.sanitizeW, Value.allLifetimes] using ih A
+      intro A; simpa only [Value.sanitizeW, Value.fullLifetimes] using ih A
   | adt T αs vs ih =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with hx | hx
       · simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at hx
         obtain ⟨_, ⟨α, hαm, rfl⟩, hx⟩ := hx
@@ -1010,13 +1010,13 @@ theorem Value.allLifetimes_sanitizeW_subset (τ : Value) :
       · rcases Finset.mem_union.mp (hlist vs A (fun v hv => ih v hv A) hx) with h | h <;> tauto
   | cons T n ts vs iht ihv =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with hx | hx
       · rcases Finset.mem_union.mp (hlist ts A (fun v hv => iht v hv A) hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (hlist vs A (fun v hv => ihv v hv A) hx) with h | h <;> tauto
   | fnPtr n C τs τ ihs ih =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with (hx | hx) | hx
       · rcases Finset.mem_union.mp (LftVarConstraint.lifetimes_sanitizeW_subset (n :: A) C hx)
           with h | h <;> tauto
@@ -1025,10 +1025,61 @@ theorem Value.allLifetimes_sanitizeW_subset (τ : Value) :
       · rcases Finset.mem_union.mp (ih (n :: A) hx) with h | h <;> tauto
   | ifThenElse s a b iha ihb =>
       intro A x hx
-      simp only [Value.sanitizeW, Value.allLifetimes, Finset.mem_union] at hx ⊢
+      simp only [Value.sanitizeW, Value.fullLifetimes, Finset.mem_union] at hx ⊢
       rcases hx with hx | hx
       · rcases Finset.mem_union.mp (iha A hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihb A hx) with h | h <;> tauto
+
+/-- Sanitizing commutes with erasing the layout annotations. -/
+theorem Value.eraseLayout_sanitizeW (τ : Value) :
+    ∀ A, (τ.sanitizeW δ A).eraseLayout = (τ.eraseLayout).sanitizeW δ A := by
+  have hlist : ∀ (τs : List Value) (A : List Nat), (∀ τ ∈ τs,
+      (τ.sanitizeW δ A).eraseLayout = (τ.eraseLayout).sanitizeW δ A) →
+      (τs.map (Value.sanitizeW δ A)).map Value.eraseLayout =
+        (τs.map Value.eraseLayout).map (Value.sanitizeW δ A) := by
+    intro τs A ih
+    simp only [List.map_map]
+    exact List.map_congr_left fun τ hτ => ih τ hτ
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro A; simp only [Value.sanitizeW, Value.eraseLayout]
+  | tuple vs ih =>
+      intro A
+      simp only [Value.sanitizeW, Value.eraseLayout, hlist vs A (fun v hv => ih v hv A)]
+  | mutBorrow α p q ihp ihq =>
+      intro A; simp only [Value.sanitizeW, Value.eraseLayout, ihp A, ihq A]
+  | shrBorrow α v ih => intro A; simp only [Value.sanitizeW, Value.eraseLayout, ih A]
+  | mutLoan α v ih => intro A; simp only [Value.sanitizeW, Value.eraseLayout, ih A]
+  | shrLoan α v ih => intro A; simp only [Value.sanitizeW, Value.eraseLayout, ih A]
+  | resBorrow α p β f ihp ihf =>
+      intro A; simp only [Value.sanitizeW, Value.eraseLayout, ihp A, ihf A]
+  | resLoan α p q β f ihp ihq ihf =>
+      intro A; simp only [Value.sanitizeW, Value.eraseLayout, ihp A, ihq A, ihf A]
+  | box v ih => intro A; simp only [Value.sanitizeW, Value.eraseLayout, ih A]
+  | bot v _ => intro A; simp only [Value.sanitizeW, Value.eraseLayout, List.map_nil]
+  | adt T αs vs ih =>
+      intro A
+      simp only [Value.sanitizeW, Value.eraseLayout, hlist vs A (fun v hv => ih v hv A)]
+  | cons T n ts vs _ ihv =>
+      intro A
+      simp only [Value.sanitizeW, Value.eraseLayout, List.map_nil,
+        hlist vs A (fun v hv => ihv v hv A)]
+  | fnPtr n C τs τ ihs ih =>
+      intro A
+      simp only [Value.sanitizeW, Value.eraseLayout,
+        hlist τs (n :: A) (fun v hv => ihs v hv (n :: A)), ih (n :: A)]
+  | ifThenElse s a b iha ihb =>
+      intro A; simp only [Value.sanitizeW, Value.eraseLayout, iha A, ihb A]
+
+/-- The lifetimes of a sanitized value (outside its layout annotations): those of the
+    value, and the filler. -/
+theorem Value.lifetimes_sanitizeW_subset (τ : Value) (A : List Nat) :
+    (τ.sanitizeW δ A).lifetimes ⊆ τ.lifetimes ∪ LftVar.freeLifetimes (LftVar.ofOpt δ) := by
+  intro x hx
+  rw [← Value.lifetimes_eraseLayout_eq, Value.eraseLayout_sanitizeW] at hx
+  rcases Finset.mem_union.mp (Value.fullLifetimes_sanitizeW_subset τ.eraseLayout A
+    (Value.lifetimes_subset_fullLifetimes _ hx)) with h | h
+  · exact Finset.mem_union_left _ (Value.fullLifetimes_eraseLayout τ x h)
+  · exact Finset.mem_union_right _ h
 
 /-- The `Subtype-FnPtr` case of `subtypeBlock_sanitizeW`: the premises of the source rule,
     sanitized with the filler `replace_dead(Γ, γ, δ)`, are the premises of the rule for the
@@ -1037,14 +1088,14 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
     SubtypeMode}
     {τ_fn τ'_fn : Value} {γ η : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
     {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime}
-    (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
+    (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes)
     (hv₀ : Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ)
     (hv₁ : Value.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ')
     (hlen : τs.length = τs'.length)
-    (hfr : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes))
+    (hfr : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ τ_fn.lifetimes ∪ τ'_fn.lifetimes))
     (hcl' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
     (hη : η ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).lifetimes ∪
-      τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
+      τ_fn.lifetimes ∪ τ'_fn.lifetimes)
     (hιlen : ιs.length = n) (hιlive : ∀ ι ∈ ιs, LftLive (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow η) ι)
     (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C))
     (hsat : (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).freshBelow η).SatisfiesList
@@ -1142,14 +1193,14 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
       rw [LftVarConstraint.openFree_sanitizeW_of_closed hβn hcl',
         ← Value.sanitizeW_openBody hβn, ← Value.sanitizeW_openBody hιn]
       exact ihret (Γ.substDead γ δ)
-  have havoid : ∀ (v : Value) {y : Lifetime}, y ∈ (v.sanitizeW δ₀ []).allLifetimes →
-      y ∈ v.allLifetimes ∨ (y ≠ γ ∧ y ∉ βs ∧ y ≠ η) := by
+  have havoid : ∀ (v : Value) {y : Lifetime}, y ∈ (v.sanitizeW δ₀ []).lifetimes →
+      y ∈ v.lifetimes ∨ (y ≠ γ ∧ y ∉ βs ∧ y ≠ η) := by
     intro v y hy
-    rcases Finset.mem_union.mp (Value.allLifetimes_sanitizeW_subset v [] hy) with h | h
+    rcases Finset.mem_union.mp (Value.lifetimes_sanitizeW_subset v [] hy) with h | h
     · exact Or.inl h
     · exact Or.inr (hδ₀av y h)
-  have hγ₀ : γ ∉ Γ.lifetimes ∪ (τ_fn.sanitizeW δ₀ []).allLifetimes ∪
-      (τ'_fn.sanitizeW δ₀ []).allLifetimes := by
+  have hγ₀ : γ ∉ Γ.lifetimes ∪ (τ_fn.sanitizeW δ₀ []).lifetimes ∪
+      (τ'_fn.sanitizeW δ₀ []).lifetimes := by
     intro hm
     simp only [Finset.mem_union] at hm hγ
     rcases hm with (hm | hm) | hm
@@ -1160,8 +1211,8 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
     · rcases havoid τ'_fn hm with h | h
       · exact hγ (Or.inr h)
       · exact h.1 rfl
-  have hβ₀ : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (τ_fn.sanitizeW δ₀ []).allLifetimes ∪
-      (τ'_fn.sanitizeW δ₀ []).allLifetimes) := by
+  have hβ₀ : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ (τ_fn.sanitizeW δ₀ []).lifetimes ∪
+      (τ'_fn.sanitizeW δ₀ []).lifetimes) := by
     refine ⟨hfr.1, hfr.2.1, ?_⟩
     rw [Finset.eq_empty_iff_forall_notMem]
     intro y hy
@@ -1179,7 +1230,7 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
       · exact h.2.1 hyβ'
   have hη₀ : η ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
       (LftVarConstraint.sanitizeW (Γ.substDead γ δ) [n'] C'))).lifetimes ∪
-      (τ_fn.sanitizeW δ₀ []).allLifetimes ∪ (τ'_fn.sanitizeW δ₀ []).allLifetimes := by
+      (τ_fn.sanitizeW δ₀ []).lifetimes ∪ (τ'_fn.sanitizeW δ₀ []).lifetimes := by
     rw [LftVarConstraint.openFree_sanitizeW_of_closed hβn hcl']
     intro hm
     simp only [Finset.mem_union] at hm hη
@@ -1192,33 +1243,33 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
       · exact hη (Or.inr h)
       · exact h.2.2 rfl
   have hrel := FnRel.of_at (ModeR.ops D Δ .fnptr) hγ₀ hf₀ hf₁ hβ₀ hη₀ hprem
-  obtain ⟨γ', hγ'⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪ (τ_fn.sanitizeW δ₀ []).allLifetimes ∪
-    (τ'_fn.sanitizeW δ₀ []).allLifetimes ∪
-    ((τ_fn.sanitizeW δ []).allLifetimes ∪ (τ'_fn.sanitizeW δ []).allLifetimes))
+  obtain ⟨γ', hγ'⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪ (τ_fn.sanitizeW δ₀ []).fullLifetimes ∪
+    (τ'_fn.sanitizeW δ₀ []).fullLifetimes ∪
+    ((τ_fn.sanitizeW δ []).fullLifetimes ∪ (τ'_fn.sanitizeW δ []).fullLifetimes))
   obtain ⟨n₂, n₂', C₂, C₂', τs₂, τs₂', τ₂, τ₂', h₂, h₂', hall⟩ :=
     hrel γ' (fun h => hγ' (Finset.mem_union_left _ h))
   have hsame : ∀ v : Value, (v.sanitizeW δ []).mapOptLifetimes (Γ.substDead γ') =
       (v.sanitizeW δ₀ []).mapOptLifetimes (Γ.substDead γ') := fun v => by
     rw [Value.mapOpt_sanitizeW, Value.mapOpt_sanitizeW, hδ₀]
   obtain ⟨βs', hβs'⟩ := Fresh.exists ((Γ.freshBelow γ').lifetimes ∪
-    (τ_fn.sanitizeW δ₀ []).allLifetimes ∪ (τ'_fn.sanitizeW δ₀ []).allLifetimes ∪
-    ((τ_fn.sanitizeW δ []).allLifetimes ∪ (τ'_fn.sanitizeW δ []).allLifetimes)) n₂'
+    (τ_fn.sanitizeW δ₀ []).fullLifetimes ∪ (τ'_fn.sanitizeW δ₀ []).fullLifetimes ∪
+    ((τ_fn.sanitizeW δ []).fullLifetimes ∪ (τ'_fn.sanitizeW δ []).fullLifetimes)) n₂'
   obtain ⟨η', hη'⟩ := Lifetime.exists_fresh (((Γ.freshBelow γ').extend βs'
     (LftVarConstraint.openFree (βs'.map some) C₂')).lifetimes ∪
-    (τ_fn.sanitizeW δ₀ []).allLifetimes ∪ (τ'_fn.sanitizeW δ₀ []).allLifetimes ∪
-    ((τ_fn.sanitizeW δ []).allLifetimes ∪ (τ'_fn.sanitizeW δ []).allLifetimes))
+    (τ_fn.sanitizeW δ₀ []).fullLifetimes ∪ (τ'_fn.sanitizeW δ₀ []).fullLifetimes ∪
+    ((τ_fn.sanitizeW δ []).fullLifetimes ∪ (τ'_fn.sanitizeW δ []).fullLifetimes))
   obtain ⟨hlen₂, hcl₂', ιs₂, hιlen₂, hlive₂, hcl₂, hsat₂, hargs₂, hret₂⟩ :=
     hall βs' (hβs'.mono (fun x hx => Finset.mem_union_left _ hx)) η'
       (fun h => hη' (Finset.mem_union_left _ h))
-  have hγ'f : γ' ∉ Γ.lifetimes ∪ (τ_fn.sanitizeW δ []).allLifetimes ∪
-      (τ'_fn.sanitizeW δ []).allLifetimes := fun h => hγ' (by
+  have hγ'f : γ' ∉ Γ.lifetimes ∪ (τ_fn.sanitizeW δ []).fullLifetimes ∪
+      (τ'_fn.sanitizeW δ []).fullLifetimes := fun h => hγ' (by
     rcases Finset.mem_union.mp h with h | h
     · rcases Finset.mem_union.mp h with h | h
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ h))
       · exact Finset.mem_union_right _ (Finset.mem_union_left _ h)
     · exact Finset.mem_union_right _ (Finset.mem_union_right _ h))
-  have hβf : Fresh n₂' βs' ((Γ.freshBelow γ').lifetimes ∪ (τ_fn.sanitizeW δ []).allLifetimes ∪
-      (τ'_fn.sanitizeW δ []).allLifetimes) := hβs'.mono (fun x hx => by
+  have hβf : Fresh n₂' βs' ((Γ.freshBelow γ').lifetimes ∪ (τ_fn.sanitizeW δ []).fullLifetimes ∪
+      (τ'_fn.sanitizeW δ []).fullLifetimes) := hβs'.mono (fun x hx => by
     rcases Finset.mem_union.mp hx with hx | hx
     · rcases Finset.mem_union.mp hx with hx | hx
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hx))
@@ -1226,7 +1277,7 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
     · exact Finset.mem_union_right _ (Finset.mem_union_right _ hx))
   have hηf : η' ∉ ((Γ.freshBelow γ').extend βs'
       (LftVarConstraint.openFree (βs'.map some) C₂')).lifetimes ∪
-      (τ_fn.sanitizeW δ []).allLifetimes ∪ (τ'_fn.sanitizeW δ []).allLifetimes := fun h => hη' (by
+      (τ_fn.sanitizeW δ []).fullLifetimes ∪ (τ'_fn.sanitizeW δ []).fullLifetimes := fun h => hη' (by
     rcases Finset.mem_union.mp h with h | h
     · rcases Finset.mem_union.mp h with h | h
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ h))
@@ -1236,9 +1287,9 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
     (hsame τ_fn).trans h₂
   have hr₁ : Value.replaceDead Γ γ' (τ'_fn.sanitizeW δ []) = .fnPtr n₂' C₂' τs₂' τ₂' :=
     (hsame τ'_fn).trans h₂'
-  exact SubtypeM.fnPtr hγ'f rfl hr₀ hr₁ hlen₂ hβf
-      hcl₂' rfl
-    hηf rfl hιlen₂ hlive₂ hcl₂ hsat₂ hargs₂ hret₂
+  exact SubtypeM.fnPtr (Value.not_mem_union_lifetimes_of_full hγ'f) rfl hr₀ hr₁ hlen₂
+      (hβf.mono (Value.union_lifetimes_subset_fullLifetimes _ _ _)) hcl₂' rfl
+    (Value.not_mem_union_lifetimes_of_full hηf) rfl hιlen₂ hlive₂ hcl₂ hsat₂ hargs₂ hret₂
 
 /-- Compatibility survives sanitizing both sides. -/
 theorem Compat.sanitizeW {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}

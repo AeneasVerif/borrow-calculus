@@ -229,10 +229,10 @@ theorem Value.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellF
       intro k₁ k₂ Ξ hw hc hk h0
       classical
       obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
-        ((Value.fnPtr n C τs τ).allLifetimes ∪
-          ((Value.fnPtr n C τs τ).mapOptLifetimes k₁).allLifetimes ∪
-          ((Value.fnPtr n C τs τ).mapOptLifetimes k₂).allLifetimes ∪ Ξ.lifetimes) n
-      have hfrΞ : Fresh n ηs (Ξ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) := by
+        ((Value.fnPtr n C τs τ).fullLifetimes ∪
+          ((Value.fnPtr n C τs τ).mapOptLifetimes k₁).fullLifetimes ∪
+          ((Value.fnPtr n C τs τ).mapOptLifetimes k₂).fullLifetimes ∪ Ξ.lifetimes) n
+      have hfrΞ : Fresh n ηs (Ξ.lifetimes ∪ (Value.fnPtr n C τs τ).fullLifetimes) := by
         refine ⟨hlenη, hnd, Finset.eq_empty_of_forall_notMem fun a ha => ?_⟩
         rw [Finset.mem_inter, List.mem_toFinset, Finset.mem_union] at ha
         refine hfr a ha.1 ?_
@@ -240,7 +240,8 @@ theorem Value.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellF
         rcases ha.2 with h | h
         · exact Or.inr h
         · exact Or.inl (Or.inl (Or.inl h))
-      have hstar := h0.imp_right fun h => Value.AllLiveLifetimes.fnPtr_forall h hfrΞ
+      have hstar := h0.imp_right fun h => Value.AllLiveLifetimes.fnPtr_forall h
+        (hfrΞ.mono (Finset.union_subset_union subset_rfl (Value.lifetimes_subset_fullLifetimes _)))
       let k₁' : Option Lifetime → Option Lifetime := fun o =>
         match o with
         | some a => if a ∈ ηs then some a else k₁ (some a)
@@ -255,14 +256,14 @@ theorem Value.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellF
       have hηmap₂ : (ηs.map some).map k₂' = ηs.map some := by
         simp only [List.map_map]
         exact List.map_congr_left (fun a ha => by simp [k₂', ha])
-      have hcomp : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.allLifetimes,
-          a ∈ (Value.fnPtr n C τs τ).allLifetimes := by
+      have hcomp : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.fullLifetimes,
+          a ∈ (Value.fnPtr n C τs τ).fullLifetimes := by
         intro x hx a ha
-        simp only [Value.allLifetimes, Finset.mem_union]
+        simp only [Value.fullLifetimes, Finset.mem_union]
         rcases hx with hx | rfl
-        · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
+        · exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes hx ha))
         · exact Or.inr ha
-      have hnotη : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.allLifetimes, a ∉ ηs := fun x hx a ha haη =>
+      have hnotη : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.fullLifetimes, a ∉ ηs := fun x hx a ha haη =>
         hfr a haη (by simp only [Finset.mem_union]; exact Or.inl (Or.inl (Or.inl
           (hcomp x hx a ha))))
       have hopen₁ : ∀ x, (x ∈ τs ∨ x = τ) →
@@ -289,7 +290,7 @@ theorem Value.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellF
           ∀ a ∈ (x.openBody (ηs.map some)).lifetimes, k₁' (some a) = k₂' (some a) := by
         intro x hx a ha
         rcases (Value.mem_lifetimes_openLft ηs x 0 a).2 ha with ha | ha
-        · have ha' : a ∉ ηs := hnotη x hx a (Value.lifetimes_subset_allLifetimes x ha)
+        · have ha' : a ∉ ηs := hnotη x hx a (Value.lifetimes_subset_fullLifetimes x ha)
           have hk' : k₁ (some a) = k₂ (some a) := hk a (by
             simp only [Value.lifetimes, Finset.mem_union]
             rcases hx with hx | rfl

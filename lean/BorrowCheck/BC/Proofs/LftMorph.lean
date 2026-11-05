@@ -460,11 +460,11 @@ variable (ρ : Equiv.Perm Lifetime)
 theorem Fresh.rename_back {n : Nat} {βs' : List Lifetime} {L : Finset Lifetime}
     {Γ : LftCtx} {a b : Value}
     (h : Fresh n βs' (L.image ρ ∪ (Γ.substLifetimes ρ).lifetimes ∪
-      (a.substLifetimes ρ).allLifetimes ∪ (b.substLifetimes ρ).allLifetimes)) :
-    Fresh n (βs'.map ρ.symm) (L ∪ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) := by
+      (a.substLifetimes ρ).lifetimes ∪ (b.substLifetimes ρ).lifetimes)) :
+    Fresh n (βs'.map ρ.symm) (L ∪ Γ.lifetimes ∪ a.lifetimes ∪ b.lifetimes) := by
   have := Fresh.substLifetimes ρ.symm h
-  rwa [LftCtx.lifetimes_substLifetimes, Value.allLifetimes_substLifetimes,
-    Value.allLifetimes_substLifetimes, Finset.image_union, Finset.image_union,
+  rwa [LftCtx.lifetimes_substLifetimes, Value.lifetimes_substLifetimes,
+    Value.lifetimes_substLifetimes, Finset.image_union, Finset.image_union,
     Finset.image_union, Finset.image_image, Finset.image_image, Finset.image_image,
     Finset.image_image, Equiv.symm_comp_self, Finset.image_id, Finset.image_id,
     Finset.image_id, Finset.image_id] at this
@@ -506,15 +506,15 @@ theorem LftCtx.freshBelow_rename (Γ : LftCtx) (γ' : Lifetime) :
 /-- A lifetime outside a renamed avoided set comes from one outside the original set. -/
 theorem Lifetime.not_mem_rename_back {γ' : Lifetime} {L : Finset Lifetime} {Γ : LftCtx}
     {a b : Value}
-    (h : γ' ∉ L.image ρ ∪ (Γ.substLifetimes ρ).lifetimes ∪ (a.substLifetimes ρ).allLifetimes ∪
-      (b.substLifetimes ρ).allLifetimes) :
-    ρ.symm γ' ∉ L ∪ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes := by
+    (h : γ' ∉ L.image ρ ∪ (Γ.substLifetimes ρ).lifetimes ∪ (a.substLifetimes ρ).lifetimes ∪
+      (b.substLifetimes ρ).lifetimes) :
+    ρ.symm γ' ∉ L ∪ Γ.lifetimes ∪ a.lifetimes ∪ b.lifetimes := by
   intro hm
   apply h
   have h₂ := Finset.mem_image_of_mem ρ hm
   rw [Equiv.apply_symm_apply] at h₂
-  rw [LftCtx.lifetimes_substLifetimes, Value.allLifetimes_substLifetimes,
-    Value.allLifetimes_substLifetimes]
+  rw [LftCtx.lifetimes_substLifetimes, Value.lifetimes_substLifetimes,
+    Value.lifetimes_substLifetimes]
   simpa only [Finset.image_union] using h₂
 
 /-- Renaming the opened context of a function-pointer premise. -/
@@ -626,7 +626,7 @@ theorem fnPtr_rechoose {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint} {X :
     ∃ ρ : Equiv.Perm Lifetime,
       (Γ.extend β₀ (LftVarConstraint.openFree (β₀.map some) C')).substLifetimes ρ =
         Γ.extend βs (LftVarConstraint.openFree (βs.map some) C') ∧
-      ∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
+      ∀ x : Value, (∀ y ∈ x.fullLifetimes, y ∈ X) →
         (x.openBody (β₀.map some)).substLifetimes ρ = x.openBody (βs.map some) := by
   obtain ⟨ρ, hmap, hfix⟩ := h₀.exists_perm h₁
   refine ⟨ρ, ?_, fun x hx => ?_⟩
@@ -645,12 +645,50 @@ theorem LftCtx.lifetimes_subset_freshBelow (Γ : LftCtx) (γ : Lifetime) :
     Finset.mem_insert, Finset.image_union] at hx ⊢
   tauto
 
+/-- A map fixing the live lifetimes of `Γ` commutes with `replace_dead(Γ, ·)`: the
+    replaced lifetimes are live or the replacing one. -/
+theorem LftCtx.substDead_map_of_fix {ρ : Lifetime → Lifetime} {Γ : LftCtx} (γ₀ : Lifetime)
+    (hfix : ∀ x ∈ Γ.live, ρ x = x) (a : Option Lifetime) :
+    Option.map ρ (Γ.substDead γ₀ a) = Γ.substDead (ρ γ₀) a := by
+  unfold LftCtx.substDead
+  by_cases hd : LftDead Γ a
+  · simp only [if_pos hd, Option.map_some]
+  · rw [if_neg hd, if_neg hd]
+    rcases a with _ | x
+    · exact absurd LftDead.empty hd
+    · have hx : x ∈ Γ.live := by
+        by_contra hn
+        exact hd (.mem hn)
+      simp only [Option.map_some, hfix x hx]
+
+/-- A map fixing the live lifetimes of `Γ` sends a value with its dead lifetimes replaced
+    by `γ₀` to the same value with its dead lifetimes replaced by the image of `γ₀`,
+    whatever its other (layout-annotation) lifetimes. -/
+theorem Value.substLifetimes_mapOpt_substDead_of_fix {ρ : Lifetime → Lifetime} {Γ : LftCtx}
+    (γ₀ : Lifetime) (hfix : ∀ x ∈ Γ.live, ρ x = x) (v : Value) :
+    (v.mapOptLifetimes (Γ.substDead γ₀)).substLifetimes ρ =
+      v.mapOptLifetimes (Γ.substDead (ρ γ₀)) := by
+  rw [Value.substLifetimes_eq_mapOpt, Value.mapOptLifetimes_comp]
+  congr 1
+  funext a
+  exact LftCtx.substDead_map_of_fix γ₀ hfix a
+
+/-- `Value.substLifetimes_mapOpt_substDead_of_fix` on constraint lists. -/
+theorem LftVarConstraint.substLifetimes_mapFree_substDead_of_fix {ρ : Lifetime → Lifetime}
+    {Γ : LftCtx} (γ₀ : Lifetime) (hfix : ∀ x ∈ Γ.live, ρ x = x)
+    (C : List LftVarConstraint) :
+    LftVarConstraint.substLifetimes ρ (LftVarConstraint.mapFree (Γ.substDead γ₀) C) =
+      LftVarConstraint.mapFree (Γ.substDead (ρ γ₀)) C := by
+  rw [LftVarConstraint.substLifetimes_eq_mapFree, LftVarConstraint.mapFree_comp]
+  congr 1
+  funext a
+  exact LftCtx.substDead_map_of_fix γ₀ hfix a
+
 /-- Two fresh choices `(γ₀, β⃗₀)`, `(γ, β⃗)` of a function-pointer premise (new FnPtr
     rule: replaced components, opened at `Γ'`) are exchanged by a permutation fixing the
     context and the pointers. -/
 theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
     {X : Finset Lifetime} {γ₀ γ : Lifetime} {β₀ βs : List Lifetime}
-    (hX : ∀ x ∈ LftVarConstraint.lifetimes C', x ∈ X)
     (hγ₀ : γ₀ ∉ Γ.lifetimes ∪ X) (hγ : γ ∉ Γ.lifetimes ∪ X)
     (h₀ : Fresh m β₀ ((Γ.freshBelow γ₀).lifetimes ∪ X))
     (h₁ : Fresh m βs ((Γ.freshBelow γ).lifetimes ∪ X)) :
@@ -659,14 +697,14 @@ theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
           (LftVarConstraint.mapFree (Γ.substDead γ₀) C'))).substLifetimes ρ =
         (Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
           (LftVarConstraint.mapFree (Γ.substDead γ) C')) ∧
-      (∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
+      (∀ x : Value,
         ((x.mapOptLifetimes (Γ.substDead γ₀)).openBody (β₀.map some)).substLifetimes ρ =
           (x.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ∧
       β₀.map ρ = βs ∧
-      (∀ C₀ : List LftVarConstraint, (∀ x ∈ LftVarConstraint.lifetimes C₀, x ∈ X) →
+      (∀ C₀ : List LftVarConstraint,
         LftVarConstraint.substLifetimes ρ (LftVarConstraint.mapFree (Γ.substDead γ₀) C₀) =
           LftVarConstraint.mapFree (Γ.substDead γ) C₀) ∧
-      (∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
+      (∀ x : Value,
         (x.mapOptLifetimes (Γ.substDead γ₀)).substLifetimes ρ =
           x.mapOptLifetimes (Γ.substDead γ)) ∧
       ∃ S : Finset Lifetime, ∀ x, x ∉ S → ρ x = x := by
@@ -685,29 +723,24 @@ theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
   obtain ⟨ρ, hmap, hfix, hsupp⟩ := (hF γ₀ β₀ hγ₀ h₀).exists_perm_supp (hF γ βs hγ h₁)
   simp only [List.map_cons, List.cons.injEq] at hmap
   obtain ⟨hργ, hmap⟩ := hmap
-  have hsymm : ρ.symm γ = γ₀ := by rw [← hργ, Equiv.symm_apply_apply]
   have hΓρ : Γ.substLifetimes ρ = Γ :=
     LftCtx.substLifetimes_eq_self ρ (fun y hy => hfix y (Finset.mem_union_left _ hy))
   have hfb : (Γ.freshBelow γ₀).substLifetimes ρ = Γ.freshBelow γ := by
     rw [LftCtx.freshBelow_substLifetimesR, hΓρ, hργ]
-  have hCs : ∀ C₀ : List LftVarConstraint, (∀ x ∈ LftVarConstraint.lifetimes C₀, x ∈ X) →
+  have hlive : ∀ x ∈ Γ.live, ρ x = x := fun x hx => hfix x (Finset.mem_union_left _
+    (by simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)))
+  have hCs : ∀ C₀ : List LftVarConstraint,
       LftVarConstraint.substLifetimes ρ (LftVarConstraint.mapFree (Γ.substDead γ₀) C₀) =
-        LftVarConstraint.mapFree (Γ.substDead γ) C₀ := fun C₀ hX₀ => by
-    have := LftVarConstraint.mapFree_substDead_rename ρ Γ γ C₀
-    rw [hΓρ, hsymm, LftVarConstraint.substLifetimes_eq_self
-      (fun y hy => hfix y (Finset.mem_union_right _ (hX₀ y hy)))] at this
-    exact this.symm
-  have hunopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
+        LftVarConstraint.mapFree (Γ.substDead γ) C₀ := fun C₀ => by
+    rw [LftVarConstraint.substLifetimes_mapFree_substDead_of_fix γ₀ hlive, hργ]
+  have hunopen : ∀ x : Value,
       (x.mapOptLifetimes (Γ.substDead γ₀)).substLifetimes ρ =
-        x.mapOptLifetimes (Γ.substDead γ) := fun x hx => by
-    have := Value.mapOpt_substDead_rename ρ Γ γ x
-    rw [hΓρ, hsymm, Value.substLifetimes_eq_self
-      (fun y hy => hfix y (Finset.mem_union_right _ (hx y hy)))] at this
-    exact this.symm
-  refine ⟨ρ, ?_, fun x hx => ?_, hmap, hCs, hunopen, hsupp⟩
+        x.mapOptLifetimes (Γ.substDead γ) := fun x => by
+    rw [Value.substLifetimes_mapOpt_substDead_of_fix γ₀ hlive, hργ]
+  refine ⟨ρ, ?_, fun x => ?_, hmap, hCs, hunopen, hsupp⟩
   · rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hmap, hfb,
-      hCs C' hX]
-  · rw [Value.substLifetimes_openBody, hmap, hunopen x hx]
+      hCs C']
+  · rw [Value.substLifetimes_openBody, hmap, hunopen x]
 
 end BorrowCheck.BC
 

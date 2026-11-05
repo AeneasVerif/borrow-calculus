@@ -147,8 +147,8 @@ A type declaration
 $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$ is
 *consistent* when:
 
-- all the free lifetimes and type variables referred to by the constructor fields
-  are bound in
+- all the free lifetimes (ignoring layout annotations) and type variables referred to
+  by the constructor fields are bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
 - no empty lifetime appears in the constructor fields;
 - the lifetimes related by the lifetime constraints are bound in

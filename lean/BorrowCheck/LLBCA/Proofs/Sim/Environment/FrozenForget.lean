@@ -275,7 +275,7 @@ private theorem frozen_substConstraints {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
 private theorem allFrozen_substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value} {ρ : BC.Value}
     (hnone : ρ.noEmptyLifetime)
-    (hlft : ∀ a ∈ ρ.allLifetimes, BC.LftFrozenOptOrBound Γ (T_d.lftArg αs a))
+    (hlft : ∀ a ∈ ρ.lifetimes, BC.LftFrozenOptOrBound Γ (T_d.lftArg αs a))
     (hty : ∀ τ ∈ τs, τ.AllFrozen Γ) :
     (ρ.substDecl T_d αs τs).AllFrozen Γ := by
   cases ρ with
@@ -283,7 +283,7 @@ private theorem allFrozen_substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
   | symbolic s l => simp only [BC.Value.substDecl, BC.Value.AllFrozen]
   | ifThenElse s τ₀ τ₁ =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes] at hnone hlft ⊢
       exact ⟨allFrozen_substDecl hnone.1
         (fun a ha => hlft a (Finset.mem_union_left _ ha)) hty,
         allFrozen_substDecl hnone.2
@@ -303,26 +303,26 @@ private theorem allFrozen_substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
                 using hty τ (List.mem_of_getElem? hg)
   | tuple σs =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes] at hnone hlft ⊢
       intro η hη
       obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hη
       have hsize := List.sizeOf_lt_of_mem hσ
       exact allFrozen_substDecl (hnone σ hσ)
-        (fun a ha => hlft a (BC.Values.mem_foldl_allLifetimes hσ ha)) hty
+        (fun a ha => hlft a (BC.Values.mem_foldl_lifetimes hσ ha)) hty
   | mutBorrow β σ_p σ_c =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes, Finset.mem_union] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes, Finset.mem_union] at hnone hlft ⊢
       exact ⟨frozen_substLftVar hnone.1 (fun a ha => hlft a (.inl (.inl ha))),
         allFrozen_substDecl hnone.2.1 (fun a ha => hlft a (.inl (.inr ha))) hty,
         allFrozen_substDecl hnone.2.2 (fun a ha => hlft a (.inr ha)) hty⟩
   | shrBorrow β σ | mutLoan β σ | shrLoan β σ =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes, Finset.mem_union] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes, Finset.mem_union] at hnone hlft ⊢
       exact ⟨frozen_substLftVar hnone.1 (fun a ha => hlft a (.inl ha)),
         allFrozen_substDecl hnone.2 (fun a ha => hlft a (.inr ha)) hty⟩
   | box σ =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes] at hnone hlft ⊢
       exact allFrozen_substDecl hnone hlft hty
   | resLoan α σ_p σ_c β σ_f =>
       simp only [BC.Value.noEmptyLifetime] at hnone
@@ -331,41 +331,41 @@ private theorem allFrozen_substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
         allFrozen_substDecl hnone.2.2.1 ?_ hty,
         allFrozen_substDecl hnone.2.2.2.1 ?_ hty,
         allFrozen_substDecl hnone.2.2.2.2 ?_ hty⟩
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
   | resBorrow α σ_p β σ_f =>
       simp only [BC.Value.noEmptyLifetime] at hnone
       simp only [BC.Value.substDecl, BC.Value.AllFrozen]
       refine ⟨frozen_substLftVar hnone.1 ?_, frozen_substLftVar hnone.2.1 ?_,
         allFrozen_substDecl hnone.2.2.1 ?_ hty,
         allFrozen_substDecl hnone.2.2.2 ?_ hty⟩
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
-      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.lifetimes, ha])
   | adt U βs σs =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes, Finset.mem_union] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes, Finset.mem_union] at hnone hlft ⊢
       refine ⟨frozen_substLftVars hnone.1 (fun a ha => hlft a (.inl ha)), ?_⟩
       intro η hη
       obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hη
       have hsize := List.sizeOf_lt_of_mem hσ
       exact allFrozen_substDecl (hnone.2 σ hσ)
-        (fun a ha => hlft a (.inr (BC.Values.mem_foldl_allLifetimes hσ ha))) hty
+        (fun a ha => hlft a (.inr (BC.Values.mem_foldl_lifetimes hσ ha))) hty
   | cons U c σs υs =>
       simp only [BC.Value.substDecl, BC.Value.AllFrozen,
-        BC.Value.noEmptyLifetime, BC.Value.allLifetimes, Finset.mem_union] at hnone hlft ⊢
+        BC.Value.noEmptyLifetime, BC.Value.lifetimes] at hnone hlft ⊢
       intro η hη
       obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hη
       have hsize := List.sizeOf_lt_of_mem hυ
       exact allFrozen_substDecl (hnone.2 υ hυ)
-        (fun a ha => hlft a (.inr (BC.Values.mem_foldl_allLifetimes hυ ha))) hty
+        (fun a ha => hlft a (BC.Values.mem_foldl_lifetimes hυ ha)) hty
   | bot σ => simp only [BC.Value.substDecl, BC.Value.AllFrozen]
   | fnPtr m C σs σ =>
-      have hlft' : ∀ a ∈ (BC.Value.fnPtr m C σs σ).allLifetimes,
+      have hlft' : ∀ a ∈ (BC.Value.fnPtr m C σs σ).lifetimes,
           BC.LftFrozenOptOrBound Γ
             (T_d.lftArg (αs.map (·.map (BC.LftVar.shift 0))) a) := by
         intro a ha
@@ -378,16 +378,16 @@ private theorem allFrozen_substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
       simp only [BC.Value.noEmptyLifetime] at hnone
       simp only [BC.Value.substDecl, BC.Value.AllFrozen]
       refine ⟨frozen_substConstraints (fun a ha => hlft' a ?_), fun η hη => ?_, ?_⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]
+      · simp only [BC.Value.lifetimes, Finset.mem_union]
         exact .inl (.inl ha)
       · obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hη
         have hsize := List.sizeOf_lt_of_mem hυ
         exact allFrozen_substDecl (hnone.2.1 υ hυ)
           (fun a ha => hlft' a (by
-            simp only [BC.Value.allLifetimes, Finset.mem_union]
-            exact .inl (.inr (BC.Values.mem_foldl_allLifetimes hυ ha)))) hty'
+            simp only [BC.Value.lifetimes, Finset.mem_union]
+            exact .inl (.inr (BC.Values.mem_foldl_lifetimes hυ ha)))) hty'
       · exact allFrozen_substDecl hnone.2.2 (fun a ha => hlft' a (by
-          simp only [BC.Value.allLifetimes, Finset.mem_union]
+          simp only [BC.Value.lifetimes, Finset.mem_union]
           exact .inr ha)) hty'
 termination_by sizeOf ρ
 decreasing_by

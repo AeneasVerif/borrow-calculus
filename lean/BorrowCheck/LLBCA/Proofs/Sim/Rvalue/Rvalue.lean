@@ -1514,7 +1514,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {τs' : List BC.Value} {τ' : BC.Value}
     (hD : D.WellFormed) (hf : D.HasFunDecl f f_d)
     (hlκ : κs.length = f_d.lifetimes.length) (hlτ : τs.length = f_d.typeVars.length)
-    (hfresh : BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs))
+    (hfresh : BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.lifetimes τs))
     (hsig : τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs)
     (hshape : τ_fn = .fnPtr n C τs' τ')
     (hκ : ∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ))
@@ -1547,23 +1547,23 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (BC.LftVar.openFreeList (βs.map some) κs) hlτ hτw
   have hvsig := BC.FunDecl.sig_allValid hD hf hβ hκ' hτv hτc
   rw [← hsigeq] at hwsig hvsig
-  have hβsig : ∀ β ∈ βs, β ∉ τ_fn.allLifetimes := fun β hb => by
+  have hβsig : ∀ β ∈ βs, β ∉ τ_fn.lifetimes := fun β hb => by
     rw [hsigeq]
-    exact BC.FunDecl.not_mem_allLifetimes_sig f_d βs _ τs (Or.inl hb)
-  obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs')
+    exact BC.FunDecl.not_mem_lifetimes_sig f_d βs _ τs (Or.inl hb)
+  obtain ⟨hCv, -, -⟩ := BC.Value.lifetimes_fnPtr_components (n := n) (C := C) (τs := τs')
     (τ := τ')
   rw [← hshape] at hCv
-  have hfrX : ∀ τ_j ∈ τs, BC.Fresh n βs (Γ.lifetimes ∪ (τ_fn.allLifetimes ∪ τ_j.allLifetimes)) := by
+  have hfrX : ∀ τ_j ∈ τs, BC.Fresh n βs (Γ.lifetimes ∪ (τ_fn.lifetimes ∪ τ_j.lifetimes)) := by
     intro τ_j hτj
-    have h1 : BC.Fresh n βs (Γ.lifetimes ∪ τ_j.allLifetimes) := hfresh.mono fun x hx => by
+    have h1 : BC.Fresh n βs (Γ.lifetimes ∪ τ_j.lifetimes) := hfresh.mono fun x hx => by
       rcases Finset.mem_union.mp hx with hx | hx
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
-      · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes hτj hx)
+      · exact Finset.mem_union_right _ (BC.Values.mem_foldl_lifetimes hτj hx)
     exact (h1.union_of_not_mem hβsig).mono fun x hx => by
       simp only [Finset.mem_union] at hx ⊢
       tauto
-  have hfrF : BC.Fresh n βs (Γ.lifetimes ∪ τ_fn.allLifetimes ∪ BC.Values.allLifetimes τs) := by
-    have h1 : BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.allLifetimes τs) := hfresh.mono fun x hx => by
+  have hfrF : BC.Fresh n βs (Γ.lifetimes ∪ τ_fn.lifetimes ∪ BC.Values.lifetimes τs) := by
+    have h1 : BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.lifetimes τs) := hfresh.mono fun x hx => by
       rcases Finset.mem_union.mp hx with hx | hx
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
       · exact Finset.mem_union_right _ hx
@@ -1587,10 +1587,10 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     have hτj : τ_j ∈ τs := List.mem_of_getElem? hj
     have hγΓ : γ ∉ Γ.live := hγ.1
     obtain ⟨βs₁, ρ, hfr₁, hmap, hfix, -, -⟩ :=
-      BC.Fresh.exists_swap (Y := Γ.lifetimes ∪ {γ} ∪ (τ_fn.allLifetimes ∪ τ_j.allLifetimes))
+      BC.Fresh.exists_swap (Y := Γ.lifetimes ∪ {γ} ∪ (τ_fn.lifetimes ∪ τ_j.lifetimes))
         (hfrX τ_j hτj)
     have hfixΓ : ∀ x ∈ Γ.lifetimes, ρ x = x := fun x hx => hfix x (Finset.mem_union_left _ hx)
-    have hfixX : ∀ x ∈ τ_fn.allLifetimes ∪ τ_j.allLifetimes, ρ x = x :=
+    have hfixX : ∀ x ∈ τ_fn.lifetimes ∪ τ_j.lifetimes, ρ x = x :=
       fun x hx => hfix x (Finset.mem_union_right _ hx)
     have hE : BC.LftCtx.substLifetimes ρ
         (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C)) =
@@ -1635,16 +1635,21 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     · rcases Finset.mem_union.mp hx with hx | hx
       · simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
         tauto
-      · have hx' := BC.Value.allLifetimes_mapOpt_substDead_subset _ γ τ_j hx
+      · have hx' := BC.Value.lifetimes_mapOpt_substDead_subset _ γ τ_j hx
         simp only [Finset.mem_insert, Finset.mem_union, Finset.mem_singleton] at hx' ⊢
         tauto
     · simp only [BC.Value.replaceDead]
       refine copyable_mapOpt_of_nonEmpty (g₁ := fun α => α) (substDead_ne_none _ γ) τ_j ?_
       rw [BC.Value.mapOptLifetimes_id]
       exact hcopy j τ_j hj hc
-    have hF₁ := BC.Forgettable.substLifetimesR ρ (hΓ' ▸ hforget j τ_j hj hc)
-    rw [hE, BC.Value.substLifetimes_eq_self
-      (fun x hx => hfixX x (Finset.mem_union_right _ hx)), Finset.image_empty] at hF₁
+    -- the permutation exchanging `β⃗` with `β⃗₁` fixes `τ_j` outside its layout annotations
+    -- (which may contain `β⃗`), and forgettability only depends on these
+    have hF₀ := BC.Forgettable.substLifetimesR ρ (hΓ' ▸ hforget j τ_j hj hc)
+    rw [hE, BC.Value.substLifetimes_eq_mapOpt, Finset.image_empty] at hF₀
+    have hF₁ := forgettable_mapOpt_agree hD (hτw τ_j hτj) (k₂ := fun α => α)
+      (fun x hx => by simp only [Option.map_some, hfixX x (Finset.mem_union_right _ hx)])
+      (.inl rfl) hF₀
+    rw [BC.Value.mapOptLifetimes_id] at hF₁
     have hF₂ := BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj) hF₁
     rw [← BC.Value.mapOptLifetimes_id τ_j] at hF₂
     -- the type argument is its own `replace_dead` instance outside the layout annotations
@@ -1663,7 +1668,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hf : D.HasFunDecl f f_d)
     (hlκ : κs.length = f_d.lifetimes.length) (hlτ : τs.length = f_d.typeVars.length)
-    (hfresh : BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs))
+    (hfresh : BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.lifetimes τs))
     (hsig : τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs)
     (hshape : τ_fn = .fnPtr n C τs' τ')
     (hκ : ∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ))

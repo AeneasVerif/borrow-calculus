@@ -176,16 +176,17 @@ theorem Value.substDecl_allValid {Γ Γ' : LftCtx} {T_d : TypeDecl} :
     exact ihw v hv T_d Γ Γ' αs τs (hf v hv) hαs hτs
   case fnPtr =>
     intro n C υs τ _ _ ihop T_d Γ Γ' αs τs hf hαs hτs
-    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ'.lifetimes ∪ (Value.fnPtr n C υs τ).allLifetimes ∪
-      (Γ.lifetimes ∪ ((Value.fnPtr n C υs τ).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
+    obtain ⟨βs, hfr⟩ := Fresh.exists (Γ'.lifetimes ∪ (Value.fnPtr n C υs τ).fullLifetimes ∪
+      (Γ.lifetimes ∪ ((Value.fnPtr n C υs τ).substDecl T_d (αs.map LftVar.ofOpt) τs).lifetimes ∪
         T_d.boundLifetimes)) n
-    obtain ⟨hC, hυs, hτ⟩ := hf.fnPtr_forall (hfr.mono Finset.subset_union_left)
+    obtain ⟨hC, hυs, hτ⟩ := hf.fnPtr_forall (hfr.mono (Finset.subset_union_left.trans'
+      (Finset.union_subset_union subset_rfl (Value.lifetimes_subset_fullLifetimes _))))
     have hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes := fun β hβ hb =>
       hfr.not_mem hβ (Finset.mem_union_right _ (Finset.mem_union_right _ hb))
-    have hnot : ∀ x ∈ (Value.fnPtr n C υs τ).allLifetimes, ∀ β ∈ βs, β ≠ x :=
+    have hnot : ∀ x ∈ (Value.fnPtr n C υs τ).fullLifetimes, ∀ β ∈ βs, β ≠ x :=
       fun x hx β hβ hβx => hfr.not_mem hβ (hβx ▸ Finset.mem_union_left _
         (Finset.mem_union_right _ hx))
-    obtain ⟨hlC, hlυs, hlτ⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+    obtain ⟨hlC, hlυs, hlτ⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
       (τs := υs) (τ := τ)
     have hαs' : ∀ α ∈ T_d.extendArgsOpt αs βs, LftLiveOpt (Γ.addLives βs) α := by
       intro α hα
@@ -207,7 +208,8 @@ theorem Value.substDecl_allValid {Γ Γ' : LftCtx} {T_d : TypeDecl} :
       intro w hw
       obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
       exact ((hτs v hv).mono fun α hα => LftLive.addLives_iff.mpr (Or.inl hα)).shiftLft 0
-    have hcomp : ∀ v : Value, (∀ x ∈ v.allLifetimes, x ∈ (Value.fnPtr n C υs τ).allLifetimes) →
+    have hcomp : ∀ v : Value,
+        (∀ x ∈ v.fullLifetimes, x ∈ (Value.fnPtr n C υs τ).fullLifetimes) →
         ((v.openLft 0 (βs.map some)).substDecl (T_d.extendLfts βs)
           ((T_d.extendArgsOpt αs βs).map LftVar.ofOpt)
           (τs.map (Value.shiftLft 0))).AllValidLifetimes (Γ.addLives βs) →

@@ -523,9 +523,9 @@ theorem Value.lftDrop_mapOptNoLayout {P : Lifetime → Prop} {g g' : Option Life
       simp only [Value.mapOptLifetimesNoLayout]; exact .ifThenElse ih₀ ih₁
 
 /-- A lifetime map that only keeps or drops lifetimes introduces no lifetime. -/
-theorem Value.not_mem_allLifetimes_mapOptNoLayout {g : Option Lifetime → Option Lifetime}
-    {x : Lifetime} (hg : ∀ o, g o = some x → o = some x) (τ : Value) (h : x ∉ τ.allLifetimes) :
-    x ∉ (τ.mapOptLifetimesNoLayout g).allLifetimes := by
+theorem Value.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option Lifetime}
+    {x : Lifetime} (hg : ∀ o, g o = some x → o = some x) (τ : Value) (h : x ∉ τ.lifetimes) :
+    x ∉ (τ.mapOptLifetimesNoLayout g).lifetimes := by
   have hv : ∀ a : Option LftVar, x ∉ LftVar.freeLifetimes a →
       x ∉ LftVar.freeLifetimes (LftVar.mapFree g a) := by
     intro a ha hm
@@ -561,49 +561,49 @@ theorem Value.not_mem_allLifetimes_mapOptNoLayout {g : Option Lifetime → Optio
         ⟨c₀, hc₀, Or.inl h'⟩)) hm
     · exact hv c₀.longer (fun h' => hC (LftVarConstraint.mem_lifetimes_iff.mpr
         ⟨c₀, hc₀, Or.inr h'⟩)) hm
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, x ∉ τ.allLifetimes →
-      x ∉ (τ.mapOptLifetimesNoLayout g).allLifetimes) →
-      x ∉ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ →
-      x ∉ (τs.map (Value.mapOptLifetimesNoLayout g)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, x ∉ τ.lifetimes →
+      x ∉ (τ.mapOptLifetimesNoLayout g).lifetimes) →
+      x ∉ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ →
+      x ∉ (τs.map (Value.mapOptLifetimesNoLayout g)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs ih h hx
-    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+    obtain ⟨τ, hτ, hxτ⟩ := (Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
       (Finset.notMem_empty x)
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-    exact ih τ₀ hτ₀ (fun h' => h (Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
+    exact ih τ₀ hτ₀ (fun h' => h (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, h'⟩)))
       hxτ
   induction τ using Value.induct with
-  | lit | var | symbolic => simp [Value.mapOptLifetimesNoLayout, Value.allLifetimes]
+  | lit | var | symbolic => simp [Value.mapOptLifetimesNoLayout, Value.lifetimes]
   | tuple τs ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes] at h ⊢; exact hlist τs ih h
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢; exact hlist τs ih h
   | mutBorrow α p c ihp ihc =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨hv α h.1.1, ihp h.1.2⟩, ihc h.2⟩
   | shrBorrow α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | mutLoan α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | shrLoan α τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨⟨⟨hv α h.1.1.1.1, ihp h.1.1.1.2⟩, ihc h.1.1.2⟩, hv β h.1.2⟩, ihf h.2⟩
   | resBorrow α p β f ihp ihf =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨⟨hv α h.1.1.1, ihp h.1.1.2⟩, hv β h.1.2⟩, ihf h.2⟩
   | box τ ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes] at h ⊢; exact ih h
-  | bot τ ih => simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes] at h ⊢; exact h
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢; exact ih h
+  | bot τ ih => simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢; exact h
   | adt T αs τs ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       refine ⟨fun hm => ?_, hlist τs ih h.2⟩
       simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at hm
@@ -612,15 +612,14 @@ theorem Value.not_mem_allLifetimes_mapOptNoLayout {g : Option Lifetime → Optio
       simp only [List.mem_toFinset, List.mem_flatMap]
       exact ⟨a, ha, by simpa [LftVar.freeLifetimes] using h'⟩
   | cons T n τs υs ihτ ihυ =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
-        not_or] at h ⊢
-      exact ⟨h.1, hlist υs ihυ h.2⟩
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes] at h ⊢
+      exact hlist υs ihυ h
   | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨hC C h.1.1, hlist τs ihs h.1.2⟩, ih h.2⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.mapOptLifetimesNoLayout, Value.allLifetimes, Finset.mem_union,
+      simp only [Value.mapOptLifetimesNoLayout, Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
 

@@ -850,7 +850,7 @@ private theorem fresh_of_subset {βs : List Lifetime} {X Y : Finset Lifetime}
     `Γ`, then `τ` is frozen in `Γ`. -/
 private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : LftCtx} {βs : List Lifetime}
     (hΓ : ∀ a ∈ Γ'.frozen, a ∉ βs → a ∈ Γ.frozen) :
-    ∀ (τ : BC.Value) (k : Nat), (∀ β ∈ βs, β ∉ τ.allLifetimes) →
+    ∀ (τ : BC.Value) (k : Nat), (∀ β ∈ βs, β ∉ τ.lifetimes) →
       (τ.openLft k (βs.map some)).AllFrozen Γ' → τ.AllFrozen Γ := by
   intro τ
   induction τ using BC.Value.induct with
@@ -863,18 +863,18 @@ private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : LftCtx} {βs : List Life
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
       refine ⟨ih₀ k (fresh_of_subset hβ fun x hx => ?_) h.1,
         ih₁ k (fresh_of_subset hβ fun x hx => ?_) h.2⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inl hx
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inr hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inr hx
   | resLoan α p c β f ihp ihc ihf =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
-      have hsub : ∀ x, (x ∈ BC.LftVar.freeLifetimes α → x ∈ (BC.Value.resLoan α p c β f).allLifetimes) ∧
-          (x ∈ p.allLifetimes → x ∈ (BC.Value.resLoan α p c β f).allLifetimes) ∧
-          (x ∈ c.allLifetimes → x ∈ (BC.Value.resLoan α p c β f).allLifetimes) ∧
-          (x ∈ BC.LftVar.freeLifetimes β → x ∈ (BC.Value.resLoan α p c β f).allLifetimes) ∧
-          (x ∈ f.allLifetimes → x ∈ (BC.Value.resLoan α p c β f).allLifetimes) := by
+      have hsub : ∀ x, (x ∈ BC.LftVar.freeLifetimes α → x ∈ (BC.Value.resLoan α p c β f).lifetimes) ∧
+          (x ∈ p.lifetimes → x ∈ (BC.Value.resLoan α p c β f).lifetimes) ∧
+          (x ∈ c.lifetimes → x ∈ (BC.Value.resLoan α p c β f).lifetimes) ∧
+          (x ∈ BC.LftVar.freeLifetimes β → x ∈ (BC.Value.resLoan α p c β f).lifetimes) ∧
+          (x ∈ f.lifetimes → x ∈ (BC.Value.resLoan α p c β f).lifetimes) := by
         intro x
-        simp only [BC.Value.allLifetimes, Finset.mem_union]
+        simp only [BC.Value.lifetimes, Finset.mem_union]
         exact ⟨fun hx => Or.inl (Or.inl (Or.inl (Or.inl hx))),
           fun hx => Or.inl (Or.inl (Or.inl (Or.inr hx))),
           fun hx => Or.inl (Or.inl (Or.inr hx)), fun hx => Or.inl (Or.inr hx), Or.inr⟩
@@ -886,12 +886,12 @@ private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : LftCtx} {βs : List Life
   | resBorrow α p β f ihp ihf =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
-      have hsub : ∀ x, (x ∈ BC.LftVar.freeLifetimes α → x ∈ (BC.Value.resBorrow α p β f).allLifetimes) ∧
-          (x ∈ p.allLifetimes → x ∈ (BC.Value.resBorrow α p β f).allLifetimes) ∧
-          (x ∈ BC.LftVar.freeLifetimes β → x ∈ (BC.Value.resBorrow α p β f).allLifetimes) ∧
-          (x ∈ f.allLifetimes → x ∈ (BC.Value.resBorrow α p β f).allLifetimes) := by
+      have hsub : ∀ x, (x ∈ BC.LftVar.freeLifetimes α → x ∈ (BC.Value.resBorrow α p β f).lifetimes) ∧
+          (x ∈ p.lifetimes → x ∈ (BC.Value.resBorrow α p β f).lifetimes) ∧
+          (x ∈ BC.LftVar.freeLifetimes β → x ∈ (BC.Value.resBorrow α p β f).lifetimes) ∧
+          (x ∈ f.lifetimes → x ∈ (BC.Value.resBorrow α p β f).lifetimes) := by
         intro x
-        simp only [BC.Value.allLifetimes, Finset.mem_union]
+        simp only [BC.Value.lifetimes, Finset.mem_union]
         exact ⟨fun hx => Or.inl (Or.inl (Or.inl hx)), fun hx => Or.inl (Or.inl (Or.inr hx)),
           fun hx => Or.inl (Or.inr hx), Or.inr⟩
       exact ⟨LftFrozenOptOrBound.of_openLft hΓ (fresh_of_subset hβ fun x => (hsub x).1) h.1,
@@ -902,66 +902,66 @@ private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : LftCtx} {βs : List Life
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen, List.forall_mem_map] at h ⊢
       exact fun τ' hτ' => ih τ' hτ' k (fresh_of_subset hβ fun x hx => by
-        simp only [BC.Value.allLifetimes]
-        exact BC.Values.mem_foldl_allLifetimes hτ' hx) (h τ' hτ')
+        simp only [BC.Value.lifetimes]
+        exact BC.Values.mem_foldl_lifetimes hτ' hx) (h τ' hτ')
   | mutBorrow α p c ihp ihc =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
       refine ⟨LftFrozenOptOrBound.of_openLft hΓ (fresh_of_subset hβ fun x hx => ?_) h.1,
         ihp k (fresh_of_subset hβ fun x hx => ?_) h.2.1,
         ihc k (fresh_of_subset hβ fun x hx => ?_) h.2.2⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inl (Or.inr hx)
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inr hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl (Or.inr hx)
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inr hx
   | shrBorrow α τ ih =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
       refine ⟨LftFrozenOptOrBound.of_openLft hΓ (fresh_of_subset hβ fun x hx => ?_) h.1,
         ih k (fresh_of_subset hβ fun x hx => ?_) h.2⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inl hx
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inr hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inr hx
   | mutLoan α τ ih =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
       refine ⟨LftFrozenOptOrBound.of_openLft hΓ (fresh_of_subset hβ fun x hx => ?_) h.1,
         ih k (fresh_of_subset hβ fun x hx => ?_) h.2⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inl hx
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inr hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inr hx
   | shrLoan α τ ih =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
       refine ⟨LftFrozenOptOrBound.of_openLft hΓ (fresh_of_subset hβ fun x hx => ?_) h.1,
         ih k (fresh_of_subset hβ fun x hx => ?_) h.2⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inl hx
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]; exact Or.inr hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl hx
+      · simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inr hx
   | box τ ih =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen] at h ⊢
       exact ih k (fresh_of_subset hβ fun x hx => by
-        simpa only [BC.Value.allLifetimes] using hx) h
+        simpa only [BC.Value.lifetimes] using hx) h
   | adt T αs τs ih =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen, List.forall_mem_map] at h ⊢
       refine ⟨fun α hα => LftFrozenOptOrBound.of_openLft hΓ
           (fresh_of_subset hβ fun x hx => ?_) (h.1 α hα),
         fun τ' hτ' => ih τ' hτ' k (fresh_of_subset hβ fun x hx => ?_) (h.2 τ' hτ')⟩
-      · simp only [BC.Value.allLifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
+      · simp only [BC.Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
         refine Or.inl ⟨α, hα, ?_⟩
         simpa only [BC.LftVar.freeLifetimes, List.mem_toFinset] using hx
-      · simp only [BC.Value.allLifetimes, Finset.mem_union]
-        exact Or.inr (BC.Values.mem_foldl_allLifetimes hτ' hx)
+      · simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inr (BC.Values.mem_foldl_lifetimes hτ' hx)
   | cons T n τs υs ihτ ihυ =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen, List.forall_mem_map] at h ⊢
       exact fun υ hυ => ihυ υ hυ k (fresh_of_subset hβ fun x hx => by
-        simp only [BC.Value.allLifetimes, Finset.mem_union]
-        exact Or.inr (BC.Values.mem_foldl_allLifetimes hυ hx)) (h υ hυ)
+        simp only [BC.Value.lifetimes]
+        exact BC.Values.mem_foldl_lifetimes hυ hx) (h υ hυ)
   | fnPtr n C τs τ ihs ih =>
       intro k hβ h
       simp only [BC.Value.openLft, BC.Value.AllFrozen, List.forall_mem_map] at h ⊢
       obtain ⟨hC, hτs, hτ⟩ := h
       obtain ⟨hcompC, hcompτs, hcompτ⟩ :=
-        BC.Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs) (τ := τ)
+        BC.Value.lifetimes_fnPtr_components (n := n) (C := C) (τs := τs) (τ := τ)
       refine ⟨fun α hα => hΓ α (hC α (LftVarConstraint.mem_lifetimes_openLft_of_mem hα))
           (fun hm => hβ α hm (hcompC α hα)),
         fun τ' hτ' => ihs τ' hτ' (k + 1) (fresh_of_subset hβ (hcompτs τ' hτ')) (hτs τ' hτ'),
@@ -1039,9 +1039,9 @@ private theorem BCValueAllFrozenDeep.allFrozen :
     simp only [BCValueAllFrozenDeep] at h
     simp only [BC.Value.AllFrozen]
     obtain ⟨βs, ⟨_, _, hdisj⟩, _, hfz, hτs, hτ⟩ := h
-    have hfresh : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr n C τs τ).allLifetimes := by
+    have hfresh : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr n C τs τ).lifetimes := by
       intro β hβ hmem
-      have : β ∈ βs.toFinset ∩ (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
+      have : β ∈ βs.toFinset ∩ (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).lifetimes) :=
         Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hβ, Finset.mem_union_right _ hmem⟩
       rw [hdisj] at this
       exact Finset.notMem_empty _ this
@@ -1050,7 +1050,7 @@ private theorem BCValueAllFrozenDeep.allFrozen :
       simp only [BC.LftCtx.addFrozen, Finset.mem_union, List.mem_toFinset] at ha
       exact ha.resolve_right hn
     obtain ⟨hcompC, hcompτs, hcompτ⟩ :=
-      BC.Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs) (τ := τ)
+      BC.Value.lifetimes_fnPtr_components (n := n) (C := C) (τs := τs) (τ := τ)
     refine ⟨fun α hα => hΓ α (hfz α (LftVarConstraint.mem_lifetimes_openLft_of_mem hα))
         (fun hm => hfresh α hm (hcompC α hα)),
       fun τ' hτ' => BC.Value.AllFrozen.of_openLft hΓ τ' 0

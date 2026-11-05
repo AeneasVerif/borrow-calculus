@@ -19,7 +19,7 @@ theorem callee_directReorg_realization
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -45,7 +45,7 @@ theorem callee_directReorg_realization
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S :=
-  callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hfull hsig hw hl heargs hf
     hσ hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he
 
 /-- Compose the actual prepared source trace through arbitrary intermediate
@@ -61,7 +61,7 @@ theorem callee_reorg_realization
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -120,8 +120,8 @@ theorem callee_reorg_realization
           hs_i, hw_i⟩ := ih hs hws E ν hn ha hi hb hv hframe
         rw [← hbi] at hbB
         obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f⟩ :=
-          callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf
-            hσ hΓ₀ hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
+          callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hfull hs_i hw hl
+            heargs hf hσ hΓ₀ hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
             (hframe.trans hf_i) hstep
         rw [hbi] at hbc'
         refine ⟨⟨C, hbc.trans hbc', hbC,
@@ -142,7 +142,7 @@ theorem callee_runtime_reorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -168,7 +168,7 @@ theorem callee_runtime_reorg
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S :=
-  (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+  (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hfull hsig hw hl heargs hf
     hσ hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he).1
 
 end BorrowCheck.LLBCA.Call

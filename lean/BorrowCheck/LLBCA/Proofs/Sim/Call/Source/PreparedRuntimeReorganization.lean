@@ -10,12 +10,12 @@ namespace BorrowCheck.LLBCA.Call
 open private bindings_toBCWithSymbols_wellFormed
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
-private theorem map_source_relation {D : BC.DeclCtx} {σ : BC.Subst}
+private theorem map_source_relation {σ : BC.Subst} {P : BC.Value → Prop}
     {R R' : (String × BC.Value) → (String × BC.Value) → Prop}
-    (hmap : ∀ p q, R p q → p.2.ArityOk D →
+    (hmap : ∀ p q, R p q → P p.2 →
       R' (p.1, p.2.subst σ) (q.1, q.2.subst σ))
     {xs ys : List (String × BC.Value)} (h : List.Forall₂ R xs ys)
-    (ha : ∀ p ∈ xs, p.2.ArityOk D) :
+    (ha : ∀ p ∈ xs, P p.2) :
     List.Forall₂ R' (xs.map (fun p => (p.1, p.2.subst σ)))
       (ys.map (fun p => (p.1, p.2.subst σ))) := by
   induction h with
@@ -133,7 +133,7 @@ theorem callee_runtime_direct
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -170,7 +170,7 @@ theorem callee_runtime_direct
     · have : σ.ty a = .var a := hfallback a ha
       rw [this]
       trivial
-  have hZ : ∀ a, (σ.ty a).allLifetimes ⊆ BC.Values.allLifetimes τs := by
+  have hZ : ∀ a, (σ.ty a).fullLifetimes ⊆ BC.Values.fullLifetimes τs := by
     intro a x hx
     by_cases ha : a ∈ f_d.typeVars
     · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
@@ -178,7 +178,7 @@ theorem callee_runtime_direct
         List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)), hx⟩)
     · have : σ.ty a = .var a := hfallback a ha
       rw [this] at hx
-      simp [BC.Value.allLifetimes] at hx
+      simp [BC.Value.fullLifetimes] at hx
   have htypes : ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ.toBC := by
     intro a ha
     change a ∈ f_d.typeVars at ha
@@ -391,10 +391,9 @@ theorem callee_runtime_direct
         intro γ hγ
         have hn : γ ≠ σ.applyLft α := fun h => (hfresh.2 α ha).1 (h ▸ hγ)
         exact if_neg hn
-      have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.allLifetimes, ρ' γ = γ := by
+      have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.fullLifetimes, ρ' γ = γ := by
         intro τ hτ γ hγ
-        have hn : γ ≠ σ.applyLft α :=
-          fun h => (hfresh.2 α ha).2.2.1 τ hτ (h ▸ hγ)
+        have hn : γ ≠ σ.applyLft α := fun h => (hfull α ha).1 τ hτ (h ▸ hγ)
         exact if_neg hn
       have hnot' : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
         intro h
@@ -413,14 +412,14 @@ theorem callee_runtime_direct
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
           (LftSubstCompat.of_collapse hmap' heq' hfix') hfixFrozen hsaved
-          (collapse_lift_fixes_caller hfresh ha)
+          (collapse_lift_fixes_caller hfull ha)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
-        exists_renaming_lift_framed hσlft hfresh hinj
+        exists_renaming_lift_framed hσlft hfresh hfull hinj
           (fun α ha => hfixed α (hsig α ha))
       have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
         intro α ha
@@ -453,10 +452,11 @@ theorem callee_runtime_direct
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (substEnv σ (Ω.substSymbols θ)) (substEnv σ (Ω'.substSymbols θ)) := by
         exact map_source_relation
+          (P := fun v => v.ArityOk D ∧ v.WellFormedLayout D f_d.tyVarCtx)
           (fun _ _ hs ha => ⟨hs.1,
             callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hw hl hcl _ hZ
-              ha hs.2⟩)
-          hfinishθ (fun p hp => (hwθ p hp).arityOk)
+              ha.1 ha.2 hs.2⟩)
+          hfinishθ (fun p hp => ⟨(hwθ p hp).arityOk, (hwθ p hp).toLayout⟩)
       have hendB := hendraw.substSymbolsRec hD
         (fun p hp => (env_wellFormed_subst hσ hwθ p hp).toL)
         (fun p hp => (env_wellFormed_subst hσ hwθ p hp).1) (↑η)

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.EvalStatement
+public import BorrowCheck.LLBCA.Proofs.FullLifetimes
 public import Mathlib.Data.Finset.Lattice.Fold
 
 @[expose] public section
@@ -56,7 +57,7 @@ theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
       (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) ∧
       SubstFresh σ f_d Γ αs τs Ω ∧
       (∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a) := by
-  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Value.allLifetimes ∪
+  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Value.lifetimes ∪
     Ω.lifetimeSet
   let σ : BC.Subst :=
     ⟨extend f_d.lifetimes αs (renameAway F), extend f_d.typeVars τs BC.Value.var⟩
@@ -87,6 +88,59 @@ theorem exists_freshSubst_with_type_fallback (f_d : BC.FunDecl) (Γ : BC.LftCtx)
       exact havoid (Finset.mem_union_right _ h)
   · intro a ha
     simp [σ, BC.Subst.applyTy, extend, ha]
+
+/-- `exists_freshSubst_with_type_fallback`, with off-signature images also fresh for
+    the lifetimes of the layout annotations of the type arguments and of `Ω`
+    (`SubstFreshFull`). -/
+theorem exists_freshSubst_full (f_d : BC.FunDecl) (Γ : BC.LftCtx)
+    (αs : List Lifetime) (τs : List BC.Value) (Ω : Env)
+    (hnα : f_d.lifetimes.Nodup) (hnτ : f_d.typeVars.Nodup)
+    (hlenα : αs.length = f_d.lifetimes.length)
+    (hlenτ : τs.length = f_d.typeVars.length) :
+    ∃ σ : BC.Subst,
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) ∧
+      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) ∧
+      SubstFresh σ f_d Γ αs τs Ω ∧
+      (∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a) ∧
+      SubstFreshFull σ f_d τs Ω := by
+  let F := Γ.live ∪ αs.toFinset ∪ τs.toFinset.biUnion BC.Value.lifetimes ∪
+    Ω.lifetimeSet ∪ (τs.toFinset.biUnion BC.Value.fullLifetimes ∪ Ω.fullLifetimeSet)
+  let σ : BC.Subst :=
+    ⟨extend f_d.lifetimes αs (renameAway F), extend f_d.typeVars τs BC.Value.var⟩
+  have hmap : ∀ β, β ∉ f_d.lifetimes → σ.applyLft β = renameAway F β := by
+    intro β hβ
+    simp [σ, BC.Subst.applyLft, extend, hβ]
+  have havoid : ∀ β, β ∉ f_d.lifetimes → ∀ x ∈ F, σ.applyLft β ≠ x := by
+    intro β hβ x hx he
+    rw [hmap β hβ] at he
+    exact renameAway_not_mem F β (he ▸ hx)
+  refine ⟨σ, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
+  · intro i α hget
+    exact extend_get _ hnα hlenα hget
+  · intro j a hget
+    exact extend_get _ hnτ hlenτ hget
+  · intro β β' hβ hβ' heq
+    apply renameAway_injective F
+    simpa only [σ, BC.Subst.applyLft, extend, if_neg hβ, if_neg hβ'] using heq
+  · intro β hβ
+    refine ⟨fun h => havoid β hβ _ ?_ rfl, fun h => havoid β hβ _ ?_ rfl,
+      fun τ hτ h => havoid β hβ _ ?_ rfl, fun h => havoid β hβ _ ?_ rfl⟩
+    · simp only [F, Finset.mem_union]
+      exact .inl (.inl (.inl (.inl h)))
+    · simp only [F, Finset.mem_union, List.mem_toFinset]
+      exact .inl (.inl (.inl (.inr h)))
+    · simp only [F, Finset.mem_union, Finset.mem_biUnion, List.mem_toFinset]
+      exact .inl (.inl (.inr ⟨τ, hτ, h⟩))
+    · simp only [F, Finset.mem_union]
+      exact .inl (.inr h)
+  · intro a ha
+    simp [σ, BC.Subst.applyTy, extend, ha]
+  · intro β hβ
+    refine ⟨fun τ hτ h => havoid β hβ _ ?_ rfl, fun h => havoid β hβ _ ?_ rfl⟩
+    · simp only [F, Finset.mem_union, Finset.mem_biUnion, List.mem_toFinset]
+      exact .inr (.inl ⟨τ, hτ, h⟩)
+    · simp only [F, Finset.mem_union]
+      exact .inr (.inr h)
 
 /-- Signature equations and exact call-site freshness coexist even when actual
     lifetime arguments repeat. Only names outside the signature are injected. -/

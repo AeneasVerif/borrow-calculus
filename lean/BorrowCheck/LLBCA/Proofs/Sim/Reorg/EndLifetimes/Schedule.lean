@@ -733,7 +733,7 @@ private theorem BCValueInstForgettable.fieldType {Δ : TyVarCtx}
   refine ⟨T, T_d, hcon, αs, τs, ∅, false, f, hd, hargs,
     hwfd.2.2.2.2.2.2 _ hctor f hf, hD.ctor_wellFormed hd n hf, ?_, hcon.2.1 _ hctor f hf, ?_⟩
   · exact BC.Value.allLive_of_lifetimes f (BC.TypeDecl.ctor_fields_LC hD hd n hf)
-      (fun a ha => (hcon.1 _ hctor f hf).1 (f.lifetimes_subset_allLifetimes ha))
+      (fun a ha => (hcon.1 _ hctor f hf).1 ha)
   · simp only [BC.TypeDecl.fieldTypes, List.getElem_map, hfk]
 
 /-- **A type that is itself endable and live has endable-source children.**
@@ -871,6 +871,28 @@ private theorem instForgettable_childSources {Δ : TyVarCtx}
       BCValueEndableSource D Δ Γ Alpha (g.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) :=
     fun hf hw hv hn =>
       BCValueEndableSource_of_inst ⟨T, T_d, hc, αs, τs, _, _, _, hd, hargs, hf, hw, hv, hn, rfl⟩
+  -- A declared type with `∅` only in its layout annotations is a source once they are
+  -- filled by a lifetime not bound by `T_d`: filling changes neither its instantiation
+  -- (`Value.substDecl_fillEmpty`) nor its layout (`Value.LayoutEquivalent.of_erase`).
+  have src' : ∀ {Α' : BC.LftSet} {inside' : Bool} {g : BC.Value},
+      BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α' inside' g →
+      g.WellFormed D T_d.tyVarCtx → g.AllValidLifetimes (T_d.lftCtx hc) →
+      g.eraseLayout.noEmptyLifetime →
+      BCValueEndableSource D Δ Γ Alpha (g.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) := by
+    intro Α' inside' g hf hw hv hn
+    obtain ⟨η, hη⟩ := Infinite.exists_notMem_finset T_d.boundLifetimes
+    have hw' := hw.fillEmpty hD η
+    have he := BC.Value.eraseLayout_fillEmpty (η := η) hn
+    have hLE : BC.Value.LayoutEquivalent D (g.fillEmpty η) g :=
+      BC.Value.LayoutEquivalent.of_erase hD hw'.toLayout hw.toLayout he
+        (BC.Value.eraseAllLfts_mapOptLifetimes _ g)
+    have hsub := (hLE.subtypeRecCS hD .regular T_d.tyVarCtx (T_d.lftCtx hc) Α' hw'.closed
+      hw.closed hw'.toL hw.toL).1
+    have hv' : (g.fillEmpty η).AllValidLifetimes (T_d.lftCtx hc) := by
+      rw [← BC.Value.allValid_eraseLayout_iff, he]
+      exact (BC.Value.allValid_eraseLayout_iff g).mpr hv
+    rw [← BC.Value.substDecl_fillEmpty hη g]
+    exact src (.subtype hsub hf) hw' hv' (BC.Value.noEmptyLifetime_fillEmpty η g)
   have hH := hforget.forgetHead hD hwf
   cases f with
   | lit _ => simp only [BC.Value.substDecl, BCValueChildSources]
@@ -980,11 +1002,12 @@ private theorem instForgettable_childSources {Δ : TyVarCtx}
         simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
       rw [← BC.TypeDecl.fieldTypes_substDecl_getElem hD hdU (Nat.le_of_eq hlenA) hk']
       have hmem := List.getElem_mem hk'
-      exact src (hH U_d hdU n _ hmem)
+      exact src' (hH U_d hdU n _ hmem)
         (BC.TypeDecl.fieldTypes_wellFormed hD hdU hwf k hk')
         (BC.TypeDecl.fieldTypes_allLive hD hdU hβl (BC.Values.AllValidLifetimes.of_forall hval.2)
           n hmem)
-        (BC.TypeDecl.fieldTypes_noEmptyLifetime hD hdU (by simpa using hlenβ) hβn hne.2 hmem)
+        (BC.TypeDecl.fieldTypes_noEmptyLifetime_eraseLayout hD hdU (by simpa using hlenβ) hβn
+          hne.2 hmem)
 
 /-! ### Closing `BCValueChildSources` under loan unwrapping
 

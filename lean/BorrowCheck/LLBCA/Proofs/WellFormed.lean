@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.FnPtrFresh
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.BC.Proofs.SigRename
+public import BorrowCheck.BC.Proofs.AnnotationEquivalence
 public import BorrowCheck.BC.Proofs.LftDrop
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
@@ -424,33 +425,90 @@ theorem endDead_congr_lifetimes {Γ Γ' : LftCtx} {τ : BC.Value}
 
 /-- `replace_dead` only depends on the deadness of the lifetimes of the type. -/
 theorem replaceDead_congr_lifetimes {Γ Γ' : LftCtx} {γ : Lifetime} {τ : BC.Value}
-    (h : ∀ x ∈ τ.allLifetimes, BC.LftDead Γ (some x) ↔ BC.LftDead Γ' (some x)) :
+    (h : ∀ x ∈ τ.fullLifetimes, BC.LftDead Γ (some x) ↔ BC.LftDead Γ' (some x)) :
     BC.Value.replaceDead Γ γ τ = BC.Value.replaceDead Γ' γ τ := by
   refine BC.Value.mapOptLifetimes_congr ?_ τ (fun x hx => ?_)
   · simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty]
   · simp only [BC.LftCtx.substDead, h x hx]
 
+/-- **Forgettability ignores the lifetimes of the layout annotations.** Two lifetime
+    maps which agree on the lifetimes of `τ` outside its layout annotations (the type
+    carried by a bottom, the type arguments of a constructor application), and on `∅`
+    unless `τ` has no `∅` there, give images of `τ` which are forgettable together. -/
+theorem forgettable_mapOpt_agree {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {Ξ : LftCtx} {τ : BC.Value} {k₁ k₂ : Option Lifetime → Option Lifetime}
+    (hw : τ.WellFormed D Δ)
+    (hlft : ∀ x ∈ τ.lifetimes, k₁ (some x) = k₂ (some x))
+    (h0 : k₁ none = k₂ none ∨ ∃ Ξ' : LftCtx, τ.AllLiveLifetimes Ξ')
+    (h : BC.Forgettable D Δ Ξ ∅ false (τ.mapOptLifetimes k₁)) :
+    BC.Forgettable D Δ Ξ ∅ false (τ.mapOptLifetimes k₂) := by
+  have hw₁ := BC.Value.wellFormed_mapOptLifetimes hD k₁ hw
+  have hw₂ := BC.Value.wellFormed_mapOptLifetimes hD k₂ hw
+  have he : BC.Value.LayoutEquivalent D (τ.mapOptLifetimes k₁) (τ.mapOptLifetimes k₂) := by
+    rcases h0 with h0 | ⟨Ξ', hΞ'⟩
+    · exact BC.Value.layoutEquivalent_mapOptLifetimes_agree hD τ k₁ k₂ Ξ hw.toL hw.closed hlft
+        (Or.inl h0)
+    · exact BC.Value.layoutEquivalent_mapOptLifetimes_agree hD τ k₁ k₂ Ξ' hw.toL hw.closed hlft
+        (Or.inr hΞ')
+  exact BC.Forgettable.of_subtypeRecCS (he.subtype hD Δ Ξ ∅ hw₁ hw₂).2 h
+
+/-- **Re-choosing the opened lifetimes of a forget clause**, the opened lifetimes `β⃗`
+    being fresh for the lifetimes of the well-formed `τ` outside its layout annotations
+    only: the renaming may move lifetimes of the layout annotations of `τ`, which
+    forgettability ignores (`forgettable_mapOpt_agree`). -/
+theorem forgettable_extend_rechoose {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {Γ : LftCtx} {n : Nat} {C : List BC.LftVarConstraint} {X : Finset Lifetime}
+    (Z : Finset Lifetime) {τ : BC.Value} {βs : List Lifetime} (hw : τ.WellFormed D Δ)
+    (hτX : ∀ x ∈ τ.lifetimes, x ∈ X) (hCX : ∀ x ∈ BC.LftVarConstraint.lifetimes C, x ∈ X)
+    (hfr : BC.Fresh n βs (Γ.lifetimes ∪ X))
+    (h : BC.Forgettable D Δ (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C))
+      ∅ false τ) :
+    ∃ βs', BC.Fresh n βs' (Γ.lifetimes ∪ X ∪ Z) ∧
+      BC.Forgettable D Δ (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C))
+        ∅ false τ := by
+  obtain ⟨βs', ρ, hfr', hmap, hfix, -, -⟩ :=
+    BC.Fresh.exists_swap (Y := Γ.lifetimes ∪ X ∪ Z) hfr
+  have hfixΓ : ∀ x ∈ Γ.lifetimes, ρ x = x := fun x hx => hfix x (Finset.mem_union_left _ hx)
+  have hfixX : ∀ x ∈ X, ρ x = x := fun x hx => hfix x (Finset.mem_union_right _ hx)
+  have hρ := BC.Forgettable.substLifetimesR ρ h
+  rw [BC.LftCtx.extend_substLifetimesR, BC.LftVarConstraint.substLifetimes_openFree, hmap,
+    BC.LftVarConstraint.substLifetimes_eq_self (fun x hx => hfixX x (hCX x hx)),
+    show BC.LftCtx.substLifetimes ρ Γ = Γ from BC.LftCtx.substLifetimes_eq_self ρ hfixΓ,
+    Finset.image_empty, BC.Value.substLifetimes_eq_mapOpt] at hρ
+  have hτ := forgettable_mapOpt_agree hD (k₂ := fun α => α) hw
+    (fun x hx => by simp [hfixX x (hτX x hx)]) (Or.inl rfl) hρ
+  rw [BC.Value.mapOptLifetimes_id] at hτ
+  exact ⟨βs', hfr', hτ⟩
+
 /-- **Re-choosing the opened lifetimes of the `γ`-clause** of the function-pointer
-    invariant: the `replace_dead` instance of the type argument in the extension and
-    its forget clause do not depend on the choice of the opened lifetimes. -/
-theorem gammaClause_rechoose {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {γ : Lifetime}
+    invariant. The source opened lifetimes `β⃗` are only fresh for the lifetimes of the
+    instance `τ'` outside its layout annotations, so the instance at the new lifetimes
+    `β⃗'` may differ from `τ'` there: it is `τ'` with `β⃗` sent to `γ`. It keeps the
+    well-formedness, the capabilities and the forget clause of `τ'`
+    (`forgettable_mapOpt_agree`), and its lifetimes are those of `τ'`. -/
+theorem gammaClause_rechoose {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {Γ : LftCtx} {γ : Lifetime}
     {n : Nat} {C : List BC.LftVarConstraint} {X : Finset Lifetime} (Z : Finset Lifetime)
-    {τ τ' : BC.Value} {βs : List Lifetime} {P : Prop}
-    (hτ'X : ∀ x ∈ τ'.allLifetimes, x ∈ X)
+    {τ τ' : BC.Value} {βs : List Lifetime} {P Pm Pc : Prop}
+    (hτ'X : ∀ x ∈ τ'.lifetimes, x ∈ X)
     (hCX : ∀ x ∈ BC.LftVarConstraint.lifetimes C, x ∈ X)
     (hfr : BC.Fresh n βs (Γ.lifetimes ∪ {γ} ∪ X))
     (hinst : τ' = BC.Value.replaceDead
       (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C)) γ τ)
+    (hw : τ'.WellFormed D Δ) (hmove : Pm → τ'.isMoveable D Δ)
+    (hcopy : Pc → BC.Copyable D Δ τ')
     (hF : P → BC.Forgettable D Δ
       ((Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C)).freshBelow γ) ∅ false τ') :
-    ∃ βs', BC.Fresh n βs' (Γ.lifetimes ∪ {γ} ∪ X ∪ Z) ∧
-      τ' = BC.Value.replaceDead
+    ∃ βs' τ'', BC.Fresh n βs' (Γ.lifetimes ∪ {γ} ∪ X ∪ Z) ∧
+      τ'' = BC.Value.replaceDead
         (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C)) γ τ ∧
+      (∀ x ∈ τ''.lifetimes, x ∈ τ'.lifetimes) ∧ τ''.WellFormed D Δ ∧
+      (Pm → τ''.isMoveable D Δ) ∧ (Pc → BC.Copyable D Δ τ'') ∧
       (P → BC.Forgettable D Δ
         ((Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C)).freshBelow γ)
-          ∅ false τ') := by
+          ∅ false τ'') := by
   obtain ⟨βs', ρ, hfr', hmap, hfix, -, hfixo⟩ :=
-    BC.Fresh.exists_swap (Y := Γ.lifetimes ∪ {γ} ∪ X ∪ Z ∪ τ.allLifetimes) hfr
+    BC.Fresh.exists_swap (Y := Γ.lifetimes ∪ {γ} ∪ X ∪ Z ∪ τ.fullLifetimes) hfr
   have hfixΓ : ∀ x ∈ Γ.lifetimes, ρ x = x := fun x hx =>
     hfix x (Finset.mem_union_left _ (Finset.mem_union_left _ hx))
   have hfixγ : ρ γ = γ :=
@@ -462,38 +520,66 @@ theorem gammaClause_rechoose {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {
     rw [BC.LftCtx.extend_substLifetimesR, BC.LftVarConstraint.substLifetimes_openFree, hmap,
       BC.LftVarConstraint.substLifetimes_eq_self (fun x hx => hfixX x (hCX x hx)),
       show BC.LftCtx.substLifetimes ρ Γ = Γ from BC.LftCtx.substLifetimes_eq_self ρ hfixΓ]
-  have hβ'τ : ∀ x ∈ τ.allLifetimes, x ∉ βs' := fun x hx hm =>
+  have hβ'τ : ∀ x ∈ τ.fullLifetimes, x ∉ βs' := fun x hx hm =>
     hfr'.not_mem hm (Finset.mem_union_right _ hx)
-  refine ⟨βs', hfr'.mono (fun x hx => Finset.mem_union_left _ hx), ?_, fun hP => ?_⟩
-  · rw [hinst]
-    refine replaceDead_congr_lifetimes (fun x hx => ?_)
+  have hγβ : γ ∉ βs := fun hm => hfr.not_mem hm
+    (Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_singleton_self γ)))
+  have hXβ : ∀ x ∈ X, x ∉ βs := fun x hx hm => hfr.not_mem hm (Finset.mem_union_right _ hx)
+  have hXβ' : ∀ x ∈ X, x ∉ βs' := fun x hx hm =>
+    hfr'.not_mem hm (Finset.mem_union_left _ (Finset.mem_union_left _
+      (Finset.mem_union_right _ hx)))
+  -- the source opened lifetimes are sent to `γ`
+  let k : Lifetime → Lifetime := fun x => if x ∈ βs then γ else x
+  have hkγ : k γ = γ := if_neg hγβ
+  have hkX : ∀ x ∈ X, k x = x := fun x hx => if_neg (hXβ x hx)
+  refine ⟨βs', τ'.mapOptLifetimes (Option.map k),
+    hfr'.mono (fun x hx => Finset.mem_union_left _ hx), ?_, ?_,
+    BC.Value.wellFormed_mapOptLifetimes hD _ hw,
+    fun hm => BC.Value.isMoveable.mapOpt rfl _ (hmove hm),
+    fun hc => BC.Copyable.mapOpt (hcopy hc) (fun α _ => ⟨k α, rfl⟩), fun hP => ?_⟩
+  · rw [hinst, BC.Value.replaceDead, BC.Value.replaceDead, BC.Value.mapOptLifetimes_comp]
+    refine BC.Value.mapOptLifetimes_congr ?_ τ (fun x hx => ?_)
+    · simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, Option.map_some, hkγ]
     by_cases hxβ : x ∈ βs
-    · -- an opened lifetime of the source is dead on both sides
-      have hxΓ : x ∉ Γ.live := fun hl => hfr.not_mem hxβ (Finset.mem_union_left _
+    · have hxΓ : x ∉ Γ.live := fun hl => hfr.not_mem hxβ (Finset.mem_union_left _
         (Finset.mem_union_left _ ((BC.LftCtx.mem_lifetimes_iff_live Γ).mpr hl)))
-      have hdE : BC.LftDead (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C))
-          (some x) := by
-        by_contra hnd
-        exact hfr.not_mem hxβ (Finset.mem_union_right _
-          (hτ'X x (hinst ▸ BC.mem_allLifetimes_replaceDead hx hnd)))
       have hdE' : BC.LftDead (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C))
-          (some x) := BC.LftDead.some_iff.mpr (fun hl =>
-            (BC.LftCtx.mem_extend_live hl).elim hxΓ (fun h => hβ'τ x hx h))
-      exact ⟨fun _ => hdE', fun _ => hdE⟩
+          (some x) := BC.LftDead.some_iff.mpr (BC.LftCtx.not_mem_extend_live hxΓ (hβ'τ x hx))
+      have hkx : k x = γ := if_pos hxβ
+      simp only [BC.LftCtx.substDead, if_pos hdE']
+      split_ifs
+      · simp only [Option.map_some, hkγ]
+      · simp only [Option.map_some, hkx]
     · have hx : ρ x = x := hfixo x hxβ (hβ'τ x hx)
-      rw [← hE]
-      simp only [BC.LftDead.some_iff, BC.LftLive, BC.LftCtx.substLifetimes_live',
-        Finset.mem_image]
-      constructor
-      · rintro hn ⟨y, hy, hyx⟩
-        rw [← hx] at hyx
-        exact hn (ρ.injective hyx ▸ hy)
-      · intro hn hl
-        exact hn ⟨x, hl, hx⟩
+      have hkx : k x = x := if_neg hxβ
+      have hiff : BC.LftDead (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C))
+          (some x) ↔ BC.LftDead
+            (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C)) (some x) := by
+        rw [← hE]
+        simp only [BC.LftDead.some_iff, BC.LftLive, BC.LftCtx.substLifetimes_live',
+          Finset.mem_image]
+        constructor
+        · intro hn ⟨y, hy, hyx⟩
+          rw [← hx] at hyx
+          exact hn (ρ.injective hyx ▸ hy)
+        · intro hn hl
+          exact hn ⟨x, hl, hx⟩
+      simp only [BC.LftCtx.substDead, hiff]
+      split_ifs
+      · simp only [Option.map_some, hkγ]
+      · simp only [Option.map_some, hkx]
+  · intro x hx
+    rcases BC.lifetimes_mapOpt_preimage τ' hx with h | ⟨y, hy, hky⟩
+    · simp at h
+    · simp only [Option.map_some, Option.some.injEq] at hky
+      rw [← hky, hkX y (hτ'X y hy)]
+      exact hy
   · have hρ := BC.Forgettable.substLifetimesR ρ (hF hP)
-    rw [BC.LftCtx.substLifetimes_freshBelow_comm, hE, hfixγ,
-      BC.Value.substLifetimes_eq_self (fun x hx => hfixX x (hτ'X x hx)), Finset.image_empty] at hρ
-    exact hρ
+    rw [BC.LftCtx.substLifetimes_freshBelow_comm, hE, hfixγ, Finset.image_empty,
+      BC.Value.substLifetimes_eq_mapOpt] at hρ
+    refine forgettable_mapOpt_agree (k₁ := Option.map ρ) (k₂ := Option.map k) hD hw
+      (fun x hx => ?_) (Or.inl rfl) hρ
+    simp only [Option.map_some, hfixX x (hτ'X x hx), hkX x (hτ'X x hx)]
 
 /-- Ending the dead lifetimes of the type arguments of a function pointer whose
     lifetimes are valid changes nothing (layout annotations are left alone). -/
@@ -512,7 +598,7 @@ def FnPtrSig (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (allowDead : Bool)
     (f_d : BC.FunDecl) (τs : List BC.Value) (τ_fn : BC.Value) : Prop :=
   ∃ n C₀ τs_fn τ', τ_fn = .fnPtr n C₀ τs_fn τ' ∧
     ∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
-      BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.allLifetimes τs) ∧
+      BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.lifetimes τs) ∧
       κs.length = f_d.lifetimes.length ∧
       BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn ∧
       (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs)
@@ -563,9 +649,9 @@ theorem self_lftDrop_endDead (Γ : LftCtx) (τ : BC.Value) :
   rwa [BC.Value.mapOptLifetimesNoLayout_id] at h
 
 /-- Ending introduces no lifetime. -/
-theorem not_mem_allLifetimes_endDead {Γ : LftCtx} {x : Lifetime} {τ : BC.Value}
-    (h : x ∉ τ.allLifetimes) : x ∉ (τ.endDeadLifetimes Γ).allLifetimes :=
-  BC.Value.not_mem_allLifetimes_mapOptNoLayout (fun o ho => by
+theorem not_mem_lifetimes_endDead {Γ : LftCtx} {x : Lifetime} {τ : BC.Value}
+    (h : x ∉ τ.lifetimes) : x ∉ (τ.endDeadLifetimes Γ).lifetimes :=
+  BC.Value.not_mem_lifetimes_mapOptNoLayout (fun o ho => by
     by_cases hd : BC.LftDead Γ o
     · rw [if_pos hd] at ho; cases ho
     · rwa [if_neg hd] at ho) τ h
@@ -607,45 +693,86 @@ theorem FnPtrSig.toPermissive {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
   exact ⟨n, C, τs_fn, τ', hτ, βs, κs, hfr, hlen, hs,
     FnPtrSig.permissive_allValid hD hf hβ κs hτc⟩
 
-/-- The signature condition is monotone in the context; in the strict mode no
-    lifetime may die (`hDeadBack`). The lifetimes bound by the signature are
-    chosen afresh for the weaker context (`FunDecl.sig_rename_fresh`). -/
-theorem FnPtrSig.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+/-- **Re-choosing the bound lifetimes of the signature condition** fresh for every
+    lifetime of the type arguments (layout annotations included) and for any `Y`. The
+    renaming may move lifetimes of the layout annotations of the type arguments that the
+    signature captures (`FunDecl.sig_layoutEquivalent_rename`). -/
+theorem FnPtrSig.rechoose {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {f : String} {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d)
-    {τs : List BC.Value} {τ_fn : BC.Value} (hτc : ∀ τ ∈ τs, τ.Closed)
-    (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hDeadBack : allowDead = false →
-      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
-    (h : FnPtrSig D Δ Γ allowDead f_d τs τ_fn) : FnPtrSig D Δ Γ' allowDead f_d τs τ_fn := by
+    {τs : List BC.Value} {τ_fn : BC.Value} (hlτ : τs.length = f_d.typeVars.length)
+    (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (Y : Finset Lifetime)
+    (h : FnPtrSig D Δ Γ allowDead f_d τs τ_fn) :
+    ∃ n C₀ τs_fn τ', τ_fn = .fnPtr n C₀ τs_fn τ' ∧
+      ∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
+        BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.fullLifetimes τs ∪ Y) ∧
+        κs.length = f_d.lifetimes.length ∧
+        BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn ∧
+        (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs)
+          (if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs)).AllValidLifetimes
+            Γ := by
   obtain ⟨n, C, τs_fn, τ', hτ, βs, κs, hfr, hlen, hs, hv⟩ := h
   let K : Finset BC.Lifetime := κs.toFinset.biUnion (fun κ => κ.toList.toFinset)
   obtain ⟨βs', ρ, hfr', hmap, -, -, hfix⟩ :=
-    BC.Fresh.exists_swap (Y := Γ'.lifetimes ∪ BC.Values.allLifetimes τs ∪ K) hfr
-  have hτβ : ∀ x ∈ βs, ∀ v ∈ τs, x ∉ v.allLifetimes := by
+    BC.Fresh.exists_swap (Y := Γ.lifetimes ∪ BC.Values.fullLifetimes τs ∪ Y ∪ K) hfr
+  have hτβ : ∀ x ∈ βs, ∀ v ∈ τs, x ∉ v.lifetimes := fun x hx v hv hxv =>
+    hfr.not_mem hx (Finset.mem_union_right _
+      (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩)))
+  have hτβ' : ∀ x ∈ βs', ∀ v ∈ τs, x ∉ v.fullLifetimes := by
     intro x hx v hv hxv
-    exact hfr.not_mem hx (Finset.mem_union_right _
-      (BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩)))
-  have hτβ' : ∀ x ∈ βs', ∀ v ∈ τs, x ∉ v.allLifetimes := by
-    intro x hx v hv hxv
-    exact hfr'.not_mem hx (Finset.mem_union_left _ (Finset.mem_union_right _
-      (BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩))))
+    exact hfr'.not_mem hx (Finset.mem_union_left _ (Finset.mem_union_left _
+      (Finset.mem_union_right _
+        (BC.Values.mem_foldl_fullLifetimes_iff.mpr (Or.inr ⟨v, hv, hxv⟩)))))
   have hκβ' : ∀ x ∈ βs', some x ∉ κs := by
     intro x hx hκ
     exact hfr'.not_mem hx (Finset.mem_union_right _
       (Finset.mem_biUnion.mpr ⟨some x, List.mem_toFinset.mpr hκ, by simp⟩))
-  have hsig := BC.FunDecl.sig_rename_fresh f_d ρ hmap hfix hκβ' hτβ' hτβ
+  have hwL : ∀ τ ∈ τs, τ.WellFormedLayout D Δ.toBC := fun τ hτ => (hwτ τ hτ).toLayout
+  have hLE := BC.FunDecl.sig_layoutEquivalent_rename hD hf ρ hmap hfix hκβ' hτβ' hτβ hlτ hwL
+  have hw₁ := BC.FunDecl.sig_wellFormedLayout hD hf βs κs hlτ hwL
+  have hw₂ := BC.FunDecl.sig_wellFormedLayout hD hf βs' (κs.map (Option.map ρ)) hlτ hwL
+  have hback := (hLE.subtypeRecCS hD .shared Δ.toBC Γ ∅ (hw₁.closed _) (hw₂.closed _)
+    hw₁.toL hw₂.toL).2
   refine ⟨n, C, τs_fn, τ', hτ, βs', κs.map (Option.map ρ),
-    hfr'.mono (fun x hx => Finset.mem_union_left _ hx), by simpa using hlen,
-    by rw [hsig]; exact hs.mono hΓΓ', ?_⟩
+    hfr'.mono Finset.subset_union_left, by simpa using hlen, .transRule hback hs, ?_⟩
   cases allowDead with
   | false =>
       simp only [Bool.false_eq_true, if_false] at hv ⊢
-      rw [hsig]
+      rw [← BC.Value.allValid_eraseLayout_iff,
+        ← f_d.sig_eraseLayout_rename ρ hmap hfix hκβ' hτβ' hτβ, BC.Value.allValid_eraseLayout_iff]
+      exact hv
+  | true =>
+      simp only [if_true]
+      have hfrΓ := hfr'.mono (Finset.subset_union_left.trans (Finset.subset_union_left.trans
+        Finset.subset_union_left))
+      exact FnPtrSig.permissive_allValid hD hf (hfrΓ.1 ▸ hfrΓ) _ fun τ hτ => (hwτ τ hτ).closed
+
+/-- The signature condition is monotone in the context; in the strict mode no
+    lifetime may die (`hDeadBack`). The lifetimes bound by the signature are
+    chosen afresh for the weaker context (`FnPtrSig.rechoose`). -/
+theorem FnPtrSig.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {allowDead : Bool} {f : String} {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d)
+    {τs : List BC.Value} {τ_fn : BC.Value} (hlτ : τs.length = f_d.typeVars.length)
+    (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hDeadBack : allowDead = false →
+      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
+    (h : FnPtrSig D Δ Γ allowDead f_d τs τ_fn) : FnPtrSig D Δ Γ' allowDead f_d τs τ_fn := by
+  obtain ⟨n, C, τs_fn, τ', hτ, βs, κs, hfr, hlen, hs, hv⟩ :=
+    FnPtrSig.rechoose hD hf hlτ hwτ Γ'.lifetimes h
+  refine ⟨n, C, τs_fn, τ', hτ, βs, κs, hfr.mono fun x hx => ?_, hlen, hs.mono hΓΓ', ?_⟩
+  · rcases Finset.mem_union.mp hx with hx | hx
+    · exact Finset.mem_union_right _ hx
+    · exact Finset.mem_union_left _ (Finset.mem_union_right _
+        (BC.Values.lifetimes_subset_fullLifetimes τs hx))
+  cases allowDead with
+  | false =>
+      simp only [Bool.false_eq_true, if_false] at hv ⊢
       exact hv.mono (live_of_deadBack (hDeadBack rfl))
   | true =>
       simp only [if_true]
-      have hfrΓ := hfr'.mono (Finset.subset_union_left.trans Finset.subset_union_left)
-      exact FnPtrSig.permissive_allValid hD hf (hfrΓ.1 ▸ hfrΓ) _ hτc
+      have hfrΓ := hfr.mono (Finset.subset_union_right (s₁ := Γ.lifetimes ∪
+        BC.Values.fullLifetimes τs))
+      exact FnPtrSig.permissive_allValid hD hf (hfrΓ.1 ▸ hfrΓ) _ fun τ hτ => (hwτ τ hτ).closed
 
 /-- The forget clause of a type argument of a function pointer: it is forgettable
     assuming the constraints `C₀` of the pointer, opened at lifetimes fresh for
@@ -656,14 +783,48 @@ def FnPtrForget (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
     BC.Forgettable D Δ.toBC (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀))
       ∅ false τ
 
-/-- The forget clause survives context weakening. -/
-theorem FnPtrForget.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {n : Nat}
-    {C₀ : List BC.LftVarConstraint} {X : Finset BC.Lifetime} {τ : BC.Value}
-    (hle : BC.Ctx.Le Γ Γ') (hτX : ∀ x ∈ τ.allLifetimes, x ∈ X)
+/-- The forget clause survives context weakening. The opened lifetimes are chosen
+    afresh for the weaker context; renaming them may change the layout annotations of
+    the well-formed `τ`, which forgettability ignores (`forgettable_mapOpt_agree`). -/
+theorem FnPtrForget.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {n : Nat} {C₀ : List BC.LftVarConstraint} {X : Finset BC.Lifetime} {τ : BC.Value}
+    (hle : BC.Ctx.Le Γ Γ') (hw : τ.WellFormed D Δ.toBC) (hτX : ∀ x ∈ τ.lifetimes, x ∈ X)
     (hCX : ∀ x ∈ BC.LftVarConstraint.lifetimes C₀, x ∈ X)
     (h : FnPtrForget D Δ Γ n C₀ X τ) : FnPtrForget D Δ Γ' n C₀ X τ := by
   obtain ⟨βs, hfr, hF⟩ := h
-  exact BC.Forgettable.extend_ctxLe hle hτX hCX hfr hF
+  obtain ⟨βs', hfr', hτ⟩ := forgettable_extend_rechoose hD Γ'.lifetimes hw hτX hCX hfr hF
+  have hβΓ : ∀ β ∈ βs', β ∉ Γ.live := by
+    intro β hβ hl
+    have hΓ : β ∈ Γ.lifetimes := by
+      simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)
+    exact hfr'.not_mem hβ (Finset.mem_union_left _ (Finset.mem_union_left _ hΓ))
+  refine ⟨βs', hfr'.mono (fun x hx => ?_), hτ.mono (hle.extend hβΓ _)⟩
+  rcases Finset.mem_union.mp hx with hx | hx
+  · exact Finset.mem_union_right _ hx
+  · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
+
+/-- The forget clause survives a change between two contexts deriving the same
+    orderings, which have the same lifetimes. -/
+theorem FnPtrForget.mono_equiv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {n : Nat} {C₀ : List BC.LftVarConstraint} {X : Finset BC.Lifetime} {τ : BC.Value}
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
+    (h : FnPtrForget D Δ Γ n C₀ X τ) : FnPtrForget D Δ Γ' n C₀ X τ := by
+  obtain ⟨βs, hfr, hF⟩ := h
+  have liveOf : ∀ {A B : LftCtx}, BC.Ctx.Le B A → ∀ a, BC.LftLive A a → BC.LftLive B a := by
+    intro A B hBA a ha
+    by_contra hn
+    cases hBA.2 a hn with
+    | mem hd => exact hd ha
+  have hlfts : Γ'.lifetimes = Γ.lifetimes := by
+    ext x
+    rw [BC.LftCtx.mem_lifetimes_iff_live, BC.LftCtx.mem_lifetimes_iff_live]
+    exact ⟨liveOf hΓΓ' x, liveOf hΓ'Γ x⟩
+  have hβΓ : ∀ β ∈ βs, β ∉ Γ.live := by
+    intro β hβ hl
+    have hΓ : β ∈ Γ.lifetimes := by
+      simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)
+    exact hfr.not_mem hβ (Finset.mem_union_left _ hΓ)
+  exact ⟨βs, by rwa [hlfts], hF.mono (hΓΓ'.extend hβΓ _)⟩
 
 /-- The conditions marked (*) of the function-pointer well-formedness on the
     type arguments `τs`, for a given type instantiation, the pinned initial
@@ -675,7 +836,7 @@ def FnPtrStar (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (f_d : BC.FunDecl)
     ∀ γ, Γ.fresh γ → ∀ j τ_j, τs[j]? = some τ_j →
       ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Value),
         BC.Fresh n βs'
-          (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.allLifetimes ∪ τ'_j.allLifetimes) ∧
+          (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.lifetimes ∪ τ'_j.lifetimes) ∧
         τ'_j = BC.Value.replaceDead
           (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) γ τ_j ∧
         BC.Value.WellFormed D Δ.toBC τ'_j ∧
@@ -734,7 +895,7 @@ theorem Value.WellFormed.fnPtr_forget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     {n : Nat} {C₀ : List BC.LftVarConstraint} {τs_fn : List BC.Value} {τ' : BC.Value}
     (heq : τ_fn_0 = .fnPtr n C₀ τs_fn τ') :
     ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
-      FnPtrForget D Δ Γ n C₀ (τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) τ_j := by
+      FnPtrForget D Δ Γ n C₀ (τ_fn_0.lifetimes ∪ BC.Values.lifetimes τs) τ_j := by
   obtain ⟨f_d', hf', -, n', C', τs', τ'', heq', -, -, -, -, -, -, hforget, -⟩ := h
   have he : f_d' = f_d := Option.some.inj (hf'.symm.trans hf)
   subst he
@@ -756,8 +917,8 @@ theorem Value.WellFormed.fnPtr_of_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
     (hsig : FnPtrSig D Δ Γ' allowDead' f_d τs τ_fn_0)
     (hforget : ∀ n C₀ τs_fn τ', τ_fn_0 = .fnPtr n C₀ τs_fn τ' →
       ∀ (j : Nat) (τ_j : BC.Value), τs[j]? = some τ_j →
-      FnPtrForget D Δ Γ n C₀ (τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) τ_j →
-      FnPtrForget D Δ Γ' n C₀ (τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) τ_j)
+      FnPtrForget D Δ Γ n C₀ (τ_fn_0.lifetimes ∪ BC.Values.lifetimes τs) τ_j →
+      FnPtrForget D Δ Γ' n C₀ (τ_fn_0.lifetimes ∪ BC.Values.lifetimes τs) τ_j)
     (hstar : FnPtrStar D Δ Γ' f_d τ_fn_0
       (if allowDead' then τs.map (BC.Value.endDeadLifetimes Γ') else τs))
     (hpin : BC.SharedSubtype D Δ.toBC Γ' τ_fn_0 τ_fn) :
@@ -792,7 +953,7 @@ theorem FnPtrSig.validArgs {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hw₀ : BC.Value.WellFormed D Δ.toBC τ_fn_0) (hv₀ : τ_fn_0.AllValidLifetimes Γ) :
     ∃ n C₀ τs_fn τ', τ_fn_0 = .fnPtr n C₀ τs_fn τ' ∧
       ∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
-        BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.allLifetimes τs) ∧
+        BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.lifetimes τs) ∧
         κs.length = f_d.lifetimes.length ∧
         BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn_0 ∧
         (f_d.sig βs κs τs).AllValidLifetimes Γ ∧
@@ -2242,21 +2403,16 @@ theorem Value.WellFormed.fnPtr_mono_equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α 
     simp only [BC.Value.endDeadLifetimes, hdead]
   refine Value.WellFormed.fnPtr_of_star hf hwf
     ((hwf.fnPtr_sig0 hf).mono_equiv hΓΓ' hΓ'Γ)
-    (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
+    (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono_equiv hΓΓ' hΓ'Γ) ?_
     (hwf.fnPtr_pin.1.mono hΓΓ')
-  · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
-      (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
-  · subst heq
-    simp only [BC.Value.allLifetimes, Finset.mem_union]
-    exact Or.inl (Or.inl (Or.inl hx))
   rw [hend]
   exact hstar.mono_equiv hΓΓ' hΓ'Γ
 
 /-- A lifetime `x` reached by a lifetime map only from `x` itself does not occur
     after the map when it does not occur before (layout annotations included). -/
-theorem not_mem_allLifetimes_mapOpt {g : Option Lifetime → Option Lifetime}
+theorem not_mem_lifetimes_mapOpt {g : Option Lifetime → Option Lifetime}
     {x : Lifetime} (hg : ∀ o, g o = some x → o = some x) (τ : BC.Value)
-    (h : x ∉ τ.allLifetimes) : x ∉ (τ.mapOptLifetimes g).allLifetimes := by
+    (h : x ∉ τ.lifetimes) : x ∉ (τ.mapOptLifetimes g).lifetimes := by
   have hv : ∀ a : Option BC.LftVar, x ∉ BC.LftVar.freeLifetimes a →
       x ∉ BC.LftVar.freeLifetimes (BC.LftVar.mapFree g a) := by
     intro a ha hm
@@ -2296,51 +2452,51 @@ theorem not_mem_allLifetimes_mapOpt {g : Option Lifetime → Option Lifetime}
         ⟨c₀, hc₀, Or.inl h'⟩)) hm
     · exact hv c₀.longer (fun h' => hC (BC.LftVarConstraint.mem_lifetimes_iff.mpr
         ⟨c₀, hc₀, Or.inr h'⟩)) hm
-  have hlist : ∀ (τs : List BC.Value), (∀ τ ∈ τs, x ∉ τ.allLifetimes →
-      x ∉ (τ.mapOptLifetimes g).allLifetimes) →
-      x ∉ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ →
+  have hlist : ∀ (τs : List BC.Value), (∀ τ ∈ τs, x ∉ τ.lifetimes →
+      x ∉ (τ.mapOptLifetimes g).lifetimes) →
+      x ∉ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ →
       x ∉ (τs.map (BC.Value.mapOptLifetimes g)).foldl
-        (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+        (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs ih h hx
-    obtain ⟨τ, hτ, hxτ⟩ := (BC.Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+    obtain ⟨τ, hτ, hxτ⟩ := (BC.Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
       (Finset.notMem_empty x)
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-    exact ih τ₀ hτ₀ (fun h' => h (BC.Values.mem_foldl_allLifetimes_iff.mpr
+    exact ih τ₀ hτ₀ (fun h' => h (BC.Values.mem_foldl_lifetimes_iff.mpr
       (Or.inr ⟨τ₀, hτ₀, h'⟩))) hxτ
   induction τ using BC.Value.induct with
-  | lit | var | symbolic => simp [BC.Value.mapOptLifetimes, BC.Value.allLifetimes]
+  | lit | var | symbolic => simp [BC.Value.mapOptLifetimes, BC.Value.lifetimes]
   | tuple τs ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢; exact hlist τs ih h
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes] at h ⊢; exact hlist τs ih h
   | mutBorrow α p c ihp ihc =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨hv α h.1.1, ihp h.1.2⟩, ihc h.2⟩
   | shrBorrow α τ ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | mutLoan α τ ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | shrLoan α τ ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨hv α h.1, ih h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨⟨⟨hv α h.1.1.1.1, ihp h.1.1.1.2⟩, ihc h.1.1.2⟩, hv β h.1.2⟩, ihf h.2⟩
   | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨⟨hv α h.1.1.1, ihp h.1.1.2⟩, hv β h.1.2⟩, ihf h.2⟩
   | box τ ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢; exact ih h
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes] at h ⊢; exact ih h
   | bot τ ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢; exact ih h
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes] at h ⊢; simp
   | adt T αs τs ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       refine ⟨fun hm => ?_, hlist τs ih h.2⟩
       simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at hm
@@ -2349,15 +2505,14 @@ theorem not_mem_allLifetimes_mapOpt {g : Option Lifetime → Option Lifetime}
       simp only [List.mem_toFinset, List.mem_flatMap]
       exact ⟨a, ha, by simpa [BC.LftVar.freeLifetimes] using h'⟩
   | cons T n τs υs ihτ ihυ =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
-        not_or] at h ⊢
-      exact ⟨hlist τs ihτ h.1, hlist υs ihυ h.2⟩
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes] at h ⊢
+      exact hlist υs ihυ h
   | fnPtr n C τs τ ihs ih =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨⟨hC C h.1.1, hlist τs ihs h.1.2⟩, ih h.2⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union,
+      simp only [BC.Value.mapOptLifetimes, BC.Value.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
 
@@ -2477,7 +2632,7 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
         simp only [hu, Option.map_some, Option.some.injEq] at hj
         exact ⟨u, rfl, hj.symm⟩
   have hulive := BC.Value.lifetimes_allLive (hval u (List.mem_of_getElem? hu))
-  obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C₀)
+  obtain ⟨hCv, -, -⟩ := BC.Value.lifetimes_fnPtr_components (n := n) (C := C₀)
     (τs := τs_fn) (τ := τ')
   rw [← heq] at hCv
   have hγΓ' : γ ∉ Γ'.live := BC.LftCtx.fresh_iff.mp hγ
@@ -2488,20 +2643,21 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
   simp only [Finset.mem_union, Finset.mem_singleton, not_or,
     BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
   obtain ⟨⟨hγ₀Γ, hγ₀Γ'⟩, hγ₀γ⟩ := hγ₀X
-  obtain ⟨βs₀, v, hfr₀, hinst₀, hw, hmove, hcopy, hforget₀⟩ :=
+  obtain ⟨βs₀, v₀, hfr₀, hinst₀, hw₀, hmove₀, hcopy₀, hforget₀⟩ :=
     hfresh n C₀ τs_fn τ' heq γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀Γ) j u hu
-  obtain ⟨βs, hfr, hinst, hforget⟩ := gammaClause_rechoose (D := D) (Δ := Δ.toBC) (Γ := Γ)
-    (γ := γ₀) (X := τ_fn_0.allLifetimes ∪ v.allLifetimes) (Γ'.lifetimes ∪ {γ})
-    (P := f_d.forgetClause j = true)
+  obtain ⟨βs, v, hfr, hinst, hvv₀, hw, hmove, hcopy, hforget⟩ := gammaClause_rechoose hD
+    (Δ := Δ.toBC) (Γ := Γ) (γ := γ₀) (X := τ_fn_0.lifetimes ∪ v₀.lifetimes)
+    (Γ'.lifetimes ∪ {γ}) (P := f_d.forgetClause j = true)
     (fun x hx => Finset.mem_union_right _ hx) (fun x hx => Finset.mem_union_left _ (hCv x hx))
-    (by rwa [← Finset.union_assoc]) hinst₀ hforget₀
-  have hβ : ∀ β ∈ βs, β ∉ Γ.live ∧ β ≠ γ₀ ∧ β ∉ τ_fn_0.allLifetimes ∧ β ∉ v.allLifetimes ∧
+    (by rwa [← Finset.union_assoc]) hinst₀ hw₀ hmove₀ hcopy₀ hforget₀
+  have hβ : ∀ β ∈ βs, β ∉ Γ.live ∧ β ≠ γ₀ ∧ β ∉ τ_fn_0.lifetimes ∧ β ∉ v.lifetimes ∧
       β ∉ Γ'.live ∧ β ≠ γ := by
     intro β hβ
     have := hfr.not_mem hβ
     simp only [Finset.mem_union, Finset.mem_singleton, not_or,
       BC.LftCtx.mem_lifetimes_iff_live] at this
-    exact ⟨this.1.1.1, this.1.1.2, this.1.2.1, this.1.2.2, this.2.1, this.2.2⟩
+    exact ⟨this.1.1.1, this.1.1.2, this.1.2.1, fun h => this.1.2.2 (hvv₀ β h), this.2.1,
+      this.2.2⟩
   set E := Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C₀) with hE
   set E' := Γ'.extend βs (BC.LftVarConstraint.openFree (βs.map some) C₀) with hE'
   have hEE' : BC.Ctx.Le E E' := hΓΓ'.extend (fun β hb => (hβ β hb).1) _
@@ -2582,10 +2738,10 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
       rw [hσγ₀]
       exact hbelow l hl
   -- every lifetime of the source instance is `γ₀` or live in `E`
-  have hφv : ∀ α ∈ v.allLifetimes, ∃ β, φ (some α) = some β := by
+  have hφv : ∀ α ∈ v.lifetimes, ∃ β, φ (some α) = some β := by
     intro α hα
     rw [hinst] at hα
-    rcases BC.allLifetimes_replaceDead hα with rfl | ⟨-, hnd⟩
+    rcases BC.lifetimes_replaceDead hα with rfl | ⟨-, hnd⟩
     · exact ⟨σ α, hφ α hγ₀F⟩
     · refine ⟨σ α, hφ α (hEF α ?_)⟩
       by_contra hn
@@ -2606,7 +2762,7 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
   · exact hxΓ' hm
   · exact hxγ hm
   · exact hxF hm
-  · refine not_mem_allLifetimes_mapOpt (fun o ho => ?_) v hxv hm
+  · refine not_mem_lifetimes_mapOpt (fun o ho => ?_) v hxv hm
     rcases o with _ | a
     · simp [φ, BC.keepIn] at ho
     · by_cases ha : a ∈ F
@@ -2618,27 +2774,6 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
         · simp only [σ, if_neg hca] at ho
           rw [ho]
       · simp [φ, BC.keepIn, ha] at ho
-
-/-- **Forgettability ignores the lifetimes of the layout annotations.** Two lifetime
-    maps which agree on the lifetimes of `τ` outside its layout annotations (the type
-    carried by a bottom, the type arguments of a constructor application), and on `∅`
-    unless `τ` has no `∅` there, give images of `τ` which are forgettable together. -/
-theorem forgettable_mapOpt_agree {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    {Ξ : LftCtx} {τ : BC.Value} {k₁ k₂ : Option Lifetime → Option Lifetime}
-    (hw : τ.WellFormed D Δ)
-    (hlft : ∀ x ∈ τ.lifetimes, k₁ (some x) = k₂ (some x))
-    (h0 : k₁ none = k₂ none ∨ ∃ Ξ' : LftCtx, τ.AllLiveLifetimes Ξ')
-    (h : BC.Forgettable D Δ Ξ ∅ false (τ.mapOptLifetimes k₁)) :
-    BC.Forgettable D Δ Ξ ∅ false (τ.mapOptLifetimes k₂) := by
-  have hw₁ := BC.Value.wellFormed_mapOptLifetimes hD k₁ hw
-  have hw₂ := BC.Value.wellFormed_mapOptLifetimes hD k₂ hw
-  have he : BC.Value.LayoutEquivalent D (τ.mapOptLifetimes k₁) (τ.mapOptLifetimes k₂) := by
-    rcases h0 with h0 | ⟨Ξ', hΞ'⟩
-    · exact BC.Value.layoutEquivalent_mapOptLifetimes_agree hD τ k₁ k₂ Ξ hw.toL hw.closed hlft
-        (Or.inl h0)
-    · exact BC.Value.layoutEquivalent_mapOptLifetimes_agree hD τ k₁ k₂ Ξ' hw.toL hw.closed hlft
-        (Or.inr hΞ')
-  exact BC.Forgettable.of_subtypeRecCS (he.subtype hD Δ Ξ ∅ hw₁ hw₂).2 h
 
 /-- Context weakening preserves the well-formedness of a function pointer, in both
     modes. In the strict mode no lifetime dies (`hDeadBack`), which the signature
@@ -2655,15 +2790,17 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
     (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ' Α allowDead := by
   obtain ⟨f_d, hf, -⟩ := id hwf
   have hstar := Value.WellFormed.fnPtr_star hf hwf
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hwfs, -⟩ := id hwf
+  obtain ⟨f_d', hf', hlτ, -, -, -, -, -, -, -, hwfs, -⟩ := id hwf
+  obtain rfl : f_d' = f_d := Option.some.inj (hf'.symm.trans hf)
   refine Value.WellFormed.fnPtr_of_star hf hwf
-    ((hwf.fnPtr_sig0 hf).mono hD hf (fun τ hτ => (hwfs τ hτ).closed) hΓΓ' hDeadBack)
-    (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
+    ((hwf.fnPtr_sig0 hf).mono hD hf hlτ hwfs hΓΓ' hDeadBack)
+    (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hD hΓΓ'
+      (hwfs τ_j (List.mem_of_getElem? hj)) (fun x hx => ?_) (fun x hx => ?_)) ?_
     (hwf.fnPtr_pin.1.mono hΓΓ')
-  · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
+  · exact Finset.mem_union_right _ (BC.Values.mem_foldl_lifetimes_iff.mpr
       (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
   · subst heq
-    simp only [BC.Value.allLifetimes, Finset.mem_union]
+    simp only [BC.Value.lifetimes, Finset.mem_union]
     exact Or.inl (Or.inl (Or.inl hx))
   have hS : (if allowDead then τs.map (BC.Value.endDeadLifetimes Γ') else τs) =
       (if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs).map

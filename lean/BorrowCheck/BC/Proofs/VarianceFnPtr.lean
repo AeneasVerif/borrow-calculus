@@ -170,7 +170,7 @@ theorem WfVariance.extendLfts {D : DeclCtx} {γs : List Lifetime} :
       have hwv : WfVariance D p T_d (.fnPtr n C fs f₀) := .fnPtr rfl hfr hfs hf₀ hcl hC
       simp only [Value.nodes] at hN
       obtain ⟨βs, hβ⟩ := Fresh.exists (T_d.boundLifetimes ∪ γs.toFinset ∪
-        (Value.fnPtr n C fs f₀).allLifetimes) n
+        (Value.fnPtr n C fs f₀).lifetimes) n
       obtain ⟨hfs', hf₀', hcl', hC'⟩ := WfVariance.fnPtr_forall hwv (βs' := βs)
         (hβ.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
       refine .fnPtr rfl (hβ.mono fun x hx => ?_) (fun k hk => ?_) ?_ hcl'
@@ -311,7 +311,7 @@ theorem Value.tyvars_openLft_eq (βs : List (Option Lifetime)) :
     the extended declaration. -/
 theorem Value.substDecl_openBody_extendOpt {T_d : TypeDecl} {γs : List Lifetime}
     (hT : ∀ γ ∈ γs, γ ∉ T_d.boundLifetimes) {x : Value}
-    (hx : ∀ γ ∈ γs, γ ∉ x.allLifetimes) (αs : List (Option Lifetime)) {τs : List Value}
+    (hx : ∀ γ ∈ γs, γ ∉ x.fullLifetimes) (αs : List (Option Lifetime)) {τs : List Value}
     (hτs : ∀ τ ∈ τs, τ.Closed) :
     (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
         (τs.map (Value.shiftLft 0))).openBody (γs.map some) =
@@ -407,7 +407,7 @@ theorem Value.substDecl_fnPtr_eq (T : TypeDecl) (m : Nat) (C : List LftVarConstr
 /-- Opening the components of an instantiated function pointer. -/
 theorem fnPtr_inst_rw {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value}
     {f₀ : Value} {βs : List Lifetime} (hT : ∀ γ ∈ βs, γ ∉ T_d.boundLifetimes)
-    (hγ : ∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes)
+    (hγ : ∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).fullLifetimes)
     (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀))
     (αs : List (Option Lifetime)) {τs : List Value} (hτs : ∀ v ∈ τs, v.Closed) :
     LftVarConstraint.openFree (βs.map some)
@@ -419,7 +419,7 @@ theorem fnPtr_inst_rw {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} 
         (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d x βs αs τs) ∧
     (f₀.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
         (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d f₀ βs αs τs := by
-  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := m) (C := C₀)
+  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.fullLifetimes_fnPtr_components (n := m) (C := C₀)
     (τs := fs) (τ := f₀)
   have hC : ∀ γ ∈ βs, γ ∉ LftVarConstraint.lifetimes C₀ := fun γ hb hm => hγ γ hb (hCv γ hm)
   exact ⟨LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αs,
@@ -479,7 +479,7 @@ theorem TypeDecl.lftArg_replArgs {T_d : TypeDecl} {ηs : List Lifetime}
 theorem Value.substDecl_mapOpt_repl {T_d : TypeDecl} {ηs : List Lifetime}
     (g : Option Lifetime → Option Lifetime)
     {τ : Value} (hne : τ.noEmptyLifetime)
-    (hS : τ.allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset) (αs : List (Option Lifetime))
+    (hS : τ.fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset) (αs : List (Option Lifetime))
     (τs : List Value) :
     (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).mapOptLifetimes g =
       τ.substDecl (T_d.extendLfts ηs) ((T_d.replArgs ηs g αs).map LftVar.ofOpt)
@@ -563,7 +563,7 @@ def FnPrem (P : LftCtx → Value → Value → Prop) (X : LftCtx) (T : TypeDecl)
     (C : List LftVarConstraint) (fs : List Value) (f₀ : Value)
     (αs αt : List (Option Lifetime)) (τs τt : List Value) (γs : List Lifetime) : Prop :=
   (∀ γ ∈ γs, γ ∉ T.boundLifetimes) ∧
-  (∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).allLifetimes) ∧
+  (∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).fullLifetimes) ∧
   LftVarConstraint.Closed (LftVarConstraint.openBody (γs.map some) C) ∧
   (∀ c ∈ LftVarConstraint.openFree (γs.map some) C,
     LftLe (X.extend γs (fnCx T C γs αt))
@@ -586,7 +586,7 @@ theorem fnPtr_substDecl_prems (P : LftCtx → Value → Value → Prop) {Γ : Lf
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     {αs αt : List (Option Lifetime)} {τs τt : List Value}
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
-    (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
+    (hS : (Value.fnPtr n C fs f₀).fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime) (γ : Lifetime) (βs : List Lifetime)
     (hprem : FnPrem P (Γ.freshBelow γ) (T_d.extendLfts ηs) n C fs f₀
       (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
@@ -730,11 +730,11 @@ theorem fnPtr_substDecl_core (P : LftCtx → Value → Value → Prop) {Q : Prop
     {f₀ : Value} {αs αt : List (Option Lifetime)} {τs τt : List Value}
     (rule : ∀ {γ : Lifetime} {C₀ C₁ : List LftVarConstraint}
       {τs₀ τs₁ : List Value} {τ₀ τ₁ : Value} {βs : List Lifetime},
-      γ ∉ Γ.lifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes →
+      γ ∉ Γ.lifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes →
       Value.replaceDead Γ γ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs) = .fnPtr n C₀ τs₀ τ₀ →
       Value.replaceDead Γ γ ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) = .fnPtr n C₁ τs₁ τ₁ →
       τs₀.length = τs₁.length →
-      Fresh n βs ((Γ.freshBelow γ).lifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+      Fresh n βs ((Γ.freshBelow γ).lifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪ ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₁) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) →
       ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C₁)).SatisfiesList
@@ -745,34 +745,34 @@ theorem fnPtr_substDecl_core (P : LftCtx → Value → Value → Prop) {Q : Prop
       P ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C₁))
         (τ₀.openBody (βs.map some)) (τ₁.openBody (βs.map some)) → Q)
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
-    (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
+    (hS : (Value.fnPtr n C fs f₀).fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
     (L : Finset Lifetime)
     (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes → ∀ γs,
       Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes) →
       FnPrem P (Γ.freshBelow γ) (T_d.extendLfts ηs) n C fs f₀
         (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
         (τs.map (Value.mapOptLifetimes (Γ.substDead γ)))
         (τt.map (Value.mapOptLifetimes (Γ.substDead γ))) γs) : Q := by
   obtain ⟨γ, hγ⟩ := Infinite.exists_notMem_finset (L ∪ Γ.lifetimes ∪
-    ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-    ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes)
+    ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+    ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes)
   obtain ⟨βs, hβ⟩ := Fresh.exists (L ∪ (Γ.freshBelow γ).lifetimes ∪
-    ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-    ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) n
+    ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+    ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes) n
   have h := fnPtr_substDecl_prems P hcs hct hS hne γ βs (hprem γ hγ βs hβ)
     (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _)
   replace hγ : γ ∉ Γ.lifetimes ∪
-      ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-      ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes :=
+      ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+      ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes :=
     fun hm => hγ (by simp only [Finset.mem_union] at hm ⊢; tauto)
   replace hβ := hβ.mono (Y := (Γ.freshBelow γ).lifetimes ∪
-      ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-      ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes)
+      ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+      ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes)
     (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
   have hrd : ∀ (as : List (Option Lifetime)) (ts : List Value),
       Value.replaceDead Γ γ ((Value.fnPtr n C fs f₀).substDecl T_d (as.map LftVar.ofOpt) ts) =
@@ -802,14 +802,14 @@ theorem SubtypeM.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     {αs αt : List (Option Lifetime)} {τs τt : List Value} (L : Finset Lifetime)
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
-    (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
+    (hS : (Value.fnPtr n C fs f₀).fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
     (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes → ∀ γs,
       Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes) →
       FnPrem (fun X a b => SubtypeM D Δ X ∅ .fnptr a b) (Γ.freshBelow γ) (T_d.extendLfts ηs)
         n C fs f₀
         (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
@@ -828,14 +828,14 @@ theorem SharedSubtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     {αs αt : List (Option Lifetime)} {τs τt : List Value} (L : Finset Lifetime)
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
-    (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
+    (hS : (Value.fnPtr n C fs f₀).fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
     (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes → ∀ γs,
       Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes) →
       FnPrem (fun X a b => SubtypeM D Δ X ∅ .fnptr a b) (Γ.freshBelow γ) (T_d.extendLfts ηs)
         n C fs f₀
         (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
@@ -850,14 +850,14 @@ theorem Subtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     {αs αt : List (Option Lifetime)} {τs τt : List Value} (L : Finset Lifetime)
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
-    (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
+    (hS : (Value.fnPtr n C fs f₀).fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
     (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes → ∀ γs,
       Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).fullLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).fullLifetimes) →
       FnPrem (fun X a b => SubtypeM D Δ X ∅ .fnptr a b) (Γ.freshBelow γ) (T_d.extendLfts ηs)
         n C fs f₀
         (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)

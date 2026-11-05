@@ -178,15 +178,15 @@ def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
   (T_d.typeVars.map TyVarBinder.name).toFinset
 
 /-- *Consistency*: every free lifetime and type variable referred to by the
-    constructor fields is bound (`Value.allLifetimes` only collects free
-    lifetimes), no empty lifetime occurs in a field, the lifetime constraints only
+    constructor fields is bound (`Value.lifetimes` only collects free
+    lifetimes, ignoring layout annotations), no empty lifetime occurs in a field, the lifetime constraints only
     relate bound lifetimes, the binders are pairwise distinct, the move and copy
     clauses have the right length, the forgettability and callability clauses only
     name bound type variables, and no symbolic identifier occurs in a field. -/
 def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- every lifetime and type variable of a field is bound
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
-      τ.allLifetimes ⊆ T_d.boundLifetimes ∧
+      τ.lifetimes ⊆ T_d.boundLifetimes ∧
       τ.typeVars ⊆ T_d.boundTypeVars) ∧
   -- no empty lifetime appears in a constructor field
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.noEmptyLifetime) ∧
@@ -329,7 +329,7 @@ inductive WfVariance : DeclCtx → Variance → TypeDecl → Value → Prop wher
   | fnPtr : ∀ {D p T_d} {τ : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ₀ : Value} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
-      Fresh n βs (T_d.boundLifetimes ∪ τ.allLifetimes) →
+      Fresh n βs (T_d.boundLifetimes ∪ τ.lifetimes) →
       (∀ k (hk : k < τs.length),
         WfVariance D p.reverse T_d (τs[k].openBody (βs.map some))) →
       WfVariance D p T_d (τ₀.openBody (βs.map some)) →
@@ -601,7 +601,7 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   (∀ p ∈ f_d.inputs ++ f_d.locals, p.1 ≠ outVar) ∧
   -- everything the *signature* refers to is bound
   (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
-      τ.allLifetimes ⊆ f_d.lifetimes.toFinset ∧
+      τ.lifetimes ⊆ f_d.lifetimes.toFinset ∧
       τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
   -- a local type is layout information only, so its *lifetimes* are left
   -- unconstrained; its type variables must still be bound

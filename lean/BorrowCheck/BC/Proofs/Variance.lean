@@ -751,13 +751,13 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
     (hw : (Value.fnPtr n C fs f₀).WellFormed D T_d.tyVarCtx)
     (ha : (Value.fnPtr n C fs f₀).ArityOk D)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime) :
-    let L : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr n C fs f₀).allLifetimes ∪
+    let L : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr n C fs f₀).fullLifetimes ∪
       (αs.filterMap id).toFinset ∪ (αs'.filterMap id).toFinset ∪
-      (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪
-      (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset
+      (τs.flatMap (fun v => v.fullLifetimes.toList)).toFinset ∪
+      (τs'.flatMap (fun v => v.fullLifetimes.toList)).toFinset
     ∀ γs, Fresh n γs (L ∪ Γ.lifetimes) →
       (∀ γ ∈ γs, γ ∉ T_d.boundLifetimes) ∧
-      (∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).allLifetimes) ∧
+      (∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).fullLifetimes) ∧
       LftVarConstraint.Closed (LftVarConstraint.openBody (γs.map some) C) ∧
       (∀ (C'' : List LftOptConstraint) c,
         c ∈ LftVarConstraint.openFree (γs.map some) C →
@@ -787,7 +787,7 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
   intro γs hγ
   have hγT : ∀ γ ∈ γs, γ ∉ T_d.boundLifetimes := fun γ hb hm =>
     hγ.not_mem hb (by simp only [L, Finset.mem_union]; tauto)
-  have hγP : ∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).allLifetimes := fun γ hb hm =>
+  have hγP : ∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).fullLifetimes := fun γ hb hm =>
     hγ.not_mem hb (by simp only [L, Finset.mem_union]; tauto)
   have hγΓ : ∀ γ ∈ γs, γ ∉ Γ.live := fun γ hb hm =>
     hγ.not_mem hb (by
@@ -803,18 +803,23 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
       have : γ ∈ (αs'.filterMap id).toFinset :=
         List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
       simp only [L, Finset.mem_union]; tauto)
-  have hγτ : ∀ γ ∈ γs, ∀ v ∈ τs, γ ∉ v.allLifetimes := fun γ hb v hv hm =>
+  have hγτ : ∀ γ ∈ γs, ∀ v ∈ τs, γ ∉ v.fullLifetimes := fun γ hb v hv hm =>
     hγ.not_mem hb (by
-      have : γ ∈ (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
+      have : γ ∈ (τs.flatMap (fun v => v.fullLifetimes.toList)).toFinset :=
         List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
       simp only [L, Finset.mem_union]; tauto)
-  have hγτ' : ∀ γ ∈ γs, ∀ v ∈ τs', γ ∉ v.allLifetimes := fun γ hb v hv hm =>
+  have hγτ' : ∀ γ ∈ γs, ∀ v ∈ τs', γ ∉ v.fullLifetimes := fun γ hb v hv hm =>
     hγ.not_mem hb (by
-      have : γ ∈ (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
+      have : γ ∈ (τs'.flatMap (fun v => v.fullLifetimes.toList)).toFinset :=
         List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
       simp only [L, Finset.mem_union]; tauto)
   obtain ⟨hfs', hf₀', hcl', hC'⟩ := WfVariance.fnPtr_forall hwv (βs' := γs)
-    (hγ.mono fun x hx => by simp only [L, Finset.mem_union] at hx ⊢; tauto)
+    (hγ.mono fun x hx => by
+      simp only [L, Finset.mem_union] at hx ⊢
+      rcases hx with hx | hx
+      · tauto
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+          (Value.lifetimes_subset_fullLifetimes _ hx)))))))
   obtain ⟨-, hwfs, hwf₀⟩ := Value.WellFormed.fnPtr_at hok.decls hw hγ.1
   have hαE : ∀ (C'' : List LftOptConstraint) l
       (hl : l < (T_d.extendLfts γs).lifetimes.length),
@@ -849,11 +854,11 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
       rw [hget, TypeDecl.lftArg_extendArgsOpt, TypeDecl.lftArg_extendArgsOpt]
       simp only [if_neg (hγT _ hmem), if_pos hmem]
       exact LftComp.refl_self
-  have hgetD : ∀ {ρs : List Value}, (∀ γ ∈ γs, ∀ v ∈ ρs, γ ∉ v.allLifetimes) →
-      ∀ γ ∈ γs, ∀ a, γ ∉ ((T_d.tyArg ρs a).getD (.var a)).allLifetimes := by
+  have hgetD : ∀ {ρs : List Value}, (∀ γ ∈ γs, ∀ v ∈ ρs, γ ∉ v.fullLifetimes) →
+      ∀ γ ∈ γs, ∀ a, γ ∉ ((T_d.tyArg ρs a).getD (.var a)).fullLifetimes := by
     intro ρs hρ γ hb a
     cases h : T_d.tyArg ρs a with
-    | none => simp [Value.allLifetimes]
+    | none => simp [Value.fullLifetimes]
     | some v => simpa using hρ γ hb v (TypeDecl.tyArg_some_mem h)
   have hτE : ∀ (C'' : List LftOptConstraint),
       VarHyp D Δ (Γ.extend γs C'') (T_d.extendLfts γs) .fnptr τs τs'
@@ -912,21 +917,21 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
     SubstDeclStmtM D Δ Γ T_d m p (.fnPtr n C fs f₀) := by
   intro αs αs' τs τs' hs hα hτ hok hw ha hne
   -- the free lifetimes of the pointer outside the binders of `T_d`
-  let ηs : List Lifetime := ((Value.fnPtr n C fs f₀).allLifetimes \ T_d.boundLifetimes).toList
+  let ηs : List Lifetime := ((Value.fnPtr n C fs f₀).fullLifetimes \ T_d.boundLifetimes).toList
   have hηT : ∀ η ∈ ηs, η ∉ T_d.boundLifetimes :=
     fun η hη => (Finset.mem_sdiff.mp (Finset.mem_toList.mp hη)).2
-  have hηP : ∀ η ∈ ηs, η ∈ (Value.fnPtr n C fs f₀).allLifetimes :=
+  have hηP : ∀ η ∈ ηs, η ∈ (Value.fnPtr n C fs f₀).fullLifetimes :=
     fun η hη => (Finset.mem_sdiff.mp (Finset.mem_toList.mp hη)).1
-  have hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset := by
+  have hS : (Value.fnPtr n C fs f₀).fullLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset := by
     intro x hx
     by_cases hb : x ∈ T_d.boundLifetimes
     · exact Finset.mem_union_left _ hb
     · exact Finset.mem_union_right _ (List.mem_toFinset.mpr
         (Finset.mem_toList.mpr (Finset.mem_sdiff.mpr ⟨hx, hb⟩)))
-  let L' : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr n C fs f₀).allLifetimes ∪
+  let L' : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr n C fs f₀).fullLifetimes ∪
     (αs.filterMap id).toFinset ∪ (αs'.filterMap id).toFinset ∪
-    (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪
-    (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset
+    (τs.flatMap (fun v => v.fullLifetimes.toList)).toFinset ∪
+    (τs'.flatMap (fun v => v.fullLifetimes.toList)).toFinset
   -- the replaced arguments at a fresh `γ`
   have hα₁ : ∀ γ, ∀ l (hl : l < (T_d.extendLfts ηs).lifetimes.length),
       LftComp (Γ.freshBelow γ) ((T_d.extendLfts ηs).lifetimes[l]).variance
@@ -974,7 +979,16 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
         (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
     rw [TypeDecl.tyArg_map_ext, TypeDecl.tyArg_map_ext, Option.getD_map_mapOpt,
       Option.getD_map_mapOpt]
-    exact h₀.fnptr_replaceDead hok.decls hγ
+    have hwArg : ∀ vs : List Value, (∀ v ∈ vs, v.WellFormed D Δ) →
+        T_d.typeVars.length = vs.length →
+        ((T_d.tyArg vs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)).WellFormed
+          D Δ := by
+      intro vs hvs hlen
+      obtain ⟨v, hv⟩ := TypeDecl.tyArg_isSome_of_lt hj' hlen
+      rw [hv]
+      exact hvs v (TypeDecl.tyArg_some_mem hv)
+    exact h₀.fnptr_replaceDead hok.decls (hwArg τs hok.argsWF hok.len)
+      (hwArg τs' hok.argsWF' hok.len') hγ
   have hγL : ∀ {γ : Lifetime} {A B : Finset Lifetime}, γ ∉ L' ∪ Γ.lifetimes ∪ A ∪ B →
       γ ∉ L' ∪ Γ.lifetimes := fun h hm => h (by
     simp only [Finset.mem_union] at hm ⊢
@@ -989,13 +1003,13 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
       (hα₁ γ) (hτR γ (hγlive hγ)) (hok.mapOpt (Γ.substDead γ) ηs) hw ha hne
   -- freshness of an opening for the replaced data
   have hL₁ : ∀ γ, ∀ x, x ∈ (T_d.extendLfts ηs).boundLifetimes ∪
-            (Value.fnPtr n C fs f₀).allLifetimes ∪
+            (Value.fnPtr n C fs f₀).fullLifetimes ∪
             ((T_d.replArgs ηs (Γ.substDead γ) αs).filterMap id).toFinset ∪
             ((T_d.replArgs ηs (Γ.substDead γ) αs').filterMap id).toFinset ∪
             ((τs.map (Value.mapOptLifetimes (Γ.substDead γ))).flatMap
-              (fun v => v.allLifetimes.toList)).toFinset ∪
+              (fun v => v.fullLifetimes.toList)).toFinset ∪
             ((τs'.map (Value.mapOptLifetimes (Γ.substDead γ))).flatMap
-              (fun v => v.allLifetimes.toList)).toFinset ∪ (Γ.freshBelow γ).lifetimes →
+              (fun v => v.fullLifetimes.toList)).toFinset ∪ (Γ.freshBelow γ).lifetimes →
         x ∈ L' ∪ (Γ.freshBelow γ).lifetimes := by
     intro γ x hx
     have hγΓ := LftCtx.mem_lifetimes_freshBelow Γ γ
@@ -1019,24 +1033,24 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
     · rcases TypeDecl.mem_replArgs_substDead ha with h | h
       · exact .inr (h ▸ hγΓ)
       · exact .inl (.inl (.inl (.inr ⟨_, h, rfl⟩)))
-    · rcases Finset.mem_insert.mp (Value.allLifetimes_mapOpt_substDead_subset Γ γ v hx) with
+    · rcases Finset.mem_insert.mp (Value.fullLifetimes_mapOpt_substDead_subset Γ γ v hx) with
         h | h
       · exact .inr (h ▸ hγΓ)
       · exact .inl (.inl (.inr ⟨v, hv, h⟩))
-    · rcases Finset.mem_insert.mp (Value.allLifetimes_mapOpt_substDead_subset Γ γ v hx) with
+    · rcases Finset.mem_insert.mp (Value.fullLifetimes_mapOpt_substDead_subset Γ γ v hx) with
         h | h
       · exact .inr (h ▸ hγΓ)
       · exact .inl (.inr ⟨v, hv, h⟩)
     · exact .inr hx
   have hfr : ∀ γ {γs : List Lifetime} {A B : Finset Lifetime},
       Fresh n γs (L' ∪ (Γ.freshBelow γ).lifetimes ∪ A ∪ B) →
-      Fresh n γs ((T_d.extendLfts ηs).boundLifetimes ∪ (Value.fnPtr n C fs f₀).allLifetimes ∪
+      Fresh n γs ((T_d.extendLfts ηs).boundLifetimes ∪ (Value.fnPtr n C fs f₀).fullLifetimes ∪
           ((T_d.replArgs ηs (Γ.substDead γ) αs).filterMap id).toFinset ∪
           ((T_d.replArgs ηs (Γ.substDead γ) αs').filterMap id).toFinset ∪
           ((τs.map (Value.mapOptLifetimes (Γ.substDead γ))).flatMap
-            (fun v => v.allLifetimes.toList)).toFinset ∪
+            (fun v => v.fullLifetimes.toList)).toFinset ∪
           ((τs'.map (Value.mapOptLifetimes (Γ.substDead γ))).flatMap
-            (fun v => v.allLifetimes.toList)).toFinset ∪ (Γ.freshBelow γ).lifetimes) :=
+            (fun v => v.fullLifetimes.toList)).toFinset ∪ (Γ.freshBelow γ).lifetimes) :=
     fun γ _ _ _ h => h.mono fun x hx => by
       have := hL₁ γ x hx
       simp only [Finset.mem_union] at this ⊢

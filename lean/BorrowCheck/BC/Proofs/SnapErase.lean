@@ -1256,9 +1256,11 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
                     ((U_d.fieldTypes 0 βs₀ υs₀)[k].substDecl T_d (αs.map LftVar.ofOpt) τs) e ∧
                   Subtype D Δ Γ G e (ws[k]'(by rw [← hlen, hlf]; rw [hlf] at hk; exact hk)))
                 (fun k hk => by
+                  obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hv hk
                   obtain ⟨e, he, hs⟩ := ih k (by rw [hlf]; rw [hlf] at hk; exact hk)
-                    (TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk)
-                    (WfDeclTy.fieldType hD hd hv hk) hF G
+                    ((hfe _ _).trans (TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk))
+                    hf' hF G
+                  rw [hfe] at he
                   exact ⟨e, fun _ => ⟨he, hs⟩⟩)
               have hwα := Value.WellFormed.adt_iff.mp hv.wf
               simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]

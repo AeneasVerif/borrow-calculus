@@ -114,7 +114,7 @@ def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : LftCtx)
   (∀ β, β ∉ f_d.lifetimes →
     ¬ BC.LftLive Γ (σ.applyLft β) ∧
     σ.applyLft β ∉ αs ∧
-    (∀ τ ∈ τs, σ.applyLft β ∉ τ.allLifetimes) ∧
+    (∀ τ ∈ τs, σ.applyLft β ∉ τ.lifetimes) ∧
     σ.applyLft β ∉ Ω.lifetimeSet)
 
 /-! ### Statement and block evaluation

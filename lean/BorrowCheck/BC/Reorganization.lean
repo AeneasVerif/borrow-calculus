@@ -162,7 +162,7 @@ inductive Value.noLifetimeFor : LftCtx → Value → Prop where
   | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ : Value} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
+      Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
       LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) →
       (∀ k (hk : k < τs.length),
         noLifetimeFor (Γ.addLives βs) (τs[k].openBody (βs.map some))) →
@@ -315,7 +315,7 @@ inductive Value.EndLifetimes (D : DeclCtx) :
       {C C' : List LftVarConstraint} {τs τs' τs'' : List Value} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
       τ' = .fnPtr n C' τs' τ'₀ →
-      Fresh n βs (Γ.lifetimes ∪ τ.allLifetimes) →
+      Fresh n βs (Γ.lifetimes ∪ τ.lifetimes) →
       Γ' = Γ.addLives βs →
       (hlen : τs.length = τs''.length) →
       (hlen' : τs.length = τs'.length) →
@@ -657,7 +657,7 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       τ = .fnPtr n C τs τ₀ →
       τ' = .fnPtr n C' τs' τ'₀ →
       ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ →
-      Fresh n βs (Γ.lifetimes ∪ τ.allLifetimes) →
+      Fresh n βs (Γ.lifetimes ∪ τ.lifetimes) →
       Γ' = Γ.addLives βs →
       (hlen : τs.length = τs''.length) →
       (hlen' : τs.length = τs'.length) →
@@ -789,7 +789,7 @@ inductive Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value �
       {τs : List Value} {τ : Value} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
       ¬ (Value.fnPtr n C τs τ).HasDeadBorrow D Γ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
+      Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
       (∀ k (hk : k < τs.length),
         StrongEndable D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some))) →
       StrongEndable D Δ (Γ.addLives βs) (τ.openBody (βs.map some)) →

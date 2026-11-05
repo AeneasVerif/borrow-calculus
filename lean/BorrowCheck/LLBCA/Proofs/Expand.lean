@@ -310,7 +310,7 @@ theorem BCValueAllFrozenDeep.expandFn (s : SymbolId) (b : Bool)
     · intro x hx
       simp only [Finset.mem_union] at hx ⊢
       refine hx.imp id (fun hx => ?_)
-      have := BC.Value.allLifetimes_expand s b (.fnPtr n C τs τ) x
+      have := BC.Value.lifetimes_expand s b (.fnPtr n C τs τ) x
       simp only [BC.Value.expandFn] at this
       exact this hx
     · intro τ' hτ'

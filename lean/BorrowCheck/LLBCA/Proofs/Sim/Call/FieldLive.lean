@@ -60,7 +60,7 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
   have hfc : f.ClosedIn [] := BC.TypeDecl.ctor_fields_LC hD hd n hf
   have hne : f.noEmptyLifetime := hD.ctor_noEmptyLifetime hd n hf
   let σ : BC.Subst := ⟨fun α => (T_d.lftArg αs α).getD α, fun a => (T_d.tyArg τs a).getD (.var a)⟩
-  have hlft : ∀ α ∈ f.allLifetimes, T_d.lftArg αs α = some (σ.applyLft α) := by
+  have hlft : ∀ α ∈ f.lifetimes, T_d.lftArg αs α = some (σ.applyLft α) := by
     intro α hα
     obtain ⟨i, hi, he⟩ := lftArg_of_mem_bound (hfl hα) hlenα
     have hlive := hαs _ (List.getElem_mem hi)
@@ -69,13 +69,19 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
       exact hlive.elim
     · rw [hai] at he
       simp only [BC.Subst.applyLft, σ, he, Option.getD_some]
-  have heq : f.subst σ = f.substDecl T_d (αs.map BC.LftVar.ofOpt) τs := by
-    refine subst_eq_substDecl_of_support f (fun α hα => ?_) (fun a ha => ?_)
-    · rw [← BC.TypeDecl.lftArg_map (f := BC.LftVar.ofOpt) rfl, hlft α hα]
+  -- the lifetimes of the layout annotations of `f` need not be bound by `T_d`
+  -- (`TypeDecl.Consistent`), but liveness ignores the annotations
+  have heq : (f.subst σ).eraseLayout =
+      (f.substDecl T_d (αs.map BC.LftVar.ofOpt) τs).eraseLayout := by
+    rw [← eraseLayout_subst_eraseLayout, ← eraseLayout_substDecl_eraseLayout]
+    congr 1
+    refine subst_eq_substDecl_of_support f.eraseLayout (fun α hα => ?_) (fun a ha => ?_)
+    · rw [← BC.TypeDecl.lftArg_map (f := BC.LftVar.ofOpt) rfl,
+        hlft α (BC.Value.fullLifetimes_eraseLayout f α hα)]
       rfl
-    · obtain ⟨j, hj, he⟩ := tyArg_of_mem_bound (hft ha) hlenτ
+    · obtain ⟨j, hj, he⟩ := tyArg_of_mem_bound (hft (typeVars_eraseLayout_subset f a ha)) hlenτ
       simp only [BC.Subst.applyTy, σ, he, Option.getD_some]
-  rw [← heq]
+  rw [← BC.Value.allLive_eraseLayout_iff, ← heq, BC.Value.allLive_eraseLayout_iff]
   have hown := BC.Value.AllValidLifetimes.allLive_of_noEmpty f (BC.Value.allValid_own hfc) hne
   refine BC.Value.AllLiveLifetimes.subst (fun a => ?_) (fun α hα => ?_) (fun a => ?_) hown
   · simp only [σ]
@@ -84,7 +90,7 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
     | some v =>
         obtain ⟨j, -, rfl⟩ := List.getElem_of_mem (BC.TypeDecl.tyArg_mem h)
         exact hcl _ (List.getElem_mem _)
-  · have hα' : α ∈ f.allLifetimes := BC.Value.lifetimes_subset_allLifetimes f hα
+  · have hα' : α ∈ f.lifetimes := hα
     have h := hlft α hα'
     obtain ⟨i, hi, he⟩ := lftArg_of_mem_bound (hfl hα') hlenα
     have hlive := hαs _ (List.getElem_mem hi)

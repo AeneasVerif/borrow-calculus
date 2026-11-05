@@ -68,64 +68,103 @@ theorem Value.EndLifetimes.shrLoan_valid {D : DeclCtx} {Γ : LftCtx}
 theorem Value.EndLifetimes.refl_of_noLifetime (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
     {τ : Value} (hnone : τ.noLifetimeFor Γ) (hwf : τ.WellFormed D Δ) :
     τ.EndLifetimes D Γ τ := by
-  induction hnone with
+  -- by induction on the size: the opening lifetimes of a function pointer are re-chosen
+  -- fresh for the lifetimes of its layout annotations too, so that closing gives it back
+  induction hsz : τ.size using Nat.strong_induction_on generalizing τ Γ with
+  | _ N ih =>
+  subst hsz
+  have ih' : ∀ {Γ' : LftCtx} (τ₁ : Value), τ₁.size < τ.size → τ₁.noLifetimeFor Γ' →
+      τ₁.WellFormed D Δ → τ₁.EndLifetimes D Γ' τ₁ :=
+    fun τ₁ hlt h₁ h₂ => ih _ hlt h₁ h₂ rfl
+  cases hnone with
   | lit hv => subst hv; exact .lit rfl rfl
   | var hv => subst hv; exact .var rfl rfl
   | symbolic hv => subst hv; exact .symbolic rfl rfl
   | bot hv =>
       subst hv
       exact .bot rfl rfl (.refl rfl)
-  | tuple hv _ ih =>
+  | tuple hv hτs =>
       subst hv
       have h := Value.WellFormed.tuple_iff.mp hwf
-      exact .tuple rfl rfl rfl (fun i hi => ih i hi (h _ (List.getElem_mem hi)))
-  | box hv _ ih => subst hv; exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf))
-  | ifThenElse hv _ _ ih₀ ih₁ =>
+      exact .tuple rfl rfl rfl (fun i hi => ih' _
+        (by have := Values.size_getElem_lt hi; simp only [Value.size]; omega)
+        (hτs i hi) (h _ (List.getElem_mem hi)))
+  | box hv h₀ =>
+      subst hv
+      exact .box rfl rfl (ih' _ (by simp only [Value.size]; omega) h₀
+        (Value.WellFormed.box_iff.mp hwf))
+  | ifThenElse hv h₀ h₁ =>
       subst hv
       have h := Value.WellFormed.ifThenElse_iff.mp hwf
-      exact .ifThenElse rfl rfl (ih₀ h.2.1) (ih₁ h.2.2)
-  | mutBorrow hv hα _ _ ihp ihc =>
+      exact .ifThenElse rfl rfl (ih' _ (by simp only [Value.size]; omega) h₀ h.2.1)
+        (ih' _ (by simp only [Value.size]; omega) h₁ h.2.2)
+  | mutBorrow hv hα hp hc =>
       subst hv
       have h := Value.WellFormed.mutBorrow_iff.mp hwf
-      exact .mutBorrow_valid hα (ihp h.2.1) (ihc h.2.2.1)
-  | shrBorrow hv hα _ ih =>
-      subst hv; exact .shrBorrow_valid hα (ih (Value.WellFormed.shrBorrow_iff.mp hwf).1)
-  | mutLoan hv hα _ ih =>
-      subst hv; exact .mutLoan_valid hα (ih (Value.WellFormed.mutLoan_iff.mp hwf).1)
-  | shrLoan hv hα _ ih =>
-      subst hv; exact .shrLoan_valid hα (ih (Value.WellFormed.shrLoan_iff.mp hwf).1)
-  | resBorrow hv hα hβ _ _ ihp ihf =>
+      exact .mutBorrow_valid hα (ih' _ (by simp only [Value.size]; omega) hp h.2.1)
+        (ih' _ (by simp only [Value.size]; omega) hc h.2.2.1)
+  | shrBorrow hv hα h₀ =>
+      subst hv
+      exact .shrBorrow_valid hα (ih' _ (by simp only [Value.size]; omega) h₀
+        (Value.WellFormed.shrBorrow_iff.mp hwf).1)
+  | mutLoan hv hα h₀ =>
+      subst hv
+      exact .mutLoan_valid hα (ih' _ (by simp only [Value.size]; omega) h₀
+        (Value.WellFormed.mutLoan_iff.mp hwf).1)
+  | shrLoan hv hα h₀ =>
+      subst hv
+      exact .shrLoan_valid hα (ih' _ (by simp only [Value.size]; omega) h₀
+        (Value.WellFormed.shrLoan_iff.mp hwf).1)
+  | resBorrow hv hα hβ hp hf =>
       subst hv
       have h := Value.WellFormed.resBorrow_iff.mp hwf
       exact .resBorrow rfl rfl (LftCtx.endLft_eq_self hα).symm (LftCtx.endLft_eq_self hβ).symm
-        (ihp h.2.1) (ihf h.2.2.1)
-  | resLoan hv hα hβ _ _ _ ihp ihc ihf =>
+        (ih' _ (by simp only [Value.size]; omega) hp h.2.1)
+        (ih' _ (by simp only [Value.size]; omega) hf h.2.2.1)
+  | resLoan hv hα hβ hp hc hf =>
       subst hv
       have h := Value.WellFormed.resLoan_iff.mp hwf
       exact .resLoan rfl rfl (LftCtx.endLft_eq_self hα).symm (LftCtx.endLft_eq_self hβ).symm
-        (ihp h.2.2.1) (ihc h.2.2.2.1) (ihf h.2.2.2.2.1)
-  | adt hv hαs _ ih =>
+        (ih' _ (by simp only [Value.size]; omega) hp h.2.2.1)
+        (ih' _ (by simp only [Value.size]; omega) hc h.2.2.2.1)
+        (ih' _ (by simp only [Value.size]; omega) hf h.2.2.2.2.1)
+  | adt hv hαs hτs =>
       subst hv
       have h := (Value.WellFormed.adt_iff.mp hwf).2.1
       exact .adt rfl rfl rfl (fun i hi => (LftCtx.endLft_eq_self (hαs i hi)).symm) rfl
-        (fun j hj => ih j hj (h _ (List.getElem_mem hj)))
-  | cons hv _ ih =>
+        (fun j hj => ih' _ (by have := Values.size_getElem_lt hj; simp only [Value.size]; omega)
+          (hτs j hj) (h _ (List.getElem_mem hj)))
+  | cons hv hυs =>
       subst hv
       have h := Value.WellFormed.cons_iff.mp hwf
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) rfl
-        (fun k hk => ih k hk (h.2.2 _ (List.getElem_mem hk)))
-  | @fnPtr Γ v n C τs τ βs hv hfr hC _ _ ihs ih =>
+        (fun k hk => ih' _ (by have := Values.size_getElem_lt hk; simp only [Value.size]; omega)
+          (hυs k hk) (h.2.2 _ (List.getElem_mem hk)))
+  | @fnPtr _ _ n C τs τ₀ βs₀ hv hfr₀ hC₀ hτs₀ hτ₀ =>
       subst hv
+      have hnone : (Value.fnPtr n C τs τ₀).noLifetimeFor Γ := .fnPtr rfl hfr₀ hC₀ hτs₀ hτ₀
+      -- the opening lifetimes, fresh for the lifetimes of the layout annotations too
+      obtain ⟨βs, hfr'⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).fullLifetimes) n
+      have hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).lifetimes) :=
+        hfr'.mono (Finset.union_subset_union subset_rfl (Value.lifetimes_subset_fullLifetimes _))
       have hnd := hfr.2.1
-      have hβ : ∀ β ∈ βs, β ∉ (Value.fnPtr n C τs τ).allLifetimes := fun β hβ =>
-        hfr.not_mem_right hβ
+      have hβ : ∀ β ∈ βs, β ∉ (Value.fnPtr n C τs τ₀).fullLifetimes := fun β hβ =>
+        hfr'.not_mem_right hβ
+      obtain ⟨hC, hτs, hτ⟩ := hnone.fnPtr_forall hfr
       obtain ⟨-, hwτs, hwτ⟩ := Value.WellFormed.fnPtr_at hD hwf hfr.1
-      obtain ⟨hCl, hτsl, hτl⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
-        (τs := τs) (τ := τ)
+      obtain ⟨hCl, hτsl, hτl⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
+        (τs := τs) (τ := τ₀)
       refine .fnPtr (τs'' := τs.map (·.openBody (βs.map some))) rfl rfl hfr rfl (by simp) rfl
-        (fun k hk => ?_) (fun k hk => ?_) (ih hwτ)
+        (fun k hk => ?_) (fun k hk => ?_)
+        (ih' _ (by rw [Value.size_openBody]; simp only [Value.size]; omega) hτ hwτ)
         (Value.closeBody_openBody hnd fun β hβ' h' => hβ β hβ' (hτl β h')).symm hC.closed ?_
-      · simpa only [List.getElem_map] using ihs k hk (hwτs _ (List.getElem_mem hk))
+      · simp only [List.getElem_map]
+        exact ih' _ (by
+            rw [Value.size_openBody]
+            have := Values.size_getElem_lt hk
+            simp only [Value.size]
+            omega)
+          (hτs _ (List.getElem_mem hk)) (hwτs _ (List.getElem_mem hk))
       · simp only [List.getElem_map]
         exact (Value.closeBody_openBody hnd fun β hβ' h' =>
           hβ β hβ' (hτsl _ (List.getElem_mem hk) β h')).symm
@@ -265,18 +304,18 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
         exact (Value.noLifetimeFor_eraseLayout_iff X).mpr hnl
       have hfr' : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n (LftOptConstraint.closeBody βs
           (endConstraints (Γ.addLives βs) (LftVarConstraint.openFree (βs.map some) C)))
-          τs' (τ''₀.closeBody βs)).allLifetimes) := by
+          τs' (τ''₀.closeBody βs)).lifetimes) := by
         refine Fresh.of_forall hβlen hfr.2.1 fun β hβ' hx => ?_
-        simp only [Value.allLifetimes, Finset.mem_union] at hx
+        simp only [Value.lifetimes, Finset.mem_union] at hx
         rcases hx with hx | (hx | hx) | hx
         · exact hfr.not_mem hβ' (Finset.mem_union_left _ hx)
         · exact LftVarConstraint.not_mem_lifetimes_closeLft hβ' _ hx
-        · obtain ⟨v, hv, hxv⟩ := (Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+        · obtain ⟨v, hv, hxv⟩ := (Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
             (Finset.notMem_empty β)
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
           rw [hcl k (by omega)] at hxv
-          exact Value.not_mem_allLifetimes_closeLft hβ' _ 0 hxv
-        · exact Value.not_mem_allLifetimes_closeLft hβ' _ 0 hx
+          exact Value.not_mem_lifetimes_closeLft hβ' _ 0 hxv
+        · exact Value.not_mem_lifetimes_closeLft hβ' _ 0 hx
       have h₀ := ih
       refine ⟨.fnPtr rfl hfr' ?_ (fun k hk => ?_) (hopenclose τ''₀ h₀.2 h₀.1), ?_⟩
       · rw [LftOptConstraint.closeBody, LftVarConstraint.openBody_closeBody βs hE]

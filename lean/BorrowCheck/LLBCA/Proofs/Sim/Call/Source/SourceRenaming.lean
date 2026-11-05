@@ -15,7 +15,7 @@ theorem callee_rename_realization
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
@@ -27,7 +27,7 @@ theorem callee_rename_realization
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
-    exists_renaming_lift_framed hσlft hfresh hinj (fun α ha => hfixed α (hsig α ha))
+    exists_renaming_lift_framed hσlft hfresh hfull hinj (fun α ha => hfixed α (hsig α ha))
   have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
     intro α ha
     rcases Finset.mem_union.mp ha with ha | ha
@@ -53,7 +53,7 @@ theorem callee_collapse_realization
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
@@ -79,9 +79,9 @@ theorem callee_collapse_realization
     intro γ hg
     have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).1 (he ▸ hg)
     simp only [ρ', if_neg hne]
-  have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.allLifetimes, ρ' γ = γ := by
+  have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.fullLifetimes, ρ' γ = γ := by
     intro τ hτ γ hg
-    have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).2.2.1 τ hτ (he ▸ hg)
+    have hne : γ ≠ σ.applyLft α := fun he => (hfull α ha).1 τ hτ (he ▸ hg)
     simp only [ρ', if_neg hne]
   have hnot' : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
     intro hf
@@ -96,7 +96,7 @@ theorem callee_collapse_realization
   have hmap' : ρ' (σ.applyLft α) = σ.applyLft β := by simp only [ρ', if_pos rfl]
   have hfix' : ∀ γ ≠ σ.applyLft α, ρ' γ = γ :=
     fun γ hg => if_neg hg
-  have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfresh ha
+  have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfull ha
   have hresult := reorganization_collapse_frameTransport hinv hvars hf₀ hmap'
     ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hsaved hretained
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller

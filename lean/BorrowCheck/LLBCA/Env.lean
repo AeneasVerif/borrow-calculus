@@ -216,7 +216,10 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 def lftSetLifetimes (Α : BC.LftSet) : Finset Lifetime :=
   Α.biUnion optionalLifetimeSet
 
-/-- Lifetimes occurring in an LLBC^α value, ignoring bottom and constructor layout annotations. -/
+/-- `lifetimes(v)`: the lifetimes occurring in an LLBC^α value, including the ones of
+    its embedded BC types and ignoring layout annotations (bottom annotations and the
+    lifetime and type arguments of unfolded constructors). -/
+@[typst "plfts" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ _ => ∅
   | .var _ v => v.lifetimes
@@ -274,67 +277,6 @@ def Value.lifetimes : Value → Finset Lifetime
   | .fnPtr _ τs τ_fn τ_fn_0 =>
       τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪ τ_fn.lifetimes ∪ τ_fn_0.lifetimes
   | .ifThenElse _ _ v τ_i_0 τ => v.lifetimes ∪ τ_i_0.lifetimes ∪ τ.lifetimes
-
-/-- `lifetimes(v)`: every lifetime occurring in an LLBC^α value, *including* the
-    ones of a bottom annotation and of every embedded BC type; see
-    `BC.Value.allLifetimes`. -/
-@[typst "plfts" [true] false]
-def Value.allLifetimes : Value → Finset Lifetime
-  | .lit _ _ => ∅
-  | .var _ v => v.allLifetimes
-  | .tuple vs => vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
-  | .mutLoan _ _ α₀ α τ_f τs =>
-      {α₀, α} ∪ τ_f.allLifetimes ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
-      {α₀} ∪ optionalLifetimeSet α ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪ v.allLifetimes
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      optionalLifetimeSet α ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪
-        τ_c_0.allLifetimes ∪ τ_c.allLifetimes
-  | .cyclicMutLoan _ _ Α_c α τ_f τs =>
-      lftSetLifetimes Α_c ∪ optionalLifetimeSet α ∪ τ_f.allLifetimes ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      lftSetLifetimes Α_c ∪ optionalLifetimeSet β ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪
-        τ_c_0.allLifetimes ∪ τ_c.allLifetimes ∪ v.allLifetimes
-  | .virtualMutLoan α₀ α v τ_f τs =>
-      {α₀, α} ∪ v.allLifetimes ∪ τ_f.allLifetimes ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.allLifetimes
-  | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.allLifetimes
-  | .shrBorrow _ α₀ τ₀ α τ =>
-      {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
-  | .adt _ _ _ αs? τs vs =>
-      (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
-        vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
-  | .deadShrBorrow α τ₀ τ => optionalLifetimeSet α ∪ τ₀.allLifetimes ∪ τ.allLifetimes
-  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
-      {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
-        τ_f_0.allLifetimes ∪ τ_f.allLifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .activatedResBorrow α τ_p β τ_f v_b =>
-      optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
-        τ_p.allLifetimes ∪ τ_f.allLifetimes ∪ v_b.allLifetimes
-  | .cyclicResBorrow _ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
-      lftSetLifetimes Α_c ∪ {β₀} ∪ optionalLifetimeSet β ∪ τ_f_0.allLifetimes ∪ τ_f.allLifetimes ∪ τ_p.allLifetimes ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
-      {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
-        v_c.allLifetimes ∪ τ_f.allLifetimes ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
-      optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
-        τ_p.allLifetimes ∪ τ_c.allLifetimes ∪ τ_f.allLifetimes ∪ v_l.allLifetimes
-  | .cyclicResLoan _ _ Α_c β₀ β τ_f τs v_c =>
-      lftSetLifetimes Α_c ∪ {β₀, β} ∪ τ_f.allLifetimes ∪ v_c.allLifetimes ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .box v => v.allLifetimes
-  | .bot none τ => τ.allLifetimes
-  | .bot (some v) τ => τ.allLifetimes ∪ v.allLifetimes
-  | .fnPtr _ τs τ_fn τ_fn_0 =>
-      τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪ τ_fn.allLifetimes ∪
-        τ_fn_0.allLifetimes
-  | .ifThenElse _ _ v τ_i_0 τ => v.allLifetimes ∪ τ_i_0.allLifetimes ∪ τ.allLifetimes
 
 /-- Symbols in all concrete payloads and non-layout BC annotations. -/
 @[typst "symbof" [true] false]
@@ -731,12 +673,12 @@ def Env.loans (Ω : Env) : List LoanId :=
 def Env.loanSet (Ω : Env) : Finset LoanId :=
   Ω.loans.toFinset
 
-/-- `lifetimes(Ω)`: every lifetime occurring in the bound values, including
-    their embedded BC types and bottom layout annotations. -/
+/-- `lifetimes(Ω)`: the lifetimes occurring in the bound values, including
+    their embedded BC types and ignoring layout annotations. -/
 @[typst "plfts" [true] false]
 def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
   Ω.bindings.foldl
-    (fun acc bv => acc ∪ bv.2.allLifetimes) ∅
+    (fun acc bv => acc ∪ bv.2.lifetimes) ∅
 
 /-- The value at binding position `i`.
 

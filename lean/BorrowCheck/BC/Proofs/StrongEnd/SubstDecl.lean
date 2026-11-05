@@ -7,7 +7,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.Reorganization
-public import BorrowCheck.BC.Proofs.EndCongr
+public import BorrowCheck.BC.Proofs.EndReopen
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.HR.DeclExtend
 public import BorrowCheck.BC.Proofs.SubstDeclOpen
@@ -214,25 +214,27 @@ private theorem Value.substDecl_endLifetimesRec :
         Value.shiftLft_of_LC v [] 0 (hok.closed' v hv) (by simp)
     let K : Finset Lifetime := αs.toFinset.biUnion (fun α => α.toList.toFinset)
     obtain ⟨βs, hβ⟩ := Fresh.exists (Γ.lifetimes ∪
-      ((Value.fnPtr n C υs υ).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-      ((Value.fnPtr n C υs υ).substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs').allLifetimes ∪
-      T_d.boundLifetimes ∪ (Value.fnPtr n C υs υ).allLifetimes ∪ Values.allLifetimes τs ∪
-      Values.allLifetimes τs' ∪ K) n
+      ((Value.fnPtr n C υs υ).substDecl T_d (αs.map LftVar.ofOpt) τs).lifetimes ∪
+      ((Value.fnPtr n C υs υ).substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt)
+        τs').fullLifetimes ∪
+      T_d.boundLifetimes ∪ (Value.fnPtr n C υs υ).fullLifetimes ∪ Values.lifetimes τs ∪
+      Values.lifetimes τs' ∪ K) n
     have hβT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes := fun β hb hm =>
       hβ.not_mem hb (by simp only [Finset.mem_union]; tauto)
-    have hβP : ∀ β ∈ βs, β ∉ (Value.fnPtr n C υs υ).allLifetimes := fun β hb hm =>
+    have hβP : ∀ β ∈ βs, β ∉ (Value.fnPtr n C υs υ).fullLifetimes := fun β hb hm =>
       hβ.not_mem hb (by simp only [Finset.mem_union]; tauto)
     have hβA : ∀ β ∈ βs, β ∉
-        ((Value.fnPtr n C υs υ).substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs').allLifetimes :=
+        ((Value.fnPtr n C υs υ).substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt)
+          τs').fullLifetimes :=
       fun β hb hm => hβ.not_mem hb (by simp only [Finset.mem_union]; tauto)
-    have hβτs : ∀ β ∈ βs, ∀ j (hj : j < τs.length), β ∉ τs[j].allLifetimes := fun β hb j hj hm =>
+    have hβτs : ∀ β ∈ βs, ∀ j (hj : j < τs.length), β ∉ τs[j].lifetimes := fun β hb j hj hm =>
       hβ.not_mem hb (by
-        have : β ∈ Values.allLifetimes τs :=
-          Values.mem_foldl_allLifetimes (List.getElem_mem hj) hm
+        have : β ∈ Values.lifetimes τs :=
+          Values.mem_foldl_lifetimes (List.getElem_mem hj) hm
         simp only [Finset.mem_union]; tauto)
     have hβK : ∀ β ∈ βs, β ∉ K := fun β hb hm =>
       hβ.not_mem hb (by simp only [Finset.mem_union]; tauto)
-    obtain ⟨hCv, hυsv, hυv⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+    obtain ⟨hCv, hυsv, hυv⟩ := Value.fullLifetimes_fnPtr_components (n := n) (C := C)
       (τs := υs) (τ := υ)
     have hlenβ : βs.length = n := hβ.1
     obtain ⟨hCcl, hυswf, hυwf⟩ := Value.WellFormedLayout.fnPtr_at hD hwfP hlenβ
@@ -244,7 +246,10 @@ private theorem Value.substDecl_endLifetimesRec :
     have hann' : AnnOk D T_d' Δ₁ Δ τs' := ⟨hann.len, hann.argsWF, hann.vars⟩
     obtain ⟨-, hWs, hWr⟩ := Value.WellFormed.fnPtr_at hD hW hlenβ
     have hends' : ∀ j (hj : j < τs.length), Value.EndLifetimes D Γ' τs[j] (τs'[j]'(by omega)) :=
-      fun j hj => (hends j hj).addLives_fresh fun β hb => hβτs β hb j hj
+      fun j hj => (hends j hj).addLives_fresh hD
+        (Value.WellFormedLayout.iff_closed_L.mpr
+          ⟨hok.closed _ (List.getElem_mem hj), hok.args _ (List.getElem_mem hj)⟩)
+        fun β hb => hβτs β hb j hj
     have hagree : Γ.AgreeOn Γ' K := fun x hx => by
       rw [LftCtx.addLives_live]
       simp only [Finset.mem_union, List.mem_toFinset]
@@ -270,7 +275,7 @@ private theorem Value.substDecl_endLifetimesRec :
         | mem hn => exact hn (by rw [LftCtx.addLives_live]; simp [hb])
     -- opening commutes with instantiation, at the extended declaration
     have hopen : ∀ (γs : List (Option Lifetime)) (ρs : List Value) (w : Value),
-        (∀ x ∈ w.allLifetimes, x ∈ (Value.fnPtr n C υs υ).allLifetimes) →
+        (∀ x ∈ w.fullLifetimes, x ∈ (Value.fnPtr n C υs υ).fullLifetimes) →
         (∀ v ∈ ρs, v.Closed) →
         (w.substDecl T_d ((γs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
           (ρs.map (Value.shiftLft 0))).openBody (βs.map some) =
@@ -311,7 +316,7 @@ private theorem Value.substDecl_endLifetimesRec :
       refine ⟨a, b, by cases c; simp_all, ?_⟩
       rw [ha, hb, TypeDecl.substLftVar_ofOpt, TypeDecl.substLftVar_ofOpt]
     have hfrA : Fresh n βs (Γ.lifetimes ∪
-        ((Value.fnPtr n C υs υ).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes) :=
+        ((Value.fnPtr n C υs υ).substDecl T_d (αs.map LftVar.ofOpt) τs).lifetimes) :=
       hβ.mono fun x hx => by
         clear hann hann' hWs hWr hW
         simp only [Finset.mem_union] at hx ⊢
@@ -336,15 +341,15 @@ private theorem Value.substDecl_endLifetimesRec :
         hw.closed (hWs _ (List.getElem_mem hk')) hok' hann' hlen hends'
     · simp only [List.getElem_map]
       refine (Value.closeBody_openBody hβ.2.1 fun β hb hm => hβA β hb ?_).symm
-      simp only [Value.substDecl, Value.allLifetimes, Finset.mem_union]
-      exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes (List.getElem_mem (by simpa using hk))
+      simp only [Value.substDecl, Value.fullLifetimes, Finset.mem_union]
+      exact Or.inl (Or.inr (Values.mem_foldl_fullLifetimes (List.getElem_mem (by simpa using hk))
         (by simpa only [List.getElem_map] using hm)))
     · rw [hopen αs τs _ hυv hok.closed, hopen (endLftArgs Γ αs) τs' _ hυv hok.closed', ← hext]
       exact (ihopen 0 (βs.map some)).2
         (show (υ.openBody (βs.map some)).WellFormedL D T_d'.boundTyVarCtx from hυwf.toL)
         hυwf.closed hWr hok' hann' hlen hends'
     · refine (Value.closeBody_openBody hβ.2.1 fun β hb hm => hβA β hb ?_).symm
-      simp only [Value.substDecl, Value.allLifetimes, Finset.mem_union]
+      simp only [Value.substDecl, Value.fullLifetimes, Finset.mem_union]
       exact Or.inr hm
     · rw [hconstr αs]
       intro c hc
@@ -366,7 +371,7 @@ private theorem Value.substDecl_endLifetimesRec :
       have hfrC : ∀ β ∈ βs, β ∉ LftVarConstraint.lifetimes (T_d.substConstraints
           (((endLftArgs Γ αs).map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C) :=
         fun β hb hm => hβA β hb (by
-          simp only [Value.substDecl, Value.allLifetimes, Finset.mem_union]
+          simp only [Value.substDecl, Value.fullLifetimes, Finset.mem_union]
           exact Or.inl (Or.inl hm))
       rw [← LftOptConstraint.closeBody_openFree hβ.2.1 hfrC hcl']
       congr 1

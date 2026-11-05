@@ -96,7 +96,7 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {p : Variance}
       rw [Value.substLifetimes_fnPtr]
       refine .fnPtr (βs := βs.map ρ) rfl ?_ (fun k hk => ?_) ?_ ?_ ?_
       · have := hfr.substLifetimes ρ
-        rw [Finset.image_union, ← Value.allLifetimes_substLifetimes,
+        rw [Finset.image_union, ← Value.lifetimes_substLifetimes,
           Value.substLifetimes_fnPtr] at this
         have himg : T_d'.boundLifetimes.image ρ = T_d'.boundLifetimes := by
           ext x
@@ -127,12 +127,93 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {p : Variance}
 
 end perm
 
+/-- `wf_variance` ignores the layout annotations: it holds of every type with the
+    same erasure. -/
+theorem WfVariance.of_eraseLayout_eq {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
+    {τ : Value} (h : WfVariance D p T_d τ) :
+    ∀ {w : Value}, w.eraseLayout = τ.eraseLayout → WfVariance D p T_d w := by
+  induction h with
+  | lit heq => intro w hw; subst heq; exact .lit (Value.eraseLayout_eq_lit hw)
+  | var hi heq hname hvar =>
+      intro w hw; subst heq; exact .var hi (Value.eraseLayout_eq_var hw) hname hvar
+  | tuple heq _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨ws, rfl, hws⟩ := Value.eraseLayout_eq_tuple hw
+      have hlen := List.length_eq_of_map_eraseLayout hws
+      exact .tuple rfl fun i hi =>
+        ih i (by omega) (List.apply_getElem_eq_of_map_eq hws i hi (by omega))
+  | mutBorrow heq hα _ _ ihp ihc =>
+      intro w hw
+      subst heq
+      obtain ⟨p', c', rfl, hp, hc⟩ := Value.eraseLayout_eq_mutBorrow hw
+      exact .mutBorrow rfl hα (ihp hp) (ihc hc)
+  | shrBorrow heq hα _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨τ', rfl, hτ⟩ := Value.eraseLayout_eq_shrBorrow hw
+      exact .shrBorrow rfl hα (ih hτ)
+  | mutLoan heq hα _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨τ', rfl, hτ⟩ := Value.eraseLayout_eq_mutLoan hw
+      exact .mutLoan rfl hα (ih hτ)
+  | resBorrow heq hα hβ _ _ ihp ihf =>
+      intro w hw
+      subst heq
+      obtain ⟨p', f', rfl, hp, hf⟩ := Value.eraseLayout_eq_resBorrow hw
+      exact .resBorrow rfl hα hβ (ihp hp) (ihf hf)
+  | resLoan heq hα hβ _ _ _ ihp ihc ihf =>
+      intro w hw
+      subst heq
+      obtain ⟨p', c', f', rfl, hp, hc, hf⟩ := Value.eraseLayout_eq_resLoan hw
+      exact .resLoan rfl hα hβ (ihp hp) (ihc hc) (ihf hf)
+  | shrLoan heq hα _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨τ', rfl, hτ⟩ := Value.eraseLayout_eq_shrLoan hw
+      exact .shrLoan rfl hα (ih hτ)
+  | box heq _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨τ', rfl, hτ⟩ := Value.eraseLayout_eq_box hw
+      exact .box rfl (ih hτ)
+  | adt heq hd hlenα hlenτ hα _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨ws, rfl, hws⟩ := Value.eraseLayout_eq_adt hw
+      have hlen := List.length_eq_of_map_eraseLayout hws
+      exact .adt rfl hd hlenα (by omega) hα
+        fun j hj => ih j (by omega) (List.apply_getElem_eq_of_map_eq hws j hj (by omega))
+  | cons heq _ ih =>
+      intro w hw
+      subst heq
+      obtain ⟨τs', υs', rfl, hυs⟩ := Value.eraseLayout_eq_cons hw
+      have hlen := List.length_eq_of_map_eraseLayout hυs
+      exact .cons rfl fun k hk =>
+        ih k (by omega) (List.apply_getElem_eq_of_map_eq hυs k hk (by omega))
+  | fnPtr heq hfr _ _ hcl hC ihs ih =>
+      intro w hw
+      subst heq
+      obtain ⟨τs', τ₀', rfl, hτs, hτ₀⟩ := Value.eraseLayout_eq_fnPtr hw
+      have hlen := List.length_eq_of_map_eraseLayout hτs
+      refine .fnPtr rfl ?_ (fun k hk => ihs k (by omega) ?_) (ih ?_) hcl hC
+      · rwa [Value.lifetimes_eq_of_eraseLayout_eq hw]
+      · exact Value.eraseLayout_openBody_congr _
+          (List.apply_getElem_eq_of_map_eq hτs k hk (by omega))
+      · exact Value.eraseLayout_openBody_congr _ hτ₀
+  | bot heq =>
+      intro w hw
+      subst heq
+      obtain ⟨τ', rfl⟩ := Value.eraseLayout_eq_bot hw
+      exact .bot rfl
+
 /-- `wf_variance` of a function pointer holds at every fresh choice of opening
     lifetimes. -/
 theorem WfVariance.fnPtr_forall {D : DeclCtx} {p : Variance}
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ₀ : Value}
     (h : WfVariance D p T_d (.fnPtr n C τs τ₀)) {βs' : List Lifetime}
-    (hfr' : Fresh n βs' (T_d.boundLifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes)) :
+    (hfr' : Fresh n βs' (T_d.boundLifetimes ∪ (Value.fnPtr n C τs τ₀).lifetimes)) :
     (∀ k (hk : k < τs.length),
       WfVariance D p.reverse T_d (τs[k].openBody (βs'.map some))) ∧
     WfVariance D p T_d (τ₀.openBody (βs'.map some)) ∧
@@ -146,20 +227,23 @@ theorem WfVariance.fnPtr_forall {D : DeclCtx} {p : Variance}
       obtain ⟨ρ, hβ, hfix⟩ := hfr.exists_perm hfr'
       have hT : ∀ x ∈ T_d.boundLifetimes, ρ x = x := fun x hx =>
         hfix x (Finset.mem_union_left _ hx)
-      obtain ⟨hlC, hlτs, hlτ⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+      obtain ⟨hlC, hlτs, hlτ⟩ := Value.lifetimes_fnPtr_components (n := n) (C := C)
         (τs := τs) (τ := τ₀)
-      have hval : ∀ v : Value, (∀ x ∈ v.allLifetimes, x ∈ (Value.fnPtr n C τs τ₀).allLifetimes) →
-          v.substLifetimes ρ = v := fun v hv =>
-        Value.substLifetimes_eq_self fun x hx => hfix x (Finset.mem_union_right _ (hv x hx))
-      have hopen : ∀ v : Value, v.substLifetimes ρ = v →
-          (v.openBody (βs.map some)).substLifetimes ρ = v.openBody (βs'.map some) := by
-        intro v hv
-        rw [Value.substLifetimes_openBody, hv, hβ]
-      refine ⟨fun k hk => ?_, ?_, ?_, ?_⟩
-      · have := (hτs k hk).substLifetimes ρ hT
-        rwa [hopen _ (hval _ (hlτs _ (List.getElem_mem hk)))] at this
-      · have := hτ.substLifetimes ρ hT
-        rwa [hopen _ (hval _ hlτ)] at this
+      -- the permutation fixes the components up to their layout annotations
+      have hval : ∀ v : Value, (∀ x ∈ v.lifetimes, x ∈ (Value.fnPtr n C τs τ₀).lifetimes) →
+          (v.substLifetimes ρ).eraseLayout = v.eraseLayout := fun v hv =>
+        Value.eraseLayout_substLifetimes_eq_self fun x hx =>
+          hfix x (Finset.mem_union_right _ (hv x hx))
+      have hopen : ∀ {q : Variance} (v : Value),
+          (v.substLifetimes ρ).eraseLayout = v.eraseLayout →
+          WfVariance D q T_d (v.openBody (βs.map some)) →
+          WfVariance D q T_d (v.openBody (βs'.map some)) := by
+        intro q v hv hw
+        have := hw.substLifetimes ρ hT
+        rw [Value.substLifetimes_openBody, hβ] at this
+        exact this.of_eraseLayout_eq (Value.eraseLayout_openBody_congr _ hv.symm)
+      refine ⟨fun k hk => hopen _ (hval _ (hlτs _ (List.getElem_mem hk))) (hτs k hk),
+        hopen _ (hval _ hlτ) hτ, ?_, ?_⟩
       · have hCρ : LftVarConstraint.substLifetimes ρ C = C :=
           LftVarConstraint.substLifetimes_eq_self fun x hx =>
             hfix x (Finset.mem_union_right _ (hlC x hx))
