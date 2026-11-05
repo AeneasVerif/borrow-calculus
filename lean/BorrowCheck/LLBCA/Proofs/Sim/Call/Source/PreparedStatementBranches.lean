@@ -600,22 +600,137 @@ theorem unfold_cons_layout
   · intro k hk
     exact BC.TypeDecl.fieldTypes_layout_args hD hd hτ hlen hargs hargs' hr k hk
 
+/-- `no_shared` is kept by a layout equivalence (it only looks at constructors). -/
+theorem noShared_of_layout {D : BC.DeclCtx} {w : BC.Value} {P : BC.PathElems}
+    (h : BC.NoShared w P) : ∀ {v : BC.Value}, BC.Value.LayoutEquivalent D v w →
+      BC.NoShared v P := by
+  induction h with
+  | empty hP => exact fun _ => .empty hP
+  | box hw hP hn ih =>
+      intro v hr
+      subst hw
+      cases hr with
+      | refl he => subst he; exact .box rfl hP hn
+      | box hv he ha => cases he; exact .box hv hP (ih ha)
+      | _ => simp_all
+  | mutBorrow hw hP hn ih =>
+      intro v hr
+      subst hw
+      cases hr with
+      | refl he => subst he; exact .mutBorrow rfl hP hn
+      | mutBorrow hv he hp hc => cases he; exact .mutBorrow hv hP (ih hc)
+      | _ => simp_all
+  | mutLoan hw hP hn ih =>
+      intro v hr
+      subst hw
+      cases hr with
+      | refl he => subst he; exact .mutLoan rfl hP hn
+      | mutLoan hv he ha => cases he; exact .mutLoan hv hP (ih ha)
+      | _ => simp_all
+  | resLoan hw hP hn ih =>
+      intro v hr
+      subst hw
+      cases hr with
+      | refl he => subst he; exact .resLoan rfl hP hn
+      | resLoan hv he hp hc hf => cases he; exact .resLoan hv hP (ih hc)
+      | _ => simp_all
+  | fieldTuple hw hi hP hn ih =>
+      intro v hr
+      subst hw
+      cases hr with
+      | refl he => subst he; exact .fieldTuple rfl hi hP hn
+      | tuple hv he hlen hs =>
+          cases he
+          obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hi
+          exact .fieldTuple hv (List.getElem?_eq_getElem (by omega)) hP (ih (hs _ (by omega)))
+      | _ => simp_all
+  | fieldCons hw hi hP hn ih =>
+      intro v hr
+      subst hw
+      cases hr with
+      | refl he => subst he; exact .fieldCons rfl hi hP hn
+      | cons hv he hlent ht hlen hs =>
+          cases he
+          obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hi
+          exact .fieldCons hv (List.getElem?_eq_getElem (by omega)) hP (ih (hs _ (by omega)))
+      | _ => simp_all
+
+/-- `no_shared` is kept by a renaming of the symbols. -/
+theorem noShared_substSymbols {w : BC.Value} {P : BC.PathElems} (ρ : SymbolId → SymbolId)
+    (h : BC.NoShared w P) : BC.NoShared (w.substSymbols ρ) P := by
+  induction h with
+  | empty hP => exact .empty hP
+  | box hw hP hn ih =>
+      subst hw
+      simp only [BC.Value.substSymbols]
+      exact .box rfl hP ih
+  | mutBorrow hw hP hn ih =>
+      subst hw
+      simp only [BC.Value.substSymbols]
+      exact .mutBorrow rfl hP ih
+  | mutLoan hw hP hn ih =>
+      subst hw
+      simp only [BC.Value.substSymbols]
+      exact .mutLoan rfl hP ih
+  | resLoan hw hP hn ih =>
+      subst hw
+      simp only [BC.Value.substSymbols]
+      exact .resLoan rfl hP ih
+  | fieldTuple hw hi hP hn ih =>
+      subst hw
+      simp only [BC.Value.substSymbols]
+      exact .fieldTuple rfl (by simp [hi]) hP ih
+  | fieldCons hw hi hP hn ih =>
+      subst hw
+      simp only [BC.Value.substSymbols]
+      exact .fieldCons rfl (by simp [hi]) hP ih
+
+/-- `no_shared` at a path, through a renaming of the symbols and a layout equivalence. -/
+theorem envNoShared_renamed_layout {D : BC.DeclCtx} {Ω Ω_a : BC.Env} {π : BC.Path}
+    (ρ : SymbolId → SymbolId) (h : BC.EnvNoShared Ω π)
+    (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) : BC.EnvNoShared Ω_a π := by
+  cases h with
+  | @base τ hl hn =>
+      have hl' : (Ω.substSymbols ρ).lookup π.pos = some (τ.substSymbols ρ) := by
+        simp only [BC.Env.lookup_substSymbols, hl, Option.map_some]
+      obtain ⟨w, hw, hrw⟩ := hr.symm.lookup hl'
+      exact .base hw (noShared_of_layout (noShared_substSymbols ρ hn) hrw.symm)
+
+/-- `unfold_cons_compat` at any existential lifetimes. -/
+theorem unfold_cons_compat_exists
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
+    {γs : List (Option BC.Lifetime)}
+    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ) :
+    BC.Compat D (.cons T n ts (T_d.fieldTypes n αs ts γs))
+      (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
+  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hw
+  have hU := hd.unique hu
+  subst U_d
+  have hc : ∀ τ ∈ ts, τ.Closed := fun τ hτ' => (hargs τ hτ').1
+  refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hα.symm) rfl
+    (fun _ _ => .refl rfl) hn rfl (by simp [BC.TypeDecl.fieldTypes]) (fun k hk => ?_)
+  exact BC.TypeDecl.fieldTypes_compatRec hD hd hw.2 hw.2 rfl hc hc k
+    (by simpa [BC.TypeDecl.fieldTypes] using hk) (by simpa [BC.TypeDecl.fieldTypes] using hk)
+
 theorem folded_layout_front
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {Ω Ω_c Ω_a : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {αs αs_c : List (Option BC.Lifetime)}
     {ts ts_c : List BC.Value} {branches : BC.PartialMap Nat BC.Block}
-    {Ωs : Nat → BC.Env} (Φ : BC.Env → BC.Env) (V : Nat → BC.Value)
+    {Ωs : Nat → BC.Env} {γs : Nat → List (Option BC.Lifetime)} (Φ : BC.Env → BC.Env)
+    (V : Nat → BC.Value)
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (ha : BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) ts) π)
     (ha_c : BC.EnvAccess Γ Ω_c p .immut (.adt T (αs_c.map BC.LftVar.ofOpt) ts_c) π)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
     (hwrites : ∀ k b, branches[k]? = some b →
-      BC.EnvWrite Ω π (.cons T k ts (T_d.fieldTypes k αs ts [])) (Ωs k))
+      BC.EnvWrite Ω π (.cons T k ts (T_d.fieldTypes k αs ts (γs k))) (Ωs k))
     (hwrites_c : ∀ k b, branches[k]? = some b →
       BC.EnvWrite Ω_c π (V k) (Φ (Ωs k)))
     (hbridge : ∀ n < T_d.constructors.length,
-      BC.Value.LayoutEquivalent D (.cons T n ts_c (T_d.fieldTypes n αs_c ts_c [])) (V n))
+      BC.Value.LayoutEquivalent D (.cons T n ts_c (T_d.fieldTypes n αs_c ts_c (γs n))) (V n))
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s)
     (hwc : ∀ p ∈ Ω_c.bindings, p.2.WellFormedV D Δ)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
@@ -623,7 +738,7 @@ theorem folded_layout_front
     ∃ us, ∃ Es : Nat → BC.Env,
       BC.EnvAccess Γ Ω_a p .immut (.adt T (αs_c.map BC.LftVar.ofOpt) us) π ∧
       ∀ k b, branches[k]? = some b →
-        BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us [])) (Es k) ∧
+        BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us (γs k))) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D Δ_s) := by
@@ -634,7 +749,7 @@ theorem folded_layout_front
   have hwroot_c := envAccess_wellFormed hwc ha_c
   have hwroot_a := envAccess_wellFormed hwa ha_a
   have hsteps : ∀ k : Nat, ∃ E, ∀ b, branches[k]? = some b →
-      BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us [])) E ∧
+      BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us (γs k))) E ∧
       BC.Env.LayoutEquivalent D E (Φ (Ωs k)) ∧
       (∀ p ∈ E.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D Δ_s) := by
@@ -652,9 +767,10 @@ theorem folded_layout_front
         refine ⟨E, ?_⟩
         intro b' hb'
         exact ⟨he, hrE,
-          envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a),
+          envWrite_wellFormed hD he (envAccess_read ha_a) hwa
+            (unfold_cons_compat_exists hD hd hn hwroot_a),
           envWrite_wellFormed hD (hwrites k b hget)
-            (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)⟩
+            (envAccess_read ha) hw (unfold_cons_compat_exists hD hd hn hwroot)⟩
   choose Es hEs using hsteps
   exact ⟨us, Es, ha_a, fun k b hget => hEs k b hget⟩
 

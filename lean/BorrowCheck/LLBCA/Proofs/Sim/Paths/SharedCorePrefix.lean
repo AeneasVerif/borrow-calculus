@@ -114,7 +114,7 @@ theorem EnvRead.sharedCore_facts
   have hw := hr.wellFormed_of_hidden hwf hΓ
   have hc := v.sharedCore_shared D Δ Γ hw
   exact ⟨(hw.weak hD).sharedCore_wf hD, Value.sharedCore_allLive (hr.allLive_of_hidden hwf hΓ),
-    hwf.accessCoherent hacyc hr hc⟩
+    hwf.accessCoherent_of_valid (fun h => h.allLive_of_hidden hwf hΓ) hacyc hr hc⟩
 
 theorem EnvRead.sharedCore_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}

@@ -704,7 +704,8 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hwfNew : new.WellFormed D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π))
     (halNew : new.AllValidLifetimes (Γ.extend Ω.hidden []))
     (hmbNew : new.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -718,6 +719,23 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hbindings
+  have hview : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.bindings →
+      ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden := by
+    cases hwrite with
+    | base hlook hw hΩ =>
+        subst Ω'
+        obtain ⟨⟨b, r⟩, hget, hr⟩ := Option.map_eq_some_iff.mp hlook
+        simp only at hr
+        subst r
+        have hnamed := Env.binder_of_findVarPos hfind hget
+        subst hnamed
+        refine Env.update_namedView hhw hget fun a ha hh => ?_
+        have hin : a ∈ Ω.hidden.toFinset ∩ _ :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh,
+            Write.toBC_lifetimes_mono hw (hread _ hlook).toRead hlft ha⟩
+        rw [hhw.2.2.1 x _ (List.mem_of_getElem? hget)] at hin
+        simp at hin
+  have hhw' := hhw' hview
   have hf : Env.OuterFramesFrozen Γ Ω' := by
     cases hwrite with
     | base hlook hw hΩ =>

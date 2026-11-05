@@ -62,10 +62,11 @@ theorem Env.selfrefFields_free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hvis : Ω.VisiblePath π)
     (h : (Env.consAnonList [] Ω).HiddenPinned ∧
       Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnonList [] Ω)) :
+      Env.FrozenKillStepsHeld D Δ Γ 0 (Env.consAnonList [] Ω)) :
     (Ω₁.pushAnon v).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω₁.pushAnon v) ∧
-      Env.FrozenKillSteps D Δ Γ (Ω₁.pushAnon v) := by
-  exact Env.selfrefFields_consAnon_unbox (Env.selfrefFields_move hr hwl hvis h)
+      Env.FrozenKillStepsHeld D Δ Γ 0 (Ω₁.pushAnon v) := by
+  have h' := Env.selfrefFields_consAnon_unbox (Env.selfrefFields_move hr hwl hvis h)
+  exact ⟨h'.1, h'.2.1, h'.2.2.mono (Nat.zero_le _)⟩
 
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/

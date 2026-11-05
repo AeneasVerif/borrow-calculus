@@ -1411,7 +1411,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
               hc₁.trans (OperandPreservation.write_toBC_compat hwrite hread
                 (OperandPreservation.LayoutTree.of_weak hD hΔ hwv)
                 (hfold.compat_toBC hD (hweak₁.read hru)))⟩)
-          hr hlenPi hlenγ hlenv hlenu hlenu' hv₀ hsteps n le_rfl
+          hr hlenPi hlenγ hlenv hlenu hlenu' hv₀ (fun k hk => (hsteps k hk).2) n le_rfl
       -- The bottom is transparent under `toLLBC`.
       have hr_n := hw_n.readback
       have hwm := hweak_n.read hr_n
@@ -1759,7 +1759,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
                 (hfold.compat_toBC hD (hweak₁.read hru))),
               hcc₁.write_sameShape (.derefMutBorrow rfl rfl hread)
                 (.derefMutBorrow rfl rfl rfl hwrite) hhead hch⟩)
-          hr hlenPi hlenγ hlenv hlenu hlenu' hv₀ hsteps n le_rfl
+          hr hlenPi hlenγ hlenv hlenu hlenu' hv₀ (fun k hk => (hsteps k hk).2) n le_rfl
       -- Then the borrow is wrapped in the bottom.
       have hr_n := hw_n.readback
       have hwm := hweak_n.read hr_n

@@ -718,6 +718,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     (hroot : EnvRead Ω ρ v)
     (hδ : BC.LftLive Γ δ)
     (hvv' : Value.DissolveCorr D Δ Γ ℓ₀ v_f v v')
+    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
     (pre' : Path) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P (.deref δ) out' π' ∧
@@ -789,7 +790,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       have hresult :=
         Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut
           (hvf.monoLive fun _ h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h))
-          (hval.read hroot)
+          (hval.read hroot) (fun η h => hhidLive η (hroot.hidden_subset η h))
       exact ⟨⟨_, hresult.wellFormed.to_allowDead hwf.declsWf⟩,
         fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
@@ -1029,7 +1030,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       have hresult := Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfl
         (Env.dissolve_occ_of_read hwf hloan hrootLoan)
         (hvf.monoLive fun _ h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h))
-        (hval.read hrootLoan)
+        (hval.read hrootLoan) (fun η h => hhidLive η (hrootLoan.hidden_subset η h))
       exact hresult.sharedView (BC.Ctx.Le.refl Γ) hshared
   | inner _ _ hsteps' =>
       exact hsteps'.sharedSubtype hwf.declsWf ⟨_, hwfl⟩ hshared

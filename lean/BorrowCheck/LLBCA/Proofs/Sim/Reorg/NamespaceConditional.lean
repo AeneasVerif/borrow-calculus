@@ -182,7 +182,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases conditionalFixture_read hr with h | h | h | h <;> cases h
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, hfks⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks⟩
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,

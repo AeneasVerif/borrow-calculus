@@ -579,7 +579,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
 /-- A depth-indexed copy of `BC.Access`.
 
     `BC.Access` lives in `Prop`, so a derivation cannot be measured directly;
-    `placeEval_shared_subtype` nevertheless has to induct on *how big the BC
+    `placeEval_shared_subtype_aux` nevertheless has to induct on *how big the BC
     access derivation is*, because the `PlaceProj-CyclicMutableLoan` jump
     consumes no place projection and resets the `SharedSubtypeVT` derivation —
     only the BC access is guaranteed to shrink (BC must have taken
@@ -720,43 +720,22 @@ theorem _root_.BorrowCheck.BC.Access.fnView {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst he
       simp [BC.Value.FnView] at hv
 
-/- TODO(selfref): P2 and P14 (design risk 1, shared accesses): the single obligation of the
-   shared-access simulation for a value `v` read in `Ω`.
-   1. Validity in `Γ`. The invariant gives the validity of the values of `Ω` in
-      `Γ ∪ {hidden(Ω), ∅}`; the simulation of BC's shared accesses (`SharedAccess`,
-      `SharedNormalize`) still refutes BC-dead loans and borrows by their validity in `Γ`. This
-      conjunct is false in reachable states (a borrow `&∅` below a live shared loan may keep a
-      hidden initial lifetime, `reports/bc3-fallout.md` checkpoint 7). Restating the
-      shared-access simulation in `Γ ∪ {hidden(Ω), ∅}` needs, at each clash, that the initial
-      lifetime of a loan or borrow with a live current lifetime is not hidden: this follows from
-      `W` and `hidden_wf` at the BC-visible positions of named bindings, but not at the shared
-      loans and cyclic partners the access jumps to.
-   2. `anchors_hidden(v)` (P14): the shared views of the values reached by a shared access
-      (bindings, and the retained values of cyclic loans and borrows met on the way) need their
-      fold anchors hidden. `hidden_wf` gives it for every value read along a path without a `⊥`
-      element; this simulation does not track `hidden_wf`, nor that the cyclic partners it
-      jumps to lie outside every `⊥`.
-   3. The shared views computed in `Γ` hold in `Γ ∪ {hidden(Ω), ∅}`, where the invariant states
-      the links of the shared borrows it creates. For a value valid in `Γ` this is the
-      `Γ ∪ {hidden(Ω), ∅}` analogue of `SharedSubtypeVT.addLive` (`Reorg/Fresh.lean`); it is
-      not proved. -/
-theorem Env.WellFormedAndLive.sharedRead_selfref {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {π : Path} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω π v) :
-    v.AllValidLifetimes Γ ∧ v.AnchorsHidden ∧
-      ∀ τ : BC.Value, BC.Value.AllValidLifetimes Γ τ → τ.Closed →
-        SharedSubtypeVT D Δ Γ v τ → SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v τ := by
-  sorry
+/-- An immutable place evaluation does not consult its lifetime context. -/
+theorem Place.changeCtx_immut {Γ Γ' : LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
+    (h : Place Γ Ω p .immut v π) : Place Γ' Ω p .immut v π := by
+  cases h with
+  | base hf hl hpe => exact .base hf hl (hpe.changeCtx_of_ne_deref (fun _ h => by cases h))
 
-theorem Env.WellFormedAndLive.allLive_read_selfref {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {π : Path} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω π v) : v.AllValidLifetimes Γ :=
-  (hwf.sharedRead_selfref hread).1
-
-theorem Env.WellFormedAndLive.anchorsHidden_read_selfref {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {π : Path} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω π v) : v.AnchorsHidden :=
-  (hwf.sharedRead_selfref hread).2.1
+/-- BC shared subtyping between types whose lifetimes are live in `Γ` holds in `Γ ∪ {X, ∅}`. -/
+theorem BC.SharedSubtype.extend_nil_of_live {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifetime}
+    {τ₀ τ₁ : BC.Value} (hD : D.WellFormed)
+    (hl₀ : ∀ a ∈ τ₀.lifetimes, BC.LftLive Γ a) (hl₁ : ∀ a ∈ τ₁.lifetimes, BC.LftLive Γ a)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
+    (h : BC.SharedSubtype D Δ.toBC Γ τ₀ τ₁) :
+    BC.SharedSubtype D Δ.toBC (Γ.extend X []) τ₀ τ₁ :=
+  BorrowCheck.BC.SharedSubtype.keep (F := Γ.live) hD (subset_refl _)
+    (fun _ hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc)
+    (fun _ hx hn => (hn hx).elim) hl₀ hl₁ hw₀ hc₀ hc₁ h
 
 end BorrowCheck.LLBCA
 

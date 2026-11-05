@@ -58,24 +58,91 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed
   · exact Env.HiddenWf.tail_consAnon (v := .fnPtr f τs τ_fn τ_fn_0) hhw (by simp [Value.hidden])
 
-/-- TODO(selfref): P2. The held function pointer of Eval-CallPtr is well formed and valid in
-    `Γ`, not only in `Γ ∪ {hidden(Ω), ∅}` as the invariant gives it. False as stated: its BC
-    view `τ_fn` avoids `hidden(Ω)`, but its type arguments `τ⃗` and pinned type `τ_fn,0` need
-    not (`f = foo::<&'g u32>` with an unused type parameter, then a Reorg-Fold hiding `'g`, which
-    BC allows as `f`'s view does not mention `'g`; Fold runs no End). What suffices is P2 for the
-    pins `sig(β⃗, κ⃗, τ⃗) ⊑^& τ_fn,0 ⊑^& τ_fn`: lowered from `Γ ∪ hidden` to `Γ`, where the hidden
-    names are dead and `replace_dead` maps them to `∅`, as it does for ended lifetimes
-    (`reports/bc3-fallout.md`, checkpoint 32). -/
-private theorem held_fnPtr_lower_selfref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
-    (_hi : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω)
-    (_hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ
-      (Γ.extend (Env.consAnonList [.fnPtr f τs τ_fn τ_fn_0] Ω).hidden []) ∅)
-    (_hvalid : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes
-      (Γ.extend (Env.consAnonList [.fnPtr f τs τ_fn τ_fn_0] Ω).hidden [])) :
-    (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ ∅ ∧
-      (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes Γ := by
-  sorry
+/-- Mapping the lifetimes without the layout annotations first is absorbed by a lifetime map
+    that factors through it. -/
+private theorem mapOptLifetimes_noLayout_absorb (g₁ g₂ : Option Lifetime → Option Lifetime)
+    (h : (fun α => g₂ (g₁ α)) = g₂) :
+    ∀ τ : BC.Value, (τ.mapOptLifetimesNoLayout g₁).mapOptLifetimes g₂ = τ.mapOptLifetimes g₂ := by
+  have hv : ∀ α : Option BC.LftVar,
+      BC.LftVar.mapFree g₂ (BC.LftVar.mapFree g₁ α) = BC.LftVar.mapFree g₂ α := by
+    intro α
+    rw [BC.LftVar.mapFree_mapFree]
+    exact congrArg (BC.LftVar.mapFree · α) h
+  have hC : ∀ C : List BC.LftVarConstraint,
+      BC.LftVarConstraint.mapFree g₂ (BC.LftVarConstraint.mapFree g₁ C) =
+        BC.LftVarConstraint.mapFree g₂ C := by
+    intro C
+    rw [BC.LftVarConstraint.mapFree_comp, h]
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit | var | symbolic => simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+  | tuple τs ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, List.map_map]
+      exact congrArg _ (List.map_congr_left ih)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, hv, ihp, ihc]
+  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, hv, ih]
+  | box τ ih => simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, ih]
+  | bot τ _ => simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, hv, ihp, ihc, ihf]
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, hv, ihp, ihf]
+  | adt T αs τs ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, List.map_map,
+        Function.comp_def, hv]
+      rw [List.map_congr_left ih]
+  | cons T n τs υs _ ihυ =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, List.map_map,
+        Function.comp_def]
+      rw [List.map_congr_left ihυ]
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, List.map_map,
+        Function.comp_def, ih, hC]
+      rw [List.map_congr_left ihs]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes, ih₀, ih₁]
+
+/-- `replace_dead(Γ, γ, ·)` absorbs EndValue-FnPtr's `{β ↦ ∅ | Γ ⊢ dead(β)}`: both map the
+    dead lifetimes of `Γ`, and `replace_dead` also maps `∅`, to `γ`. -/
+private theorem replaceDead_endDead (Γ : BC.LftCtx) (γ : Lifetime) (τ : BC.Value) :
+    (τ.endDeadLifetimes Γ).replaceDead Γ γ = τ.replaceDead Γ γ := by
+  unfold BC.Value.endDeadLifetimes BC.Value.replaceDead
+  refine mapOptLifetimes_noLayout_absorb _ _ (funext fun α => ?_) τ
+  by_cases h : BC.LftDead Γ α
+  · simp only [BC.LftCtx.substDead, h, if_true, BC.LftDead.empty]
+  · simp only [h, if_false]
+
+/-- The held function pointer of Eval-CallPtr, its dead type arguments erased to `∅` and its
+    pinned type ended as by EndValue-FnPtr, is well formed and valid in `Γ`. The invariant gives
+    the pointer only in `Γ ∪ {X, ∅}`: its type arguments and pinned type may mention hidden
+    names (`foo::<&'g u32>` with an unused type parameter, then a Reorg-Fold hiding `'g`),
+    which are dead in `Γ`. Its BC view `τ_fn` is valid in `Γ` and is kept; the erasure does not
+    change the instantiation of the call (`replaceDead_endDead`). -/
+private theorem held_fnPtr_erase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {X : List Lifetime} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ (Γ.extend X []) ∅)
+    (hτfn : τ_fn.AllValidLifetimes Γ) :
+    (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ_fn
+        (τ_fn_0.endDeadLifetimes Γ)).WellFormed D Δ Γ ∅ ∧
+      (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ_fn
+        (τ_fn_0.endDeadLifetimes Γ)).AllValidLifetimes Γ := by
+  have hw₁ : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ ∅ true :=
+    (hwf.to_allowDead hD).mono hD (BC.Ctx.Le.extend_nil Γ X)
+      (by rw [BC.LftCtx.extend_nil_frozen]) (fun h => absurd h (by simp))
+  obtain ⟨-, -, -, -, -, -, -, -, -, hwτ, hwfs, -, -, -, -, -, -, hw₀, -⟩ := id hw₁
+  have hτ : BC.Value.EndLifetimes D Γ τ_fn τ_fn := by
+    have h := BC.Value.EndLifetimes.endDead hD Γ hwτ
+    rwa [endDead_self_of_valid hτfn] at h
+  have hτ₀ := BC.Value.EndLifetimes.endDead hD Γ hw₀
+  have hall : (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ_fn
+      (τ_fn_0.endDeadLifetimes Γ)).AllValidLifetimes Γ := by
+    refine ⟨fun τ hτm => ?_, hτfn, hτ₀.allValid_right⟩
+    obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hτm
+    exact (BC.Value.EndLifetimes.endDead hD Γ (hwfs τ' hτ')).allValid_right
+  exact ⟨(hw₁.fnPtr_endDead hD hτ hτ₀).fnPtr_toStrict hD hall, hall⟩
 
 /-- The erased value of a named binding is valid in `Γ ∪ {hidden(Ω), ∅}`. -/
 private theorem named_erasedValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -993,7 +1060,12 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               (by simpa only [Env.consAnonList_nil] using hiγ.closedCycles) hwfv hvalidv
               (htypes 0 (by simp))
           rw [hvl] at hwfv hvalidv hinv₁ heop
-          obtain ⟨hwfv, hvalidv⟩ := held_fnPtr_lower_selfref hinv₁ hwfv hvalidv
+          have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
+          have hτfnv : τ_fn.AllValidLifetimes (Γ.freshBelow γ) :=
+            BC.Value.AllValidLifetimes.monoLive (fun _ h => Finset.mem_insert_of_mem h)
+              ((allValidLifetimes_substSymbols ν Γ τ_fn).mp (hτfn ▸ evalOp_value_allValid hop
+                (hstart ▸ Env.SimInvariant.image_allValid hi ν)))
+          obtain ⟨hwfE, hvalidE⟩ := held_fnPtr_erase hD hwfv hτfnv
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
               w.Frozen Γ₀ := by
@@ -1002,10 +1074,11 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             rw [Env.bindings_consAnonList]
             exact List.mem_append_right _ hq
           obtain ⟨lγ, τs_i, Ω''_bc, hinst, hlγ, hbcCall, hcons, hwidenFn, hvalΩ', hsig, hcwf⟩ :=
-            callPtr_bc_reduction hi hfresh hwfv hvalidv hτfn hstart himg₁ hop hαlen hαlive
+            callPtr_bc_reduction hi hfresh hwfE hvalidE hτfn hstart himg₁ hop hαlen hαlive
               hτs' hτout hclosed hsat hlivek hliveout hmτs hmops hops
               hargs hacc hforget hcompat hwrite hγυ
               (fun τ hτ hm => hγτ' (BC.Values.mem_foldl_allLifetimes hτ hm)) hγdest
+          simp only [List.map_map, Function.comp_def, replaceDead_endDead] at hinst
           obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hsymv, -⟩ := hwfv
           have hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅ := by
             intro τ hτ

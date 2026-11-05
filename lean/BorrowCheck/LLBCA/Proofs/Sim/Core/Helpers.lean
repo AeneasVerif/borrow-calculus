@@ -140,7 +140,7 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
 theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = []) (hhid : v0.hidden = [])
     (hwt : Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v0)
-    (hal : Value.AllValidLifetimes Γ v0)
+    (hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v0)
     (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
       ∃ π vis' lv', lv.lit = lv'.lit ∧ EnvRead Ω π (.lit (some (s, vis')) lv'))
     (hconditionals : ∀ {P s b v τ_i_0 τ}, Read v0 P (.ifThenElse s b v τ_i_0 τ) →
@@ -267,14 +267,14 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
     rcases hp with hp | hp
     · subst hp
       rw [hΩ]
-      exact hal.monoLive fun _ hα => BC.LftCtx.live_extend_nil hα
+      exact hal
     · rw [hΩ]
       exact hwf.allLive p hp
 
 theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = []) (hhid : v0.hidden = [])
     (hwt : Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v0)
-    (hal : Value.AllValidLifetimes Γ v0)
+    (hal : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v0)
     (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
       ∃ π, EnvRead Ω π (.lit (some (s, vis)) lv))
     (hconditionals : ∀ {P s b v τ_i_0 τ}, Read v0 P (.ifThenElse s b v τ_i_0 τ) →

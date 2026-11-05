@@ -833,6 +833,8 @@
 #let panchorshidden(v) = $#box[#raw("anchors_hidden")$(#v)$]$
 /// Fold anchors dead in Γ during lifetime ending: anchors_dead(Γ, v)
 #let panchorsdead(g, v) = $#box[#raw("anchors_dead")$(#g, #v)$]$
+/// Fold anchors in container contents dead with the container: anchors_contained(Γ, v)
+#let panchorscontained(g, v) = $#box[#raw("anchors_contained")$(#g, #v)$]$
 /// hidden_wf during Reorg-EndLifetimes: hidden_wf_end(Γ, Α, Ω)
 #let phiddenwfend(g, a, o) = $#box[#raw("hidden_wf_end")$(#g, #a, #o)$]$
 /// Initial lifetimes of the borrows and loans that BC sees: init_lfts(v)

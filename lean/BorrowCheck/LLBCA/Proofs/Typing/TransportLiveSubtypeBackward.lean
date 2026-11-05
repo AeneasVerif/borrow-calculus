@@ -703,6 +703,88 @@ theorem Subtype.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
     exact Values.anchorsDead_of_forall_get fun k hk =>
       ih k (by omega) (Values.anchorsDead_get hvs k (by omega))
 
+private theorem Values.anchorsHidden_of_forall_get :
+    ∀ {vs : List Value}, (∀ k (hk : k < vs.length), vs[k].AnchorsHidden) →
+      Values.AnchorsHidden vs
+  | [], _ => trivial
+  | _ :: _, h =>
+      ⟨h 0 (by simp), Values.anchorsHidden_of_forall_get fun k hk => h (k + 1) (by simpa using hk)⟩
+
+private theorem Values.anchorsHidden_get :
+    ∀ {vs : List Value}, Values.AnchorsHidden vs → ∀ k (hk : k < vs.length), vs[k].AnchorsHidden
+  | _ :: _, h, 0, _ => h.1
+  | _ :: _, h, k + 1, hk => Values.anchorsHidden_get h.2 k (by simpa using hk)
+
+/-- Subtyping keeps the fold anchors hidden: Subtype-Adt keeps the anchor or resets it. -/
+theorem Subtype.anchorsHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ Γ Α Λ v v') :
+    v.AnchorsHidden → v'.AnchorsHidden := by
+  apply Subtype.rec (t := hs)
+    (motive := fun _ _ v v' _ => v.AnchorsHidden → v'.AnchorsHidden)
+  case refl => intros; subst_vars; assumption
+  case transRule =>
+    intro _ _ _ _ _ _ _ ih₀ ih₁ h
+    exact ih₁ (ih₀ h)
+  case literalValue | mutLoan | cyclicMutLoan | deadMutBorrow | shrBorrow | deadShrBorrow
+  | resBorrow | cyclicResBorrow | fnPtr | botBotEmpty | symbolicElim | symbolicSubtype | bot
+  | botBotValue =>
+    intros
+    subst_vars
+    trivial
+  case cyclicMutBorrow | pinnedMutBorrow | cyclicResLoan =>
+    intros
+    subst_vars
+    assumption
+  case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | resLoan | activatedResBorrow
+  | activatedResLoan | box | ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact ih h
+  case fakeMutLoanDeadLeft | shrLoanDeadLeft | activatedResBorrowLeft | activatedResLoanLeft =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact ih h
+  case activatedResBorrowRight | activatedResLoanRight =>
+    intros
+    subst_vars
+    rename_i h
+    exact h
+  case virtualMutLoanRight | fakeMutLoanRight =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact ih h
+  case shrLoanRight =>
+    intro _ _ v v' _ _ _ _ _ hv hv' _ _ _ _ ih h
+    subst hv hv'
+    exact ih h
+  case virtualMutLoanDeadLeft =>
+    intro _ _ v v' v_inner _ _ τ_f τ_s vl hv _ hlen h0 hlast _ _ ih h
+    subst hv
+    have hall : ∀ i (hi : i < vl.length), vl[i].AnchorsHidden := by
+      intro i hi
+      induction i with
+      | zero => exact h0 ▸ h
+      | succ i ihi => exact ih i (by simp at hlen ⊢; omega) (ihi (by omega))
+    exact hlast ▸ hall _ (by simp at hlen ⊢; omega)
+  case tuple =>
+    intro _ _ v v' vs vs' hv hv' hlen _ ih h
+    subst hv hv'
+    exact Values.anchorsHidden_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsHidden_get h k (by omega))
+  case adt =>
+    intro _ _ v v' _ _ _ cons' _ _ _ _ vs vs' _ _ _ _ _ hv hv' _ _ _ _ _ _ _ hζ _ hlen _ _ ih h
+    subst hv hv' hζ
+    obtain ⟨hζ, hvs⟩ := h
+    refine ⟨?_, ?_⟩
+    · cases cons' with
+      | true => rfl
+      | false => exact hζ
+    exact Values.anchorsHidden_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsHidden_get hvs k (by omega))
+
 /-- A subtyped-value sequence sets no fold anchor. -/
 theorem subtypedValSequence.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Value} {v_f : Value},

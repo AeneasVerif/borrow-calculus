@@ -10,13 +10,14 @@ namespace BorrowCheck.LLBCA
 /-- Retain an OLD local BC-image bound through actual mixed preparation.
     The bound is shared: a generic whole-chain cyclic change is not assumed
     to preserve local images or to decrease them ordinarily. -/
-theorem MatchPreparation.shared_image_bound
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem MatchPreparation.shared_image_bound_le
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {v : Value} {τ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
-    ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γ w.toBC τ := by
+    (hΓ : BC.Ctx.Le (Γ.extend Ω.hidden []) Γr)
+    (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γr v.toBC τ) :
+    ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γr w.toBC τ := by
   induction h generalizing v with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -31,12 +32,20 @@ theorem MatchPreparation.shared_image_bound
       have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have hww := Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf
       rw [h.refinement.hidden_eq] at hww
-      exact ⟨w, hr', ((hv.toBC_shared hwf.declsWf hvw hww).mono
-        (BC.Ctx.Le.extend_nil Γ _)).transRule hs⟩
+      exact ⟨w, hr', ((hv.toBC_shared hwf.declsWf hvw hww).mono hΓ).transRule hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
-      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs
-      exact ih₂ hi hr' hs'
+      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hΓ hr hs
+      exact ih₂ hi (by rw [h₁.refinement.hidden_eq]; exact hΓ) hr' hs'
+
+theorem MatchPreparation.shared_image_bound
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {pre : Path} {v : Value} {τ : BC.Value}
+    (h : MatchPreparation D Δ Γ Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
+    ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γ w.toBC τ :=
+  h.shared_image_bound_le hinv (BC.Ctx.Le.extend_nil Γ _) hr hs
 
 /-- Physical transparent entries only. Cyclic jumps deliberately have no
     entry here: their target must be obtained from the environment. -/
@@ -295,12 +304,12 @@ theorem PlaceEval.sharedPreparationChild
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
 
 theorem MatchPreparation.rebuild_sharedTransparent
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx}
     {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω') (hr : EnvRead Ω pre v)
     (he : v.sharedPreparationChild = some (e, child))
-    (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ child' σ) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w σ := by
+    (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γr child' σ) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γr w σ := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
       (hp : ∃ c, v.sharedPreparationChild = some (e, c)) :
       ∃ c, w.sharedPreparationChild = some (e, c) := by
@@ -457,16 +466,17 @@ theorem SharedSubtypeVT.tuple_fields
   | shrLoanRight | fnPtr => simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_tuple
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {values : List Value} {types : List BC.Value}
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hΓ : BC.Ctx.Le (Γ.extend Ω.hidden []) Γr)
     (hr : EnvRead Ω pre (.tuple values))
-    (hs : SharedSubtypeVT D Δ Γ (.tuple values) (.tuple types))
+    (hs : SharedSubtypeVT D Δ Γr (.tuple values) (.tuple types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
-    (hs' : SharedSubtypeVT D Δ Γ child new) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.tuple (types.set i new)) := by
+    (hs' : SharedSubtypeVT D Δ Γr child new) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γr w (.tuple (types.set i new)) := by
   have hinit {v w} (h : InitialViews D Δ Γ v w) (hp : ∃ vs, v = .tuple vs) :
       ∃ ws, w = .tuple ws := by
     obtain ⟨vs, rfl⟩ := hp
@@ -478,7 +488,7 @@ theorem MatchPreparation.rebuild_tuple
     obtain ⟨ws, rfl, hvs⟩ := h.invert
     exact ⟨ws, rfl⟩
   obtain ⟨w, hroot, ws, rfl⟩ := h.read_property hinit hcyc hr ⟨values, rfl⟩
-  obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
+  obtain ⟨w', hroot', hsold⟩ := h.shared_observation_le hinv hΓ hr hs
   cases hroot.det hroot'
   obtain ⟨hlen, hfields⟩ := hsold.tuple_fields
   have hiw : i < ws.length := by omega
@@ -544,17 +554,18 @@ theorem SharedSubtypeVT.cons_fields
   | shrLoanRight | fnPtr => simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_cons
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {pre : Path}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env} {pre : Path}
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hΓ : BC.Ctx.Le (Γ.extend Ω.hidden []) Γr)
     (hr : EnvRead Ω pre (.adt T n cons αs τs values ηs ζ φ))
-    (hs : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values ηs ζ φ) (.cons T n σs types))
+    (hs : SharedSubtypeVT D Δ Γr (.adt T n cons αs τs values ηs ζ φ) (.cons T n σs types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
-    (hs' : SharedSubtypeVT D Δ Γ child new) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.cons T n σs (types.set i new)) := by
+    (hs' : SharedSubtypeVT D Δ Γr child new) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γr w (.cons T n σs (types.set i new)) := by
   have hinit {v w} (h : InitialViews D Δ Γ v w)
       (hp : ∃ q as vs ηs ζ φ, v = .adt T n q as τs vs ηs ζ φ ∧ v.FoldedHidden D) :
       ∃ q as ws ηs ζ φ, w = .adt T n q as τs ws ηs ζ φ ∧ w.FoldedHidden D := by
@@ -582,7 +593,7 @@ theorem MatchPreparation.rebuild_cons
   obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
   obtain ⟨w, hroot, q, as, ws, ηs', ζ', φ', rfl, hfh⟩ :=
     h.read_property hinit hcyc hr ⟨cons, αs, values, ηs, ζ, φ, rfl, hw.foldedHidden⟩
-  obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
+  obtain ⟨w', hroot', hsold⟩ := h.shared_observation_le hinv hΓ hr hs
   cases hroot.det hroot'
   obtain ⟨rfl, rfl, hlenτ, hh, hlen, hfields⟩ := hsold.cons_fields hfh
   have hiw : i < ws.length := by omega

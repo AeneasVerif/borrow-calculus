@@ -44,13 +44,18 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
        caller may assume that the write position's own index and the index `Α` at
        which forgettability is asked are reconciled. The unguarded form implies it. -/
-    (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
+    (hnewForget : ∀ {Γe : BC.LftCtx},
+      EndFieldCtx (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅)
+        (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) Γe →
+      ∀ {Α : BC.LftSet} {inside : Bool},
       ForgetSide ((Γ.killSet Alpha).extend Ω.hidden []) ∅
           (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π) Α inside old →
-      Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α inside old →
-      Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α inside new)
-    (hback :
-      BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ new.toBC old.toBC)
+      Forgettable D Δ Γe Α inside old →
+      Forgettable D Δ Γe Α inside new)
+    (hback : ∀ {Γe : BC.LftCtx},
+      EndFieldCtx (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅)
+        (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) Γe →
+      BC.Subtype D Δ.toBC Γe ∅ new.toBC old.toBC)
     (hnewEndable :
       old.Endable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) →
       new.Endable D Δ ((Γ.killSet Alpha).extend Ω.hidden []))
@@ -101,7 +106,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     have hrootWf :=
       hinv.wellFormed.bindingsWf (binder, root) (List.mem_of_getElem? hget)
     rw [← hk0] at hrootWf
-    refine (Value.endWrite_preserves_transport_side (hidden := true) hD
+    refine (Value.endWrite_preserves_transport_side (hidden := true) hD (EndFieldCtx.self _)
       hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
@@ -110,16 +115,14 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
               Option.some.inj (hlook.symm.trans hlook')
             subst root
             exact hreadValue)
-      hwriteValue (fun {mode} hm => by rw [hk0]; exact hnewWf (fun _ => hm rfl)) ?_ ?_ ?_ ?_
-      (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
-    · rw [hk0]
-      exact hnewForget
+      hwriteValue (fun {mode} hm => by rw [hk0]; exact hnewWf (fun _ => hm rfl))
+      (fun {_} hΓe {_} {_} hs hf => hnewForget hΓe (by simp only [ForgetSide, hk0] at hs ⊢; exact hs) hf) ?_ ?_
+      (fun {_} hΓe => hback hΓe) (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
+      (fun η h => by rw [hk0]; exact hliveΞ η (Env.mem_hidden_of_lookup hlook η h))).wellFormed
     · rw [hk0]
       exact hnewEndable
     · rw [hk0]
       exact hnewFrozen
-    · rw [hk0]
-      exact hback
   have hrootPres := hwrite.endWrite_rootPreserves
     (by rw [hk0]; exact hwfΞ) (by rw [hk0]; exact hnosb) hread
     (by rw [hk0]; exact htransform) htargetRootWf

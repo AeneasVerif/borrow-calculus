@@ -826,7 +826,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
         | succ k ih =>
             intro hk
             obtain ⟨hz, hbb⟩ := ih (by omega)
-            obtain ⟨hread, hfold, hwrite⟩ := hsteps k (by omega)
+            obtain ⟨-, hread, hfold, hwrite⟩ := hsteps k (by omega)
             have hfb : us'[k].BorrowBound R := by
               cases hfold with
               | value hv hv' =>

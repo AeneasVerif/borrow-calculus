@@ -146,6 +146,27 @@ private theorem popFrame_getElem?_outside {Ω : Env} {i : Nat} {p : Binder × Va
                     simpa [Env.bindings] using h
                   simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using ih hi' h'
 
+/-- A named binding of the popped environment is the binding at the same position before the
+    pop. -/
+private theorem popFrame_named_getElem? {Ω : Env} {i : Nat} {x : String} {v : Value}
+    (h : Ω.popFrame.bindings[i]? = some (BC.Binder.named x, v)) :
+    Ω.bindings[i]? = some (BC.Binder.named x, v) := by
+  cases Ω with
+  | mk es =>
+      induction es generalizing i with
+      | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at h
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using h
+          | binding b w =>
+              cases i with
+              | zero => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at h
+              | succ i =>
+                  have h' : (Env.mk es).popFrame.bindings[i]? = some (BC.Binder.named x, v) := by
+                    simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using h
+                  simpa [Env.bindings] using ih h'
+
 /-- Popping a frame only grows the current frame. -/
 private theorem curFrame_length_le_popFrame (Ω : Env) :
     Ω.curFrame.bindings.length ≤ Ω.popFrame.curFrame.bindings.length := by
@@ -317,10 +338,17 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨π₀, hr₀, rfl⟩ := hbw (by simp [Value.loans]) hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h.pinnedLinks _ _ _ _ _ _ _ hr₀
     exact ⟨rootPath id π_l, vis, α_l, τ_f, τs, hfw hl, hhid ▸ hsub, hhid ▸ hty⟩
-  have hfks : Env.FrozenKillSteps D Δ Γ (Env.consAnonList held Ω.popFrame) := by
-    rintro π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
-    have hr₀ := (read_of_values_eq hv).mp hr
-    rw [consAnonList_popFrame] at hnv hcond
+  have hprem : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p : BC.Value} {w : Value},
+      EnvRead (Env.consAnonList held Ω.popFrame) π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (α₀ ∈ (Env.consAnonList held Ω.popFrame).hidden ∨
+        ((Env.consAnonList held Ω.popFrame).OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) →
+      (α = none ∨ ¬ (Env.consAnonList held Ω.popFrame).InsideFoldedHiding π α₀) →
+      (α₀ ∈ (Env.consAnonList held Ω).hidden ∨
+        ((Env.consAnonList held Ω).OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) ∧
+      (α = none ∨ ¬ (Env.consAnonList held Ω).InsideFoldedHiding π α₀) := by
+    intro π ℓ α₀ α τ_p_0 τ_p w hr hcond hfold
+    rw [consAnonList_popFrame] at hcond
     have hout : (Env.consAnonList held Ω).popFrame.OutsideCurFrame π →
         (Env.consAnonList held Ω).OutsideCurFrame π := fun ho =>
       (curFrame_length_le_popFrame _).trans ho
@@ -328,24 +356,42 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         α₀ ∈ (Env.consAnonList held Ω).hidden := by
       rw [← consAnonList_popFrame, hhid]
       exact id
-    have hnv₀ : ¬ (Env.consAnonList held Ω).VisiblePath π := by
-      intro hvis
-      rcases hcond with hh | ⟨ho, -⟩
-      · exact h.hiddenPinned.not_hidden_of_visible hr₀ hvis (hH hh)
-      · obtain ⟨x, v, hget, hvv⟩ := hvis
-        exact hnv ⟨x, v, popFrame_getElem?_outside (hout ho) hget, hvv⟩
-    have hcond₀ : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
-        ((Env.consAnonList held Ω).OutsideCurFrame π ∧ α₀ ∉ Γ.frozen) := by
-      rcases hcond with hh | ⟨ho, hf⟩
-      · exact Or.inl (hH hh)
-      · exact Or.inr ⟨hout ho, hf⟩
-    have hfold₀ : α = none ∨ ¬ (Env.consAnonList held Ω).InsideFoldedHiding π α₀ :=
-      hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads
-        (fun Q e S _ _ _ _ _ _ _ _ hP hrQ => ⟨Q, e, S, hP, (read_of_values_eq hv).mpr hrQ⟩) hi)
-    rw [hhid]
-    obtain ⟨hn, hs⟩ := h.frozenKillSteps π ℓ α₀ α τ_p_0 τ_p w ⟨hr₀, hnv₀, hcond₀, hfold₀⟩
-    exact ⟨fun hα => hn (hα.imp_right (Env.InsideFoldedNotHiding.of_reads
-      fun hρ => (read_of_values_eq hv).mp hρ)), hs⟩
+    refine ⟨?_, hfold.imp_right fun hn hi => hn (Env.InsideFoldedHiding.of_prefixReads
+        (fun Q e S _ _ _ _ _ _ _ _ hP hrQ => ⟨Q, e, S, hP, (read_of_values_eq hv).mpr hrQ⟩) hi)⟩
+    rcases hcond with hh | ⟨ho, hf⟩
+    · exact Or.inl (hH hh)
+    · exact Or.inr ⟨hout ho, hf⟩
+  have hfks : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω.popFrame) := by
+    refine ⟨?_, ?_⟩
+    · rintro π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
+      have hr₀ := (read_of_values_eq hv).mp hr
+      obtain ⟨hcond₀, hfold₀⟩ := hprem hr hcond hfold
+      have hnv₀ : ¬ (Env.consAnonList held Ω).VisiblePath π := by
+        intro hvis
+        rw [consAnonList_popFrame] at hnv hcond
+        rcases hcond with hh | ⟨ho, -⟩
+        · rw [← consAnonList_popFrame, hhid] at hh
+          exact h.hiddenPinned.not_hidden_of_visible hr₀ hvis hh
+        · obtain ⟨x, v, hget, hvv⟩ := hvis
+          exact hnv ⟨x, v, popFrame_getElem?_outside ((curFrame_length_le_popFrame _).trans ho)
+            hget, hvv⟩
+      rw [hhid]
+      obtain ⟨hn, hs⟩ := h.frozenKillSteps.1 π ℓ α₀ α τ_p_0 τ_p w ⟨hr₀, hnv₀, hcond₀, hfold₀⟩
+      exact ⟨fun hα => hn (hα.imp_right (Env.InsideFoldedNotHiding.of_reads
+        (fun hρ => (read_of_values_eq hv).mp hρ) (fun ⟨x, v, hget, hvv⟩ =>
+          ⟨x, v, popFrame_named_getElem? (consAnonList_popFrame held Ω ▸ hget), hvv⟩))), hs⟩
+    · intro π ℓ α₀ α τ_p_0 τ_p w hr hcond hfold hi
+      obtain ⟨hcond₀, hfold₀⟩ := hprem hr hcond hfold
+      rw [hhid]
+      refine h.frozenKillSteps.2 π ℓ α₀ α τ_p_0 τ_p w ((read_of_values_eq hv).mp hr) hcond₀
+        hfold₀ ?_
+      obtain ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, hpos, hQ, hlt, hb, hvf, hrf, hη, hυ,
+        hvυ⟩ := hi
+      refine ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, hpos, hQ, hlt, ?_, hvf,
+        (read_of_values_eq hv).mp hrf, hη, hυ, hvυ⟩
+      rw [← Env.consAnonList_bindings_getElem?_held hlt]
+      rw [hpos] at hb ⊢
+      exact hb
   refine ⟨⟨hw', by rw [hhid]; exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
     fun x v hm => hhid ▸ h.hiddenPinned x v (hnamed x v hm), hpl, hfks⟩

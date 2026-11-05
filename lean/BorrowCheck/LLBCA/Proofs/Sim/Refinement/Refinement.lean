@@ -101,7 +101,7 @@ private theorem Env.SimInvariant.selfref_nil {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω := by
   simpa only [Env.consAnonList_nil] using
-    (⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩ :
+    (⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps.1⟩ :
       (Env.consAnonList [] Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
         Env.FrozenKillSteps D Δ Γ (Env.consAnonList [] Ω))
 
@@ -130,7 +130,8 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   rotate_left 5
   · simpa only [Env.consAnonList_nil] using hsel.1
   · simpa only [Env.consAnonList_nil] using hsel.2.1
-  · simpa only [Env.consAnonList_nil] using hsel.2.2
+  · simpa only [Env.consAnonList_nil, List.length_nil] using
+      Env.frozenKillStepsHeld_zero.mpr hsel.2.2
   · simpa only [Env.consAnonList_nil] using hwal
   · change Env.AnonDroppable D Δ (Γ.extend (Ω.update i v').hidden []) _
     rw [hhid]

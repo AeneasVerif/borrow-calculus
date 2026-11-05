@@ -232,7 +232,8 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hw : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
     (hr : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀))
-    {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv) :
+    {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv)
+    (hhid : ∀ η ∈ current.hidden, η ∈ (Γ.killSet Alpha).live) :
     ∃ cut, Write current P
         (if res_b then
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -284,22 +285,28 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := .refl hto
   have hnv : borrowNew.AllValidLifetimes Γv := Value.resBorrow_cyclic_lifetimes (hval.read hr)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr borrowNew
-  refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD hw (fun h => by cases h)
-    hr hwrite ?_ ?_ he hf hsub hval hnv, hwrite.toBC_congr hr hto⟩
+  refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD (EndFieldCtx.self _) hw
+    (fun h => by cases h) hr hwrite ?_ ?_ he hf (fun hΓe => hsub.mono hΓe.ctxLe) hval hnv hhid,
+    hwrite.toBC_congr hr hto⟩
   · intro mode hm hold
     obtain rfl := hm rfl
     exact hmk hold
-  · intro Α' inside hside hforget
+  · intro Γe hΓe Α' inside hside hforget
+    have hmono : ∀ {Α : BC.LftSet}, borrowNew.WellFormed D Δ (Γ.killSet Alpha) Α true →
+        borrowNew.WellFormed D Δ Γe Α true := fun hn =>
+      hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
+        (fun _ _ hd => hΓe.dead_back hd)
+    have hsubE := (hsub.mono hΓe.ctxLe).of_empty_alpha (Α := Α')
     rcases hside with hin | hfr | hret
     · subst hin
-      have hn := hmk hb
+      have hn := hmono (hmk hb)
       exact (transportForgettableBackward hD hn hnv rfl
-        (BC.Subtype.forgettable_leftRecCS hsub.of_empty_alpha
+        (BC.Subtype.forgettable_leftRecCS (hsub.mono hΓe.ctxLe).of_empty_alpha
           ((hforget.change_alpha_inside).toBC hb))).change_alpha_inside
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
-    · have hn := (hmk hb).change_alpha hret
+    · have hn := hmono ((hmk hb).change_alpha hret)
       exact transportForgettableBackward hD hn hnv rfl
-        (BC.Subtype.forgettable_leftRecCS hsub.of_empty_alpha (hforget.toBC hb))
+        (BC.Subtype.forgettable_leftRecCS hsubE (hforget.toBC hb))
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -337,6 +344,10 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
         rw [hk0]
         exact hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h))
       hborrow (by rw [hk0]; exact hdead) (hinv.allValid.read hloan).2.2.2.2.1
+      (fun η h => by
+        rw [hk0]
+        exact (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (hloan.hidden_subset η (by
+          simp [Value.hidden]; tauto))))
   let loanNew := if res then
     Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
       (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut)
@@ -514,6 +525,20 @@ theorem Env.resBorrow_cyclic_noHardShr {Γ : BC.LftCtx} {Ω Ω' : Env}
     hr (by intro he; cases he) (by intro he; cases he)
   exact hloanSafe hi
 
+/-- The hidden lifetimes after an environment write come from the environment or the written
+    value. -/
+private theorem EnvWrite.mem_hidden {Ω Ω' : Env} {π : Path} {nt : Value}
+    (hw : EnvWrite Ω π nt Ω') : ∀ η ∈ Ω'.hidden, η ∈ Ω.hidden ∨ η ∈ nt.hidden := by
+  cases hw with
+  | base hl hw hΩ =>
+      subst hΩ
+      intro η hη
+      rcases Env.mem_hidden_update η hη with h | h
+      · exact Or.inl h
+      · rcases hw.hidden_subset η h with h | h
+        · exact Or.inl (Env.mem_hidden_of_lookup hl η h)
+        · exact Or.inr h
+
 theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {π : Path} {old new : Value}
     (hw : EnvWrite Ω π new Ω') (hD : D.WellFormed)
@@ -528,37 +553,44 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha))
     (hnoHard : ¬ old.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []))
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    (hnewVal : new.AllValidLifetimes (Γv.extend Ω.hidden [])) :
+    (hnewVal : new.AllValidLifetimes (Γv.extend Ω.hidden []))
+    (hhidU : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live) :
     Env.EndWritePreserves D Δ Γ Alpha ((Γ.killSet Alpha).extend Ω.hidden []) Ω' true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
-  have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hforget : ∀ {Γe : BC.LftCtx},
+      EndFieldCtx (Γ.killSet Alpha) (Γ.killSet Alpha) Γe →
+      ∀ {Α' : BC.LftSet} {inside : Bool},
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside new := by
-    intro Α' inside hside hf
+      Forgettable D Δ Γe Α' inside old →
+      Forgettable D Δ Γe Α' inside new := by
+    intro Γe hΓe Α' inside hside hf
+    have hmono : ∀ {Α : BC.LftSet}, new.WellFormed D Δ (Γ.killSet Alpha) Α true →
+        new.WellFormed D Δ Γe Α true := fun hn =>
+      hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
+        (fun _ _ hd => hΓe.dead_back hd)
     rcases hside with hins | hfrozen | hretarget
     · subst hins
-      have hfo : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
+      have hfo : Forgettable D Δ Γe (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
         hf.change_alpha_inside
-      have hfn := transportForgettableBackward hD hn hnewVal hto (hfo.toBC ho)
+      have hfn := transportForgettableBackward hD (hmono hn) hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha_inside
     · exact (hnotFrozen hfrozen).elim
     · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
-      have hn' := hn.change_alpha (fun a ha => hretarget a ha)
+      have hn' := hmono (hn.change_alpha (fun a ha => hretarget a ha))
       exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he
     exact Value.Endable.of_toBC hto (fun a ha => (Finset.mem_filter.mp ha).1)
       hn hgroup (he.toBC ho)
-  exact hw.endWrite_preserves_transport_side hD hbindings hendable hdrop hr
+  exact hw.endWrite_preserves_transport_side hD (EndFieldCtx.self _) hbindings hendable hdrop hr
     (fun {mode} hm _ => by
       have he : mode = true := hm rfl
       subst mode
       exact hn)
     hforget he (fun h => (hnoHard h.hardHeadLive).elim) (fun h _ => (hnoHard h).elim)
-    (fun hf => (hnotFrozen hf).elim) (.refl hto)
-    hval hnewVal
+    (fun hf => (hnotFrozen hf).elim) (fun _ => .refl hto)
+    hval hnewVal hhidU
 
 /-- The bindings' well-formedness part of `EnvWrite.activation_local`, without the source
     environment's endability and droppability. -/
@@ -572,35 +604,42 @@ theorem EnvWrite.activation_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hto : new.toBC = old.toBC)
     (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha))
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    (hnewVal : new.AllValidLifetimes (Γv.extend Ω.hidden [])) :
+    (hnewVal : new.AllValidLifetimes (Γv.extend Ω.hidden []))
+    (hhidU : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live) :
     ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
-  have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hforget : ∀ {Γe : BC.LftCtx},
+      EndFieldCtx (Γ.killSet Alpha) (Γ.killSet Alpha) Γe →
+      ∀ {Α' : BC.LftSet} {inside : Bool},
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside new := by
-    intro Α' inside hside hf
+      Forgettable D Δ Γe Α' inside old →
+      Forgettable D Δ Γe Α' inside new := by
+    intro Γe hΓe Α' inside hside hf
+    have hmono : ∀ {Α : BC.LftSet}, new.WellFormed D Δ (Γ.killSet Alpha) Α true →
+        new.WellFormed D Δ Γe Α true := fun hn =>
+      hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
+        (fun _ _ hd => hΓe.dead_back hd)
     rcases hside with hins | hfrozen | hretarget
     · subst hins
-      have hfo : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
+      have hfo : Forgettable D Δ Γe (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
         hf.change_alpha_inside
-      have hfn := transportForgettableBackward hD hn hnewVal hto (hfo.toBC ho)
+      have hfn := transportForgettableBackward hD (hmono hn) hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha_inside
     · exact (hnotFrozen hfrozen).elim
     · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
-      have hn' := hn.change_alpha (fun a ha => hretarget a ha)
+      have hn' := hmono (hn.change_alpha (fun a ha => hretarget a ha))
       exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he
     exact Value.Endable.of_toBC hto (fun a ha => (Finset.mem_filter.mp ha).1)
       hn hgroup (he.toBC ho)
-  exact hw.endWrite_bindingsWf hD hbindings hr
+  exact hw.endWrite_bindingsWf hD (EndFieldCtx.self _) hbindings hr
     (fun {mode} hm _ => by
       have he : mode = true := hm rfl
       subst mode
       exact hn)
-    hforget he (fun _ hf => (hnotFrozen hf).elim) (.refl hto) hval hnewVal
+    hforget he (fun _ hf => (hnotFrozen hf).elim) (fun _ => .refl hto) hval hnewVal hhidU
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
@@ -683,6 +722,9 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
       rw [hk0]
       exact fun hf => hdead.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hf.1))
     hinv.allValid (Value.resLoan_activated_lifetimes hlLoan hlCurrentBC)
+    (fun x hx => by
+      rw [hk0]
+      exact (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx))
   rwa [hk0] at h
 
 theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -736,6 +778,13 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
     hl₁'
     (Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha)
       (Value.resBorrow_activated_lifetimes (hinv.allValid.read hborrow) hl))
+    (fun x hx => by
+      rw [hk0]
+      refine (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr ?_)
+      rcases hwLoan.mem_hidden x hx with h | h
+      · exact h
+      · cases res <;> cases vis <;> cases β_l <;>
+          simp [Value.hidden, Value.activationMutLoan, Value.reservedFutureView] at h)
   rwa [hk0] at h
 
 theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -804,6 +853,9 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
       exact fun hf => hdead.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hf.1))
     hinv.allValid
     (Value.resLoan_cyclic_lifetimes (hinv.allValid.read hloan) hlCut hlCutBC)
+    (fun x hx => by
+      rw [hk0]
+      exact (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx))
   rwa [hk0] at h
 
 end BorrowCheck.LLBCA

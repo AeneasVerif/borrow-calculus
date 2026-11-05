@@ -88,8 +88,9 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c h
     cases wrapperLLBCAEnv_read h
   · rw [LLBCA.Env.consAnonList_nil]
-    intro π_b ℓ α₀ α τ_p_0 τ_p w h
-    cases wrapperLLBCAEnv_read h.1
+    refine ⟨fun π_b ℓ α₀ α τ_p_0 τ_p w h => ?_, fun π_b ℓ α₀ α τ_p_0 τ_p w h _ _ _ => ?_⟩
+    · cases wrapperLLBCAEnv_read h.1
+    · cases wrapperLLBCAEnv_read h
   · rw [LLBCA.Env.consAnonList_nil]
     refine ⟨by rw [hh]; exact List.nodup_nil, by simp [hh], fun _ _ _ => by simp [hh], ?_⟩
     intro b v hm

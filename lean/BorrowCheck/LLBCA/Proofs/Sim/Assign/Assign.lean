@@ -215,15 +215,15 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
     (hheld : Env.HeldPinned [v_rv] Ω₁)
     (h : (Env.consAnonList [v_rv] Ω₁).HiddenPinned ∧
       Env.PinnedLinks D Δ Γ (Env.consAnonList [v_rv] Ω₁) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnonList [v_rv] Ω₁)) :
+      Env.FrozenKillStepsHeld D Δ Γ 1 (Env.consAnonList [v_rv] Ω₁)) :
     ((Ω₁.update i_l out_new).pushAnon v_dest).HiddenPinned ∧
       Env.PinnedLinks D Δ Γ ((Ω₁.update i_l out_new).pushAnon v_dest) ∧
-      Env.FrozenKillSteps D Δ Γ ((Ω₁.update i_l out_new).pushAnon v_dest) := by
+      Env.FrozenKillStepsHeld D Δ Γ 0 ((Ω₁.update i_l out_new).pushAnon v_dest) := by
   change (Env.consAnon v_rv Ω₁).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v_rv Ω₁) ∧
-    Env.FrozenKillSteps D Δ Γ (Env.consAnon v_rv Ω₁) at h
+    Env.FrozenKillStepsHeld D Δ Γ 1 (Env.consAnon v_rv Ω₁) at h
   change (Env.consAnon v_dest (Ω₁.update i_l out_new)).HiddenPinned ∧
     Env.PinnedLinks D Δ Γ (Env.consAnon v_dest (Ω₁.update i_l out_new)) ∧
-    Env.FrozenKillSteps D Δ Γ (Env.consAnon v_dest (Ω₁.update i_l out_new))
+    Env.FrozenKillStepsHeld D Δ Γ 0 (Env.consAnon v_dest (Ω₁.update i_l out_new))
   obtain ⟨hp, hl, hf⟩ := h
   set Ω' := Ω₁.update i_l out_new with hΩ'
   have hw : EnvWrite Ω₁ ⟨i_l, P⟩ v_rv Ω' := .base hlook hwrite rfl
@@ -335,13 +335,13 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
         have hrQ : EnvRead (Env.consAnon v_rv Ω₁) ⟨i_l + 1, P ++ Q⟩
             (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := hrPre.append hread
         obtain ⟨hnv₀, hcond₀⟩ := Env.frozenKillPremise_of_hidden (Γ := Γ) hp hrQ hα
-        refine ⟨⟨i_l + 1, P ++ Q⟩, hrQ, hnv₀, hcond₀, fun hi => ?_, fun hi => ?_⟩
-        · have h0 := Env.InsideFoldedHiding.of_visible_append
-            (Ω' := Env.consAnon v_dest Ω') (π' := ⟨0, []⟩) (P := Q) hvisPre hrPre
-            (fun Q r hQ => consAnon_envRead_zero.mpr (by simpa using hQ)) hi
-          simpa using h0
-        · exact Env.InsideFoldedNotHiding.of_inner (π' := ⟨i_l + 1, P⟩)
-            (fun hQ => hrPre.append hQ) hi (fun hr' _ => consAnon_envRead_zero.mp hr')
+        refine ⟨⟨i_l + 1, P ++ Q⟩, hrQ, hnv₀, hcond₀, fun hi => ?_,
+          fun hi => absurd hi Env.not_insideFoldedNotHiding_consAnon_zero,
+          fun hi => absurd hi Env.not_insideFoldedNotHidingHeld_zero⟩
+        have h0 := Env.InsideFoldedHiding.of_visible_append
+          (Ω' := Env.consAnon v_dest Ω') (π' := ⟨0, []⟩) (P := Q) hvisPre hrPre
+          (fun Q r hQ => consAnon_envRead_zero.mpr (by simpa using hQ)) hi
+        simpa using h0
     | succ k =>
         have hr₁ := consAnon_envRead_succ.mp hr'
         rw [Env.visiblePath_consAnon_succ] at hnv
@@ -358,9 +358,10 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
             fun hi => Env.insideFoldedHiding_consAnon_succ.mpr
               (Env.InsideFoldedHiding.write_disjoint hw hvis hd
                 (Env.insideFoldedHiding_consAnon_succ.mp hi)),
-            fun hi => Env.insideFoldedNotHiding_consAnon_succ.mpr
+            fun hi => Or.inl (Env.insideFoldedNotHiding_consAnon_succ.mpr
               ((hw.insideFoldedNotHiding_iff _ hqext).mp
-                (Env.insideFoldedNotHiding_consAnon_succ.mp hi))⟩
+                (Env.insideFoldedNotHiding_consAnon_succ.mp hi))),
+            fun hi => absurd hi Env.not_insideFoldedNotHidingHeld_zero⟩
           rcases hcond with hα | ⟨hout, hfr⟩
           · exact Or.inl ((hH α₀).mp hα)
           · exact Or.inr ⟨Env.outsideCurFrame_consAnon_succ.mpr (ho.mp hout), hfr⟩
@@ -375,24 +376,28 @@ theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_
               simp only at hout
               omega
           refine ⟨⟨0, S⟩, consAnon_envRead_zero.mpr hS, Env.not_visiblePath_consAnon_zero,
-            Or.inl hα, fun hi => ?_, fun hi => ?_⟩
+            Or.inl hα, fun hi => ?_, fun hi => Or.inr ?_,
+            fun hi => absurd hi Env.not_insideFoldedNotHidingHeld_zero⟩
           · obtain ⟨π_f, e, S', Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hmem⟩ := hi
             obtain ⟨fp, fP⟩ := π_f
             simp only at hpos hprojs
             subst hpos
             refine ⟨⟨_, P ++ fP⟩, e, S', Tau, n, αs, τs, υs, ηs, ζ, φ, rfl,
               by simp [hprojs], hnew (consAnon_envRead_zero.mp hrf), hmem⟩
-          · obtain ⟨⟨ρp, Q'⟩, k', S'', Tau, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ', hrQ, hη, hυ,
-              hvυ⟩ := hi
+          · obtain ⟨⟨ρp, Q'⟩, k', S'', Tau, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ', hvf, hrQ, hη,
+              hυ, hvυ⟩ := hi
             simp only at hpos hQ'
             subst hpos
             have hrΩ := consAnon_envRead_succ.mp hrQ
+            have hvfΩ := Env.visiblePathUpToFolded_consAnon_succ.mp hvf
             have hin : ∀ {R : PathElems}, Q' = P ++ R → S = R ++ .field k' :: S'' →
-                (Env.consAnon v_rv Ω₁).InsideFoldedNotHiding ⟨0, S⟩ α₀ := by
+                (Env.consAnon v_rv Ω₁).InsideFoldedNotHidingHeld 1 ⟨0, S⟩ α₀ := by
               intro R hR hS'
               subst hR
-              exact ⟨⟨0, R⟩, k', S'', Tau, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hS',
-                consAnon_envRead_zero.mpr ((EnvWrite.read_append hw).mp hrΩ), hη, hυ, hvυ⟩
+              exact Env.insideFoldedNotHidingHeld_consAnon_zero.mpr
+                ⟨R, k', S'', Tau, n, αs, τs, υs, ηs, ζ, φ, υ, hS',
+                  ((hw.visiblePathUpToFolded_append R).mp hvfΩ).2,
+                  (EnvWrite.read_append hw).mp hrΩ, hη, hυ, hvυ⟩
             rcases List.append_eq_append_iff.mp hQ' with ⟨a', hQa, hSa⟩ | ⟨c', hPc, hc⟩
             · exact hin hQa hSa
             · cases c' with

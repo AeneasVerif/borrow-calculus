@@ -2113,6 +2113,44 @@ theorem Value.visibleChildAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : P
       | some u => simp [Value.expandFn, Value.visibleChildAt]
   | _ => simp [Value.expandFn, Value.visibleChildAt]
 
+theorem Value.upToFoldedChildAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem)
+    (hv : ∀ b' w τ_i_0 τ, v ≠ .ifThenElse s b' w τ_i_0 τ) :
+    (v.expandFn s b).upToFoldedChildAt e = (v.upToFoldedChildAt e).map (Value.expandFn s b) := by
+  cases v with
+  | tuple vs =>
+      cases e with
+      | field i => simp [Value.expandFn, Value.upToFoldedChildAt]
+      | _ => simp [Value.expandFn, Value.upToFoldedChildAt]
+  | adt =>
+      cases e with
+      | field i => simp [Value.expandFn, Value.upToFoldedChildAt]
+      | _ => simp [Value.expandFn, Value.upToFoldedChildAt]
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | loan => simp [Value.expandFn, Value.upToFoldedChildAt]
+          | _ => simp [Value.expandFn, Value.upToFoldedChildAt]
+      | false => simp [Value.expandFn, Value.upToFoldedChildAt]
+  | mutBorrow | box =>
+      cases e with
+      | deref => simp [Value.expandFn, Value.upToFoldedChildAt]
+      | _ => simp [Value.expandFn, Value.upToFoldedChildAt]
+  | fakeMutLoan | shrLoan =>
+      cases e with
+      | loan => simp [Value.expandFn, Value.upToFoldedChildAt]
+      | _ => simp [Value.expandFn, Value.upToFoldedChildAt]
+  | ifThenElse s' b' w τ_i_0 τ =>
+      have hs : s ≠ s' := fun he => hv b' w τ_i_0 τ (by rw [he])
+      cases e with
+      | ifThenElse => simp [Value.expandFn, Value.upToFoldedChildAt, hs]
+      | _ => simp [Value.expandFn, Value.upToFoldedChildAt, hs]
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.expandFn, Value.upToFoldedChildAt]
+      | some u => simp [Value.expandFn, Value.upToFoldedChildAt]
+  | _ => simp [Value.expandFn, Value.upToFoldedChildAt]
+
 /-- Simplification keeps visible paths visible, along the translated path. -/
 theorem Value.VisibleAlong.expandFn {s : SymbolId} {c : Bool} {v y : Value} {P : PathElems}
     (h : Read v P y) (hv : v.VisibleAlong P) :
@@ -2179,17 +2217,17 @@ theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathEle
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value},
       Value.trProjs s v P = Q' ++ .field k :: S' →
       Read (v.expandFn s c) Q' (.adt T n false αs τs υs ηs ζ φ) → υs[k]? = some υ →
-      υ.VisibleAlong S' →
+      υ.VisibleAlong S' → (v.expandFn s c).VisibleAlongUpToFolded Q' →
       ∃ (Q : PathElems) (S : PathElems) (αs₀ : Option (List (Option Lifetime)))
         (τs₀ : List BC.Value) (υs₀ : List Value) (υ₀ : Value),
         P = Q ++ .field k :: S ∧ Read v Q (.adt T n false αs₀ τs₀ υs₀ ηs ζ φ) ∧
-        υs₀[k]? = some υ₀ ∧ υ₀.VisibleAlong S := by
+        υs₀[k]? = some υ₀ ∧ υ₀.VisibleAlong S ∧ v.VisibleAlongUpToFolded Q := by
   induction P with
   | nil =>
       intro v y _ Q' k S' T n αs τs υs ηs ζ φ υ htr
       simp [Value.trProjs] at htr
   | cons e P ih =>
-      intro v y h Q' k S' T n αs τs υs ηs ζ φ υ htr hrd hυ hvυ
+      intro v y h Q' k S' T n αs τs υs ηs ζ φ υ htr hrd hυ hvυ hvq
       obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
       by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
       · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
@@ -2198,10 +2236,11 @@ theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathEle
             simp only [Value.childAt, Option.some.injEq] at hw
             subst hw
             rw [Value.trProjs_cons_guard] at htr
-            simp only [Value.expandFn, ↓reduceIte] at hrd
-            obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, rfl, hQ, hυ₀, hv₀⟩ := ih hr htr hrd hυ hvυ
+            simp only [Value.expandFn, ↓reduceIte] at hrd hvq
+            obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, rfl, hQ, hυ₀, hv₀, hvQ⟩ := ih hr htr hrd hυ hvυ hvq
             exact ⟨.ifThenElse :: Q, S, αs₀, τs₀, υs₀, υ₀, rfl,
-              Read.cons_iff.mpr ⟨u, rfl, hQ⟩, hυ₀, hv₀⟩
+              Read.cons_iff.mpr ⟨u, rfl, hQ⟩, hυ₀, hv₀,
+              Value.visibleAlongUpToFolded_cons.mpr ⟨u, rfl, hvQ⟩⟩
         | _ => simp [Value.childAt] at hw
       · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
           fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
@@ -2223,7 +2262,7 @@ theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathEle
                     rw [hυs, List.getElem?_map, hw, Option.map_some, Option.some.injEq] at hυ
                     subst hυ hS'
                     exact ⟨[], P, αs, τs₀, υs₀, w, rfl, .base rfl rfl, hw,
-                      Value.VisibleAlong.of_expandFn hr hvυ⟩
+                      Value.VisibleAlong.of_expandFn hr hvυ, Value.visibleAlongUpToFolded_nil _⟩
             | ifThenElse s' b' u τ_i_0 τ =>
                 by_cases hs : s = s'
                 · subst hs
@@ -2240,8 +2279,14 @@ theorem Value.foldedNotHiding_of_expandFn {s : SymbolId} {c : Bool} {P : PathEle
             obtain ⟨c', hc', hcr⟩ := Read.cons_iff.mp hrd
             rw [Value.childAt_expand s c v e hne, hw, Option.map_some, Option.some.injEq] at hc'
             subst hc'
-            obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, rfl, hQ, hυ₀, hv₀⟩ := ih hr htr' hcr hυ hvυ
-            exact ⟨e :: Q, S, αs₀, τs₀, υs₀, υ₀, rfl, Read.cons_iff.mpr ⟨w, hw, hQ⟩, hυ₀, hv₀⟩
+            obtain ⟨d, hd, hdQ⟩ := Value.visibleAlongUpToFolded_cons.mp hvq
+            rw [Value.upToFoldedChildAt_expand s c v e hne] at hd
+            obtain ⟨w', hw', rfl⟩ := Option.map_eq_some_iff.mp hd
+            obtain rfl : w' = w :=
+              Option.some.inj ((Value.childAt_of_upToFoldedChildAt hw').symm.trans hw)
+            obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, rfl, hQ, hυ₀, hv₀, hvQ⟩ := ih hr htr' hcr hυ hvυ hdQ
+            exact ⟨e :: Q, S, αs₀, τs₀, υs₀, υ₀, rfl, Read.cons_iff.mpr ⟨w', hw, hQ⟩, hυ₀, hv₀,
+              Value.visibleAlongUpToFolded_cons.mpr ⟨w', hw', hvQ⟩⟩
 
 /-- Simplification keeps visible paths visible, along the translated path. -/
 theorem Env.VisiblePath.expandFn {s : SymbolId} {c : Bool} {Ω : Env} {π : Path} {y : Value}
@@ -2349,7 +2394,8 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         exact h₁
     have hnh : (Ω.expandFn s c).InsideFoldedNotHiding (Env.trPath s Ω π') α₀ →
         Ω.InsideFoldedNotHiding π' α₀ := by
-      rintro ⟨ρ, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩
+      rintro ⟨ρ, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, ⟨x, u, hu, hvu⟩, hrQ, hη, hυ,
+        hvυ⟩
       cases hry with
       | @base root hl hread =>
           obtain ⟨ρp, Q'⟩ := ρ
@@ -2365,10 +2411,19 @@ theorem Env.selfrefFields_expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
               change (Ω.expandFn s c).lookup π'.pos = some root' at hl'
               rw [Env.lookup_expand, hl, Option.map_some, Option.some.injEq] at hl'
               subst hl'
-              obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, hP, hQr, hυ₀, hv₀⟩ :=
-                Value.foldedNotHiding_of_expandFn hread htr hread' hυ hvυ
+              obtain ⟨b, r, hbr, hlr⟩ : ∃ b r, Ω.bindings[π'.pos]? = some (b, r) ∧ r = root := by
+                unfold Env.lookup at hl
+                obtain ⟨⟨b, r⟩, hbr, hlr⟩ := Option.map_eq_some_iff.mp hl
+                exact ⟨b, r, hbr, hlr⟩
+              subst hlr
+              change (Ω.expandFn s c).bindings[π'.pos]? = _ at hu
+              rw [Env.expand_bindings, List.getElem?_map, hbr, Option.map_some,
+                Option.some.injEq, Prod.mk.injEq] at hu
+              obtain ⟨rfl, rfl⟩ := hu
+              obtain ⟨Q, S, αs₀, τs₀, υs₀, υ₀, hP, hQr, hυ₀, hv₀, hvQ⟩ :=
+                Value.foldedNotHiding_of_expandFn hread htr hread' hυ hvυ hvu
               exact ⟨⟨π'.pos, Q⟩, k, S, T, n, αs₀, τs₀, υs₀, ηs, ζ, φ, υ₀, rfl, hP,
-                .base hl hQr, hη, hυ₀, hv₀⟩
+                ⟨x, r, hbr, hvQ⟩, .base hl hQr, hη, hυ₀, hv₀⟩
     obtain ⟨hn, hs⟩ := hf π' ℓ α₀ α τ_p₀_0 τ_p₀ v₀
       ⟨hry, fun hv => hnv (Env.VisiblePath.expandFn hry hv), hcond, hfold₀⟩
     obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read hry
@@ -2390,7 +2445,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hD := hwal.declsWf
   obtain ⟨hof, hhp, hpl, hfks⟩ :=
     Env.selfrefFields_expandFn hwal hg hinv.core.outerFrozen
-      ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
+      ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps.1⟩
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
@@ -2421,7 +2476,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact h.expandFn hg
   · rw [Env.consAnonList_nil]; exact hhp
   · rw [Env.consAnonList_nil]; exact hpl
-  · rw [Env.consAnonList_nil]; exact hfks
+  · rw [Env.consAnonList_nil]; exact Env.frozenKillStepsHeld_zero.mpr hfks
 
 end BorrowCheck.LLBCA
 

@@ -2983,7 +2983,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
        alone and only grows `Γ`). -/
     Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) h.core.outerFrozen⟩,
     h.closedCycles, h.borrowDepAcyclic, Env.HiddenWf.addLive hαX h.hiddenWf,
-    h.hiddenPinned, hlinks.1, hlinks.2⟩
+    h.hiddenPinned, hlinks.1, Env.frozenKillStepsHeld_zero.mpr hlinks.2⟩
 where
   hlinks : Env.PinnedLinks D Δ (Γ.addLive α) Ω ∧ Env.FrozenKillSteps D Δ (Γ.addLive α) Ω := by
     have hw := h.core.wellFormedAndLive
@@ -3012,7 +3012,7 @@ where
     · rintro π_b ℓ α₀ α' τ_p_0 τ_p w ⟨hb, hnv, hcond⟩
       have hlb := hw.allLive_read hb
       obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read hb
-      obtain ⟨hn, hs⟩ := h.frozenKillSteps π_b ℓ α₀ α' τ_p_0 τ_p w ⟨hb, hnv, hcond⟩
+      obtain ⟨hn, hs⟩ := h.frozenKillSteps.1 π_b ℓ α₀ α' τ_p_0 τ_p w ⟨hb, hnv, hcond⟩
       have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
         BC.LftLiveOpt.ne_fresh hfreshH hlb.1
       have tr : ∀ {Γ₀ : BC.LftCtx}, HasType D Δ Γ₀ ∅ w τ_p →

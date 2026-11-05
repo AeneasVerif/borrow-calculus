@@ -1748,7 +1748,7 @@ theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α τ_p_0 τ_p u
     ⟨hv, fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis), hcond, hfold₀⟩
   have hnh : Ω'.InsideFoldedNotHiding π_b α₀ → Ω.InsideFoldedNotHiding π_b α₀ := by
-    rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩
+    rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrQ, hη, hυ, hvυ⟩
     obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hrQ heq.symm
     cases x with
     | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
@@ -1758,7 +1758,8 @@ theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         have hk := congrArg (fun l => l[k]?) hυs
         simp only [List.getElem?_map, hυ, Option.map_some] at hk
         obtain ⟨υ', hυ', he'⟩ := Option.map_eq_some_iff.mp hk.symm
-        refine ⟨ρ, k, S, T, n, αs, τs, υs', ηs, ζ, φ, υ', hpos, hQ, hx, hη, hυ', ?_⟩
+        refine ⟨ρ, k, S, T, n, αs, τs, υs', ηs, ζ, φ, υ', hpos, hQ,
+          (heq.visiblePathUpToFolded_iff ρ).mpr hvf, hx, hη, hυ', ?_⟩
         rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
         exact hvυ
     | bot o τ =>
@@ -1769,6 +1770,12 @@ theorem Env.FrozenKillSteps.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   rw [heq.hidden]
   exact ⟨fun hα => (hn (hα.imp_right hnh)).of_eraseCyclicSets hu.symm,
     fun hα => (hs hα).of_eraseCyclicSets hu.symm⟩
+
+/-- `Env.FrozenKillSteps.of_cyclicSetsEq` without held values. -/
+theorem Env.FrozenKillStepsHeld.of_cyclicSetsEq_nil {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.FrozenKillStepsHeld D Δ Γ 0 Ω)
+    (heq : Env.CyclicSetsEq Ω Ω') : Env.FrozenKillStepsHeld D Δ Γ 0 Ω' :=
+  Env.frozenKillStepsHeld_zero.mpr ((Env.frozenKillStepsHeld_zero.mp h).of_cyclicSetsEq heq)
 
 /-! ### Preservation of the invariants -/
 
@@ -1811,7 +1818,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
       rw [heq.hidden]
       exact hanon.of_cyclicSetsEq heq, hfrozen.of_cyclicSetsEq heq⟩, ?_, ?_,
     hhw'.of_cyclicSetsEq heq, hpin.of_cyclicSetsEq heq, hlinks.of_cyclicSetsEq heq,
-    hfks.of_cyclicSetsEq heq⟩, heq.toBC.symm⟩
+    hfks.of_cyclicSetsEq_nil heq⟩, heq.toBC.symm⟩
   case refine_1 => exact h.preserves_wellFormedAndLive hwf' hcov
   case refine_2 => exact hclosed'.of_cyclicSetsEq heq hagree
   case refine_3 =>

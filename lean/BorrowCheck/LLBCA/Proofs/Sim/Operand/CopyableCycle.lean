@@ -221,15 +221,23 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
       intro hcp _ _
       subst hv
       simp [Value.toBC, BC.Value.CopyableD] at hcp
-  | @virtualMutLoan v v' u α₀ a τ_f τ_seq projs Pi hv hQ _ _ =>
-      /- `Read-VirtualMutableLoan`: `CopyableD` demands a dead lifetime and
-         `Value.AllValidLifetimes` supplies a live one. -/
-      intro hcp _ hal
-      subst hv
+  | @virtualMutLoan v v' u α₀ a τ_f τ_seq projs Pi hv hQ _ ih =>
+      /- `Read-VirtualMutableLoan`: `.loan` is uncounted. The `mut_loan` clause of `CopyableD`
+         makes the current lifetime `a` dead in `Γ`, hence the initial one (`α₀ ≤ a`), so the
+         content's typing in `kill(Γw, α₀)` lowers to `Γ`, below the copyable latest view. -/
+      intro hcp hwf hal
+      subst hv; subst hQ
+      obtain ⟨Α, hwf⟩ := hwf
       simp only [Value.toBC, BC.Value.CopyableD] at hcp
-      have hlive : BC.LftLive Γw a := by
-        simpa [Value.AllValidLifetimes, BC.LftLiveOpt] using hal.2.1
-      exact absurd hlive (hdead _ (dead_of_ofOpt (β := some _) hcp.1)).not_live
+      have hda : BC.LftDead Γ (some a) := dead_of_ofOpt (β := some _) hcp.1
+      have hd₀ : BC.LftDead Γ (some α₀) := hda.leDead (hle.lftLe hwf.2.1)
+      have hty : BC.Subtype D Δ.toBC Γ Α u.toBC τ_f :=
+        hwf.2.2.1.mono ((hle.kill _).trans (BC.Ctx.Le.kill_dead hd₀))
+      have hlat : BC.Subtype D Δ.toBC Γ Α τ_f (latestFuture τ_f τ_seq) :=
+        (subtypeSequence.mem_subtype hwf.2.2.2.1 (latestFuture_mem τ_f τ_seq)).mono hle
+      have hinner : u.toBC.CopyableD D Γ Δ.toBC :=
+        BC.Subtype.copyableD hD (BC.Subtype.trans hty hlat) (hwf.1.weak hD).toBCWF hcp.2
+      simpa [PathElem.derefCount] using ih hinner ⟨Α, hwf.1⟩ hal.2.2.1
   | @fakeMutLoan v v' u α projs Pi hv hQ _ ih =>
       /- `Read-FakeMutableLoan`: `.loan` is uncounted; recurse on the second
          conjunct of the `mut_loan` clause. -/
@@ -454,16 +462,46 @@ theorem sharedView_not_copyableD {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hmem : τ_view ∈ τ_f :: τs)
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ)
     (hcpD : τ.CopyableD D Γ Δ.toBC) : False := by
-  obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, -⟩ :=
+  obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
-  /- TODO(selfref): P2. The view `τ` is copyable in `Γ`, where hidden lifetimes are dead,
-     while the retained value `v_c` is well formed and valid only in `Γ ∪ {hidden(Ω), ∅}`,
-     where they are live. `noIndirection_of_copyableD` refutes the reserved loans, cyclic
-     reserved loans and VMLs on the route `Q` by a dead/live clash, which needs their
-     lifetimes not to be hidden; nothing excludes a hidden one inside a retained value.
-     (`hiddenView_not_copyableD` avoids this by taking copyability in
-     `Γ ∪ {hidden(Ω), ∅}`; here it comes from `hshared` and `hcpD` in `Γ`.) -/
-  have hzero : PathElems.derefCount Q = 0 := sorry
+  have hD := hwf.declsWf
+  have hle : BC.Ctx.Le (Γ.extend Ω.hidden []) Γ := BC.Ctx.Le.extend_nil Γ Ω.hidden
+  obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread
+  simp only [Value.WellFormed] at hwfLoan
+  have hwView : τ_view.WellFormed D Δ.toBC := by
+    rcases List.mem_cons.mp hmem with h | h
+    · exact h ▸ hwfLoan.2.2.2.1
+    · exact hwfLoan.2.2.2.2 _ h
+  have hcpView : τ_view.CopyableD D Γ Δ.toBC := by
+    have h := BC.SharedSubtype.copyableD hD hshared
+      (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hwView, lftVar_LC_bind _ _⟩) hcpD
+    simp only [BC.Value.CopyableD] at h
+    exact h.2
+  have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
+    hborrow.append
+      (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c)
+        rfl rfl (Read.base rfl rfl))
+  obtain ⟨Α_c', hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+  have hcpVc : v_c.toBC.CopyableD D Γ Δ.toBC :=
+    BC.Subtype.copyableD hD
+      (BC.Subtype.trans (hty.mono hle).of_empty_alpha
+        ((subtypeSequence.mem_subtype hwfLoan.2.2.1 hmem).mono hle))
+      (hwfC.weak hD).toBCWF hcpView
+  /- TODO(selfref): P2, cyclic reserved loans. The view is copyable in `Γ`, where hidden
+     lifetimes are dead, while the retained value `v_c` is well formed and valid in
+     `Γ ∪ {hidden(Ω), ∅}`. `noIndirection_of_copyableD` recurses through VMLs, but still refutes
+     a reserved loan or a cyclic reserved loan on the route by the clash "dead in `Γ`, live in
+     `Γ ∪ hidden`" on its reservation lifetime, which fails when that lifetime is hidden
+     (`reports/bc3-refute-hs.md` §2.1, §2.3: a hidden reservation lifetime is reachable). A
+     reserved loan can be recursed through by `Compat` (its content is `Compat` with `τ_p`,
+     `τ_p` with `τ_f`), but `Compat` does not keep the constructor of an ADT (Compat-Cons-Adt),
+     so the folded fields below it are unconstrained; a cyclic reserved loan's content is not
+     related to its future type at all (§2.5). -/
+  have hdeadRes : ∀ a, BC.LftDead Γ a → BC.LftDead (Γ.extend Ω.hidden []) a := sorry
+  have hzero : PathElems.derefCount Q = 0 :=
+    noIndirection_of_copyableD hD hle hdeadRes (fun _ h => h)
+      (fun h => hwf.tyVarsWf.frozen h)
+      hinside hcpVc ⟨Α_c', hwfC⟩ (hwf.allLive_of_envRead hreadC)
   exact absurd (hacyc (BorrowDep.loan hborrow rfl hinside rfl)) (by simp [hzero])
 
 /-- The shared view of a cyclic mutable loan is never `BC.Copyable`. -/

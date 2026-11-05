@@ -276,7 +276,7 @@ private theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
 /-! ### The termination measure for shared access through a cyclic mutable loan
 
 This is the payoff the invariant was designed for. In
-`placeEval_shared_subtype` (and in `Place.normalize_sharedBorrow`), the
+`placeEval_shared_subtype` (and in `Place.normalize_sharedBorrow_aux`), the
 alternative `SharedSubtype-MutableLoan-Dead-Left` applied to
 `SharedSubtype-CyclicMutableLoan` forces `PlaceProj-CyclicMutableLoan` on the
 LLBC^α side while BC consumes no access step, so the access fuel does not
@@ -307,7 +307,7 @@ theorem Env.ZeroReach.empty {Ω : Env} {v : Value} : Env.ZeroReach Ω ∅ v := b
 
 /-- Descending through wrappers that cross no indirection preserves the
     hypothesis. This is what the `.bot`/`.loan` steps of
-    `placeEval_shared_subtype` use. -/
+    `placeEval_shared_subtype_aux` use. -/
 private theorem Env.ZeroReach.read {Ω : Env} {V : Finset LoanId} {v v₀ : Value}
     {Q₀ : PathElems} (h : Env.ZeroReach Ω V v)
     (hrd : Read v Q₀ v₀) (hQ₀ : PathElems.derefCount Q₀ = 0) :

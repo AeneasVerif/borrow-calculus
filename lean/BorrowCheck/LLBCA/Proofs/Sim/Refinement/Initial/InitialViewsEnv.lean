@@ -189,6 +189,19 @@ theorem Env.InitialViews.lookup_back
       | some hp =>
           exact ⟨v, by simp only [Env.lookup, hget, Option.map_some], hp.2⟩
 
+theorem Env.InitialViews.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {Ω Ω' : Env} (hΓ : BC.Ctx.Le Γ Γ') (h : Env.InitialViews D Δ Γ Ω Ω') :
+    Env.InitialViews D Δ Γ' Ω Ω' :=
+  fun i => by
+    have hi := h i
+    revert hi
+    cases Ω.bindings[i]? <;> cases Ω'.bindings[i]? <;> intro hi
+    · exact .none
+    · cases hi
+    · cases hi
+    · cases hi with
+      | some hp => exact .some ⟨hp.1, hp.2.mono hΓ⟩
+
 theorem Env.InitialViews.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value}
     (h : Env.InitialViews D Δ Γ Ω Ω') (hv : EnvRead Ω π v) :

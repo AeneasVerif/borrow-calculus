@@ -174,6 +174,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   have hX' : ∀ x ∈ Ω'.hidden, x ∉ (Γ.killSet Alpha).live := hhid ▸ hX
   have hfrΞ := BC.LftCtx.extend_nil_frozen (Γ.killSet Alpha) Ω.hidden
   have hlocK := hloc (BC.Ctx.Le.extend_nil _ _) rfl
+  have hlocE : ∀ {Γe : BC.LftCtx}, EndFieldCtx ((Γ.killSet Alpha).extend Ω.hidden [])
+      ((Γ.killSet Alpha).extend Ω.hidden []) Γe → SimpleLocal D Δ Γe Ω.loanSet old new :=
+    fun hΓe => hloc hΓe.ctxLe (hΓe.2.1.trans hfrΞ)
   have hlocΞ := hloc (BorrowCheck.BC.Ctx.Le.refl _) hfrΞ
   have hk0 := BC.LftCtx.killSet_empty ((Γ.killSet Alpha).extend Ω.hidden [])
   have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ ((Γ.killSet Alpha).extend Ω.hidden []).live :=
@@ -202,7 +205,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     have hrootWf :=
       hinv.wellFormed.bindingsWf (binder, root) (List.mem_of_getElem? hget)
     rw [← hk0] at hrootWf
-    refine (Value.endWrite_preserves_transport (hidden := true) hD
+    refine (Value.endWrite_preserves_transport (hidden := true) hD (EndFieldCtx.self _)
       hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
@@ -216,15 +219,14 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         subst hmt
         rw [hk0]
         exact hlocΞ.wf) ?_ ?_ ?_ ?_
-      (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
-    · rw [hk0]
-      exact hlocΞ.forget
+      (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
+      (fun η h => by rw [hk0]; exact hliveΞ η (Env.mem_hidden_of_lookup hlook η h))).wellFormed
+    · exact fun {_} hΓe {_} {_} hf => (hlocE (hk0 ▸ hΓe)).forget hf
     · rw [hk0]
       exact hlocΞ.endable
     · rw [hk0]
       exact hlocΞ.frozen
-    · rw [hk0]
-      exact hlocΞ.back
+    · exact fun hΓe => (hlocE (hk0 ▸ hΓe)).back
   have hrootPres := hwrite.endWrite_rootPreserves
     (by rw [hk0]; exact hwfΞ) (by rw [hk0]; exact hnosb) hread
     hlocalTransform htargetRootWf
@@ -252,27 +254,29 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       rw [hk0]
       exact hinv.anonDroppable
     have h : Env.AnonDroppable D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) Ω' :=
-      hwrite.endWrite_anonDroppable hD hbw hd hread
+      hwrite.endWrite_anonDroppable hD (EndFieldCtx.self _) hbw hd hread
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
         rw [hk0]
         exact hlocΞ.wf)
-      (fun _ hf => by rw [hk0] at hf ⊢; exact hlocΞ.forget hf)
+      (fun {_} hΓe {_} {_} _ hf => (hlocE (hk0 ▸ hΓe)).forget hf)
       (by rw [hk0]; exact hlocΞ.endable) (fun _ => by rw [hk0]; exact hlocΞ.frozen)
-      (by rw [hk0]; exact hlocΞ.back) hinv.allValid hnewVal
+      (fun hΓe => (hlocE (hk0 ▸ hΓe)).back) hinv.allValid hnewVal (by rw [hk0]; exact hliveΞ)
     rwa [hk0] at h
   /- Endability, in `kill(Γ, Α)`. -/
   have hbindingsK : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
     fun p hp => Value.WellFormed.mono (allowDead := true) hD (BC.Ctx.Le.extend_nil _ _)
       (by rw [hfrΞ]) nofun (hinv.wellFormed.bindingsWf p hp)
   have hlocalPres :=
-    hwrite.endWrite_preserves_transport hD hbindingsK hinv.endable hinv.anonDroppable_lower
+    hwrite.endWrite_preserves_transport hD (EndFieldCtx.extend_nil _ Ω.hidden) hbindingsK
+      hinv.endable hinv.anonDroppable_lower
       hread (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hlocK.wf) hlocK.forget hlocK.endable hlocΞ.noHard hlocΞ.covered hlocK.frozen
-      hlocK.back hinv.allValid hnewVal
+        exact hlocK.wf) (fun {_} hΓe {_} {_} hf => (hloc hΓe.ctxLe hΓe.2.1).forget hf) hlocK.endable
+      hlocΞ.noHard hlocΞ.covered hlocK.frozen
+      (fun hΓe => (hloc hΓe.ctxLe hΓe.2.1).back) hinv.allValid hnewVal hliveΞ
   obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := hstep.endTargetOf (fun _ h => BC.LftDead.of_extend_nil h) hend

@@ -7,30 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicS
 
 namespace BorrowCheck.LLBCA
 
-/-- A checked refinement step keeps the hidden list of the environment. -/
-theorem DirectRefine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
-  cases h with
-  | physical hlook _ hcheck hw =>
-      rw [hw.root_eq hlook]
-      exact hcheck.hidden_eq hlook
-  | initial hlook _ _ _ _ hcheck hw =>
-      rw [hw.root_eq hlook]
-      exact hcheck.hidden_eq hlook
-  | current hlook _ _ _ _ _ hcheck hw =>
-      rw [hw.root_eq hlook]
-      exact hcheck.hidden_eq hlook
-  | cyclic hlook _ hcheck _ _ _ hw =>
-      rw [hw.root_eq hlook]
-      exact hcheck.hidden_eq hlook
-
-/-- Checked refinement keeps the hidden list of the environment. -/
-theorem Refine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
-  induction h with
-  | refl he => rw [he]
-  | step hd _ ih => exact ih.trans hd.hidden_eq
-
 /-- Finite checked preparation using initial changes and BC-invisible cyclic
     changes. Neither a target invariant nor the eventual current write is a
     constructor premise. -/
@@ -59,7 +35,7 @@ theorem MatchPreparation.read_property
     ∃ w, EnvRead Ω' π w ∧ P w := by
   induction h generalizing v with
   | initial h =>
-      obtain ⟨w, hr', hv⟩ := h.views.read hr
+      obtain ⟨w, hr', hv⟩ := (h.views.mono (BC.Ctx.Le.extend_nil Γ _)).read hr
       exact ⟨w, hr', hi hv hp⟩
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -164,19 +140,20 @@ theorem MatchPreparation.of_snapshotTables
 
 /-- Old shared observations survive arbitrary finite mixed preparation, even
     when retained current annotations and constructor flags change. -/
-theorem MatchPreparation.shared_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem MatchPreparation.shared_observation_le
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {σ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π v) (hs : SharedSubtypeVT D Δ Γ v σ) :
-    ∃ w, EnvRead Ω' π w ∧ SharedSubtypeVT D Δ Γ w σ := by
+    (hΓ : BC.Ctx.Le (Γ.extend Ω.hidden []) Γr)
+    (hr : EnvRead Ω π v) (hs : SharedSubtypeVT D Δ Γr v σ) :
+    ∃ w, EnvRead Ω' π w ∧ SharedSubtypeVT D Δ Γr w σ := by
   induction h generalizing v with
   | @initial source target h =>
       have hi := h.refinement.preserves hinv
       have hwf : Env.WellFormedAndLive D Δ Γ target := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
-      obtain ⟨w, hr', hv⟩ := h.views.read hr
+      obtain ⟨w, hr', hv⟩ := (h.views.mono hΓ).read hr
       exact ⟨w, hr', hv.sharedSubtype
         (Env.wellFormed_read_at hwf.bindingsWf hr' hwf.declsWf) hs⟩
   | @cyclic source target h =>
@@ -188,12 +165,21 @@ theorem MatchPreparation.shared_observation
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       have hw' := Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf
       rw [h.refinement.hidden_eq] at hw'
-      exact ⟨w, hr', hv.sharedSubtype hwf.declsWf (BC.Ctx.Le.extend_nil Γ _)
+      exact ⟨w, hr', hv.sharedSubtype hwf.declsWf hΓ
         (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hw' hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
-      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs
-      exact ih₂ hi hr' hs'
+      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hΓ hr hs
+      exact ih₂ hi (by rw [h₁.refinement.hidden_eq]; exact hΓ) hr' hs'
+
+theorem MatchPreparation.shared_observation
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {v : Value} {σ : BC.Value}
+    (h : MatchPreparation D Δ Γ Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hr : EnvRead Ω π v) (hs : SharedSubtypeVT D Δ Γ v σ) :
+    ∃ w, EnvRead Ω' π w ∧ SharedSubtypeVT D Δ Γ w σ :=
+  h.shared_observation_le hinv (BC.Ctx.Le.extend_nil Γ _) hr hs
 
 /-- The finite cyclic leaf construction as actual mixed preparation, with
     actual target read/support and unchanged original BC environment. -/

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 
 @[expose] public section
 
@@ -248,7 +249,8 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
       (hinv.core.anonDroppable : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω),
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic,
-    (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha,
+    (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha
+      (hinv.anchorsContained_end hX Alpha),
     by
       have hlinks : Env.PinnedLinks D Δ Γ Ω := by simpa [Env.consAnonList] using hinv.pinnedLinks
       have hle := BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX

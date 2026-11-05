@@ -5165,7 +5165,11 @@ private theorem BC.Value.EndLifetimes.lifetimes_subset {Ξ : BC.LftCtx}
     the context only loses lifetimes, ending introduces no lifetime in the BC views, and resets
     the dead anchors. -/
 private theorem Env.HiddenWfEnd.endLifetimes {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} (hhid : Env.HiddenWfEnd Γ Alpha Ω) (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
+    {Ω Ω' : Env}
+    (hhid : Ω.hidden.Nodup ∧ Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ ∧
+      (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
+      ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead ((Γ.killSet Alpha).extend Ω.hidden []))
+    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
     Env.HiddenWf (Γ.endLifetimes Alpha) Ω' := by
   have hh := hend.hidden_eq
@@ -5256,7 +5260,8 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     allLive := hvalid'
   }
   exact ⟨Ω', hend, hwellFormedAndLive, hdrop', hclosed',
-    hinv.hiddenWf.endLifetimes hnone hend, hto'⟩
+    (Env.HiddenWfEnd.endLifetimes ⟨hinv.hiddenWf.1, hinv.hiddenWf.2.1, hinv.hiddenWf.2.2.1,
+      hinv.hiddenWf.2.2.2.1⟩ hnone hend), hto'⟩
 
 /-- Retain the same endpoint invariants for a supplied legal metadata-ending
 choice, allowing the caller frame to select identity metadata. -/
@@ -5279,7 +5284,8 @@ theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
       hinv.allValid
   have hclosed' : Ω'.ClosedCycles := hclosed.endLifetimes hend
   exact ⟨{ toWellFormed := hwf', allLive := hvalid' }, hdrop', hclosed',
-    hinv.hiddenWf.endLifetimes hnone hend⟩
+    (Env.HiddenWfEnd.endLifetimes ⟨hinv.hiddenWf.1, hinv.hiddenWf.2.1, hinv.hiddenWf.2.2.1,
+      hinv.hiddenWf.2.2.2.1⟩ hnone hend)⟩
 
 /-- `Values.initLfts` only depends on the pointwise initial lifetimes. -/
 theorem Values.initLfts_congr :
@@ -5504,7 +5510,7 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     -- statement does not carry.
     sorry
   refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, hsel.1⟩, ?_, ?_,
-    ?_, hsel.2.1, hsel.2.2.1, hsel.2.2.2⟩
+    ?_, hsel.2.1, hsel.2.2.1, Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2⟩
   · rw [Env.consAnonList_nil]
     exact { toWellFormed := hwf', allLive := hall' }
   · rw [Env.consAnonList_nil]
@@ -5513,7 +5519,8 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     intro ℓ n hcycle
     exact hend.borrowDepAcyclic hacyc hcycle
   · rw [Env.consAnonList_nil]
-    exact (hhid.toEnd Alpha).endLifetimes hnone hend
+    exact Env.HiddenWfEnd.endLifetimes ⟨hhid.1, hhid.2.1, hhid.2.2.1,
+      fun b v hv => (hhid.2.2.2 b v hv).anchorsDead⟩ hnone hend
 
 /-- Ending preserves a payload's original frozen context whenever those
 frozen lifetimes stay live in the actual ending context. -/

@@ -2188,10 +2188,20 @@ private theorem Value.EndableEvidence.adt_field {Δ : TyVarCtx}
             (BCValueEndableSource_foldedAdt_field hD hle hwf rfl hsimple hi hsrc hτlc)
 
 /-- TODO(selfref): P9. A field of a folded ADT value with existential lifetimes or an anchor
-    inherits its endable evidence. The fields are typed in `Γ_h = kill(Γ, ζ^?) ∪ {η⃗, ζ^? ≤ η⃗}`
-    and forgettable there, not in `kill(Γ, Α)`: the evidence has to be rebuilt from the
-    per-constructor forgettability context and the field typing, as for `ending an ADT
-    argument` in the design report. -/
+    inherits its endable evidence. Two independent gaps:
+    * Anchor. The fields are typed in `kill(Γ_w, ζ^?)` and forgettable in
+      `Γ_f ∪ {η⃗, ζ^? ≤ η⃗}`; lowering either to `K = kill(Γ, Α)`, where `η⃗` is dead, needs `ζ^?`
+      dead in `K` (`kill` of `η` kills every `ζ ≤ η`). Outside bottoms `anchors_dead` gives it,
+      but the read may cross a bottom (evidence `forgettable`), and below
+      `⊥(MB(ℓ, β₀, β, …, v))` the anchor of `v` is `β`, live while `β₀` is.
+    * Existentials. For the `endable`/`source` forms the field type is
+      `T_d.field_types n α⃗ τ⃗ η⃗` with `η⃗` dead in `K`. `BCValueChildSources` only covers
+      `ctorExists n = []`: `BCValueInstForgettable` needs its lifetime arguments not dead
+      (`InstArgs.not_dead`, used for the pending borrow heads), and substituting the
+      `Forgettable-MutableBorrow` premise at a dead existential needs the declared lifetime
+      constraints at `α⃗` in `K` (`LftSubstOk`), which `endable` (`¬ adt_lft_pending`) does not give.
+    Missing: an invariant giving the anchor ordering (or deadness) in the context of the
+    evidence, e.g. evidence indexed by `K ∪ {η⃗, ζ ≤ η⃗}` up to the consumer in `Ξh` (Q5). -/
 private theorem Value.EndableEvidence.adt_field_selfref {Δ : TyVarCtx}
     {Γ Γv Γw : BC.LftCtx} {Alpha : Finset Lifetime}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
@@ -3253,7 +3263,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hnosb' : Ω'.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
         have hforgetCut : Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true cut := by
-          have h := hlocal.forgettable ForgetSide.inside (by rw [hk0]; exact hforgetCurrent)
+          have h := hlocal.forgettable (EndFieldCtx.self _) ForgetSide.inside
+            (by rw [hk0]; exact hforgetCurrent)
           rwa [hk0] at h
         have hwCut : cut.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true := by
           have h := hlocal.wellFormed

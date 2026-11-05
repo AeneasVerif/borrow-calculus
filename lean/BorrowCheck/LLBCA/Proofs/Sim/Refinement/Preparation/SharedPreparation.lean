@@ -203,6 +203,30 @@ theorem Env.InitialViews.write
       subst old'
       exact h.update_both hget hget' htarget
 
+/-- A checked refinement step keeps the hidden list of the environment. -/
+theorem DirectRefine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
+  cases h with
+  | physical hlook _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+  | initial hlook _ _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+  | current hlook _ _ _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+  | cyclic hlook _ hcheck _ _ _ hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+
+/-- Checked refinement keeps the hidden list of the environment. -/
+theorem Refine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
+  induction h with
+  | refl he => rw [he]
+  | step hd _ ih => exact ih.trans hd.hidden_eq
+
 /-- A finite checked preparation retains runtime structure and every initial
     annotation's decreasing relation, as well as the actual frame boundary.
     Invariant preservation follows from the checked refinement, not a target
@@ -210,7 +234,7 @@ theorem Env.InitialViews.write
 structure InitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.InitialViews D Δ Γ Ω Ω'
+  views : Env.InitialViews D Δ (Γ.extend Ω.hidden []) Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
 
 theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -230,7 +254,9 @@ theorem InitialPreparation.trans
   have hinv₂ := href.preserves hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω₂ := by
     simpa only [Env.consAnonList_nil] using hinv₂.core.wellFormedAndLive
-  exact ⟨href, h.views.trans hwf.declsWf h'.views hwf.bindingsWf,
+  have hviews := h'.views
+  rw [h.refinement.hidden_eq] at hviews
+  exact ⟨href, h.views.trans hwf.declsWf hviews hwf.bindingsWf,
     h'.frameLength.trans h.frameLength⟩
 
 theorem InitialPreparation.toBC_eq
@@ -254,7 +280,7 @@ theorem InitialPreparation.place_adt
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
     ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
       InitialViewsList D Δ Γ vs ws :=
-  h.views.place_adt h.frameLength hp
+  (h.views.mono (BC.Ctx.Le.extend_nil Γ _)).place_adt h.frameLength hp
 
 /-- Preparation retains the actual admissible current spine, not merely a
     physical WriteRead. Only the initial type decreases; the current lifetime,
@@ -276,7 +302,7 @@ theorem InitialPreparation.shared_spine
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook
       obtain ⟨out, hs', hout⟩ := hrel.currentViewSpine (hs root hlook)
       obtain ⟨η, rfl, hbelow⟩ := hout.invert
-      refine ⟨η, .base hlook' hs'.read, ?_, hbelow⟩
+      refine ⟨η, .base hlook' hs'.read, ?_, hbelow.mono (BC.Ctx.Le.extend_nil Γ _)⟩
       intro other hother
       have heq := Option.some.inj (hother.symm.trans hlook')
       simpa only [heq] using hs'

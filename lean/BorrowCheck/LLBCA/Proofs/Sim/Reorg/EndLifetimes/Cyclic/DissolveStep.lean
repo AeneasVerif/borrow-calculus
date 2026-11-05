@@ -152,6 +152,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     (fun α hα => by rw [hk0]; exact ((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hα)
     (by rw [hk0]; exact hinv.wellFormed.bindingsWf) hinv.allValid
     hloan hborrow hdisj hto (by rw [hk0]; exact hwout) hwLoan hwBorrow hnoVar hlout
+    (by rw [hk0]; exact hliveΞ)
   rw [hk0] at hlocal
   have hreserved := Env.resolveReserved_reservedPairs hwfH
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks hliveΞ

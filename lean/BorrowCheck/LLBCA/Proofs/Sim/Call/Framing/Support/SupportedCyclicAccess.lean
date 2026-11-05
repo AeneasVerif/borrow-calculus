@@ -32,26 +32,33 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
-    (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes Γ)
+    (himage : BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) child.toBC τ₀)
+    (hl : τ₀.AllValidLifetimes (Γ.extend Ω.hidden []))
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.SourceConstructorRefines D Γ τ₀ η) :
+    (hs : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w η)
+    (hcf : BC.SourceConstructorRefines D (Γ.extend Ω.hidden []) τ₀ η) :
     ∃ Ω' root, SupportedMatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
-      SharedSubtypeVT D Δ Γ root η := by
+      SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) root η := by
   have hi₁ := hprep.refinement.preserves hinv
+  have hhid : Ω₁.hidden = Ω.hidden := hprep.refinement.hidden_eq
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
+  have hwfH : Env.WellFormedAndLive D Δ (Γ.extend Ω.hidden []) Ω₁ := by
+    have h := hwf₁.extend_hidden
+      (by simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.not_live)
+    rwa [hhid] at h
   have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨w', hwread', himage'⟩ :=
-    hprep.preparation.shared_image_bound hinv hchild himage
+    hprep.preparation.shared_image_bound_le hinv (BC.Ctx.Le.refl _) hchild himage
   cases hwread.det hwread'
   obtain ⟨c, hborrow₁⟩ := hprep.preparation.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
-  have hreflect := Value.source_constructor_reflection_lower hwf₁
-    (by simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.not_live)
-    hi₁.borrowDepAcyclic hwread hl htable₁ himage' hs hcf
+  rw [hhid] at htable₁
+  have hreflect := Value.source_constructor_reflection hwfH
+    (by rw [hhid, BC.LftCtx.extend_hidden_idem]) hi₁.borrowDepAcyclic hwread hl htable₁
+    himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
@@ -62,7 +69,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) (.empty)
-  rw [Env.alphaAt_append hborrow₁] at hreflect
+  rw [← hhid, Env.alphaAt_append hborrow₁, hhid] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect
 
 end BorrowCheck.LLBCA.Call

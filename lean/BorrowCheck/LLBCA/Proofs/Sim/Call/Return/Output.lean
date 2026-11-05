@@ -171,6 +171,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
   obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hb
+  have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
+    hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
   have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
   have hinv' := hb.simInvariant_of_shrink hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hhw.not_live hhid' hval hhw'

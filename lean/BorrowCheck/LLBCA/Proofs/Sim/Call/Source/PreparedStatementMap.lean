@@ -40,6 +40,8 @@ theorem renamedCheckingBodyMap
     reorg := ?_
     subtype := ?_
     context := fun _ _ _ h => h
+    extend := fun _ _ => rfl
+    fresh := fun _ _ _ h => h
     valid := fun _ _ h => env_allValid_substSymbols ρ h
     literal := ?_
     constructor := ?_
@@ -149,22 +151,25 @@ theorem renamedCheckingBodyMap
     obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
     obtain ⟨us, ws, rfl⟩ := hv.cons_head
     exact ⟨us, ws, ha_a⟩
-  · intro Ξ Ω Ω_a p π T αs ts T_d branches Ωs ha hd hbounds hwrites hsig hw hwa hr
+  · intro Ξ Ω Ω_a p π T αs ts T_d branches γs Ωs ha hd hbounds hnoshared hwrites hsig hw hwa
+      hr
     have ha_i := ha.substSymbols ρ
     simp only [BC.Value.substSymbols] at ha_i
     have hwroot := envAccess_wellFormed hw ha
-    let V := fun n => (BC.Value.cons T n ts (T_d.fieldTypes n αs ts [])).substSymbols ρ
+    let V := fun n =>
+      (BC.Value.cons T n ts (T_d.fieldTypes n αs ts ((γs n).map some))).substSymbols ρ
     have hbridge (n : Nat) (hn : n < T_d.constructors.length) :
         BC.Value.LayoutEquivalent D
           (.cons T n (ts.map (BC.Value.substSymbols ρ))
-            (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) [])) (V n) :=
+            (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) ((γs n).map some))) (V n) :=
       unfold_cons_rename_layout ρ hD hd hn hwroot.toL hwroot.closed
     have hwrite_i (k : Nat) (b : BC.Block) (hget : branches[k]? = some b) :
         BC.EnvWrite (Φ Ω) π (V k) (Φ (Ωs k)) :=
       (hwrites k b hget).substSymbols ρ
-    obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front Φ V hD hd ha ha_i hbounds
-      hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
-    exact ⟨_, us, Es, ha_a, hEs⟩
+    obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front (γs := fun k => (γs k).map some) Φ V hD
+      hd ha ha_i hbounds hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
+    refine ⟨_, us, Es, ha_a, fun k b hget => ⟨fun hne => ?_, hEs k b hget⟩⟩
+    exact envNoShared_renamed_layout ρ (hnoshared k b hget hne) hr
   · intro Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
     have ha_i := ha.substSymbols ρ
     simp only [BC.Value.substSymbols] at ha_i

@@ -70,8 +70,8 @@ theorem MatchPreparation.read_sharedBorrow
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ α₀ initial' α current') ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
-      BC.SharedSubtype D Δ.toBC Γ current' current := by
+      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) initial' initial ∧
+      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) current' current := by
   induction h generalizing initial current with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -80,11 +80,12 @@ theorem MatchPreparation.read_sharedBorrow
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨current', rfl, hc⟩ := hv.invert
-      exact ⟨initial, current', hr', .refl rfl, hc.mono (BC.Ctx.Le.extend_nil Γ _)⟩
+      exact ⟨initial, current', hr', .refl rfl, hc⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
+      rw [h₁.refinement.hidden_eq] at hb₂ hc₂
       exact ⟨i₂, c₂, hr₂, BC.SubtypeM.transRule hb₂ hb₁,
         BC.SubtypeM.transRule hc₂ hc₁⟩
 

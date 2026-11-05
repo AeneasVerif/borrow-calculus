@@ -382,7 +382,8 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
       ∀ a ∈ w.toBC.lifetimes, a ∉ γs)
     (hdvp : Env.DeadVisiblePinned γs Ω)
-    (hfks : Env.FrozenKillSteps D Δ (Γ.killSet γs.toFinset) Ω') :
+    (hfks : (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden ∨ a ∈ γs) → Ω.VisiblePath π →
+      Env.FrozenKillSteps D Δ (Γ.killSet γs.toFinset) Ω') :
     Reorg D Δ (hideBase Γ γs) Ω (Γ.killSet γs.toFinset) Ω' ∧
       Env.SimInvariant D Δ (Γ.killSet γs.toFinset) [] Ω' := by
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
@@ -696,6 +697,7 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     · cases he
     · exact hml
     · simp [Value.mutableSpineHead] at hy
-  exact ⟨hreorg, ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw', hpin', hlinks', hfks⟩⟩
+  exact ⟨hreorg, ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw', hpin', hlinks',
+    Env.frozenKillStepsHeld_zero.mpr (hfks hmemH (Env.visiblePath_of_mutable hpos hm hu hn))⟩⟩
 
 end BorrowCheck.LLBCA

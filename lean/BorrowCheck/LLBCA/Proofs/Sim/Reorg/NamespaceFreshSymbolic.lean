@@ -255,12 +255,12 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem Env.selfrefFields_retag {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {tag : Option (SymbolId × Bool)} {lv : Literal} {t : SymbolId}
     (hr : EnvRead Ω π (.lit tag lv)) (hw : EnvWrite Ω π (.lit (some (t, true)) lv) Ω')
-    (hvis : Ω.VisiblePath π)
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' :=
+    (hvis : Ω.VisiblePath π) {h : Nat}
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' :=
   Env.selfrefFields_replaceLeaf hr hw hvis (fun e => by cases e with | _ => rfl)
     (fun e => by cases e with | _ => rfl) (fun he => by cases he) (fun he => by cases he)
-    (fun he => by cases he) rfl (by simp [Value.initLfts]) h
+    (fun he => by cases he) rfl (by simp [Value.initLfts]) hsel
 
 /-- Introducing a globally fresh physical symbol at a leading named literal
     preserves every field of the frozen simulation invariant. -/
@@ -1518,7 +1518,7 @@ private theorem namespaceRegression_invariant :
       (Env.consAnonList [] namespaceRegressionEnv) := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
     rcases namespaceRegression_read hr with h | h | h | h <;> cases h
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, hfks⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks⟩
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,

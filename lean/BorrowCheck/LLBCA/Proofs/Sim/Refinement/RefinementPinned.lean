@@ -59,15 +59,15 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (hadtb : ∀ {Q : PathElems} {k : Nat} {S : PathElems} {T : String} {n : Nat}
       {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value} {α₀ : Lifetime},
-      Read v' Q (.adt T n false αs τs υs ηs ζ φ) → α₀ ∉ ηs → υs[k]? = some υ →
-      υ.VisibleAlong S →
+      Read v' Q (.adt T n false αs τs υs ηs ζ φ) → v'.VisibleAlongUpToFolded Q → α₀ ∉ ηs →
+      υs[k]? = some υ → υ.VisibleAlong S →
       ∃ (Q' : PathElems) (k' : Nat) (S' : PathElems) (T' : String) (n' : Nat)
         (αs' : Option (List (Option Lifetime))) (τs' : List BC.Value)
         (υs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime) (φ' : Bool)
         (υ' : Value),
         Q ++ .field k :: S = Q' ++ .field k' :: S' ∧
-        Read v Q' (.adt T' n' false αs' τs' υs' ηs' ζ' φ') ∧ α₀ ∉ ηs' ∧
-          υs'[k']? = some υ' ∧ υ'.VisibleAlong S')
+        Read v Q' (.adt T' n' false αs' τs' υs' ηs' ζ' φ') ∧ v.VisibleAlongUpToFolded Q' ∧
+          α₀ ∉ ηs' ∧ υs'[k']? = some υ' ∧ υ'.VisibleAlong S')
     (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
     (Ω.update i v').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω.update i v') ∧
       Env.FrozenKillSteps D Δ Γ (Ω.update i v') := by
@@ -133,13 +133,19 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     · exact ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hfwd hr hfi, hα⟩
   have hinfB : ∀ {π : Path} {α₀ : Lifetime}, (Ω.update i v').InsideFoldedNotHiding π α₀ →
       Ω.InsideFoldedNotHiding π α₀ := by
-    rintro π α₀ ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, hr, hη, hυ, hvυ⟩
-    rcases hback hr with ⟨hfi, hrd⟩ | ⟨-, hr₀⟩
-    · obtain ⟨Q', k', S', T', n', αs', τs', υs', ηs', ζ', φ', υ', heq, hrd', hη', hυ',
-        hvυ'⟩ := hadtb hrd hη hυ hvυ
+    rintro π α₀ ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, ⟨x, u, hu, hvu⟩, hr, hη,
+      hυ, hvυ⟩
+    rcases hback hr with ⟨hfi, hrd⟩ | ⟨hne, hr₀⟩
+    · rw [hfi, hget'] at hu
+      simp only [Option.some.injEq, Prod.mk.injEq] at hu
+      obtain ⟨rfl, rfl⟩ := hu
+      obtain ⟨Q', k', S', T', n', αs', τs', υs', ηs', ζ', φ', υ', heq, hrd', hvQ', hη', hυ',
+        hvυ'⟩ := hadtb hrd hvu hη hυ hvυ
       exact ⟨⟨π_f.pos, Q'⟩, k', S', T', n', αs', τs', υs', ηs', ζ', φ', υ', hpos,
-        hprojs.trans heq, hold hfi hrd', hη', hυ', hvυ'⟩
-    · exact ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, hr₀, hη, hυ, hvυ⟩
+        hprojs.trans heq, ⟨x, v, by rw [hfi]; exact hget, hvQ'⟩, hold hfi hrd', hη', hυ', hvυ'⟩
+    · rw [hgetne hne] at hu
+      exact ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, ⟨x, u, hu, hvu⟩, hr₀, hη, hυ,
+        hvυ⟩
   have hmlT : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value}, EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
       ∃ τs', EnvRead (Ω.update i v') π (.mutLoan vis ℓ α₀ α τ_f τs') := by
@@ -192,7 +198,7 @@ theorem Env.selfrefInvariants_update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       obtain ⟨c, hrc, ht₁, ht₂⟩ := hmb hrd hnvis
       obtain ⟨hn, hs⟩ := hf π_b ℓ α₀ α τ_p_0 τ_p c ⟨hold hpi hrc, hnv₀, hcond₀, hfold₀⟩
       refine ⟨fun hα => ht₁ ?_ (hn (hα.imp_right hinfB)), fun hα => ht₂ hα (hs hα)⟩
-      rcases hα with hα | ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, hrf, -⟩
+      rcases hα with hα | ⟨π_f, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, -, hrf, -⟩
       · exact .inl hα
       · rcases hback hrf with ⟨-, hrd'⟩ | ⟨hne, -⟩
         · exact .inr ⟨π_f.projs, k, S, T, n, αs, τs, υs, ηs, ζ, φ, hprojs, hrd'⟩
@@ -448,6 +454,70 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           | _ => simp [Value.visibleChildAt] at hd
   case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 =>
       simp [Value.visibleChildAt] at hd
+
+/-- The children entered by paths visible up to folded values have the same domain, and are
+    related, after an initial-view refinement. -/
+theorem InitialViews.upToFoldedChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) (e : PathElem) :
+    Option.Rel (InitialViews D Δ Γ) (v.upToFoldedChildAt e) (w.upToFoldedChildAt e) := by
+  unfold InitialViews at h
+  split at h
+  case h_2 =>
+      cases e with
+      | field i => exact h.getElem? i
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
+  case h_3 =>
+      cases e with
+      | deref => exact .some h
+      | var | loan | cycle | bot | field | ifThenElse => exact .none
+  case h_4 =>
+      cases e with
+      | deref => exact .some h.2
+      | var | loan | cycle | bot | field | ifThenElse => exact .none
+  case h_8 | h_9 =>
+      cases e with
+      | loan => exact .some h.2
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
+  case h_11 =>
+      cases e with
+      | field i => exact h.2.getElem? i
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
+  case h_13 =>
+      obtain ⟨he, hr⟩ := h
+      cases he
+      rename_i res _ _ _ _ _ _ _ _ _ _ _
+      cases res with
+      | false =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
+      | true =>
+          cases e with
+          | loan => exact .some hr
+          | var | deref | cycle | bot | field | ifThenElse => exact .none
+  case h_17 =>
+      cases e with
+      | ifThenElse => exact .some h.2
+      | var | deref | loan | cycle | bot | field => exact .none
+  case h_18 =>
+      cases h
+      cases v.upToFoldedChildAt e with
+      | none => exact .none
+      | some child => exact .some (InitialViews.refl child)
+  all_goals
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
+
+theorem InitialViews.visibleAlongUpToFolded_back {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v w : Value} {P : PathElems} (h : InitialViews D Δ Γ v w)
+    (hw : w.VisibleAlongUpToFolded P) : v.VisibleAlongUpToFolded P := by
+  induction P generalizing v w with
+  | nil => exact Value.visibleAlongUpToFolded_nil v
+  | cons e P ih =>
+      obtain ⟨d, hd, hdP⟩ := Value.visibleAlongUpToFolded_cons.mp hw
+      have hr := h.upToFoldedChildAt e
+      rw [hd] at hr
+      obtain ⟨c, hc, hcd⟩ := Option.Rel.exists_of_some_right hr
+      exact Value.visibleAlongUpToFolded_cons.mpr ⟨c, hc, ih hcd hdP⟩
 
 theorem InitialViews.visibleAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {P : PathElems} (h : InitialViews D Δ Γ v w) (hv : v.VisibleAlong P) :
@@ -835,14 +905,14 @@ theorem Env.selfrefInvariants_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨s, hs, hrs⟩ := hrel.read hr
     obtain ⟨ds, rfl, -⟩ := hrs.adt_fwd
     exact ⟨T, n, αs, τs, ds, ζ, φ, hs⟩
-  · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hη hυ hvυ
+  · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hvQ hη hυ hvυ
     obtain ⟨r, hr₀, hrr⟩ := hrel.read_back hr
     obtain ⟨cs, rfl, hcs⟩ := hrr.adt_back
     have hk := hcs.getElem? k
     rw [hυ] at hk
     obtain ⟨υ', hυ', hυυ⟩ := Option.Rel.exists_of_some_right hk
-    exact ⟨Q, k, S, T, n, αs, τs, cs, ηs, ζ, φ, υ', rfl, hr₀, hη, hυ',
-      hυυ.visibleAlong_back hvυ⟩
+    exact ⟨Q, k, S, T, n, αs, τs, cs, ηs, ζ, φ, υ', rfl, hr₀,
+      hrel.visibleAlongUpToFolded_back hvQ, hη, hυ', hυυ.visibleAlong_back hvυ⟩
 
 /-- **Current-view refinement keeps the self-referential invariants.** The write changes the
     current view of one shared borrow along a visible spine: the mutable borrows whose contents
@@ -916,9 +986,17 @@ theorem Env.selfrefInvariants_currentViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   · intro P T n αs τs cs ηs ζ φ hr _
     exact ⟨T, n, αs, τs, cs, ζ, φ, CurrentViewSpine.read_kept hspine hwrite hr
       (fun he => by cases he) (fun e => by simp [Value.visibleChildAt])⟩
-  · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hη hυ hvυ
+  · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hvQ hη hυ hvυ
+    have hQ : ∀ e S', Q ≠ Pi ++ e :: S' := by
+      rintro e S' rfl
+      obtain ⟨m, hm, hmr⟩ := hr.split
+      have := Read.det hm hspine'.read_target
+      subst this
+      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hmr
+      simp [Value.childAt] at hc
     exact ⟨Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, CurrentViewSpine.read_back_kept hspine
-      hwrite hr (fun he => by cases he) (fun e => by simp [Value.visibleChildAt]), hη, hυ, hvυ⟩
+      hwrite hr (fun he => by cases he) (fun e => by simp [Value.visibleChildAt]),
+      (Write.visibleAlongUpToFolded_iff hwrite Q hQ).mp hvQ, hη, hυ, hvυ⟩
 
 /-! ### Cyclic representation -/
 
@@ -934,6 +1012,32 @@ theorem Value.WellFormed.adt_hidden_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   have hl := (hnc rfl).1
   rw [hex] at hl
   exact List.length_eq_zero_iff.mp hl
+
+/-- The children entered by paths visible up to folded values have the same domain, and are
+    related, across a cyclic representation. -/
+theorem CyclicRepr.upToFoldedChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : CyclicRepr D Δ Γ v w) (e : PathElem) :
+    Option.Rel (CyclicRepr D Δ Γ) (v.upToFoldedChildAt e) (w.upToFoldedChildAt e) := by
+  have hc := h.childAt e
+  unfold CyclicRepr at h
+  split at h
+  case h_17 =>
+    rename_i res _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    obtain ⟨⟨rfl, -⟩, -, hcc⟩ := h
+    cases res <;> cases e <;> simp [Value.upToFoldedChildAt, hcc]
+  all_goals cases e <;> simp_all [Value.upToFoldedChildAt, Value.childAt]
+
+theorem CyclicRepr.visibleAlongUpToFolded_back {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v w : Value} {P : PathElems} (h : CyclicRepr D Δ Γ v w)
+    (hw : w.VisibleAlongUpToFolded P) : v.VisibleAlongUpToFolded P := by
+  induction P generalizing v w with
+  | nil => exact Value.visibleAlongUpToFolded_nil v
+  | cons e P ih =>
+      obtain ⟨d, hd, hdP⟩ := Value.visibleAlongUpToFolded_cons.mp hw
+      have hr := h.upToFoldedChildAt e
+      rw [hd] at hr
+      obtain ⟨c, hc, hcd⟩ := Option.Rel.exists_of_some_right hr
+      exact Value.visibleAlongUpToFolded_cons.mpr ⟨c, hc, ih hcd hdP⟩
 
 /-- The visible children of related values are related. -/
 theorem CyclicRepr.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1191,7 +1295,8 @@ theorem Env.selfrefInvariants_cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     rcases hq with ⟨rfl, rfl⟩ | ⟨-, -, -, T_d, hT, hex⟩
     · exact ⟨T, n, _, τs, ds, ζ', φ', hs⟩
     · exact absurd ((hwfv.read_at hr hD).adt_hidden_nil hT hex) hne
-  · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hη hυ hvυ
+  · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hvQ hη hυ hvυ
+    have hvQ₀ := hrel.visibleAlongUpToFolded_back hvQ
     obtain ⟨r, hr₀, hrr⟩ := hrel.read_back hr
     obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, -⟩ := hrr.invert_back
     have hq0 : q = false := by
@@ -1204,13 +1309,18 @@ theorem Env.selfrefInvariants_cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩
     rcases hcυ.visibleAlong_back hD ⟨_, _, hwfv.read_at (hr₀.append hrc) hD⟩ hvυ with hv |
       ⟨S₁, k₁, S₂, T₁, n₁, αs₁, τs₁, cs₁, ζ₁, φ₁, c₁, rfl, hr₁, hc₁, hv₁⟩
-    · exact ⟨Q, k, S, T, n, αs₀, τs, cs, ηs, ζ₀, φ₀, c, rfl, hr₀, hη, hc, hv⟩
-    · refine ⟨Q ++ .field k :: S₁, k₁, S₂, T₁, n₁, αs₁, τs₁, cs₁, [], ζ₁, φ₁, c₁,
-        by simp, ?_, List.not_mem_nil, hc₁, hv₁⟩
-      have h₁ : Read (Value.adt T n false αs₀ τs cs ηs ζ₀ φ₀) (.field k :: S₁)
+    · exact ⟨Q, k, S, T, n, αs₀, τs, cs, ηs, ζ₀, φ₀, c, rfl, hr₀, hvQ₀, hη, hc, hv⟩
+    · have h₁ : Read (Value.adt T n false αs₀ τs cs ηs ζ₀ φ₀) (.field k :: S₁)
           (.adt T₁ n₁ false αs₁ τs₁ cs₁ [] ζ₁ φ₁) :=
         Read.cons_iff.mpr ⟨c, hc, hr₁⟩
-      exact hr₀.append h₁
+      have hvc : c.VisibleAlongUpToFolded S₁ :=
+        ((hr₁.visibleAlongUpToFolded_append _).mp
+          (hcυ.visibleAlongUpToFolded_back hvυ.upToFolded)).1
+      refine ⟨Q ++ .field k :: S₁, k₁, S₂, T₁, n₁, αs₁, τs₁, cs₁, [], ζ₁, φ₁, c₁,
+        by simp, hr₀.append h₁, ?_, List.not_mem_nil, hc₁, hv₁⟩
+      exact (hr₀.visibleAlongUpToFolded_append _).mpr
+        ⟨hvQ₀, Value.visibleAlongUpToFolded_cons.mpr ⟨c, by simpa [Value.upToFoldedChildAt] using hc,
+          hvc⟩⟩
 
 end BorrowCheck.LLBCA
 

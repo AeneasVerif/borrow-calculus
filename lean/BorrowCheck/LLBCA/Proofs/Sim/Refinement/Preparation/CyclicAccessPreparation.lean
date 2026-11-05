@@ -88,64 +88,6 @@ theorem MatchPreparation.read_cml
   obtain ⟨w, hr', f, s, rfl⟩ := h.read_property hi hc hr ⟨future, suffix, rfl⟩
   exact ⟨f, s, hr'⟩
 
-/-- Reflect the prepared retained observation, then propagate its new image
-    through a second source-table pass. Both passes are actual checked mixed
-    preparation steps; neither equates a table with its own target payload. -/
-theorem MatchPreparation.finish_cyclic_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
-    {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-    {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
-    (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes Γ)
-    (hprep : MatchPreparation D Δ Γ Ω Ω₁)
-    (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
-    ∃ Ω' root, MatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
-      SharedSubtypeVT D Δ Γ root η := by
-  have hi₁ := hprep.refinement.preserves hinv
-  have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
-    simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
-  have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-  obtain ⟨w', hwread', himage'⟩ := hprep.shared_image_bound hinv hchild himage
-  cases hwread.det hwread'
-  obtain ⟨c, hborrow₁⟩ := hprep.read_cmb hborrow
-  cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
-  obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
-  have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
-    (hwf₁.allLive_of_envRead hwread) hwf₁.allLive
-  have hD := hwf₁.declsWf
-  have hww := Env.wellFormed_read_at hwf₁.bindingsWf hwread hD
-  have hwv := hwf₁.allLive_read_selfref hwread
-  have hwtv := toBC_allLive (hww.weak hD) hwv rfl
-  have hwtc := (hww.weak hD).toBC_closed
-  have hτc : τ₀.Closed := (himage'.closed_iff hD).mp hwtc
-  have hlH : τ₀.AllValidLifetimes (Γ.extend Ω₁.hidden []) :=
-    BC.Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha) hl
-  have himageH := BC.SharedSubtype.extend_nil_of_valid (X := Ω₁.hidden) hD hwtv hl
-    (hww.weak hD).toBCWF.toL hwtc hτc himage'
-  have hηF : η.WellFormed D Δ.toBC := hs.wellFormedWF hD hww
-  have hτF : τ₀.WellFormed D Δ.toBC := himage'.wf_fwd hD (hww.weak hD).toBCWF
-  have hsH := (hwf₁.sharedRead_selfref hwread).2.2 η ((hcf.initial_support hD hτF).1 Γ hl)
-    (BC.Value.WellFormed.closed _ hηF) hs
-  have hreflectH := Value.cyclicSnapshot_constructor_reflection hD hww
-    (hwf₁.allLive_of_envRead hwread) hlH hτc hbounds himageH hsH hcf
-  have hreflect := hreflectH.mono (BC.Ctx.Le.extend_nil Γ _)
-  have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
-      (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
-    hborrow₁.cyclicSnapshot_cmb bases₁
-  obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := MatchPreparation.snapshot_all hi₂
-  obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).read_cml hr
-  have hentry := htable₂ hborrow₂
-  obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
-  refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
-  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-  apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) (.empty)
-  rw [Env.alphaAt_append hborrow₁] at hreflect
-  simpa only [hentry, Value.alphaAt] using hreflect
-
 end BorrowCheck.LLBCA
 
 end

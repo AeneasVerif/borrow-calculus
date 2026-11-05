@@ -131,12 +131,13 @@ theorem source_literalPlace
   simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
     BC.Env.substSymbols_id, BC.Value.substSymbols] at hraw
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
+  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hidden hwf hhw hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
       obtain ⟨q, lv, π_out, hplace', htype⟩ :=
-        normalize_literal_place hwf hi.closedCycles hi.borrowDepAcyclic
+        normalize_literal_place (hwf.extend_hidden hhw.not_live) hi.closedCycles hi.borrowDepAcyclic
           (Or.inl rfl) hroot hplace hs hl
       exact ⟨q, lv, π_out, .base hfind hlook hplace', htype⟩
 
@@ -194,7 +195,8 @@ theorem source_symbolicPlace
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
+  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hidden hwf hhw hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
   have hscalar := SharedSubtypeVT.trans hwf.declsWf hwv hs
     (BC.SubtypeM.symbolicElim rfl rfl (by decide))
@@ -202,7 +204,7 @@ theorem source_symbolicPlace
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
       obtain ⟨q, ⟨transparent, lit⟩, π_out, hplace', htype⟩ :=
-        normalize_literal_place hwf hi.closedCycles hi.borrowDepAcyclic
+        normalize_literal_place (hwf.extend_hidden hhw.not_live) hi.closedCycles hi.borrowDepAcyclic
           (Or.inl rfl) hroot hplace hscalar hl
       cases lit with
       | bool c =>
@@ -337,12 +339,14 @@ theorem source_symbolicPlace_tagged
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
+  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hidden hwf hhw hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
       obtain ⟨vis, ⟨transparent, lit⟩, π_out, hplace', htype⟩ :=
-        normalize_symbolic_place hwf hi.closedCycles hi.borrowDepAcyclic
+        normalize_symbolic_place (hwf.extend_hidden hhw.not_live) hi.closedCycles
+          hi.borrowDepAcyclic
           (Or.inl rfl) hroot hplace hs hl
       cases lit with
       | bool c =>

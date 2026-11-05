@@ -407,22 +407,28 @@ theorem Env.SimInvariant.curFrame_overwritable_of_move
           rw [← hset]
           exact List.getElem_mem hk'
     have hread : EnvRead Ω ⟨k, []⟩ Ω.curFrame.bindings[k].2 := .base hlookk (.base rfl rfl)
-    /- TODO(selfref): P1. Forgettability of a callee-frame binding in `Γ ∪ {hidden(Ω), ∅}` from
-       its forgettability in `Γ` (Eval-Call-Body-Return checks the callee frame in `Γ'`). It does
-       not follow from the current invariants: a binding holding, on an `Overwritable` path outside the folded
-       value that hides it, a loan `ML(ℓ, η)`, `SL(ℓ, η, …)` or `RL(…, η, …)` with `η` hidden
-       is forgettable in `Γ` (`η` is dead there) but not in `Γ ∪ hidden(Ω)` (`η` is live), and
-       is not `Overwritable` either (Overwritable-SharedLoan needs no shared borrow of `ℓ`,
-       which may sit, folded, in a caller value). Named bindings avoid it at BC-visible
-       positions (`hidden_wf`), but not inside bottoms, inside folded fields hidden by
-       another value, or in anonymous leftovers. The scoping invariant "a hidden name occurs
-       in the loans of a binding only inside the folded value that binds it" is not adopted:
-       it fails in reachable states, namely the anonymous leftover of `split_at_mut` in `new`
-       (`MB(ℓ_r, 'a, …, (ML(ℓ_s1, 'a), ML(ℓ_s2, 'a)))` after the pop, `'a` hidden in `s`),
-       the give-backs out of a folded value when its borrow's lifetime ends, and the shared-loan
-       residual `SL(ℓ, η, …)` at the lender of a folded shared borrow. Parked with the
-       cross-frame items of `reports/dbsl-design.md`. -/
-    have hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false Ω.curFrame.bindings[k].2 := sorry
+    have hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false Ω.curFrame.bindings[k].2 := by
+      cases hb : Ω.curFrame.bindings[k].1 with
+      | anon =>
+          have hmemk : (BC.Binder.anon, Ω.curFrame.bindings[k].2) ∈ Ω.bindings := by
+            rw [← hb]
+            exact List.mem_of_getElem? hgetk
+          simpa only [Env.consAnonList_nil] using hinv.core.anonDroppable
+            (by simpa only [Env.consAnonList_nil] using hmemk) rfl
+      | named x =>
+          /- TODO(selfref): P1, named callee bindings. Forgettability in `Γ ∪ {hidden(Ω), ∅}`
+             from forgettability in `Γ` (Eval-Call-Body-Return checks the callee frame in
+             `Γ'`). Anonymous bindings have it from `anon_droppable`. For a named binding the
+             loans at the positions that `overwritable` enters avoid `hidden(Ω)`
+             (`reports/bc3-refute-hs.md` §1.2): at BC-visible positions by `hidden_wf`, below a
+             bottom or a type-variable value by their own forgettability in
+             `Γ ∪ {hidden(Ω), ∅}`, but inside a folded field (and the contents of activated
+             reservations) only through the field's typing `has_type(Γ ∪ hidden, υ_k,
+             field_types(…, η⃗))`: that needs a BC lemma ("a loan of a live, only reflexively
+             constrained lifetime in `σ ≤ τ` occurs in `τ`") and the outward recursion through
+             nested folded values, whose contravariant and `∅` arguments the refuter's argument
+             does not cover. -/
+          sorry
     exact hf'.overwritable_of_wellFormed hwf
       (hwf.bindingsWf _ (List.mem_of_getElem? hgetk)) (hwf.allLive_read hread)
       (hclosed.root hlookk) hread

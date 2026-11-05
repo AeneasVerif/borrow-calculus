@@ -106,8 +106,8 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hhid : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀)
-    (hr : EnvRead Ω ρ v) (hv : v.AllValidLifetimes Γ)
-    (hrel : SharedSubtypeVT D Δ Γ v τ)
+    (hr : EnvRead Ω ρ v) (hv : v.AllValidLifetimes (Γ.extend Ω.hidden []))
+    (hrel : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v τ)
     (hal : BC.Value.AllValidLifetimes Γ τ)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
@@ -132,8 +132,11 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tyVars_copyContext hf hcs hty) hvarsΞ hhid hw
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf hwΞ hc ha hhidΞ hr
-      (Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hv)
-      (hrel.mono hforward)
+      (Value.AllValidLifetimes.monoLive (Γ := Γ.extend Ω.hidden [])
+        (Γ' := Ξ.extend Ω.hidden [])
+        (fun a h => (BC.LftCtx.extend_nil_live Ξ Ω.hidden a).2
+          (((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 h).imp (fun h => h) id)) hv)
+      (hrel.mono (BC.Ctx.Le.extend_nil_mono hforward hhid hhidΞ))
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ := by
@@ -175,7 +178,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
-  obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared hw ha haccHeld
+  obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared_hidden hw hhw ha haccHeld
   have halτ := access_toBC_allLive hw hhw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
     shared_copy_framed hf hcs hty hw hc ha hhw.not_live hvars hr hal hrel halτ hcopy

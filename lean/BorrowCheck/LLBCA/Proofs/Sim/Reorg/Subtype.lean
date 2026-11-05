@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.RetargetPinnedLinks
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 
 @[expose] public section
 
@@ -1354,19 +1355,44 @@ theorem Env.OuterFramesFrozen.shrink {Γ : BC.LftCtx} {Ω Ω' : Env}
     Env.OuterFramesFrozen Γ Ω' :=
   h.of_outFrames hout
 
-/- TODO(selfref): P8 for environment subtyping (`Reorg-Subtype`, and the retargetings that reuse
-   it). Subtyping keeps the hidden lists of the ADT values it relates (Subtype-Adt), but
-   Subtype-DeadMutableBorrow and Subtype-VirtualMutLoan-Dead-Left drop or replace the content
-   of a borrow or loan, possibly with folded values, so the hidden list may shrink. Restricted
-   form: the hidden names of the target are among those of the source, no dropped name occurs
-   in the target (its bindings are valid in `Γ ∪ {hidden(Ω'), ∅}`), and `hidden_wf(Γ, Ω')`
-   holds; the named BC views of the target avoid the hidden names only through the BC side of
-   the step (`valid(Γ, Ω')`), and `anchors_hidden` needs its preservation by subtyping. -/
-theorem RetargetedBindings.hiddenWf_selfref {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hhid : Env.HiddenWf Γ Ω)
-    (h : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings) :
-    (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧ Env.AllValidLifetimes Γ Ω' ∧ Env.HiddenWf Γ Ω' := by
-  sorry
+/-- The named BC views of a current-frame retargeting avoid the hidden lifetimes: the new
+    views are valid in `Γ`, and the outer frames are kept. -/
+private theorem Env.withCurFrame_namedView {Γ : BC.LftCtx} {Ω : Env}
+    {out : List (Binder × Value)} (hhw : Env.HiddenWf Γ Ω)
+    (hall : ∀ p ∈ bindingsToBC out, BC.Value.AllValidLifetimes Γ p.2) :
+    ∀ x v', (BC.Binder.named x, v') ∈ (Ω.withCurFrame out).bindings →
+      ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden := by
+  intro x v' hmem a ha hh
+  rw [Env.bindings_withCurFrame] at hmem
+  rcases List.mem_append.mp hmem with hm | hm
+  · have hbc : (x, v'.toBC) ∈ bindingsToBC out := by
+      unfold bindingsToBC
+      exact List.mem_filterMap.mpr ⟨_, hm, rfl⟩
+    exact hhw.not_live a hh (BC.Value.lifetimes_allLive (hall _ hbc) a ha)
+  · have hm' : (BC.Binder.named x, v') ∈ Ω.bindings := by
+      rw [Ω.bindings_eq_curFrame_append]
+      exact List.mem_append_right _ hm
+    have hin : a ∈ Ω.hidden.toFinset ∩ v'.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, ha⟩
+    rw [hhw.2.2.1 x v' hm'] at hin
+    simp at hin
+
+/-- The named BC views after replacing one binding avoid the hidden lifetimes when the new
+    value's view does. -/
+theorem Env.update_namedView {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
+    (hhw : Env.HiddenWf Γ Ω) (hget : Ω.bindings[i]? = some (b, v))
+    (hw : ∀ a ∈ w.toBC.lifetimes, a ∉ Ω.hidden) :
+    ∀ x v', (BC.Binder.named x, v') ∈ (Ω.update i w).bindings →
+      ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden := by
+  intro x v' hmem a ha hh
+  rw [Env.bindings_update Ω i w hget] at hmem
+  rcases List.mem_or_eq_of_mem_set hmem with hm | heq
+  · have hin : a ∈ Ω.hidden.toFinset ∩ v'.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, ha⟩
+    rw [hhw.2.2.1 x v' hm] at hin
+    simp at hin
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj heq
+    exact hw a ha hh
 
 private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
@@ -1379,7 +1405,9 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
         Ω.bindings (Ω.withCurFrame out).bindings ∧
       Ω.frames = (Ω.withCurFrame out).frames ∧
       (Ω.withCurFrame out).toBC = Ω_r' ∧
-      Env.OuterFramesFrozen Γ (Ω.withCurFrame out) := by
+      Env.OuterFramesFrozen Γ (Ω.withCurFrame out) ∧
+      (∀ x v', (BC.Binder.named x, v') ∈ (Ω.withCurFrame out).bindings →
+        ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden) := by
   cases Ω_r' with
   | mk targets =>
       change List.Forall₂
@@ -1399,7 +1427,8 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
       have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
       have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
       refine ⟨out, hret, ?_, ?_, houter.shrink (fun p hp => by
-        rwa [Env.outFrames_bindings_withCurFrame] at hp)⟩
+        rwa [Env.outFrames_bindings_withCurFrame] at hp),
+        Env.withCurFrame_namedView hhw (fun p hp => hall p (hto ▸ hp))⟩
       · exact (Env.frames_withCurFrame Ω out
           hout.forall₂.length_eq.symm).symm
       · unfold Env.toBC
@@ -1417,10 +1446,12 @@ private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
         Ω.bindings Ω'.bindings ∧
       Ω.frames = Ω'.frames ∧
       Ω'.toBC = Ω_r' ∧
-      Env.OuterFramesFrozen Γ Ω' := by
-  obtain ⟨out, hr, hf, ht, ho⟩ :=
+      Env.OuterFramesFrozen Γ Ω' ∧
+      (∀ x v', (BC.Binder.named x, v') ∈ Ω'.bindings →
+        ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden) := by
+  obtain ⟨out, hr, hf, ht, ho, hv⟩ :=
     Env.exists_retargeted_withCurFrame hinv hsub hall hD
-  exact ⟨Ω.withCurFrame out, hr, hf, ht, ho⟩
+  exact ⟨Ω.withCurFrame out, hr, hf, ht, ho, hv⟩
 
 /-- The retargeting relates `Ω` and `Ω'` element by element. `EnvSubtypeAux`
     threads the loans of the *targets* produced so far, and `RetargetedBindings`
@@ -1511,6 +1542,60 @@ private theorem BindingRetargets.allValidLifetimes {Δ : TyVarCtx}
       · subst p
         exact hhead.2.2.2.1
       · exact ih p hp
+
+/-- The bindings of a retargeting target come from bindings of its source. -/
+private theorem BindingRetargets.source_of_mem {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {sources targets : List (Binder × Value)}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) sources targets) :
+    ∀ p' ∈ targets, ∃ p ∈ sources, BindingRetargets D Δ Γ Ω p p' := by
+  induction h with
+  | nil =>
+      intro p hp
+      simp at hp
+  | cons hhead _ ih =>
+      intro p hp
+      rcases List.mem_cons.mp hp with hp | hp
+      · subst p
+        exact ⟨_, List.mem_cons_self, hhead⟩
+      · obtain ⟨q, hq, hr⟩ := ih p hp
+        exact ⟨q, List.mem_cons_of_mem _ hq, hr⟩
+
+/-- A retargeting keeps the hidden lists of the bindings (`Subtype.hidden_eq`). -/
+private theorem BindingRetargets.hidden_flatMap {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {sources targets : List (Binder × Value)}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) sources targets) :
+    targets.flatMap (fun p => p.2.hidden) = sources.flatMap (fun p => p.2.hidden) := by
+  induction h with
+  | nil => rfl
+  | cons hhead _ ih => simp only [List.flatMap_cons, ih, hhead.2.2.1.hidden_eq]
+
+/-- Environment subtyping (`Reorg-Subtype`, and the retargetings that reuse it) keeps the
+    hidden lifetimes: Subtype-Adt keeps `η⃗` and every other rule keeps or moves its content
+    (`Subtype.hidden_eq`). Hence the target is valid, and it satisfies `hidden_wf` as soon as
+    its named BC views avoid the hidden lifetimes (`hview`, from the BC side of the step). -/
+theorem RetargetedBindings.hiddenWf_selfref {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hhid : Env.HiddenWf Γ Ω)
+    (h : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings) :
+    (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧ Env.AllValidLifetimes Γ Ω' ∧
+      ((∀ x v', (BC.Binder.named x, v') ∈ Ω'.bindings →
+          ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden) →
+        Env.HiddenWf Γ Ω') := by
+  have hpw := h.forall₂
+  have heq : Ω'.hidden = Ω.hidden := by
+    unfold Env.hidden
+    exact BindingRetargets.hidden_flatMap hpw
+  refine ⟨fun a ha => heq ▸ ha, ?_, fun hview => ?_⟩
+  · unfold Env.AllValidLifetimes
+    rw [heq]
+    exact BindingRetargets.allValidLifetimes hpw
+  · refine ⟨heq ▸ hhid.1, heq ▸ hhid.2.1, fun x v' hmem => ?_, fun b v' hmem => ?_⟩
+    · rw [heq]
+      apply Finset.eq_empty_of_forall_notMem
+      intro a ha
+      obtain ⟨hah, hav⟩ := Finset.mem_inter.mp ha
+      exact hview x v' hmem a hav (List.mem_toFinset.mp hah)
+    · obtain ⟨⟨b₀, v⟩, hmem₀, hr⟩ := BindingRetargets.source_of_mem hpw _ hmem
+      exact hr.2.2.1.anchorsHidden (hhid.2.2.2 b₀ v hmem₀)
 
 private theorem BindingRetargets.anonDroppable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
@@ -3298,7 +3383,7 @@ theorem RetargetedBindings.simInvariant_of_shrink (hD : D.WellFormed)
     sorry
   refine ⟨⟨?_, fun hm hb => (BindingRetargets.anonDroppable hpointwise hdrop hm hb).mono
     (BC.Ctx.Le.extend_nil_subset Γ hhid), hfrozen⟩, ?_, ?_, ?_,
-    hconsΩ' ▸ hhp, hconsΩ' ▸ hpl, hconsΩ' ▸ hfks⟩
+    hconsΩ' ▸ hhp, hconsΩ' ▸ hpl, by rw [hconsΩ']; exact Env.frozenKillStepsHeld_zero.mpr hfks⟩
   · rw [hconsΩ']
     exact hwf'
   · rw [hconsΩ']
@@ -3347,7 +3432,9 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω'.bindings) :
+      Ω.bindings Ω'.bindings)
+    (hview : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.bindings →
+      ∀ a ∈ v'.toBC.lifetimes, a ∉ Ω.hidden) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -3357,26 +3444,32 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
   have hwf := (hconsΩ₀ ▸ hinv.core.wellFormedAndLive).mono_allowDead
   have hhw : Env.HiddenWf Γ Ω := hconsΩ₀ ▸ hinv.hiddenWf
   obtain ⟨hhid, hval, hhidden'⟩ := hbindings.hiddenWf_selfref hhw
+  have hhidden' := hhidden' hview
   have hwf' := hbindings.wellFormedAndLive hD hwf hhw.not_live hhid hval
   have hconsΩ'₀ : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
   obtain ⟨hhp, hpl, hfks⟩ : Env.HiddenPinned Ω' ∧ Env.PinnedLinks D Δ Γ Ω' ∧
       Env.FrozenKillSteps D Δ Γ Ω' := by
-    -- TODO(selfref): Q2/Q5. Transport `hidden_pinned`, `pinned_links` and
+    -- TODO(selfref): Q2/Q5, G1. Transport `hidden_pinned`, `pinned_links` and
     -- `frozen_kill_steps` along environment subtyping (`Reorg-Subtype` retargeting). A current
     -- `∅` of a shared or reserved borrow stays `∅` (the target is valid, so a new current
     -- lifetime is live and cannot be below `∅`), and the initial lifetimes are kept. Missing:
     -- facts on the output of `BC.Subtype.retargetValue` that general LLBCα subtyping does not
     -- give: no `Subtype-VirtualMutableLoan-Right` wrapping (it adds an initial lifetime that may
-    -- be hidden, and makes its content invisible), no visibility change, and an unchanged
-    -- promise for the mutable borrows at invisible positions (`Subtype-MutableBorrow` may lower
-    -- `τ_p`, which breaks their kill-step typing).
+    -- be hidden, and makes its content invisible), no visibility change except the exposure of
+    -- a folded value by Subtype-Adt, and unchanged contents and promises for the mutable borrows
+    -- at invisible positions (`Subtype-MutableBorrow` may lower `τ_p` and retarget the content,
+    -- which breaks their kill-step typing). These need an "invisible positions untouched"
+    -- conclusion of `transportSubtypeBackwardCoreH` and `Value.strictify`. The exposure (G1)
+    -- additionally needs the exposed mutable borrows with a hidden `α₀` lowered to `∅` and pinned
+    -- first (live form from the `InsideFoldedNotHiding` clause, `pinDeadMutBorrow`), so
+    -- `Env.exists_retargeted_sim` must return a multi-step `Reorg`.
     sorry
   refine ⟨⟨hwf',
     fun hm hb => (BindingRetargets.anonDroppable hpointwise hinv.core.anonDroppable hm hb).mono
       (BC.Ctx.Le.extend_nil_subset Γ hhid), hfrozen⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
       hinv.borrowDepAcyclic, hconsΩ'₀ ▸ hhidden', hconsΩ'₀ ▸ hhp, hconsΩ'₀ ▸ hpl,
-    hconsΩ'₀ ▸ hfks⟩
+    by rw [hconsΩ'₀]; exact Env.frozenKillStepsHeld_zero.mpr hfks⟩
   have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
   have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles
@@ -3396,10 +3489,10 @@ theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
       EnvSubtype D Δ Γ Ω Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  obtain ⟨Ω', hbindings, hframes, hto, hfrozen⟩ :=
+  obtain ⟨Ω', hbindings, hframes, hto, hfrozen, hview⟩ :=
     Env.exists_retargeted hinv hsub hall hD
   exact ⟨Ω', hbindings, hbindings.envSubtype hframes,
-    hbindings.simInvariant hD hinv hfrozen, hto⟩
+    hbindings.simInvariant hD hinv hfrozen hview, hto⟩
 
 /-- The checked construction changes only the current frame's bindings,
     retaining the exact original tail, not merely its frame-marker shape. -/
@@ -3415,9 +3508,9 @@ theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
       EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
       Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
       (Ω.withCurFrame out).toBC = Ω_r' := by
-  obtain ⟨out, hr, hf, ht, ho⟩ :=
+  obtain ⟨out, hr, hf, ht, ho, hv⟩ :=
     Env.exists_retargeted_withCurFrame hinv hsub hall hD
-  exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho, ht⟩
+  exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho hv, ht⟩
 
 theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}

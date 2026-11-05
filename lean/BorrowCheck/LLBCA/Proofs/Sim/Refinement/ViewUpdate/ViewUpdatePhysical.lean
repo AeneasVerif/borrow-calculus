@@ -57,8 +57,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs [] none φ))
     (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs [] none φ))
-    (hal : Value.AllValidLifetimes Γ (.adt T c false αs τs vs [] none φ))
-    (hanc : (Value.adt T c false αs τs vs [] none φ).AnchorsHidden) :
+    (hal : Value.AllValidLifetimes Γ (.adt T c false αs τs vs [] none φ)) :
     Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs [] none φ)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
   have hex := hwf.adt_ctorExists_nil hT

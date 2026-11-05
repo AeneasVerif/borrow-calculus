@@ -95,6 +95,37 @@ def Env.ClosedCycles (Ω : Env) : Prop :=
 def Env.VisiblePath (Ω : Env) (π : Path) : Prop :=
   ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.VisibleAlong π.projs
 
+/-- `v.VisibleAlongUpToFolded Π`: as `Value.VisibleAlong`, except that `Π` may also enter
+    fields of folded ADT values (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Value.VisibleAlongUpToFolded : Value → PathElems → Prop
+  | _, [] => True
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
+  | .mutBorrow _ _ _ _ _ v, .deref :: Pi => v.VisibleAlongUpToFolded Pi
+  | .fakeMutLoan _ v, .loan :: Pi => v.VisibleAlongUpToFolded Pi
+  | .shrLoan _ _ _ v, .loan :: Pi => v.VisibleAlongUpToFolded Pi
+  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.VisibleAlongUpToFolded Pi
+  | .box v, .deref :: Pi => v.VisibleAlongUpToFolded Pi
+  | .adt _ _ _ _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
+  | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.VisibleAlongUpToFolded Pi
+  | _, _ :: _ => False
+
+/-- `fold_path(v, Π)`: `Π` goes through boxes, tuple fields and fields of constructor
+    applications only, as BC's borrow-free paths (`doc/Proofs/llbca.typ`, § Self-referential
+    values, Reorg-Forget-MutableBorrow). -/
+@[typst "pfoldpath" [true, true] false]
+def Value.FoldPath : Value → PathElems → Prop
+  | _, [] => True
+  | .box v, .deref :: Pi => v.FoldPath Pi
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.FoldPath Pi
+  | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.FoldPath Pi
+  | _, _ :: _ => False
+
+/-- `π` is *visible up to folded values* in `Ω` (`doc/Proofs/llbca.typ`, § Self-referential
+    values, *Visible positions*). -/
+def Env.VisiblePathUpToFolded (Ω : Env) (π : Path) : Prop :=
+  ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.VisibleAlongUpToFolded π.projs
+
 /-- `π` lies inside a folded value of `Ω` hiding `α₀`: a strict prefix of `π` reads a folded
     ADT value whose hidden lifetimes contain `α₀` (`doc/Proofs/llbca.typ`, § Self-referential
     values, *Frozen kill-steps*). -/
@@ -105,15 +136,16 @@ def Env.InsideFoldedHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
     π_f.pos = π.pos ∧ π.projs = π_f.projs ++ e :: S ∧
     EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∈ ηs
 
-/-- `π` is visible in a folded value of `Ω` not hiding `α₀`: a strict prefix of `π` reads a
-    folded ADT value whose hidden lifetimes do not contain `α₀`, and the rest of `π` is a field
+/-- `π` is visible in a folded value of `Ω` not hiding `α₀`: a strict prefix of `π`, visible in
+    `Ω` up to folded values, reads a folded ADT value whose hidden lifetimes do not contain
+    `α₀`, and the rest of `π` is a field
     `k` followed by a visible position of the `k`-th field (`doc/Proofs/llbca.typ`,
     § Self-referential values, *Frozen kill-steps*). -/
 def Env.InsideFoldedNotHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
   ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
     (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
-    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧ Ω.VisiblePathUpToFolded π_f ∧
     EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
     υ.VisibleAlong S
 
@@ -1180,6 +1212,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (hlenu' : us'.length = n) →
       vs[0] = v₀ →
       (∀ k (hk : k < n),
+        vs[k].FoldPath Pis[k] ∧
         Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
         Write vs[k] Pis[k] us'[k] vs[k + 1]) →

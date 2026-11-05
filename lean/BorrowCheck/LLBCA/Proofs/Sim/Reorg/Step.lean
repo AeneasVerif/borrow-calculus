@@ -549,7 +549,12 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
            (`reports/bc3-w1-r1.md`), so BC's folds with `γ⃗_k = []` must first be realized as
            LLBCα subtyping of the current in `kill(Γ, β)`; then the pins of policy P (premise
            from `H ≠ ∅ ⇒ endable(Γ, Ω)`), `frozen_kill_steps` for the MBs left below the bottom
-           (its forgettability), and the move of the invariant to `kill(Γ, H)` (P1, P5). -/
+           (its forgettability), and the move of the invariant to `kill(Γ, H)` (P1, P5). Since
+           the live-form clause is restricted to folded values visible up to folded values, the
+           bottom's folded values no longer ask the live form of live borrows (CE-L1); the
+           `frozen_kill_steps` part needs the same row lemmas as `fold_hide_frozenKillSteps_new`
+           (`reports/bc3-fks-rows.md`, § Reorg-Forget-MutableBorrow), with `ζ = β` in the side
+           obligation `Γ ∪ {η⃗, {ζ ≤ η}} → Γ ∪ hidden`. -/
         sorry
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ

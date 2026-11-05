@@ -407,14 +407,56 @@ def Values.AnchorsDead (Γ : LftCtx) : List Value → Prop
   | v :: vs => v.AnchorsDead Γ ∧ Values.AnchorsDead Γ vs
 end
 
+mutual
+/-- `anchors_contained(Γ, v)`: the fold anchors in the content of an MB, PMB or RL are dead in
+    `kill(Γ, α₀)`, and those in the content of a CMB or CRL are dead in `Γ`, recursively,
+    including below bottoms and in ADT fields (`doc/Proofs/llbca.typ`, § Self-referential
+    values, *Contained fold anchors*). -/
+@[typst "panchorscontained" [true, true] false]
+def Value.AnchorsContained (Γ : LftCtx) : Value → Prop
+  | .lit _ _ => True
+  | .var _ v => v.AnchorsContained Γ
+  | .tuple vs => Values.AnchorsContained Γ vs
+  | .mutLoan .. => True
+  | .mutBorrow _ α₀ _ _ _ v_c => v_c.AnchorsDead (Γ.kill (some α₀)) ∧ v_c.AnchorsContained Γ
+  | .deadMutBorrow .. => True
+  | .cyclicMutLoan .. => True
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v_c => v_c.AnchorsDead Γ ∧ v_c.AnchorsContained Γ
+  | .pinnedMutBorrow _ α₀ _ _ _ v_c => v_c.AnchorsDead (Γ.kill (some α₀)) ∧ v_c.AnchorsContained Γ
+  | .virtualMutLoan _ _ v _ _ => v.AnchorsContained Γ
+  | .fakeMutLoan _ v => v.AnchorsContained Γ
+  | .shrLoan _ _ _ v => v.AnchorsContained Γ
+  | .shrBorrow .. => True
+  | .deadShrBorrow .. => True
+  | .resBorrow .. => True
+  | .activatedResBorrow _ _ _ _ v => v.AnchorsContained Γ
+  | .cyclicResBorrow .. => True
+  | .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ =>
+      v_c.AnchorsDead (Γ.kill (some α₀)) ∧ v_c.AnchorsContained Γ
+  | .activatedResLoan _ _ _ _ _ v => v.AnchorsContained Γ
+  | .cyclicResLoan _ _ _ _ _ _ _ v_c => v_c.AnchorsDead Γ ∧ v_c.AnchorsContained Γ
+  | .box v => v.AnchorsContained Γ
+  | .adt _ _ _ _ _ vs _ _ _ => Values.AnchorsContained Γ vs
+  | .bot none _ => True
+  | .bot (some v) _ => v.AnchorsContained Γ
+  | .fnPtr .. => True
+  | .ifThenElse _ _ v _ _ => v.AnchorsContained Γ
+
+def Values.AnchorsContained (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | v :: vs => v.AnchorsContained Γ ∧ Values.AnchorsContained Γ vs
+end
+
 /-- `hidden_wf_end(Γ, Α, Ω)`: `hidden_wf(Γ, Ω)` during Reorg-EndLifetimes, the fold anchors
-    being only dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}` (`doc/Proofs/llbca.typ`,
-    § Self-referential values, *During lifetime ending*). -/
+    being only dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}`, and the fold anchors of the container
+    contents contained (`doc/Proofs/llbca.typ`, § Self-referential values, *During lifetime
+    ending*, *Contained fold anchors*). -/
 @[typst "phiddenwfend" [true, true, true] false]
 def Env.HiddenWfEnd (Γ : LftCtx) (Α : Finset Lifetime) (Ω : Env) : Prop :=
   Ω.hidden.Nodup ∧ Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ ∧
   (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
-  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead ((Γ.killSet Α).extend Ω.hidden [])
+  (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead ((Γ.killSet Α).extend Ω.hidden [])) ∧
+  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained ((Γ.killSet Α).extend Ω.hidden [])
 
 end BorrowCheck.LLBCA
 

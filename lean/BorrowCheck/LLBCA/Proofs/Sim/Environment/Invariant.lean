@@ -345,10 +345,14 @@ theorem Values.AnchorsHidden.anchorsDead {Γ : LftCtx} : ∀ {vs : List Value},
       ⟨Value.AnchorsHidden.anchorsDead (v := v) h, Values.AnchorsHidden.anchorsDead (vs := vs) hs⟩
 end
 
-/-- `hidden_wf` gives `hidden_wf_end` at the entry of a lifetime-ending phase. -/
+/-- `hidden_wf` and `anchors_contained` give `hidden_wf_end` at the entry of a lifetime-ending
+    phase. -/
 theorem Env.HiddenWf.toEnd {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
-    (Alpha : Finset Lifetime) : Env.HiddenWfEnd Γ Alpha Ω :=
-  ⟨h.1, h.2.1, h.2.2.1, fun b v hv => (h.2.2.2 b v hv).anchorsDead⟩
+    (Alpha : Finset Lifetime)
+    (hc : ∀ b v, (b, v) ∈ Ω.bindings →
+      v.AnchorsContained ((Γ.killSet Alpha).extend Ω.hidden [])) :
+    Env.HiddenWfEnd Γ Alpha Ω :=
+  ⟨h.1, h.2.1, h.2.2.1, fun b v hv => (h.2.2.2 b v hv).anchorsDead, hc⟩
 
 /-- `mlToMbH` in `Γ`, through `BC.Ctx.Le.extend_nil`. -/
 theorem Env.WellFormed.mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -930,6 +934,40 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       too: they are bindings of the reference's environment. -/
   outerFrozen : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω)
 
+/-- Lean-only (owner decision H1): the live-form clause
+    of `frozen_kill_steps` for a folded value lying in one of the `h` anonymous bindings on top of
+    the environment, which hold the values of a step in flight (Eval-Assign, Eval-Call,
+    returns). These bindings are counted as named: the value came from, or goes to, a position
+    BC sees. -/
+def Env.InsideFoldedNotHidingHeld (h : Nat) (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value) (v : Value),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧ π_f.pos < h ∧
+    Ω.bindings[π_f.pos]? = some (BC.Binder.anon, v) ∧ v.VisibleAlongUpToFolded π_f.projs ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
+    υ.VisibleAlong S
+
+/-- `frozen_kill_steps`, plus its live-form clause for the folded values of the `h` held
+    anonymous bindings (`Env.InsideFoldedNotHidingHeld`). With `h = 0` it is
+    `frozen_kill_steps` (`Env.frozenKillStepsHeld_zero`). -/
+def Env.FrozenKillStepsHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (h : Nat)
+    (Ω : Env) : Prop :=
+  Env.FrozenKillSteps D Δ Γ Ω ∧
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen)) →
+    (α = none ∨ ¬ Ω.InsideFoldedHiding π_b α₀) →
+    Ω.InsideFoldedNotHidingHeld h π_b α₀ → HasType D Δ (Γ.extend Ω.hidden []) ∅ w τ_p
+
+theorem Env.frozenKillStepsHeld_zero {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} :
+    Env.FrozenKillStepsHeld D Δ Γ 0 Ω ↔ Env.FrozenKillSteps D Δ Γ Ω := by
+  refine ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
+  intro π_b ℓ α₀ α τ_p_0 τ_p w _ _ _ hi
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hlt, _⟩ := hi
+  exact absurd hlt (Nat.not_lt_zero _)
+
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
     environment together with its held intermediate values. With no held
@@ -949,8 +987,11 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   hiddenPinned : Env.HiddenPinned (Env.consAnonList held Ω)
   /-- `pinned_links(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
   pinnedLinks : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω)
-  /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values). -/
-  frozenKillSteps : Env.FrozenKillSteps D Δ Γ (Env.consAnonList held Ω)
+  /-- `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values), with
+      its live-form clause extended to the folded values of the held bindings
+      (`Env.FrozenKillStepsHeld`); with no held values it is `frozen_kill_steps`
+      (`Env.frozenKillStepsHeld_zero`). -/
+  frozenKillSteps : Env.FrozenKillStepsHeld D Δ Γ held.length (Env.consAnonList held Ω)
 
 /-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
     in the same frame.**

@@ -756,6 +756,66 @@ theorem Write.anchorsHidden {w w' nt : Value} {P : PathElems} (h : Write w P nt 
       exact ⟨hζ, Values.AnchorsHidden.set ha (ih hnt (hget ▸ Values.AnchorsHidden.get ha _ hi))⟩
   | ifThenElse hv _ hout _ ih => subst hv hout; exact ih hnt
 
+/-- `Write.anchorsHidden` when the written value has hidden fold anchors only if the
+    overwritten one has: below a bottom nothing is required. -/
+theorem Write.anchorsHidden_of_read {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
+    (hold : ∀ r, Read w P r → r.AnchorsHidden → nt.AnchorsHidden) :
+    w.AnchorsHidden → w'.AnchorsHidden := by
+  induction h with
+  | base hP hout => subst hout; exact hold _ (.base hP rfl)
+  | var hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.var rfl hP hr)
+  | derefBox hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.derefBox rfl hP hr)
+  | derefMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.derefMutBorrow rfl hP hr)
+  | pinnedMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.pinnedMutBorrow rfl hP hr)
+  | cyclicMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.cyclicMutBorrow rfl hP hr)
+  | virtualMutLoan hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.virtualMutLoan rfl hP hr)
+  | fakeMutLoan hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.fakeMutLoan rfl hP hr)
+  | bot hv _ hout _ _ => subst hv hout; intro; trivial
+  | shrLoan hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.shrLoan rfl hP hr)
+  | activatedResBorrow hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.activatedResBorrow rfl hP hr)
+  | resLoan hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.resLoan rfl hP hr)
+  | activatedResLoan hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.activatedResLoan rfl hP hr)
+  | cyclicResLoan hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.cyclicResLoan rfl hP hr)
+  | fieldTuple hv hl hP hout _ ih =>
+      subst hv hout
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact Values.AnchorsHidden.set ha (ih (fun r hr => hold r (.fieldTuple rfl hl hP hr))
+        (hget ▸ Values.AnchorsHidden.get ha _ hi))
+  | fieldAdt hv hl hP hout _ ih =>
+      subst hv hout
+      rintro ⟨hζ, ha⟩
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact ⟨hζ, Values.AnchorsHidden.set ha (ih (fun r hr => hold r (.fieldAdt rfl hl hP hr))
+        (hget ▸ Values.AnchorsHidden.get ha _ hi))⟩
+  | ifThenElse hv hP hout _ ih =>
+      subst hv hout
+      exact ih fun r hr => hold r (.ifThenElse rfl hP hr)
+
 /-- A read along a path without bottoms keeps the fold anchors hidden. -/
 theorem Read.anchorsHidden {w r : Value} {P : PathElems} (h : Read w P r)
     (hP : PathElem.bot ∉ P) : w.AnchorsHidden → r.AnchorsHidden := by

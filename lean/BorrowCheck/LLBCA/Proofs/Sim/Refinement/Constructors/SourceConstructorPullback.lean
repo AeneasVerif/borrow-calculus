@@ -640,7 +640,10 @@ theorem SharedSubtypeVT.source_constructor_pullback
   have hicl : initial.Closed :=
     ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
   obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD (hold.wellFormedWF hD hvw) hicl hli hlb hbc
-    (Value.sharedCore_allLive hvl) (hwf.accessCoherent hacyc hr hσ)
+    (Value.sharedCore_allLive hvl)
+    (hwf.accessCoherent_of_valid (fun h => by
+      have hl := hwf.allLive_of_envRead h
+      rwa [hΓ] at hl) hacyc hr hσ)
     ((hvw.weak hD).sharedCore_wf hD) hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
   exact ⟨ζ, hc, hσ.trans hD hvw hs, ht⟩
 

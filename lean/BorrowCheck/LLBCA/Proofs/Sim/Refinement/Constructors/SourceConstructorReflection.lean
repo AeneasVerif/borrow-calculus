@@ -511,7 +511,6 @@ private theorem source_constructor_reflection_exact
                 simpa only [Value.toBC, coeLft_eq_map] using
                   snapshot_source_bound hwf.declsWf hw hv hb
               · subst η
-                have hanc := hwf.anchorsHidden_read_selfref hr
                 obtain ⟨Td'', hT'', -, -, -, hn'', -, hnc, -⟩ := id hw
                 cases hT.unique hT''
                 cases ηs with
@@ -525,7 +524,10 @@ private theorem source_constructor_reflection_exact
                     subst n
                     simp [hex₀] at hnc
                 | nil =>
-                obtain rfl : ζ = none := hanc.1
+                obtain rfl : ζ = none := by
+                  cases ζ with
+                  | none => rfl
+                  | some β => exact absurd rfl ((hnc rfl).2.2 (by simp))
                 simp only [Value.sharedCore_adt_nil] at hmax hcoreW hcoreCl hcoreF
                 obtain ⟨_, hn, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreF
                 subst c
@@ -587,38 +589,6 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiv)
       omega
 end
-
-/-- `Value.source_constructor_reflection` from facts in `Γ` and a snapshot table in
-    `Γ ∪ {hidden(Ω), ∅}`: the reflection runs in `Γ ∪ {hidden(Ω), ∅}`, where the local
-    well-formedness of the bindings holds, and its result is lowered to `Γ`. -/
-theorem Value.source_constructor_reflection_lower
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {bases : SnapTable} {pre : Path} {v : Value} {τ₀ η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    (hacyc : Ω.BorrowDepAcyclic)
-    (hr : EnvRead Ω pre v) (hl : τ₀.AllValidLifetimes Γ)
-    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases)
-    (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
-    (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ τ₀ η) :
-    BC.SharedSubtype D Δ.toBC Γ
-      (v.cyclicSnapshot bases true (Ω.alphaAt (Γ.extend Ω.hidden []) pre)).toBC η := by
-  have hD := hwf.declsWf
-  have hww := Env.wellFormed_read_at hwf.bindingsWf hr hD
-  have hwtv := toBC_allLive (hww.weak hD) (hwf.allLive_read_selfref hr) rfl
-  have hwtc := (hww.weak hD).toBC_closed
-  have hτc : τ₀.Closed := (himage.closed_iff hD).mp hwtc
-  have hlive : ∀ a, BC.LftLive Γ a → BC.LftLive (Γ.extend Ω.hidden []) a :=
-    fun _ ha => BC.LftCtx.live_extend_nil ha
-  have hτF : τ₀.WellFormed D Δ.toBC := himage.wf_fwd hD (hww.weak hD).toBCWF
-  have hηF : η.WellFormed D Δ.toBC := hs.wellFormedWF hD hww
-  have hsH := (hwf.sharedRead_selfref hr).2.2 η ((hcf.initial_support hD hτF).1 Γ hl)
-    (BC.Value.WellFormed.closed _ hηF) hs
-  have hreflect := Value.source_constructor_reflection (hwf.extend_hidden hX)
-    (BC.LftCtx.extend_hidden_idem Γ Ω) hacyc hr
-    (BC.Value.AllValidLifetimes.monoLive hlive hl) htable
-    (BC.SharedSubtype.extend_nil_of_valid (X := Ω.hidden) hD hwtv hl
-      (hww.weak hD).toBCWF.toL hwtc hτc himage) hsH (hcf.mono_live hlive)
-  exact hreflect.mono (BC.Ctx.Le.extend_nil Γ _)
 
 end BorrowCheck.LLBCA
 

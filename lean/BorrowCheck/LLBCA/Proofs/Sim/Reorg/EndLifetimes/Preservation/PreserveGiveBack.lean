@@ -248,7 +248,8 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hnewVal : (if vis then Value.fakeMutLoan α'_l restored else restored).AllValidLifetimes
-      (Γv.extend Ω.hidden [])) :
+      (Γv.extend Ω.hidden []))
+    (hhidΞ : ∀ x ∈ Ω.hidden, x ∈ Ξ.live) :
     (∀ p ∈ Ω₁.bindings,
       p.2.WellFormed D Δ Ξ ∅ true) ∧
     (∀ p ∈ Ω₂.bindings,
@@ -263,20 +264,20 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Frozen Ξ :=
     fun hfrozen => (hb.not_frozen hα₀ hfrozen).elim
   have hbindings₁ : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ Ξ ∅ true := by
-    have h := hwrite_b.endWrite_bindingsWf (Γ := Ξ) (Alpha := ∅) hD
+    have h := hwrite_b.endWrite_bindingsWf (Γ := Ξ) (Alpha := ∅) hD (EndFieldCtx.self _)
       (by rw [hk0]; exact hbindings) hborrow
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
         rw [hk0]
         exact fun _ => hdeadWf)
-      (fun {Α'} {_} _ hf => by
-        rw [hk0] at hf ⊢
-        exact transportForgettableBackward (allowDead := true) hD (hdeadWf (Α := ∅)) hdeadVal rfl
-          (BC.Subtype.forgettable_leftRecCS (hborrowBack.of_empty_alpha (Α := Α'))
-            (hf.toBC hborrowWf)))
+      (fun {_} hΓe {_} {_} _ hf => hΓe.liftForget (allowDead := true) hD
+        (by rw [hk0]; exact hdeadWf (Α := ∅)) hdeadVal hborrowWf
+        (by rw [hk0]; exact hborrowBack) hf)
       (by rw [hk0]; exact hdeadEnd) (fun _ => by rw [hk0]; exact hborrowFrozen₀)
-      (by rw [hk0]; exact hborrowBack) hval hdeadVal
+      (fun hΓe => (by rw [hk0]; exact hborrowBack :
+        BC.Subtype D Δ.toBC (Ξ.killSet ∅) ∅ _ _).mono hΓe.ctxLe) hval hdeadVal
+      (by rw [hk0]; exact hhidΞ)
     rwa [hk0] at h
   have hloan₁ : EnvRead Ω₁ π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
@@ -348,54 +349,64 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
     | false => exact hnewVal
   have hvalid₁ : Env.AllValidLifetimes (Γv.extend Ω.hidden []) Ω₁ :=
     EnvWrite.allValid_extend hval hdeadVal hwrite_b
-  have hloanForget : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hloanForget : ∀ {Γe : BC.LftCtx}, EndFieldCtx (Ξ.killSet ∅) (Ξ.killSet ∅) Γe →
+      ∀ {Α' : BC.LftSet} {inside : Bool},
       ForgetSide Ξ ∅ (Ω₁.alphaAt Ξ π_l) Α' inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      Forgettable D Δ Ξ Α' inside
+      Forgettable D Δ Γe Α' inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      Forgettable D Δ Ξ Α' inside
+      Forgettable D Δ Γe Α' inside
         (if vis then Value.fakeMutLoan α'_l restored else restored) := by
-    intro Α' inside hside hf
+    intro Γe hΓe Α' inside hside hf
+    have hle : BC.Ctx.Le Ξ Γe := hk0 ▸ hΓe.ctxLe
     simp only [ForgetSide, hk0] at hside
     have hloanWf := Env.wellFormed_read_at hbindings hloan hD
     obtain ⟨hbcInner, hallow⟩ :=
       bcForgettable_mutLoanLatest_inside_inv (α := some α_l) hD
         hloanWf.2.2.2.1 hloanWf.2.2.2.2 (Forgettable.mutLoan_inv hf)
+    have hrestoredWfE : restored.WellFormed D Δ Γe (Ω.alphaAt Ξ π_l) true :=
+      hrestoredWf.mono hD hle (fun _ hx => by rw [hΓe.2.1, hk0]; exact hx) nofun
     have hrestoredForget :
-        Forgettable D Δ Ξ Α' inside restored := by
+        Forgettable D Δ Γe Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
-            Forgettable D Δ Ξ (Ω.alphaAt Ξ π_l) true restored :=
-          transportForgettableBackward hD hrestoredWf hrestoredVal
+            Forgettable D Δ Γe (Ω.alphaAt Ξ π_l) true restored :=
+          transportForgettableBackward hD hrestoredWfE hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha_inside
       · simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live (Ξ.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward hD
-          (hrestoredWf.change_alpha
-            (fun β hβ => hretarget β hβ)) hrestoredVal
+          (hrestoredWfE.change_alpha
+            (fun β hβ => (hretarget β hβ).imp hle.lftDead
+              fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)) hrestoredVal
           htoRestored hbcInner
-    have hallow' : inside = true ∨ BC.LftDead Ξ α'_l :=
-      hallow.imp id (fun h => h.leDead hα_l)
+    have hallow' : inside = true ∨ BC.LftDead Γe α'_l :=
+      hallow.imp id (fun h => h.leDead (hle.lftLe hα_l))
     cases vis with
     | true => exact .fakeMutLoan rfl hallow' hrestoredForget
     | false => exact hrestoredForget
+  have hhid₁ : ∀ x ∈ Ω₁.hidden, x ∈ Ξ.live := fun x hx => hhidΞ x (by
+    have h := ((hwrite_b.hidden_perm hborrow).mem_iff (a := x)).1
+      (List.mem_append.2 (Or.inl hx))
+    simpa [Value.hidden] using h)
   have hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Ξ ∅ true := by
-    have h := hwrite_l.endWrite_bindingsWf (Γ := Ξ) (Alpha := ∅) hD
+    have h := hwrite_l.endWrite_bindingsWf (Γ := Ξ) (Alpha := ∅) hD (EndFieldCtx.self _)
       (by rw [hk0]; exact hbindings₁) hloan₁
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
         rw [hk0]
         exact hfakeWf)
-      (fun hside hf => by
-        rw [hk0] at hf ⊢
-        exact hloanForget (by simpa only [ForgetSide, hk0] using hside) hf)
+      (fun {_} hΓe {_} {_} hside hf =>
+        hloanForget hΓe (by simpa only [ForgetSide, hk0] using hside) hf)
       (by rw [hk0]; exact hfakeEnd) (fun _ => by rw [hk0]; exact hloanFrozen)
-      (by rw [hk0]; exact hloanBack) hvalid₁
+      (fun hΓe => (by rw [hk0]; exact hloanBack :
+        BC.Subtype D Δ.toBC (Ξ.killSet ∅) ∅ _ _).mono hΓe.ctxLe) hvalid₁
       (Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha) hnewVal)
+      (by rw [hk0]; exact hhid₁)
     rwa [hk0] at h
   exact ⟨hbindings₁, hbindings₂, hloanBack⟩
 
@@ -477,7 +488,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
   obtain ⟨hbindings₁, hbindings₂, hdata_l⟩ :=
     Env.preserve_giveBack_local_dead hD hinv.wellFormed.bindingsWf hinv.allValid
       hborrow hb hloan hdisj hα₀ hdeadWf hdeadEnd hdata_b hdeadVal hwrite_b htoRestored
-      hrestoredWf hrestoredEndable hα_l hwrite_l hnewVal
+      hrestoredWf hrestoredEndable hα_l hwrite_l hnewVal hliveΞ
   have hsourceWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hloanWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hborrowShared :=

@@ -506,7 +506,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   have hhw : Env.HiddenWf Γ Ω := hcons Ω ▸ hinv.hiddenWf
   have hpin : Ω.HiddenPinned := hcons Ω ▸ hinv.hiddenPinned
   have hlinks : Env.PinnedLinks D Δ Γ Ω := hcons Ω ▸ hinv.pinnedLinks
-  have hfks : Env.FrozenKillSteps D Δ Γ Ω := hcons Ω ▸ hinv.frozenKillSteps
+  have hfks : Env.FrozenKillSteps D Δ Γ Ω := hcons Ω ▸ hinv.frozenKillSteps.1
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
   have hc := pin_childAt (ℓ := ℓ) (α₀ := α₀) (τ_p_0 := τ_p_0) (τ_p := τ_p) (v_c := v_c)
@@ -612,6 +612,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       simp [Value.pinSpineHead] at hy
   · -- frozen kill-steps: the pin only makes paths below it invisible, where every borrow was
     -- visible, hence has an initial lifetime that is neither hidden nor unfrozen outside
+    refine Env.frozenKillStepsHeld_zero.mpr ?_
     simp only [Env.consAnonList]
     unfold Env.FrozenKillSteps
     rw [hhid]
@@ -648,7 +649,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         (Ω.update π.pos root').InsideFoldedNotHiding (π ++ (e :: S)) a₀ →
         Ω.InsideFoldedNotHiding (π ++ (e :: S)) a₀ := by
       intro e S a₀ h
-      obtain ⟨⟨ρp, Q⟩, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩ := h
+      obtain ⟨⟨ρp, Q⟩, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrQ, hη, hυ, hvυ⟩ := h
       obtain ⟨πp, πP⟩ := π
       change ρp = πp at hpos
       change πP ++ e :: S = Q ++ PathElem.field k :: S' at hQ
@@ -664,17 +665,10 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
             simp only [List.cons_append, List.cons.injEq] at hrest
             obtain ⟨rfl, rfl⟩ := hrest
             subst hQa
-            obtain ⟨m, hm', hmr⟩ := EnvRead.split (π₀ := πP) (π₁ := e :: a'') hrQ
-            have he := EnvRead.det hm' hrnew
-            subst he
-            obtain ⟨c, hce, hcr⟩ := Read.cons_iff.mp hmr
-            have hrb : Read (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) (e :: a'')
-                (.adt T n false αs τs υs ηs ζ φ) := Read.cons_iff.mpr ⟨c, (hc e).symm ▸ hce, hcr⟩
-            refine ⟨⟨ρp, πP ++ e :: a''⟩, k, S', T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, ?_,
-              hr.append hrb, hη, hυ, hvυ⟩
-            change πP ++ e :: (a'' ++ PathElem.field k :: S') =
-              (πP ++ e :: a'') ++ PathElem.field k :: S'
-            simp
+            exfalso
+            have hpv := ((hrnew.visiblePathUpToFolded_append (e :: a'')).mp hvf).2
+            obtain ⟨c, hce, -⟩ := Value.visibleAlongUpToFolded_cons.mp hpv
+            simp [Value.upToFoldedChildAt] at hce
       · cases c' with
         | nil =>
             simp only [List.append_nil, List.nil_append] at hπc hc'

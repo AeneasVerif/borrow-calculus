@@ -127,6 +127,51 @@ theorem Value.childAt_of_visibleChildAt {v c : Value} {e : PathElem}
       | _ => simp [Value.visibleChildAt] at h
   | _ => simp [Value.visibleChildAt] at h
 
+theorem Value.upToFoldedChildAt_of_visibleChildAt {v c : Value} {e : PathElem}
+    (h : v.visibleChildAt e = some c) : v.upToFoldedChildAt e = some c := by
+  cases v with
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | loan => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+          | _ => simp [Value.visibleChildAt] at h
+      | false => simp [Value.visibleChildAt] at h
+  | adt T n cons =>
+      cases cons with
+      | true =>
+          cases e with
+          | field i => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+          | _ => simp [Value.visibleChildAt] at h
+      | false => simp [Value.visibleChildAt] at h
+  | tuple =>
+      cases e with
+      | field i => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | _ => simp [Value.visibleChildAt] at h
+  | mutBorrow | box =>
+      cases e with
+      | deref => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | _ => simp [Value.visibleChildAt] at h
+  | fakeMutLoan | shrLoan =>
+      cases e with
+      | loan => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | _ => simp [Value.visibleChildAt] at h
+  | ifThenElse =>
+      cases e with
+      | ifThenElse => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | _ => simp [Value.visibleChildAt] at h
+  | _ => simp [Value.visibleChildAt] at h
+
+/-- A visible path is visible up to folded values. -/
+theorem Value.VisibleAlong.upToFolded {v : Value} {P : PathElems} (h : v.VisibleAlong P) :
+    v.VisibleAlongUpToFolded P := by
+  induction P generalizing v with
+  | nil => exact Value.visibleAlongUpToFolded_nil v
+  | cons e P ih =>
+      obtain ⟨c, hc, hcP⟩ := Value.visibleAlong_cons.mp h
+      exact Value.visibleAlongUpToFolded_cons.mpr
+        ⟨c, Value.upToFoldedChildAt_of_visibleChildAt hc, ih hcP⟩
+
 /-- Visibility along `P ++ Q` splits at the value read at `P`. -/
 theorem Read.visibleAlong_append {v r : Value} {P : PathElems} (h : Read v P r)
     (Q : PathElems) : v.VisibleAlong (P ++ Q) ↔ v.VisibleAlong P ∧ r.VisibleAlong Q := by
@@ -299,6 +344,48 @@ theorem Value.visibleAlong_eraseCyclicSets (v : Value) (P : PathElems) :
   | nil => simp [Value.visibleAlong_nil]
   | cons e P ih =>
       simp only [Value.visibleAlong_cons, Value.visibleChildAt_eraseCyclicSets,
+        Option.map_eq_some_iff]
+      constructor
+      · rintro ⟨c, ⟨u, hu, rfl⟩, hv⟩
+        exact ⟨u, hu, (ih u).mp hv⟩
+      · rintro ⟨u, hu, hv⟩
+        exact ⟨u.eraseCyclicSets, ⟨u, hu, rfl⟩, (ih u).mpr hv⟩
+
+theorem Value.upToFoldedChildAt_eraseCyclicSets (v : Value) (e : PathElem) :
+    v.eraseCyclicSets.upToFoldedChildAt e = (v.upToFoldedChildAt e).map Value.eraseCyclicSets := by
+  cases v with
+  | tuple vs =>
+      cases e with
+      | field i =>
+          simp [Value.eraseCyclicSets, Value.upToFoldedChildAt, Values.eraseCyclicSets_eq_map]
+      | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+  | adt =>
+      cases e with
+      | field i =>
+          simp [Value.eraseCyclicSets, Value.upToFoldedChildAt, Values.eraseCyclicSets_eq_map]
+      | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | loan => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+          | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+      | false => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+  | bot o =>
+      cases o with
+      | none => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+      | some => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+  | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse =>
+      cases e with
+      | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+  | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+
+theorem Value.visibleAlongUpToFolded_eraseCyclicSets (v : Value) (P : PathElems) :
+    v.eraseCyclicSets.VisibleAlongUpToFolded P ↔ v.VisibleAlongUpToFolded P := by
+  induction P generalizing v with
+  | nil => simp [Value.visibleAlongUpToFolded_nil]
+  | cons e P ih =>
+      simp only [Value.visibleAlongUpToFolded_cons, Value.upToFoldedChildAt_eraseCyclicSets,
         Option.map_eq_some_iff]
       constructor
       · rintro ⟨c, ⟨u, hu, rfl⟩, hv⟩
@@ -588,14 +675,28 @@ theorem EnvWrite.insideFoldedNotHiding_iff {Ω Ω' : Env} {π : Path} {nv : Valu
     change (⟨qp, Q ++ PathElem.field k :: (S'' ++ e :: T)⟩ : Path) =
       ⟨qp, (Q ++ PathElem.field k :: S'') ++ e :: T⟩
     simp
+  have hvq : ∀ (Q : PathElems) (k : Nat) (S : PathElems), q.projs = Q ++ .field k :: S →
+      (Ω'.VisiblePathUpToFolded ⟨q.pos, Q⟩ ↔ Ω.VisiblePathUpToFolded ⟨q.pos, Q⟩) := by
+    intro Q k S hQ
+    refine hw.visiblePathUpToFolded_iff _ (fun e T he => hq e (T ++ .field k :: S) ?_)
+    obtain ⟨qp, qP⟩ := q
+    simp only at hQ
+    subst hQ
+    have h1 : qp = (π ++ (e :: T)).pos := congrArg Path.pos he
+    have h2 : Q = (π ++ (e :: T)).projs := congrArg Path.projs he
+    change (⟨qp, Q ++ PathElem.field k :: S⟩ : Path) = ⟨π.pos, π.projs ++ e :: (T ++ .field k :: S)⟩
+    rw [h1, h2]
+    change (⟨π.pos, (π.projs ++ e :: T) ++ PathElem.field k :: S⟩ : Path) = _
+    simp
   constructor
-  · rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hr, hη, hυ, hvυ⟩
+  · rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hr, hη, hυ, hvυ⟩
     obtain ⟨ρp, Q⟩ := ρ
     simp only at hpos hQ
     subst hpos
+    have hvf₀ := (hvq Q k S hQ).mp hvf
     rcases EnvWrite.read_cases hw hr with ⟨-, hr₀⟩ | ⟨S', hρ, -⟩ |
         ⟨S', hπ, hne, old, hold, hW⟩
-    · exact ⟨⟨q.pos, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ, hr₀, hη, hυ, hvυ⟩
+    · exact ⟨⟨q.pos, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ, hvf₀, hr₀, hη, hυ, hvυ⟩
     · obtain ⟨e', S'', he⟩ := Path.strictExt_of_prefix hQ hρ
       exact absurd he (hq e' S'')
     · cases S' with
@@ -604,11 +705,13 @@ theorem EnvWrite.insideFoldedNotHiding_iff {Ω Ω' : Env} {π : Path} {nv : Valu
           obtain ⟨T', n', αs', τs', υs', ηs', ζ', φ', υ', rfl, hη', hυ', hvυ'⟩ :=
             (Write.foldedNotHiding_iff hW (hext Q k S s₀ S'' hQ hπ)).mp
               ⟨T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hη, hυ, hvυ⟩
-          exact ⟨⟨q.pos, Q⟩, k, S, T', n', αs', τs', υs', ηs', ζ', φ', υ', rfl, hQ, hold, hη', hυ', hvυ'⟩
-  · rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hr, hη, hυ, hvυ⟩
+          exact ⟨⟨q.pos, Q⟩, k, S, T', n', αs', τs', υs', ηs', ζ', φ', υ', rfl, hQ, hvf₀, hold, hη',
+            hυ', hvυ'⟩
+  · rintro ⟨ρ, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hr, hη, hυ, hvυ⟩
     obtain ⟨ρp, Q⟩ := ρ
     simp only at hpos hQ
     subst hpos
+    have hvf' := (hvq Q k S hQ).mpr hvf
     by_cases h1 : π.IsPrefix ⟨q.pos, Q⟩
     · obtain ⟨hp1, R, hR⟩ := h1
       have hρ : (⟨q.pos, Q⟩ : Path) = π ++ R := by
@@ -636,9 +739,9 @@ theorem EnvWrite.insideFoldedNotHiding_iff {Ω Ω' : Env} {π : Path} {nv : Valu
               (Write.foldedNotHiding_iff hW (hext Q k S r₀ R' hQ hπeq)).mpr
                 ⟨T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hη, hυ, hvυ⟩
             subst hv'
-            exact ⟨⟨q.pos, Q⟩, k, S, T', n', αs', τs', υs', ηs', ζ', φ', υ', rfl, hQ,
+            exact ⟨⟨q.pos, Q⟩, k, S, T', n', αs', τs', υs', ηs', ζ', φ', υ', rfl, hQ, hvf',
               EnvWrite.read_written hw₀, hη', hυ', hvυ'⟩
-      · exact ⟨⟨q.pos, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ,
+      · exact ⟨⟨q.pos, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ, hvf',
           (EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hr, hη, hυ, hvυ⟩
 
 theorem Env.insideFoldedNotHiding_consAnon_succ {v : Value} {Ω : Env} {k : Nat}
@@ -646,18 +749,18 @@ theorem Env.insideFoldedNotHiding_consAnon_succ {v : Value} {Ω : Env} {k : Nat}
     (Env.consAnon v Ω).InsideFoldedNotHiding ⟨k + 1, P⟩ α₀ ↔
       Ω.InsideFoldedNotHiding ⟨k, P⟩ α₀ := by
   constructor
-  · rintro ⟨ρ, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hr, hη, hυ, hvυ⟩
+  · rintro ⟨ρ, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hr, hη, hυ, hvυ⟩
     obtain ⟨ρp, Q⟩ := ρ
     simp only at hpos hQ
     subst hpos
-    exact ⟨⟨k, Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ, consAnon_envRead_succ.mp hr,
-      hη, hυ, hvυ⟩
-  · rintro ⟨ρ, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hr, hη, hυ, hvυ⟩
+    exact ⟨⟨k, Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ,
+      Env.visiblePathUpToFolded_consAnon_succ.mp hvf, consAnon_envRead_succ.mp hr, hη, hυ, hvυ⟩
+  · rintro ⟨ρ, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hr, hη, hυ, hvυ⟩
     obtain ⟨ρp, Q⟩ := ρ
     simp only at hpos hQ
     subst ρp
-    exact ⟨⟨k + 1, Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ, consAnon_envRead_succ.mpr hr,
-      hη, hυ, hvυ⟩
+    exact ⟨⟨k + 1, Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hQ,
+      Env.visiblePathUpToFolded_consAnon_succ.mpr hvf, consAnon_envRead_succ.mpr hr, hη, hυ, hvυ⟩
 
 /-- A folded ancestor without hidden lifetimes of a path into a value read at `π` (with the path
     read below `π`) is read below `π` too. -/
@@ -665,15 +768,17 @@ theorem Env.InsideFoldedNotHiding.of_inner {Ω Ω' : Env} {π' : Path} {v : Valu
     {k₀ : Nat} {α₀ : Lifetime}
     (hv : ∀ {Q : PathElems} {r : Value}, Read v Q r → EnvRead Ω' ⟨π'.pos, π'.projs ++ Q⟩ r)
     (h : Ω.InsideFoldedNotHiding ⟨k₀, P⟩ α₀)
-    (hin : ∀ {Q : PathElems} {r : Value}, EnvRead Ω ⟨k₀, Q⟩ r → Q.IsPrefix P → Read v Q r) :
+    (hin : ∀ {Q : PathElems} {r : Value}, EnvRead Ω ⟨k₀, Q⟩ r → Q.IsPrefix P → Read v Q r)
+    (hvis : ∀ {Q : PathElems}, Ω.VisiblePathUpToFolded ⟨k₀, Q⟩ → Q.IsPrefix P →
+      Ω'.VisiblePathUpToFolded ⟨π'.pos, π'.projs ++ Q⟩) :
     Ω'.InsideFoldedNotHiding ⟨π'.pos, π'.projs ++ P⟩ α₀ := by
-  obtain ⟨ρ, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hr, hη, hυ, hvυ⟩ := h
+  obtain ⟨ρ, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hr, hη, hυ, hvυ⟩ := h
   obtain ⟨ρp, Q⟩ := ρ
   simp only at hpos hQ
   subst hpos
   have hrQ := hin hr ⟨_, hQ.symm⟩
-  refine ⟨⟨π'.pos, π'.projs ++ Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, ?_, hv hrQ, hη, hυ,
-    hvυ⟩
+  refine ⟨⟨π'.pos, π'.projs ++ Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, ?_,
+    hvis hvf ⟨_, hQ.symm⟩, hv hrQ, hη, hυ, hvυ⟩
   change π'.projs ++ P = (π'.projs ++ Q) ++ PathElem.field i :: S
   rw [hQ, List.append_assoc]
 
@@ -798,6 +903,32 @@ theorem Env.CyclicSetsEq.visiblePath_iff {Ω Ω' : Env} (heq : Env.CyclicSetsEq 
     exact hvis
   exact ⟨dir hb, dir hb.symm⟩
 
+theorem Env.CyclicSetsEq.visiblePathUpToFolded_iff {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
+    (π : Path) : Ω.VisiblePathUpToFolded π ↔ Ω'.VisiblePathUpToFolded π := by
+  have hb := congrArg (fun Ω₀ : Env => Ω₀.bindings[π.pos]?) heq
+  simp only [Env.eraseCyclicSets_bindings, List.getElem?_map] at hb
+  have dir : ∀ {Ω₁ Ω₂ : Env},
+      Ω₁.bindings[π.pos]?.map (fun p => (p.1, p.2.eraseCyclicSets)) =
+        Ω₂.bindings[π.pos]?.map (fun p => (p.1, p.2.eraseCyclicSets)) →
+      Ω₁.VisiblePathUpToFolded π → Ω₂.VisiblePathUpToFolded π := by
+    intro Ω₁ Ω₂ he ⟨x, v, hv, hvis⟩
+    rw [hv] at he
+    obtain ⟨⟨b, u⟩, hu, hbu⟩ := Option.map_eq_some_iff.mp he.symm
+    simp only [Prod.mk.injEq] at hbu
+    obtain ⟨rfl, hvu⟩ := hbu
+    refine ⟨x, u, hu, ?_⟩
+    rw [← Value.visibleAlongUpToFolded_eraseCyclicSets, hvu,
+      Value.visibleAlongUpToFolded_eraseCyclicSets]
+    exact hvis
+  exact ⟨dir hb, dir hb.symm⟩
+
+/-- The held prefix of `consAnonList held Ω` does not depend on `Ω`. -/
+theorem Env.consAnonList_bindings_getElem?_held {held : List Value} {Ω Ω' : Env} {i : Nat}
+    (hi : i < held.length) :
+    (Env.consAnonList held Ω).bindings[i]? = (Env.consAnonList held Ω').bindings[i]? := by
+  rw [Env.bindings_consAnonList, Env.bindings_consAnonList,
+    List.getElem?_append_left (by simpa using hi), List.getElem?_append_left (by simpa using hi)]
+
 theorem Env.CyclicSetsEq.outsideCurFrame_iff {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
     (π : Path) : Ω.OutsideCurFrame π ↔ Ω'.OutsideCurFrame π := by
   have hlen : ∀ Ω₀ : Env,
@@ -844,6 +975,191 @@ theorem Env.not_outsideCurFrame_consAnonList_lt {vs : List Value} {Ω : Env} {k 
           rw [Env.consAnonList_cons, Env.outsideCurFrame_consAnon_succ]
           exact ih (by simpa using hk)
 
+/-! ### The live-form clause, value-level, and its held form -/
+
+/-- `w.InsideFoldedNotHidingAlong P α₀`: a prefix of `P`, visible in `w` up to folded values,
+    reads a folded value not hiding `α₀`, and the rest of `P` is a field followed by a visible
+    position of that field: the value-level form of `Env.InsideFoldedNotHiding`. -/
+def Value.InsideFoldedNotHidingAlong (w : Value) (P : PathElems) (α₀ : Lifetime) : Prop :=
+  ∃ (Q : PathElems) (k : Nat) (S : PathElems) (Tau : String) (n : Nat)
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
+    P = Q ++ .field k :: S ∧ w.VisibleAlongUpToFolded Q ∧
+    Read w Q (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧ υ.VisibleAlong S
+
+/-- The value at a read prefix, entered visibly up to folded values, carries its folded values
+    not hiding `α₀` to the enclosing value. -/
+theorem Value.InsideFoldedNotHidingAlong.prepend {r v : Value} {R P : PathElems}
+    {α₀ : Lifetime} (hr : Read r R v) (hvR : r.VisibleAlongUpToFolded R)
+    (h : v.InsideFoldedNotHidingAlong P α₀) : r.InsideFoldedNotHidingAlong (R ++ P) α₀ := by
+  obtain ⟨Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hvQ, hrQ, hη, hυ, hvυ⟩ := h
+  exact ⟨R ++ Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, by simp,
+    (hr.visibleAlongUpToFolded_append Q).mpr ⟨hvR, hvQ⟩, hr.append hrQ, hη, hυ, hvυ⟩
+
+/-- Below a child that is not itself a folded value, the live form is that of the child. -/
+theorem Value.InsideFoldedNotHidingAlong.of_cons {w : Value} {e : PathElem} {P : PathElems}
+    {α₀ : Lifetime}
+    (hnf : ∀ T n αs τs υs ηs ζ φ, w ≠ .adt T n false αs τs υs ηs ζ φ)
+    (h : w.InsideFoldedNotHidingAlong (e :: P) α₀) :
+    ∃ c, w.upToFoldedChildAt e = some c ∧ c.InsideFoldedNotHidingAlong P α₀ := by
+  obtain ⟨Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hP, hvQ, hrQ, hη, hυ, hvυ⟩ := h
+  cases Q with
+  | nil =>
+      exact absurd (Read.det hrQ (.base rfl rfl)).symm (hnf _ _ _ _ _ _ _ _)
+  | cons q Q =>
+      simp only [List.cons_append, List.cons.injEq] at hP
+      obtain ⟨rfl, rfl⟩ := hP
+      obtain ⟨c, hc, hcQ⟩ := Value.visibleAlongUpToFolded_cons.mp hvQ
+      obtain ⟨c', hc', hrc⟩ := Read.cons_iff.mp hrQ
+      rw [Value.childAt_of_upToFoldedChildAt hc] at hc'
+      cases hc'
+      exact ⟨c, hc, Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hcQ, hrc, hη, hυ, hvυ⟩
+
+theorem Env.insideFoldedNotHiding_iff_along {Ω : Env} {π : Path} {α₀ : Lifetime} :
+    Ω.InsideFoldedNotHiding π α₀ ↔
+      ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧
+        v.InsideFoldedNotHidingAlong π.projs α₀ := by
+  obtain ⟨p, P⟩ := π
+  constructor
+  · rintro ⟨⟨q, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hP, ⟨x, v, hv, hvQ⟩, hr, hη, hυ,
+      hvυ⟩
+    change q = p at hpos
+    subst hpos
+    refine ⟨x, v, hv, Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hP, hvQ, ?_, hη, hυ, hvυ⟩
+    cases hr with
+    | base hl hrd =>
+        simp only [Env.lookup, hv, Option.map_some, Option.some.injEq] at hl
+        subst hl
+        exact hrd
+  · rintro ⟨x, v, hv, Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hP, hvQ, hr, hη, hυ, hvυ⟩
+    exact ⟨⟨p, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hP, ⟨x, v, hv, hvQ⟩,
+      .base (by simp [Env.lookup, hv]) hr, hη, hυ, hvυ⟩
+
+theorem Env.insideFoldedNotHidingHeld_iff_along {h : Nat} {Ω : Env} {π : Path}
+    {α₀ : Lifetime} :
+    Ω.InsideFoldedNotHidingHeld h π α₀ ↔
+      π.pos < h ∧ ∃ v, Ω.bindings[π.pos]? = some (BC.Binder.anon, v) ∧
+        v.InsideFoldedNotHidingAlong π.projs α₀ := by
+  obtain ⟨p, P⟩ := π
+  constructor
+  · rintro ⟨⟨q, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, hpos, hP, hlt, hv, hvQ, hr, hη, hυ,
+      hvυ⟩
+    change q = p at hpos
+    subst hpos
+    refine ⟨hlt, v, hv, Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hP, hvQ, ?_, hη, hυ, hvυ⟩
+    cases hr with
+    | base hl hrd =>
+        simp only [Env.lookup, hv, Option.map_some, Option.some.injEq] at hl
+        subst hl
+        exact hrd
+  · rintro ⟨hlt, v, hv, Q, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hP, hvQ, hr, hη, hυ, hvυ⟩
+    exact ⟨⟨p, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, rfl, hP, hlt, hv, hvQ,
+      .base (by simp [Env.lookup, hv]) hr, hη, hυ, hvυ⟩
+
+theorem Env.InsideFoldedNotHidingHeld.not_visiblePath {h : Nat} {Ω : Env} {π : Path}
+    {α₀ : Lifetime} (hi : Ω.InsideFoldedNotHidingHeld h π α₀) : ¬ Ω.VisiblePath π := by
+  obtain ⟨-, v, hv, -⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  rintro ⟨x, u, hu, -⟩
+  rw [hv] at hu
+  simp at hu
+
+theorem Env.InsideFoldedNotHidingHeld.mono {h h' : Nat} {Ω : Env} {π : Path} {α₀ : Lifetime}
+    (hle : h ≤ h') (hi : Ω.InsideFoldedNotHidingHeld h π α₀) :
+    Ω.InsideFoldedNotHidingHeld h' π α₀ := by
+  obtain ⟨hlt, hv⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  exact Env.insideFoldedNotHidingHeld_iff_along.mpr ⟨by omega, hv⟩
+
+/-- Fewer held bindings: the held live-form clause only weakens. -/
+theorem Env.FrozenKillStepsHeld.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {h h' : Nat} {Ω : Env} (hle : h' ≤ h) (hf : Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Env.FrozenKillStepsHeld D Δ Γ h' Ω :=
+  ⟨hf.1, fun π_b ℓ α₀ α τ_p_0 τ_p w hr hcond hfold hi =>
+    hf.2 π_b ℓ α₀ α τ_p_0 τ_p w hr hcond hfold (hi.mono hle)⟩
+
+theorem Env.not_insideFoldedNotHidingHeld_zero {Ω : Env} {π : Path} {α₀ : Lifetime} :
+    ¬ Ω.InsideFoldedNotHidingHeld 0 π α₀ := fun hi =>
+  absurd (Env.insideFoldedNotHidingHeld_iff_along.mp hi).1 (Nat.not_lt_zero _)
+
+theorem Env.insideFoldedNotHidingHeld_consAnon_succ {w : Value} {Ω : Env} {h k : Nat}
+    {P : PathElems} {α₀ : Lifetime} :
+    (Env.consAnon w Ω).InsideFoldedNotHidingHeld (h + 1) ⟨k + 1, P⟩ α₀ ↔
+      Ω.InsideFoldedNotHidingHeld h ⟨k, P⟩ α₀ := by
+  simp only [Env.insideFoldedNotHidingHeld_iff_along, Env.bindings_consAnon,
+    List.getElem?_cons_succ]
+  exact and_congr_left' (by omega)
+
+theorem Env.insideFoldedNotHidingHeld_consAnon_zero {w : Value} {Ω : Env} {h : Nat}
+    {P : PathElems} {α₀ : Lifetime} :
+    (Env.consAnon w Ω).InsideFoldedNotHidingHeld (h + 1) ⟨0, P⟩ α₀ ↔
+      w.InsideFoldedNotHidingAlong P α₀ := by
+  simp [Env.insideFoldedNotHidingHeld_iff_along, Env.bindings_consAnon]
+
+theorem Env.insideFoldedNotHidingHeld_consAnon_zero' {w : Value} {Ω : Env} {h : Nat}
+    {P : PathElems} {α₀ : Lifetime} :
+    (Env.consAnon w Ω).InsideFoldedNotHidingHeld h ⟨0, P⟩ α₀ ↔
+      0 < h ∧ w.InsideFoldedNotHidingAlong P α₀ := by
+  simp [Env.insideFoldedNotHidingHeld_iff_along, Env.bindings_consAnon]
+
+/-- The held live-form clause at a path only depends on the binding of that path. -/
+theorem Env.InsideFoldedNotHidingHeld.of_binding_eq {h : Nat} {Ω Ω' : Env} {π : Path}
+    {α₀ : Lifetime} (hb : Ω'.bindings[π.pos]? = Ω.bindings[π.pos]?)
+    (hi : Ω.InsideFoldedNotHidingHeld h π α₀) : Ω'.InsideFoldedNotHidingHeld h π α₀ := by
+  obtain ⟨hlt, v, hv, hal⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  exact Env.insideFoldedNotHidingHeld_iff_along.mpr ⟨hlt, v, by rw [hb]; exact hv, hal⟩
+
+theorem EnvWrite.bindings_getElem?_ne {Ω Ω' : Env} {π : Path} {nv : Value}
+    (hw : EnvWrite Ω π nv Ω') {i : Nat} (hi : i ≠ π.pos) :
+    Ω'.bindings[i]? = Ω.bindings[i]? := by
+  cases hw with
+  | base hl hwrite hΩ =>
+      subst hΩ
+      obtain ⟨⟨b, r⟩, hp, -⟩ := Option.map_eq_some_iff.mp hl
+      rw [Env.bindings_update Ω π.pos _ hp, List.getElem?_set_ne (Ne.symm hi)]
+
+/-- A write at a visible path keeps the held live-form clause. -/
+theorem Env.InsideFoldedNotHidingHeld.envWrite {h : Nat} {Ω Ω' : Env} {π q : Path}
+    {nv : Value} {α₀ : Lifetime} (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
+    (hi : Ω.InsideFoldedNotHidingHeld h q α₀) : Ω'.InsideFoldedNotHidingHeld h q α₀ := by
+  refine hi.of_binding_eq (hw.bindings_getElem?_ne fun he => ?_)
+  obtain ⟨-, u, hu, -⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  obtain ⟨x, r, hr, -⟩ := hvis
+  rw [he, hr] at hu
+  simp at hu
+
+/-- Backwards along a write at a visible path. -/
+theorem Env.InsideFoldedNotHidingHeld.envWrite_back {h : Nat} {Ω Ω' : Env} {π q : Path}
+    {nv : Value} {α₀ : Lifetime} (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
+    (hi : Ω'.InsideFoldedNotHidingHeld h q α₀) : Ω.InsideFoldedNotHidingHeld h q α₀ := by
+  have hvis' : Ω'.VisiblePath π := (hw.visiblePath_iff π (fun e S he => by
+    have := congrArg (fun p : Path => p.projs.length) he
+    simp at this)).mpr hvis
+  refine hi.of_binding_eq (hw.bindings_getElem?_ne fun he => ?_).symm
+  obtain ⟨-, u, hu, -⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  obtain ⟨x, r, hr, -⟩ := hvis'
+  rw [he, hr] at hu
+  simp at hu
+
+/-- The held live-form clause only depends on the held bindings. -/
+theorem Env.InsideFoldedNotHidingHeld.of_bindings {h : Nat} {Ω Ω' : Env} {π : Path}
+    {α₀ : Lifetime} (hb : ∀ i < h, Ω'.bindings[i]? = Ω.bindings[i]?)
+    (hi : Ω.InsideFoldedNotHidingHeld h π α₀) : Ω'.InsideFoldedNotHidingHeld h π α₀ := by
+  obtain ⟨hlt, v, hv, hal⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  exact Env.insideFoldedNotHidingHeld_iff_along.mpr ⟨hlt, v, by rw [hb _ hlt]; exact hv, hal⟩
+
+/-- The live form of a moved value, at its source: the value read at a visible path, carried
+    in a held binding, had its folded values at named positions. -/
+theorem Env.InsideFoldedNotHiding.of_visible_read {Ω : Env} {π : Path} {v : Value}
+    {P : PathElems} {α₀ : Lifetime} (hr : EnvRead Ω π v) (hvis : Ω.VisiblePath π)
+    (h : v.InsideFoldedNotHidingAlong P α₀) :
+    Ω.InsideFoldedNotHiding ⟨π.pos, π.projs ++ P⟩ α₀ := by
+  obtain ⟨x, root, hget, hvr⟩ := hvis
+  refine Env.insideFoldedNotHiding_iff_along.mpr ⟨x, root, hget, ?_⟩
+  cases hr with
+  | base hl hrd =>
+      simp only [Env.lookup, hget, Option.map_some, Option.some.injEq] at hl
+      subst hl
+      exact h.prepend hrd hvr.upToFolded
+
 /-! ### Generic transport -/
 
 /-- **Transport of `pinned_links` and `frozen_kill_steps`, up to BC views.** Both survive a
@@ -851,9 +1167,11 @@ theorem Env.not_outsideCurFrame_consAnonList_lt {vs : List Value} {Ω : Env} {k 
     of the new environment in the old one, finds every mutable loan of the old environment in
     the new one, and finds every mutable borrow subject to `frozen_kill_steps` in the new
     environment at a path of the old one where it was subject to it. The contents may differ, as
-    long as their BC views agree: the links and the kill-steps only type them. -/
+    long as their BC views agree: the links and the kill-steps only type them. The live form for
+    the folded values of the `h'` held bindings of the new environment comes from the live form,
+    named or held (among `h`), in the old one. -/
 theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env}
+    {Ω Ω' : Env} {h h' : Nat}
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
@@ -869,9 +1187,12 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
         ¬ Ω.VisiblePath π ∧ (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) ∧
         (Ω.InsideFoldedHiding π α₀ → Ω'.InsideFoldedHiding π' α₀) ∧
-        (Ω'.InsideFoldedNotHiding π' α₀ → Ω.InsideFoldedNotHiding π α₀))
-    (h : Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
+        (Ω'.InsideFoldedNotHiding π' α₀ →
+          Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀) ∧
+        (Ω'.InsideFoldedNotHidingHeld h' π' α₀ →
+          Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀))
+    (hf : Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h' Ω' := by
   have hext : Γ.extend Ω'.hidden [] = Γ.extend Ω.hidden [] := BC.LftCtx.extend_nil_congr Γ hH
   have hty : ∀ {Γ₀ : BC.LftCtx} {v v₀ : Value} {τ : BC.Value}, v.toBC = v₀.toBC →
       HasType D Δ Γ₀ ∅ v₀ τ → HasType D Δ Γ₀ ∅ v τ := by
@@ -879,24 +1200,36 @@ theorem Env.selfrefLinks_transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     unfold HasType at ht ⊢
     rw [he]
     exact ht
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π, v_c₀, hr₀, he⟩ := hpmb hr
-    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := h.1 π ℓ α₀ τ_p_0 τ_p τ_c v_c₀ hr₀
+    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hf.1 π ℓ α₀ τ_p_0 τ_p τ_c v_c₀ hr₀
     obtain ⟨π_l', hl'⟩ := hml hl
     rw [hext]
     exact ⟨π_l', vis, α_l, τ_f, τs, hl', hs, hty he ht⟩
   · rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcond, hfold⟩
-    obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, hnh⟩ := hmb hr hnv hcond
+    obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, hnh, -⟩ := hmb hr hnv hcond
     rw [hext]
-    obtain ⟨hn, hs⟩ := h.2 π ℓ α₀ α τ_p_0 τ_p w₀
-      ⟨hr₀, hnv₀, hcond₀, hfold.imp_right fun hn' hi => hn' (hins hi)⟩
-    exact ⟨fun hα => hty he (hn (hα.imp_right hnh)), fun hα => hty he (hs hα)⟩
+    have hfold₀ := hfold.imp_right fun hn' hi => hn' (hins hi)
+    obtain ⟨hn, hs⟩ := hf.2.1 π ℓ α₀ α τ_p_0 τ_p w₀ ⟨hr₀, hnv₀, hcond₀, hfold₀⟩
+    refine ⟨fun hα => ?_, fun hα => hty he (hs hα)⟩
+    rcases hα with hα | hα
+    · exact hty he (hn (Or.inl hα))
+    · rcases hnh hα with hb | hb
+      · exact hty he (hn (Or.inr hb))
+      · exact hty he (hf.2.2 π ℓ α₀ α τ_p_0 τ_p w₀ hr₀ hcond₀ hfold₀ hb)
+  · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hcond hfold hi
+    obtain ⟨π, w₀, hr₀, he, hnv₀, hcond₀, hins, -, hnhh⟩ := hmb hr hi.not_visiblePath hcond
+    rw [hext]
+    have hfold₀ := hfold.imp_right fun hn' hi => hn' (hins hi)
+    rcases hnhh hi with hb | hb
+    · exact hty he ((hf.2.1 π ℓ α₀ α τ_p_0 τ_p w₀ ⟨hr₀, hnv₀, hcond₀, hfold₀⟩).1 (Or.inr hb))
+    · exact hty he (hf.2.2 π ℓ α₀ α τ_p_0 τ_p w₀ hr₀ hcond₀ hfold₀ hb)
 
 /-- **Transport of `pinned_links` and `frozen_kill_steps`** with unchanged contents
     (`Env.selfrefLinks_transport'`). -/
 theorem Env.selfrefLinks_transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env}
+    {Ω Ω' : Env} {h h' : Nat}
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hpmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {v_c : Value}, EnvRead Ω' π' (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c) →
@@ -911,14 +1244,17 @@ theorem Env.selfrefLinks_transport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       ∃ π, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π ∧
         (α₀ ∈ Ω.hidden ∨ (Ω.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen)) ∧
         (Ω.InsideFoldedHiding π α₀ → Ω'.InsideFoldedHiding π' α₀) ∧
-        (Ω'.InsideFoldedNotHiding π' α₀ → Ω.InsideFoldedNotHiding π α₀))
-    (h : Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
-  refine Env.selfrefLinks_transport' hH (fun hr => ?_) hml (fun hr hnv hcond => ?_) h
+        (Ω'.InsideFoldedNotHiding π' α₀ →
+          Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀) ∧
+        (Ω'.InsideFoldedNotHidingHeld h' π' α₀ →
+          Ω.InsideFoldedNotHiding π α₀ ∨ Ω.InsideFoldedNotHidingHeld h π α₀))
+    (hf : Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h' Ω' := by
+  refine Env.selfrefLinks_transport' hH (fun hr => ?_) hml (fun hr hnv hcond => ?_) hf
   · obtain ⟨π, hr₀⟩ := hpmb hr
     exact ⟨π, _, hr₀, rfl⟩
-  · obtain ⟨π, hr₀, hnv₀, hcond₀, hins, hnh⟩ := hmb hr hnv hcond
-    exact ⟨π, _, hr₀, rfl, hnv₀, hcond₀, hins, hnh⟩
+  · obtain ⟨π, hr₀, hnv₀, hcond₀, hins, hnh, hnhh⟩ := hmb hr hnv hcond
+    exact ⟨π, _, hr₀, rfl, hnv₀, hcond₀, hins, hnh, hnhh⟩
 
 /-- `hidden_pinned` survives a change of the environment that keeps the hidden lifetimes and
     whose named bindings are named bindings of the old environment up to initial lifetimes
@@ -1089,15 +1425,15 @@ theorem Env.visiblePath_of_mutable {Ω : Env} {x : String} {π : Path} {v : Valu
     borrows (a literal, a copy) preserves `hidden_pinned`, `pinned_links` and
     `frozen_kill_steps`. -/
 theorem Env.selfrefFields_consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {w : Value} (hhid : w.hidden = [])
+    {Γ : BC.LftCtx} {Ω : Env} {w : Value} {h : Nat} (hhid : w.hidden = [])
     (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {u : Value}, ¬ Read w P (.mutBorrow ℓ α₀ α τ_p_0 τ_p u))
     (hpmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
       {u : Value}, ¬ Read w P (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u))
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon w Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon w Ω) := by
-  obtain ⟨hp, hl, hf⟩ := h
+      Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon w Ω) := by
+  obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon w Ω).hidden ↔ a ∈ Ω.hidden := by
     intro a
     rw [Env.hidden_consAnon, hhid, List.nil_append]
@@ -1123,18 +1459,20 @@ theorem Env.selfrefFields_consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCt
         rw [Env.visiblePath_consAnon_succ] at hnv
         rw [Env.outsideCurFrame_consAnon_succ, hH] at hcond
         exact ⟨_, consAnon_envRead_succ.mp hr, hnv, hcond,
-          Env.insideFoldedHiding_consAnon_succ.mpr, Env.insideFoldedNotHiding_consAnon_succ.mp⟩
+          Env.insideFoldedHiding_consAnon_succ.mpr,
+          fun hi => Or.inl (Env.insideFoldedNotHiding_consAnon_succ.mp hi),
+          fun hi => Or.inr (Env.insideFoldedNotHidingHeld_consAnon_succ.mp hi)⟩
 
 /-- Unboxing the anonymous value on top of the stack preserves `hidden_pinned`,
     `pinned_links` and `frozen_kill_steps`: the paths into the content lose their `deref`. -/
 theorem Env.selfrefFields_consAnon_unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {v : Value}
-    (h : (Env.consAnon (.box v) Ω).HiddenPinned ∧
+    {Ω : Env} {v : Value} {h : Nat}
+    (hsel : (Env.consAnon (.box v) Ω).HiddenPinned ∧
       Env.PinnedLinks D Δ Γ (Env.consAnon (.box v) Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon (.box v) Ω)) :
+      Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon (.box v) Ω)) :
     (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon v Ω) := by
-  obtain ⟨hp, hl, hf⟩ := h
+      Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon v Ω) := by
+  obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon v Ω).hidden ↔ a ∈ (Env.consAnon (.box v) Ω).hidden := by
     intro a
     simp only [Env.hidden_consAnon, Value.hidden]
@@ -1185,20 +1523,23 @@ theorem Env.selfrefFields_consAnon_unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         refine ⟨⟨0, PathElem.deref :: P⟩,
           consAnon_envRead_zero.mpr (hbox.mp (consAnon_envRead_zero.mp hr)),
           Env.not_visiblePath_consAnon_zero, Or.inl ((hH α₀).mp hα),
-          Env.insideFoldedHiding_consAnon_unbox, fun hi => ?_⟩
-        exact Env.InsideFoldedNotHiding.of_inner (π' := ⟨0, [PathElem.deref]⟩)
-          (fun hQ => consAnon_envRead_zero.mpr (hbox.mp hQ)) hi
-          (fun hr' _ => consAnon_envRead_zero.mp hr')
+          Env.insideFoldedHiding_consAnon_unbox,
+          fun hi => absurd hi Env.not_insideFoldedNotHiding_consAnon_zero, fun hi => ?_⟩
+        obtain ⟨hpos, hal⟩ := Env.insideFoldedNotHidingHeld_consAnon_zero'.mp hi
+        exact Or.inr (Env.insideFoldedNotHidingHeld_consAnon_zero'.mpr ⟨hpos,
+          hal.prepend (R := [PathElem.deref]) (Read.cons_iff.mpr ⟨v, rfl, .base rfl rfl⟩)
+            (Value.visibleAlongUpToFolded_cons.mpr ⟨v, rfl, Value.visibleAlongUpToFolded_nil v⟩)⟩)
     | succ k =>
         rw [Env.visiblePath_consAnon_succ] at hnv
         rw [Env.outsideCurFrame_consAnon_succ, hH] at hcond
         refine ⟨⟨k + 1, P⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr),
-          by rwa [Env.visiblePath_consAnon_succ], ?_, fun hi => ?_, fun hi => ?_⟩
+          by rwa [Env.visiblePath_consAnon_succ], ?_, fun hi => ?_, fun hi => ?_,
+          fun hi => Or.inr (hi.of_binding_eq (by simp [Env.bindings_consAnon]))⟩
         · rwa [Env.outsideCurFrame_consAnon_succ]
         · exact Env.insideFoldedHiding_consAnon_succ.mpr
             (Env.insideFoldedHiding_consAnon_succ.mp hi)
-        · exact Env.insideFoldedNotHiding_consAnon_succ.mpr
-            (Env.insideFoldedNotHiding_consAnon_succ.mp hi)
+        · exact Or.inl (Env.insideFoldedNotHiding_consAnon_succ.mpr
+            (Env.insideFoldedNotHiding_consAnon_succ.mp hi))
 
 /-! ### Writes below a borrow, wraps in place -/
 
@@ -1570,7 +1911,7 @@ theorem Read.leaf_eq {nv r : Value} {S : PathElems} (hleaf : ∀ e, nv.childAt e
     initial lifetime is hidden were invisible already (`hidden_pinned`). The values above the
     path stay visible, so their changed content is not subject to `frozen_kill_steps`. -/
 theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {v nv : Value}
+    {Ω Ω' : Env} {π : Path} {v nv : Value} {h : Nat}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
     (hleaf : ∀ e, nv.childAt e = none)
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
@@ -1578,10 +1919,10 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ nv)
     (hhid : nv.hidden = []) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon v Ω').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon v Ω') := by
-  obtain ⟨hp, hl, hf⟩ := h
+      Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon v Ω') := by
+  obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon v Ω').hidden ↔ a ∈ Ω.hidden :=
     Env.mem_hidden_movePlace hr hw hhid rfl
   have hnoext : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
@@ -1682,13 +2023,15 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         obtain ⟨πp, πP⟩ := π
         obtain ⟨hnv₀, hcond₀⟩ := Env.frozenKillPremise_of_hidden (Γ := Γ) hp
           (hr.append hread) hα
-        refine ⟨⟨πp, πP ++ P⟩, hr.append hread, hnv₀, hcond₀, fun hi => ?_, fun hi => ?_⟩
+        refine ⟨⟨πp, πP ++ P⟩, hr.append hread, hnv₀, hcond₀, fun hi => ?_, fun hi => ?_,
+          fun hi => ?_⟩
         · have h0 := Env.InsideFoldedHiding.of_visible_append (Ω' := Env.consAnon v Ω')
             (π' := ⟨0, []⟩) (P := P) hvis hr
             (fun Q r hQ => consAnon_envRead_zero.mpr (by simpa using hQ)) hi
           simpa using h0
-        · exact Env.InsideFoldedNotHiding.of_inner (π' := ⟨πp, πP⟩) (fun hQ => hr.append hQ) hi
-            (fun hr' _ => consAnon_envRead_zero.mp hr')
+        · exact absurd hi Env.not_insideFoldedNotHiding_consAnon_zero
+        · exact Or.inl (Env.InsideFoldedNotHiding.of_visible_read hr hvis
+            (Env.insideFoldedNotHidingHeld_consAnon_zero.mp hi))
     | succ k =>
         have hr₁ := consAnon_envRead_succ.mp hr'
         rw [Env.visiblePath_consAnon_succ] at hnv
@@ -1701,8 +2044,10 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
               exact List.prefix_append _ _⟩
           refine ⟨_, hr₀, fun hvis₀ => hnv (hv.mpr hvis₀), ?_, fun hi =>
             Env.insideFoldedHiding_consAnon_succ.mpr (hi.write_disjoint hw hvis hd),
-            fun hi => (hw.insideFoldedNotHiding_iff _ hqext).mp
-              (Env.insideFoldedNotHiding_consAnon_succ.mp hi)⟩
+            fun hi => Or.inl ((hw.insideFoldedNotHiding_iff _ hqext).mp
+              (Env.insideFoldedNotHiding_consAnon_succ.mp hi)),
+            fun hi => Or.inr ((Env.insideFoldedNotHidingHeld_consAnon_succ.mp hi).envWrite_back
+              hw hvis)⟩
           rcases hcond with hα | ⟨hout, hfr⟩
           · exact Or.inl ((hH α₀).mp hα)
           · exact Or.inr ⟨ho.mp hout, hfr⟩
@@ -1711,13 +2056,13 @@ theorem Env.selfrefFields_moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 
 /-- **Moves** (`Op-Move`, the moves into the stack): `Env.selfrefFields_moveOut` leaving `⊥`. -/
 theorem Env.selfrefFields_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
+    {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value} {h : Nat}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.bot none τ) Ω') (hvis : Ω.VisiblePath π)
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon v Ω').HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω') ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon v Ω') :=
+      Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon v Ω') :=
   Env.selfrefFields_moveOut hr hw hvis (fun e => by cases e with | _ => rfl) (fun he => by cases he)
-    (fun he => by cases he) rfl (by simp [Value.initLfts]) h
+    (fun he => by cases he) rfl (by simp [Value.initLfts]) hsel
 
 /-- A path never strictly extends one of its strict extensions. -/
 private theorem Path.not_strict_extends_of_prefix {q π : Path} {S : PathElems}
@@ -1746,7 +2091,7 @@ theorem Env.InsideFoldedNotHiding.unwrap {Ω Ω' : Env} {π : Path} {v_a nv : Va
     (hvchild : nv.visibleChildAt e₀ = some v_a)
     (h : Ω'.InsideFoldedNotHiding (π ++ (e₀ :: S')) α₀) :
     Ω.InsideFoldedNotHiding (π ++ S') α₀ := by
-  obtain ⟨⟨ρp, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩ := h
+  obtain ⟨⟨ρp, Q⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hvf, hrQ, hη, hυ, hvυ⟩ := h
   obtain ⟨πp, πP⟩ := π
   change ρp = πp at hpos
   change πP ++ e₀ :: S' = Q ++ PathElem.field k :: S at hQ
@@ -1773,8 +2118,11 @@ theorem Env.InsideFoldedNotHiding.unwrap {Ω Ω' : Env} {π : Path} {v_a nv : Va
         subst he
         obtain ⟨c, hce, hcr⟩ := Read.cons_iff.mp hmr
         obtain ⟨-, rfl⟩ := (hchild _ _).mp hce
-        refine ⟨⟨ρp, πP ++ a''⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, ?_, hr.append hcr, hη,
-          hυ, hvυ⟩
+        obtain ⟨hvπ, hvnv⟩ := (hw.visiblePathUpToFolded_append (e₀ :: a'')).mp hvf
+        obtain ⟨c', hc', hc'S⟩ := Value.visibleAlongUpToFolded_cons.mp hvnv
+        obtain ⟨-, rfl⟩ := (hchild _ _).mp (Value.childAt_of_upToFoldedChildAt hc')
+        refine ⟨⟨ρp, πP ++ a''⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, ?_,
+          (hr.visiblePathUpToFolded_append a'').mpr ⟨hvπ, hc'S⟩, hr.append hcr, hη, hυ, hvυ⟩
         change πP ++ (a'' ++ PathElem.field k :: S) = (πP ++ a'') ++ PathElem.field k :: S
         rw [List.append_assoc]
   · cases c' with
@@ -1814,11 +2162,96 @@ theorem Env.InsideFoldedNotHiding.unwrap {Ω Ω' : Env} {π : Path} {v_a nv : Va
               (hwc.visibleAlong_iff c'' (fun e T he => by
                 have := congrArg List.length he
                 simp at this)).mp hsplit.1
-            refine ⟨⟨ρp, Q⟩, k, c'' ++ S', T, n, αs, τs, υs₀, ηs, ζ, φ, υ_f, rfl, ?_, hr₁, hη, hf,
-              (Read.visibleAlong_append hrv S').mpr ⟨hpre, hcS⟩⟩
+            have hvfQ : Ω.VisiblePathUpToFolded ⟨ρp, Q⟩ :=
+              (hw.visiblePathUpToFolded_iff _ (fun e T he => by
+                have := congrArg (fun q : Path => q.projs.length) he
+                simp at this)).mp hvf
+            refine ⟨⟨ρp, Q⟩, k, c'' ++ S', T, n, αs, τs, υs₀, ηs, ζ, φ, υ_f, rfl, ?_, hvfQ, hr₁, hη,
+              hf, (Read.visibleAlong_append hrv S').mpr ⟨hpre, hcS⟩⟩
             change (Q ++ PathElem.field k :: c'') ++ S' = Q ++ PathElem.field k :: (c'' ++ S')
             simp
         | _ => simp_all
+
+/-- The value-level live form is the live form in a one-binding environment. -/
+theorem Value.insideFoldedNotHidingAlong_iff_single {v : Value} {P : PathElems}
+    {α₀ : Lifetime} :
+    v.InsideFoldedNotHidingAlong P α₀ ↔
+      (⟨[.binding (.named "") v]⟩ : Env).InsideFoldedNotHiding ⟨0, P⟩ α₀ := by
+  rw [Env.insideFoldedNotHiding_iff_along]
+  simp [Env.bindings]
+
+/-- The bindings around a write: only the written one changes. -/
+theorem EnvWrite.binding_cases {Ω Ω' : Env} {π : Path} {nv : Value}
+    (hw : EnvWrite Ω π nv Ω') :
+    ∃ b r out, Ω.bindings[π.pos]? = some (b, r) ∧ Ω'.bindings[π.pos]? = some (b, out) ∧
+      Write r π.projs nv out := by
+  cases hw with
+  | @base r out hl hwrite hΩ =>
+      subst hΩ
+      obtain ⟨⟨b, r₀⟩, hp, hr₀⟩ := Option.map_eq_some_iff.mp hl
+      change r₀ = r at hr₀
+      subst hr₀
+      refine ⟨b, r₀, out, hp, ?_, hwrite⟩
+      rw [Env.bindings_update Ω π.pos out hp,
+        List.getElem?_set_self (List.getElem?_eq_some_iff.mp hp).1]
+
+/-- A write keeps the held live-form clause of every path that does not strictly extend the
+    written one. -/
+theorem Env.InsideFoldedNotHidingHeld.envWrite_iff {h : Nat} {Ω Ω' : Env} {π : Path}
+    {nv : Value} (hw : EnvWrite Ω π nv Ω') (q : Path)
+    (hq : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) {α₀ : Lifetime} :
+    Ω'.InsideFoldedNotHidingHeld h q α₀ ↔ Ω.InsideFoldedNotHidingHeld h q α₀ := by
+  by_cases hp : q.pos = π.pos
+  · obtain ⟨b, r, out, hb, hb', hW⟩ := hw.binding_cases
+    have hval : out.InsideFoldedNotHidingAlong q.projs α₀ ↔
+        r.InsideFoldedNotHidingAlong q.projs α₀ := by
+      have hw₁ : EnvWrite (⟨[.binding (.named "") r]⟩ : Env) ⟨0, π.projs⟩ nv
+          ⟨[.binding (.named "") out]⟩ := .base rfl hW rfl
+      rw [Value.insideFoldedNotHidingAlong_iff_single, Value.insideFoldedNotHidingAlong_iff_single]
+      refine hw₁.insideFoldedNotHiding_iff ⟨0, q.projs⟩ (fun e S he => hq e S ?_)
+      have := congrArg Path.projs he
+      obtain ⟨qp, qP⟩ := q
+      change qp = π.pos at hp
+      subst hp
+      change qP = π.projs ++ e :: S at this
+      change (⟨π.pos, qP⟩ : Path) = ⟨π.pos, π.projs ++ e :: S⟩
+      rw [this]
+    simp only [Env.insideFoldedNotHidingHeld_iff_along, hp, hb, hb', Option.some.injEq,
+      Prod.mk.injEq]
+    constructor
+    · rintro ⟨hlt, v, ⟨rfl, rfl⟩, hal⟩
+      exact ⟨hlt, r, ⟨rfl, rfl⟩, hval.mp hal⟩
+    · rintro ⟨hlt, v, ⟨rfl, rfl⟩, hal⟩
+      exact ⟨hlt, out, ⟨rfl, rfl⟩, hval.mpr hal⟩
+  · exact ⟨fun hi => hi.of_binding_eq (hw.bindings_getElem?_ne hp).symm,
+      fun hi => hi.of_binding_eq (hw.bindings_getElem?_ne hp)⟩
+
+/-- `Env.InsideFoldedNotHiding.unwrap` for the held live-form clause. -/
+theorem Env.InsideFoldedNotHidingHeld.unwrap {h : Nat} {Ω Ω' : Env} {π : Path} {v_a nv : Value}
+    {e₀ : PathElem} {S' : PathElems} {α₀ : Lifetime}
+    (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
+    (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
+    (hvchild : nv.visibleChildAt e₀ = some v_a)
+    (hi : Ω'.InsideFoldedNotHidingHeld h (π ++ (e₀ :: S')) α₀) :
+    Ω.InsideFoldedNotHidingHeld h (π ++ S') α₀ := by
+  obtain ⟨b, r, out, hb, hb', hW⟩ := hw.binding_cases
+  obtain ⟨hlt, v, hv, hal⟩ := Env.insideFoldedNotHidingHeld_iff_along.mp hi
+  change Ω'.bindings[π.pos]? = _ at hv
+  rw [hb'] at hv
+  simp only [Option.some.injEq, Prod.mk.injEq] at hv
+  obtain ⟨rfl, rfl⟩ := hv
+  have hr₁ : Read r π.projs v_a := by
+    cases hr with
+    | base hl hrd =>
+        simp only [Env.lookup, hb, Option.map_some, Option.some.injEq] at hl
+        subst hl
+        exact hrd
+  have hw₁ : EnvWrite (⟨[.binding (.named "") r]⟩ : Env) ⟨0, π.projs⟩ nv
+      ⟨[.binding (.named "") out]⟩ := .base rfl hW rfl
+  have hu := Env.InsideFoldedNotHiding.unwrap (π := ⟨0, π.projs⟩) (S' := S') (.base rfl hr₁)
+    hw₁ hchild hvchild (Value.insideFoldedNotHidingAlong_iff_single.mp hal)
+  exact Env.insideFoldedNotHidingHeld_iff_along.mpr
+    ⟨hlt, r, hb, Value.insideFoldedNotHidingAlong_iff_single.mpr hu⟩
 
 /-- **Wraps in place** (`Rv-SharedBorrow-*`, `Rv-ReservedBorrow`, conditional construction):
     replacing the value read at a path by a value holding it as its only, visible child
@@ -1827,7 +2260,7 @@ theorem Env.InsideFoldedNotHiding.unwrap {Ω Ω' : Env} {π : Path} {v_a nv : Va
     not subject to `frozen_kill_steps`), or the loan keeps the BC view and the initial lifetimes
     (a hidden shared loan). -/
 theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {v_a nv : Value} {e₀ : PathElem}
+    {Ω Ω' : Env} {π : Path} {v_a nv : Value} {e₀ : PathElem} {h : Nat}
     (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π nv Ω')
     (hchild : ∀ e c, nv.childAt e = some c ↔ e = e₀ ∧ c = v_a)
     (hvchild : nv.visibleChildAt e₀ = some v_a)
@@ -1838,9 +2271,9 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hhid : nv.hidden = v_a.hidden)
     (hcase : Ω.VisiblePath π ∨ (nv.toBC = v_a.toBC ∧ nv.initLfts = v_a.initLfts))
     (hinit : ∀ a ∈ nv.initLfts, a ∈ v_a.initLfts ∨ a ∉ Ω.hidden)
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
-  obtain ⟨hp, hl, hf⟩ := h
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
+  obtain ⟨hp, hl, hf⟩ := hsel
   have hHeq : Ω'.hidden = Ω.hidden := hw.hidden_eq hr hhid
   have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hHeq]
   have hlen := hw.curFrame_bindings_length
@@ -1960,7 +2393,9 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           rw [he]
           exact List.prefix_append _ _⟩
       refine ⟨q, w, hr₀, rfl, fun hv => hnv ?_, hcond,
-        (hw.insideFoldedHiding_iff q hqext).mpr, (hw.insideFoldedNotHiding_iff q hqext).mp⟩
+        (hw.insideFoldedHiding_iff q hqext).mpr,
+        fun hi => Or.inl ((hw.insideFoldedNotHiding_iff q hqext).mp hi),
+        fun hi => Or.inr ((Env.InsideFoldedNotHidingHeld.envWrite_iff hw q hqext).mp hi)⟩
       exact (hw.visiblePath_iff q hqext).mpr hv
     · rcases hnvread hS with he | ⟨S', rfl, hS'⟩
       · exact absurd he hnmb
@@ -1971,7 +2406,8 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         have hnvr : EnvRead Ω' π nv := EnvWrite.read_written hw
         obtain ⟨πp, πP⟩ := π
         refine ⟨⟨πp, πP ++ S'⟩, w, hr.append hS', rfl, fun hv => hnv ?_, hcond, fun hi => ?_,
-          fun hi => Env.InsideFoldedNotHiding.unwrap hr hw hchild hvchild hi⟩
+          fun hi => Or.inl (Env.InsideFoldedNotHiding.unwrap hr hw hchild hvchild hi),
+          fun hi => Or.inr (Env.InsideFoldedNotHidingHeld.unwrap hr hw hchild hvchild hi)⟩
         · have hv' := ((hr.visiblePath_append S').mp hv)
           refine (hw.visiblePath_append (e₀ :: S')).mpr ⟨hv'.1, ?_⟩
           exact Value.visibleAlong_cons.mpr ⟨v_a, hvchild, hv'.2⟩
@@ -1995,7 +2431,10 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               hold.append (.derefMutBorrow rfl rfl (.base rfl rfl))
             refine ⟨q, w₀, hold, habove hπ' hq' hW' hbc, fun hv => hnv ?_, hcond,
               (hw.insideFoldedHiding_iff q (Path.not_strict_extends_of_prefix hπ hne)).mpr,
-              (hw.insideFoldedNotHiding_iff q (Path.not_strict_extends_of_prefix hπ hne)).mp⟩
+              fun hi => Or.inl ((hw.insideFoldedNotHiding_iff q
+                (Path.not_strict_extends_of_prefix hπ hne)).mp hi),
+              fun hi => Or.inr ((Env.InsideFoldedNotHidingHeld.envWrite_iff hw q
+                (Path.not_strict_extends_of_prefix hπ hne)).mp hi)⟩
             exact (hw.visiblePath_iff q (Path.not_strict_extends_of_prefix hπ hne)).mpr hv
 
 /-- **Wrapping the top of the stack** in a value whose only child it is (`Rv-New`'s box,
@@ -2003,7 +2442,7 @@ theorem Env.selfrefFields_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `frozen_kill_steps`, provided the wrapper is not a pinned mutable borrow and, if it is a
     mutable borrow, its initial lifetime is not hidden. -/
 theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {v u : Value} {e : PathElem}
+    {Ω : Env} {v u : Value} {e : PathElem} {h : Nat}
     (hchild : ∀ e' c, u.childAt e' = some c ↔ e' = e ∧ c = v) (hhid : u.hidden = v.hidden)
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w : Value},
       u ≠ .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w)
@@ -2012,11 +2451,11 @@ theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hnf : ∀ (Tau : String) (n : Nat) (αs : Option (List (Option Lifetime)))
       (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
       (φ : Bool), u ≠ .adt Tau n false αs τs υs ηs ζ φ)
-    (h : (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon v Ω)) :
+    (hsel : (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
+      Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon v Ω)) :
     (Env.consAnon u Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon u Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon u Ω) := by
-  obtain ⟨hp, hl, hf⟩ := h
+      Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon u Ω) := by
+  obtain ⟨hp, hl, hf⟩ := hsel
   have hH : ∀ a, a ∈ (Env.consAnon u Ω).hidden ↔ a ∈ (Env.consAnon v Ω).hidden := by
     intro a
     simp only [Env.hidden_consAnon, hhid]
@@ -2071,58 +2510,49 @@ theorem Env.selfrefFields_consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         · subst hP
           refine ⟨⟨0, S'⟩, consAnon_envRead_zero.mpr hS', Env.not_visiblePath_consAnon_zero,
             Or.inl hα, Env.insideFoldedHiding_consAnon_wrap fun hQ =>
-              Read.cons_iff.mpr ⟨v, (hchild _ _).mpr ⟨rfl, rfl⟩, hQ⟩, ?_⟩
-          rintro ⟨⟨ρp, Q⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hQ, hrQ, hη, hυ, hvυ⟩
-          change ρp = 0 at hpos
-          change e :: S' = Q ++ PathElem.field i :: S at hQ
-          subst hpos
-          cases Q with
-          | nil =>
-              have he := Read.det (consAnon_envRead_zero.mp hrQ) (.base rfl rfl)
-              exact absurd he.symm (hnf _ _ _ _ _ _ _ _)
-          | cons q₀ Q' =>
-              simp only [List.cons_append, List.cons.injEq] at hQ
-              obtain ⟨rfl, rfl⟩ := hQ
-              obtain ⟨c, hce, hcr⟩ := Read.cons_iff.mp (consAnon_envRead_zero.mp hrQ)
-              obtain ⟨-, rfl⟩ := (hchild _ _).mp hce
-              exact ⟨⟨0, Q'⟩, i, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, rfl,
-                consAnon_envRead_zero.mpr hcr, hη, hυ, hvυ⟩
+              Read.cons_iff.mpr ⟨v, (hchild _ _).mpr ⟨rfl, rfl⟩, hQ⟩,
+            fun hi => absurd hi Env.not_insideFoldedNotHiding_consAnon_zero, fun hi => ?_⟩
+          obtain ⟨hpos, hal⟩ := Env.insideFoldedNotHidingHeld_consAnon_zero'.mp hi
+          obtain ⟨c, hc, hcal⟩ := hal.of_cons hnf
+          obtain ⟨-, rfl⟩ := (hchild _ _).mp (Value.childAt_of_upToFoldedChildAt hc)
+          exact Or.inr (Env.insideFoldedNotHidingHeld_consAnon_zero'.mpr ⟨hpos, hcal⟩)
     | succ k =>
         rw [Env.visiblePath_consAnon_succ] at hnv
         rw [Env.outsideCurFrame_consAnon_succ, hH] at hcond
         refine ⟨⟨k + 1, P⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr),
-          by rwa [Env.visiblePath_consAnon_succ], ?_, fun hi => ?_, fun hi => ?_⟩
+          by rwa [Env.visiblePath_consAnon_succ], ?_, fun hi => ?_, fun hi => ?_,
+          fun hi => Or.inr (hi.of_binding_eq (by simp [Env.bindings_consAnon]))⟩
         · rwa [Env.outsideCurFrame_consAnon_succ]
         · exact Env.insideFoldedHiding_consAnon_succ.mpr
             (Env.insideFoldedHiding_consAnon_succ.mp hi)
-        · exact Env.insideFoldedNotHiding_consAnon_succ.mpr
-            (Env.insideFoldedNotHiding_consAnon_succ.mp hi)
+        · exact Or.inl (Env.insideFoldedNotHiding_consAnon_succ.mpr
+            (Env.insideFoldedNotHiding_consAnon_succ.mp hi))
 
 /-- Pushing an anonymous leaf value without hidden lifetimes that is neither a mutable nor a
     pinned mutable borrow (a new shared or reserved borrow, a function pointer) preserves
     `hidden_pinned`, `pinned_links` and `frozen_kill_steps`. -/
 theorem Env.selfrefFields_consAnon_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {w : Value} (hleaf : ∀ e, w.childAt e = none)
+    {Ω : Env} {w : Value} {h : Nat} (hleaf : ∀ e, w.childAt e = none)
     (hnmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {u : Value}, Value.mutBorrow ℓ α₀ α τ_p_0 τ_p u ≠ w)
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ w)
     (hhid : w.hidden = [])
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
     (Env.consAnon w Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon w Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon w Ω) :=
+      Env.FrozenKillStepsHeld D Δ Γ (h + 1) (Env.consAnon w Ω) :=
   Env.selfrefFields_consAnon_of_noMutBorrow hhid (fun hr => hnmb (Read.leaf_eq hleaf hr))
-    (fun hr => hnpmb (Read.leaf_eq hleaf hr)) h
+    (fun hr => hnpmb (Read.leaf_eq hleaf hr)) hsel
 
 /-- Boxing the top of the stack (`Rv-New`) preserves the self-referential invariants. -/
 theorem Env.selfrefFields_consAnon_box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {v : Value}
-    (h : (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon v Ω)) :
+    {Ω : Env} {v : Value} {h : Nat}
+    (hsel : (Env.consAnon v Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon v Ω) ∧
+      Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon v Ω)) :
     (Env.consAnon (.box v) Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnon (.box v) Ω) ∧
-      Env.FrozenKillSteps D Δ Γ (Env.consAnon (.box v) Ω) := by
+      Env.FrozenKillStepsHeld D Δ Γ h (Env.consAnon (.box v) Ω) := by
   refine Env.selfrefFields_consAnon_wrap (v := v) (u := .box v) (e := .deref) ?_ rfl
-    (fun he => by cases he) (fun he => by cases he) (fun _ _ _ _ _ _ _ _ he => by cases he) h
+    (fun he => by cases he) (fun he => by cases he) (fun _ _ _ _ _ _ _ _ he => by cases he) hsel
   intro e c
   cases e with
   | deref => simp [Value.childAt, eq_comm]
@@ -2131,7 +2561,7 @@ theorem Env.selfrefFields_consAnon_box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 /-- **Replacing a leaf** at a visible path by another leaf without hidden initial lifetimes
     (retagging a literal) preserves `hidden_pinned`, `pinned_links` and `frozen_kill_steps`. -/
 theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {old nv : Value}
+    {Ω Ω' : Env} {π : Path} {old nv : Value} {h : Nat}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nv Ω') (hvis : Ω.VisiblePath π)
     (hlo : ∀ e, old.childAt e = none) (hln : ∀ e, nv.childAt e = none)
     (hnml : ∀ {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value}
@@ -2141,9 +2571,9 @@ theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
       Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c u ≠ nv)
     (hhid : nv.hidden = old.hidden) (hinit : ∀ a ∈ nv.initLfts, a ∉ Ω.hidden)
-    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
-    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
-  obtain ⟨hp, hl, hf⟩ := h
+    (hsel : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω) :
+    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillStepsHeld D Δ Γ h Ω' := by
+  obtain ⟨hp, hl, hf⟩ := hsel
   have hHeq : Ω'.hidden = Ω.hidden := hw.hidden_eq hr hhid
   have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hHeq]
   have hlen := hw.curFrame_bindings_length
@@ -2221,7 +2651,8 @@ theorem Env.selfrefFields_replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           rw [he]
           exact List.prefix_append _ _⟩
       refine ⟨q, hr₀, fun hv => hnv ?_, hcond, (hw.insideFoldedHiding_iff q hqext).mpr,
-        (hw.insideFoldedNotHiding_iff q hqext).mp⟩
+        fun hi => Or.inl ((hw.insideFoldedNotHiding_iff q hqext).mp hi),
+        fun hi => Or.inr ((Env.InsideFoldedNotHidingHeld.envWrite_iff hw q hqext).mp hi)⟩
       exact (hw.visiblePath_iff q hqext).mpr hv
     · exact absurd (Read.leaf_eq hln hS) hnmb
     · exact absurd (hprefix hπ hq).1 hnv

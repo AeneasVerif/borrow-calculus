@@ -196,14 +196,40 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rintro π₀ α₀ ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hmem⟩
       refine ⟨rootPath (entryRoot locals.length args.length) π_f, e, S, T, n, αs, τs, υs, ηs,
         ζ, φ, by simp [rootPath, hpos], hprojs, hfwd hr, hmem⟩
+    have hbinderBack : ∀ i x v,
+        target.bindings[entryRoot locals.length args.length i]? = some (BC.Binder.named x, v) →
+          source.bindings[i]? = some (BC.Binder.named x, v) ∨
+            (i < args.length ∧ source.bindings[i]? = some (BC.Binder.anon, v)) := by
+      intro i x v h
+      have hl : source.lookup i = some v := by
+        rw [← entry_lookup hsource htarget i]
+        simp [Env.lookup, h]
+      by_cases hi : i < args.length
+      · have hs : source.bindings[i]? = some (BC.Binder.anon, args[i]) :=
+          Env.consAnonList_bindings_getElem?_lt hi
+        have hv : args[i] = v := by simpa [Env.lookup, hs] using hl
+        exact Or.inr ⟨hi, by rw [hs, hv]⟩
+      · left
+        rw [hsb, List.getElem?_append_right (by simp; omega)]
+        simp only [List.length_map]
+        rw [htb, entryRoot, if_neg hi, List.getElem?_append_right (by omega), hlenC] at h
+        have he : locals.length + i + 1 - (locals.length + args.length + 1) =
+            i - args.length := by omega
+        rw [he] at h
+        exact h
     have hINFNHback : ∀ (π₀ : Path) (α₀ : Lifetime),
         target.InsideFoldedNotHiding (rootPath (entryRoot locals.length args.length) π₀) α₀ →
-          source.InsideFoldedNotHiding π₀ α₀ := by
-      rintro π₀ α₀ ⟨⟨p, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, hr, hη, hυ, hvυ⟩
+          source.InsideFoldedNotHiding π₀ α₀ ∨
+            source.InsideFoldedNotHidingHeld args.length π₀ α₀ := by
+      rintro π₀ α₀ ⟨⟨p, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, hpos, hprojs, ⟨x, v, hv, hvP⟩,
+        hr, hη, hυ, hvυ⟩
       simp only [rootPath] at hpos hprojs
       subst hpos
-      exact ⟨⟨π₀.pos, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hprojs,
-        hreadBack _ _ _ hr, hη, hυ, hvυ⟩
+      rcases hbinderBack _ _ _ hv with hs | ⟨hi, hs⟩
+      · exact Or.inl ⟨⟨π₀.pos, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, rfl, hprojs,
+          ⟨x, v, hs, hvP⟩, hreadBack _ _ _ hr, hη, hυ, hvυ⟩
+      · exact Or.inr ⟨⟨π₀.pos, P⟩, k, S, T, n, αs, τs, υs, ηs, ζ, φ, υ, v, rfl, hprojs, hi, hs,
+          hvP, hreadBack _ _ _ hr, hη, hυ, hvυ⟩
     have hliveΓ : ∀ a, BC.LftLive Γs a → a ∉ source.hidden → a ∈ Γ.live := by
       intro a hl hn
       rcases (BC.LftCtx.extend_nil_live _ _ a).mp hl with h | h
@@ -272,13 +298,19 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · by_contra hn
           have hlive : BC.LftLive Γs α₀ := (hsourceWF.allLive_read hr₀).1
           exact hfr (Finset.mem_union_left _ (hliveΓ α₀ hlive hn))
-      obtain ⟨hn, hk⟩ := hinv.frozenKillSteps π₀ ℓ α₀ α τ_p_0 τ_p w
-        ⟨hr₀, fun hv => hnv (hvisMap _ hv), Or.inl hα,
-          hfold.imp_right fun hn' hi => hn' (hIFHfwd _ _ hi)⟩
+      have hfold' := hfold.imp_right fun hn' hi => hn' (hIFHfwd _ _ hi)
+      obtain ⟨hn, hk⟩ := hinv.frozenKillSteps.1 π₀ ℓ α₀ α τ_p_0 τ_p w
+        ⟨hr₀, fun hv => hnv (hvisMap _ hv), Or.inl hα, hfold'⟩
       rw [hhidT]
-      exact ⟨fun h => HasType.mono hle (hn (h.imp_right (hINFNHback _ _))),
-        fun h => HasType.mono (hle.kill (some α₀)) (hk h)⟩
-  refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1, hsel.2.2.2⟩
+      refine ⟨fun h => ?_, fun h => HasType.mono (hle.kill (some α₀)) (hk h)⟩
+      rcases h with h | h
+      · exact HasType.mono hle (hn (Or.inl h))
+      · rcases hINFNHback _ _ h with h | h
+        · exact HasType.mono hle (hn (Or.inr h))
+        · exact HasType.mono hle
+            (hinv.frozenKillSteps.2 π₀ ℓ α₀ α τ_p_0 τ_p w hr₀ (Or.inl hα) hfold' h)
+  refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1,
+    Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · rw [Env.consAnonList_nil, hhidT]

@@ -4702,7 +4702,16 @@ The matching borrow of a mutable loan may be a pinned mutable borrow.
 
 *Frozen kill-steps:* a mutable borrow at a path that is not visible, whose initial lifetime is
 hidden, or lies outside the current frame and is not frozen, keeps its kill-step; a dead one keeps
-it with its initial lifetime live, so that it can be pinned before it becomes visible:
+it with its initial lifetime live, so that it can be pinned before it becomes visible, and so does
+a live one that becomes visible when a folded value not hiding $alpha_0$ is unfolded (a strict
+prefix of $pi_b$ reads a value
+$#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $zeta^?$, $phi$)$
+with $alpha_0 in.not {#ov($eta$)}$ and the rest of $pi_b$ is a field $k$ followed by a visible
+position of $upsilon_k$), since BC sees it as dead. A live one
+that lies inside a folded value hiding $alpha_0$ (a strict prefix of $pi_b$ reads a value
+$#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $zeta^?$, $phi$)$
+with $alpha_0 in {#ov($eta$)}$) is exempt, as BC may fold it with a current that does not satisfy
+its promise:
 $
   & #pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
     forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. \
@@ -4710,9 +4719,10 @@ $
     and pi_b "is not visible in" Omega \
   & quad and (alpha_0 in {#phidden($Omega$)}
     or (pi_b "lies outside the current frame" and alpha_0 in.not Gamma.#kw("frozen"))) \
+  & quad and (alpha^? = emptyset or pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0) \
   & quad arrow.r.double
-    (alpha^? = emptyset arrow.r.double
-      #phas_type($cal(D)$, $Delta$, $#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$)$, $emptyset$, $w$, $tau_p$)) \
+    ((alpha^? = emptyset or pi_b "is visible in a folded value of" Omega "not hiding" alpha_0)
+      arrow.r.double #phas_type($cal(D)$, $Delta$, $#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$)$, $emptyset$, $w$, $tau_p$)) \
   & quad quad and (alpha^? != emptyset arrow.r.double
       #phas_type($cal(D)$, $Delta$, $#lkill($(#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$))$, $alpha_0$)$, $emptyset$, $w$, $tau_p$))
 $
