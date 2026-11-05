@@ -68,17 +68,18 @@ theorem SharedSubtype.coherent_cons_viewRec
     (by simpa only [not_exists] using hsl) with hadt | hcons | hreserved
   · obtain ⟨U, as, ts, rfl⟩ := hadt
     obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hcl.1
-    obtain ⟨rfl, Td, hT, hone, rfl, hargs, hfields⟩ := hs.folded_cons_components hD hw
+    obtain ⟨rfl, Td, hT, hone, rfl, hex, hargs, hfields⟩ := hs.folded_cons_components hD hw
     have hlen : as.length = Td.lifetimes.length := by
       obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := Value.WellFormedL.adt_iff.mp hw.toL
       cases hT.unique hd
       simpa only [List.length_map] using hα.symm
     have forward : SharedSubtype D Δ Γ (.adt U (as.map LftVar.ofOpt) ts)
-        (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
-      .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
+        (.cons U 0 ts (Td.fieldTypes 0 as ts [])) :=
+      .adtStruct rfl rfl hT hlen hone hex rfl
+        (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨backward, -, hvalid⟩ :=
       SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
-        (Γ := Γ) (c := 0) hD hT (by omega) hw
+        (Γ := Γ) (c := 0) hD hT (by omega) hex hw
     exact ⟨ts, _, forward, backward, hvalid Γ hl⟩
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
     obtain ⟨rfl, rfl, hargs, hfields⟩ := hs.cons_components hD hw

@@ -31,7 +31,7 @@ theorem Write.cycleHead_eq {v n out : Value} {P : PathElems}
     (h : Write v P n out) (hP : P ≠ []) : v.cycleHead = out.cycleHead := by
   cases h with
   | base hp _ => exact (hP hp).elim
-  | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _
+  | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _ | pinnedMutBorrow hv _ ho _
   | cyclicMutBorrow hv _ ho _ | virtualMutLoan hv _ ho _
   | fakeMutLoan hv _ ho _ | bot hv _ ho _ | shrLoan hv _ ho _ | activatedResBorrow hv _ ho _
   | resLoan hv _ ho _ | activatedResLoan hv _ ho _ | cyclicResLoan hv _ ho _
@@ -269,7 +269,7 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
       cases hv
       cases hp
       exact ⟨_, ho, hi⟩
-  | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv
+  | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv

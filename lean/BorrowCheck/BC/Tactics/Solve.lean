@@ -275,7 +275,7 @@ def orderGoals (gs : List MVarId) : MetaM (List MVarId) := do
       -- an equation on a projection of an unknown (`p.1 = ?p'.1`,
       -- `?T_d.lifetimes.length = n`) would determine too much: solve it after the
       -- lookups (which determine `?T_d`), before the other premises (which may
-      -- depend on it, as on the field types `T_d.fieldTypes n αs τs = τf`)
+      -- depend on it, as on the field types `T_d.fieldTypes n αs τs γs = τf`)
       let isWeak := (ty.find? fun a =>
         (a.isProj && a.projExpr!.getAppFn.isMVar) ||
 
@@ -517,7 +517,7 @@ def ctorExcluded (c : Name) (args : Array Expr) : MetaM Bool := do
   return false
 
 /-- The simp context computing the closed instantiated signature types
-    `Value.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs`
+    `Value.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs γs`
     (`Value.substDecl` is defined by well-founded recursion, and the general
     normalization with the declarations of the crate is much slower). -/
 def sigSimpCtx : MetaM Simp.Context := do
@@ -528,6 +528,9 @@ def sigSimpCtx : MetaM Simp.Context := do
       ``List.map_cons, ``List.map_nil, ``List.getElem?_cons_zero, ``List.getElem?_cons_succ,
       ``Option.getD_some, ``Option.getD_none, ``Option.map_some, ``Option.map_none,
       ``TypeDecl.fieldTypes, ``TypeDecl.ctor, ``Constructor.types, ``LftVar.ofOpt,
+      ``TypeDecl.ctorBinders, ``TypeDecl.ctorExists, ``TypeDecl.emptyExistsArgs,
+      ``List.mapIdx_cons, ``List.mapIdx_nil, ``List.cons_append, ``List.nil_append,
+      ``List.replicate_succ, ``List.replicate_zero, ``List.length_cons, ``List.length_nil,
       ``List.getElem_cons_zero, ``List.getElem_cons_succ] do
     thms ← if (← getConstInfo n).isThm then thms.addConst n else thms.addDeclToUnfold n
   Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])
@@ -544,7 +547,7 @@ def simpSig? (ctx : Simp.Context) (e : Expr) : MetaM (Option Simp.Result) := do
   catch _ => return none
 
 /-- The closed subterms `Value.substFunDecl f_d αs τs τ` and
-    `T_d.fieldTypes n αs τs` of `e`. -/
+    `T_d.fieldTypes n αs τs γs` of `e`. -/
 def closedSigs (e : Expr) : Array Expr := Id.run do
   let mut acc : Array Expr := #[]
   let mut todo : List Expr := [e]
@@ -554,8 +557,8 @@ def closedSigs (e : Expr) : Array Expr := Id.run do
     | e :: rest =>
       todo := rest
       let isSig (e : Expr) :=
-        e.isAppOfArity ``Value.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 4
-      -- an element `(T_d.fieldTypes n αs τs)[k]'h`: computed as a whole, as the
+        e.isAppOfArity ``Value.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 5
+      -- an element `(T_d.fieldTypes n αs τs γs)[k]'h`: computed as a whole, as the
       -- proof `h` depends on the list
       if (isSig e || (e.isAppOfArity ``GetElem.getElem 8 && isSig (e.getArg! 5))) &&
           !e.hasLooseBVars && !e.hasMVar then

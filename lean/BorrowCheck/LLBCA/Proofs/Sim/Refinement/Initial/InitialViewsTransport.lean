@@ -68,6 +68,7 @@ theorem Env.InitialViews.place
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
       obtain ⟨w, heval', hrel⟩ := h.placeEval hroot heval
+      rw [← h.hidden_eq] at heval'
       exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' heval', hrel⟩
 
 /-- Initial preparation preserves the actual constructor, header, and endpoint
@@ -78,8 +79,8 @@ theorem Env.InitialViews.place_adt
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
       InitialViewsList D Δ Γ vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert
@@ -154,6 +155,7 @@ theorem InitialViews.currentViewSpine
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn =>
           cases e with

@@ -74,7 +74,8 @@ def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) {π : Path} {v : Value}
-    (hread : EnvRead Ω π v) : ∃ Α : BC.LftSet, Value.WellFormed D Δ Γ Α v true := by
+    (hread : EnvRead Ω π v) :
+    ∃ Α : BC.LftSet, Value.WellFormed D Δ (Γ.extend Ω.hidden []) Α v true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
@@ -84,7 +85,7 @@ theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
 theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) {π : Path} {v : Value}
-    (hread : EnvRead Ω π v) : Value.AllValidLifetimes Γ v :=
+    (hread : EnvRead Ω π v) : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v :=
   h.allLive_read hread
 
 theorem EnvRead.loanSet_subset {Ω : Env} {ρ : Path} {v : Value}
@@ -126,6 +127,29 @@ theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
   intro Q ℓ α₀ τ₀ α τ hr
   obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
     h.sbToSl (hread.append hr)
+  exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
+
+/-- `mutBorrowLinked_of_envRead` in `Γ ∪ {hidden(Ω), ∅}`, where the invariant states the links. -/
+theorem Env.WellFormedAndLive.mutBorrowLinkedH_of_envRead {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+  intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩ :=
+    h.mbToMlH (hread.append hr)
+  exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
+
+/-- `sharedBorrowLinked_of_envRead` in `Γ ∪ {hidden(Ω), ∅}`, where the invariant states the
+    links. -/
+theorem Env.WellFormedAndLive.sharedBorrowLinkedH_of_envRead {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
+  intro Q ℓ α₀ τ₀ α τ hr
+  obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
+    h.sbToSlH (hread.append hr)
   exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
 
 end BorrowCheck.LLBCA

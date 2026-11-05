@@ -4,32 +4,51 @@ public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
+/-- LLBCα forgettability with the hidden lifetimes `X` live, from BC forgettability in `Γ`, for
+    a value well formed in `Γ ∪ {X, ∅}` whose BC view avoids `X`. -/
+theorem Forgettable.of_toBC_extend_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {X : List Lifetime} {inside allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ (Γ.extend X []) ∅ allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hvis : ∀ a ∈ τ.lifetimes, a ∉ X) (hto : v.toBC = τ)
+    (hforget : BorrowCheck.BC.Forgettable D Δ.toBC Γ ∅ inside τ) :
+    Forgettable D Δ (Γ.extend X []) ∅ inside v := by
+  have hweak := hwf.weak hD
+  have hw : τ.WellFormedL D Δ.toBC := hto ▸ hweak.toBC
+  have hc : τ.Closed := hto ▸ hweak.toBC_closed
+  exact Forgettable.of_toBC hD hwf hval hto
+    (BC.Forgettable.extend_nil_of_not_mem hD (fun x hx ha => hvis x ha hx) hw hc hforget)
+
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
-    (hf : Forgettable D Δ Γ ∅ false v)
+    (hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v)
     (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead)
-    (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
+    (hwf : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ allowDead)
+    (hal : v.AllValidLifetimes (Γ.extend Ω.hidden [])) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
-  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead hEnv.declsWf
-  have key : ∀ n, ∀ {v : Value} {π : Path}, sizeOf v < n →
-      v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ →
+  have hwf : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true := hwf.to_allowDead hEnv.declsWf
+  /- The context `Ξ` varies: Forgettable-Adt checks the fields of a folded value in
+     `Ξ ∪ {η⃗, ζ ≤ η⃗}`, which only adds constraints since `η⃗` is hidden, hence live in `Ξ`. -/
+  have key : ∀ n, ∀ {Ξ : BC.LftCtx} {v : Value} {π : Path}, (∀ η ∈ Ω.hidden, η ∈ Ξ.live) →
+      sizeOf v < n →
+      v.WellFormed D Δ Ξ ∅ true → v.AllValidLifetimes Ξ →
       v.ClosedCycles → EnvRead Ω π v →
-      Forgettable D Δ Γ ∅ false v → Overwritable Ω v := by
+      Forgettable D Δ Ξ ∅ false v → Overwritable Ω v := by
     intro n
     induction n with
     | zero =>
-        intro v π hsize
+        intro Ξ v π hΞ hsize
         omega
     | succ n ih =>
-        intro v π hsize hwf hal hc hr hf
+        intro Ξ v π hΞ hsize hwf hal hc hr hf
         cases hf with
         | fnPtr hv => exact .fnPtr hv
         | resLoan hv hf ht hfuture =>
@@ -46,17 +65,19 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact ((bcForgettable_mutLoanLatest_inv hEnv.declsWf hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2
               hf).1.not_live hal.2.1).elim
-        | @activatedResLoan _ _ source inner α β p c f hv hf hi =>
+        | activatedResLoan hv hf hi =>
             subst hv
+            rename_i inner α β p c f
             have hread : Read (.activatedResLoan α p c β f inner) _ inner :=
               .activatedResLoan rfl rfl (.base rfl rfl)
-            exact .activatedResLoan rfl (ih (by simp at hsize; omega)
+            exact .activatedResLoan rfl (ih hΞ (by simp at hsize; omega)
               hwf.2.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
-        | @activatedResBorrow _ _ source inner α β p f hv hf hi =>
+        | activatedResBorrow hv hf hi =>
             subst hv
+            rename_i inner α β p f
             have hread : Read (.activatedResBorrow α p β f inner) _ inner :=
               .activatedResBorrow rfl rfl (.base rfl rfl)
-            exact .activatedResBorrow rfl (ih (by simp at hsize; omega)
+            exact .activatedResBorrow rfl (ih hΞ (by simp at hsize; omega)
               hwf.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
         | var hv htyvar =>
             rename_i v_inner name
@@ -64,18 +85,19 @@ theorem Forgettable.overwritable_of_wellFormed
             obtain ⟨τ, hlook, hwi, hty, hfreeze, hτ, hforget, -⟩ := hwf
             have hread : Read (.var name v_inner) _ v_inner :=
               .var rfl rfl (.base rfl rfl)
-            have hinner := ih (by simp only [Value.var.sizeOf_spec] at hsize; omega)
+            have hinner := ih hΞ (by simp only [Value.var.sizeOf_spec] at hsize; omega)
               hwi hal (hc.read_without_cycle hread (by simp)) (hr.append hread)
               (hforget htyvar)
             exact .var rfl hinner
         | lit hv =>
             subst hv
             exact .lit rfl
-        | @ifThenElse _ _ source inner s b τ_i_0 τ hv hi hτ =>
+        | ifThenElse hv hi hτ =>
             subst hv
+            rename_i inner s b τ_i_0 τ
             have hread : Read (.ifThenElse s b inner τ_i_0 τ) _ inner :=
               .ifThenElse rfl rfl (.base rfl rfl)
-            exact .ifThenElse rfl (ih
+            exact .ifThenElse rfl (ih hΞ
               (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
               hwf.1 hal.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
         | tuple hv hfields =>
@@ -87,7 +109,7 @@ theorem Forgettable.overwritable_of_wellFormed
             have hread : Read (.tuple vs) _ vs[i] :=
               .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-            exact ih (by simp only [Value.tuple.sizeOf_spec] at hsize; omega)
+            exact ih hΞ (by simp only [Value.tuple.sizeOf_spec] at hsize; omega)
               (Values.WellFormed.get hwf i hi) (Values.AllValidLifetimes.get hal i hi)
               (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
         | mutBorrow hv hsub hinner =>
@@ -108,6 +130,9 @@ theorem Forgettable.overwritable_of_wellFormed
         | cyclicMutBorrow hv hsub hbc =>
             subst hv
             exact .cyclicMutBorrow rfl
+        | pinnedMutBorrow hv hsub hbc =>
+            subst hv
+            exact .pinnedMutBorrow rfl
         | virtualMutLoan hv hbc hinner =>
             subst hv
             exact ((bcForgettable_mutLoanLatest_inv hEnv.declsWf hwf.2.2.2.2.2.1
@@ -117,14 +142,14 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             have hread : Read (.fakeMutLoan β v_inner) _ v_inner :=
               .fakeMutLoan rfl rfl (.base rfl rfl)
-            have hinner := ih (v := v_inner)
+            have hinner := ih (v := v_inner) hΞ
               (by simp only [Value.fakeMutLoan.sizeOf_spec] at hsize; omega)
               hwf hal.2 (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
             exact .fakeMutLoan rfl hinner
         | shrLoan hv hguard hforget =>
             rename_i v_inner vis ℓ β
             subst hv
-            have hdead : BC.LftDead Γ β := by
+            have hdead : BC.LftDead Ξ β := by
               cases vis with
               | true =>
                   rcases hguard rfl with hfalse | hdead | ⟨γ, hγ, hle⟩
@@ -144,7 +169,7 @@ theorem Forgettable.overwritable_of_wellFormed
             have hno : Ω.NoSharedBorrowFor ℓ := by
               intro π_b α₀ τ₀ α τ hb
               exact hEnv.no_sharedBorrow_for_emptyLoan hreadEmpty hb
-            have hwi : v_inner.WellFormed D Δ Γ ∅ true := by
+            have hwi : v_inner.WellFormed D Δ Ξ ∅ true := by
               refine hwf.2.to_empty_alpha (fun γ hγ => ?_)
               cases vis with
               | true =>
@@ -154,7 +179,7 @@ theorem Forgettable.overwritable_of_wellFormed
               | false => simp at hγ
             have hread : Read (.shrLoan vis ℓ β v_inner) _ v_inner :=
               .shrLoan rfl rfl (.base rfl rfl)
-            have hinner := ih (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
+            have hinner := ih hΞ (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
               hwi hal.2 (hc.read_without_cycle hread (by simp)) (hr.append hread)
               (hforget.of_shrLoan_alpha hguard)
             exact .shrLoan rfl hno hinner
@@ -166,17 +191,43 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact .deadShrBorrow rfl
         | box hv => exact .box hv
-        | adt hv hd hα hτ hn hlen hclause hfields =>
-            rename_i Τ T_d n cons αs τs vs
+        | adt hv hd hα hτ hn hlen hclause hΓh hfields =>
+            rename_i Τ T_d n cons αs τs vs ηs ζ φ Γ_h
             subst hv
+            cases ηs with
+            | cons η ηs =>
+                have hηΞ : ∀ x ∈ η :: ηs, x ∈ Ξ.live := fun x hx =>
+                  hΞ x (hr.hidden_subset x (by simp only [Value.hidden, List.mem_append, List.mem_cons] at hx ⊢; tauto))
+                obtain ⟨hle, hlive, hfr⟩ := BC.LftCtx.extend_of_live_longer hηΞ
+                  (BC.anchorConstraints_longer ζ (η :: ηs))
+                subst hΓh
+                refine .adt rfl ?_
+                intro w hw
+                obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+                have hread : Read (.adt Τ n cons αs τs vs (η :: ηs) ζ φ) _ vs[i] :=
+                  .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
+                have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+                have hwfi := Value.WellFormed.mono hEnv.declsWf hle hfr (by intro h; cases h)
+                  (Values.WellFormed.get hwf.adt_values i hi)
+                exact ih (fun x hx => (hlive x).mpr (hΞ x hx))
+                  (by simp only [Value.adt.sizeOf_spec] at hsize; omega) hwfi
+                  ((hal.read hread).monoLive (fun α h => (hlive α).mpr h))
+                  (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
+            | nil =>
+            rw [show (ζ.toList.flatMap fun ζ => ([] : List Lifetime).map
+                fun η => (⟨some ζ, some η⟩ : BC.LftOptConstraint)) = [] by
+              cases ζ with
+              | none => rfl
+              | some _ => rfl, BC.LftCtx.extend_nil_nil] at hΓh
+            subst hΓh
             refine .adt rfl ?_
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
-            have hread : Read (.adt Τ n cons αs τs vs) _ vs[i] :=
+            have hread : Read (.adt Τ n cons αs τs vs [] ζ φ) _ vs[i] :=
               .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-            exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
-              (Values.WellFormed.get hwf.2.1 i hi) (hal.read hread)
+            exact ih hΞ (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
+              (Values.WellFormed.get hwf.adt_values i hi) (hal.read hread)
               (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
         | bot hv =>
             rename_i ov τ
@@ -187,18 +238,19 @@ theorem Forgettable.overwritable_of_wellFormed
                 obtain ⟨hforget, hcompat, hwi, hτ⟩ := hwf
                 have hread : Read (.bot (some v_inner) τ) _ v_inner :=
                   .bot rfl rfl (.base rfl rfl)
-                have hinner := ih (by
+                have hinner := ih hΞ (by
                     simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec] at hsize
                     omega)
                   hwi hal (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
                 exact .botSome rfl hinner
-  exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hc hr hf
+  exact key (sizeOf v + 1) (fun η hη => (BC.LftCtx.extend_nil_live Γ Ω.hidden η).2 (Or.inr hη))
+    (Nat.lt_succ_self _) hwf hal hc hr hf'
 
 theorem Env.SimInvariant.overwritable_held_place
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
     {p : BC.Place} {v : Value} {π : Path}
     (h : Env.SimInvariant D Δ Γ held Ω) (hp : Place Γ Ω p .mut v π)
-    (hf : Forgettable D Δ Γ ∅ false v) :
+    (hf : Forgettable D Δ (Γ.extend (Env.consAnonList held Ω).hidden []) ∅ false v) :
     Overwritable (Env.consAnonList held Ω) v := by
   have hp' := place_mut_lift (held := held) hp
   have hwf := h.core.wellFormedAndLive
@@ -209,7 +261,7 @@ theorem Env.SimInvariant.overwritable_box_payload
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {p : BC.Place} {v : Value} {π : Path}
     (h : Env.SimInvariant D Δ Γ [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
-    (hf : Forgettable D Δ Γ ∅ false v) : Overwritable Ω v := by
+    (hf : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v) : Overwritable Ω v := by
   have hwf := h.core.wellFormedAndLive
   obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp
   have hr : Read (.box v) _ v := .derefBox rfl rfl (.base rfl rfl)
@@ -240,18 +292,19 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hread : Read (.tuple vs) _ vs[k] :=
         .fieldTuple rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
-  | @adt _ _ T n cons αs τs vs hv _ ih =>
+  | @adt _ _ T n cons αs τs vs ηs ζ φ hv _ ih =>
       subst hv
       intro hc
       refine .adt rfl ?_
       intro w hw
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
-      have hread : Read (.adt T n cons αs τs vs) _ vs[k] :=
+      have hread : Read (.adt T n cons αs τs vs ηs ζ φ) _ vs[k] :=
         .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
   | mutBorrow hv => intro _; exact .mutBorrow hv
   | deadMutBorrow hv => intro _; exact .deadMutBorrow hv
   | cyclicMutBorrow hv => intro _; exact .cyclicMutBorrow hv
+  | pinnedMutBorrow hv => intro _; exact .pinnedMutBorrow hv
   | shrBorrow hv => intro _; exact .shrBorrow hv
   | deadShrBorrow hv => intro _; exact .deadShrBorrow hv
   | resBorrow hv => intro _; exact .resBorrow hv
@@ -354,7 +407,23 @@ theorem Env.SimInvariant.curFrame_overwritable_of_move
           rw [← hset]
           exact List.getElem_mem hk'
     have hread : EnvRead Ω ⟨k, []⟩ Ω.curFrame.bindings[k].2 := .base hlookk (.base rfl rfl)
-    exact (hd _ hmem).overwritable_of_wellFormed hwf
+    /- TODO(selfref): P1. Forgettability of a callee-frame binding in `Γ ∪ {hidden(Ω), ∅}` from
+       its forgettability in `Γ` (Eval-Call-Body-Return checks the callee frame in `Γ'`). It does
+       not follow from the current invariants: a binding holding, on an `Overwritable` path outside the folded
+       value that hides it, a loan `ML(ℓ, η)`, `SL(ℓ, η, …)` or `RL(…, η, …)` with `η` hidden
+       is forgettable in `Γ` (`η` is dead there) but not in `Γ ∪ hidden(Ω)` (`η` is live), and
+       is not `Overwritable` either (Overwritable-SharedLoan needs no shared borrow of `ℓ`,
+       which may sit, folded, in a caller value). Named bindings avoid it at BC-visible
+       positions (`hidden_wf`), but not inside bottoms, inside folded fields hidden by
+       another value, or in anonymous leftovers. The scoping invariant "a hidden name occurs
+       in the loans of a binding only inside the folded value that binds it" is not adopted:
+       it fails in reachable states, namely the anonymous leftover of `split_at_mut` in `new`
+       (`MB(ℓ_r, 'a, …, (ML(ℓ_s1, 'a), ML(ℓ_s2, 'a)))` after the pop, `'a` hidden in `s`),
+       the give-backs out of a folded value when its borrow's lifetime ends, and the shared-loan
+       residual `SL(ℓ, η, …)` at the lender of a folded shared borrow. Parked with the
+       cross-frame items of `reports/dbsl-design.md`. -/
+    have hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false Ω.curFrame.bindings[k].2 := sorry
+    exact hf'.overwritable_of_wellFormed hwf
       (hwf.bindingsWf _ (List.mem_of_getElem? hgetk)) (hwf.allLive_read hread)
       (hclosed.root hlookk) hread
 

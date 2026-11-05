@@ -98,6 +98,9 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c
+        (v.cyclicSnapshot bases true (BC.LftSet.filterLe bases.ctx (some α₀) A))
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden A) τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden A)
@@ -108,9 +111,10 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .deadShrBorrow α τ₀ τ =>
       .deadShrBorrow α τ₀ τ
   | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden A v) τ
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs ηs ζ φ =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
         (bases.realizeFields hidden A T n cons αs τs (Values.cyclicSnapshot bases hidden A vs))
+        ηs (if !cons && hidden then none else ζ) (if !cons && hidden then false else φ)
   | .cyclicMutLoan vis ℓ Α_c α _ τs =>
       .cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ))
   | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -192,7 +196,7 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
-    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs [])[k]? = some φ →
     s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
@@ -235,7 +239,7 @@ theorem Value.alphaAt_fieldTuple {Γ : BC.LftCtx} {Α : BC.LftSet} {vs : List Va
 theorem Value.alphaAt_fieldAdt {Γ : BC.LftCtx} {Α : BC.LftSet} {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat} (hi : i < vs.length) :
-    Value.alphaAt Γ Α (.adt T n cons αs τs vs) [.field i] = Α := by
+    Value.alphaAt Γ Α (.adt T n cons αs τs vs ηs ζ φ) [.field i] = Α := by
   simp only [Value.alphaAt, List.getElem?_eq_getElem hi]
 
 /-- `Value.SnapshotBounds.subread` at a named index. -/
@@ -347,7 +351,7 @@ theorem SnapTable.realizeAt_realized (bases : SnapTable) (hidden : Bool) (A : BC
 
 /-- The snapshot mode of the children of a value. -/
 def Value.snapshotChildMode : Value → Bool → Bool
-  | .cyclicMutBorrow .., _ | .cyclicResLoan .., _ => true
+  | .cyclicMutBorrow .., _ | .pinnedMutBorrow .., _ | .cyclicResLoan .., _ => true
   | _, hidden => hidden
 
 /-- The snapshot mode at the end of a path. -/
@@ -389,7 +393,7 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
           exact ⟨_, by simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
             Value.alphaAt], .refl rfl⟩
       | deref | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
-  | box | mutBorrow =>
+  | box | mutBorrow | pinnedMutBorrow =>
       cases e with
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hc
@@ -437,7 +441,7 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
             Value.alphaAt, hc]
           exact Values.cyclicSnapshot_lookup hc
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs ζ φ =>
       cases e with
       | field i =>
           simp only [Value.childAt] at hc

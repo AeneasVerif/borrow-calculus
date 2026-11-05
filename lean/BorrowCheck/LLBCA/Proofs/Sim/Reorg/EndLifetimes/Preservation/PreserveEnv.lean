@@ -85,6 +85,13 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.deref])
       exact ⟨out', π',
         .derefMutBorrow rfl hP hallow hpe', hview⟩
+  | derefPinnedMutBorrow hv hP hk hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.deref])
+      exact ⟨out', π', .derefPinnedMutBorrow rfl hP hk hpe', hview⟩
   | derefMutBorrowDerefCapa hv hP hk hle hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -263,30 +270,35 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
-      ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
+      ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀))
+    (hlive : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live)
+    (hlive' : ∀ x ∈ Ω'.hidden, x ∈ (Γ.killSet Alpha).live) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+  have hΞ := BC.LftCtx.extend_nil_of_live hlive
+  have hΞ' := BC.LftCtx.extend_nil_of_live hlive'
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
-    mlToMb := h.mlToMb hwf
-    mbToMl := h.mbToMl hwf
-    cmlToCmb := h.cmlToCmb hwf
-    cmbToCml := h.cmbToCml hwf
-    rlToRb := h.rlToRb hwf
-    rbToRl := h.rbToRl hwf
-    crlToCrb := h.crlToCrb hwf
-    crbToCrl := h.crbToCrl hwf
+    mlToMbH := by rw [hΞ']; exact h.mlToMb hwf
+    mbToMlH := by rw [hΞ']; exact h.mbToMl hwf
+    cmlToCmbH := by rw [hΞ']; exact h.cmlToCmb hwf
+    cmbToCmlH := by rw [hΞ']; exact h.cmbToCml hwf
+    rlToRbH := by rw [hΞ']; exact h.rlToRb hwf
+    rbToRlH := by rw [hΞ']; exact h.rbToRl hwf
+    crlToCrbH := by rw [hΞ']; exact h.crlToCrb hwf
+    crbToCrlH := by rw [hΞ']; exact h.crbToCrl hwf
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
-    sbToSl := h.sbToSl hwf hnosb
+    sbToSlH := by rw [hΞ']; exact h.sbToSl hwf hnosb
     symbolicAgreement := ?_
     symbolicConditionalAgreement := ?_
     conditionalAgreement := ?_ }
   · intro p hp
     rw [h.output] at hp
+    rw [hΞ']
     rcases Env.mem_bindings_update Ω changed target p hp with hp | ⟨he, old, hm, hl⟩
-    · exact hwf.bindingsWf p hp
+    · exact hΞ ▸ hwf.bindingsWf p hp
     · rw [he]
       exact h.transform.targetWf
   · intro π π' s vis vis' lv lv' hr hr'

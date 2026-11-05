@@ -61,6 +61,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case box => intros; rfl
   case mutBorrow => intros; rfl
   case cyclicMutBorrow => intros; rfl
+  case pinnedMutBorrow => intros; rfl
   case shrBorrow => intros; rfl
   case mutLoan => intros; simp_all only [Value.StructMoveable]
   case virtualMutLoan => intros; simp_all only [Value.StructMoveable]
@@ -115,12 +116,12 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hc.read_without_cycle
         (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
   case adt =>
-    intro T n cons αs τs vs ih hm hwf hal hc
+    intro T n cons αs τs vs ηs ζ φ ih hm hwf hal hc
     simp only [Value.StructMoveable] at hm
     apply Values.zeroLoans_eq_nil_iff.mpr
     intro v hv
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-    exact ih _ hv (hm _ hv) (Values.WellFormed.get hwf.2.1 i hi)
+    exact ih _ hv (hm _ hv) (Values.WellFormed.get hwf.adt_values i hi)
       (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       (hc.read_without_cycle
         (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
@@ -152,7 +153,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
   | lit hv
   | mutBorrow hv
-  | cyclicMutBorrow hv
+  | cyclicMutBorrow hv | pinnedMutBorrow hv
   | shrBorrow hv
   | box hv
   | fnPtr hv => subst hv; rfl
@@ -178,7 +179,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply Values.zeroLoans_eq_nil_iff.mpr
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
-      exact ih _ hw (Values.WellFormed.get hwf.2.1 i hi)
+      exact ih _ hw (Values.WellFormed.get hwf.adt_values i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
@@ -230,7 +231,7 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih i (by omega)
-  | adt hv hw hlen hfields _ _ _ _ _ ih =>
+  | adt hv hw hlen hfields _ _ _ _ _ _ _ ih =>
       subst hw
       apply Values.zeroLoans_eq_nil_iff.mpr
       intro w hw
@@ -244,7 +245,7 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (he : EvalOp D Δ Γ Ω op v Ω')
-    (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
+    {Γw : BC.LftCtx} (hwf : v.WellFormed D Δ Γw ∅ true) (hal : v.AllValidLifetimes Γw)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   induction he with
   | move hop hp hm hcompat hw => exact hm.zeroLoans hwf hal hc
@@ -265,7 +266,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply Values.zeroLoans_eq_nil_iff.mpr
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
-      exact ih i (by omega) (Values.WellFormed.get hwf.2.1 i hi)
+      exact ih i (by omega) (Values.WellFormed.get hwf.adt_values i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
@@ -275,7 +276,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
     (he : EvalRv D Δ Γ Ω rv v Ω')
-    (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
+    {Γw : BC.LftCtx} (hwf : v.WellFormed D Δ Γw ∅ true) (hal : v.AllValidLifetimes Γw)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   cases he with
   | resBorrow hr hp ha hb hc hf hl hw hv hf' hwrite hout => subst hout; rfl

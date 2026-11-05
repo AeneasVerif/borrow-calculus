@@ -10,47 +10,67 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ClosedPayloads
 namespace BorrowCheck.LLBCA.Call
 
 /-- Lift through a real simple-cleanup trace, deriving each intermediate WF
-from the preserved ReorgInvariant rather than assuming a typed trace. -/
+from the preserved ReorgInvariant rather than assuming a typed trace. The trace decides
+deadness in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}`, whose hidden lifetimes it keeps. -/
 theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnoShr : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : SimpleReorgEnd (Γ.killSet Alpha) Ω Ω') :
+    (h : SimpleReorgEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω') :
     Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω'.hidden []) ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   induction h with
   | refl => exact ⟨hinv, hnoShr, hvars⟩
   | tail hprefix hlast ih =>
       obtain ⟨hi, hn, hv⟩ := ih
+      rw [← SimpleReorgEnd.hidden_eq hprefix] at hlast
+      have hwfΞ := (Env.WellFormed.extend_hidden_iff
+        (Env.HiddenWfEnd.not_live_killSet hi.hiddenWf Alpha)).mpr hi.wellFormed
       have hv' := binding_var_frozen_iff.mpr
-        (hlast.var_payload_property hi.wellFormed Value.Frozen.hiddenShrLoanEnd
+        (hlast.var_payload_property hwfΞ Value.Frozen.hiddenShrLoanEnd
           (binding_var_frozen_iff.mp hv))
       obtain ⟨hi', hn'⟩ := hi.preserve_simple hn hlast
       exact ⟨hi', hn', hv'⟩
 
 /-- The actual pending-count scheduler returns a cleanup witness with full
-original opaque provenance, target invariants and no remaining dead anchors. -/
+original opaque provenance, target invariants and no remaining dead anchors, deciding deadness
+in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}`. -/
 theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hnoHard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hnoShr : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []))
+    (hnoHard : Ω.AllNoHard ((Γ.killSet Alpha).extend Ω.hidden []))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', SimpleReorgEnd (Γ.killSet Alpha) Ω Ω' ∧
+    ∃ Ω', SimpleReorgEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧ Ω'.AllNoHard (Γ.killSet Alpha) ∧
-      Ω'.noLifetimeFor (Γ.killSet Alpha) ∧
+      Ω'.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω'.hidden []) ∧
+      Ω'.AllNoHard ((Γ.killSet Alpha).extend Ω'.hidden []) ∧
+      Ω'.pendingCount ((Γ.killSet Alpha).extend Ω'.hidden []) = 0 ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω', hsteps, hal, hh, hn⟩ := Env.simpleEndRun hinv.allValid hnoHard
-    (hnoHard.pendingFuturesValid hinv.wellFormed)
+  have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
+  have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ ((Γ.killSet Alpha).extend Ω.hidden []).live :=
+    fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx)
+  have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
+    (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
+  have hfuture : Ω.PendingFuturesValid ((Γ.killSet Alpha).extend Ω.hidden []) := by
+    have h : Ω.PendingFuturesValid
+        (((Γ.killSet Alpha).extend Ω.hidden []).extend Ω.hidden []) :=
+      Env.AllNoHard.pendingFuturesValid hnoHard hwfΞ
+    rwa [BC.LftCtx.extend_nil_of_live hliveΞ] at h
+  obtain ⟨Ω', hsteps, hal, hh, hn⟩ := Env.simpleEndRun hinv.allValid hnoHard hfuture
   obtain ⟨hi, hs, hv⟩ := simpleReorgEnd_var_frozen hinv hnoShr hvars hsteps
-  exact ⟨Ω', hsteps, hi, hs, hh, hn, hv⟩
+  have hhid := SimpleReorgEnd.hidden_eq hsteps
+  refine ⟨Ω', hsteps, hi, hs, ?_, ?_, hv⟩
+  · rw [hhid]
+    exact hh
+  · rw [hhid]
+    exact hn
 
 private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
     (he : Value.var name w = v.endHardShrBorrows Γ) :
@@ -68,6 +88,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
   | deadMutBorrow α τ_p_0 τp τ_c_0 τc => simp [Value.endHardShrBorrows] at he
   | cyclicMutLoan vis ℓ Α_c α τf τs => simp [Value.endHardShrBorrows] at he
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τp τ_c_0 τc vc => simp [Value.endHardShrBorrows] at he
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τp τc vc => simp [Value.endHardShrBorrows] at he
   | virtualMutLoan α₀ α v τf τs => simp [Value.endHardShrBorrows] at he
   | fakeMutLoan α v => simp [Value.endHardShrBorrows] at he
   | shrLoan vis ℓ α v => simp [Value.endHardShrBorrows] at he
@@ -119,27 +140,35 @@ theorem endHardShrBorrows_var_frozen {Γ₀ Γ : BC.LftCtx} {Ω : Env}
   exact hinner
 
 /-- The real shared-ending batch, with its actual endpoint invariant and
-absence of hard shared borrows, also retains original opaque payloads. -/
+absence of hard shared borrows, also retains original opaque payloads. The batch decides
+deadness in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}` (Q5). -/
 theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ReorgEnd D Δ (Γ.killSet Alpha) Ω (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω_r (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
-      (Ω.endHardShrBorrows (Γ.killSet Alpha)).NoHardShrBorrow (Γ.killSet Alpha) ∧
-      (∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+    ReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
+        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω_r
+        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) ∧
+      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).NoHardShrBorrow
+        ((Γ.killSet Alpha).extend Ω.hidden []) ∧
+      (∀ b ∈ (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).bindings,
+        ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hdead : ∀ a, ¬ BC.LftLive (Γ.killSet Alpha) a →
       BC.LftDead (Γ.killSet Alpha) (some a) := fun _ hn => .mem hn
+  have hdeadΞ : ∀ a, ¬ BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a →
+      BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a) := fun _ hn => .mem hn
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hend' := BC.Env.EndLifetimes.endHardShrBorrows_left
     hdead hinv.allValid hinv.wellFormed hend
-  exact ⟨Env.endHardShrBorrows_reorg hdead Ω, hinv.endHardShrTarget hend',
+  exact ⟨Env.endHardShrBorrows_reorg hdeadΞ Ω, hinv.endHardShrTarget hend',
     Env.endHardShrBorrows_noHardShr,
-    endHardShrBorrows_var_frozen (fun _ ha => hinv.group.frozen_live (hf ha)) hvars⟩
+    endHardShrBorrows_var_frozen
+      (fun a ha => (BC.LftCtx.extend_nil_live _ _ a).2
+        (Or.inl (hinv.group.frozen_live (hf ha)))) hvars⟩
 
 end BorrowCheck.LLBCA.Call
 

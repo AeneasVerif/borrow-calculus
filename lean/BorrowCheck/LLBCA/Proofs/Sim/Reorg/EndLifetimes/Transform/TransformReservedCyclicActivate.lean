@@ -273,7 +273,7 @@ private theorem activationEndpoint_nonempty {v : Value} {side : Bool} {k : LoanI
   cases v with
   | ifThenElse =>
       simp only [Value.reservedSideId, Value.loanId, Value.mutBorrowId, ite_self, reduceCtorEq] at hi
-  | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | shrLoan | resLoan
+  | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | shrLoan | resLoan
   | resBorrow | cyclicResLoan | cyclicResBorrow => simp only [Value.activationEndpoint, reduceCtorEq] at he
   | lit | var | tuple | box | adt | bot | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow
   | deadShrBorrow | activatedResBorrow | activatedResLoan | fnPtr =>
@@ -329,7 +329,8 @@ theorem Env.activateCyclic_ownerUnique (hwf : Env.WellFormed D Δ Γ Ω true) (s
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k a₀ a f ts}, EnvRead Ω' π (.mutLoan visible k a₀ a f ts) →
-      ∃ π_b b₀ b p₀ p c, EnvRead Ω' π_b (.mutBorrow k b₀ b p₀ p c) ∧
+      ∃ π_b b₀ b p₀ p c, (EnvRead Ω' π_b (.mutBorrow k b₀ b p₀ p c) ∨
+          ∃ τ_c, b = none ∧ EnvRead Ω' π_b (.pinnedMutBorrow k b₀ p₀ p τ_c c)) ∧
         relatedMutb D Δ Γ a₀ b₀ f p := by
   intro π visible k a₀ a f ts hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
@@ -339,10 +340,15 @@ theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
   · have he := Value.activationEndpoint_mutLoan he
     subst before
     obtain ⟨π_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMb hs
-    obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
-      (by intro he; cases he) (by intro he; cases he)
-    obtain ⟨c', rfl, htype⟩ := Value.activationEndpoint_mutBorrow he
-    exact ⟨π', b₀, b, p₀, p, c', ht, hrel⟩
+    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    · obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
+        (by intro he; cases he) (by intro he; cases he)
+      obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_mutBorrow he
+      exact ⟨π', b₀, b, p₀, p, c', Or.inl ht, hrel⟩
+    · obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
+        (by intro he; cases he) (by intro he; cases he)
+      obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_pinnedMutBorrow he
+      exact ⟨π', b₀, b, p₀, p, c', Or.inr ⟨τ_c, hβ, ht⟩, hrel⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :

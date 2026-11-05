@@ -47,6 +47,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | mutBorrow id β₀ β τ v
     | cyclicMutBorrow id Α_c β τ_p_0 τ τ_c_0 σ v => cases hbid; exact h
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
+    | pinnedMutBorrow id β τ_p_0 τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
@@ -219,6 +220,11 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simpa only [Value.BorrowBound] using hb.read hr
   | shrBorrowKill hr hdead hw =>
       exact hb.write hw hr (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+  | pinnedMutBorrowKill | pinnedMutBorrowCyclic =>
+      -- TODO(selfref): Q3. A pinned mutable borrow is not an owner of the zero-distance
+      -- borrow graph (`toMutOrCyclicBorrow`), so the loan edges its kill (or its cyclic
+      -- end) creates are not bounded by `BorrowDep Ω`; the graph must track PMB owners.
+      sorry
   | mutBorrowKill hborrow hloan hdisj hdead hchoice hw₁ hsrc houter hseq hw₂
   | cyclicMutBorrow hborrow hloan hdisj hw₁ hsrc houter hseq hw₂ =>
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
@@ -336,8 +342,12 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       intro ℓ hmem
       rw [ih.1] at hmem
       exact hb.1 ℓ hmem
+  | pinnedMutBorrow hv hw hp₀ hp hc hinner ih =>
+      subst hv
+      subst hw
+      exact ⟨rfl, ih.2⟩
   | tuple hv hw hlen hfields ih
-  | adt hv hw _ _ hlenτ htypes hlen hfields ih =>
+  | adt hv hw _ _ hlenτ htypes hlen hfields _ ih =>
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
@@ -441,6 +451,10 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     intro v ih
     simp only [Value.substLifetimes]
     exact ⟨rfl, ih.2⟩
+  case pinnedMutBorrow =>
+    intro ℓ α₀ τ_p_0 τ_p τ_c v ih
+    simp only [Value.substLifetimes]
+    exact ⟨rfl, ih.2⟩
   case mutBorrow =>
     intro ℓ α₀ α τ_p_0 τ_p v ih
     simp only [Value.substLifetimes]
@@ -471,7 +485,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     simp only [Value.substLifetimes]
     exact Values.borrowGraph_map ih
   case adt =>
-    intro T n cons αs τs vs ih
+    intro T n cons αs τs vs ηs ζ φ ih
     simp only [Value.substLifetimes]
     exact Values.borrowGraph_map ih
   case nil => simp
@@ -523,6 +537,9 @@ private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
   | derefMutBorrow hv hp hk hi ih | derefMutBorrowDerefCapa hv hp hk hl hi ih =>
       subst hv
       exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  | derefPinnedMutBorrow hv hp hk hi ih =>
+      subst hv
+      exact ih (hr.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
   | derefShrBorrow hv hl hk hi ih =>
       exact ih (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
   | enterVirtualMutLoan hv hk hi ih =>
@@ -563,11 +580,258 @@ private theorem Place.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
   cases h with
   | base hf hl hi => exact hi.borrowGraph_read (.base hl (.base rfl rfl))
 
+/-- Renaming lifetime annotations outside layouts does not change loan identifiers or the
+    zero-distance graph. -/
+theorem Value.rename_borrowBound (ρ : Lifetime → Lifetime) (v : Value)
+    {R : LoanId → LoanId → Prop} :
+    (v.rename ρ).zeroLoans = v.zeroLoans ∧
+      (v.BorrowBound R → (v.rename ρ).BorrowBound R) := by
+  apply Value.rec
+    (motive_1 := fun v => (v.rename ρ).zeroLoans = v.zeroLoans ∧
+      (v.BorrowBound R → (v.rename ρ).BorrowBound R))
+    (motive_2 := fun vs => ∀ v ∈ vs, (v.rename ρ).zeroLoans = v.zeroLoans ∧
+      (v.BorrowBound R → (v.rename ρ).BorrowBound R))
+    (motive_3 := fun v? => ∀ v, v? = some v →
+      (v.rename ρ).zeroLoans = v.zeroLoans ∧
+        (v.BorrowBound R → (v.rename ρ).BorrowBound R))
+    (t := v)
+  case ifThenElse =>
+    intros
+    simp only [Value.rename]
+    assumption
+  case resBorrow | cyclicResBorrow =>
+    intros
+    simp only [Value.rename]
+    exact ⟨rfl, id⟩
+  case activatedResLoan | activatedResBorrow =>
+    intros
+    simp only [Value.rename]
+    assumption
+  case resLoan =>
+    intro res ℓ a₀ α p c vis b₀ β f ts ih
+    simp only [Value.rename, Value.zeroLoans, Value.BorrowBound]
+    exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
+  case cyclicResLoan =>
+    intro vis ℓ Α_c b₀ β f ts c ih
+    simp only [Value.rename, Value.zeroLoans, Value.BorrowBound]
+    exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
+  case lit => intros; simp only [Value.rename]; exact ⟨trivial, id⟩
+  case fnPtr => intros; simp only [Value.rename]; exact ⟨rfl, id⟩
+  case mutLoan => intros; simp only [Value.rename]; exact ⟨rfl, id⟩
+  case cyclicMutLoan => intros; simp only [Value.rename]; exact ⟨rfl, id⟩
+  case shrBorrow => intros; simp only [Value.rename]; exact ⟨rfl, id⟩
+  case var => intros; simp only [Value.rename]; assumption
+  case virtualMutLoan => intros; simp only [Value.rename]; assumption
+  case fakeMutLoan => intros; simp only [Value.rename]; assumption
+  case shrLoan => intros; simp only [Value.rename]; assumption
+  case box =>
+    intro v ih
+    simp only [Value.rename]
+    exact ⟨rfl, ih.2⟩
+  case pinnedMutBorrow =>
+    intro ℓ α₀ τ_p_0 τ_p τ_c v ih
+    simp only [Value.rename]
+    exact ⟨rfl, ih.2⟩
+  case mutBorrow =>
+    intro ℓ α₀ α τ_p_0 τ_p v ih
+    simp only [Value.rename]
+    refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+    intro t ht
+    rw [ih.1] at ht
+    exact hb.1 t ht
+  case cyclicMutBorrow =>
+    intro ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v ih
+    simp only [Value.rename]
+    refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
+    intro t ht
+    rw [ih.1] at ht
+    exact hb.1 t ht
+  case deadMutBorrow =>
+    intro α τ_p_0 τ_p τ_c_0 τ_c
+    simp only [Value.rename]; exact ⟨rfl, id⟩
+  case deadShrBorrow =>
+    intro α τ₀ τ
+    simp only [Value.rename]; exact ⟨rfl, id⟩
+  case bot =>
+    intro v τ ih
+    cases v with
+    | none => simp only [Value.rename]; exact ⟨trivial, id⟩
+    | some v => simp only [Value.rename]; exact ih v rfl
+  case tuple =>
+    intro vs ih
+    simp only [Value.rename]
+    exact Values.borrowGraph_map ih
+  case adt =>
+    intro T n cons αs τs vs ηs ζ φ ih
+    have h := Values.borrowGraph_map (f := Value.rename ρ) (R := R) ih
+    cases cons with
+    | true =>
+        cases αs with
+        | none => simpa only [Value.rename, Value.zeroLoans, Value.BorrowBound] using h
+        | some αs => simpa only [Value.rename, Value.zeroLoans, Value.BorrowBound] using h
+    | false => simpa only [Value.rename, Value.zeroLoans, Value.BorrowBound] using h
+  case nil => simp
+  case cons =>
+    intro v vs ih iht w hw
+    rcases List.mem_cons.mp hw with rfl | hw
+    · exact ih
+    · exact iht w hw
+  case none => simp
+  case some =>
+    intro v ih w heq
+    cases heq
+    exact ih
+
+theorem Value.childAt_rename (ρ : Lifetime → Lifetime) (v : Value) (e : PathElem) :
+    (v.rename ρ).childAt e = (v.childAt e).map (Value.rename ρ) := by
+  cases v with
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow
+  | deadMutBorrow | fnPtr =>
+      cases e with
+      | var | deref | bot | cycle | field | loan | ifThenElse =>
+          simp [Value.rename, Value.childAt]
+  | var | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box
+  | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse =>
+      cases e with
+      | var | deref | bot | cycle | field | loan | ifThenElse =>
+          simp [Value.rename, Value.childAt]
+  | bot ov τ =>
+      cases ov with
+      | none => simp [Value.rename, Value.childAt]
+      | some v =>
+          cases e with
+          | var | deref | bot | cycle | field | loan | ifThenElse =>
+              simp [Value.rename, Value.childAt]
+  | tuple vs =>
+      cases e with
+      | var | deref | bot | cycle | loan | ifThenElse => simp [Value.rename, Value.childAt]
+      | field i => simp [Value.rename, Value.childAt, List.getElem?_map]
+  | adt T n cons αs ts vs =>
+      cases cons with
+      | true =>
+          cases αs with
+          | none =>
+              cases e with
+              | var | deref | bot | cycle | loan | ifThenElse =>
+                  simp [Value.rename, Value.childAt]
+              | field i => simp [Value.rename, Value.childAt, List.getElem?_map]
+          | some αs =>
+              cases e with
+              | var | deref | bot | cycle | loan | ifThenElse =>
+                  simp [Value.rename, Value.childAt]
+              | field i => simp [Value.rename, Value.childAt, List.getElem?_map]
+      | false =>
+          cases e with
+          | var | deref | bot | cycle | loan | ifThenElse => simp [Value.rename, Value.childAt]
+          | field i => simp [Value.rename, Value.childAt, List.getElem?_map]
+
+theorem Read.rename (ρ : Lifetime → Lifetime) {v u : Value} {P : PathElems}
+    (hr : Read v P u) : Read (v.rename ρ) P (u.rename ρ) := by
+  induction P generalizing v with
+  | nil =>
+      have he := hr.det (.base rfl rfl)
+      subst u
+      exact .base rfl rfl
+  | cons e P ih =>
+      obtain ⟨c, hc, hrest⟩ := Read.cons_iff.mp hr
+      exact Read.cons_iff.mpr ⟨c.rename ρ, by rw [Value.childAt_rename, hc]; rfl, ih hrest⟩
+
+theorem Env.bindings_rename (ρ : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.rename ρ).bindings = Ω.bindings.map (fun p => (p.1, p.2.rename ρ)) := by
+  obtain ⟨es⟩ := Ω
+  induction es with
+  | nil => rfl
+  | cons e es ih =>
+      cases e with
+      | frame => simpa [Env.rename, Env.bindings] using ih
+      | binding b v =>
+          simpa [Env.rename, Env.bindings] using congrArg (List.cons (b, v.rename ρ)) ih
+
+theorem EnvRead.rename (ρ : Lifetime → Lifetime) {Ω : Env} {π : Path} {v : Value}
+    (h : EnvRead Ω π v) : EnvRead (Ω.rename ρ) π (v.rename ρ) := by
+  cases h with
+  | base hlook hread =>
+      refine .base ?_ (Read.rename ρ hread)
+      unfold Env.lookup at hlook ⊢
+      rw [Env.bindings_rename, List.getElem?_map]
+      obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp hlook
+      simp [hp]
+
+theorem Env.BorrowBound.rename {R : LoanId → LoanId → Prop} {Ω : Env}
+    (hb : Ω.BorrowBound R) (ρ : Lifetime → Lifetime) :
+    (Ω.rename ρ).BorrowBound R := by
+  apply Env.borrowBound_bindings_iff.mpr
+  intro p hp
+  rw [Env.bindings_rename] at hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact (q.2.rename_borrowBound ρ).2 (Env.borrowBound_bindings_iff.mp hb q hq)
+
 theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
+  | pinDeadMutBorrow hr _ hw =>
+      apply hb.write hw hr
+      · intro a hz
+        simpa only [Value.ZeroBound, Value.zeroLoans] using hz
+      · simpa only [Value.BorrowBound] using (hb.read hr).2
+  | fold hp hf _ _ _ hw _ =>
+      have hr := hp.borrowGraph_read
+      cases hf with
+      | value hv hv' =>
+          subst hv; subst hv'
+          apply hb.write hw hr
+          · intro a h
+            simpa only [Value.ZeroBound, Value.zeroLoans] using h
+          · simpa only [Value.BorrowBound] using hb.read hr
+  | @unfold _ π T _ αs τs υs ηs γs ζ φ ρ hp _ _ _ _ hρ _ hw =>
+      have hr := EnvRead.rename ρ hp.borrowGraph_read
+      have hold := (Value.rename_borrowBound ρ
+        (.adt T 0 false (some αs) τs υs ηs ζ φ) (R := R)).2 (hb.read hp.borrowGraph_read)
+      apply Env.BorrowBound.write (hb.rename ρ) hw hr
+      · intro a h
+        simpa only [Value.ZeroBound, Value.zeroLoans, Value.rename] using h
+      · simpa only [Value.BorrowBound, Value.rename] using hold
+  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
+      hlenu hlenu' hv₀ hsteps _ _ _ _ _ hw _ =>
+      have hr := hp.borrowGraph_read
+      have hold := hb.read hr
+      -- Each fold keeps the zero-distance loans and the bound of the borrowed value.
+      have hchain : ∀ k (hk : k ≤ n), vs[k].ZeroBound R ℓ ∧ vs[k].BorrowBound R := by
+        intro k
+        induction k with
+        | zero =>
+            intro _
+            rw [hv₀]
+            exact hold
+        | succ k ih =>
+            intro hk
+            obtain ⟨hz, hbb⟩ := ih (by omega)
+            obtain ⟨hread, hfold, hwrite⟩ := hsteps k (by omega)
+            have hfb : us'[k].BorrowBound R := by
+              cases hfold with
+              | value hv hv' =>
+                  rw [hv']
+                  have hu := hbb.read hread
+                  rw [hv] at hu
+                  exact hu
+            obtain ⟨hz', hbb'⟩ := hwrite.borrowBound hread
+              (fun a h => by
+                cases hfold with
+                | value hv hv' =>
+                    rw [hv']
+                    rw [hv] at h
+                    exact h) hfb
+            exact ⟨hz' ℓ hz, hbb' hbb⟩
+      apply hb.write hw hr
+      · exact fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]
+      · exact hchain n le_rfl
+  | renameHidden _ _ _ _ hΩ =>
+      subst Ω'
+      exact hb.rename _
+  | endDeadShrBorrow hr hw _ =>
+      exact hb.write hw hr (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
   | freshSymbolic hfresh hp hhidden hw he =>
       exact hb.write hw hp.borrowGraph_read
         (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
@@ -581,7 +845,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | equiv hle hge hΩ
   | freshLifetime hfresh hΓ hΩ
   | addConstraint hα hβ hΓ hΩ => subst Ω'; exact @hb
-  | collapseLifetimes hmap heq hnonfrozen hfixed hΓ hΩ =>
+  | collapseLifetimes hmap heq hnonfrozen hfixed _ _ hΓ hΩ =>
       subst Ω'
       exact hb.substLifetimes _
   | substLifetimes hinj hfixed hΓ hΩ =>

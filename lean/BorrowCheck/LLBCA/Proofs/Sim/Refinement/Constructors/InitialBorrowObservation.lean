@@ -82,11 +82,13 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       subst v
       exact (((hs.resLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.2.2.1).elim
   | lit he ht => cases ht
-  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | pinnedMutBorrow he ht
+  | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | fnPtr he ht => cases ht
+  | folded he hne hs => exact absurd hs.toShape (by simp [BC.Value.shape])
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by sizeOf v
 decreasing_by
@@ -105,6 +107,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
     (hv : (Value.activatedResBorrow α p β f child).AllValidLifetimes Γ)
     (hβ : BC.LftLiveNonempty Γ β)
     (ht : (BC.Value.resBorrow reservation promise (some observer) future).AllValidLifetimes Γ)
+    (hanc : child.AnchorsHidden)
     (h : SharedSubtypeVT D Δ Γ (.activatedResBorrow α p β f child)
       (.resBorrow reservation promise (some observer) future)) :
     SharedSubtypeVT D Δ Γ child (.mutBorrow (some observer) future promise) := by
@@ -112,7 +115,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
   | none => cases hβ
   | some β =>
       have hold : SharedSubtypeVT D Δ Γ child (.mutBorrow (some β) f p) :=
-        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
+        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD hanc)
           (hw.2.2.toSharedRec)
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         (BC.Value.AllValidLifetimes.ofUnfoldStep
@@ -132,11 +135,13 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
             trivial (hc.wellFormedWF hD hw)
       | lit he htarget => cases htarget
       | var he htarget | mutBorrow he htarget | cyclicMutBorrow he htarget
+      | pinnedMutBorrow he htarget
       | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget
       | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
       | activatedResLoan he htarget | box he htarget | tuple he htarget
       | botBot he htarget | adt he htarget | cons he htarget => cases htarget
       | fnPtr he htarget => cases he
+      | folded he hne hs => exact absurd hs.toShape (by simp [BC.Value.shape])
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
       | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
       | virtualMutLoanSkip he

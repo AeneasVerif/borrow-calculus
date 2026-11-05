@@ -32,11 +32,11 @@ theorem FrameTransport.toBC_eq {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
   (bindingImages_frame_images Ω.elems Ω'.elems h.frames
     (binding_images_of_transport h.bindings)).1
 
-theorem FrameTransport.outerFramesFrozen {Ω Ω' : Env} (h : FrameTransport Ω Ω')
-    {Ξ : BC.LftCtx} (hf : Env.OuterFramesFrozen Ξ Ω) :
-    Env.OuterFramesFrozen Ξ Ω' :=
-  binding_validity_outer_frozen h.frames
-    (h.bindings.imp (fun _ _ hp => hp.2.2)) hf
+/-- A frame transport keeps the hidden lifetimes of the transported frames. -/
+theorem FrameTransport.hidden_subset {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
+    ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden := by
+  rw [h.hidden_eq]
+  exact fun _ ha => ha
 
 private theorem merge_binding_support {xs ys : List (Binder × Value)}
     (hv : List.Forall₂ (fun p q : Binder × Value =>
@@ -56,15 +56,80 @@ private theorem merge_binding_support {xs ys : List (Binder × Value)}
       | some hhead =>
           exact .cons ⟨hhead.1, hhead.2, hp⟩ (ih (fun i => hi (i + 1)))
 
+/-- A checked root replacement keeps the hidden list of every binding. -/
+theorem CheckBinding.forall₂_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v' : Value}
+    (h : CheckBinding D Δ Γ Ω i v') :
+    List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
+      Ω.bindings (Ω.update i v').bindings := by
+  obtain ⟨b, old, hget, -, -, -, -, -, -, hh, -, -⟩ := h
+  rw [Env.bindings_update Ω i v' hget]
+  exact forall₂_hidden_set hget hh
+
+/-- A checked refinement step keeps the hidden list of every binding. -/
+theorem DirectRefine.forall₂_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') :
+    List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
+      Ω.bindings Ω'.bindings := by
+  cases h with
+  | physical hlook _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact CheckBinding.forall₂_hidden hcheck
+  | initial hlook _ _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact CheckBinding.forall₂_hidden hcheck
+  | current hlook _ _ _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact CheckBinding.forall₂_hidden hcheck
+  | cyclic hlook _ hcheck _ hw =>
+      rw [hw.root_eq hlook]
+      exact CheckBinding.forall₂_hidden hcheck
+
+/-- Checked refinement keeps the hidden list of every binding. -/
+theorem Refine.forall₂_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') :
+    List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
+      Ω.bindings Ω'.bindings := by
+  induction h with
+  | refl he =>
+      rw [he]
+      exact forall₂_hidden_refl _
+  | step hd _ ih => exact forall₂_hidden_trans (DirectRefine.forall₂_hidden hd) ih
+
 theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : SupportedMatchPreparation D Δ Γ Ω Ω') :
     FrameTransport Ω Ω' :=
   ⟨(refine_frames h.preparation.refinement).symm,
-    merge_binding_support h.support.lifetimes (preparation_bindingImages h.preparation)⟩
+    merge_binding_support h.support.lifetimes (preparation_bindingImages h.preparation),
+    Refine.forall₂_hidden h.preparation.refinement,
+    -- TODO(selfref): Q6. Checked refinement keeps the initial lifetimes of every binding (it
+    -- only refines BC views); `CheckBinding` does not record it, so the per-rule preservation
+    -- of `initLfts` under `DirectRefine` is missing.
+    sorry⟩
 
 theorem FrameTransport.dropDeadHidden (Ω : Env) :
     FrameTransport Ω Ω.dropDeadHidden := by
-  refine ⟨(Env.frames_dropDeadHidden Ω).symm, ?_⟩
+  refine ⟨(Env.frames_dropDeadHidden Ω).symm, ?_, ?_, ?_⟩
+  rotate_right
+  · rw [Env.bindings_dropDeadHidden]
+    have hh : ∀ bs : List (Binder × Value),
+        List.Forall₂ (fun p q : Binder × Value => q.2.initLfts = p.2.initLfts)
+          bs (bs.map (fun p => (p.1, p.2.dropDeadHidden))) := by
+      intro bs
+      induction bs with
+      | nil => exact .nil
+      | cons p ps ih => exact .cons (Value.initLfts_dropDeadHidden p.2) ih
+    exact hh Ω.bindings
+  swap
+  · rw [Env.bindings_dropDeadHidden]
+    have hh : ∀ bs : List (Binder × Value),
+        List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
+          bs (bs.map (fun p => (p.1, p.2.dropDeadHidden))) := by
+      intro bs
+      induction bs with
+      | nil => exact .nil
+      | cons p ps ih => exact .cons (Value.hidden_dropDeadHidden p.2) ih
+    exact hh Ω.bindings
   rw [Env.bindings_dropDeadHidden]
   have h : ∀ bs : List (Binder × Value),
       List.Forall₂ (fun p q : Binder × Value =>
@@ -88,7 +153,17 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
 
 theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
     FrameTransport Ω Ω' := by
-  refine ⟨h.1, h.2.imp ?_⟩
+  refine ⟨h.1, h.2.imp ?_, h.2.imp ?_, h.2.imp ?_⟩
+  rotate_right
+  · intro p q hpq
+    have h := congrArg Value.initLfts hpq.2
+    simp only [Value.initLfts_eraseCyclicSets, Value.initLfts_eraseHiddenLoanLifetimes] at h
+    exact h.symm
+  swap
+  · intro p q hpq
+    have h := congrArg Value.hidden hpq.2
+    simp only [Value.hidden_eraseCyclicSets, Value.hidden_eraseHiddenLoanLifetimes] at h
+    exact h.symm
   intro p q hpq
   refine ⟨hpq.1, ?_, fun Ξ hv => hpq.2 ▸ hv⟩
   have h := congrArg Value.toBC hpq.2
@@ -103,7 +178,8 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω.hidden []) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :

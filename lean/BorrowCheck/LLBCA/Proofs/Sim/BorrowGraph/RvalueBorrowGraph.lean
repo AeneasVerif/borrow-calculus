@@ -33,6 +33,9 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
   | derefMutBorrow hv hP hk hp ih =>
       subst hv
       exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  | derefPinnedMutBorrow hv hP hk hp ih =>
+      subst hv
+      exact ih (hr.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
   | derefMutBorrowDerefCapa hv hP hk hle hp ih =>
       subst hv
       exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))

@@ -23,6 +23,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | derefBox hs hp hi => cases hp
   | derefMutBorrow hs hp hi => cases hp
   | cyclicMutBorrow hs hp hi => cases hp
+  | pinnedMutBorrow hs hp hi => cases hp
   | virtualMutLoan hs hp hi => cases hp
   | fakeMutLoan hs hp hi => cases hp
   | bot hs hp hi => cases hp
@@ -42,7 +43,8 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hl hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
       exact read_no_var_of_not_frozen
-        (fun hr' => var_payload_frozen_of_wf (hw.bindingsWf _ hb) hr' hw.declsWf) hn hr
+        (fun hr' => (var_payload_frozen_of_wf (hw.bindingsWf _ hb) hr' hw.declsWf).mono
+          (by rw [BC.LftCtx.extend_nil_frozen])) hn hr
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
@@ -53,7 +55,7 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hv := Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf
   have hd : BC.LftDead Γ β := by
     simp only [Value.WellFormed] at hv
-    exact hv.2.1
+    exact BC.LftDead.of_extend_nil hv.2.1
   apply envRead_no_var_of_not_frozen hw ?_ hr
   intro hf
   simp only [Value.Frozen] at hf
@@ -64,10 +66,10 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- A writable place in a closed-cycle environment never enters an opaque
 payload. Reserved-borrow jumps follow an actual source read back to its owner,
 whose retained-current path prefixes that source path. -/
-theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
-    (h : PlaceEval Γ Ω π v P k v' π')
+    (h : PlaceEval Γp Ω π v P k v' π')
     (hr : EnvRead Ω π v)
     (hsrc : PathElem.var ∉ π.projs)
     (himm : k ≠ .immut) (hderef : ∀ α, k ≠ .deref α) :
@@ -93,6 +95,11 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       intro hr hsrc himm hderef
       exact (hderef _ hcap).elim
+  | derefPinnedMutBorrow hs hp hcap h ih =>
+      intro hr hsrc himm hderef
+      rcases hcap with he | ⟨γ, he, hl⟩
+      · exact (himm he).elim
+      · exact (hderef γ he).elim
   | derefShrBorrow hs hloan hcap h ih =>
       intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he, hl⟩

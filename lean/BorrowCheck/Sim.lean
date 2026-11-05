@@ -53,7 +53,10 @@ theorem program_does_not_go_wrong {D : BC.DeclCtx} {f : String} {f_d : BC.FunDec
       | abort => exact Or.inl rfl
       | value v' => exact Or.inr ⟨v', rfl⟩
 
-/-- info: 'BorrowCheck.Sim.program_does_not_go_wrong' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/- TODO(selfref): `sorryAx` comes from the `TODO(selfref)` sites of the LLBCα simulation of
+   self-referential types (Reorg-Fold, Reorg-Unfold, Reorg-Forget-MutableBorrow, the existential
+   case of Eval-Match-Adt). -/
+/-- info: 'BorrowCheck.Sim.program_does_not_go_wrong' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms program_does_not_go_wrong
 

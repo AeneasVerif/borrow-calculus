@@ -112,7 +112,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
               hΓΓ' hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by
-            have hexact := hwf.shared_toBC hD
+            have hexact := hwf.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwf)
             rw [hto] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
@@ -153,6 +153,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
+  | pinnedMutBorrow hv => cases hv
+  | folded hv => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
@@ -243,6 +245,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
           fun hwf => ⟨hstepsOut.wellFormed hD ⟨_, hwf⟩,
             fun hview => hstepsOut.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩
     | derefBox hv hP hinner => cases hv
+    | derefPinnedMutBorrow hv => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv

@@ -269,11 +269,17 @@ theorem TypeDecl.fieldTypes_allLive {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {Γ : LftCtx} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
     {αs : List (Option Lifetime)} {τs : List Value}
     (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hτs : Values.AllValidLifetimes Γ τs)
-    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
+    (n : Nat) {γs : List (Option Lifetime)} (hγs : ∀ γ ∈ γs, LftLiveOpt Γ γ) {τ : Value}
+    (hτ : τ ∈ T_d.fieldTypes n αs τs γs) :
     Value.AllValidLifetimes Γ τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
-  exact Value.substDecl_allValid f (Value.allValid_own (TypeDecl.ctor_fields_LC hD hd n hf))
-    hαs hτs
+  refine Value.substDecl_allValid f (Value.allValid_own (TypeDecl.ctor_fields_LC hD hd n hf))
+    (fun α hα => ?_) hτs
+  rcases List.mem_append.mp hα with hα | hα
+  · rcases α with _ | a
+    · trivial
+    · exact hαs _ (TypeDecl.mem_of_mem_mapIdx_getD hα)
+  · exact hγs α hα
 
 end BorrowCheck.BC
 

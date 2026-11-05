@@ -32,7 +32,7 @@ def localLayout (D : BC.DeclCtx) : LLBC.Value → Prop
       ∃ T_d, D.types.find? (·.name = T) = some T_d ∧
         τs.length = T_d.typeVars.length ∧ c < T_d.constructors.length ∧
         ∃ αs : List (Option BC.Lifetime), αs.length = T_d.lifetimes.length ∧
-          let υs := T_d.fieldTypes c αs τs
+          let υs := T_d.fieldTypes c αs τs (T_d.emptyExistsArgs c)
           vs.length = υs.length ∧
             ∀ i (hi : i < vs.length) (hi' : i < υs.length), vs[i].Compatible D υs[i]
   | .cyclicMutBorrow _ τ v =>

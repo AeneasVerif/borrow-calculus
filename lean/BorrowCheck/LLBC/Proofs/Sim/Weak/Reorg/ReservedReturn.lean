@@ -76,11 +76,19 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.mutLoan hl
     obtain ⟨π_b, b₀, b, tp₀, tp, vc, hborrow, hc⟩ := hs.mlToMb hs₀
-    obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
-    obtain ⟨d₀, d, tp₀', tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
-    exact ⟨π_b, d₀, d, tp₀', tp', vc', hborrow', BC.Compat.ofShapeRec (hv.weak_value hb).1.toL
-      (hborrow'.weak_value hb).2.2.1.toL
-      (hv.weak_value hb).1.closed (hborrow'.weak_value hb).2.2.1.closed (htf.symm.trans (hc.toShape.trans htp.symm))⟩
+    rcases hborrow with hborrow | ⟨τ_c, hβ, hborrow⟩
+    · obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
+      obtain ⟨d₀, d, tp₀', tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
+      exact ⟨π_b, d₀, d, tp₀', tp', vc', Or.inl hborrow',
+        BC.Compat.ofShapeRec (hv.weak_value hb).1.toL (hborrow'.weak_value hb).2.2.1.toL
+          (hv.weak_value hb).1.closed (hborrow'.weak_value hb).2.2.1.closed
+          (htf.symm.trans (hc.toShape.trans htp.symm))⟩
+    · obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
+      obtain ⟨d₀, tp₀', tp', tc', vc', rfl, htp⟩ := WeakHeads.pinnedBorrow hb'
+      exact ⟨π_b, d₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hborrow'⟩,
+        BC.Compat.ofShapeRec (hv.weak_value hb).1.toL (hborrow'.weak_value hb).2.2.2.1.toL
+          (hv.weak_value hb).1.closed (hborrow'.weak_value hb).2.2.2.1.closed
+          (htf.symm.trans (hc.toShape.trans htp.symm))⟩
   · intro π k b₀ b pin tp vc hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, htp⟩ := WeakHeads.mutBorrow hb₀
@@ -170,6 +178,9 @@ theorem EnvWrite.unwrap_loan_weak
       subst u
       cases old with
       | mutLoan | cyclicMutLoan | mutBorrow | cyclicMutBorrow => exact hnotOrdinary.elim
+      | pinnedMutBorrow =>
+          have h := hchild .deref
+          simp [Value.childAt] at h
       | lit | var | tuple | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
       | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
       | cyclicResLoan | box | adt | bot | fnPtr => exact hordinary.elim

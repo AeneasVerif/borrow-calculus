@@ -287,7 +287,8 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       n < T_d.constructors.length →
-      T_d.fieldTypes n αs' τs' = τf →
+      T_d.ctorExists n = [] →
+      T_d.fieldTypes n αs' τs' [] = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ Α υs[k] τf[k]) →
       SubtypeTF D Δ Γ Α v₀ v₁
@@ -300,9 +301,10 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      T_d.fieldTypes 0 αs τs = τf →
+      T_d.fieldTypes 0 αs τs [] = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SubtypeTF D Δ Γ Α τf[k] υs[k]) →
       (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
@@ -317,14 +319,15 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
       αs.length = T_d.lifetimes.length →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-        SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs)[k]
-          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
+        SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs [])[k]
+          ((T_d.fieldTypes 0 αs' τs' [])[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
       SubtypeTF D Δ Γ Α v₀ v₁
@@ -502,30 +505,30 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      i < T_d.constructors.length → T_d.fieldTypes i αs' τs' = τf →
+      i < T_d.constructors.length → T_d.ctorExists i = [] → T_d.fieldTypes i αs' τs' [] = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SubtypeTFHeight D Δ n Γ Α υs[k] τf[k]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | adtStruct {n Γ Α v₀ v₁ T T_d τs τs' υs τf} {αs : List (Option Lifetime)} :
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .cons T 0 τs' υs → D.HasTypeDecl T T_d →
-      αs.length = T_d.lifetimes.length → T_d.constructors.length = 1 →
+      αs.length = T_d.lifetimes.length → T_d.constructors.length = 1 → T_d.ctorExists 0 = [] →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      T_d.fieldTypes 0 αs τs = τf → (hlenυ : τf.length = υs.length) →
+      T_d.fieldTypes 0 αs τs [] = τf → (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SubtypeTFHeight D Δ n Γ Α τf[k] υs[k]) →
       (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | adtStructAdt {n Γ Α v₀ v₁ T T_d τs τs'} {αs αs' : List (Option Lifetime)} :
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' → D.HasTypeDecl T T_d →
-      T_d.constructors.length = 1 →
+      T_d.constructors.length = 1 → T_d.ctorExists 0 = [] →
       αs.length = T_d.lifetimes.length → αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-        SubtypeTFHeight D Δ n Γ Α (T_d.fieldTypes 0 αs τs)[k]
-          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
+        SubtypeTFHeight D Δ n Γ Α (T_d.fieldTypes 0 αs τs [])[k]
+          ((T_d.fieldTypes 0 αs' τs' [])[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
@@ -663,22 +666,22 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ _ ihυ
       exact .cons he₀ he₁ hlenτ hcompat hlenυ ihυ
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat _ hn hτf hlenυ _ ihυ
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ ihυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat _ hn hex hτf hlenυ _ ihυ
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ ihυ
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ _ _ ihυ
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ ihυ
+      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ _ _ ihυ
+      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ ihυ
   case adtStructAdt =>
-      intro Γ Α v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat _ _
+      intro Γ Α v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat _ _
         _ ih
-      have hu : Subtype D Δ Γ Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
-        .adtStruct he₀ rfl hd hlenα hone rfl (fun _ _ => .refl rfl) rfl rfl
+      have hu : Subtype D Δ Γ Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs [])) :=
+        .adtStruct he₀ rfl hd hlenα hone hex rfl (fun _ _ => .refl rfl) rfl rfl
           (fun _ _ => .refl rfl)
       have hn : 0 < T_d.constructors.length := by omega
-      have hlenf : (T_d.fieldTypes 0 αs τs).length =
-          (T_d.fieldTypes 0 αs' τs').length := by
+      have hlenf : (T_d.fieldTypes 0 αs τs []).length =
+          (T_d.fieldTypes 0 αs' τs' []).length := by
         simp only [TypeDecl.fieldTypes, List.length_map]
-      exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hcompat hn rfl hlenf ih)
+      exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hcompat hn hex rfl hlenf ih)
   case covariant => intro _ _ _ _ ih; exact .covariant ih
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
   case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
@@ -927,16 +930,16 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ hwf ihυ Α'' hΑ''
       exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => ihυ k hk Α'' hΑ'') hwf
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hwf hn hτf hlenυ _ ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hwf hn hτf hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ _ ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ hws hws' ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ hws hws' ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'') hws hws'
   case adtStructAdt =>
-      intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih Α'' hΑ''
-      exact .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat hwf
+      intros; rename_i he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih Α'' hΑ''
+      exact .adtStructAdt he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf
         (fun k hk => ih k hk Α'' hΑ'') hws₀
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -1065,16 +1068,16 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ hwf ihυ _ hΓ
       exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => ihυ k hk _ hΓ) hwf
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hwf hn hτf hlenυ _ ihυ _ hΓ
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hwf hn hτf hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ _ ihυ _ hΓ
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ hws hws' ihυ _ hΓ
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ hws hws' ihυ _ hΓ
+      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ
         (fun k hk => ihυ k hk _ hΓ) hws hws'
   case adtStructAdt =>
-      intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih _ hΓ
-      exact .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat hwf
+      intros; rename_i he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih _ hΓ
+      exact .adtStructAdt he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf
         (fun k hk => ih k hk _ hΓ) hws₀
   case covariant => intro _ _ _ _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intro _ _ _ _ ih _ hΓ; exact .contravariant (ih _ hΓ)
@@ -1178,14 +1181,14 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hnτ hc hnυ _ hwf ih
     exact .cons he₀ he₁ hnτ hc hnυ ih hwf
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ _ ih
-    exact .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ ih
+    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih
+    exact .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ ih
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hnα hone hnτ hc hf hnυ _ hws hws' ih
-    exact .adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ ih hws hws'
+    intros; rename_i he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hws hws' ih
+    exact .adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ ih hws hws'
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hnα hnα' hnτ hc hwf _ hws₀ ih
-    exact .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc hwf ih hws₀
+    intros; rename_i he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hws₀ ih
+    exact .adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf ih hws₀
   case covariant => intros; rename_i _ ih; exact .covariant ih
   case contravariant => intros; rename_i _ ih; exact .contravariant ih
   case invariant => intros; rename_i _ _ ih ih'; exact .invariant ih ih'
@@ -1350,18 +1353,18 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .cons he₀ he₁ hnτ hc hnυ (fun k hk => ih k hk (by omega) hΓ hΑ) hwA
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ _ ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ (fun k hk => ih k hk (by omega) hΓ hΑ)
+    exact .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ (fun k hk => ih k hk (by omega) hΓ hΑ)
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hnα hone hnτ hc hf hnυ _ hwB hwC ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hwB hwC ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ
+    exact .adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ
       (fun k hk => ih k hk (by omega) hΓ hΑ) hwB hwC
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hnα hnα' hnτ hc hwf _ hwB ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hwB ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc hwf
+    exact .adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf
       (fun k hk => ih k hk (by omega) hΓ hΑ) hwB
   case covariant =>
     intros; rename_i _ ih m Γ' hn hΓ
@@ -1539,20 +1542,20 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     exact ⟨n + 1, .cons he₀ he₁ hnτ hc hnυ (fun k hk => hs ⟨k, hk⟩) hwA⟩
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ _ ih
+    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ (fun k hk => hs ⟨k, hk⟩)⟩
+    exact ⟨n + 1, .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ (fun k hk => hs ⟨k, hk⟩)⟩
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hnα hone hnτ hc hf hnυ _ hwB hwC ih
+    intros; rename_i he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hwB hwC ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ (fun k hk => hs ⟨k, hk⟩) hwB hwC⟩
+    exact ⟨n + 1, .adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ (fun k hk => hs ⟨k, hk⟩) hwB hwC⟩
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hnα hnα' hnτ hc hwf _ hwB ih
+    intros; rename_i he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hwB ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc hwf (fun k hk => hs ⟨k, hk⟩) hwB⟩
+    exact ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf (fun k hk => hs ⟨k, hk⟩) hwB⟩
   case covariant =>
     intros; rename_i _ ih
     obtain ⟨n, h⟩ := ih
@@ -2198,10 +2201,11 @@ private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ 
       SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
     (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      SubtypeTF D Δ Γ ∅ (T_d.fieldTypes n αs τs)[k]
-        ((T_d.fieldTypes n αs' τs')[k]'(by
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ)
+    (hex : T_d.ctorExists n = []) {γs : List (Option Lifetime)} :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      SubtypeTF D Δ Γ ∅ (T_d.fieldTypes n αs τs γs)[k]
+        ((T_d.fieldTypes n αs' τs' γs)[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
     refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
@@ -2209,10 +2213,10 @@ private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     exact (hτ j (by simpa using hj)).toSubtypeV.toShape
   intro k hk
   simp only [TypeDecl.fieldTypes, List.length_map] at hk
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨none, []⟩ := by
+    have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
@@ -2223,13 +2227,13 @@ private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ 
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
   exact (hwf.substDeclTF hshape
-    (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
-    (TypeDecl.tyArg_bridgeTF hcons.2.2.2.2.1 hlenτ hτ)
-    (TypeDecl.tyArg_bridgeFnTF hcons.2.2.2.2.1 hlenτ hcall)
+    (TypeDecl.lftArg_bridge hcons.lifetimes_nodup hlenα hα)
+    (TypeDecl.tyArg_bridgeTF hcons.typeVars_nodup hlenτ hτ)
+    (TypeDecl.tyArg_bridgeFnTF hcons.typeVars_nodup hlenτ hcall)
     (hcallc.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
+    (SubstWfOkC.of_positional hok hargs hargs' hcons.typeVars_nodup) hwff
     (Value.WellFormed.arityOk hwff)
-    (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
+    (hcons.2.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
 
 /-! ### The fused trans-free substitution transport
 
@@ -2480,7 +2484,7 @@ private def tfCounterDecl : TypeDecl :=
   { TypeDecl.default with
     name := "Empty"
     lifetimes := [⟨⟨"a"⟩, .covariant⟩]
-    constructors := [⟨none, []⟩] }
+    constructors := [⟨none, [], []⟩] }
 
 private def tfCounterCtx : DeclCtx :=
   { DeclCtx.empty with
@@ -2497,7 +2501,7 @@ private theorem tfCounterCtx_wellFormed : tfCounterCtx.WellFormed := by
   simp [tfCounterCtx, DeclCtx.WellFormed, DeclCtx.empty, tfCounterDecl, TypeDecl.default,
     TypeDecl.WellFormed, TypeDecl.Consistent, TypeDecl.WellFormedCtors,
     TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfCopyable, TypeDecl.WfCall,
-    TypeDecl.WfForgettable]
+    TypeDecl.WfForgettable, TypeDecl.WfExists, TypeDecl.ctor]
 
 private theorem symbolicCutRegression {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} :
     tfCounterCtx.WellFormed ∧
@@ -2520,7 +2524,8 @@ private theorem tfCounterUnfold {Δ : TyVarCtx} :
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.adt "Empty" [none] []) (.cons "Empty" 0 [] []) := by
   refine .adtStruct (T_d := tfCounterDecl) (τf := []) (αs := [none])
-    rfl rfl rfl rfl rfl rfl ?_ rfl rfl ?_ (fun _ hj => by simp at hj) (fun _ hj => by simp at hj)
+    rfl rfl rfl rfl rfl rfl rfl ?_ rfl rfl ?_ (fun _ hj => by simp at hj)
+    (fun _ hj => by simp at hj)
   · intro j hj
     simp at hj
   · intro k hk
@@ -2530,7 +2535,7 @@ private theorem tfCounterFold {Δ : TyVarCtx} :
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.cons "Empty" 0 [] []) (.adt "Empty" [some (.free ⟨"a"⟩)] []) := by
   refine .consAdt (T_d := tfCounterDecl) (τf := []) (αs' := [some ⟨"a"⟩])
-    rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) (by decide) rfl rfl ?_
+    rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) (by decide) rfl rfl rfl ?_
   · intro j hj
     simp at hj
   · intro k hk
@@ -2543,7 +2548,7 @@ private theorem tfStructureNormalForm {Δ : TyVarCtx} :
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.adt "Empty" [none] []) (.adt "Empty" [some (.free ⟨"a"⟩)] []) := by
   refine .adtStructAdt (T_d := tfCounterDecl) (αs := [none]) (αs' := [some ⟨"a"⟩])
-    rfl rfl rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) ?_
+    rfl rfl rfl rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) ?_
     (fun _ hj => by simp at hj)
   · intro j hj
     simp at hj
@@ -2568,14 +2573,16 @@ theorem TypeDecl.fieldType_substDecl_lcv {D : DeclCtx} (hD : D.WellFormed)
     {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl U U_d) (hgl : U_d.typeVars.length ≤ gs.length)
     (h : ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [])
-    (k : Nat) (hk : k < (U_d.fieldTypes n cs gs).length) :
-    (((U_d.fieldTypes n cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] := by
-  have he := congrArg (·[k]?) (TypeDecl.fieldTypes_substDecl (T_d := T_d) (αs := αs) (τs := τs)
-    (n := n) (βs := cs) hD hd hgl)
+    {γs : List (Option Lifetime)}
+    (k : Nat) (hk : k < (U_d.fieldTypes n cs gs γs).length) :
+    (((U_d.fieldTypes n cs gs γs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] := by
+  have he := congrArg (·[k]?) (TypeDecl.fieldTypes_substDecl (T_d := T_d) (αs := αs)
+    (τs := τs) (n := n) (βs := cs) (γs := γs) hD hd hgl)
   simp only [List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some] at he
   simp only [Value.substDecl, Value.LCv, Values.LCv_iff] at h
   have hk' : k < (U_d.fieldTypes n (cs.map (fun b => b.bind (T_d.lftArg αs)))
-      (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))).length := by
+      (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))
+      (γs.map (fun b => b.bind (T_d.lftArg αs)))).length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   rw [List.getElem?_eq_getElem hk', Option.some.injEq] at he
   rw [he]
@@ -3994,10 +4001,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case consAdt =>
-      intro Γ' Α₀ v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hwf hn htf hlenu
+      intro Γ' Α₀ v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hwf hn hex htf hlenu
         hus ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w :=
-        .consAdt he0 he1 hd hlenb hlenσ hcompat hwf hn htf hlenu hus
+        .consAdt he0 he1 hd hlenb hlenσ hcompat hwf hn hex htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he
           hlv hlw => ?_⟩
@@ -4011,14 +4018,14 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
-            have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
+            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm] at htf
+            have hlenf : us.length = (U_d.fieldTypes n cs gs []).length := by
               rw [hlenu, ← htf, List.length_map]
             have hcw := hdr.consAdtArgs hD hΓ hf hd true hp hwf
             refine .consAdt rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
-              (by simpa only [List.length_map] using hlenσ) ?_ hcw hn
-              (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw hn hex
+              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
               have hprev := hcompat j hj
@@ -4027,7 +4034,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
               simp only [List.getElem_map]
-              refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf (by omega))).1 hp ?_
+              refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex (by omega))).1 hp ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
@@ -4042,14 +4049,14 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
-            have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
+            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm] at htf
+            have hlenf : us.length = (U_d.fieldTypes n cs gs []).length := by
               rw [hlenu, ← htf, List.length_map]
             have hcw := hdr.consAdtArgs hD hΓ hf hd false hp hwf
             refine .consAdt rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
-              (by simpa only [List.length_map] using hlenσ) ?_ hcw hn
-              (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw hn hex
+              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
               have hprev := hcompat j hj
@@ -4058,7 +4065,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
               simp only [List.getElem_map]
-              refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf (by omega))).2.1 hp ?_
+              refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex (by omega))).2.1 hp ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
@@ -4070,7 +4077,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             refine .consAdt rfl rfl hd hlenb
-              (by simpa only [List.length_map] using hlenσ) ?_ hwf hn htf
+              (by simpa only [List.length_map] using hlenσ) ?_ hwf hn hex htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
               simp only [List.length_map] at hj
@@ -4096,7 +4103,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             refine .consAdt rfl rfl hd hlenb
-              (by simpa only [List.length_map] using hlenσ) ?_ hwf hn htf
+              (by simpa only [List.length_map] using hlenσ) ?_ hwf hn hex htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
               simp only [List.length_map] at hj
@@ -4116,10 +4123,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   case adtStruct =>
-      intro Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus
+      intro Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hex hlenσ hcompat htf hlenu hus
         hws hws' ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w :=
-        .adtStruct he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus hws hws'
+        .adtStruct he0 he1 hd hlenb hcl hex hlenσ hcompat htf hlenu hus hws hws'
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he
           hlv hlw => ?_⟩
@@ -4134,7 +4141,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               obtain rfl := hd.unique hd₀
               simp only [List.length_map] at hlenσ
               omega
-            refine .adtStruct rfl rfl hd hlenb hcl
+            refine .adtStruct rfl rfl hd hlenb hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
               hws
@@ -4170,7 +4177,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               obtain rfl := hd.unique hd₀
               simp only [List.length_map] at hlenσ
               omega
-            refine .adtStruct rfl rfl hd hlenb hcl
+            refine .adtStruct rfl rfl hd hlenb hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
               hws
@@ -4205,13 +4212,13 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm] at htf
-            have hlenf : (U_d.fieldTypes 0 cs gs).length = us.length := by
+            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm] at htf
+            have hlenf : (U_d.fieldTypes 0 cs gs []).length = us.length := by
               rw [← hlenu, ← htf, List.length_map]
             refine .adtStruct rfl rfl hd
-              (by simpa only [List.length_map] using hlenb) hcl
+              (by simpa only [List.length_map] using hlenb) hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_
-              (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
+              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
@@ -4228,7 +4235,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
               refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-                (WfDeclTy.fieldType hD hd hf hk)).2.2.1 hp ?_
+                (WfDeclTy.fieldType hD hd hf hex hk)).2.2.1 hp ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
@@ -4243,13 +4250,13 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm] at htf
-            have hlenf : (U_d.fieldTypes 0 cs gs).length = us.length := by
+            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm] at htf
+            have hlenf : (U_d.fieldTypes 0 cs gs []).length = us.length := by
               rw [← hlenu, ← htf, List.length_map]
             refine .adtStruct rfl rfl hd
-              (by simpa only [List.length_map] using hlenb) hcl
+              (by simpa only [List.length_map] using hlenb) hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_
-              (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
+              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
@@ -4266,16 +4273,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
               refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-                (WfDeclTy.fieldType hD hd hf hk)).2.2.2 hp ?_
+                (WfDeclTy.fieldType hD hd hf hex hk)).2.2.2 hp ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   case adtStructAdt =>
-      intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hone hlenb hlenb' hlenσ hcompat hwf
+      intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hone hex hlenb hlenb' hlenσ hcompat hwf
         hus hws₀ ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w :=
-        .adtStructAdt he0 he1 hd hone hlenb hlenb' hlenσ hcompat hwf hus hws₀
+        .adtStructAdt he0 he1 hd hone hex hlenb hlenb' hlenσ hcompat hwf hus hws₀
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -4294,7 +4301,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             have hcw := hdr.consAdtArgs hD hΓ hf hd true hp hwf
-            refine .adtStructAdt rfl rfl hd hone hlenb
+            refine .adtStructAdt rfl rfl hd hone hex hlenb
               (by simpa only [List.length_map] using hlenb')
               (by simpa only [List.length_map] using hlenσ) ?_ hcw ?_ hws₀
             · intro j hj
@@ -4303,16 +4310,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
                 simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hkf)).1 hp
+              have hfield := (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).1 hp
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs)))
-                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k]'(by
+                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) [])[k]'(by
                     simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
+                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
           · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
@@ -4325,7 +4332,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             have hcw := hdr.consAdtArgs hD hΓ hf hd false hp hwf
-            refine .adtStructAdt rfl rfl hd hone hlenb
+            refine .adtStructAdt rfl rfl hd hone hex hlenb
               (by simpa only [List.length_map] using hlenb')
               (by simpa only [List.length_map] using hlenσ) ?_ hcw ?_ hws₀
             · intro j hj
@@ -4334,16 +4341,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
                 simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hkf)).2.1 hp
+              have hfield := (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).2.1 hp
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs')))
-                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')))[k]'(by
+                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) [])[k]'(by
                     simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
+                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
           · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
@@ -4351,7 +4358,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            refine .adtStructAdt rfl rfl hd hone
+            refine .adtStructAdt rfl rfl hd hone hex
               (by simpa only [List.length_map] using hlenb) hlenb'
               (by simpa only [List.length_map] using hlenσ) ?_ hwf ?_
               (fun j (hj : j < _) => by
@@ -4365,19 +4372,19 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).trans hprev
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
                 simpa only [TypeDecl.fieldTypes, List.length_map] using hk
               have hki : k < (U_d.fieldTypes 0
                   (cs.map (fun b => b.bind (T_d.lftArg αs')))
-                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs'))).length := by
+                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) []).length := by
                 simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType hD hd hf hkf)).2.2.1 hp
+              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).2.2.1 hp
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs')))
-                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')))[k] =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) [])[k] =
+                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
+                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
           · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
@@ -4385,7 +4392,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            refine .adtStructAdt rfl rfl hd hone
+            refine .adtStructAdt rfl rfl hd hone hex
               (by simpa only [List.length_map] using hlenb) hlenb'
               (by simpa only [List.length_map] using hlenσ) ?_ hwf ?_
               (fun j (hj : j < _) => by
@@ -4399,19 +4406,19 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
                 simpa only [TypeDecl.fieldTypes, List.length_map] using hk
               have hki : k < (U_d.fieldTypes 0
                   (cs.map (fun b => b.bind (T_d.lftArg αs)))
-                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))).length := by
+                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) []).length := by
                 simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType hD hd hf hkf)).2.2.2 hp
+              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).2.2.2 hp
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs)))
-                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k] =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) [])[k] =
+                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
+                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
@@ -4595,15 +4602,16 @@ private theorem SubtypeTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
     (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
     (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
-    (i k : Nat) (hk : k < (T_d.fieldTypes i αs τs).length)
+    (i : Nat) (hex : T_d.ctorExists i = []) {γs : List (Option Lifetime)}
+    (k : Nat) (hk : k < (T_d.fieldTypes i αs τs γs).length)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
-    SubtypeTF D Δ Γ Α (T_d.fieldTypes i αs τs)[k]
-      ((T_d.fieldTypes i αs' τs')[k]'(by
+    SubtypeTF D Δ Γ Α (T_d.fieldTypes i αs τs γs)[k]
+      ((T_d.fieldTypes i αs' τs' γs)[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) :=
   (TypeDecl.fieldTypes_subtypeTF (hD.consistent hd) (hD.wfVarianceCond hd)
     (hD.wellFormedCtors hd) (hD.wfCall hd)
     (SubtypeTF.adt_args_wf hD hd hw hlenα hα hlenτ ht hcall)
-    hlenα hα hlenτ ht hcall hwτ hwτ' k hk).of_empty_alpha
+    hlenα hα hlenτ ht hcall hwτ hwτ' hex k hk).of_empty_alpha
 
 private theorem SubstHdrTF.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, TFHeightComposable D Δ m)
@@ -4633,11 +4641,11 @@ private theorem SubstHdrTF.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     fun j hj => SharedSubtypeV.Comp.of_wf
       ((ht j hj).toSubtypeV.toSharedRec)
   have shared : SubstHdr D Δ Γ T_d αs αs' τs τs' :=
-    SubstHdr.ofPositional (hD.consistent hd).2.2.2.1
-      (hD.consistent hd).2.2.2.2.1 hok hlenα hα hlenτ
+    SubstHdr.ofPositional (hD.consistent hd).lifetimes_nodup
+      (hD.consistent hd).typeVars_nodup hok hlenα hα hlenτ
       (fun j hj => (hs j hj).2.1) (fun j hj => (hs j hj).2.2.2)
       (fun j hj => (hs j hj).1) (fun j hj => (hs j hj).2.2.1) hcall hwτ hwτ'
-  exact SubstHdrTF.ofPositional (hD.consistent hd).2.2.2.2.1 shared hlenτ ht
+  exact SubstHdrTF.ofPositional (hD.consistent hd).typeVars_nodup shared hlenτ ht
     (fun j hj hq Γ' Α w hΓ hlw hlb h => (hc j hj).2.1 hq hΓ hlw hlb h)
     (fun j hj hq Γ' Α w hΓ hlw hla h => (hc j hj).2.2.2 hq hΓ hlw hla h)
     (fun j hj => (hc j hj).1) (fun j hj => (hc j hj).2.2.1)
@@ -4768,11 +4776,11 @@ private theorem SubtypeTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
   simp only [List.length_map] at hnα
   have hf := TypeDecl.headerTemplate_wf hd
   have he₀ := TypeDecl.headerTemplate_subst (T := T)
-    (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1 hnα.symm hnτ.symm
+    (hD.consistent hd).lifetimes_nodup (hD.consistent hd).typeVars_nodup hnα.symm hnτ.symm
   have hnα' : αs'.length = T_d.lifetimes.length := by omega
   have hnτ' : τs'.length = T_d.typeVars.length := by omega
   have he₁ := TypeDecl.headerTemplate_subst (T := T)
-    (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1 hnα' hnτ'
+    (hD.consistent hd).lifetimes_nodup (hD.consistent hd).typeVars_nodup hnα' hnτ'
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hq Γ' Α z hΓ hla hlz hz
     have hdr := SubstHdrTF.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
@@ -5908,12 +5916,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                 hd' hw hnα' hl' hnσ g hcall' (Values.wf_of_getElem hwS₀) (Values.wf_of_getElem hwT₀)
               exact hc.1 Variance.le_refl (Ctx.Le.refl Γ) (by lcv_close) (by lcv_close) hright.erase
           | cons _ he _ _ _ _ => cases he
-          | consAdt he₀ he hd' hnα' hnσ hc hwf₀ hi hf hnυ g =>
+          | consAdt he₀ he hd' hnα' hnσ hc hwf₀ hi hex hf hnυ g =>
               injection he
               subst_free
               obtain rfl := hd'.unique hd
               refine .consAdt rfl rfl hd (by omega) (hnσ.trans hnτ) ?_
-                (fun j hj => hwT j (by omega)) hi rfl ?_ ?_
+                (fun j hj => hwT j (by omega)) hi hex rfl ?_ ?_
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
                   (hargs _ (List.getElem_mem (by omega))))
@@ -5923,13 +5931,13 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                   ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hmid hnα hl hnτ
                     (fun j hj => (hτ j hj).erase) hcall (Values.wf_of_getElem hwS)
-                    (Values.wf_of_getElem hwT) _ k (by omega))
+                    (Values.wf_of_getElem hwT) _ hex k (by omega))
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-          | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc hwf₀ g hwsA =>
+          | adtStructAdt he₀ he hd' hone hex hnα₀ hnα₁ hnσ hc hwf₀ g hwsA =>
               injection he
               subst_free
               obtain rfl := hd'.unique hd
-              refine .adtStructAdt rfl rfl hd hone hnα₀ (by omega) (hnσ.trans hnτ) ?_
+              refine .adtStructAdt rfl rfl hd hone hex hnα₀ (by omega) (hnσ.trans hnτ) ?_
                 (fun j hj => hwT j (by omega)) ?_ hwsA
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
@@ -5939,7 +5947,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                   (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hmid hnα hl hnτ
                     (fun j hj => (hτ j hj).erase) hcall (Values.wf_of_getElem hwS)
-                    (Values.wf_of_getElem hwT) 0 k (by
+                    (Values.wf_of_getElem hwT) 0 hex k (by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
   | cons he₀ he₁ hnτ hc hnυ hυ hwT =>
       subst he₀
@@ -5994,16 +6002,16 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus) hwT
       | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct he₀ he hd hnα hone hnσ hg htf hnᵥ g hwsA _ =>
+      | adtStruct he₀ he hd hnα hone hex hnσ hg htf hnᵥ g hwsA _ =>
         cases he
         subst he₀; subst htf
-        exact .adtStruct rfl he₁ hd hnα hone (hnσ.trans hnτ)
+        exact .adtStruct rfl he₁ hd hnα hone hex (hnσ.trans hnτ)
           (fun j hj => (hg j hj).trans (hc j (by omega))) rfl (hnᵥ.trans hnυ)
           (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
             (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus) hwsA hwT
       | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
-  | consAdt he₀ he₁ hd hnα hnτ hc hwf hi hf hnυ hυ =>
+  | consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ hυ =>
       subst he₀
       cases h₀ with
       | symbolicLeft he g =>
@@ -6052,21 +6060,21 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           cases he
           subst he₀
           exact .consAdt rfl he₁ hd hnα (hnσ.trans hnτ)
-            (fun j hj => (hg j hj).trans (hc j (by omega))) hwf hi hf (hnᵥ.trans hnυ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) hwf hi hex hf (hnᵥ.trans hnυ)
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
       | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct he₀ he hd' hnα' hone hnσ hg htf hnᵥ g hwsA _ =>
+      | adtStruct he₀ he hd' hnα' hone hex hnσ hg htf hnᵥ g hwsA _ =>
           cases he
           obtain rfl := hd'.unique hd
           subst he₀; subst htf; subst hf
-          exact .adtStructAdt rfl he₁ hd hone hnα' hnα (hnσ.trans hnτ)
+          exact .adtStructAdt rfl he₁ hd hone hex hnα' hnα (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) hwf
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus) hwsA
       | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
-  | adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ hυ hwsB hwT =>
+  | adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ hυ hwsB hwT =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀; subst hf
       cases h₀ with
@@ -6125,7 +6133,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStruct rfl rfl hd (by omega) hone (hnσ.trans hnτ) ?_ rfl ?_ ?_
+              refine .adtStruct rfl rfl hd (by omega) hone hex (hnσ.trans hnτ) ?_ rfl ?_ ?_
                 hwS₀ hwT
               · intro j hj
                 exact ((g j hj).erase.compat hD
@@ -6141,9 +6149,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                 exact (small _ (by omega) hfield).2 hwt (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hw hnα' hl hnσ
                     (fun j hj => (g j hj).erase) hcall (Values.wf_of_getElem hwS₀)
-                    (Values.wf_of_getElem hwT₀) 0 k hk)
+                    (Values.wf_of_getElem hwT₀) 0 hex k hk)
       | cons _ he _ _ _ _ => cases he
-      | consAdt he₀ he hd' hnα' hnσ hg hwf₀ hi htf hnᵥ g =>
+      | consAdt he₀ he hd' hnα' hnσ hg hwf₀ hi _ htf hnᵥ g =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
@@ -6154,18 +6162,18 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus) hwT
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt he₀ he hd' hone' hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
+      | adtStructAdt he₀ he hd' hone' _ hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
-          refine .adtStruct rfl rfl hd hnα₀ hone (hnσ.trans hnτ)
+          refine .adtStruct rfl rfl hd hnα₀ hone hex (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) rfl ?_ ?_ hwsA hwT
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
           · intro k hk
             exact SubtypeTFHeight.cut hD (g k hk) (hυ k (by
               simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus
-  | adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc hwf hυ hwsB =>
+  | adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf hυ hwsB =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀
       cases h₀ with
@@ -6224,7 +6232,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStructAdt rfl rfl hd hone (by omega) hnα' (hnσ.trans hnτ) ?_ hwf ?_
+              refine .adtStructAdt rfl rfl hd hone hex (by omega) hnα' (hnσ.trans hnτ) ?_ hwf ?_
                 hwS₀
               · intro j hj
                 exact ((g j hj).erase.compat hD
@@ -6239,26 +6247,26 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                 exact (small _ (by omega) hfield).2 hwt (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hw hnα₀ hl hnσ
                     (fun j hj => (g j hj).erase) hcall (Values.wf_of_getElem hwS₀)
-                    (Values.wf_of_getElem hwT₀) 0 k hk)
+                    (Values.wf_of_getElem hwT₀) 0 hex k hk)
       | cons _ he _ _ _ _ => cases he
-      | consAdt he₀ he hd' hnα₀ hnσ hg hwf₀ hi htf hnυ g =>
+      | consAdt he₀ he hd' hnα₀ hnσ hg hwf₀ hi _ htf hnυ g =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
           have hi0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (hone ▸ hi))
           subst hi0
           refine .consAdt rfl rfl hd hnα' (hnσ.trans hnτ)
-            (fun j hj => (hg j hj).trans (hc j (by omega))) hwf (by omega) rfl ?_ ?_
+            (fun j hj => (hg j hj).trans (hc j (by omega))) hwf (by omega) hex rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
           · intro k hk
             exact SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt he₀ he hd' hone' hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
+      | adtStructAdt he₀ he hd' hone' _ hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
         injection he
         subst_free
         obtain rfl := hd'.unique hd
-        exact .adtStructAdt rfl rfl hd hone hnα₀ hnα' (hnσ.trans hnτ)
+        exact .adtStructAdt rfl rfl hd hone hex hnα₀ hnα' (hnσ.trans hnτ)
           (fun j hj => (hg j hj).trans (hc j (by omega))) hwf
           (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
@@ -6511,14 +6519,14 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk)))
         (fun j hj => (Value.WellFormed.cons_iff.mp hW').1 _ (List.getElem_mem hj))
   case consAdt =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ).wf_fwd hD hW
+      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ ihυ hw hw' hc hc' hW
+      have hW' := (SubtypeM.consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ).wf_fwd hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw'.toLayout hc'
       have hWs' := (Value.WellFormed.adt_iff.mp hW').2.1
       simp only [Value.ClosedIn, Values.LC_iff] at hc'
       exact .consAdt rfl rfl hd hlenα hlenτ hcompat (fun j hj => hWs' _ (List.getElem_mem hj)) hn
-        rfl hlenυ fun k hk => ihυ k hk
+        hex rfl hlenυ fun k hk => ihυ k hk
           ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_wellFormedL hD hd hw' k (by omega))
           (by lcv_close)
@@ -6526,15 +6534,15 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
           ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk))
   case adtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ).wf_fwd
+      rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ ihυ hw hw' hc hc' hW
+      have hW' := (SubtypeM.adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ).wf_fwd
         hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw.toLayout hc
       have hWs := (Value.WellFormed.adt_iff.mp hW).2.1
       have hWs' := (Value.WellFormed.cons_iff.mp hW').1
       simp only [Value.ClosedIn, Values.LC_iff] at hc
-      exact .adtStruct rfl rfl hd hlenα hone hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
+      exact .adtStruct rfl rfl hd hlenα hone hex hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
         (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
         ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _)
@@ -6666,14 +6674,14 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk)))
         (fun j hj => (Value.WellFormed.cons_iff.mp hW').1 _ (List.getElem_mem hj))
   case fnConsAdt =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ).wf_fwd hD hW
+      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ ihυ hw hw' hc hc' hW
+      have hW' := (SubtypeM.consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ).wf_fwd hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw'.toLayout hc'
       have hWs' := (Value.WellFormed.adt_iff.mp hW').2.1
       simp only [Value.ClosedIn, Values.LC_iff] at hc'
       exact .consAdt rfl rfl hd hlenα hlenτ hcompat (fun j hj => hWs' _ (List.getElem_mem hj)) hn
-        rfl hlenυ fun k hk => ihυ k hk
+        hex rfl hlenυ fun k hk => ihυ k hk
           ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_wellFormedL hD hd hw' k (by omega))
           (by lcv_close)
@@ -6681,15 +6689,15 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
           ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk))
   case fnAdtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ).wf_fwd
+      rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ ihυ hw hw' hc hc' hW
+      have hW' := (SubtypeM.adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ).wf_fwd
         hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw.toLayout hc
       have hWs := (Value.WellFormed.adt_iff.mp hW).2.1
       have hWs' := (Value.WellFormed.cons_iff.mp hW').1
       simp only [Value.ClosedIn, Values.LC_iff] at hc
-      exact .adtStruct rfl rfl hd hlenα hone hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
+      exact .adtStruct rfl rfl hd hlenα hone hex hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
         (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
         ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _)

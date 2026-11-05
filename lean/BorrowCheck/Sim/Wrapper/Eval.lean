@@ -248,6 +248,7 @@ theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLB
   | deadMutBorrow hv => cases hv
   | cyclicMutLoan hv => cases hv
   | cyclicMutBorrow hv => cases hv
+  | pinnedMutBorrow hv => cases hv
   | virtualMutLoan hv => cases hv
   | fakeMutLoan hv => cases hv
   | shrLoan hv => cases hv

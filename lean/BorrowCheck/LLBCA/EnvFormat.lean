@@ -268,6 +268,8 @@ def Value.fmt : Value → String
     s!"CML {vis} {l} {lftSetFmt Α_c} {α} {τ_f} {τs}"
   | .cyclicMutBorrow l Α_c β τp_0 τp τc_0 τc vc =>
     s!"CMB {l} {lftSetFmt Α_c} {β} {τp_0} {τc_0} ({τp} | {τc}) {vc.fmt}"
+  | .pinnedMutBorrow l α₀ τp_0 τp τc vc =>
+    s!"PMB {l} {α₀} {τp_0} ({τp} | {τc}) {vc.fmt}"
   | .shrLoan vis l α v =>
     let inner := v.fmt
     s!"SL {vis} {l} {α} {if v.isAtom then inner else s!"({inner})"}"
@@ -289,8 +291,8 @@ def Value.fmt : Value → String
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
-  | .adt T n cons αs? τs vs =>
-    s!"Adt {T} {n} {cons} {αs?} {τs} ({String.intercalate ", " (vs.map Value.fmt)})"
+  | .adt T n cons αs? τs vs ηs ζ φ =>
+    s!"Adt {T} {n} {cons} {αs?} {τs} ({String.intercalate ", " (vs.map Value.fmt)}) {ηs} {ζ} {φ}"
   | .bot v τ =>
     let inner := match v with | none => "∅" | some w => w.fmt
     s!"⊥({inner}, {τ})"

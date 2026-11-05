@@ -75,8 +75,8 @@ theorem source_matchPlace_cons
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.cons T c τs υs)) :
     ∃ (cons : Bool) (αs : Option (List (Option Lifetime)))
-      (τs' : List BC.Value) (vs : List Value) (π_v : Path),
-      Place Γ E p .immut (.adt T c cons αs τs' vs) π_v := by
+      (τs' : List BC.Value) (vs : List Value) (π_v : Path) (ζ : Option BC.Lifetime) (φ : Bool),
+      Place Γ E p .immut (.adt T c cons αs τs' vs [] ζ φ) π_v := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ

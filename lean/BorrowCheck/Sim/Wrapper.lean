@@ -71,13 +71,32 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
 /-- The LLBCα wrapper environment satisfies the BC → LLBCα simulation invariant. -/
 theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     LLBCA.Env.SimInvariant D LLBCA.TyVarCtx.empty BC.LftCtx.empty [] wrapperLLBCAEnv := by
+  have hh : wrapperLLBCAEnv.hidden = [] := by
+    simp [wrapperLLBCAEnv, LLBCA.Env.hidden, LLBCA.Env.bindings, LLBCA.Value.hidden]
   refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
-    wrapperLLBCAEnv_borrowDepAcyclic⟩
+    wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm
-  · intro p hp
+  · intro b v hp
     simp [wrapperLLBCAEnv, LLBCA.Env.outFrames, LLBCA.Env.bindings] at hp
+  rotate_right 3
+  · rw [LLBCA.Env.consAnonList_nil]
+    intro x v hm
+    simp [hh]
+  · rw [LLBCA.Env.consAnonList_nil]
+    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c h
+    cases wrapperLLBCAEnv_read h
+  · rw [LLBCA.Env.consAnonList_nil]
+    intro π_b ℓ α₀ α τ_p_0 τ_p w h
+    cases wrapperLLBCAEnv_read h.1
+  · rw [LLBCA.Env.consAnonList_nil]
+    refine ⟨by rw [hh]; exact List.nodup_nil, by simp [hh], fun _ _ _ => by simp [hh], ?_⟩
+    intro b v hm
+    simp only [wrapperLLBCAEnv, LLBCA.Env.bindings, List.filterMap_cons, List.filterMap_nil,
+      List.mem_singleton, Prod.mk.injEq] at hm
+    obtain ⟨-, rfl⟩ := hm
+    trivial
 
 /-- The LLBCα wrapper environment satisfies the LLBCα → LLBC simulation
     invariant and converts to the LLBC wrapper environment. -/

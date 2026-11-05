@@ -49,7 +49,7 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       exact ih _ (List.getElem_mem hi') hc hEnv
         (hr.append (.fieldTuple rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl)))
         (by simpa using hn) (he.get hi' hi)
-  | @adt Ω v Τ n cons αs τs vs hv hm ih =>
+  | @adt Ω v Τ n cons αs τs vs _ _ _ hv hm ih =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv
       rw [ToLLBC.cases_iff] at he
@@ -62,6 +62,12 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
         (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl)))
         (by simpa using hn) (he.get hi' hi)
   | mutBorrow hv =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨wc, rfl, he⟩ := he
+      exact .mutBorrow rfl
+  | pinnedMutBorrow hv =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv
       rw [ToLLBC.cases_iff] at he

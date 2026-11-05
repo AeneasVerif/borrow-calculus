@@ -21,7 +21,7 @@ theorem MatchPreparation.read_crl
     obtain ⟨ts, c, rfl⟩ := hp
     obtain ⟨d, rfl, hd⟩ := h.invert
     exact ⟨ts, d, rfl⟩
-  have hc {v w} (h : CyclicRepr D Δ Γ v w)
+  have hc {Γ_s v w} (h : CyclicRepr D Δ Γ_s v w)
       (hp : ∃ ts c, v = .cyclicResLoan vis ℓ Α_c b₀ β future ts c) :
       ∃ ts c, w = .cyclicResLoan vis ℓ Α_c b₀ β future ts c := by
     obtain ⟨ts, c, rfl⟩ := hp
@@ -47,7 +47,7 @@ theorem MatchPreparation.read_crb
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨p', ts', rfl, hp, hviews⟩ := hv.invert
-      exact ⟨p', ts', hr', hp⟩
+      exact ⟨p', ts', hr', hp.mono (BC.Ctx.Le.extend_nil Γ _)⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨p₀, ts₀, hr₀, hp₀⟩ := ih₀ hinv hr
       obtain ⟨p₁, ts₁, hr₁, hp₁⟩ := ih₁ (h₀.refinement.preserves hinv) hr₀
@@ -72,10 +72,10 @@ theorem PlaceEval.crb_step
     {T : String} {n : Nat} {cons : Bool} {as : Option (List (Option Lifetime))}
     {args : List BC.Value} {vs : List Value}
     (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix) (.deref :: Q) .immut
-      (.adt T n cons as args vs) π) :
+      (.adt T n cons as args vs ηs ζ φ) π) :
     ∃ π_l vis β_l f ts current,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs) π := by
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs ηs ζ φ) π := by
   cases hp with
   | ifThenElse hv => cases hv
   | cyclicResBorrow hv hQ hk hl hp =>
@@ -83,6 +83,7 @@ theorem PlaceEval.crb_step
       exact ⟨_, _, _, _, _, _, hl, hp⟩
   | base hQ hv => cases hQ
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+  | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
   | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
@@ -122,8 +123,9 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     .transRule (htyped.toSharedRec)
       (.transRule (hbase₁.toSharedRec) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
-  have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hli htable himage hnew hcf
+  have hreflect := Value.source_constructor_reflection_lower hwf₁
+    (by simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.not_live)
+    hi₁.borrowDepAcyclic hwread hli htable himage hnew hcf
   obtain ⟨base₂, suffix₂, hr₂, -⟩ := hsnap.preparation.read_crb hi₁ hr₁
   obtain ⟨loanSame, hloanSame, hstar⟩ := hloan₁.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hstar

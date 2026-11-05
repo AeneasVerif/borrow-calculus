@@ -61,6 +61,13 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModComp D v_c v'_c →
       v' = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
       EqModComp D v v'
+  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ_p τ'_p τ_c τ'_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
+      EqModComp D v_c v'_c →
+      v' = .pinnedMutBorrow ℓ α₀ τ_p_0 τ'_p τ'_c v'_c →
+      EqModComp D v v'
   | virtualMutLoan : ∀ {v v' w w' : Value} {α₀ α : Lifetime}
       {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
       v = .virtualMutLoan α₀ α w τ_f τ_s →
@@ -130,8 +137,8 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModComp D v_c v'_c → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
-      {υs υs' : List Value},
-      v = .adt Τ n cons αs? τs υs →
+      {υs υs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool},
+      v = .adt Τ n cons αs? τs υs ηs ζ φ →
       (cons = true ↔ αs? = none) →
       (cons' = true ↔ αs'? = none) →
       (∀ βs? ∈ [αs?, αs'?], ∀ γs, βs? = some γs →
@@ -140,7 +147,11 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
-      v' = .adt Τ n cons' αs'? τs' υs' →
+      (cons ≠ cons' → ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n = []) →
+      (ηs ≠ [] → cons = false ∧ cons' = false) →
+      φ' = (φ && !cons') →
+      ζ' = (if cons' then none else ζ) →
+      v' = .adt Τ n cons' αs'? τs' υs' ηs ζ' φ' →
       EqModComp D v v'
   | fnPtr : ∀ {v v' : Value} {f : String}
       {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 : BC.Value},
@@ -201,6 +212,7 @@ attribute [docRule "MutableBorrow"] EqModComp.mutBorrow
 attribute [docRule "DeadMutableBorrow"] EqModComp.deadMutBorrow
 attribute [docRule "CyclicMutableLoan"] EqModComp.cyclicMutLoan
 attribute [docRule "CyclicMutableBorrow"] EqModComp.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] EqModComp.pinnedMutBorrow
 attribute [docRule "VirtualMutableLoan"] EqModComp.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] EqModComp.fakeMutLoan
 attribute [docRule "SharedLoan"] EqModComp.shrLoan

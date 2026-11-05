@@ -187,10 +187,11 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             | false =>
                 obtain ⟨lfts, he, hlfts, htypes⟩ := hfrozen.2 rfl
                 subst αs
-                obtain ⟨Td, hd, hshape, hα, ht, _⟩ := hwf.1
+                have hargs := Value.WellFormed.adt_args hwf
+                obtain ⟨Td, hd, hshape, hα, ht, _⟩ := hwf
                 have hheader : BC.Value.WellFormedL D Δ.toBC (.adt T lfts τs) :=
                   BC.Value.WellFormedL.adt_iff.mpr
-                    ⟨⟨Td, hd, by simpa using (hα lfts rfl).symm, ht.symm⟩, fun τ hτ => (hwf.2.2 τ hτ).toL⟩
+                    ⟨⟨Td, hd, by simpa using (hα lfts rfl).symm, ht.symm⟩, fun τ hτ => (hargs τ hτ).toL⟩
                 simp only [Value.Endable]
                 exact ⟨lfts, rfl, BCValueAllFrozenDeep.endable hgroup hheader
                   (by
@@ -205,7 +206,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
                 simp only [Value.Endable]
                 intro v hmem
                 obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
-                refine ih ?_ (Values.WellFormed.get hwf.2.1 i hi)
+                refine ih ?_ (Values.WellFormed.get (Value.WellFormed.adt_values hwf) i hi)
                   (Values.Frozen.get hfrozen.1 i hi)
                 have hchild := Values.getElem_sizeOf_lt vs i hi
                 simp only [Value.adt.sizeOf_spec] at hsize
@@ -259,6 +260,16 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             simp only [BCValueAllFrozenDeep]
             exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
                 BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1, hfrozen.2.2.2.2.1⟩
+        | pinnedMutBorrow _ _ τ_p_0 τ_p τ_c v =>
+            /- `Value.Endable` of a pinned mutable borrow is the BC endability
+               of its view `mut_borrow ∅ τ_p τ_c`, all of whose components are
+               frozen. -/
+            simp only [Value.Endable]
+            refine BCValueAllFrozenDeep.endable hgroup
+              (BC.Value.WellFormedL.mutBorrow_iff.mpr
+                ⟨hwf.2.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.toL⟩) ?_
+            simp only [BCValueAllFrozenDeep]
+            exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.1⟩
         | virtualMutLoan _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
@@ -415,6 +426,8 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
               ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simpa only [Value.Endable, Value.toBC] using hend
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+          simpa only [Value.Endable, Value.toBC] using hend
       | virtualMutLoan α₀ α inner τ_f τs =>
           simpa only [Value.Endable, Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
               ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
@@ -478,7 +491,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
           | false =>
               cases αs with
               | none =>
-                  obtain ⟨Td, hd, hshape, _⟩ := hwf.1
+                  obtain ⟨Td, hd, hshape, _⟩ := hwf
                   simp at hshape
               | some αs =>
                   simp only [Value.Endable]
@@ -490,7 +503,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
               intro i hi
               have hi' : i < (vs.map Value.toBC).length := by
                 simpa only [List.length_map] using hi
-              apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf.2.1 i hi) ?_ rfl
+              apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf.adt_values i hi) ?_ rfl
               · have hlt := Values.getElem_sizeOf_lt vs i hi
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
@@ -587,6 +600,8 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
             simpa only [Value.toBC, Value.Endable] using hend
+        | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+            simpa only [Value.toBC, Value.Endable] using hend
         | virtualMutLoan α₀ α w τ_f τs =>
             simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
                 ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
@@ -652,7 +667,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 simp only [Value.box.sizeOf_spec] at hsize
                 omega) hwf hend
         | adt T index cons αs τs vs =>
-            obtain ⟨_, hvs, _⟩ := hwf
+            have hvs := hwf.adt_values
             cases cons with
             | false =>
                 simp only [Value.Endable] at hend

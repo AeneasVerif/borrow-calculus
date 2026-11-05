@@ -12,13 +12,14 @@ namespace BorrowCheck.LLBCA
 def Value.operandNodes : Value → Nat
   | .bot none _ => 0
   | .var _ v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ _ _ v
+  | .pinnedMutBorrow _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
   | .bot (some v) _
   | .ifThenElse _ _ v _ _ =>
       1 + v.operandNodes
-  | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => 1 + (vs.map Value.operandNodes).sum
   | _ => 1
 termination_by v => sizeOf v
 
@@ -35,6 +36,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => simp [Value.operandNodes] at h
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v => simp [Value.operandNodes] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
       simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h
@@ -99,6 +101,11 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       have hi := ih (hr.after_child rfl) hn
       simp only [Value.operandNodes]
       omega
+  | pinnedMutBorrow hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      have hi := ih (hr.after_child rfl) hn
+      simp only [Value.operandNodes]
+      omega
   | virtualMutLoan hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hn
@@ -125,7 +132,7 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       have hs := sum_set_eq (v' := vi') Value.operandNodes hg
       simp only [Value.operandNodes]
       omega
-  | @fieldAdt v new out vi vi' T tag cons αs τs vs i P Q hv hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs τs vs _ _ _ i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child hg) hn
       have hs := sum_set_eq (v' := vi') Value.operandNodes hg
@@ -679,7 +686,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hstack := hevol.2.1
       have hfieldEq :
           T_d.fieldTypes n T_d.emptyLftArgs
-            (τs.map (BC.Value.subst Δ.layoutSubst)) =
+            (τs.map (BC.Value.subst Δ.layoutSubst)) (T_d.emptyExistsArgs n) =
           τf.map (BC.Value.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst h.declsWf hd (by omega), heq]
       have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen
@@ -765,7 +772,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun i hi hs => ((hsteps i hi).weak_preserves hs).1) ih h₀ hEnv₀
       have hfieldEq :
           T_d.fieldTypes n T_d.emptyLftArgs
-            (τs.map (BC.Value.subst Δ.layoutSubst)) =
+            (τs.map (BC.Value.subst Δ.layoutSubst)) (T_d.emptyExistsArgs n) =
           τf.map (BC.Value.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst h.1.declsWf hd (by omega), heq]
       have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen

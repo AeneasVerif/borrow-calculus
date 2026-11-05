@@ -43,6 +43,8 @@ noncomputable def Value.pendingCount
       (if (¬ BC.LftLive Γ α₀) then 1 else 0) +
       (if (¬ BC.LftLiveOpt Γ α) then 1 else 0) +
       v.pendingCount Γ
+  | .pinnedMutBorrow _ α₀ _ _ _ v =>
+      (if (¬ BC.LftLive Γ α₀) then 1 else 0) + v.pendingCount Γ
   | .deadMutBorrow α _ _ _ _ =>
       if (¬ BC.LftLiveOpt Γ α) then 1 else 0
   -- A cyclic mutable loan has no initial lifetime (its borrow has ended) and
@@ -72,7 +74,7 @@ noncomputable def Value.pendingCount
   | .box v => v.pendingCount Γ
   -- The lifetime parameters of an ADT designate no loan or borrow, so only the
   -- fields can hold a pending obligation (mirrors `Value.noLifetimeFor`).
-  | .adt _ _ _ _ _ vs => Values.pendingCount Γ vs
+  | .adt _ _ _ _ _ vs _ _ _ => Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
   | .ifThenElse _ _ v _ _ => v.pendingCount Γ
@@ -226,6 +228,13 @@ private theorem Values.noLifetimeFor_noHardPending_of
         by_cases! hβ : (¬ BC.LftLiveOpt Γ β)
         · simp [Value.pendingCount, Value.noLifetimeFor, hβ]
         · simp [Value.pendingCount, Value.noLifetimeFor, hβ, hi]
+    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+        have hi := ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) rfl
+        by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα₀]
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα₀, hi]
     | virtualMutLoan α₀ α w τ_f τs =>
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -286,30 +295,24 @@ private theorem Values.noLifetimeFor_noHardPending_of
               simp [Value.depth] at hdepth ⊢
               omega) rfl
 
+/-- The pending count of an environment vanishes exactly when every binding has no
+    lifetime left to end in `Γ`. -/
+theorem Env.pendingCount_eq_zero_bindings
+    {Γ : BC.LftCtx} {Ω : Env} :
+    Ω.pendingCount Γ = 0 ↔ ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ := by
+  unfold Env.pendingCount
+  induction Ω.bindings with
+  | nil => simp
+  | cons p ps ih =>
+      simp only [List.map_cons, List.sum_cons, Nat.add_eq_zero_iff, List.mem_cons,
+        forall_eq_or_imp]
+      rw [Value.pendingCount_eq_zero, ih]
+
+/-- `no_lifetime_for(Γ, Ω)` checks the bindings in `Γ ∪ {hidden(Ω), ∅}`. -/
 @[simp] theorem Env.pendingCount_eq_zero
     {Γ : BC.LftCtx} {Ω : Env} :
-    Ω.pendingCount Γ = 0 ↔ Ω.noLifetimeFor Γ := by
-  cases Ω with
-  | mk elems =>
-      induction elems with
-      | nil =>
-          simp [Env.pendingCount, Env.noLifetimeFor]
-      | cons e es ih =>
-          cases e with
-          | frame =>
-              simpa [Env.pendingCount, Env.noLifetimeFor] using ih
-          | binding b v =>
-              simp only [Env.pendingCount, Env.bindings_cons_binding,
-                List.map_cons, List.sum_cons, Nat.add_eq_zero_iff,
-                Env.noLifetimeFor, List.mem_cons]
-              rw [Value.pendingCount_eq_zero]
-              constructor
-              · rintro ⟨hp, hps⟩ q (rfl | hq)
-                · exact hp
-                · exact (ih.mp hps) q hq
-              · intro hall
-                exact ⟨hall (b, v) (Or.inl rfl),
-                  ih.mpr (fun q hq => hall q (Or.inr hq))⟩
+    Ω.pendingCount (Γ.extend Ω.hidden []) = 0 ↔ Ω.noLifetimeFor Γ :=
+  Env.pendingCount_eq_zero_bindings
 
 private theorem Value.noLifetimeFor_noHardPending
     {Γ : BC.LftCtx} :
@@ -387,6 +390,11 @@ private theorem Value.noLifetimeFor_noHardPending
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2 rfl
+    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact ⟨hnone.1, ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) hnone.2 rfl⟩
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         exact ⟨hnone.1, hnone.2.1, ih w.depth (by
@@ -466,6 +474,9 @@ inductive Value.PendingHead
   | mutBorrowCurrent :
       target = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
+  | pinnedMutBorrowFixed :
+      target = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v →
+      (¬ BC.LftLive Γ α₀) → PendingHead Γ target
   | deadMutBorrow :
       target = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
@@ -503,6 +514,7 @@ inductive Value.PendingHead
 def Value.PendingHead.InnerFree
     (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ _ _ _ _ v => v.pendingCount Γ = 0
+  | .pinnedMutBorrow _ _ _ _ _ v => v.pendingCount Γ = 0
   | .virtualMutLoan _ _ v _ _ => v.pendingCount Γ = 0
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v =>
       v.pendingCount Γ = 0
@@ -677,6 +689,20 @@ private theorem Value.pendingCount_pos_ready_read
           · exact ⟨[], _, .base rfl rfl,
               .cyclicMutBorrow rfl hβ, trivial⟩
           · simp [Value.pendingCount, hβ, hw0] at hpos
+    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w =>
+        by_cases hw : 0 < w.pendingCount Γ
+        · obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih w.depth (by
+              simp [Value.depth] at hdepth ⊢
+              omega) hw rfl
+          exact ⟨.deref :: Q, r,
+            .pinnedMutBorrow rfl rfl hr, hp, hf⟩
+        · have hw0 : w.pendingCount Γ = 0 :=
+            Nat.eq_zero_of_not_pos hw
+          by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
+          · exact ⟨[], _, .base rfl rfl,
+              .pinnedMutBorrowFixed rfl hα₀, hw0⟩
+          · simp [Value.pendingCount, hα₀, hw0] at hpos
     | virtualMutLoan α₀ α w τ_f τs =>
         by_cases hw : 0 < w.pendingCount Γ
         · obtain ⟨Q, r, hr, hp, hf⟩ :=
@@ -814,6 +840,8 @@ private noncomputable def Value.pendingCountAt
       | .box v, .deref => v.pendingCountAt Γ P
       | .mutBorrow _ _ _ _ _ v, .deref =>
           v.pendingCountAt Γ P
+      | .pinnedMutBorrow _ _ _ _ _ v, .deref =>
+          v.pendingCountAt Γ P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.pendingCountAt Γ P
       | .virtualMutLoan _ _ v _ _, .loan =>
@@ -830,7 +858,7 @@ private noncomputable def Value.pendingCountAt
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
@@ -856,7 +884,7 @@ private theorem Read.pendingCountAt
       subst hP
       exact ih
   | derefBox hv hP hinner ih
-  | derefMutBorrow hv hP hinner ih
+  | derefMutBorrow hv hP hinner ih | pinnedMutBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -930,7 +958,7 @@ private theorem Write.pendingCount_balance
       simp only [Value.pendingCount, Value.pendingCountAt]
       omega
   | derefBox hv hP hout hinner ih
-  | derefMutBorrow hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih | pinnedMutBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
@@ -950,7 +978,7 @@ private theorem Write.pendingCount_balance
       have hlist := Values.pendingCount_set_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -1080,6 +1108,8 @@ private noncomputable def Value.hardCountAt
       | .box v, .deref => v.hardCountAt Γ P
       | .mutBorrow _ _ _ _ _ v, .deref =>
           v.hardCountAt Γ P
+      | .pinnedMutBorrow _ _ _ _ _ v, .deref =>
+          v.hardCountAt Γ P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.hardCountAt Γ P
       | .virtualMutLoan _ _ v _ _, .loan =>
@@ -1096,7 +1126,7 @@ private noncomputable def Value.hardCountAt
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
@@ -1122,7 +1152,7 @@ private theorem Read.hardCountAt
       subst hP
       exact ih
   | derefBox hv hP hinner ih
-  | derefMutBorrow hv hP hinner ih
+  | derefMutBorrow hv hP hinner ih | pinnedMutBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -1200,7 +1230,7 @@ private theorem Write.hardCount_balance
       simp [Value.hardCountAt]
       omega
   | derefBox hv hP hout hinner ih
-  | derefMutBorrow hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih | pinnedMutBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
@@ -1220,7 +1250,7 @@ private theorem Write.hardCount_balance
       have hlist := Values.hardCount_set_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

@@ -47,9 +47,8 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     Subtype D Δ Γ Α Λ v v' := by
   revert Λ
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Α Λ' v v' _ =>
+    (motive := fun Α Λ' v v' _ =>
       ∀ Λ, Λ ⊆ Λ' → Subtype D Δ Γ Α Λ v v')
-    (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -77,6 +76,10 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .cyclicMutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
+  case pinnedMutBorrow =>
+    intros
+    subst_vars
+    exact .pinnedMutBorrow rfl rfl (by assumption) (by assumption)
   case cyclicMutLoan =>
     intros
     subst_vars
@@ -176,11 +179,11 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       hhidden
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
-    intro Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs'
-      hv hv' hshape hshape' hlenτ hcompat hsub hlen hsubs htyped ih Λ hΛ
+    intro Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs' ηs ζ ζ' φ φ'
+      hv hv' hshape hshape' hlenτ hcompat hsub hη hφ hζ hex hlen hsubs htyped ih Λ hΛ
     subst v
     subst v'
-    exact .adt rfl rfl hshape hshape' hlenτ hcompat hsub hlen
+    exact .adt rfl rfl hshape hshape' hlenτ hcompat hsub hη hφ hζ hex hlen
       (fun k hk =>
         ih k hk
           ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
@@ -197,10 +200,9 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case ifThenElse =>
     intro Α Λ' source target v v' s b τ_i_0 τ τ' hsource htarget hsub hτ ih Λ hΛ
     exact .ifThenElse hsource htarget (ih Λ hΛ) hτ
-  case lit => intros; trivial
   case resLoan =>
     intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
-      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
+      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih Λ hΛ
     exact .resLoan hv hv' ha hb hp
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht hvis
   case resBorrow =>
@@ -238,29 +240,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case activatedResBorrowRight =>
     intros
     exact .activatedResBorrowRight (by assumption) (by assumption)
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case adt => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case fnPtr => intros; trivial
-  case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}
@@ -320,6 +299,177 @@ theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 
 /-! ### DocGen annotations -/
 attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLeftRule
+
+/-- Recursion on LLBCα forgettability at a fixed lifetime context `Γ`, with a motive that
+    does not depend on the derivation. `Forgettable-Adt` checks the fields in the extended
+    context `Γ_h`, so its case receives induction hypotheses for the fields only under
+    `Γ_h = Γ`; every other recursive premise stays at `Γ`. -/
+theorem Forgettable.recFixed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {motive : BC.LftSet → Bool → Value → Prop}
+    (var : ∀ {Α : BC.LftSet} {inside : Bool} {v v_inner : Value} {name : String},
+      v = .var name v_inner → TyVarForget Δ name → motive Α inside v)
+    (lit : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {q : Option (SymbolId × Bool)}
+      {lv : Literal}, v = .lit q lv → motive Α inside v)
+    (deadMutBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) → motive Α inside v)
+    (mutLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {vis : Bool} {ℓ : LoanId}
+      {β₀ β : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .mutLoan vis ℓ β₀ β τ_f τ_seq →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
+      motive Α inside v)
+    (cyclicMutLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {vis : Bool}
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_f : BC.Value}
+      {τ_seq : List BC.Value},
+      v = .cyclicMutLoan vis ℓ Α_c β τ_f τ_seq →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan β (latestFuture τ_f τ_seq)) →
+      motive Α inside v)
+    (cyclicMutBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v v_c : Value} {ℓ : LoanId}
+      {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
+      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true τ_c →
+      motive Α inside v)
+    (pinnedMutBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v v_c : Value} {ℓ : LoanId}
+      {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
+      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ none Α) true τ_c →
+      motive Α inside v)
+    (virtualMutLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_inner : Value}
+      {β₀ β : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan β₀ β v_inner τ_f τ_seq →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
+      Forgettable D Δ Γ Α inside v_inner → motive Α inside v_inner → motive Α inside v)
+    (fakeMutLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_inner : Value}
+      {β : Option Lifetime},
+      v = .fakeMutLoan β v_inner → (inside = true ∨ LftDead Γ β) →
+      Forgettable D Δ Γ Α inside v_inner → motive Α inside v_inner → motive Α inside v)
+    (shrLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_inner : Value} {vis : Bool}
+      {ℓ : LoanId} {β : Option Lifetime},
+      v = .shrLoan vis ℓ β v_inner →
+      (vis = true → inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
+      Forgettable D Δ Γ (if vis = true then insert β Α else Α) inside v_inner →
+      motive (if vis = true then insert β Α else Α) inside v_inner → motive Α inside v)
+    (shrBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {ℓ : LoanId}
+      {β₀ : Lifetime} {τ₀ : BC.Value} {β : Option Lifetime} {τ : BC.Value},
+      v = .shrBorrow ℓ β₀ τ₀ β τ → motive Α inside v)
+    (deadShrBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {β : Option Lifetime}
+      {τ₀ τ : BC.Value}, v = .deadShrBorrow β τ₀ τ → motive Α inside v)
+    (resBorrow : ∀ {Α : BC.LftSet} {inside res : Bool} {v : Value} {ℓ : LoanId}
+      {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
+      {τs : List BC.Value},
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
+      motive Α inside v)
+    (activatedResBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v v_b : Value}
+      {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      BC.Forgettable D Δ.toBC Γ Α inside (.resBorrow α τ_p β τ_f) →
+      Forgettable D Δ Γ Α inside v_b → motive Α inside v_b → motive Α inside v)
+    (cyclicResBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {ℓ : LoanId}
+      {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value}
+      {τs : List BC.Value},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
+      motive Α inside v)
+    (resLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_c : Value} {res vis : Bool}
+      {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+      {τs : List BC.Value},
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p →
+      Forgettable D Δ Γ (BC.LftSet.filterLe Γ α Α) true v_c →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan β (latestFuture τ_f τs)) →
+      motive (BC.LftSet.filterLe Γ α Α) true v_c → motive Α inside v)
+    (activatedResLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_l : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      BC.Forgettable D Δ.toBC Γ Α inside (.resLoan α τ_p τ_c β τ_f) →
+      Forgettable D Δ Γ Α inside v_l → motive Α inside v_l → motive Α inside v)
+    (cyclicResLoan : ∀ {Α : BC.LftSet} {inside : Bool} {v v_c : Value} {vis : Bool}
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value},
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
+      BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan (some β) (latestFuture τ_f τs)) →
+      motive Α inside v)
+    (box : ∀ {Α : BC.LftSet} {inside : Bool} {v v_inner : Value},
+      v = .box v_inner → Forgettable D Δ Γ Α true v_inner → motive Α true v_inner →
+      motive Α inside v)
+    (bot : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {v_inner : Option Value}
+      {τ : BC.Value}, v = .bot v_inner τ → motive Α inside v)
+    (fnPtr : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {f : String}
+      {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 → motive Α inside v)
+    (tuple : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {vs : List Value},
+      v = .tuple vs →
+      (∀ i (hi : i < vs.length), Forgettable D Δ Γ Α inside vs[i]) →
+      (∀ i (hi : i < vs.length), motive Α inside vs[i]) → motive Α inside v)
+    (mutBorrow : ∀ {Α : BC.LftSet} {inside : Bool} {v v_c : Value} {ℓ : LoanId}
+      {β₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
+      BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_p →
+      Forgettable D Δ Γ (BC.LftSet.filterLe Γ β Α) true v_c →
+      motive (BC.LftSet.filterLe Γ β Α) true v_c → motive Α inside v)
+    (adt : ∀ {Α : BC.LftSet} {inside : Bool} {v : Value} {T : String} {T_d : BC.TypeDecl}
+      {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+      {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {Γ_h : LftCtx},
+      v = .adt T n cons αs? τs vs ηs ζ φ →
+      D.HasTypeDecl T T_d →
+      (cons = true ↔ αs? = none) →
+      T_d.typeVars.length = τs.length →
+      n < T_d.constructors.length →
+      vs.length = (T_d.ctor n).fields.length →
+      (cons = false ∧ φ = false →
+        ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
+          BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
+      Γ_h = Γ.extend ηs
+        (ζ.toList.flatMap fun ζ => ηs.map fun η => (⟨some ζ, some η⟩ : BC.LftOptConstraint)) →
+      (∀ k (hk : k < vs.length), Forgettable D Δ Γ_h Α inside vs[k]) →
+      (∀ k (hk : k < vs.length), Γ_h = Γ → motive Α inside vs[k]) →
+      motive Α inside v)
+    (ifThenElse : ∀ {Α : BC.LftSet} {inside : Bool} {source v : Value} {s : SymbolId}
+      {b : Bool} {τ_i_0 τ : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
+      Forgettable D Δ Γ Α inside v → BC.Forgettable D Δ.toBC Γ Α inside τ →
+      motive Α inside v → motive Α inside source)
+    {Α : BC.LftSet} {inside : Bool} {v : Value} (t : Forgettable D Δ Γ Α inside v) :
+    motive Α inside v := by
+  suffices h : ∀ Γ', Forgettable D Δ Γ' Α inside v → Γ' = Γ → motive Α inside v from
+    h Γ t rfl
+  intro Γ' t'
+  clear t
+  induction t' with
+  | var hv h => intro hΓ; subst hΓ; exact var hv h
+  | lit hv => intro hΓ; subst hΓ; exact lit hv
+  | deadMutBorrow hv h => intro hΓ; subst hΓ; exact deadMutBorrow hv h
+  | mutLoan hv h => intro hΓ; subst hΓ; exact mutLoan hv h
+  | cyclicMutLoan hv h => intro hΓ; subst hΓ; exact cyclicMutLoan hv h
+  | cyclicMutBorrow hv h₁ h₂ => intro hΓ; subst hΓ; exact cyclicMutBorrow hv h₁ h₂
+  | pinnedMutBorrow hv h₁ h₂ => intro hΓ; subst hΓ; exact pinnedMutBorrow hv h₁ h₂
+  | virtualMutLoan hv h₁ h₂ ih =>
+      intro hΓ; subst hΓ; exact virtualMutLoan hv h₁ h₂ (ih rfl)
+  | fakeMutLoan hv h₁ h₂ ih => intro hΓ; subst hΓ; exact fakeMutLoan hv h₁ h₂ (ih rfl)
+  | shrLoan hv h₁ h₂ ih => intro hΓ; subst hΓ; exact shrLoan hv h₁ h₂ (ih rfl)
+  | shrBorrow hv => intro hΓ; subst hΓ; exact shrBorrow hv
+  | deadShrBorrow hv => intro hΓ; subst hΓ; exact deadShrBorrow hv
+  | resBorrow hv h => intro hΓ; subst hΓ; exact resBorrow hv h
+  | activatedResBorrow hv h₁ h₂ ih =>
+      intro hΓ; subst hΓ; exact activatedResBorrow hv h₁ h₂ (ih rfl)
+  | cyclicResBorrow hv h => intro hΓ; subst hΓ; exact cyclicResBorrow hv h
+  | resLoan hv h₁ h₂ h₃ ih => intro hΓ; subst hΓ; exact resLoan hv h₁ h₂ h₃ (ih rfl)
+  | activatedResLoan hv h₁ h₂ ih =>
+      intro hΓ; subst hΓ; exact activatedResLoan hv h₁ h₂ (ih rfl)
+  | cyclicResLoan hv h => intro hΓ; subst hΓ; exact cyclicResLoan hv h
+  | box hv h ih => intro hΓ; subst hΓ; exact box hv h (ih rfl)
+  | bot hv => intro hΓ; subst hΓ; exact bot hv
+  | fnPtr hv => intro hΓ; subst hΓ; exact fnPtr hv
+  | tuple hv h ih => intro hΓ; subst hΓ; exact tuple hv h (fun i hi => ih i hi rfl)
+  | mutBorrow hv h₁ h₂ ih => intro hΓ; subst hΓ; exact mutBorrow hv h₁ h₂ (ih rfl)
+  | adt hv hd hshape hlenτ hn hlenvs hclause hΓh hfields ih =>
+      intro hΓ; subst hΓ; exact adt hv hd hshape hlenτ hn hlenvs hclause hΓh hfields ih
+  | ifThenElse hv h₁ h₂ ih => intro hΓ; subst hΓ; exact ifThenElse hv h₁ h₂ (ih rfl)
 
 end BorrowCheck.LLBCA
 

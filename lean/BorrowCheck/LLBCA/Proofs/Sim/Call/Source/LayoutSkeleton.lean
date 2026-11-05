@@ -270,6 +270,43 @@ theorem BC.Value.LayoutEquivalent.allValid_iff {D : BorrowCheck.BC.DeclCtx} {v w
     v.AllValidLifetimes Γ ↔ w.AllValidLifetimes Γ := by
   rw [BC.Value.allValid_skel v, BC.Value.allValid_skel w, BC.Value.LayoutEquivalent.skel_eq h]
 
+/-- The free lifetimes only depend on the skeleton. -/
+theorem BC.Value.lifetimes_skel (τ : BC.Value) : (BC.Value.skel τ).lifetimes = τ.lifetimes := by
+  have hlist : ∀ {τs : List BC.Value}, (∀ τ ∈ τs, (BC.Value.skel τ).lifetimes = τ.lifetimes) →
+      ∀ acc : Finset Lifetime,
+        (τs.map BC.Value.skel).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
+          τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
+    intro τs ih
+    induction τs with
+    | nil => intro acc; rfl
+    | cons τ τs ihs =>
+        intro acc
+        simp only [List.map_cons, List.foldl_cons, ih τ (List.mem_cons_self ..)]
+        exact ihs (fun τ hτ => ih τ (List.mem_cons_of_mem _ hτ)) _
+  induction τ using BorrowCheck.BC.Value.induct with
+  | lit | var | symbolic | bot => simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes]
+  | tuple τs ih => simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, hlist ih]
+  | mutBorrow α p c ihp ihc =>
+      simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, ihp, ihc]
+  | shrBorrow α p ih | mutLoan α p ih | shrLoan α p ih | box p ih =>
+      simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, ih]
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, ihp, ihc, ihf]
+  | ifThenElse s a b iha ihb =>
+      simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, iha, ihb]
+  | adt T αs τs ih => simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, hlist ih]
+  | cons T n ts υs _ ihυ => simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, hlist ihυ]
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BC.Value.skel, BorrowCheck.BC.Value.lifetimes, hlist ihs, ih]
+
+/-- Layout-equivalent types have the same free lifetimes. -/
+theorem BC.Value.LayoutEquivalent.lifetimes_eq {D : BorrowCheck.BC.DeclCtx} {v w : BC.Value}
+    (h : BorrowCheck.BC.Value.LayoutEquivalent D v w) : v.lifetimes = w.lifetimes := by
+  rw [← BC.Value.lifetimes_skel v, ← BC.Value.lifetimes_skel w,
+    BC.Value.LayoutEquivalent.skel_eq h]
+
 /-- Liveness only depends on the skeleton. -/
 theorem BC.Value.allLive_skel :
     ∀ (τ : BC.Value) {Γ : BC.LftCtx},

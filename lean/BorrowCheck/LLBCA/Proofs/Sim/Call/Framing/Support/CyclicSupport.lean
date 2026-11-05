@@ -40,7 +40,7 @@ theorem snapshot_binding_provenance
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : Ω.SnapshotTable D Δ Γ bases)
+    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) :
     List.Forall₂ (fun p q : Binder × Value =>
       ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
@@ -84,13 +84,13 @@ theorem cyclic_snapshot_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : Ω.SnapshotTable D Δ Γ bases) :
+    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases) :
     PreparationSupport Ω (Ω.cyclicSnapshot bases) := by
   refine ⟨fun Γ₀ hvars => (snapshot_binding_provenance hinv htable hvars).2, ?_⟩
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
-      Read b.2 Q (.var name w) → w.Frozen Γ := by
+      Read b.2 Q (.var name w) → w.Frozen (Γ.extend Ω.hidden []) := by
     intro b hb Q name w hr
     exact var_payload_frozen_of_wf (hwf.bindingsWf b hb) hr hwf.declsWf
   exact (snapshot_binding_provenance hinv htable hvars).1
@@ -99,7 +99,7 @@ theorem cyclic_snapshot_root_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : Ω.SnapshotTable D Δ Γ bases)
+    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases)
     (hl : Ω.lookup i = some v) :
     PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by

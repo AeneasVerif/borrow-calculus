@@ -389,7 +389,7 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 theorem EnvSubtype.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
     List.Forall₂
-      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Ω.loanSet p.2 p'.2)
+      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet p.2 p'.2)
       Ω.bindings Ω'.bindings :=
   EnvSubtypeAux.forall₂ Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h
     Finset.Subset.rfl

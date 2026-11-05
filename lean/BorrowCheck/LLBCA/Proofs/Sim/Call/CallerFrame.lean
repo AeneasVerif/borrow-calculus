@@ -65,12 +65,15 @@ def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :
           ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
-    destination — well formed and valid in the caller's context, with the
-    instantiated output type of `f` as BC view under the symbol map `ν`. -/
+    destination — well formed and valid in the caller's context extended with the
+    hidden lifetimes `X` of the environment holding it after the call
+    (`Γ ∪ {hidden(Ω), ∅}`), with the instantiated output type of `f` as BC view
+    under the symbol map `ν`. -/
 def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
     (v : Value) : Prop :=
-  v.WellFormed D Δ Γ ∅ ∧ v.AllValidLifetimes Γ ∧
+  (∃ X : List Lifetime,
+    v.WellFormed D Δ (Γ.extend X []) ∅ ∧ v.AllValidLifetimes (Γ.extend X [])) ∧
     ∀ f_d, D.HasFunDecl f f_d →
       v.toBCWithSymbols ν =
         BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) f_d.output
@@ -282,6 +285,9 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
       | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
+          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
+          exact ⟨h.1, ih (sizeOf w) (by simp at hsize; omega) h.2 rfl⟩
       | activatedResLoan α p c β f w =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
@@ -355,6 +361,9 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
       | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
           simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
+          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
+          exact ⟨h.1, ih (sizeOf w) (by simp at hsize; omega) h.2 rfl⟩
       | activatedResLoan α p c β f w =>
           simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl

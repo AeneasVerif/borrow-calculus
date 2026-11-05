@@ -61,6 +61,9 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | derefMutBorrow hv hP hk hi ih =>
       apply PlaceEval.derefMutBorrow hv hP hk
       simpa only [happend] using ih
+  | derefPinnedMutBorrow hv hP hk hi ih =>
+      apply PlaceEval.derefPinnedMutBorrow hv hP hk
+      simpa only [happend] using ih
   | derefMutBorrowDerefCapa hv hP hk hle hi ih =>
       apply PlaceEval.derefMutBorrowDerefCapa hv hP hk hle
       simpa only [happend] using ih
@@ -101,6 +104,62 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
       apply PlaceEval.fieldAdt hv hg hP
       simpa only [happend] using ih
 
+/-- Place evaluation only consults its lifetime context for the `γ ≤ α₀` side conditions of a
+    `deref γ` capability, so it moves to any context that keeps those inclusions. -/
+theorem PlaceEval.changeCtx {Γ Γ' : BC.LftCtx} {Ω : Env} {k : Capa}
+    (hle : ∀ {γ : Lifetime} {a b : Option Lifetime}, k = .deref γ →
+      BC.LftLe Γ a b → BC.LftLe Γ' a b)
+    {π π' : Path} {v v' : Value} {P : Projs}
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ' Ω π v P k v' π' := by
+  induction h with
+  | base hP hv => exact .base hP hv
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hle)
+  | derefBox hv hP _ ih => exact .derefBox hv hP (ih hle)
+  | derefMutBorrow hv hP hk _ ih => exact .derefMutBorrow hv hP hk (ih hle)
+  | derefPinnedMutBorrow hv hP hk _ ih =>
+      refine .derefPinnedMutBorrow hv hP ?_ (ih hle)
+      rcases hk with hk | ⟨γ, hk, hγ⟩
+      · exact .inl hk
+      · exact .inr ⟨γ, hk, hle hk hγ⟩
+  | derefMutBorrowDerefCapa hv hP hk hγ _ ih =>
+      exact .derefMutBorrowDerefCapa hv hP hk (hle hk hγ) (ih hle)
+  | derefShrBorrow hv hr hk _ ih =>
+      refine .derefShrBorrow hv hr ?_ (ih hle)
+      rcases hk with hk | ⟨γ, hk, hγ⟩
+      · exact .inl hk
+      · exact .inr ⟨γ, hk, hle hk hγ⟩
+  | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk (ih hle)
+  | enterVirtualMutLoan hv hk _ ih => exact .enterVirtualMutLoan hv hk (ih hle)
+  | enterFakeMutLoan hv _ ih => exact .enterFakeMutLoan hv (ih hle)
+  | cyclicMutLoan hv hr _ ih => exact .cyclicMutLoan hv hr (ih hle)
+  | enterReservedLoan hv hk _ ih =>
+      refine .enterReservedLoan hv ?_ (ih hle)
+      rcases hk with hk | hk | hk | ⟨γ, hk, hγ⟩
+      · exact .inl hk
+      · exact .inr (.inl hk)
+      · exact .inr (.inr (.inl hk))
+      · exact .inr (.inr (.inr ⟨γ, hk, hle hk hγ⟩))
+  | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hle)
+  | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hle)
+  | cyclicResBorrow hv hP hk hr _ ih =>
+      refine .cyclicResBorrow hv hP ?_ hr (ih hle)
+      rcases hk with hk | hk | hk | ⟨γ, hk, hγ⟩
+      · exact .inl hk
+      · exact .inr (.inl hk)
+      · exact .inr (.inr (.inl hk))
+      · exact .inr (.inr (.inr ⟨γ, hk, hle hk hγ⟩))
+  | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hle)
+  | fieldTuple hv hg hP _ ih => exact .fieldTuple hv hg hP (ih hle)
+  | fieldAdt hv hg hP _ ih => exact .fieldAdt hv hg hP (ih hle)
+
+/-- `PlaceEval.changeCtx` for a capability other than `deref γ`. -/
+theorem PlaceEval.changeCtx_of_ne_deref {Γ Γ' : BC.LftCtx} {Ω : Env} {k : Capa}
+    (hk : ∀ γ, k ≠ .deref γ) {π π' : Path} {v v' : Value} {P : Projs}
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ' Ω π v P k v' π' :=
+  h.changeCtx fun he _ => (hk _ he).elim
+
 /-- Place evaluation transported backwards along a path relation `R old new`
     compatible with extension: every jump target of the new environment is
     related to a jump target of the old one. -/
@@ -136,6 +195,10 @@ theorem PlaceEval.mapEnvRel {Γ : BC.LftCtx} {Ω Ω' : Env} (R : Path → Path �
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.deref) hπ)
       exact ⟨q, hq, .derefMutBorrow hv hP hk hp⟩
+  | derefPinnedMutBorrow hv hP hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.deref) hπ)
+      exact ⟨q, hq, .derefPinnedMutBorrow hv hP hk hp⟩
   | derefMutBorrowDerefCapa hv hP hk hle hi ih =>
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.deref) hπ)
@@ -393,29 +456,33 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       (∀ {π_a : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
           {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-          PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
-          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')) ∧
+          PlaceEval (Γ.extend Ω.hidden []) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
+          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe (Γ.extend Ω.hidden []) (some γ) (some g'')) ∧
       (∀ {π_a : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
           {β_b : Option Lifetime} {τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
           {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
-          PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
-          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')))
+          PlaceEval (Γ.extend Ω.hidden []) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
+          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe (Γ.extend Ω.hidden []) (some γ) (some g'')))
     {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval Γ Ω π v P k w π') (hk : k = .deref γ)
-    (hpre : ∃ Q, PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
-    (hcov : ∃ x ∈ Ω.alphaAt Γ π, BC.LftLe Γ (some γ) x) :
-    ∃ x ∈ Ω.alphaAt Γ π', BC.LftLe Γ (some γ) x := by
+    (h : PlaceEval (Γ.extend Ω.hidden []) Ω π v P k w π') (hk : k = .deref γ)
+    (hpre : ∃ Q, PlaceEval (Γ.extend Ω.hidden []) Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
+    (hcov : ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π, BC.LftLe (Γ.extend Ω.hidden []) (some γ) x) :
+    ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π', BC.LftLe (Γ.extend Ω.hidden []) (some γ) x := by
   have hsl : EnvRead Ω (π_s ++ [PathElem.loan]) v_s :=
     PlaceEval.read_endpoint (Γ := Γ) (P := []) (k := .immut)
       (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl)) hs
-  have hnotDead : ∀ {x : Option Lifetime}, BC.LftLe Γ (some γ) x → ¬ BC.LftDead Γ x :=
-    fun hx hd => (hd.leDead hx).not_live hlive
+  have hliveH : BC.LftLive (Γ.extend Ω.hidden []) γ := BC.LftCtx.live_extend_nil hlive
+  have hnotDead : ∀ {x : Option Lifetime}, BC.LftLe (Γ.extend Ω.hidden []) (some γ) x →
+      ¬ BC.LftDead (Γ.extend Ω.hidden []) x :=
+    fun hx hd => (hd.leDead hx).not_live hliveH
   have hfilter : ∀ {α₀ : Lifetime} {Α : BC.LftSet},
-      BC.LftLe Γ (some γ) (some α₀) → (∃ x ∈ Α, BC.LftLe Γ (some γ) x) →
-      ∃ x ∈ BC.LftSet.filterLe Γ (some α₀) Α, BC.LftLe Γ (some γ) x := by
+      BC.LftLe (Γ.extend Ω.hidden []) (some γ) (some α₀) →
+      (∃ x ∈ Α, BC.LftLe (Γ.extend Ω.hidden []) (some γ) x) →
+      ∃ x ∈ BC.LftSet.filterLe (Γ.extend Ω.hidden []) (some α₀) Α,
+        BC.LftLe (Γ.extend Ω.hidden []) (some γ) x := by
     intro α₀ Α hα₀ ⟨x, hx, hγx⟩
-    exact ⟨some γ, BC.LftSet.mem_filterLe.mpr ⟨hlive, hα₀, x, hx, hγx⟩,
+    exact ⟨some γ, BC.LftSet.mem_filterLe.mpr ⟨hliveH, hα₀, x, hx, hγx⟩,
       BC.LftLe.refl rfl⟩
   induction h with
   | base hP hv =>
@@ -442,6 +509,18 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       · cases hm
       · cases hm
       · cases hm
+  | derefPinnedMutBorrow hv hP hallow _ ih =>
+      subst hv hP hk
+      rcases hallow with hm | ⟨γ', hγ', hle'⟩
+      · cases hm
+      · injection hγ' with hγ'
+        subst hγ'
+        obtain ⟨Q, hQ⟩ := hpre
+        have hr := hQ.read_endpoint hsl
+        refine ih rfl ⟨_, hQ.then
+          (.derefPinnedMutBorrow rfl rfl (.inr ⟨γ, rfl, hle'⟩) (.base rfl rfl))⟩ ?_
+        rw [Env.alphaAt_append hr]
+        exact hfilter hle' hcov
   | derefMutBorrowDerefCapa hv hP hk' hle' _ ih =>
       subst hv hP hk
       injection hk' with hγ
@@ -458,8 +537,8 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hr := hQ.read_endpoint hsl
       refine ih rfl ⟨_, hQ.then
         (.derefShrBorrow rfl hread hallow (.base rfl rfl))⟩ ?_
-      obtain ⟨π_l, vis', β', v_l', hl', hα₀β, -⟩ := hwf.sbToSl hr
-      have hγβ : BC.LftLe Γ (some γ) β' := by
+      obtain ⟨π_l, vis', β', v_l', hl', hα₀β, -⟩ := hwf.sbToSlH hr
+      have hγβ : BC.LftLe (Γ.extend Ω.hidden []) (some γ) β' := by
         rcases hallow with hm | ⟨γ', hγ', hle''⟩
         · cases hm
         · injection hγ' with hγ'

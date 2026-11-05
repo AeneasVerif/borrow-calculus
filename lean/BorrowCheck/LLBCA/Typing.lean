@@ -16,7 +16,7 @@ namespace BorrowCheck.LLBCA
 /-- `Γ ⊢ valid(Ω)` — every binding value has only valid lifetime occurrences. -/
 @[typst "jallvalid" [true, true]]
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2
+  ∀ p ∈ Ω.bindings, Value.AllValidLifetimes (Γ.extend Ω.hidden []) p.2
 
 mutual
 /-- `v` with the lifetime of every hidden shared loan replaced by `∅`. -/
@@ -26,6 +26,8 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v => .mutBorrow ℓ α₀ α τ_p_0 τ_p v.eraseHiddenLoanLifetimes
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v.eraseHiddenLoanLifetimes
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v.eraseHiddenLoanLifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α v.eraseHiddenLoanLifetimes τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α v.eraseHiddenLoanLifetimes
@@ -40,7 +42,8 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
   | .box v => .box v.eraseHiddenLoanLifetimes
-  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs)
+  | .adt T n cons αs? τs vs ηs ζ φ =>
+      .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs) ηs ζ φ
   | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseHiddenLoanLifetimes τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.shrBorrow ..)
@@ -61,6 +64,8 @@ def Value.eraseCyclicSets : Value → Value
   | .cyclicMutLoan vis ℓ _ α τ_f τs => .cyclicMutLoan vis ℓ ∅ α τ_f τs
   | .cyclicMutBorrow ℓ _ β τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ ∅ β τ_p_0 τ_p τ_c_0 τ_c v.eraseCyclicSets
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v.eraseCyclicSets
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α v.eraseCyclicSets τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α v.eraseCyclicSets
@@ -76,7 +81,7 @@ def Value.eraseCyclicSets : Value → Value
   | .cyclicResLoan vis ℓ _ β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ ∅ β₀ β τ_f τs v_c.eraseCyclicSets
   | .box v => .box v.eraseCyclicSets
-  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseCyclicSets vs)
+  | .adt T n cons αs? τs vs ηs ζ φ => .adt T n cons αs? τs (Values.eraseCyclicSets vs) ηs ζ φ
   | .bot (some v) τ => .bot (some v.eraseCyclicSets) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseCyclicSets τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
@@ -100,17 +105,24 @@ end
 def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
   Value.AllValidLifetimes Γ.frozenOnly v.eraseHiddenLoanLifetimes.eraseCyclicSets
 
-/-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
-    `Γ`, every value bound outside the current frame has frozen lifetimes.
-    Bottom layout annotations, hidden shared loans and stored cyclic sets retain
-    the exemptions of `Value.FrozenLifetimes`.
+/-- `frozen_lifetimes(Γ, X, v)`: as `Value.FrozenLifetimes`, every lifetime occurrence of
+    `v` outside the same exemptions is empty, frozen in `Γ`, or in `X`
+    (`doc/Proofs/llbca.typ`, § Environments). -/
+@[typst "pfrozenlftsh" [true, true, true] false]
+def Value.FrozenLifetimesH (Γ : BC.LftCtx) (X : List Lifetime) (v : Value) : Prop :=
+  Value.AllValidLifetimes (Γ.frozenOnly.extend X []) v.eraseHiddenLoanLifetimes.eraseCyclicSets
+
+/-- **Invariant (outer frames are frozen).** Under the ambient lifetime context `Γ`, the
+    lifetimes that BC sees in every named binding outside the current frame, and the initial
+    lifetimes of its borrows and loans that BC sees (`Value.initLfts`), are frozen.
 
     A lifetime the caller still relies on must, from the callee's point of view,
     outlive the callee's body — which is exactly what `Γ.frozen` means. See
     `doc/Proofs/llbca.typ` (§ Environments). -/
+@[typst "pouterfrozen" [true, true] false]
 def Env.OuterFramesFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.outFrames.bindings,
-    Value.FrozenLifetimes Γ p.2
+  ∀ x v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings →
+    v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen
 
 /-! ### DocGen annotations -/
 

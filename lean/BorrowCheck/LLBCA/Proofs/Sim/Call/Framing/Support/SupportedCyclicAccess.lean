@@ -15,14 +15,14 @@ theorem prepare_shared_constructor_supported
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
-    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
-    (hs : SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
+    (hp : PlaceEval (Γ.extend Ω.hidden []) Ω pre v [] k (.adt T c cons αs τs vs ηs ζ φ) π)
+    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hs : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
+      SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) w (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
-    hp.snapshot_shared_constructor hinv hr hT hs
+    hp.snapshot_shared_constructor hinv hr hT hex hs
   exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
@@ -49,8 +49,9 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   obtain ⟨c, hborrow₁⟩ := hprep.preparation.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
-  have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hl htable₁ himage' hs hcf
+  have hreflect := Value.source_constructor_reflection_lower hwf₁
+    (by simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.not_live)
+    hi₁.borrowDepAcyclic hwread hl htable₁ himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁

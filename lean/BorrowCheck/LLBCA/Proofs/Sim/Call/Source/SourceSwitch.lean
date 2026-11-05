@@ -17,17 +17,17 @@ private theorem literal_hasType_of_view {lit : BC.Literal.Val} {ty : BC.Literal.
   · exact Or.inl (by simp only [BC.Literal.Val.toType])
 
 theorem normalize_literal_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {ty : BC.Literal.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
     (hcap : k = .immut ∨ ∃ γ, k = .deref γ)
     (hroot : EnvRead Ω ρ root)
-    (hpl : PlaceEval Γ Ω pre root P k v π)
+    (hpl : PlaceEval Γp Ω pre root P k v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.lit ty))
     (hal : v.AllValidLifetimes Γ) :
-    ∃ q lv π_v, PlaceEval Γ Ω pre root P k (.lit q lv) π_v ∧
+    ∃ q lv π_v, PlaceEval Γp Ω pre root P k (.lit q lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
   generalize htarget : BC.Value.lit ty = target at hrel
   induction hrel generalizing pre ρ root P k π with
@@ -105,12 +105,15 @@ theorem normalize_literal_place
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
       exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
         (.lit rfl) (.lit rfl) (.lit rfl)).elim
-  | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | folded hv hne hs =>
+      rw [← htarget] at hs
+      exact absurd hs.toShape (by simp [BC.Value.shape])
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'
@@ -210,17 +213,17 @@ theorem source_symbolicPlace
 /-- A shared view `symbolic s ty` of a place is realized by a physical literal
     carrying the same tag `s`, whatever its visibility. -/
 theorem normalize_symbolic_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {s : SymbolId} {ty : BC.Literal.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
     (hcap : k = .immut ∨ ∃ γ, k = .deref γ)
     (hroot : EnvRead Ω ρ root)
-    (hpl : PlaceEval Γ Ω pre root P k v π)
+    (hpl : PlaceEval Γp Ω pre root P k v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.symbolic s ty))
     (hal : v.AllValidLifetimes Γ) :
-    ∃ vis lv π_v, PlaceEval Γ Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
+    ∃ vis lv π_v, PlaceEval Γp Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
   generalize htarget : BC.Value.symbolic s ty = target at hrel
   induction hrel generalizing pre ρ root P k π with
@@ -297,12 +300,15 @@ theorem normalize_symbolic_place
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
       exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
         (.symbolic rfl) (.symbolic rfl) (.symbolic rfl)).elim
-  | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
+  | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow
+  | deadMutBorrow | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | folded hv hne hs =>
+      rw [← htarget] at hs
+      exact absurd hs.toShape (by simp [BC.Value.shape])
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'

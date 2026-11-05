@@ -480,6 +480,19 @@ theorem Env.returnReserved_mutBorrow_target
     exact ⟨π, a, promise, next, ht, rfl, rfl, .refl rfl⟩
 
 include hloan hborrow hcut hlinks hwrite in
+theorem Env.returnReserved_pinnedMutBorrow_target
+    {π : Path} {k : LoanId} {a₀ : Lifetime}
+    {promise₀ promise τ_c : BC.Value} {value : Value}
+    (hr : EnvRead Ω π (.pinnedMutBorrow k a₀ promise₀ promise τ_c value)) :
+    ∃ π' value', EnvRead Ω' π' (.pinnedMutBorrow k a₀ promise₀ promise τ_c value') := by
+  by_cases hp : Path.IsPrefix π_l π
+  · -- TODO(selfref): Q3. `SequenceLinks` has no pinned-borrow target clause, so a pinned
+    -- mutable borrow inside the returned reserved loan's value cannot be located.
+    sorry
+  · obtain ⟨next, ht⟩ := hwrite.pinnedMutBorrowTarget_outside hr hp
+    exact ⟨π, next, ht⟩
+
+include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mutLoan_target
     {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
     {future : BC.Value} {suffix : List BC.Value}
@@ -503,15 +516,20 @@ theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.mutLoan visible k a₀ a future suffix) →
       ∃ π_b b₀ b promise₀ promise value,
-        EnvRead Ω' π_b (.mutBorrow k b₀ b promise₀ promise value) ∧
+        (EnvRead Ω' π_b (.mutBorrow k b₀ b promise₀ promise value) ∨
+          ∃ τ_c, b = none ∧ EnvRead Ω' π_b (.pinnedMutBorrow k b₀ promise₀ promise τ_c value)) ∧
         relatedMutb D Δ Γ a₀ b₀ future promise := by
   intro π visible k a₀ a future suffix hr
   obtain ⟨π₀, visible₀, a₁, suffix₀, hs, hpos, hbranch⟩ :=
     Env.returnReserved_mutLoan_origin hloan hcut hlinks hwrite hr
   obtain ⟨π_b, b₀, b, promise₀, promise, value, hb, hfix, htype⟩ := hwf.mlToMb hs
-  obtain ⟨π_b', b', promise', value', hb', hpos', htrace, hbelow⟩ :=
-    Env.returnReserved_mutBorrow_target hloan hborrow hcut hlinks hwrite hb
-  exact ⟨π_b', b₀, b', promise₀, promise', value', hb', hfix, .transRule hbelow htype⟩
+  rcases hb with hb | ⟨τ_c, hb₀, hb⟩
+  · obtain ⟨π_b', b', promise', value', hb', hpos', htrace, hbelow⟩ :=
+      Env.returnReserved_mutBorrow_target hloan hborrow hcut hlinks hwrite hb
+    exact ⟨π_b', b₀, b', promise₀, promise', value', Or.inl hb', hfix, .transRule hbelow htype⟩
+  · obtain ⟨π_b', value', hb'⟩ :=
+      Env.returnReserved_pinnedMutBorrow_target hloan hborrow hcut hlinks hwrite hb
+    exact ⟨π_b', b₀, b, promise₀, promise, value', Or.inr ⟨τ_c, hb₀, hb'⟩, hfix, htype⟩
 
 include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
@@ -787,9 +805,12 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
     exact hnb (hwf.borrowUnique (hloan.append (.cyclicResLoan rfl rfl hborrow)) hr₀ rfl hb)
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
     Env.ReservedPairs D Δ Γ Ω' := by
-  apply hwf.reservedPairs.transport_except (consumed := ℓ)
+  have hpairs := hwf.reservedPairs
+  rw [BC.LftCtx.extend_nil_of_live hhidLive] at hpairs
+  apply hpairs.transport_except (consumed := ℓ)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hnl, hnb⟩ :=
       Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hd

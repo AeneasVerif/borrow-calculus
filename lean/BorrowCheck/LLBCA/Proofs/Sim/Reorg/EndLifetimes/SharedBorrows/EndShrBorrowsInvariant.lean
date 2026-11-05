@@ -115,6 +115,10 @@ theorem Value.Frozen.endHardShrBorrows_eq
             simp only [Value.endHardShrBorrows]
             congr 1
             exact ih (by simp_all; omega) hfrozen.2.2.2.2.2
+        | pinnedMutBorrow _ _ _ _ _ inner =>
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            exact ih (by simp_all; omega) hfrozen.2.2.2.2
         | deadMutBorrow _ _ _ _ _ => rfl
         | virtualMutLoan _ _ inner _ _ =>
             simp only [Value.endHardShrBorrows]
@@ -232,6 +236,11 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) hvalid.2.2.2.2 rfl⟩
+    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1,
+          ih (sizeOf current) (by
+            simp at hsize ⊢
+            omega) hvalid.2.2.2.2 rfl⟩
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hvalid
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         exact hvalid
@@ -273,7 +282,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
             exact ih (v := inner) (sizeOf inner) (by
               simp at hsize ⊢
               omega) hvalid rfl
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs ζ φ =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
         have hfields : Values.AllValidLifetimes Γ
@@ -288,8 +297,8 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
                 (hvalid.read (.fieldAdt rfl (List.getElem?_eq_getElem hiSource)
                   rfl (.base rfl rfl))) rfl)
         cases αs with
-        | none => exact hfields
-        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hfields⟩
+        | none => exact ⟨hvalid.1, hfields⟩
+        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hfields⟩
 
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
@@ -486,6 +495,20 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
           hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
+    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+        have hcurrent := ih (sizeOf current) (by
+          simp at hsize ⊢
+          omega) hwf.2.2.2.1 hval.2.2.2.2 rfl
+        have htype :=
+          HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2.1
+        have htargetWf :
+            (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c
+              (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=
+          ⟨hwf.1, hwf.2.1, htype, hcurrent.wellFormed, hwf.2.2.2.2⟩
+        exact ⟨htargetWf,
+          .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+          hcurrent.shared.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c
+            hwf.to_allowDead htargetWf.to_allowDead⟩
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
         exact ⟨hwf, .refl rfl,
           Value.SharedTransform.refl hwf.to_allowDead⟩
@@ -624,18 +647,18 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.bot τ hwf.to_allowDead
                 htargetWf.to_allowDead⟩
-    | adt T n? cons αs τs vs =>
+    | adt T n? cons αs τs vs ηs ζ φ =>
         have hvsAdt : Values.AllValidLifetimes Γv vs := by
           cases αs with
-          | none => exact hval
-          | some _ => exact hval.2.2
+          | none => exact hval.2
+          | some _ => exact hval.2.2.2
         have hresults : ∀ i (hi : i < vs.length),
             Value.EndHardShrResult D Δ Γ Α Ξ vs[i] allowDead := by
           intro i hi
           exact ih (sizeOf vs[i]) (by
             have hlt := Values.getElem_sizeOf_lt vs i hi
             simp at hsize
-            omega) (Values.WellFormed.get hwf.2.1 i hi)
+            omega) (Values.WellFormed.get hwf.adt_values i hi)
               (Values.AllValidLifetimes.get hvsAdt i hi) rfl
         have hfieldsWf :
             Values.WellFormed D Δ Γ Α
@@ -646,35 +669,30 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (hresults i hiSource).wellFormed)
         have htargetWf :
             (Value.adt T n? cons αs τs
-              (vs.map (Value.endHardShrBorrows Ξ))).WellFormed
+              (vs.map (Value.endHardShrBorrows Ξ)) ηs ζ φ).WellFormed
               D Δ Γ Α allowDead := by
-          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
-            hnnlt, hctor⟩, _, hwfa⟩ := hwf
-          simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
-            hfieldsWf, hwfa⟩
-          · intro τf hτf
-            obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
-            refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
-              fun hconsFalse k hk hk' => ?_⟩
-            · have hkSource : k < vs.length := by simpa using hk
-              have hset :
-                  (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
-                    vs[k].endHardShrBorrows Ξ := by
-                simp only [List.getElem_map]
-              rw [hset]
-              exact (hresults k hkSource).shared.compatType hD
-                (hcompat k hkSource hk')
-            · have hkSource : k < vs.length := by simpa using hk
-              have hsub_v :=
-                htyped hconsFalse k hkSource hk'
-              have hset :
-                  (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
-                    vs[k].endHardShrBorrows Ξ := by
-                simp only [List.getElem_map]
-              rw [hset]
-              have hback := (hresults k hkSource).subtypeBack
-              exact BC.Subtype.trans hback.of_empty_alpha hsub_v
+          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, hcons₃, hnc, hlenvs, hcompat,
+            htyped, -, hargs⟩ := hwf
+          refine ⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, hcons₃, hnc, by simpa using hlenvs,
+            fun k hk hk' => ?_, fun hconsFalse k hk hk' => ?_, hfieldsWf, hargs⟩
+          · have hkSource : k < vs.length := by simpa using hk
+            have hset :
+                (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
+                  vs[k].endHardShrBorrows Ξ := by
+              simp only [List.getElem_map]
+            rw [hset]
+            exact (hresults k hkSource).shared.compatType hD
+              (hcompat k hkSource hk')
+          · have hkSource : k < vs.length := by simpa using hk
+            have hsub_v :=
+              htyped hconsFalse k hkSource hk'
+            have hset :
+                (vs.map (Value.endHardShrBorrows Ξ))[k]'hk =
+                  vs[k].endHardShrBorrows Ξ := by
+              simp only [List.getElem_map]
+            rw [hset]
+            have hback := (hresults k hkSource).subtypeBack
+            exact BC.Subtype.trans (BorrowCheck.BC.Subtype.kill_mono ζ hback.of_empty_alpha) hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

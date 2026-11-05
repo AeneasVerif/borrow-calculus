@@ -108,11 +108,17 @@ theorem Env.activateCyclic_weak
     · have huEq := Value.activationEndpoint_mutLoan he
       subst u
       obtain ⟨π_b, b₀, b, p₀, p, c, hbr, hc⟩ := hs.mlToMb hu
-      obtain ⟨ρ_b, after, hbr', he'⟩ :=
-        Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hbr
-          (by intro he; cases he) (by intro he; cases he)
-      obtain ⟨c', rfl, hc'⟩ := Value.activationEndpoint_mutBorrow he'
-      exact ⟨ρ_b, b₀, b, p₀, p, c', hbr', hc⟩
+      rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+      · obtain ⟨ρ_b, after, hbr', he'⟩ :=
+          Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hbr
+            (by intro he; cases he) (by intro he; cases he)
+        obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_mutBorrow he'
+        exact ⟨ρ_b, b₀, b, p₀, p, c', Or.inl hbr', hc⟩
+      · obtain ⟨ρ_b, after, hbr', he'⟩ :=
+          Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hbr
+            (by intro he; cases he) (by intro he; cases he)
+        obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_pinnedMutBorrow he'
+        exact ⟨ρ_b, b₀, b, p₀, p, c', Or.inr ⟨τ_c, hβ, hbr'⟩, hc⟩
   · intro π k b₀ b p₀ p c hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
         (by simp [Value.activationEndpoint]) with he | he | ⟨ρ, u, hu, he⟩

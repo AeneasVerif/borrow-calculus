@@ -10,20 +10,20 @@ namespace BorrowCheck.LLBCA
 /-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
     source invariant. -/
 theorem PlaceEval.shared_link_suffix
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
-    (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ α₀ initial α current)
-      (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
+    (hp : PlaceEval Γp Ω pre (.shrBorrow ℓ α₀ initial α current)
+      (.deref :: Q) .immut (.adt T c cons αs τs values ηs ζ φ) π) :
     ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
       SharedSubtypeVT D Δ Γ loan initial ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
-        (.adt T c cons αs τs values) π := by
+      PlaceEval Γp Ω (π_l ++ [PathElem.loan]) loan Q .immut
+        (.adt T c cons αs τs values ηs ζ φ) π := by
   obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr
   cases hp with
   | ifThenElse hv => cases hv
@@ -34,7 +34,7 @@ theorem PlaceEval.shared_link_suffix
       cases hloan.det hl
       exact ⟨π_l, vis, β, loan, hloan, hle, hs, hp⟩
   | base hQ hout => cases hQ
-  | derefBox hv hP hp | derefMutBorrow hv hP hk hp
+  | derefBox hv hP hp | derefMutBorrow hv hP hk hp | derefPinnedMutBorrow hv hP hk hp
   | derefMutBorrowDerefCapa hv hP hk hle hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
@@ -80,7 +80,7 @@ theorem MatchPreparation.read_sharedBorrow
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨current', rfl, hc⟩ := hv.invert
-      exact ⟨initial, current', hr', .refl rfl, hc⟩
+      exact ⟨initial, current', hr', .refl rfl, hc.mono (BC.Ctx.Le.extend_nil Γ _)⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
@@ -103,7 +103,7 @@ theorem MatchPreparation.shared_prefix
     obtain ⟨vis, c, rfl⟩ := he
     obtain ⟨c', rfl, hc⟩ := h.invert
     exact ⟨vis, c', rfl⟩
-  have hc {v w} (h : CyclicRepr D Δ Γ v w) (he : ∃ vis c, v = .shrLoan vis ℓ β c) :
+  have hc {Γ_s v w} (h : CyclicRepr D Δ Γ_s v w) (he : ∃ vis c, v = .shrLoan vis ℓ β c) :
       ∃ vis c, w = .shrLoan vis ℓ β c := by
     obtain ⟨vis, c, rfl⟩ := he
     obtain ⟨vis', c', rfl, -, hc⟩ := h.invert

@@ -55,17 +55,18 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
     (hT : D.HasTypeDecl T T_d)
-    (hr : EnvRead Ω π (.adt T c false αs τs vs))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs)) :
-    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs)
-      (.cons T c τs (T_d.fieldTypes c αs τs)) := by
-  have hal := hΩ.allLive_of_envRead hr
-  obtain ⟨⟨T_d', hT', hshape, hαs, hτs, hclt, hfields⟩, hwfs, hhead⟩ := hwf
+    (hr : EnvRead Ω π (.adt T c false αs τs vs [] none φ))
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs [] none φ))
+    (hal : Value.AllValidLifetimes Γ (.adt T c false αs τs vs [] none φ))
+    (hanc : (Value.adt T c false αs τs vs [] none φ).AnchorsHidden) :
+    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs [] none φ)
+      (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
+  have hex := hwf.adt_ctorExists_nil hT
+  obtain ⟨T_d', hT', hshape, hαs, hτs, hclt, -, -, hlen, hcompat, htyped, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
   subst T_d'
-  simp only [Option.getD_some] at hfields
-  obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
-  let targetTypes := T_d.fieldTypes c αs τs
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil] at hlen hcompat htyped
+  let targetTypes := T_d.fieldTypes c αs τs []
   have hlenT : vs.length = targetTypes.length := hlen
   let Good := fun (outs : List Value) (i : Nat)
       (hi : i < vs.length) (hiTarget : i < targetTypes.length)
@@ -101,12 +102,14 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Or.inl (hr_i.loanSet_subset hℓ))))
         have hal_i : BC.Value.AllValidLifetimes Γ targetTypes[i] :=
           BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => hal.1 α hα)
-            (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
+            (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (γs := []) (fun _ hγ => by simp at hγ)
+            (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
-          BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) hΩ rfl
-            (Values.AllValidLifetimes.get hal.2.2 i hiSource)
+          BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
+            (Values.AllValidLifetimes.get hal.2.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
+            (Values.AnchorsHidden.get hanc.2 i hiSource).anchorsDead
             (hΩ.mutBorrowLinked_of_envRead hr_i)
             (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
@@ -133,7 +136,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
-  have hto_out : (Value.adt T c true none τs outs).toBC =
+  have hto_out : (Value.adt T c true none τs outs [] none false).toBC =
       .cons T c τs targetTypes := by
     simp only [Value.toBC]
     exact congrArg (BC.Value.cons T c τs)
@@ -146,32 +149,33 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlenLayout : targetTypes.length =
-      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs).length := by
+      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs []).length := by
     simp only [targetTypes, BC.TypeDecl.fieldTypes, List.length_map]
-  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs outs) := by
-    refine ⟨⟨T_d, hT, by simp, by simp, hτs, hclt, ?_⟩,
-      Values.WellFormed.of_get (fun i hi =>
+  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs outs [] none false) := by
+    refine ⟨T_d, hT, by simp, by simp, hτs, hclt, fun _ => ⟨rfl, rfl, rfl⟩, by simp, ?_, ?_,
+      by simp, Values.WellFormed.of_get (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1), hhead⟩
-    dsimp only
-    intro τf hτf
-    subst τf
-    simp only [Option.getD_none]
-    refine ⟨hlenTarget.trans hlenLayout, ?_, by simp⟩
+    · simp only [↓reduceIte, show List.replicate (T_d.ctorExists c).length none =
+        T_d.emptyExistsArgs c from rfl, BC.TypeDecl.fieldTypes_emptyExistsArgs]
+      exact hlenTarget.trans hlenLayout
+    simp only [↓reduceIte, show List.replicate (T_d.ctorExists c).length none =
+      T_d.emptyExistsArgs c from rfl, BC.TypeDecl.fieldTypes_emptyExistsArgs]
     intro k hk hk'
     show BC.Compat D outs[k].toBC
-      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs)[k]
+      (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs [])[k]
     rw [(hgood k (by omega) (by omega) (by omega) hk).2.1]
     have hcl : ∀ τ ∈ τs, τ.Closed := fun τ hτ => (hhead τ hτ).closed _
     exact BC.TypeDecl.fieldTypes_compatRec hD hT hheader hlayout rfl hcl hcl k (by
       change k < targetTypes.length
       omega) hk'
-  refine ⟨.adt T c true none τs outs,
+  refine ⟨.adt T c true none τs outs [] none false,
     .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => .refl rfl)
-      (by simp) hlenOut.symm
+      (by simp) (fun h => (h rfl).elim) (by simp) (by simp) (fun _ => ⟨T_d, hT, hex⟩)
+      hlenOut.symm
       (fun i hi => (hgood i hi hi (by omega) (by omega)).1)
       (by simp), hto_out,
-    Values.AllValidLifetimes.of_get (fun i hi =>
-      (hgood i (by omega) (by omega) (by omega) hi).2.2.1),
+    ⟨by simp [BC.LftLiveOpt], Values.AllValidLifetimes.of_get (fun i hi =>
+      (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
     hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with

@@ -90,6 +90,10 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ β ∧
       BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
+  | .pinnedMutBorrow _ _ τ_p_0 τ_p τ_c v =>
+      /- BC sees a pinned mutable borrow as the dead borrow `&∅ mut (τ_p | τ_c)`. -/
+      BC.LftFrozenOpt Γ none ∧ BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
+      BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ v.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧
@@ -128,7 +132,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .box v => v.Frozen Γ
-  | .adt _ _ cons αs? τs vs =>
+  | .adt _ _ cons αs? τs vs _ _ _ =>
       Values.Frozen Γ vs ∧
       (cons = false → ∃ αs, αs? = some αs ∧
         (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧

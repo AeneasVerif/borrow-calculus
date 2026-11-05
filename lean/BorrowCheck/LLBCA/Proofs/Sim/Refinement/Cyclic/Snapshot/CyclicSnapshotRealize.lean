@@ -48,6 +48,7 @@ def Value.Exposed : Value → Prop
   | .deadMutBorrow _ _ _ _ _ => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.Exposed
+  | .pinnedMutBorrow _ _ _ _ _ v => v.Exposed
   | .virtualMutLoan _ _ v _ _ => v.Exposed
   | .fakeMutLoan _ v => v.Exposed
   | .shrLoan _ _ _ v => v.Exposed
@@ -60,7 +61,7 @@ def Value.Exposed : Value → Prop
   | .activatedResLoan _ _ _ _ _ v => v.Exposed
   | .cyclicResLoan _ _ _ _ _ _ _ c => c.Exposed
   | .box v => v.Exposed
-  | .adt _ _ cons _ _ vs => cons = true ∧ Values.Exposed vs
+  | .adt _ _ cons _ _ vs _ _ _ => cons = true ∧ Values.Exposed vs
   | .bot none _ => True
   | .bot (some v) _ => v.Exposed
   | .ifThenElse _ _ v _ _ => v.Exposed
@@ -133,8 +134,8 @@ inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Pr
       v = .shrLoan vis ℓ α c → w = .shrLoan vis' ℓ α c' →
       (vis' = vis ∨ vis' = false) → Value.Realized D Γ c c' → Value.Realized D Γ v w
   | adt : ∀ {v w : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value},
-      v = .adt T n cons αs τs vs → w = .adt T n cons αs τs ws →
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value} {ηs ζ φ},
+      v = .adt T n cons αs τs vs ηs ζ φ → w = .adt T n cons αs τs ws ηs ζ φ →
       (hlen : vs.length = ws.length) →
       (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
       Value.Realized D Γ v w
@@ -296,6 +297,12 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         ((hc.sound hD (hs.weak hD).2.2.2.2.1).retarget_alpha
           (BC.AlphaRetarget.filterLe_dead hs.2.1))
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+      refine ⟨_, .refl rfl, ?_, hs⟩
+      simp only [Value.toBC] at he ⊢
+      obtain ⟨c', rfl, hc⟩ := BC.SnapErasure.inv_mutBorrow (α := none) he
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (by simpa only [BC.LftSet.filterLe] using hc.sound hD hs.2.2.2.2.2)
   | activatedResLoan α p c β f u =>
       obtain ⟨hdead, hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -554,10 +561,11 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         have hi' : i < ds.length := by simpa using hi
         simpa only [List.getElem_map] using (hds i hi').2.1
       · exact Values.WellFormed.of_forall_get (fun i hi => (hds i hi).2.2)
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs ζ φ =>
       obtain ⟨hcons, hxs⟩ := hx
       subst hcons
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hn, hfields⟩, hcs, hhead⟩ := hs
+      simp only [Value.WellFormed] at hs
+      obtain ⟨T_d, hT, hshape, hαs, hτs, hn, hc, hnc, hl, hcompat, -, hcs, hhead⟩ := hs
       simp only [Value.toBC] at he
       obtain ⟨es, rfl, hlen, hes⟩ := he.inv_cons
       have hlen' : cs.length = es.length := by simpa using hlen
@@ -574,7 +582,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact ⟨d, fun _ => hd⟩
       obtain ⟨ds, hdlen, hds'⟩ := List.exists_of_forall_lt hall
       have hds := fun i (hi : i < ds.length) => hds' i hi (by omega)
-      refine ⟨.adt T n true αs τs ds, .adt rfl rfl hdlen.symm ?_, ?_, ?_⟩
+      refine ⟨.adt T n true αs τs ds ηs ζ φ, .adt rfl rfl hdlen.symm ?_, ?_, ?_⟩
       · intro i hi
         exact (hds i (by omega)).1
       · simp only [Value.toBC]
@@ -582,11 +590,9 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         intro i hi
         have hi' : i < ds.length := by simpa using hi
         simpa only [List.getElem_map] using (hds i hi').2.1
-      · refine ⟨⟨T_d, hT, hshape, hαs, hτs, hn, ?_⟩, Values.WellFormed.of_forall_get fun i hi =>
-          (hds i hi).2.2, hhead⟩
-        intro _ τf hτf
-        obtain ⟨hl, hcompat, -⟩ := hfields τf hτf
-        refine ⟨by omega, ?_, (by intro h; cases h)⟩
+      · simp only [Value.WellFormed]
+        refine ⟨T_d, hT, hshape, hαs, hτs, hn, hc, hnc, hdlen.trans hl, ?_, nofun,
+          Values.WellFormed.of_forall_get fun i hi => (hds i hi).2.2, hhead⟩
         intro k hk hk'
         have hk₀ : k < cs.length := by omega
         have hek := hes k (by simpa using hk₀)
@@ -718,7 +724,7 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
         | true =>
             simp only [Value.toBC]
             exact .shrLoanRight rfl rfl (ih hc Γ' _)
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs ζ φ hv hw hlen _ ih =>
       subst hv hw
       intro hwS Γ' G
       cases cons with
@@ -897,7 +903,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
         | true =>
             simp only [Value.toBC]
             exact .shrLoanRight rfl rfl (ih hc Γ').of_empty_alpha
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs ζ φ hv hw hlen _ ih =>
       subst hv hw
       intro hwS Γ'
       cases cons with
@@ -1253,11 +1259,11 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt hv hw hlen _ ih =>
       subst hv hw
       intro hws
-      obtain ⟨q, αs₀, cs, rfl, hq, hcs⟩ := hrel.invert_back
+      obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hcs, hann⟩ := hrel.invert_back
       have hlen' := hcs.forall₂.length_eq
       exact ⟨rfl, rfl, rfl, hq, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
         ih i (by omega) (hcs.forall₂.get hi (by omega))
-          (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _))⟩
+          (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _)), rfl, hann⟩
   | box hv hw _ ih =>
       subst hv hw
       intro hws
@@ -1387,7 +1393,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
     ∃ R : BC.LftSet → String → Nat → List (Option Lifetime) → List BC.Value → Nat → Value →
         Value,
       (∀ A T n αs τs k s, Value.Realized D Γ s (R A T n αs τs k s)) ∧
-      ∀ A T T_d n αs τs k s φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+      ∀ A T T_d n αs τs k s φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs [])[k]? = some φ →
         s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
         s.toBC.LCv [] → φ.LCv [] →
         BC.Subtype D Δ.toBC Γ ∅ (R A T n αs τs k s).toBC φ ∧
@@ -1395,12 +1401,12 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
   classical
   have h : ∀ (A : BC.LftSet) (T : String) (n : Nat) (αs : List (Option Lifetime))
       (τs : List BC.Value) (k : Nat) (s : Value), ∃ d, Value.Realized D Γ s d ∧
-        ∀ T_d φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+        ∀ T_d φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs [])[k]? = some φ →
           s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
           s.toBC.LCv [] → φ.LCv [] →
           BC.Subtype D Δ.toBC Γ ∅ d.toBC φ ∧ d.WellFormed D Δ Γ A true := by
     intro A T n αs τs k s
-    by_cases hpre : ∃ T_d φ, D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs)[k]? = some φ ∧
+    by_cases hpre : ∃ T_d φ, D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs [])[k]? = some φ ∧
         s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ BC.Subtype D Δ.toBC Γ A s.toBC φ ∧
         s.toBC.LCv [] ∧ φ.LCv []
     · obtain ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩ := hpre
@@ -1442,8 +1448,8 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       ∃ p' ts', w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts' ∧
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts))
     (hadt : ∀ {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {cs : List Value}, v = .adt T n false αs τs cs →
-      BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs).toBC)
+      {τs : List BC.Value} {cs : List Value} {ηs ζ φ}, v = .adt T n false αs τs cs ηs ζ φ →
+      BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC)
     (hchild : ∀ e c, v.childAt e = some c →
       ∃ d, w.childAt e = some d ∧ CyclicRepr.OrdinaryBases D Δ Γ c d) :
     CyclicRepr.OrdinaryBases D Δ Γ v w where
@@ -1484,7 +1490,7 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         obtain ⟨p', ts', hs, hle⟩ := hb.crb hr
         exact ⟨p', ts', Read.cons_iff.mpr ⟨d, hd, hs⟩, hle⟩
   adt := by
-    intro P T n αs τs cs d hr hd
+    intro P T n αs τs cs ηs ζ φ d hr hd
     cases P with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -1502,7 +1508,7 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 /-- Exposure follows from the root and the children. -/
 theorem Value.Exposed.of_childAt {v : Value}
     (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value}, v = .adt T n cons αs τs vs → cons = true)
+      {τs : List BC.Value} {vs : List Value} {ηs ζ φ}, v = .adt T n cons αs τs vs ηs ζ φ → cons = true)
     (hchild : ∀ e c, v.childAt e = some c → c.Exposed) : v.Exposed := by
   cases v with
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
@@ -1511,6 +1517,7 @@ theorem Value.Exposed.of_childAt {v : Value}
   | box c => exact hchild .deref c rfl
   | mutBorrow ℓ α₀ α τ_0 τ c => exact hchild .deref c rfl
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c => exact hchild .cycle c rfl
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c => exact hchild .deref c rfl
   | virtualMutLoan α₀ α c τ_f τs => exact hchild .loan c rfl
   | fakeMutLoan α c => exact hchild .loan c rfl
   | shrLoan vis ℓ α c => exact hchild .loan c rfl

@@ -64,8 +64,9 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
       {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {vs : List Value},
-      v = .adt T n cons αs? τs vs →
+      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {φ : Bool},
+      v = .adt T n cons αs? τs vs ηs ζ φ →
       (∀ w ∈ vs, Moveable D Δ Ω w) →
       Moveable D Δ Ω v
   /-- Moveable-MutableBorrow -/
@@ -80,6 +81,10 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
+  /-- Moveable-PinnedMutableBorrow -/
+  | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -212,14 +217,16 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))}
-      {τs τs' : List BC.Value} {υs υs' : List Value},
-      v = .adt T n cons αs? τs υs →
-      v' = .adt T n cons' αs'? τs' υs' →
+      {τs τs' : List BC.Value} {υs υs' : List Value} {φ φ' : Bool},
+      v = .adt T n cons αs? τs υs [] none φ →
+      v' = .adt T n cons' αs'? τs' υs' [] none φ' →
       (hlen : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length),
         Copy D Δ Γ υs[k] υs'[k]) →
       D.HasTypeDecl T T_d →
       (cons' = true ↔ αs'? = none) →
+      (cons ≠ cons' → T_d.ctorExists n = []) →
+      φ' = (φ && !cons') →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (cons' = false →
@@ -227,7 +234,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         BC.Value.AllValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
-        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
+        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' [] = τf →
           ∀ k (hk : k < υs'.length) (hk' : k < τf.length),
             HasType D Δ Γ ∅ υs'[k] τf[k]) →
       Copy D Δ Γ v v'
@@ -347,7 +354,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env}
       {T_d : BC.TypeDecl},
       op = .cons T n τargs ops →
-      v = .adt T n true none τargs υs →
+      v = .adt T n true none τargs υs [] none false →
       D.HasTypeDecl T T_d →
       -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
       -- below does not imply on its own
@@ -374,7 +381,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
             Ωs[k + 1])) →
       -- the field values are compatible with the declared (instantiated)
       -- field types of the constructor
-      T_d.fieldTypes n T_d.emptyLftArgs τargs = τf →
+      T_d.fieldTypes n T_d.emptyLftArgs τargs (T_d.emptyExistsArgs n) = τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
       EvalOp D Δ Γ Ω op v Ω'
@@ -440,7 +447,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EnvRead Ω₁ π_l (.shrLoan vis_l ℓ α_l v_l) →
       LftLive Γ β →
       LftGe Γ α₀ β →
-      PlaceEval Γ Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      PlaceEval (Γ.extend Ω₁.hidden []) Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
@@ -457,7 +464,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω₁ p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
-      PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      PlaceEval (Γ.extend Ω₁.hidden []) Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
@@ -661,6 +668,7 @@ attribute [docRule "Adt"] Moveable.adt
 attribute [docRule "MutableBorrow"] Moveable.mutBorrow
 attribute [docRule "DeadMutableBorrow"] Moveable.deadMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Moveable.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] Moveable.pinnedMutBorrow
 attribute [docRule "SharedBorrow"] Moveable.shrBorrow
 attribute [docRule "DeadSharedBorrow"] Moveable.deadShrBorrow
 attribute [docRule "ReservedBorrow"] Moveable.resBorrow

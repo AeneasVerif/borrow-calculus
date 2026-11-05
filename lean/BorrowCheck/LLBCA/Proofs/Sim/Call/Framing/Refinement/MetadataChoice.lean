@@ -47,16 +47,20 @@ theorem envRestrictCyclicSets_bindings (Γ : BC.LftCtx) (Ω : Env) :
               exact ih
 
 /-- Restricting the stored cyclic sets is a legal lifetime-ending choice on
-    an environment whose erased view is valid. -/
-theorem env_ending_restrict {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    an environment whose erased view is valid. The bindings end in a fixed context `Ξ`
+    (`Env.EndLifetimes` uses `Ξ = Γ ∪ {hidden(Ω), ∅}`). -/
+theorem env_ending_restrict {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Ω Ω₁ : Env}
     (hD : D.WellFormed)
-    (hv : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
+    (hv : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
     (hw : ∀ b ∈ Ω.bindings, b.2.WeakWellFormed D Δ)
-    (he : Env.EndLifetimes D Γ Ω Ω₁) :
-    Env.EndLifetimes D Γ Ω (envRestrictCyclicSets Γ Ω) ∧
-      HiddenEq Ω (envRestrictCyclicSets Γ Ω) := by
-  refine ⟨⟨(envRestrictCyclicSets_frames Γ Ω).symm, ?_⟩,
-    ⟨(envRestrictCyclicSets_frames Γ Ω).symm, ?_⟩⟩
+    (he : Ω.frames = Ω₁.frames ∧ List.Forall₂
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω₁.bindings) :
+    (Ω.frames = (envRestrictCyclicSets Ξ Ω).frames ∧ List.Forall₂
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2)
+      Ω.bindings (envRestrictCyclicSets Ξ Ω).bindings) ∧
+      HiddenEq Ω (envRestrictCyclicSets Ξ Ω) := by
+  refine ⟨⟨(envRestrictCyclicSets_frames Ξ Ω).symm, ?_⟩,
+    ⟨(envRestrictCyclicSets_frames Ξ Ω).symm, ?_⟩⟩
   case refine_1 =>
     rw [envRestrictCyclicSets_bindings]
     have hh := he.2
@@ -75,18 +79,20 @@ theorem env_ending_restrict {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     induction bs with
     | nil => exact .nil
     | cons p ps ih =>
-        exact .cons ⟨rfl, (Value.restrictCyclicSets_erased Γ p.2).symm⟩ ih
+        exact .cons ⟨rfl, (Value.restrictCyclicSets_erased Ξ p.2).symm⟩ ih
 
 /-- Keep an actual current-frame metadata result and restrict the stored
     cyclic sets of every caller frame, which is a legal metadata ending of the
     callers equal to them up to `HiddenEq`. Frame-free environments are
-    included. -/
-theorem select_metadata_outer {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
-    (h : Env.EndLifetimes D Γ Ω Ω₁)
+    included. The bindings end in a fixed context `Ξ`, as in `env_ending_restrict`. -/
+theorem select_metadata_outer {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Ω Ω₁ : Env}
+    (h : Ω.frames = Ω₁.frames ∧ List.Forall₂
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω₁.bindings)
     (hv : ∀ b ∈ Ω.outFrames.bindings,
-      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
     (hD : D.WellFormed) (hw : ∀ b ∈ Ω.outFrames.bindings, b.2.WeakWellFormed D Δ) :
-    ∃ Ω', Env.EndLifetimes D Γ Ω Ω' ∧
+    ∃ Ω' : Env, (Ω.frames = Ω'.frames ∧ List.Forall₂
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω'.bindings) ∧
       Ω'.curFrame.bindings = Ω₁.curFrame.bindings ∧
       HiddenEq Ω.outFrames Ω'.outFrames := by
   cases Ω with
@@ -157,11 +163,8 @@ theorem dropDeadHidden_outFrames (Ω : Env) :
           | binding b v => exact ih
 
 theorem dropDeadHidden_outer_frozen {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω.dropDeadHidden := by
-  intro p hp
-  rw [Env.outFrames_bindings_dropDeadHidden] at hp
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact Value.AllValidLifetimes.erase_dropDeadHidden (h q hq)
+    (h : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω.dropDeadHidden :=
+  h.dropDeadHidden
 
 theorem cleanup_caller_provenance {Ω Ω' : Env}
     (h : Ω'.outFrames = Ω.outFrames.dropDeadHidden) :
@@ -182,7 +185,8 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω.hidden []) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -195,22 +199,23 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
     cleanup_run_caller_framed hf hi hclosed hvars
-  obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hnone hclosedf
-  obtain ⟨Ω', hmetadata, hcur, hmetaFrame⟩ := select_metadata_outer hmetadata₀
+  obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, -, htom⟩ := hif.finish hnone hclosedf
+  obtain ⟨Ω', hmetadata', hcur, hmetaFrame⟩ := select_metadata_outer hmetadata₀
     (ending_outer_erasedValid hif.group hif.outerFrozen) hif.wellFormed.declsWf
     (fun b hb => (hif.wellFormed.bindingsWf b (by
       rw [Env.bindings_eq_curFrame_append]
       exact List.mem_append_right _ (by rwa [← Env.outFrames_bindings]))).weak
         hif.wellFormed.declsWf)
+  have hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω' := hmetadata'
   have hto' : Ω'.toBC = Ω_r := by
     simpa only [Env.toBC, hcur] using htom
-  obtain ⟨hw', hd', hc'⟩ := hif.finish_chosen hnone hclosedf hmetadata
+  obtain ⟨hw', hd', hc', hhw'⟩ := hif.finish_chosen hnone hclosedf hmetadata
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hhw' hf' hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosedf hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,

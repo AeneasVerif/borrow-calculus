@@ -50,6 +50,26 @@ inductive SourceConstructorRefines (D : DeclCtx) (Γ : LftCtx) : Value → Value
       SourceConstructorRefines D Γ old middle → SourceConstructorRefines D Γ middle new →
       SourceConstructorRefines D Γ old new
 
+/-- Source-constructor refinement only reads liveness, so it survives enlarging the live set. -/
+theorem SourceConstructorRefines.mono_live
+    {D : DeclCtx} {Γ Γ' : LftCtx} (hlive : ∀ a, LftLive Γ a → LftLive Γ' a)
+    {x y : Value} (h : SourceConstructorRefines D Γ x y) :
+    SourceConstructorRefines D Γ' x y := by
+  induction h with
+  | legacy h => exact .legacy h
+  | resLoanCurrentRule hs ht ha hb _ ih =>
+      exact .resLoanCurrentRule hs ht (hlive _ ha) (hlive _ hb) ih
+  | boxRule hs ht _ ih => exact .boxRule hs ht ih
+  | mutBorrowRule hs ht _ ih => exact .mutBorrowRule hs ht ih
+  | shrBorrowRule hs ht _ ih => exact .shrBorrowRule hs ht ih
+  | mutLoanRule hs ht _ ih => exact .mutLoanRule hs ht ih
+  | shrLoanRule hs ht _ ih => exact .shrLoanRule hs ht ih
+  | tupleRule hi hs ht _ ih => exact .tupleRule hi hs ht ih
+  | consRule hi hs ht _ ih => exact .consRule hi hs ht ih
+  | resLoanFutureRule hs ht _ ih => exact .resLoanFutureRule hs ht ih
+  | resBorrowCurrentRule hs ht _ ih => exact .resBorrowCurrentRule hs ht ih
+  | trans _ _ ih₀ ih₁ => exact .trans ih₀ ih₁
+
 theorem SourceConstructorRefines.resLoanCurrent {D : DeclCtx} {Γ : LftCtx}
     {a b : Lifetime} {p f old new : Value} (ha : LftLive Γ a)
     (hb : LftLiveOpt Γ (some b)) (h : SourceConstructorRefines D Γ old new) :
@@ -155,14 +175,14 @@ theorem SourceConstructorRefines.of_currentStep
     (hl : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
     (hwf : source.WellFormed D Δ) :
     SourceConstructorRefines D Γ source target := by
-  obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
+  obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, hex, ha, hwrite⟩ := h
   generalize hleaf : Value.adt T (αs.map LftVar.ofOpt) τs = leaf at ha
   generalize hcap : Capa.immut = k at ha
   induction ha generalizing target with
   | base hQ hv hPi =>
       subst hv; subst hPi; subst hleaf
       rw [hwrite.nil_inv]
-      exact .legacy (.fold hT hc)
+      exact .legacy (.fold hT hc hex)
   | derefBox hv hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv

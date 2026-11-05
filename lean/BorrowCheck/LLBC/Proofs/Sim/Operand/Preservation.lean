@@ -37,6 +37,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v =>
       v.operandLayout D Δ
   | .mutBorrow _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
+  | .pinnedMutBorrow _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
   | .cyclicMutBorrow _ _ α _ τ_p _ τ_c _ =>
       (BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst
   | .deadMutBorrow α _ τ_p _ τ_c =>
@@ -45,7 +46,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .bot (some v) _ => v.operandLayout D Δ
   | .shrBorrow _ _ _ _ τ => .shrBorrow none (τ.subst Δ.layoutSubst)
   | .box v => .box (v.operandLayout D Δ)
-  | .adt T _ _ αs τs _ => (BC.Value.adt T (Value.operandLifetimes D T αs) τs).subst Δ.layoutSubst
+  | .adt T _ _ αs τs _ _ _ _ => (BC.Value.adt T (Value.operandLifetimes D T αs) τs).subst Δ.layoutSubst
   | .bot none τ => τ.subst Δ.layoutSubst
   | .fnPtr _ _ τ_fn _ => τ_fn.subst Δ.layoutSubst
 termination_by v => sizeOf v
@@ -96,7 +97,7 @@ private theorem bcAdtArity_compat {D : BC.DeclCtx} {v w : BC.Value}
       simp only [hv, hw, bcAdtArity, hlookup, Option.map_some, List.length_map, hα]
 
 def Declared (D : BC.DeclCtx) (v : Value) : Prop :=
-  ∀ {P T tag cons αs τs vs}, Read v P (.adt T tag cons αs τs vs) →
+  ∀ {P T tag cons αs τs vs} {ηs ζ φ}, Read v P (.adt T tag cons αs τs vs ηs ζ φ) →
     ∃ T_d, D.HasTypeDecl T T_d ∧
       (Value.operandLifetimes D T αs).length = T_d.lifetimes.length
 
@@ -112,21 +113,21 @@ private theorem operandLifetimes_length {D : BC.DeclCtx} {T : String}
 
 theorem Declared.read {D : BC.DeclCtx} {v u : Value} {P : PathElems}
     (h : Declared D v) (hr : Read v P u) : Declared D u := by
-  intro Q T tag cons αs τs vs hq
+  intro Q T tag cons αs τs vs ηs ζ φ hq
   exact h (hr.append hq)
 
 theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hw : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed := by assumption) :
     Declared D v := by
-  intro P T tag cons αs τs vs hr
+  intro P T tag cons αs τs vs ηs ζ φ hr
   obtain ⟨Α', hu⟩ := hw.read hr
-  obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hu
+  obtain ⟨T_d, hd, hshape, hα, -⟩ := hu
   exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
 
 theorem Declared.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : Declared D v := by
-  intro P T tag cons αs τs vs hr
+  intro P T tag cons αs τs vs ηs ζ φ hr
   obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hw.read hr
   exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
 
@@ -230,6 +231,16 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       obtain ⟨τ_l, hl, hc⟩ :=
         layout_of_related hD (hd.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
           (hfn.read (.derefMutBorrow rfl rfl (.base rfl rfl))) he
+      simp only [Value.operandLayout]
+      refine ⟨.mutBorrow none τ_l τ_l, ?_, .mutBorrow (α := none) (β := none) rfl rfl hc hc⟩
+      simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime] at hl ⊢
+      simp [hl]
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨wc, rfl, he⟩ := he
+      obtain ⟨τ_l, hl, hc⟩ :=
+        layout_of_related hD (hd.read (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
+          (hfn.read (.pinnedMutBorrow rfl rfl (.base rfl rfl))) he
       simp only [Value.operandLayout]
       refine ⟨.mutBorrow none τ_l τ_l, ?_, .mutBorrow (α := none) (β := none) rfl rfl hc hc⟩
       simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime] at hl ⊢
@@ -391,7 +402,7 @@ theorem LayoutTree.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : LayoutTree D Δ v) : Declared D v := by
-  intro P T tag cons αs τs vs hr
+  intro P T tag cons αs τs vs ηs ζ φ hr
   have hw := (h hr).bcWf.toL
   cases cons with
   | false =>
@@ -513,6 +524,10 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst hout
       simp only [Value.toBC]
       exact .refl rfl
+  | pinnedMutBorrow hv hP hout hw ih =>
+      subst hv; subst hout
+      simp only [Value.toBC]
+      exact .refl rfl
   | virtualMutLoan hv hP hout hw ih =>
       subst hv; subst hout
       simp only [Value.toBC]
@@ -567,7 +582,7 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine .tuple rfl rfl hs.length_eq ?_
       intro i hi
       exact hs.get hi (by simpa only [hs.length_eq] using hi)
-  | @fieldAdt v new out vi vi' T tag cons αs τs vs i P Q hv hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs τs vs _ _ _ i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hc' := ih (hr.after_child hg) (ht.read (.fieldAdt rfl hg rfl (.base rfl rfl))) hc
       have hs := list_compat_set Value.toBC hg hc'
@@ -603,6 +618,11 @@ theorem write_operandLayout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.operandLayout]
       exact .box rfl rfl (ih (hr.after_child rfl) hc)
   | derefMutBorrow hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      have hi := ih (hr.after_child rfl) hc
+      simp only [Value.operandLayout]
+      exact .mutBorrow (α := none) (β := none) rfl rfl hi hi
+  | pinnedMutBorrow hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hc
       simp only [Value.operandLayout]
@@ -668,7 +688,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hc' := write_toBC_compat hw (hr.after_child rfl) hi hc
         exact hc'.symm.trans (ht.root.reservedCopyView rfl)
     | var hv hP hout | derefBox hv hP hout | derefMutBorrow hv hP hout
-    | cyclicMutBorrow hv hP hout
+    | cyclicMutBorrow hv hP hout | pinnedMutBorrow hv hP hout
     | virtualMutLoan hv hP hout | fakeMutLoan hv hP hout | bot hv hP hout
     | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout
     | cyclicResLoan hv hP hout | fieldTuple hv hg hP hout | fieldAdt hv hg hP hout =>
@@ -682,7 +702,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     | ifThenElse hv hp hout hw => subst hout; cases heq
     | resLoan hv hP hout hw => subst hout; cases heq
     | var hv hP hout | derefBox hv hP hout | derefMutBorrow hv hP hout
-    | cyclicMutBorrow hv hP hout
+    | cyclicMutBorrow hv hP hout | pinnedMutBorrow hv hP hout
     | virtualMutLoan hv hP hout | fakeMutLoan hv hP hout | bot hv hP hout
     | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout
     | cyclicResLoan hv hP hout | fieldTuple hv hg hP hout | fieldAdt hv hg hP hout =>
@@ -698,6 +718,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   | derefBox hv hP hout hw => subst hout; cases heq
   | derefMutBorrow hv hP hout hw => subst hout; cases heq
   | cyclicMutBorrow hv hP hout hw => subst hout; cases heq
+  | pinnedMutBorrow hv hP hout hw => subst hout; cases heq
   | virtualMutLoan hv hP hout hw => subst hout; cases heq
   | fakeMutLoan hv hP hout hw => subst hout; cases heq
   | activatedResBorrow hv hP hout hw | activatedResLoan hv hP hout hw
@@ -1080,8 +1101,8 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact hcopies.get h (by simpa only [hcopies.length_eq] using h)
         · rw [ToLLBC.cases_iff]
           exact ⟨ws', rfl, hrels⟩
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc hd hshape' hlenτ
-      hcompat hfold ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' φ φ' hv hv' hlen hc hd hshape' hex hφ
+      hlenτ hcompat hfold ih =>
       intro ht hw
       subst hv; subst hv'
       have hi : ∀ i (h : i < vs.length),
@@ -1090,11 +1111,12 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           ∀ {w}, ToLLBC D Δ vs[i] w →
             ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ vs'[i] w' := by
         intro i h
-        have hr : Read (.adt T n cons αs? τs vs) [.field i] vs[i] :=
+        have hr : Read (.adt T n cons αs? τs vs [] none φ) [.field i] vs[i] :=
           .fieldAdt rfl (List.getElem?_eq_getElem h) rfl (.base rfl rfl)
         exact ih i h (ht.read hr) (hw.read hr)
-      have hcopy : Copy D Δ Γ (.adt T n cons αs? τs vs) (.adt T n cons' αs'? τs' vs') :=
-        .adt rfl rfl hlen hc hd hshape' hlenτ hcompat hfold
+      have hcopy : Copy D Δ Γ (.adt T n cons αs? τs vs [] none φ)
+          (.adt T n cons' αs'? τs' vs' [] none φ') :=
+        .adt rfl rfl hlen hc hd hshape' hex hφ hlenτ hcompat hfold
       obtain ⟨hw', hbc⟩ := hcopy.weak_preserves_value hD hw
       have hsubst := Call.compat_layout (Δ := Δ) hD ht.root.bcWf.toL.arityOk hbc
       /- The copy may re-annotate the lifetime and type arguments; its layout is
@@ -1128,8 +1150,8 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               | none => trivial
               | some a => trivial⟩).toL.arityOk
       have hlayout : BC.Compat D
-          ((Value.adt T n cons αs? τs vs).operandLayout D Δ)
-          ((Value.adt T n cons' αs'? τs' vs').operandLayout D Δ) := by
+          ((Value.adt T n cons αs? τs vs [] none φ).operandLayout D Δ)
+          ((Value.adt T n cons' αs'? τs' vs' [] none φ').operandLayout D Δ) := by
         simp only [Value.operandLayout]
         rw [coe_list_ofOpt, coe_list_ofOpt]
         exact Call.compat_layout hD harity hheader
@@ -1369,6 +1391,7 @@ theorem relocated_cmb {Ω Ω' : Env} {π ρ : Path} {v body : Value} {τ : BC.Va
           subst hℓ; subst hA; subst hβ; subst hp₀; subst hp; subst hc₀; subst hc; subst hvbody
           subst after
           exact ⟨⟨j + 1, Q⟩, _, ha, hK hi hk⟩
+      | pinnedMutBorrow hv => cases hv
       | virtualMutLoan hv => cases hv
       | fakeMutLoan hv => cases hv
       | activatedResBorrow hv | activatedResLoan hv | resLoan hv | cyclicResLoan hv => cases hv
@@ -1487,7 +1510,7 @@ theorem mutable_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact OperandSafety.Mutable.write hi (OperandSafety.moveShape_bottom τ)
             (OperandSafety.Mutable.bot τ) (h.crl hb₀)
       | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-      | cyclicMutBorrow hv hp ho
+      | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
       | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho
       | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
       | shrLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho => cases ho
@@ -1622,7 +1645,7 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           simp only [Value.childAt] at he
           exact (hg u (List.mem_of_getElem? he)).2
       | var | deref | loan | cycle | bot | ifThenElse => cases he
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv ht hlen hc _ _ _ _ _ ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' φ φ' hv ht hlen hc _ _ _ _ _ _ _ ih =>
       subst ht
       have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ u ∧
           (∀ {P w}, Read u P w → w.loanId = none ∧ w.mutBorrowId = none) := by
@@ -1878,16 +1901,17 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hα : T_d.lifetimes.length = αs.length) (hτ : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (ht : ∀ v ∈ vs, LayoutTree D Δ v)
-    (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
-    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i])
+    (hlen : vs.length = (T_d.fieldTypes n αs τs []).length)
+    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs [])[i])
     (hΔc : Δ.TypesClosed := by types_closed) :
-    LayoutTree D Δ (.adt T n true none τs vs) := by
-  have hc : ∀ i (hi : i < vs.length), BC.Compat D vs[i].toBC (T_d.fieldTypes n αs τs)[i] := by
+    LayoutTree D Δ (.adt T n true none τs vs ηs ζ φ) := by
+  have hc : ∀ i (hi : i < vs.length), BC.Compat D vs[i].toBC (T_d.fieldTypes n αs τs [])[i] := by
     intro i hi
     exact hf i hi
   have hfold : BC.Compat D (.cons T n τs (vs.map Value.toBC)) (.adt T αs τs) := by
     refine .consAdt rfl (by rw [coeLfts_eq_map]) hd (by simpa only [coeLfts_eq_map, List.length_map] using hα.symm)
-      rfl (fun j hj => .refl rfl) hn rfl (by simpa only [List.length_map] using hlen) ?_
+      rfl (fun j hj => .refl rfl) hn (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _)
+      (by simpa only [List.length_map] using hlen) ?_
     intro i hi
     have hiv : i < vs.length := by simpa only [List.length_map] using hi
     simpa only [List.getElem_map] using hc i hiv
@@ -1934,10 +1958,10 @@ theorem Context.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hα : T_d.lifetimes.length = αs.length) (hτ : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
-    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i])
+    (hlen : vs.length = (T_d.fieldTypes n αs τs []).length)
+    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs [])[i])
     (hΔc : Δ.TypesClosed := by types_closed) :
-    Context D Δ Γ (Env.consAnon (.adt T n true none τs vs) Ω) := by
+    Context D Δ Γ (Env.consAnon (.adt T n true none τs vs ηs ζ φ) Ω) := by
   have ht : ∀ v ∈ vs, LayoutTree D Δ v := fun v hv => (h.held v hv).1
   have hm : ∀ v ∈ vs, OperandSafety.Mutable D Δ Γ v := fun v hv => (h.held v hv).2
   apply h.pack (LayoutTree.cons h.declsWf hd hn hα hτ hargs ht hlen hf)

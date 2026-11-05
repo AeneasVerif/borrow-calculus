@@ -498,9 +498,10 @@ theorem evalOp_instantiateWithSymbols_layout
         have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compatV hD (hPs ⟨i, by omega⟩).2.2.toL
           (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwv)).symm
         exact hc₀.trans (hc₁.trans hc₂)
-      have hf' : T_d.fieldTypes n T_d.emptyLftArgs (τargs.map (BC.Value.subst σ)) =
-          τf.map (BC.Value.subst σ) := by
-        rw [← hf, fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty)]
+      have hf' : T_d.fieldTypes n T_d.emptyLftArgs (τargs.map (BC.Value.subst σ))
+          (T_d.emptyExistsArgs n) = τf.map (BC.Value.subst σ) := by
+        rw [← hf, BC.TypeDecl.fieldTypes_emptyExistsArgs, BC.TypeDecl.fieldTypes_emptyExistsArgs,
+          fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty)]
         simp [BC.TypeDecl.emptyLftArgs]
       have heval : BC.EvalOp D Δ Γ Ω_a
           (instantiateOperandWithSymbols ν σ (.cons T n τargs ops))

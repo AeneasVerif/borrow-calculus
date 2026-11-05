@@ -38,12 +38,6 @@ theorem PreparationSupport.trans {Ω Ω₁ Ω₂ : Env}
       | cons hyz htail' =>
           exact .cons (fun Ξ hv => hyz Ξ (hxy Ξ hv)) (ih _ htail')
 
-theorem PreparationSupport.caller_frozen {Ω Ω' : Env}
-    (h : PreparationSupport Ω Ω') (hf : Ω.frames = Ω'.frames)
-    {Γ₀ : BC.LftCtx} (hv : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
-    Env.OuterFramesFrozen Γ₀ Ω'.outFrames :=
-  binding_validity_caller_frozen hf h.lifetimes hv
-
 theorem PreparationSupport.update {Ω : Env} {i : Nat} {v w : Value}
     (hl : Ω.lookup i = some v)
     (hlive : ∀ Ξ, v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →

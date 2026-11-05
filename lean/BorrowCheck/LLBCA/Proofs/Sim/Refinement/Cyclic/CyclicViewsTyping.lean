@@ -17,7 +17,7 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
 
 private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
     (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
+    (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false =>
       cases αs with
@@ -151,7 +151,10 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
       · simp only [BC.Value.shape, hτs]
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_25 =>
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
+      simp only [Value.toBC]
+  case h_26 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
@@ -332,26 +335,54 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
       exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hη hf hlen hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
+      obtain ⟨q, αs', ws, ζ', φ', rfl, hq, hr, hζq⟩ := hrel.invert
+      have hζ' : ζ' = none := by
+        cases q with
+        | false => exact (hζq rfl).1
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact (hcw rfl).2.1
+      subst hζ'
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hη hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hΓ hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
   | cons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
+      obtain ⟨q, αs', ws, ζ', φ', rfl, hq, hr, hζq⟩ := hrel.invert
+      have hζ' : ζ' = none := by
+        cases q with
+        | false => exact (hζq rfl).1
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact (hcw rfl).2.1
+      subst hζ'
       have hlen' := hr.forall₂.length_eq
       refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hΓ hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
+  | folded hv hne hs =>
+      rw [hv] at hrel
+      obtain ⟨q, αs', ws, ζ', φ', rfl, hq, hr, hζq⟩ := hrel.invert
+      rcases hq with ⟨rfl, rfl⟩ | ⟨-, rfl, rfl, -⟩
+      · obtain ⟨rfl, rfl⟩ := hζq rfl
+        exact .folded rfl hne hs
+      · -- TODO(selfref): R1. A cyclic representation may expose a folded value with a fold
+        -- anchor as a constructor value; `SharedSubtype-Cons` then needs per-field shared
+        -- views that `SharedSubtype-Folded`'s BC premise on `T⟨α⃗, τ⃗⟩` does not give.
+        sorry
+  | pinnedMutBorrow hv hσ hge hp hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .pinnedMutBorrow rfl hσ hge hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1)
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc

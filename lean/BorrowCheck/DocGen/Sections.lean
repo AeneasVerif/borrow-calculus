@@ -37,10 +37,10 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
-        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock, ``BC.NoShared,
         ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
-        ``BC.DirectReorg,
+        ``BC.Fold, ``BC.FoldPath, ``BC.DirectReorg,
         ``BC.Value.WellFormed,
         ``BC.WfVariance, ``BC.Value.InFnVars ])
   , ("Low-Level Borrow Calculus (LLBC)",
@@ -65,6 +65,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Value.noLifetimeFor,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectEnlargeCyclicSets,
+        ``LLBCA.FoldValue,
         ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])
   , ("Pointer Language (PL)",
       [ ``PL.Value.Compatible, ``PL.Read, ``PL.Write,

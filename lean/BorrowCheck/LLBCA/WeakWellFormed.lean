@@ -40,6 +40,11 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       BC.Compat D τ_p τ_p_0 ∧ BC.Value.WellFormed D Δ.toBC τ_p_0 ∧
       BC.Compat D τ_c_0 τ_c ∧ BC.Value.WellFormed D Δ.toBC τ_c_0
+  | .pinnedMutBorrow _ _ τ_p_0 τ_p τ_c v_c =>
+      BC.Compat D τ_p τ_c ∧ CompatType D v_c τ_c ∧
+      v_c.WeakWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      BC.Compat D τ_p τ_p_0 ∧ BC.Value.WellFormed D Δ.toBC τ_p_0
   | .virtualMutLoan _ _ v τ_f τs =>
       v.WeakWellFormed D Δ ∧ CompatType D v τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
@@ -81,14 +86,15 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
   | .box v => v.WeakWellFormed D Δ
-  | .adt T n cons αs? τs vs =>
+  | .adt T n cons αs? τs vs ηs ζ φ =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
         (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
+        (cons = true → ηs = [] ∧ ζ = none ∧ φ = false) ∧
           let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
-          ∀ τf, T_d.fieldTypes n αs τs = τf →
+          ∀ τf, T_d.fieldTypes n αs τs [] = τf →
             vs.length = τf.length ∧
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),
               CompatType D vs[k] τf[k]) ∧

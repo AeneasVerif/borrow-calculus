@@ -234,10 +234,10 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hex hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hex hnτ ht hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -370,7 +370,7 @@ theorem Value.no_opaque_observation
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     match v with
-    | .mutLoan .. | .virtualMutLoan .. | .cyclicMutBorrow ..
+    | .mutLoan .. | .virtualMutLoan .. | .cyclicMutBorrow .. | .pinnedMutBorrow ..
       | .deadMutBorrow .. | .deadShrBorrow .. | .bot ..
       | .resLoan .. | .resBorrow .. | .cyclicResLoan .. => False
     | _ => True := by
@@ -431,6 +431,9 @@ theorem Value.no_opaque_observation
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) (by simpa using hw.2.1)
+  | pinnedMutBorrow ℓ α₀ τ_p_0 p c inner =>
+      simp only [Value.toBC] at hs
+      exact (hs.observation_source ho hl) BC.LftDead.empty
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) (by simpa using hw.1)

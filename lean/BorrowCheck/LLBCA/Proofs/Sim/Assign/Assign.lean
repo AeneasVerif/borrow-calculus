@@ -17,6 +17,91 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- Swapping the value `v` at `Pi` of binding `i` with the head anonymous value `nt` keeps the
+    hidden lifetimes of the environment, as a set. -/
+private theorem Env.hidden_pushAnon (Ω : Env) (v : Value) :
+    (Ω.pushAnon v).hidden = v.hidden ++ Ω.hidden := by
+  simp [Env.hidden, Env.bindings_pushAnon]
+
+private theorem Env.mem_hidden_swap {Ω : Env} {i : Nat} {old v nt out : Value} {Pi : PathElems}
+    (hl : Ω.lookup i = some old) (hr : Read old Pi v) (hw : Write old Pi nt out) :
+    ∀ η, η ∈ (Env.consAnon v (Ω.update i out)).hidden ↔ η ∈ (Env.consAnon nt Ω).hidden := by
+  intro η
+  rw [Env.hidden_consAnon, Env.hidden_consAnon, List.mem_append, List.mem_append]
+  constructor
+  · rintro (h | h)
+    · exact Or.inr (Env.mem_hidden_of_lookup hl η (hr.hidden_subset η h))
+    · rcases Env.mem_hidden_update η h with h | h
+      · exact Or.inr h
+      · rcases hw.hidden_subset η h with h | h
+        · exact Or.inr (Env.mem_hidden_of_lookup hl η h)
+        · exact Or.inl h
+  · rintro (h | h)
+    · exact Or.inr (Env.mem_hidden_of_lookup (Env.lookup_update_self (t' := out) hl) η
+        (hw.readback.hidden_subset η h))
+    · rcases Env.mem_hidden_update_rev (w := out) hl η h with h | h
+      · exact Or.inr h
+      · obtain ⟨r, hr', hsup⟩ := hw.hidden_superset
+        obtain rfl := Read.det hr hr'
+        rcases hsup η h with h | h
+        · exact Or.inr (Env.mem_hidden_of_lookup (Env.lookup_update_self hl) η h)
+        · exact Or.inl h
+
+/-- Eval-Assign writes the held value `nt` into a named binding and holds the overwritten value
+    `v`: the hidden list is permuted (`Env.hidden_swap_perm`), the anchors are kept
+    (`Write.anchorsHidden`, and `Read.anchorsHidden` along a path without bottoms), and the new BC
+    view of the binding avoids the hidden lifetimes by `Write.toBC_lifetimes_subset` and `hnv`. -/
+private theorem Env.HiddenWf.assign {Γ : LftCtx} {Ω : Env} {i : Nat}
+    {old v nt out : Value} {Pi : PathElems}
+    (hhw : Env.HiddenWf Γ (Env.consAnon nt Ω)) (hl : Ω.lookup i = some old)
+    (hr : Read old Pi v) (hw : Write old Pi nt out) (hP : PathElem.bot ∉ Pi)
+    (hnv : (Env.consAnon nt Ω).hidden.toFinset ∩ nt.toBC.lifetimes = ∅) :
+    Env.HiddenWf Γ ((Ω.update i out).pushAnon v) := by
+  obtain ⟨hnd, hdisj, hnm, hanc⟩ := hhw
+  have hperm : ((Ω.update i out).pushAnon v).hidden.Perm (Env.consAnon nt Ω).hidden := by
+    rw [Env.hidden_pushAnon, Env.hidden_consAnon]
+    exact Env.hidden_swap_perm hl hr hw
+  have hfin : ((Ω.update i out).pushAnon v).hidden.toFinset =
+      (Env.consAnon nt Ω).hidden.toFinset :=
+    Finset.ext fun a => by simp only [List.mem_toFinset, hperm.mem_iff]
+  obtain ⟨q, hq, hqv⟩ := Option.map_eq_some_iff.mp hl
+  obtain ⟨b, w⟩ := q
+  change w = old at hqv
+  subst hqv
+  have hget : Ω.bindings[i]? = some (b, w) := by simpa using hq
+  have hmemC : ∀ p, p ∈ Ω.bindings → p ∈ (Env.consAnon nt Ω).bindings := fun p hp => by
+    rw [Env.bindings_consAnon]
+    exact List.mem_cons_of_mem _ hp
+  have hntC : (BC.Binder.anon, nt) ∈ (Env.consAnon nt Ω).bindings := by
+    rw [Env.bindings_consAnon]
+    exact List.mem_cons_self
+  have hwmem : (b, w) ∈ Ω.bindings := List.mem_of_getElem? hget
+  refine ⟨hperm.nodup_iff.mpr hnd, hfin ▸ hdisj, ?_, ?_⟩
+  · intro x u hu
+    rw [hfin]
+    rw [Env.bindings_pushAnon, Env.bindings_update Ω i out hget] at hu
+    rcases List.mem_cons.mp hu with hu | hu
+    · cases hu
+    · rcases List.mem_or_eq_of_mem_set hu with hu | he
+      · exact hnm x u (hmemC _ hu)
+      · cases he
+        have hold := hnm x w (hmemC _ hwmem)
+        refine Finset.eq_empty_of_forall_notMem fun a ha => ?_
+        obtain ⟨ha₁, ha₂⟩ := Finset.mem_inter.mp ha
+        rcases Finset.mem_union.mp (hw.toBC_lifetimes_subset ha₂) with h | h
+        · exact Finset.notMem_empty a (hold ▸ Finset.mem_inter.mpr ⟨ha₁, h⟩)
+        · exact Finset.notMem_empty a (hnv ▸ Finset.mem_inter.mpr ⟨ha₁, h⟩)
+  · intro b' u hu
+    rw [Env.bindings_pushAnon, Env.bindings_update Ω i out hget] at hu
+    have hwA : w.AnchorsHidden := hanc b w (hmemC _ hwmem)
+    rcases List.mem_cons.mp hu with hu | hu
+    · cases hu
+      exact hr.anchorsHidden hP hwA
+    · rcases List.mem_or_eq_of_mem_set hu with hu | he
+      · exact hanc b' u (hmemC _ hu)
+      · cases he
+        exact hw.anchorsHidden (hanc _ _ hntC) hwA
+
 /-- A destination read from a namespaced environment is well formed even when
 the rvalue is held outside its named bindings. -/
 theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
@@ -106,6 +191,25 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     exact hto ▸ hw.substSymbols ν
   exact BC.EnvWrite.det hback hwr
 
+/-- Assignment (writing the rvalue at the destination and pushing the old destination value)
+    preserves the self-referential invariants. -/
+theorem Env.selfrefFields_assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : Env} {i_l : Nat}
+    {root out_new v_rv v_dest : Value} {P : PathElems}
+    (hlook : Ω₁.lookup i_l = some root) (hread : MutRead root P v_dest)
+    (hwrite : Write root P v_rv out_new)
+    (h : (Env.consAnonList [v_rv] Ω₁).HiddenPinned ∧
+      Env.PinnedLinks D Δ Γ (Env.consAnonList [v_rv] Ω₁) ∧
+      Env.FrozenKillSteps D Δ Γ (Env.consAnonList [v_rv] Ω₁)) :
+    ((Ω₁.update i_l out_new).pushAnon v_dest).HiddenPinned ∧
+      Env.PinnedLinks D Δ Γ ((Ω₁.update i_l out_new).pushAnon v_dest) ∧
+      Env.FrozenKillSteps D Δ Γ ((Ω₁.update i_l out_new).pushAnon v_dest) := by
+  -- TODO(selfref): Q2/Q5. The assigned value moves from the stack into the destination (its
+  -- paths gain the destination prefix) and the old value moves to the stack; missing are the
+  -- path-relocation lemmas for `pinned_links` and `frozen_kill_steps`, `hidden_pinned` of the
+  -- destination's named root after the write (the rvalue's initial lifetimes are not hidden),
+  -- and visibility of the relocated paths.
+  sorry
+
 /-- Realize assignment using namespaced rvalue choices on the original runtime.
 The destination write retains that same physical map and the proof-local
 endpoint property, including arbitrary frozen-frame evidence. -/
@@ -179,7 +283,7 @@ theorem assign_sim_realization_of_namespace
       obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
       obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
-        access_toBC_mut_held_supported (held := [v_rv]) hwf₁
+        access_toBC_mut_held_supported (held := [v_rv]) hwf₁ hinv₁.hiddenWf
           (Env.ClosedCycles.tail_consAnon hclosed₁) hacc
       have hfindOut := hpl.findVarPos_of_closed (Env.ClosedCycles.tail_consAnon hclosed₁)
       cases hpl with
@@ -203,7 +307,8 @@ theorem assign_sim_realization_of_namespace
           -- A `.mut` place never enters a shared loan, so the accessed value is
           -- well formed at the *ambient* index `∅`, not merely at some index;
           -- `Forgettable.of_toBC` ties the two indices, and `hdrop` is at `∅`.
-          have hwf_dest : v_dest.WellFormed D Δ Γ ∅ := by
+          have hwf_dest : v_dest.WellFormed D Δ
+              (Γ.extend (Env.consAnonList [v_rv] Ω₁).hidden []) ∅ := by
             obtain ⟨p, hget, hvalue⟩ :=
               Option.map_eq_some_iff.mp hlook_dest
             have hrootWf := hwf₁.bindingsWf p (by
@@ -212,9 +317,11 @@ theorem assign_sim_realization_of_namespace
               exact Or.inr (List.mem_of_getElem? hget))
             rw [hvalue] at hrootWf
             exact hrootWf.mutRead hread_dest
+          have hvis_dest := BC.EnvAccess.not_mem_hidden hinv₁.hiddenWf hacc
           have hforget_dest :
-              Forgettable D Δ Γ ∅ false v_dest :=
-            Forgettable.of_toBC hD hwf_dest (hwf₁.allLive_read hreadHeld) hto_dest hdrop
+              Forgettable D Δ (Γ.extend (Env.consAnonList [v_rv] Ω₁).hidden []) ∅ false v_dest :=
+            Forgettable.of_toBC_extend_nil hD hwf_dest (hwf₁.allLive_read hreadHeld)
+              hvis_dest hto_dest hdrop
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by
@@ -227,14 +334,6 @@ theorem assign_sim_realization_of_namespace
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv₀
               hclosed₁.tail_consAnon hmut hup
-          have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
-            hwf₁.bindingsWf
-              (.anon, v_rv)
-              (by simp [Env.consAnonList, Env.consAnon])
-          have hal_v : v_rv.AllValidLifetimes Γ :=
-            hwf₁.allLive
-              (.anon, v_rv)
-              (by simp [Env.consAnonList, Env.consAnon])
           obtain ⟨Ω_b, hbot⟩ :=
             writeExists_of_place
               (.base hfind hlook_dest hpe)
@@ -335,6 +434,7 @@ theorem assign_sim_realization_of_namespace
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
                     ⟨?_, ν, hinj, hmem⟩, hmem, hPOut⟩
+                  have hhidSwap := Env.mem_hidden_swap hlook_dest hread_dest.toRead hwrite_new
                   have hclosedDest : Value.ClosedCycles v_dest :=
                     (Place.base hfind hlook_dest hpe).closedCycles hclosed₁.tail_consAnon
                   have hclosedRv : Value.ClosedCycles v_rv :=
@@ -370,23 +470,36 @@ theorem assign_sim_realization_of_namespace
                   exact ⟨⟨
                     Env.WellFormedAndLive.pushAnon_of_consAnon
                       hwfRestored,
-                    Env.AnonDroppable.pushAnon
-                      (hanon₁.write_place
-                        (.base hfind hlook_dest hpe)
-                        hclosed₁.tail_consAnon
-                        (EnvWrite.base hlook_new
-                          hwrite_new rfl))
-                      hforget_dest,
-                    Env.OuterFramesFrozen.pushAnon
-                      (hfrozen₁.write_place
-                        (.base hfind hlook_dest hpe)
-                        hclosed₁.tail_consAnon
-                        (EnvWrite.base hlook_new
-                          hwrite_new rfl)) _⟩,
+                    Env.AnonDroppable.congr_hidden (fun a => by
+                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                          a ∈ (Env.consAnon v_rv Ω₁).hidden
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])
+                      (Env.AnonDroppable.pushAnon
+                        (hanon₁.write_place
+                          (.base hfind hlook_dest hpe)
+                          hclosed₁.tail_consAnon
+                          (EnvWrite.base hlook_new
+                            hwrite_new rfl))
+                        hforget_dest),
+                    hfrozen₁.of_outFrames (fun q hq => by
+                        change q ∈ (Ω₁.update i_l out_new).outFrames.bindings at hq
+                        rw [Env.outFrames_write_place (.base hfind hlook_dest hpe)
+                          hclosed₁.tail_consAnon (EnvWrite.base hlook_new hwrite_new rfl)] at hq
+                        exact hq)
+                      ⟩,
                     hclosedOut,
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
-                      (EnvWrite.base hlook_new hwrite_new rfl)⟩
+                      (EnvWrite.base hlook_new hwrite_new rfl),
+                    Env.HiddenWf.assign hinv₁.hiddenWf hlook_dest hread_dest.toRead
+                      hwrite_new (BC.PathElems.bot_not_mem_toLLBCA Pi)
+                      (hinv₁.hiddenWf.held_toBC_of_valid (EvalRv.toBC_valid_selfref hinv hrv_l)),
+                    (Env.selfrefFields_assign hlook_dest hread_dest hwrite_new
+                      ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).1,
+                    (Env.selfrefFields_assign hlook_dest hread_dest hwrite_new
+                      ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).2.1,
+                    (Env.selfrefFields_assign hlook_dest hread_dest hwrite_new
+                      ⟨hinv₁.hiddenPinned, hinv₁.pinnedLinks, hinv₁.frozenKillSteps⟩).2.2⟩
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/
 theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}

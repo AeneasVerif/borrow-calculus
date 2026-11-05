@@ -15,11 +15,11 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
-    (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ v := by
+    (hlook : Ω.lookup i = some v) : CyclicPairs D Δ (Γ.extend Ω.hidden []) v := by
   constructor
   · intro Pi vis ℓ Α_c α τ_f τs hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := .base hlook hr
-    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩ := hwf.cmlToCmbH hl
     obtain ⟨π_c, β', τ_p_0', τ_p', τ_c_0', τ_c', c', hc, hprefix⟩ := hclosed.1 hl
     have heq : π_c = π_b := hwf.borrowUnique hb hc rfl rfl
     subst π_c
@@ -34,7 +34,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
         exact ⟨Pb, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hread, ht⟩
   · intro Pi vis ℓ Α_c b₀ β f ts c hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicResLoan vis ℓ Α_c b₀ β f ts c) := .base hlook hr
-    obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl
+    obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrbH hl
     obtain ⟨π_l, vis', β_l, f_l, ts_l, c', hl', hprefix⟩ := hclosed.2 hb
     have heq : π_l = ⟨i, Pi⟩ := hwf.loanUnique hl hl' rfl rfl
     rw [heq] at hprefix
@@ -80,23 +80,26 @@ private theorem pairs_reserved_envRead
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
 theorem Env.CyclicRepr.wellFormed_of_currentForget
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hΓs : BC.Ctx.Le Γ_s (Γ.extend Ω.hidden []))
+    (hwf : Env.WellFormed D Δ Γ Ω)
+    (hhid : Ω'.hidden = Ω.hidden)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Γ.extend Ω'.hidden []) ∅ false)
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ (Γ.extend Ω'.hidden []) p.2) :
     Env.WellFormed D Δ Γ Ω' := by
+  rw [hhid] at hbindings hpairs
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
-    bindingsWf := hbindings
-    mlToMb := ?_
-    mbToMl := ?_
-    cmlToCmb := pairs_envRead hpairs
-    cmbToCml := ?_
-    rlToRb := ?_
-    rbToRl := ?_
-    crlToCrb := pairs_reserved_envRead hpairs
-    crbToCrl := ?_
+    bindingsWf := by rw [hhid]; exact hbindings
+    mlToMbH := ?_
+    mbToMlH := ?_
+    cmlToCmbH := by rw [hhid]; exact pairs_envRead hpairs
+    cmbToCmlH := ?_
+    rlToRbH := ?_
+    rbToRlH := ?_
+    crlToCrbH := by rw [hhid]; exact pairs_reserved_envRead hpairs
+    crbToCrlH := ?_
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by
@@ -120,27 +123,34 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
       obtain ⟨child', τ₀', he', -, hc'⟩ := hrel'.invert_back
       rw [he'] at ho'
       exact hwf.conditionalAgreement ho ho'
-    sbToSl := ?_ }
-  · intro π vis ℓ α₀ α τ_f τs hl
+    sbToSlH := ?_ }
+  · rw [hhid]
+    intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨τs₀, he, -⟩ := hrel.invert_back
     rw [he] at hl₀
-    obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMb hl₀
-    obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
-    obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, hb', hpair⟩
-  · intro π ℓ α₀ α τ_p_0 τ_p c hb
+    obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMbH hl₀
+    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
+      obtain ⟨d, rfl, hd⟩ := hborrow.invert
+      exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inl hb', hpair⟩
+    · obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
+      obtain ⟨d, rfl, hd⟩ := hborrow.invert
+      exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, Or.inr ⟨τ_c, hβ, hb'⟩, hpair⟩
+  · rw [hhid]
+    intro π ℓ α₀ α τ_p_0 τ_p c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
-    obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hpair⟩ := hwf.mbToMl hb₀
+    obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hpair⟩ := hwf.mbToMlH hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨τs', he, -⟩ := hloan.invert
     rw [he] at hl'
     exact ⟨π_l, vis, β₀, β, τ_f, τs', hl', hpair⟩
-  · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
+  · rw [hhid]
+    intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
-    obtain ⟨π_l, vis, α, τ_f, τs, hl, htOld⟩ := hwf.cmbToCml hb₀
+    obtain ⟨π_l, vis, α, τ_f, τs, hl, htOld⟩ := hwf.cmbToCmlH hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨σ_f, σs, rfl, hbase, hseq⟩ := hloan.invert
     obtain ⟨π_b, β', τ_p_0', τ_p', τ_c_0', τ_c', c', hb', ht⟩ := pairs_envRead hpairs hl'
@@ -149,24 +159,27 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have hvalue := hb.det hb'
     cases hvalue
     exact ⟨π_l, vis, α, σ_f, σs, hl', ht⟩
-  · intro π res vis ℓ a₀ b₀ β α p f ts c hl
+  · rw [hhid]
+    intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, ts₀, rfl, -, hc⟩ := hrel.invert_back
-    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRbH hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨ts_b', rfl, hviews⟩ := hborrow.invert
     exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b', hb', hp, hf⟩
-  · intro π res_b ℓ a₀ α b₀ β p f₀ f ts hb
+  · rw [hhid]
+    intro π res_b ℓ a₀ α b₀ β p f₀ f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨ts₀, rfl, hviews⟩ := hrel.invert_back
-    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
+    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRlH hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', ts', rfl, -, hc⟩ := hloan.invert
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts', c', hl', hp, hf⟩
-  · intro π ℓ Α_c b₀ β f₀ f p ts hb
+  · rw [hhid]
+    intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hviews⟩ := hrel.invert_back
-    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrlH hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', ts', rfl, -, hc⟩ := hloan.invert
     obtain ⟨π_b, β_b, f_b_0, f_b, p_b, ts_b, hb', ht', hf'⟩ := pairs_reserved_envRead hpairs hl'
@@ -175,10 +188,11 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have he := hb.det hb'
     cases he
     exact ⟨π_l, vis, β_l, f_l, ts', c', hl', ht', hf'⟩
-  · intro π ℓ α₀ τ₀ α τ hb
+  · rw [hhid]
+    intro π ℓ α₀ τ₀ α τ hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert_back
-    obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hwf.sbToSl hb₀
+    obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hwf.sbToSlH hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨vis', d, rfl, -, hd⟩ := hloan.invert
     have hwout₀ := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf
@@ -186,16 +200,18 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have hwout₁ := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
       (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π_l, vis', β, d, hl', hle,
-      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
+      hd.sharedSubtype hwf.declsWf hΓs hwout₀ hwout₁ ht⟩
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hΓs : BC.Ctx.Le Γ_s (Γ.extend Ω.hidden []))
+    (hwf : Env.WellFormed D Δ Γ Ω)
+    (hhid : Ω'.hidden = Ω.hidden)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Γ.extend Ω'.hidden []) ∅ false)
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ (Γ.extend Ω'.hidden []) p.2) :
     Env.WellFormed D Δ Γ Ω' := by
-  exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
+  exact hΩ.wellFormed_of_currentForget hΓs hwf hhid hbindings hpairs
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/
@@ -203,8 +219,8 @@ theorem CyclicPairs.update_bindings
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {b : Binder} {v w : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hc : Env.ClosedCycles Ω)
-    (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ w) :
-    ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ p.2 := by
+    (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ (Γ.extend Ω.hidden []) w) :
+    ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ (Γ.extend Ω.hidden []) p.2 := by
   intro p hmem
   rw [Env.bindings_update Ω i w hget] at hmem
   rcases List.mem_or_eq_of_mem_set hmem with hmem | rfl

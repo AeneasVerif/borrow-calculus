@@ -84,11 +84,13 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s' →
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap (imported.image ν₀) (Ω_s.symbols ∪ protectedSymbols.image ν₀) ρ ∧
-      BC.Reorg D f_d.tyVarCtx Ξ (Ω_s.substSymbols ρ) Ξ' (Ω_s'.substSymbols ρ) ∧
-      BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft)
+      (∃ Ω_r, BC.Reorg D f_d.tyVarCtx Ξ (Ω_s.substSymbols ρ) Ξ' Ω_r ∧
+        BC.Env.LayoutEquivalent D Ω_r (Ω_s'.substSymbols ρ)) ∧
+      (∃ Ω_i, BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft)
         (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ))
-        (liftContext Γ Ξ' σ.applyLft)
-        (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
+        (liftContext Γ Ξ' σ.applyLft) Ω_i ∧
+        BC.Env.LayoutEquivalent D Ω_i
+          (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ))) ∧
       (∃ Ω_a',
         BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧

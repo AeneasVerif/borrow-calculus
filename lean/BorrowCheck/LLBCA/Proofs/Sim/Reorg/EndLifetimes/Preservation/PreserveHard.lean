@@ -7,69 +7,90 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 
 namespace BorrowCheck.LLBCA
 
+/-- TODO(selfref): Q5 (`reports/bc3-fallout.md`, checkpoints 10–11). A `ReorgEnd` step deciding
+    deadness in `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}` keeps the endability of the environment in
+    `kill(Γ, Α)` and its droppability in `kill(Γ, Α) ∪ {hidden(Ω'), ∅}`. Mechanical: the local
+    facts of the step hold in `kill(Γ, Α)` as in `Ξ`, every lifetime dead in `Ξ` being dead in
+    `kill(Γ, Α)`; `Env.ReorgInvariant.preserve_simple` proves it for the simple steps
+    (`SimpleLocal`), while the give-back, dissolve and hard steps state their local facts in `Ξ`
+    only. -/
+theorem Env.ReorgInvariant.killSide_selfref {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {Ω'_r : BC.Env}
+    (_hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (_hstep : DirectReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω') :
+    Env.EndableOrNoHard D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω'.hidden []) Ω' ∧
+      Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω'.hidden []) Ω' := by
+  sorry
+
+/-- One `ReorgEnd` step that rewrites a single value in place, deciding deadness in
+    `Ξ = kill(Γ, Α) ∪ {hidden(Ω), ∅}`: the local facts of the replacement are given in `Ξ`,
+    the BC ending of the target in `kill(Γ, Α)`. -/
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden []))
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
-    (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω')
+    (hstep : DirectReorgEnd D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω')
     (htransform :
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
-      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
-        Ω.loanSet old new)
+      old.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+          (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π) true →
+      Value.EndTransform D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π) Ω.loanSet old new)
     /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
-       caller may assume that the write position's own index `Ω.alphaAt (Γ.killSet Alpha) π` and
-       the index `Α` at which forgettability is asked are reconciled, which is
-       what lets it move the replacement's well-formedness across with
-       `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
+       caller may assume that the write position's own index and the index `Α` at
+       which forgettability is asked are reconciled. The unguarded form implies it. -/
     (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside new)
+      ForgetSide ((Γ.killSet Alpha).extend Ω.hidden []) ∅
+          (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π) Α inside old →
+      Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α inside old →
+      Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α inside new)
     (hback :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+      BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ new.toBC old.toBC)
     (hnewEndable :
-      old.Endable D Δ (Γ.killSet Alpha) →
-      new.Endable D Δ (Γ.killSet Alpha))
-    (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
-    (hnewCovered :
-      old.HardHeadLive (Γ.killSet Alpha) →
-      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
-      new.HardCovered D Δ (Γ.killSet Alpha))
+      old.Endable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) →
+      new.Endable D Δ ((Γ.killSet Alpha).extend Ω.hidden []))
     (hnewFrozen :
-      old.Frozen (Γ.killSet Alpha) →
-      new.Frozen (Γ.killSet Alpha))
+      old.Frozen ((Γ.killSet Alpha).extend Ω.hidden []) →
+      new.Frozen ((Γ.killSet Alpha).extend Ω.hidden []))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
-      Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
+      Ω'.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω'.hidden []) := by
+  have hD := hinv.wellFormed.declsWf
+  obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref (.single hstep) hinv.hiddenWf
+  have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
+  have hX' : ∀ x ∈ Ω'.hidden, x ∉ (Γ.killSet Alpha).live :=
+    fun x hx => hX x ((hhidMem x).1 hx)
+  have hctx : (Γ.killSet Alpha).extend Ω'.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
+    BC.LftCtx.extend_nil_congr _ hhidMem
+  have hk0 := BC.LftCtx.killSet_empty ((Γ.killSet Alpha).extend Ω.hidden [])
+  have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ ((Γ.killSet Alpha).extend Ω.hidden []).live :=
+    fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx)
+  have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
+    (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
+  have hnewVal : new.AllValidLifetimes (Γ.extend Ω.hidden []) := by
+    have h := hvalid'.read hwrite.read_written
+    rwa [BC.LftCtx.extend_nil_congr Γ hhidMem] at h
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode →
-      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode := by
+      old.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π) mode →
+      new.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π) mode := by
     intro mode hm
     have hmt : mode = true := hm rfl
     subst hmt
     exact fun hwf => (htransform hwf).targetWf
-  have hnewVal : new.AllValidLifetimes Γ := hvalid'.read hwrite.read_written
-  have hlocalPres :=
-    hwrite.endWrite_preserves_transport_side hinv.wellFormed.declsWf
-      hinv.wellFormed.bindingsWf
-      hinv.endable
-      hinv.anonDroppable
-      hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered hnewFrozen hback
-      hinv.allValid hnewVal
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
-      target.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
+      target.WellFormed D Δ (((Γ.killSet Alpha).extend Ω.hidden []).killSet ∅) ∅ true := by
     intro root target hlook hwriteValue
     /- At the root the environment-level descent index is the value-level one. -/
     simp only [Env.alphaAt, hlook] at hnewWf hnewForget
@@ -78,10 +99,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     simp only at hvalue
     subst root₀
     have hrootWf :=
-      hinv.wellFormed.bindingsWf (binder, root)
-        (List.mem_of_getElem? hget)
-    exact (Value.endWrite_preserves_transport_side (hidden := true)
-      hinv.wellFormed.declsWf
+      hinv.wellFormed.bindingsWf (binder, root) (List.mem_of_getElem? hget)
+    rw [← hk0] at hrootWf
+    refine (Value.endWrite_preserves_transport_side (hidden := true) hD
       hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
@@ -90,21 +110,37 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
               Option.some.inj (hlook.symm.trans hlook')
             subst root
             exact hreadValue)
-      hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
-      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
-  obtain ⟨hwf', hnosb'⟩ :=
-    hwrite.endWrite_rootPreserves
-      hinv.wellFormed hnosb hread
-      htransform htargetRootWf
-      hstep.symbolicOrigin hstep.conditionalOrigin
-  exact ⟨⟨hinv.group, hlocalPres.endable,
+      hwriteValue (fun {mode} hm => by rw [hk0]; exact hnewWf (fun _ => hm rfl)) ?_ ?_ ?_ ?_
+      (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
+    · rw [hk0]
+      exact hnewForget
+    · rw [hk0]
+      exact hnewEndable
+    · rw [hk0]
+      exact hnewFrozen
+    · rw [hk0]
+      exact hback
+  have hrootPres := hwrite.endWrite_rootPreserves
+    (by rw [hk0]; exact hwfΞ) (by rw [hk0]; exact hnosb) hread
+    (by rw [hk0]; exact htransform) htargetRootWf
+    hstep.symbolicOrigin hstep.conditionalOrigin
+    (by rw [hk0]; exact hliveΞ) (by rw [hk0]; exact fun x hx => hliveΞ x ((hhidMem x).1 hx))
+  rw [hk0] at hrootPres
+  obtain ⟨hwf'Ξ, hnosb'⟩ := hrootPres
+  have hwf' : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+    rw [← hctx] at hwf'Ξ
+    exact (Env.WellFormed.extend_hidden_iff hX').mp hwf'Ξ
+  obtain ⟨hendable', hdrop'⟩ := hinv.killSide_selfref hstep
+  rw [hctx]
+  exact ⟨⟨hinv.group, hendable',
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
-    hwf', hlocalPres.anonDroppable,
+    hwf', hdrop',
     Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
       hinv.wellFormed hwf' hwrite,
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
-    hstep.borrowDepAcyclic hinv.borrowDepAcyclic⟩,
+    hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
+    hhw'⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

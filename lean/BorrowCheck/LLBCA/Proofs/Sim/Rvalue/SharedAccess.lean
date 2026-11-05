@@ -231,16 +231,17 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv with hβ hvp hvc
           rw [BC.LftVar.monadLift_eq_some_free] at hβ
           subst hβ hvp hvc
-          obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hty, hf⟩ := hwf.crbToCrl hread
+          obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hty, hf⟩ := hwf.crbToCrlH hread
           obtain ⟨Α, hwb⟩ := hwf.wellFormed_of_envRead hread
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.1 hm hty
+            (HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.1 hm hty
+              (hwf.anchorsHidden_read_selfref hrc)).mono (BC.Ctx.Le.extend_nil _ _)
           have hview' := SharedSubtypeVT.trans hwf.declsWf hwc hview hc
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hi hcap c hview' _ rfl _ rfl
-            (π_l ++ [PathElem.loan]) _ (hwf.allLive_read hrc) halσ.unfoldStep.2.2 hrc Env.ZeroReach.empty
+            (π_l ++ [PathElem.loan]) _ (hwf.allLive_read_selfref hrc) halσ.unfoldStep.2.2 hrc Env.ZeroReach.empty
           have hk' : k' = .mut ∨ k' = .immut ∨ k' = .noShrDeref ∨
               ∃ γ, k' = .deref γ ∧ BC.LftLe Γ₀ (some γ) (some b₀) := by
             cases hcap with
@@ -390,7 +391,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               hwf hacyc hVempty hCardEmpty hacc_inner hcap v_l hprefixRel'
               P_inner rfl τ' rfl
               (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
-              (hwf.allLive_read hreal) halσ.unfoldStep.2 hreal Env.ZeroReach.empty
+              (hwf.allLive_read_selfref hreal) halσ.unfoldStep.2 hreal Env.ZeroReach.empty
           rw [hP]
           refine ⟨v_a, π_out, PlaceEval.derefShrBorrow rfl hloan ?_ hpe', hrel, hal_a⟩
           cases hcap with
@@ -536,7 +537,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadMutBorrow_lifetime_eq_none
-              hal
+              (Value.AllValidLifetimes.monoLive
+                (fun α h => (BC.LftCtx.extend_nil_live _ _ α).2 (Or.inl h)) hal)
           subst hnone
           exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
@@ -561,7 +563,52 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst_free
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           exact (LftCtxWellFormed.not_live_of_dead
-            (BC.LftDead.leDead hsourceWf.2.1 hge) (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+            (BC.LftDead.leDead (BC.LftDead.of_extend_nil hsourceWf.2.1) hge)
+            (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | @pinnedMutBorrow _ _ _ ℓ α₀ β τ_p_0 τ_p τ_c τ'_p τ'_c v_c
+      hv hσ hge hc hcur _ =>
+      /- BC dereferences the view `&β mut` with a shared capability only, which
+         PlaceProj-Deref-PinnedMutableBorrow accepts below `α₀`. -/
+      subst hv
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            .pinnedMutBorrow rfl rfl hge hc hcur, hal⟩
+      | derefMutBorrow hv hP hPi hallow hinner =>
+          injection hv with e₁ e₂ e₃
+          simp only [BC.LftVar.monadLift_eq_some_free] at e₁
+          subst e₁; subst e₂; subst e₃; subst hP; subst hPi
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+              hwf hacyc hVempty hCardEmpty hinner hcap v_c hcur _ rfl τ'_c rfl
+              (pre ++ [PathElem.deref]) _
+              hal.2.2.2.2 halσ.unfoldStep.2.2
+              (hread.append
+                (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl)))
+              Env.ZeroReach.empty
+          cases hcap with
+          | immut hk hk' =>
+              subst k; subst k'
+              exact ⟨v_a, π', PlaceEval.derefPinnedMutBorrow rfl rfl
+                (Or.inl rfl) hpe, hrel, hal_a⟩
+          | deref γ hk hk' =>
+              subst k; subst k'
+              rcases hallow with h | h | h | ⟨γ', hk, hleγ⟩
+              · contradiction
+              · contradiction
+              · contradiction
+              · injection hk with e
+                subst e
+                exact ⟨v_a, π',
+                  PlaceEval.derefPinnedMutBorrow rfl rfl
+                    (Or.inr ⟨_, rfl, BC.LftLe.trans hleγ hge⟩) hpe,
+                  hrel, hal_a⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -579,14 +626,15 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       subst σ₀
       obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread
-      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmb hread
+      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmbH hread
       have hreadC := hborrow.append
         (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
-      have halC := hwf.allLive_read hreadC
+      have halC := hwf.allLive_read_selfref hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+        (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+          (hwf.anchorsHidden_read_selfref hreadC)).mono (BC.Ctx.Le.extend_nil _ _)
       rcases hshared.mutLoan_source_inv with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |
@@ -747,7 +795,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadShrBorrow_lifetime_eq_none
-              hal
+              (Value.AllValidLifetimes.monoLive
+                (fun α h => (BC.LftCtx.extend_nil_live _ _ α).2 (Or.inl h)) hal)
           subst hnone
           exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
@@ -885,15 +934,28 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs
+  | folded hv hne hs =>
+      -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
+      subst hv
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | _ =>
+          -- TODO(selfref): R1. `SharedSubtype-Folded` only gives `T⟨α⃗, τ⃗⟩ ≤^& σ`; ruling out
+          -- every BC access step other than `Access-Base` on `σ` needs the shape inversion of
+          -- BC shared subtyping from a folded type (no BC rule unfolds or wraps it).
+          sorry
+  | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs φ
       hv hσ hlenτ hcompat hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
       have hvals : Values.AllValidLifetimes Γ₁ vs := by
         cases βs with
-        | none => exact hal
-        | some βs => exact hal.2.2
+        | none => exact hal.2
+        | some βs => exact hal.2.2.2
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
@@ -979,7 +1041,7 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   subst k
   obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead hread
   exact placeEval_shared_subtype hwf hacyc hacc (.immut rfl rfl) v
-    (hwf.sharedSubtype_refl hread hto)
+    (hwf.sharedSubtype_refl hread hto (hwf.anchorsHidden_read_selfref hread))
     _ rfl _ rfl pre ρ hal
     (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 
@@ -994,16 +1056,16 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   | base hfind hlook hacc hpath =>
       obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
-      have hal : Value.AllValidLifetimes Γ v_bind :=
-        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hto := hto_eq
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
         EnvRead.base hl_l (Read.base rfl rfl)
+      have hal : Value.AllValidLifetimes Γ v_bind := hwf.allLive_read_selfref hread
       obtain ⟨v, π', hpe, hrel, hal_v⟩ :=
         placeEval_shared hwf hacyc hacc v_bind rfl
           ⟨i_l, []⟩ ⟨i_l, []⟩ hto hal hread
       obtain ⟨ρ', hread'⟩ := hpe.envRead_output hread
-      exact ⟨v, π', ρ', Place.base hf_l hl_l hpe, hrel, hread', hal_v⟩
+      exact ⟨v, π', ρ', Place.base hf_l hl_l (hpe.changeCtx_of_ne_deref (fun _ h => by cases h)),
+        hrel, hread', hal_v⟩
 
 end BorrowCheck.LLBCA
 

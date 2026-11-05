@@ -278,7 +278,7 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     D.HasTypeDecl T T_d →
     (∀ k ∈ branches, k < T_d.constructors.length) →
     (∀ k b, branches[k]? = some b →
-      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
+      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs [])) (Ωs k)) →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
@@ -286,7 +286,7 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     ∃ αs_a : List (Option BC.Lifetime), ∃ τs_a, ∃ Es : Nat → BC.Env,
       BC.EnvAccess (κ Ξ) Ω_a p .immut (.adt T (αs_a.map BC.LftVar.ofOpt) τs_a) π ∧
       ∀ k b, branches[k]? = some b →
-        BC.EnvWrite Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a)) (Es k) ∧
+        BC.EnvWrite Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a [])) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx)
@@ -451,9 +451,26 @@ theorem CheckingBodyMap.statement
         rw [M.match_eq]
         refine .matchCons rfl ha_a ?_ heval (fun _ h => h)
         exact BC.PartialMap.getElem?_map_of_getElem? hget
-    | @matchAdt Ξ Ω s Out p π T τs T_d branches αs Ωs outs
-        hs ha hd hbounds hcover hwrites hbranches hsubsets =>
+    | @matchAdt Ξ Ω s Out p π T τs T_d branches αs γs Γs Ωs outs
+        hs ha hd hbounds hcover hfresh hΓs hnoshared hwrites hbranches hsubsets =>
         subst s
+        by_cases hnoex : ∀ k ∈ branches, T_d.ctorExists k = []
+        swap
+        · /- TODO(selfref): Eval-Match-Adt on a declaration with existential lifetimes reveals
+             them as fresh lifetimes; mapping such a match through the prepared statement map
+             needs the LLBCα design for self-referential types. -/
+          sorry
+        have hγ : ∀ k b, branches[k]? = some b → γs k = [] := fun k b hb =>
+          List.eq_nil_of_length_eq_zero (by
+            have h := (hfresh k b hb).1
+            rwa [hnoex k (BC.PartialMap.mem_of_getElem? hb), List.length_nil] at h)
+        have hwrites : ∀ k b, branches[k]? = some b →
+            BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs [])) (Ωs k) := by
+          intro k b hb
+          have h := hwrites k b hb
+          rwa [hγ k b hb, List.map_nil] at h
+        have hΓk : ∀ k b, branches[k]? = some b → Γs k = Ξ := fun k b hb => by
+          rw [hΓs k b hb, hγ k b hb, BC.LftCtx.extend_nil_nil]
         obtain ⟨αs_a, τs_a, Es, ha_a, hEs⟩ := M.folded Ξ Ω Ω_a p π T αs τs T_d
           branches Ωs ha hd hbounds hwrites hsig hw hwa hr
         have hbranches' : ∀ k : Nat, ∃ C, ∀ b, branches[k]? = some b →
@@ -467,7 +484,7 @@ theorem CheckingBodyMap.statement
               cases hb
           | some b =>
               obtain ⟨-, hr_k, hwa_k, hw_k⟩ := hEs k b hget
-              obtain ⟨C, he, hC⟩ := M.block hD (hbranches k b hget)
+              obtain ⟨C, he, hC⟩ := M.block hD (hΓk k b hget ▸ hbranches k b hget)
                 (constructorBranchSymbols_get (by simpa only [statementSymbols] using hsym) hget)
                 hsig hw_k (Es k) hwa_k hr_k
               refine ⟨C, ?_⟩
@@ -477,11 +494,21 @@ theorem CheckingBodyMap.statement
         choose Cs hCs using hbranches'
         refine ⟨{o | MappedSourceOutcome D Δ f_d κ Φ Out o}, ?_, fun o ho => ho⟩
         rw [M.match_eq]
-        refine .matchAdt (Ωs := Es) (outs := Cs) rfl ha_a hd ?_ ?_ ?_ ?_ ?_
+        refine .matchAdt (γs := fun _ => []) (Γs := fun _ => κ Ξ) (Ωs := Es) (outs := Cs)
+          rfl ha_a hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
         · intro k hk
           exact hbounds k (BC.PartialMap.mem_map.mp hk)
         · intro n hn
           exact BC.PartialMap.mem_map.mpr (hcover n hn)
+        · intro k b hget
+          obtain ⟨b_s, hb_s, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hget
+          rw [hnoex k (BC.PartialMap.mem_of_getElem? hb_s)]
+          exact ⟨rfl, List.nodup_nil, by simp⟩
+        · intro k b hget
+          exact (BC.LftCtx.extend_nil_nil _).symm
+        · intro k b hget hne
+          obtain ⟨b_s, hb_s, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hget
+          exact absurd (hnoex k (BC.PartialMap.mem_of_getElem? hb_s)) hne
         · intro k b hget
           obtain ⟨b_s, hb_s, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hget
           exact (hEs k b_s hb_s).1

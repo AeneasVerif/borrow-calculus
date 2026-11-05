@@ -347,7 +347,8 @@ inductive SubtypeM :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
-      T_d.fieldTypes n αs' τs' = τf →
+      T_d.ctorExists n = [] →
+      T_d.fieldTypes n αs' τs' [] = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SubtypeM D Δ Γ Α m υs[k] τf[k]) →
       SubtypeM D Δ Γ Α m v₀ v₁
@@ -361,10 +362,11 @@ inductive SubtypeM :
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       -- the source is unfolded at its *own* arguments
-      T_d.fieldTypes 0 αs τs = τf →
+      T_d.fieldTypes 0 αs τs [] = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SubtypeM D Δ Γ Α m τf[k] υs[k]) →
       SubtypeM D Δ Γ Α m v₀ v₁
@@ -608,7 +610,8 @@ inductive Forgettable :
       (hlenα : T_d.lifetimes.length = αs.length) →
       (hlenτ : T_d.typeVars.length = τs.length) →
       T_d.constructors.length = 1 →
-      T_d.fieldTypes 0 αs τs = τf →
+      T_d.ctorExists 0 = [] →
+      T_d.fieldTypes 0 αs τs [] = τf →
       (∀ k (hk : k < τf.length), Forgettable D Δ Γ Α inside τf[k]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Bot -/

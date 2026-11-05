@@ -165,14 +165,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       the rvalue there, and move the overwritten value `v_dest` to a fresh
       anonymous binding at the front of the resulting environment.
 
-      The destination must also be overwritable with the rvalue held.
-      BC forgettability follows from `Forgettable.toBC`. -/
+      The destination must also be overwritable with the rvalue held. Its
+      forgettability is checked with the hidden lifetimes live, as the
+      environment-level checks. -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
-      Forgettable D Δ Γ ∅ false v_dest →
+      Forgettable D Δ (Γ.extend (Env.consAnon v_rv Ω₁).hidden []) ∅ false v_dest →
       Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
@@ -190,13 +191,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
       inside it may still need tracking.
 
-      The payload must be forgettable and overwritable. BC forgettability of
-      `v.toBC` follows from `Forgettable.toBC`. -/
+      The payload must be forgettable, with the hidden lifetimes live, and
+      overwritable. -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
-      Forgettable D Δ Γ ∅ false v →
+      Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v →
       BC.Compat D τ_b (.box v.toBC) →
       Overwritable Ω v →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
@@ -222,15 +223,26 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       lv ∉ branches →
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
+  /-- Eval-Match: select the concrete constructor's branch, reveal the hidden lifetimes
+      of the matched value under fresh names `γ⃗` (renamed in all of `Ω`), and refine
+      the entry state of the branch. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l}
+      {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {ρ : Lifetime → Lifetime} {Γ_l : LftCtx} {Ω_r : Env}
       {branches : BC.PartialMap Nat Block},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
+      Place Γ Ω p .immut (.adt T c cons αs? τs vs ηs ζ φ) π →
       branches[c]? = some b_l →
-      RawRefine D Δ Γ Ω Ω_l →
-      EvalBlock D Δ Γ Ω_l n b_l o →
+      (ηs ≠ [] → Env.NoShared Ω π ∧ BC.LftDead (Γ.extend Ω.hidden []) ζ) →
+      BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
+      ρ = renameMap ηs γs →
+      Γ_l = Γ.extend γs [] →
+      (ηs = [] → Ω_r = Ω) →
+      (ηs ≠ [] → EnvWrite (Ω.rename ρ) π
+        (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_r) →
+      RawRefine D Δ Γ_l Ω_r Ω_l →
+      EvalBlock D Δ Γ_l Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
   | loopOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -282,8 +294,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 
-      As in `Eval-Assign`, the destination must be forgettable and overwritable
-      with the output held. BC forgettability follows from `Forgettable.toBC`. -/
+      As in `Eval-Assign`, the destination must be forgettable (with the hidden
+      lifetimes live) and overwritable with the output held. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
@@ -318,7 +330,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         (.state .«return» Γ' Ω'₁) →
       Γ'.Le Γ₁ →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ (Γ'.extend Ω'₁.hidden []) ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
@@ -326,7 +338,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω'₄ = Ω'₃.popFrame →
       Place Γ Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ Γ ∅ false v_dest →
+      Forgettable D Δ (Γ.extend (Env.consAnon v_out Ω'₄).hidden []) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
@@ -429,7 +441,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         (.state .«return» Γ' Ω'₁) →
       Γ'.Le Γ₁ →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ (Γ'.extend Ω'₁.hidden []) ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
@@ -437,7 +449,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω'₄ = Ω'₃.popFrame →
       Place Γ₀ Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ Γ₀ ∅ false v_dest →
+      Forgettable D Δ (Γ₀.extend (Env.consAnon v_out Ω'₄).hidden []) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'₆ = Ω'₅.pushAnon v_dest →

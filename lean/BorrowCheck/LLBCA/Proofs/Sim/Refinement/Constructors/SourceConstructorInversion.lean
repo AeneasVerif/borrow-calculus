@@ -327,10 +327,10 @@ theorem SourceConstructorRefines.adt_inv
     {args : List Value} {target : Value}
     (h : SourceConstructorRefines D Γ (.adt T as args) target) :
     target = .adt T as args ∨ ∃ n fields Td, target = .cons T n args fields ∧
-      D.HasTypeDecl T Td ∧ n < Td.constructors.length ∧
-      (Td.fieldTypes n (as.map LftVar.toFree?) args).length = fields.length ∧
-      ∀ i (hi : i < (Td.fieldTypes n (as.map LftVar.toFree?) args).length) (hi' : i < fields.length),
-        SourceConstructorRefines D Γ (Td.fieldTypes n (as.map LftVar.toFree?) args)[i] fields[i] := by
+      D.HasTypeDecl T Td ∧ n < Td.constructors.length ∧ Td.ctorExists n = [] ∧
+      (Td.fieldTypes n (as.map LftVar.toFree?) args []).length = fields.length ∧
+      ∀ i (hi : i < (Td.fieldTypes n (as.map LftVar.toFree?) args []).length) (hi' : i < fields.length),
+        SourceConstructorRefines D Γ (Td.fieldTypes n (as.map LftVar.toFree?) args [])[i] fields[i] := by
   generalize he : Value.adt T as args = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing T as args with
   | legacy h =>
@@ -340,18 +340,19 @@ theorem SourceConstructorRefines.adt_inv
       | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | cons U n ts fields =>
           rw [ConstructorRefines] at h
-          obtain ⟨rfl, rfl, Td, hT, hc, hlen, hs⟩ := h
-          exact .inr ⟨n, fields, Td, rfl, hT, hc, hlen, fun i hi hi' => .legacy (hs i hi' hi)⟩
+          obtain ⟨rfl, rfl, Td, hT, hc, hex, hlen, hs⟩ := h
+          exact .inr ⟨n, fields, Td, rfl, hT, hc, hex, hlen,
+            fun i hi hi' => .legacy (hs i hi' hi)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
       | adt | bot | fnPtr =>
           exact .inl (by simpa only [ConstructorRefines] using h)
   | trans h₀ h₁ ih₀ ih₁ =>
-      rcases ih₀ he with hm | ⟨n, fields, Td, hm, hT, hc, hlen, hs⟩
+      rcases ih₀ he with hm | ⟨n, fields, Td, hm, hT, hc, hex, hlen, hs⟩
       · subst hm
         exact ih₁ he
       · subst hm
         obtain ⟨new, hn, hlen', hs'⟩ := h₁.cons_inv
-        refine .inr ⟨n, new, Td, hn, hT, hc, hlen.trans hlen', ?_⟩
+        refine .inr ⟨n, new, Td, hn, hT, hc, hex, hlen.trans hlen', ?_⟩
         intro i hi hi'
         have him : i < fields.length := by omega
         exact .trans (hs i hi him) (hs' i him hi')

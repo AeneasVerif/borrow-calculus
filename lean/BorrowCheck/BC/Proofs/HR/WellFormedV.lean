@@ -130,9 +130,10 @@ theorem Value.WellFormedV.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
+          (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedV D Δ) := by
   simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL,
     Values.LC_iff, forall_and]

@@ -28,7 +28,8 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
     (hγ : γ ∉ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes)
     (hv₀ : v₀.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C τs τ)
     (hv₁ : v₁.mapOptLifetimes (Γ.substDead γ) = .fnPtr n' C' τs' τ')
-    (hfr : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes)) :
+    (hfr : Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes))
+    (Z Z' : Finset Lifetime) (hγZ : γ ∉ Z) (hβZ : ∀ β ∈ βs, β ∉ Z) :
     ∃ (γ' : Lifetime) (βs' : List Lifetime) (σ₁ : Lifetime → Lifetime)
       (C₂ C₂' : List LftVarConstraint) (τs₂ τs₂' : List Value) (τ₂ τ₂' : Value),
       γ' ∉ Ξ'.lifetimes ∪ (v₀.substLifetimes σ).allLifetimes ∪
@@ -57,7 +58,9 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
       (LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
         ∀ x ∈ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).live,
           σ₁ x ∈ ((Ξ'.freshBelow γ').extend βs'
-            (LftVarConstraint.openFree (βs'.map some) C₂')).live) := by
+            (LftVarConstraint.openFree (βs'.map some) C₂')).live) ∧
+      γ' ∉ Z' ∧ (∀ β ∈ βs', β ∉ Z') ∧
+      (∀ x, x ∉ Z → σ₁ x = γ' ∨ ∃ y, y ∉ Z ∧ σ₁ x = σ y) := by
   obtain ⟨C₀, τs₀, τ₀, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
   obtain ⟨C₁, τs₁, τ₁, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
   simp only [Value.mapOptLifetimes, Value.fnPtr.injEq] at hv₀ hv₁
@@ -65,17 +68,17 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
   obtain ⟨-, rfl, rfl, rfl⟩ := hv₁
   have hlive : ∀ (Ξ : LftCtx) x, x ∈ Ξ.live → x ∈ Ξ.lifetimes := fun Ξ x hx => by
     simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)
-  set X := (Value.fnPtr n C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr n' C₁ τs₁ τ₁).allLifetimes
+  set X := (Value.fnPtr n C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr n' C₁ τs₁ τ₁).allLifetimes ∪ Z
     with hX
   obtain ⟨S, hS⟩ := h.cofin
   set B := Γ.lifetimes ∪ X ∪ Ξ'.lifetimes ∪
     ((Value.fnPtr n C₀ τs₀ τ₀).substLifetimes σ).allLifetimes ∪
-    ((Value.fnPtr n' C₁ τs₁ τ₁).substLifetimes σ).allLifetimes ∪ S with hB
+    ((Value.fnPtr n' C₁ τs₁ τ₁).substLifetimes σ).allLifetimes ∪ S ∪ Z' with hB
   obtain ⟨γ', hγ'⟩ := Infinite.exists_notMem_finset B
   obtain ⟨βs', hlen', hnd', hβs'⟩ := Lifetime.exists_fresh_list
     (insert γ' B ∪ (Ξ'.freshBelow γ').lifetimes ∪ (Γ.freshBelow γ').lifetimes) n'
   simp only [hB, Finset.mem_union, not_or] at hγ'
-  obtain ⟨⟨⟨⟨⟨hγ'Γ, hγ'X⟩, hγ'Ξ⟩, hγ'w₀⟩, hγ'w₁⟩, hγ'S⟩ := hγ'
+  obtain ⟨⟨⟨⟨⟨⟨hγ'Γ, hγ'X⟩, hγ'Ξ⟩, hγ'w₀⟩, hγ'w₁⟩, hγ'S⟩, hγ'Z'⟩ := hγ'
   have hβ' : ∀ β ∈ βs', β ≠ γ' ∧ β ∉ Γ.lifetimes ∧ β ∉ X ∧ β ∉ S ∧
       β ∉ (Ξ'.freshBelow γ').lifetimes ∧ β ∉ (Γ.freshBelow γ').lifetimes ∧
       β ∉ ((Value.fnPtr n C₀ τs₀ τ₀).substLifetimes σ).allLifetimes ∧
@@ -84,15 +87,28 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
     have := hβs' β hβ
     simp only [hB, Finset.mem_union, Finset.mem_insert, not_or] at this
     tauto
+  have hβ'Z' : ∀ β ∈ βs', β ∉ Z' := by
+    intro β hβ
+    have := hβs' β hβ
+    simp only [hB, Finset.mem_union, Finset.mem_insert, not_or] at this
+    tauto
   -- exchange `(γ, β⃗)` with `(γ', β⃗')` at the source
   obtain ⟨hC₁X, -, -⟩ := Value.allLifetimes_fnPtr_components (n := n') (C := C₁)
     (τs := τs₁) (τ := τ₁)
-  obtain ⟨ρ, hctx, hopen, hmap, hCs, hunopen, Sρ, hSρ⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C₁) (X := X)
+  obtain ⟨ρ, hctx, hopen, hmap, hCs, hunopen, hfixρ, Sρ, hSρ⟩ := fnPtr_rechoose_γ (Γ := Γ)
+    (C' := C₁) (X := X)
     (γ₀ := γ) (γ := γ') (β₀ := βs) (βs := βs')
-    (fun x hx => Finset.mem_union_right _ (hC₁X x hx))
+    (fun x hx => Finset.mem_union_left _ (Finset.mem_union_right _ (hC₁X x hx)))
     (fun hm => hγ (by simp only [hX, Finset.mem_union] at hm ⊢; tauto))
     (fun hm => by simp only [Finset.mem_union] at hm; tauto)
-    (hfr.mono fun x hx => by simp only [hX, Finset.mem_union] at hx ⊢; tauto)
+    (Fresh.of_forall hfr.1 hfr.2.1 fun β hβ hm => by
+      simp only [hX, Finset.mem_union] at hm
+      rcases hm with hm | hm | hm
+      · exact hfr.not_mem hβ (Finset.mem_union_left _ (Finset.mem_union_left _ hm))
+      · rcases hm with hm | hm
+        · exact hfr.not_mem hβ (Finset.mem_union_left _ (Finset.mem_union_right _ hm))
+        · exact hfr.not_mem hβ (Finset.mem_union_right _ hm)
+      · exact hβZ β hβ hm)
     (Fresh.of_forall hlen' hnd' fun β hβ hm => by
       have := hβ' β hβ
       simp only [Finset.mem_union] at hm; tauto)
@@ -184,9 +200,9 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
   obtain ⟨-, hτs₁X, hτ₁X⟩ := Value.allLifetimes_fnPtr_components (n := n') (C := C₁)
     (τs := τs₁) (τ := τ₁)
   have hX₀ : ∀ y ∈ (Value.fnPtr n C₀ τs₀ τ₀).allLifetimes, y ∈ X := fun y hy =>
-    Finset.mem_union_left _ hy
+    Finset.mem_union_left _ (Finset.mem_union_left _ hy)
   have hX₁ : ∀ y ∈ (Value.fnPtr n' C₁ τs₁ τ₁).allLifetimes, y ∈ X := fun y hy =>
-    Finset.mem_union_right _ hy
+    Finset.mem_union_left _ (Finset.mem_union_right _ hy)
   refine ⟨γ', βs', σ₁,
     LftVarConstraint.mapFree (Ξ'.substDead γ') (LftVarConstraint.mapFree (Option.map σ) C₀),
     LftVarConstraint.mapFree (Ξ'.substDead γ') (LftVarConstraint.mapFree (Option.map σ) C₁),
@@ -194,7 +210,7 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
     τs₁.map (fun x => (x.mapOptLifetimes (Option.map σ)).mapOptLifetimes (Ξ'.substDead γ')),
     (τ₀.mapOptLifetimes (Option.map σ)).mapOptLifetimes (Ξ'.substDead γ'),
     (τ₁.mapOptLifetimes (Option.map σ)).mapOptLifetimes (Ξ'.substDead γ'),
-    ?_, ?_, ?_, ?_, hm, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, hm, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hγ'Z', hβ'Z', ?_⟩
   · simp only [Finset.mem_union, not_or]
     exact ⟨⟨hγ'Ξ, hγ'w₀⟩, hγ'w₁⟩
   · rw [Value.substLifetimes_eq_mapOpt]
@@ -238,6 +254,24 @@ theorem fnPtr_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
           (fun he => hγβ (by rw [← he]; exact hx'))).1] at hσ₁x
       rw [← Option.some.inj hσ₁x]
       exact Or.inr hx'
+  · intro x hx
+    have hρx : ρ x ∉ Z := fun hm => hx (by
+      have h1 := hfixρ (ρ x) (Finset.mem_union_right _ (Finset.mem_union_right _ hm))
+      rw [ρ.injective h1] at hm
+      exact hm)
+    have hσ₁x : N (some (ρ x)) = some (σ₁ x) := by
+      have := congrFun hfun (some x)
+      simpa only [Function.comp_apply, Option.map_some] using this
+    rw [hN, nestMap] at hσ₁x
+    by_cases hd : LftDead Γ (some (ρ x))
+    · rw [if_pos hd, Option.map_some] at hσ₁x
+      exact Or.inr ⟨ρ x, hρx, (Option.some.inj hσ₁x).symm⟩
+    · rw [if_neg hd, Option.map_some, LftCtx.substDead] at hσ₁x
+      by_cases hd' : LftDead Ξ' (some (σ (ρ x)))
+      · rw [if_pos hd'] at hσ₁x
+        exact Or.inl (Option.some.inj hσ₁x).symm
+      · rw [if_neg hd'] at hσ₁x
+        exact Or.inr ⟨ρ x, hρx, (Option.some.inj hσ₁x).symm⟩
 
 end LftMorph
 
@@ -275,7 +309,8 @@ theorem LftMorph.fnPtr_inst_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
       (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ) ι)
     (hsat : (((Γ.freshBelow γ).extend βs
       (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ).SatisfiesList
-      (LftVarConstraint.openFree (ιs.map some) C)) :
+      (LftVarConstraint.openFree (ιs.map some) C))
+    (Z Z' : Finset Lifetime) (hγZ : γ ∉ Z) (hβZ : ∀ β ∈ βs, β ∉ Z) (hδZ : δ ∉ Z) :
     ∃ (γ' δ' : Lifetime) (βs' : List Lifetime) (σ₂ : Lifetime → Lifetime)
       (C₂ C₂' : List LftVarConstraint) (τs₂ τs₂' : List Value) (τ₂ τ₂' : Value),
       γ' ∉ Ξ'.lifetimes ∪ (v₀.substLifetimes σ).allLifetimes ∪
@@ -305,9 +340,11 @@ theorem LftMorph.fnPtr_inst_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
         (τs[k].openBody (ιs.map some)).substLifetimes σ₂ =
           τs₂[k].openBody ((ιs.map σ₂).map some)) ∧
       (τ'.openBody (βs.map some)).substLifetimes σ₂ = τ₂'.openBody (βs'.map some) ∧
-      (τ.openBody (ιs.map some)).substLifetimes σ₂ = τ₂.openBody ((ιs.map σ₂).map some) := by
+      (τ.openBody (ιs.map some)).substLifetimes σ₂ = τ₂.openBody ((ιs.map σ₂).map some) ∧
+      γ' ∉ Z' ∧ (∀ β ∈ βs', β ∉ Z') ∧ δ' ∉ Z' ∧
+      (∀ x, x ∉ Z → σ₂ x = γ' ∨ ∃ y, y ∉ Z ∧ σ₂ x = σ y) := by
   obtain ⟨γ', βs', σ₁, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hm, -, hτs', -, hτ', -,
-    -, hcl', hτs₀, hτ₀, hC₀, hlive⟩ := h.fnPtr_step hγ hv₀ hv₁ hfr
+    -, hcl', hτs₀, hτ₀, hC₀, hlive, hγ'Z', hβ'Z', hσ₁⟩ := h.fnPtr_step hγ hv₀ hv₁ hfr Z Z' hγZ hβZ
   subst hτs₀ hτ₀ hC₀
   have hlv : ∀ (Θ : LftCtx) x, x ∈ Θ.live → x ∈ Θ.lifetimes := fun Θ x hx => by
     simp only [LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx)
@@ -337,11 +374,11 @@ theorem LftMorph.fnPtr_inst_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
   set Y := (v₀.substLifetimes σ).allLifetimes ∪
     ((Value.fnPtr n' C₁ τs₁ τ₁).substLifetimes σ).allLifetimes ∪
     (Value.fnPtr n C τs τ).allLifetimes ∪
-    ((Value.fnPtr n' C₁ τs₁ τ₁).mapOptLifetimes (Γ.substDead γ)).allLifetimes ∪ βs.toFinset
-    with hY
+    ((Value.fnPtr n' C₁ τs₁ τ₁).mapOptLifetimes (Γ.substDead γ)).allLifetimes ∪ βs.toFinset ∪
+    Z ∪ Z' with hY
   obtain ⟨δ', hδ'Y, -, -, hm₂, hlive₂⟩ := hm.freshBelow_rechoose (hlive hC') hδΓ Y
   simp only [hY, Value.mapOptLifetimes, Finset.mem_union, List.mem_toFinset, not_or] at hδ'Y
-  obtain ⟨hδ'Ξ, ⟨⟨⟨hδ'w₀, hδ'w₁⟩, hδ'₀⟩, hδ'₁⟩, hδ'β⟩ := hδ'Y
+  obtain ⟨hδ'Ξ, ⟨⟨⟨⟨⟨hδ'w₀, hδ'w₁⟩, hδ'₀⟩, hδ'₁⟩, hδ'β⟩, hδ'Z⟩, hδ'Z'⟩ := hδ'Y
   set σ₂ := σ₁ ∘ Equiv.swap δ δ' with hσ₂
   have hagV : ∀ x : Value, (∀ y ∈ x.allLifetimes, y ≠ δ ∧ y ≠ δ') →
       x.substLifetimes σ₂ = x.substLifetimes σ₁ := fun x hx =>
@@ -381,7 +418,7 @@ theorem LftMorph.fnPtr_inst_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
   have hlenτs₂' : τs₂'.length = (τs₁.map (Value.mapOptLifetimes (Γ.substDead γ))).length := by
     simpa only [List.length_map] using (congrArg List.length hτs').symm
   refine ⟨γ', δ', βs', σ₂, _, C₂', _, τs₂', _, τ₂', hγ', hw₀, hw₁, hfr', hcl' hC', ?_, hm₂,
-    ?_, ?_, ?_, by simp only [List.length_map], hlenτs₂', ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, by simp only [List.length_map], hlenτs₂', ?_, ?_, ?_, ?_, hγ'Z', hβ'Z', hδ'Z', ?_⟩
   · simp only [Finset.mem_union, not_or]
     exact ⟨⟨hδ'Ξ, hδ'w₀⟩, hδ'w₁⟩
   · intro ι hι
@@ -404,6 +441,14 @@ theorem LftMorph.fnPtr_inst_step {σ : Lifetime → Lifetime} {Γ Ξ' : LftCtx}
   · rw [hagV _ (hne₁ _ hτ₁X)]
     exact hτ'
   · rw [Value.substLifetimes_openBody, hagV _ (fun y hy => hne₀ y (hτ₀X y hy))]
+  · intro x hx
+    have hsw : Equiv.swap δ δ' x ∉ Z := by
+      by_cases h₁ : x = δ
+      · rw [h₁, Equiv.swap_apply_left]; exact hδ'Z
+      · by_cases h₂ : x = δ'
+        · rw [h₂, Equiv.swap_apply_right]; exact hδZ
+        · rw [Equiv.swap_apply_of_ne_of_ne h₁ h₂]; exact hx
+    exact hσ₁ _ hsw
 
 open LftMorph in
 /-- **Collapse (R2).** Subtyping (in both modes) and forgettability are preserved by a
@@ -704,11 +749,11 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ σ Ξ' hσ
+      rename_i h₀ h₁ hd hα hlenτ hargs hn hex hfields hlenυ hsubs ihυ σ Ξ' hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_ hn
+      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_ hn hex
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · intro j hj
@@ -718,11 +763,11 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ σ Ξ' hσ
+      rename_i h₀ h₁ hd hα hone hex hlenτ hargs hfields hlenυ hsubs ihυ σ Ξ' hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-      refine .adtStruct rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ) ?_
+      refine .adtStruct rfl rfl hd (by simpa using hα) hone hex (by simpa using hlenτ) ?_
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · intro j hj
@@ -826,11 +871,11 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       simpa only [List.getElem_map] using harg
   case fstruct =>
       intros
-      rename_i hτ hd hlenα hlenτ hone hτf _ ih σ Ξ' hσ
+      rename_i hτ hd hlenα hlenτ hone hex hτf _ ih σ Ξ' hσ
       subst hτ
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
-        (by simpa only [List.length_map] using hlenτ) hone
+        (by simpa only [List.length_map] using hlenτ) hone hex
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
       have hfield := ih (σ := σ) (Ξ' := Ξ') k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
@@ -857,8 +902,9 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret σ Ξ' hσ
       subst hΓ_fb hΓ' hΓ₃
       obtain ⟨γ', δ', βs', σ₂, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hcl', hδ', hm,
-        hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ⟩ :=
-        hσ.out.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat
+        hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ, -, -, -, -⟩ :=
+        hσ.out.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat ∅ ∅ (Finset.notMem_empty _)
+          (fun _ _ => Finset.notMem_empty _) (Finset.notMem_empty _)
       refine .fnPtr (ιs := ιs.map σ₂) hγ' rfl hw₀ hw₁ (by omega) hfr' hcl' rfl hδ' rfl
         (by simp only [List.length_map, hιlen]) hlive' (hclι hC) hsat' ?_ ?_
       · intro k hk
@@ -976,8 +1022,9 @@ theorem SubtypeM.fnPtr_collapse {Δ : TyVarCtx} {Γ Ξ' : LftCtx} {Α : LftSet}
     SubtypeM D Δ Ξ' Α m (τ_fn.substLifetimes σ) (τ'_fn.substLifetimes σ) := by
   unfold Value.replaceDead at hv₀ hv₁
   obtain ⟨γ', δ', βs', σ₂, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hcl', hδ', hm,
-    hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ⟩ :=
-    hσ.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat
+    hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ, -, -, -, -⟩ :=
+    hσ.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat ∅ ∅ (Finset.notMem_empty _)
+      (fun _ _ => Finset.notMem_empty _) (Finset.notMem_empty _)
   refine .fnPtr (ιs := ιs.map σ₂) hγ' rfl hw₀ hw₁ (by omega) hfr' hcl' rfl hδ' rfl
     (by simp only [List.length_map, hιlen]) hlive' (hclι hC) hsat' ?_ ?_
   · intro k hk

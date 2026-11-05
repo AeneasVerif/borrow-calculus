@@ -63,7 +63,13 @@ theorem FrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
     (h : FrameTransport Ω₀ Ω) (hs : ∀ p ∈ Ω₀.bindings, s ∉ p.2.toBC.symbols)
     (hg : ∀ p ∈ Ω.bindings, p.2.GuardsAgree s c) :
     FrameTransport Ω₀ (Ω.expandFn s c) := by
-  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ?_⟩
+  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ?_, ?_, ?_⟩
+  rotate_right
+  · rw [Env.expand_bindings, List.forall₂_map_right_iff]
+    exact h.initLfts.imp fun _ q hpq => (Value.initLfts_expandFn s c q.2).trans hpq
+  swap
+  · rw [Env.expand_bindings, List.forall₂_map_right_iff]
+    exact h.hidden.imp fun _ q hpq => (Value.hidden_expandFn s c q.2).trans hpq
   rw [Env.expand_bindings, List.forall₂_map_right_iff]
   have key : ∀ {ps qs : List (Binder × Value)},
       List.Forall₂ (fun p q : Binder × Value =>

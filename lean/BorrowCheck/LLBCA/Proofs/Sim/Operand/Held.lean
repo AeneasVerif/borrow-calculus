@@ -103,9 +103,11 @@ theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : V
     Place Γ (Env.consAnonList held Ω_base) p .mut v ⟨held.length + i, Pi⟩ := by
   cases h with
   | base hfind hlook hpe =>
+      have hpe' := (hpe.consAnonListShift (held := held)).changeCtx_of_ne_deref
+        (Γ' := Γ.extend (Env.consAnonList held Ω_base).hidden []) (fun _ h => by cases h)
       exact Place.base (findVarPos_consAnonList held Ω_base p.var hfind)
         ((lookup_consAnonList held Ω_base _).trans hlook)
-        (by simpa using hpe.consAnonListShift (held := held))
+        (by simpa using hpe')
 
 /-- The folded-ADT side condition survives the shift by a held prefix. -/
 theorem Env.UnfoldedPath.consAnonList {Ω : Env} {held : List Value}

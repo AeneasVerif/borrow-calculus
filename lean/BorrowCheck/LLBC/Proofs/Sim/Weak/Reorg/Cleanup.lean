@@ -57,13 +57,17 @@ private theorem Env.resolveReserved_identity_weak
     rcases Env.resolveReserved_mutLoan_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
       ⟨π₀, visible₀, a₁, suffix₀, ho⟩
     · cases he
-      exact ⟨π_b, β₀, β_b, f_b_0, f_b, current, hwb.readback, hfuture⟩
+      exact ⟨π_b, β₀, β_b, f_b_0, f_b, current, Or.inl hwb.readback, hfuture⟩
     · obtain ⟨ρ, b₀, b, p₀, p', c, hbr, hc⟩ := hs.mlToMb ho
-      obtain ⟨ρ', b', p'', c', hbr', hp⟩ :=
-        Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hbr
-      exact ⟨ρ', b₀, b', p₀, p'', c', hbr',
-        hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL
-          ((hbr'.weak_value hbindings₂).2.2.1).closed).symm⟩
+      rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+      · obtain ⟨ρ', b', p'', c', hbr', hp⟩ :=
+          Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hbr
+        exact ⟨ρ', b₀, b', p₀, p'', c', Or.inl hbr',
+          hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL
+            ((hbr'.weak_value hbindings₂).2.2.1).closed).symm⟩
+      · obtain ⟨ρ', c', hbr'⟩ :=
+          Env.resolveReserved_pinnedMutBorrow_target hl hb hdisj hwl hwb hlinks hbr
+        exact ⟨ρ', b₀, b, p₀, p', c', Or.inr ⟨τ_c, hβ, hbr'⟩, hc⟩
   · intro π k b₀ b p₀ p' c hr
     rcases Env.resolveReserved_mutBorrow_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
       ⟨π₀, b', p'', c', ho, hp⟩
@@ -259,6 +263,11 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hs.mutBorrow_giveBack hb hl hdisj hwb hseq hwl
   | mutBorrowCyclic hb hl hd hα hinner hw =>
       exact hs.create_cyclic_pair hb hl hinner hw
+  | pinnedMutBorrowKill | pinnedMutBorrowCyclic =>
+      -- TODO(selfref): weak well-formedness after the pinned-borrow kill rules needs the pinned
+      -- analogues of `Env.WeakWellFormed.mutBorrow_giveBack` and `create_cyclic_pair` (the pinned
+      -- borrow gives its content back to its loan, or becomes a cyclic pair).
+      sorry
   | cyclicMutBorrow hb hl hdisj hwb hsrc houter hseq hwl =>
       exact hs.cyclicBorrow_giveBack hb hl hdisj hwb hseq hwl
   | cyclicMutBorrowKeep hr hw => exact hw.weak_cyclicMutBorrow_keep hs hr

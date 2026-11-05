@@ -304,6 +304,7 @@ theorem SharedSubtypeVT.constructor_child
           BC.Value.ObservationHead] at hh
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | pinnedMutBorrow hv ht hge hc hs ih | folded hv ht hc
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | box hv ht hs ih | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | fnPtr hv =>
@@ -371,6 +372,7 @@ theorem SharedSubtypeVT.cml_constructor_base
       exact hh.elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | pinnedMutBorrow hv ht hge hc hs ih | folded hv ht hc
   | deadMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs
@@ -412,7 +414,7 @@ theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       cases Option.some.inj he
       exact .cyclicResBorrow rfl rfl (.refl rfl) (List.mem_cons_self) (.refl rfl)
         (.refl rfl)
-  | lit | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
+  | lit | var | tuple | box | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow | shrBorrow
   | deadShrBorrow | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | cyclicMutLoan
   | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow | adt | bot | fnPtr => cases he
 
@@ -468,6 +470,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
       exact hh.elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | pinnedMutBorrow hv ht hge hc hs ih | folded hv ht hc
   | deadMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
@@ -555,6 +558,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       exact hh.elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | pinnedMutBorrow hv ht hge hc hs ih | folded hv ht hc
   | deadMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
@@ -606,6 +610,7 @@ private theorem SharedSubtypeVT.conditional_constructor_child
       exact hh.elim
   | lit hv | var hv | tuple hv | box hv | adt hv | cons hv
   | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
+  | pinnedMutBorrow hv | folded hv
   | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | shrLoanLeft hv
@@ -624,10 +629,10 @@ theorem PlaceEval.constructor_observation_forward
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
-    (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ Γ v τ)
-    (htl : τ.AllValidLifetimes Γ) (hh : τ.ConstructorHead) :
-    SharedSubtypeVT D Δ Γ out τ := by
+    (hp : PlaceEval (Γ.extend Ω.hidden []) Ω pre v P k out π) (hP : P = [])
+    (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v τ)
+    (htl : τ.AllValidLifetimes (Γ.extend Ω.hidden [])) (hh : τ.ConstructorHead) :
+    SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) out τ := by
   induction hp with
   | ifThenElse hv hp ih =>
       cases hv
@@ -635,6 +640,7 @@ theorem PlaceEval.constructor_observation_forward
         (hs.conditional_constructor_child rfl htl hh)
   | base hQ hv => cases hv; exact hs
   | derefBox hv hQ hp ih | derefMutBorrow hv hQ hk hp ih
+  | derefPinnedMutBorrow hv hQ hk hp ih
   | derefMutBorrowDerefCapa hv hQ hk hle hp ih
   | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih
   | cyclicResBorrow hv hQ hk hl hp ih =>
@@ -682,10 +688,16 @@ theorem PlaceEval.constructor_observation_forward
         (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hwf.declsWf htl hh
       have hrchild := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf
-      have himage := hwf.toWellFormed.cml_payload_view hr hb (List.mem_cons_self)
+      obtain ⟨Α, hlw⟩ := hwf.toWellFormed.wellFormed_read hr
+      obtain ⟨π_b', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v', hb', ht⟩ := hwf.cmlToCmbH hr
+      have hπ := hwf.cmbUnique hb hb'
+      subst π_b'
+      cases hb.det hb'
+      have himage := BC.SubtypeM.transRule (BC.Subtype.toSharedRec ht)
+        (BC.Subtype.toSharedRec (hlw.2.2.1.mem_subtype (List.mem_cons_self)))
       have hbound := BC.SubtypeM.transRule himage hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hwf.declsWf hcw
-        (hwf.sharedSubtype_refl hrchild rfl)
+        (hcw.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref hrchild))
         hbound)
 
 end BorrowCheck.LLBCA
@@ -1227,6 +1239,7 @@ private theorem SharedSubtypeVT.activated_child
       exact hh.elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | pinnedMutBorrow hv ht hge hc hs ih | folded hv ht hc
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | deadMutBorrow hv ht hge hc hs | deadShrBorrow hv ht hge hs
   | virtualMutLoan hv hle hm hs | fakeMutLoan hv ht hle hs ih

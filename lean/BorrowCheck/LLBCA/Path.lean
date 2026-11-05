@@ -107,6 +107,12 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .cycle :: Pi →
       Read v_c Pi v' →
       Read v projs v'
+  | pinnedMutBorrow : ∀ {v v' v_c : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Value} {projs Pi : PathElems},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      projs = .deref :: Pi →
+      Read v_c Pi v' →
+      Read v projs v'
   | virtualMutLoan : ∀ {v v' v_inner : Value} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value}
       {projs Pi : PathElems},
@@ -161,8 +167,9 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v projs v'
   | fieldAdt : ∀ {v v' υ_f : Value} {T : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {υs : List Value} {f : Nat} {projs Pi : PathElems},
-      v = .adt T n cons αs? τs υs →
+      {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Nat}
+      {projs Pi : PathElems},
+      v = .adt T n cons αs? τs υs ηs ζ φ →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
       Read υ_f Pi v' →
@@ -215,6 +222,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .cycle :: Pi →
       out = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v'_c →
       Write v_c Pi v_n v'_c →
+      Write v projs v_n out
+  | pinnedMutBorrow : ∀ {v v_n out v_cur v'_cur : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Value} {projs Pi : PathElems},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_cur →
+      projs = .deref :: Pi →
+      out = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v'_cur →
+      Write v_cur Pi v_n v'_cur →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
@@ -280,11 +294,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v projs v_n out
   | fieldAdt : ∀ {v v_n out υ_f υ' : Value} {T : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {υs : List Value} {f : Nat} {projs Pi : PathElems},
-      v = .adt T n cons αs? τs υs →
+      {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Nat}
+      {projs Pi : PathElems},
+      v = .adt T n cons αs? τs υs ηs ζ φ →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
-      out = .adt T n cons αs? τs (υs.set f υ') →
+      out = .adt T n cons αs? τs (υs.set f υ') ηs ζ φ →
       Write υ_f Pi v_n υ' →
       Write v projs v_n out
   | ifThenElse : ∀ {source v_n target v v' : Value} {s : SymbolId} {b : Bool}
@@ -348,6 +363,15 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       P = Proj.deref :: Q →
       k = .deref γ →
       BC.LftLe Γ γ α₀ →
+      PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-Deref-PinnedMutableBorrow: only shared reads (BC never dereferences
+      `&∅ mut`). -/
+  | derefPinnedMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId}
+      {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {P Q : Projs} {k : Capa},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      P = Proj.deref :: Q →
+      (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: immutable dereferencing jumps to the matching shared loan and
@@ -441,22 +465,23 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
   /-- PlaceProj-Field-Adt -/
   | fieldAdt : ∀ {π π' : Path} {v υ_f v' : Value} {T : String} {n : Nat}
       {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {υs : List Value} {f : Nat} {P Q : Projs} {k : Capa},
-      v = .adt T n cons αs? τs υs →
+      {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Nat}
+      {P Q : Projs} {k : Capa},
+      v = .adt T n cons αs? τs υs ηs ζ φ →
       υs[f]? = some υ_f →
       P = Proj.field f :: Q →
       PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
 
 /-- Place evaluation `Γ, Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
-    evaluate its projections from the empty prefix path. -/
+    evaluate its projections from the empty prefix path, in `Γ ∪ {hidden(Ω), ∅}`. -/
 @[rules_ext PlaceEval "Place", typst "jplaceg" [true, true, true, true, true, true]]
 inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     (v' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {v : Value},
       Ω.findVarPos place.var = some i →
       Ω.lookup i = some v →
-      PlaceEval Γ Ω ⟨i, []⟩ v place.elems k v' π →
+      PlaceEval (Γ.extend Ω.hidden []) Ω ⟨i, []⟩ v place.elems k v' π →
       Place Γ Ω place k v' π
 
 /-- **Outer shared loans**, `Γ, Ω, Α, π ⊢ v[P] ⇓ Α', π'`.
@@ -494,6 +519,14 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {P Q : Projs},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
+      P = Proj.deref :: Q →
+      OuterSharedLoans Γ Ω (BC.LftSet.filterLe Γ (some α₀) Α)
+        (π ++ [PathElem.deref]) v_c Q Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
+  | derefPinnedMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_c : Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+      {P Q : Projs},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
       P = Proj.deref :: Q →
       OuterSharedLoans Γ Ω (BC.LftSet.filterLe Γ (some α₀) Α)
         (π ++ [PathElem.deref]) v_c Q Α' π' →
@@ -560,8 +593,9 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | fieldAdt : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v υ_f : Value} {T : String}
       {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {υs : List Value} {f : Nat} {P Q : Projs},
-      v = .adt T n cons αs? τs υs →
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {φ : Bool} {f : Nat} {P Q : Projs},
+      v = .adt T n cons αs? τs υs ηs ζ φ →
       υs[f]? = some υ_f →
       P = Proj.field f :: Q →
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →
@@ -583,6 +617,14 @@ def Path.IsPrefix (p p' : Path) : Prop :=
 @[typst "pdisjoint" [true, true] false]
 def Path.Disjoint (p p' : Path) : Prop :=
   ¬ p.IsPrefix p' ∧ ¬ p'.IsPrefix p
+
+/-- `no_shared(Ω, π)` on LLBC^α environments: `π` enters no shared loan
+    (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "pnoshared" [true, true] false]
+def Env.NoShared (Ω : Env) (π : Path) : Prop :=
+  ∀ (π' : Path) (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (v : Value),
+    EnvRead Ω π' (.shrLoan vis ℓ α v) →
+    ¬ (π' ++ [PathElem.loan]).IsPrefix π
 
 /-! ### DocGen annotations -/
 attribute [typst "kmut"] Capa.mut
@@ -606,6 +648,7 @@ attribute [docRule "Var"] Read.var
 attribute [docRule "DerefBox"] Read.derefBox
 attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Read.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] Read.pinnedMutBorrow
 attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
@@ -623,6 +666,7 @@ attribute [docRule "Var"] Write.var
 attribute [docRule "DerefBox"] Write.derefBox
 attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Write.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] Write.pinnedMutBorrow
 attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
@@ -638,6 +682,7 @@ attribute [docRule "Base"] OuterSharedLoans.base
 attribute [docRule "IfThenElse"] OuterSharedLoans.ifThenElse
 attribute [docRule "Deref-Box"] OuterSharedLoans.derefBox
 attribute [docRule "Deref-MutableBorrow"] OuterSharedLoans.derefMutBorrow
+attribute [docRule "Deref-PinnedMutableBorrow"] OuterSharedLoans.derefPinnedMutBorrow
 attribute [docRule "Enter-SharedLoan"] OuterSharedLoans.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] OuterSharedLoans.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] OuterSharedLoans.enterFakeMutLoan
@@ -655,6 +700,7 @@ attribute [docRule "IfThenElse"] PlaceEval.ifThenElse
 attribute [docRule "Deref-Box"] PlaceEval.derefBox
 attribute [docRule "Deref-MutableBorrow"] PlaceEval.derefMutBorrow
 attribute [docRule "Deref-MutableBorrow-DerefCapa"] PlaceEval.derefMutBorrowDerefCapa
+attribute [docRule "Deref-PinnedMutableBorrow"] PlaceEval.derefPinnedMutBorrow
 attribute [docRule "Deref-SharedBorrow"] PlaceEval.derefShrBorrow
 attribute [docRule "Enter-SharedLoan"] PlaceEval.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan

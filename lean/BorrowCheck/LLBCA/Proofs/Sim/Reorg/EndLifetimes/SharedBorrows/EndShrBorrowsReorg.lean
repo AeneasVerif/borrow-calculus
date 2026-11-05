@@ -202,13 +202,13 @@ private theorem ShrValueEnd.adt
     (h : ShrValueEnd Γ source target)
     (hlookup : υs[i]? = some source) :
     ShrValueEnd Γ
-      (.adt T n? cons αs τs υs)
-      (.adt T n? cons αs τs (υs.set i target)) := by
+      (.adt T n? cons αs τs υs ηs ζ φ)
+      (.adt T n? cons αs τs (υs.set i target) ηs ζ φ) := by
   obtain ⟨hi, hget⟩ :=
     List.getElem?_eq_some_iff.mp hlookup
   have hwrapped :=
     h.wrap (e := .field i)
-      (fun v => .adt T n? cons αs τs (υs.set i v))
+      (fun v => .adt T n? cons αs τs (υs.set i v) ηs ζ φ)
       (fun {v r Q} hread =>
         Read.fieldAdt rfl
           (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
@@ -293,14 +293,14 @@ private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx}
     (f : Value → Value) {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} :
-    ∀ (pre values : List Value),
+    ∀ (pre values : List Value) {ηs ζ φ},
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ values[i] (f values[i])) →
       ShrValueEnd Γ
-        (.adt T n? cons αs τs (pre ++ values))
-        (.adt T n? cons αs τs (pre ++ values.map f)) :=
-  ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs)
-    (fun h hlookup => h.adt hlookup)
+        (.adt T n? cons αs τs (pre ++ values) ηs ζ φ)
+        (.adt T n? cons αs τs (pre ++ values.map f) ηs ζ φ) :=
+  fun pre values ηs ζ φ => ShrValueEnd.list_map_aux f
+    (fun vs => Value.adt T n? cons αs τs vs ηs ζ φ) (fun h hlookup => h.adt hlookup) pre values
 
 private theorem Value.endHardShrBorrows_steps
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
@@ -344,6 +344,11 @@ private theorem Value.endHardShrBorrows_steps
         exact (ih (sizeOf current) (by
           simp at hsize ⊢
           omega) current rfl).cyclicMutBorrow ℓ β τ_p_0 τ_p τ_c_0 τ_c
+    | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current =>
+        have hc := ih (sizeOf current) (by simp at hsize ⊢; omega) current rfl
+        simpa only [Value.endHardShrBorrows] using hc.wrap
+          (fun w => Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c w)
+          (fun hr => .pinnedMutBorrow rfl rfl hr) (fun hw => .pinnedMutBorrow rfl rfl rfl hw)
     | var name inner =>
         exact (ih (sizeOf inner) (by
           simp only [Value.var.sizeOf_spec] at hsize

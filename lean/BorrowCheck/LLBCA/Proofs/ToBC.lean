@@ -40,10 +40,10 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (mutBorrow : ∀ {ℓ α₀ α τ_p_0 τ_p inner τ_c},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p inner → inner.toBC = τ_c →
       τ = .mutBorrow α τ_p τ_c → P)
-    (adt : ∀ {T index αs? τs vs},
-      v = .adt T index false αs? τs vs → τ = .adt T (αs?.getD []) τs → P)
-    (cons : ∀ {T index αs? τs vs} {fields : List BC.Value},
-      v = .adt T index true αs? τs vs → (hlen : vs.length = fields.length) →
+    (adt : ∀ {T index αs? τs vs ηs ζ φ},
+      v = .adt T index false αs? τs vs ηs ζ φ → τ = .adt T (αs?.getD []) τs → P)
+    (cons : ∀ {T index αs? τs vs ηs ζ φ} {fields : List BC.Value},
+      v = .adt T index true αs? τs vs ηs ζ φ → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
       τ = .cons T index τs fields → P)
     (deadMutBorrow : ∀ {α τ_p_0 τ_p τ_c_0 τ_c},
@@ -58,6 +58,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .cyclicMutLoan false ℓ Α_c α τ_f τs → τ = latestFuture τ_f τs → P)
     (cyclicMutBorrow : ∀ {ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
+    (pinnedMutBorrow : ∀ {ℓ α₀ τ_p_0 τ_p τ_c inner},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner → τ = .mutBorrow none τ_p τ_c → P)
     (fakeMutLoan : ∀ {α inner τ_inner},
       v = .fakeMutLoan α inner → inner.toBC = τ_inner → τ = .mutLoan α τ_inner → P)
     (shrLoanVisible : ∀ {ℓ α inner τ_inner},
@@ -140,6 +142,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       | true => exact cyclicMutLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
       exact cyclicMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+      exact pinnedMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | virtualMutLoan α₀ α inner τ_f τs =>
       exact virtualMutLoan rfl (by simpa only [Value.toBC] using h.symm)
   | fakeMutLoan α inner =>
@@ -175,7 +179,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact cyclicResBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | box inner =>
       exact box rfl rfl (by simpa only [Value.toBC] using h.symm)
-  | adt T index flag αs? τs vs =>
+  | adt T index flag αs? τs vs ηs ζ φ =>
       cases flag with
       | false =>
           cases αs? with
@@ -377,6 +381,10 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       have hα := sizeOf_lift_le α
       simp only [Value.toBC, Value.cyclicMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+      simp only [Value.toBC, Value.pinnedMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec,
+        Option.none.sizeOf_spec]
+      omega
   | virtualMutLoan α₀ α inner τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs
       have hα := lifetime_sizeOf_pos α
@@ -545,6 +553,51 @@ private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
     (rest : List (Binder × Value)) (hb : b = .named x) :
     bindingsToBC ((b, v) :: rest) = (x, v.toBC) :: bindingsToBC rest := by
   simp [bindingsToBC, hb]
+
+/-- `sharedCore` of an ADT value without hidden lifetimes nor fold anchor: the structural
+    clause. -/
+@[simp] theorem Value.sharedCore_adt_nil (D : BC.DeclCtx) (T : String) (n : Nat) (cons : Bool)
+    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (φ : Bool) :
+    (Value.adt T n cons αs? τs υs [] none φ).sharedCore D =
+      .cons T n τs (υs.map (Value.sharedCore D)) := by
+  rw [Value.sharedCore]
+  case x_1 => intros; simp_all
+  case x_2 => intros; simp_all
+
+/-- `sharedCore` of a constructor application: the structural clause. -/
+@[simp] theorem Value.sharedCore_adt_true (D : BC.DeclCtx) (T : String) (n : Nat)
+    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
+    (Value.adt T n true αs? τs υs ηs ζ φ).sharedCore D =
+      .cons T n τs (υs.map (Value.sharedCore D)) := by
+  rw [Value.sharedCore]
+  case x_1 => intros; simp_all
+  case x_2 => intros; simp_all
+
+/-- `sharedCore` of a folded value with no lifetime list: the structural clause. -/
+@[simp] theorem Value.sharedCore_adt_none (D : BC.DeclCtx) (T : String) (n : Nat)
+    (cons : Bool) (τs : List BC.Value) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
+    (Value.adt T n cons none τs υs ηs ζ φ).sharedCore D =
+      .cons T n τs (υs.map (Value.sharedCore D)) := by
+  rw [Value.sharedCore]
+  case x_1 => intros; simp_all
+  case x_2 => intros; simp_all
+
+/-- `sharedCore` of a folded value with hidden lifetimes stays folded. -/
+@[simp] theorem Value.sharedCore_adt_hidden (D : BC.DeclCtx) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List BC.Value) (υs : List Value)
+    (η : Lifetime) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
+    (Value.adt T n false (some αs) τs υs (η :: ηs) ζ φ).sharedCore D = .adt T αs τs := by
+  rw [Value.sharedCore]
+
+/-- `sharedCore` of a folded value with a fold anchor stays folded. -/
+@[simp] theorem Value.sharedCore_adt_anchor (D : BC.DeclCtx) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List BC.Value) (υs : List Value)
+    (ζ : Lifetime) (φ : Bool) :
+    (Value.adt T n false (some αs) τs υs [] (some ζ) φ).sharedCore D = .adt T αs τs := by
+  rw [Value.sharedCore]
 
 end BorrowCheck.LLBCA
 

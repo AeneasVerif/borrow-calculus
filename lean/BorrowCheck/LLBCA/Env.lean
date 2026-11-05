@@ -73,6 +73,11 @@ inductive Value where
   | cyclicMutBorrow :
       LoanId → BC.LftSet → Option Lifetime → BC.Value → BC.Value → BC.Value → BC.Value →
         Value → Value
+  /-- Pinned mutable borrow `PMB ℓ α₀ τ_(p,0) (τ_p | τ_c) v_cur`: a borrow that BC sees as
+      dead (`&∅ mut (τ_p | τ_c)`) and whose content `v_cur` is no longer subtyped: BC's
+      current view `τ_c` is stored apart, so that `v_cur` keeps its kill-step. -/
+  | pinnedMutBorrow :
+      LoanId → Lifetime → BC.Value → BC.Value → BC.Value → Value → Value
   /-- Virtual mutable loan `VML α₀ α v τ_f τs`. -/
   | virtualMutLoan :
       Lifetime → Lifetime → Value → BC.Value → List BC.Value → Value
@@ -119,15 +124,19 @@ inductive Value where
       Bool → LoanId → BC.LftSet → Lifetime → Lifetime → BC.Value → List BC.Value →
         Value → Value
   | box : Value → Value
-  /-- ADT `Adt T n cons (α?⃗)? τ⃗ υ⃗`: the constructor index `n`, retained even
+  /-- ADT `Adt T n cons (α?⃗)? τ⃗ υ⃗ η⃗ ζ? φ`: the constructor index `n`, retained even
       when folded, the `cons` boolean recording whether BC should
       see this as a constructor application rather than a folded ADT, the
-      optional lifetime list, type arguments, and field values.
+      optional lifetime list, type arguments, field values, the *hidden list* `η⃗`
+      (the lifetimes instantiating the existential lifetimes of the constructor of a
+      folded value, not in `Γ`), the *fold anchor* `ζ?` (the lifetime of the borrow
+      whose kill-step folded the value, or `∅`: the fields are typed in `kill(Γ, ζ?)`)
+      and the flag `φ` (whether the value was folded by `Reorg-Forget-MutableBorrow`).
       Well-formedness requires `cons = true ↔ αs? = none`; unfolded type
       arguments record layout only. -/
   | adt : String → Nat → Bool →
       Option (List (Option Lifetime)) → List BC.Value →
-      List Value → Value
+      List Value → List Lifetime → Option Lifetime → Bool → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
   /-- Function pointer `FnPtr f ⟨τ⃗⟩ (τ_fn,0, τ_fn)`: the function `f`, the
@@ -154,6 +163,7 @@ def Value.loans : Value → List LoanId
   | .deadMutBorrow _ _ _ _ _ => []
   | .cyclicMutLoan _ ℓ _ _ _ _ => [ℓ]
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ v_cur => ℓ :: v_cur.loans
+  | .pinnedMutBorrow ℓ _ _ _ _ v_cur => ℓ :: v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .fakeMutLoan _ v => v.loans
   | .shrLoan _ ℓ _ v => ℓ :: v.loans
@@ -166,7 +176,7 @@ def Value.loans : Value → List LoanId
   | .activatedResLoan _ _ _ _ _ v => v.loans
   | .cyclicResLoan _ ℓ _ _ _ _ _ v => ℓ :: v.loans
   | .box v => v.loans
-  | .adt _ _ _ _ _ vs => Values.loans vs
+  | .adt _ _ _ _ _ vs _ _ _ => Values.loans vs
   | .bot none _ => []
   | .bot (some v) _ => v.loans
   | .fnPtr .. => []
@@ -175,6 +185,44 @@ def Value.loans : Value → List LoanId
 def Values.loans : List Value → List LoanId
   | [] => []
   | v :: vs => v.loans ++ Values.loans vs
+end
+
+mutual
+/-- `hidden(v)`: the concatenation of the hidden lists of the ADT values in `v`, including
+    those below borrows, loans and bottoms (`doc/Proofs/llbca.typ`, § Self-referential
+    values). -/
+@[typst "phidden" [true] false]
+def Value.hidden : Value → List Lifetime
+  | .lit _ _ => []
+  | .var _ v => v.hidden
+  | .tuple vs => Values.hidden vs
+  | .mutLoan .. => []
+  | .mutBorrow _ _ _ _ _ v_cur => v_cur.hidden
+  | .deadMutBorrow .. => []
+  | .cyclicMutLoan .. => []
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.hidden
+  | .pinnedMutBorrow _ _ _ _ _ v_cur => v_cur.hidden
+  | .virtualMutLoan _ _ v _ _ => v.hidden
+  | .fakeMutLoan _ v => v.hidden
+  | .shrLoan _ _ _ v => v.hidden
+  | .shrBorrow .. => []
+  | .deadShrBorrow .. => []
+  | .resBorrow .. => []
+  | .activatedResBorrow _ _ _ _ v => v.hidden
+  | .cyclicResBorrow .. => []
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.hidden
+  | .activatedResLoan _ _ _ _ _ v => v.hidden
+  | .cyclicResLoan _ _ _ _ _ _ _ v => v.hidden
+  | .box v => v.hidden
+  | .adt _ _ _ _ _ vs ηs _ _ => ηs ++ Values.hidden vs
+  | .bot none _ => []
+  | .bot (some v) _ => v.hidden
+  | .fnPtr .. => []
+  | .ifThenElse _ _ v _ _ => v.hidden
+
+def Values.hidden : List Value → List Lifetime
+  | [] => []
+  | v :: vs => v.hidden ++ Values.hidden vs
 end
 
 @[typst "loansOf" [true] false]
@@ -203,6 +251,7 @@ def Value.loanId : Value → Option LoanId
 def Value.mutBorrowId : Value → Option LoanId
   | .mutBorrow ℓ _ _ _ _ _ => some ℓ
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ _ => some ℓ
+  | .pinnedMutBorrow ℓ _ _ _ _ _ => some ℓ
   | .resBorrow _ ℓ _ _ _ _ _ _ _ _ => some ℓ
   | .cyclicResBorrow ℓ _ _ _ _ _ _ _ => some ℓ
   | _ => none
@@ -216,7 +265,11 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 def lftSetLifetimes (Α : BC.LftSet) : Finset Lifetime :=
   Α.biUnion optionalLifetimeSet
 
-/-- Lifetimes occurring in an LLBC^α value, ignoring bottom and constructor layout annotations. -/
+/-- `lifetimes_nl(v)`: the lifetimes stored in an LLBC^α value (including the hidden lists
+    and fold anchors of its ADT values) and the free lifetimes of the BC types it stores,
+    ignoring bottom and constructor layout annotations
+    (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "plftsnl" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ _ => ∅
   | .var _ v => v.lifetimes
@@ -235,6 +288,8 @@ def Value.lifetimes : Value → Finset Lifetime
   | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       lftSetLifetimes Α_c ∪ optionalLifetimeSet β ∪ τ_p_0.lifetimes ∪ τ_p.lifetimes ∪
         τ_c_0.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
+  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v =>
+      {α₀} ∪ τ_p_0.lifetimes ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪
         v.lifetimes ∪ τ_f.lifetimes ∪
@@ -243,10 +298,11 @@ def Value.lifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
-  | .adt _ _ cons αs? τs vs =>
+  | .adt _ _ cons αs? τs vs ηs ζ _ =>
       (if cons then ∅ else
         (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
           τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅) ∪
+      ηs.toFinset ∪ optionalLifetimeSet ζ ∪
       vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .deadShrBorrow α τ₀ τ => optionalLifetimeSet α ∪ τ₀.lifetimes ∪ τ.lifetimes
   | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
@@ -297,6 +353,8 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       lftSetLifetimes Α_c ∪ optionalLifetimeSet β ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪
         τ_c_0.allLifetimes ∪ τ_c.allLifetimes ∪ v.allLifetimes
+  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v =>
+      {α₀} ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes ∪ v.allLifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪ v.allLifetimes ∪ τ_f.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
@@ -304,9 +362,10 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.allLifetimes
   | .shrBorrow _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
-  | .adt _ _ _ αs? τs vs =>
+  | .adt _ _ _ αs? τs vs ηs ζ _ =>
       (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
+        ηs.toFinset ∪ optionalLifetimeSet ζ ∪
         vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
   | .deadShrBorrow α τ₀ τ => optionalLifetimeSet α ∪ τ₀.allLifetimes ∪ τ.allLifetimes
   | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
@@ -350,6 +409,8 @@ def Value.symbols : Value → Finset SymbolId
       τ_p_0.symbols ∪ τ_p.symbols ∪ τ_c_0.symbols ∪ τ_c.symbols
   | .cyclicMutBorrow _ _ _ τ_p_0 τ_p τ_c_0 τ_c v =>
       τ_p_0.symbols ∪ τ_p.symbols ∪ τ_c_0.symbols ∪ τ_c.symbols ∪ v.symbols
+  | .pinnedMutBorrow _ _ τ_p_0 τ_p τ_c v =>
+      τ_p_0.symbols ∪ τ_p.symbols ∪ τ_c.symbols ∪ v.symbols
   | .virtualMutLoan _ _ v τ_f τs =>
       v.symbols ∪ τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
   | .shrBorrow _ _ τ₀ _ τ => τ₀.symbols ∪ τ.symbols
@@ -365,7 +426,7 @@ def Value.symbols : Value → Finset SymbolId
       τ_p.symbols ∪ τ_c.symbols ∪ τ_f.symbols ∪ v.symbols
   | .cyclicResLoan _ _ _ _ _ τ_f τs v =>
       τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪ v.symbols
-  | .adt _ _ cons _ τs vs =>
+  | .adt _ _ cons _ τs vs _ _ _ =>
       (if cons then ∅ else τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅) ∪
         vs.foldl (fun acc v => acc ∪ v.symbols) ∅
   | .bot none _ => ∅
@@ -391,6 +452,9 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α (τ_p_0.substSymbols σ) (τ_p.substSymbols σ)
         (τ_c_0.substSymbols σ) (τ_c.substSymbols σ) (v.substSymbols σ)
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ (τ_p_0.substSymbols σ) (τ_p.substSymbols σ)
+        (τ_c.substSymbols σ) (v.substSymbols σ)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.substSymbols σ) (τ_f.substSymbols σ)
         (τs.map (BC.Value.substSymbols σ))
@@ -417,9 +481,9 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
       .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
         (v.substSymbols σ)
   | .box v => .box (v.substSymbols σ)
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs ηs ζ φ =>
       .adt T n cons αs (if cons then τs else τs.map (BC.Value.substSymbols σ))
-        (vs.map (Value.substSymbols σ))
+        (vs.map (Value.substSymbols σ)) ηs ζ φ
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (v.substSymbols σ)) τ
   | .fnPtr f τs τ_fn τ_fn_0 =>
@@ -493,6 +557,15 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       BC.Value.Expand s b τ_p_0 τ'_p_0 →
       BC.Value.Expand s b τ_p τ'_p →
       BC.Value.Expand s b τ_c_0 τ'_c_0 →
+      BC.Value.Expand s b τ_c τ'_c →
+      Expand s b v_c v'_c →
+      Expand s b v v'
+  | pinnedMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c : BC.Value} {v_c v'_c : Value},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v_c →
+      v' = .pinnedMutBorrow ℓ α₀ τ'_p_0 τ'_p τ'_c v'_c →
+      BC.Value.Expand s b τ_p_0 τ'_p_0 →
+      BC.Value.Expand s b τ_p τ'_p →
       BC.Value.Expand s b τ_c τ'_c →
       Expand s b v_c v'_c →
       Expand s b v v'
@@ -591,17 +664,19 @@ inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop wher
       Expand s b v v'
   /-- An unfolded ADT: its type arguments record layout only. -/
   | adtCons : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs vs' : List Value},
-      v = .adt T n true αs τs vs →
-      v' = .adt T n true αs τs vs' →
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs vs' : List Value}
+      {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
+      v = .adt T n true αs τs vs ηs ζ φ →
+      v' = .adt T n true αs τs vs' ηs ζ φ →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →
       Expand s b v v'
   /-- A folded ADT. -/
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs : Option (List (Option Lifetime))} {τs τs' : List BC.Value} {vs vs' : List Value},
-      v = .adt T n false αs τs vs →
-      v' = .adt T n false αs τs' vs' →
+      {αs : Option (List (Option Lifetime))} {τs τs' : List BC.Value} {vs vs' : List Value}
+      {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
+      v = .adt T n false αs τs vs ηs ζ φ →
+      v' = .adt T n false αs τs' vs' ηs ζ φ →
       BC.Values.Expand s b τs τs' →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →
@@ -738,6 +813,17 @@ def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
   Ω.bindings.foldl
     (fun acc bv => acc ∪ bv.2.allLifetimes) ∅
 
+/-- `hidden(Ω)`: the concatenation of the hidden lists of all the bindings of `Ω`, named
+    and anonymous, in every frame (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "phidden" [true] false]
+def Env.hidden (Ω : Env) : List Lifetime :=
+  Ω.bindings.flatMap (fun (_, v) => v.hidden)
+
+/-- `lifetimes_nl(Ω)`: the union of `lifetimes_nl(v)` over all the bindings of `Ω`. -/
+@[typst "plftsnl" [true] false]
+def Env.lifetimesNl (Ω : Env) : Finset Lifetime :=
+  Ω.bindings.foldl (fun acc bv => acc ∪ bv.2.lifetimes) ∅
+
 /-- The value at binding position `i`.
 
     Positions address `Env.bindings`, so frames occupy no position: a path can
@@ -835,6 +921,7 @@ attribute [typst "avmb" [true, true, true, true, true, true]] Value.mutBorrow
 attribute [typst "avdmb" [true, true, true, true, true]] Value.deadMutBorrow
 attribute [typst "avcml" [true, true, true, true, true, true]] Value.cyclicMutLoan
 attribute [typst "avcmb" [true, true, true, true, true, true, true, true]] Value.cyclicMutBorrow
+attribute [typst "avpmb" [true, true, true, true, true, true]] Value.pinnedMutBorrow
 attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan
 attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
@@ -848,7 +935,7 @@ attribute [typst "avrl" [true, true, true, true, true, true, true, true, true, t
 attribute [typst "avarl" [true, true, true, true, true, true]] Value.activatedResLoan
 attribute [typst "avcrl" [true, true, true, true, true, true, true, true]] Value.cyclicResLoan
 attribute [typst "tbox" [true]] Value.box
-attribute [typst "avadt" [true, true, true, true, true, true]] Value.adt
+attribute [typst "avadt" [true, true, true, true, true, true, true, true, true]] Value.adt
 attribute [typst "avbot" [true, true] false] Value.bot
 attribute [typst "avfnptr" [true, true, true, true] false] Value.fnPtr
 attribute [typst "avite" [true, true, true, true, true] false] Value.ifThenElse

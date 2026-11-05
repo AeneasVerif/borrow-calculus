@@ -91,7 +91,7 @@ private theorem latest_get (f : BC.Value) (ts : List BC.Value) :
 
 private theorem adt_shape {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value} :
-    (Value.adt T n cons αs ts vs).toBC.shape = .adt T (ts.map BC.Value.shape) := by
+    (Value.adt T n cons αs ts vs ηs ζ φ).toBC.shape = .adt T (ts.map BC.Value.shape) := by
   cases cons with
   | true => simp only [Value.toBC, BC.Value.shape]
   | false =>
@@ -109,9 +109,8 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   revert hw
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ v v' _ =>
+    (motive := fun _ _ v v' _ =>
       v.WeakWellFormed D Δ → v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC)
-    (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intro Α Λ v v' he hw
     subst v'
@@ -134,7 +133,6 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hc' := hs.wf_compat hD hτ
     exact ⟨⟨hτs, hs.wf_fwd hD hτ, f_d, hf, ⟨n, κs, hc.1, hc.2.trans hc'⟩, hlτ,
       hc₀.trans hc', hw₀⟩, hc'⟩
-  case fnPtr => intros; trivial
   case symbolicElim =>
     intros
     subst_vars
@@ -183,6 +181,15 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       hwp, hc.wf_fwd hD hw.2.2.2.2.1, hpc.symm.trans hw.2.2.2.2.2.1,
       hw.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
+  case pinnedMutBorrow =>
+    intro Α Λ v v' ℓ α₀ p₀ p p' c c' inner hv hv' hp hc hw
+    subst v; subst v'
+    have hwp := hp.wf_bwd hD hw.2.2.2.1
+    have hpc := (hp.wf_compat hD hwp).symm
+    have hcc := hc.wf_compat hD hw.2.2.2.2.1
+    exact ⟨⟨hpc.symm.trans (hw.1.trans hcc), hw.2.1.trans hcc, hw.2.2.1,
+      hwp, hc.wf_fwd hD hw.2.2.2.2.1, hpc.symm.trans hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩,
+      by simp only [Value.toBC]; exact BC.Compat.mutBorrow (α := none) (β := none) rfl rfl hpc hcc⟩
   case deadMutBorrow =>
     intro Α Λ v v' α β p₀ p p' c₀ c c' hv hv' ha hp hc hw
     subst v; subst v'
@@ -221,7 +228,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       ((cyclicMutLoan_shape hw).trans (cyclicMutLoan_shape hn).symm)⟩
   case resLoan =>
     intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' ha hb hp hi hpre hs hd hforget ht hvis ih ihf hw
+      hv hv' ha hb hp hi hpre hs hd hforget ht hvis ih hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.2.2.1
     obtain ⟨hc, hcc⟩ := ih hw.1
@@ -310,7 +317,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using ht.toShape
   case virtualMutLoan =>
-    intro Α Λ v v' inner inner' α₀ α β f ts ts' hv hv' ha hpre hi hs ht hf ih ihf hw
+    intro Α Λ v v' inner inner' α₀ α β f ts ts' hv hv' ha hpre hi hs ht hf ih hw
     subst v; subst v'
     obtain ⟨hc, hcc⟩ := ih hw.1
     have hts := sequence_weak hD hs hw.2.2.1
@@ -385,11 +392,11 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using (ih i hi (hw.get (List.getElem?_eq_getElem hi))).2
   case adt =>
-    intro Α Λ v v' T n cons cons' as? as'? ts ts' vs vs'
-      hv hv' hshape hshape' hlenτ hargs hboth hlen hfields htyped ih hw
+    intro Α Λ v v' T n cons cons' as? as'? ts ts' vs vs' ηs ζ ζ' φ φ'
+      hv hv' hshape hshape' hlenτ hargs hboth hη hφ hζ hex hlen hfields htyped ih hw
     subst v; subst v'
     have hsrc := hw
-    obtain ⟨⟨Td, hd, hshape₀, hα, ht, hn, hf⟩, hvs, hargsWf⟩ := hw
+    obtain ⟨⟨Td, hd, hshape₀, hα, ht, hn, -, hf⟩, hvs, hargsWf⟩ := hw
     have hα' : ∀ as, as'? = some as → as.length = Td.lifetimes.length := by
       intro as he
       have hc : cons' = false := by
@@ -429,20 +436,25 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hchildren : ∀ i (hi : i < vs.length),
         vs'[i].WeakWellFormed D Δ ∧ BC.Compat D vs[i].toBC vs'[i].toBC :=
       fun i hi => ih i hi (hvs.get (List.getElem?_eq_getElem hi))
-    have hn' : (Value.adt T n cons' as'? ts' vs').WeakWellFormed D Δ := by
-      refine ⟨⟨Td, hd, hshape', hα', hlenτ.symm.trans ht, hn, ?_⟩, ?_,
+    have hn' : (Value.adt T n cons' as'? ts' vs' ηs ζ' φ').WeakWellFormed D Δ := by
+      refine ⟨⟨Td, hd, hshape', hα', hlenτ.symm.trans ht, hn, ?_, ?_⟩, ?_,
         hargsWf'⟩
+      · intro hc'
+        have hη' : ηs = [] := by
+          by_contra hne
+          exact Bool.false_ne_true ((hη hne).2.symm.trans hc')
+        exact ⟨hη', by simp [hζ, hc'], by simp [hφ, hc']⟩
       · dsimp only
         intro fields he
         subst fields
         obtain ⟨hlenf, hfc⟩ := hf _ rfl
-        have hlens : (Td.fieldTypes n (as?.getD (List.replicate Td.lifetimes.length none)) ts).length =
-            (Td.fieldTypes n (as'?.getD (List.replicate Td.lifetimes.length none)) ts').length := by
+        have hlens : (Td.fieldTypes n (as?.getD (List.replicate Td.lifetimes.length none)) ts []).length =
+            (Td.fieldTypes n (as'?.getD (List.replicate Td.lifetimes.length none)) ts' []).length := by
           simp [BC.TypeDecl.fieldTypes]
         refine ⟨by omega, ?_⟩
         intro i hi hif
         have hiv : i < vs.length := by omega
-        have hif' : i < (Td.fieldTypes n (as?.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
+        have hif' : i < (Td.fieldTypes n (as?.getD (List.replicate Td.lifetimes.length none)) ts []).length := by omega
         have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' hshapes
           (fun t h => (hargsWf t h).closed) (fun t h => (hargsWf' t h).closed) i hif' hif
         exact (hchildren i hiv).2.symm.trans ((hfc i hiv hif').trans hc)
@@ -454,7 +466,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [adt_shape, adt_shape]
     exact congrArg (BC.Shape.adt T) hshapes
   case bot =>
-    intro Α Λ v v' inner inner' τ hv hv' hi hf hc ih ihf hw
+    intro Α Λ v v' inner inner' τ hv hv' hi hf hc ih hw
     subst v; subst v'
     obtain ⟨hn, hcomp⟩ := ih hw
     exact ⟨⟨hc, hn, hc.wf_fwd hD hn.toBCWF⟩,
@@ -465,13 +477,13 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hc.wf_fwd hD hw,
       by simpa only [Value.toBC] using bot_compat hc⟩
   case botBotValue =>
-    intro Α Λ v v' inner inner' τ τ' hv hv' hc hi hf ht ih ihf hw
+    intro Α Λ v v' inner inner' τ τ' hv hv' hc hi hf ht ih hw
     subst v; subst v'
     obtain ⟨hn, hcomp⟩ := ih hw.2.1
     exact ⟨⟨ht, hn, hc.wf_fwd hD hw.2.2⟩,
       by simpa only [Value.toBC] using bot_compat hc⟩
   case virtualMutLoanRight =>
-    intro Α Λ v v' inner inner' α f ts hv hv' hl hi hf ht hs ih ihf hw
+    intro Α Λ v v' inner inner' α f ts hv hv' hl hi hf ht hs ih hw
     subst v; subst v'
     obtain ⟨hc, hcomp⟩ := ih hw
     have hbase := ht.wf_compat hD hc.toBCWF
@@ -497,29 +509,6 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.WeakWellFormed.toBC (v := .shrLoan vis ℓ α inner') hn) hw.toBC_closed
       (Value.WeakWellFormed.toBC_closed (v := .shrLoan vis ℓ α inner') hn)
       (hc.toShape.trans shrLoan_shape.symm)⟩
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

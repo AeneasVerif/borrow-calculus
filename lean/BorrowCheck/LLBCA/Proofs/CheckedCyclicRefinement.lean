@@ -72,10 +72,12 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
-  | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
+  | .adt Τ n? q αs τs vs ηs ζ φ, .adt Τ' n'? q' αs' τs' vs' ηs' ζ' φ' =>
       Τ' = Τ ∧ n'? = n? ∧ τs' = τs ∧
-      ((q' = q ∧ αs' = αs) ∨ (q = false ∧ q' = true ∧ αs' = none)) ∧
-      CyclicReprList D Δ Γ vs vs'
+      ((q' = q ∧ αs' = αs) ∨ (q = false ∧ q' = true ∧ αs' = none ∧
+        ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n? = [])) ∧
+      CyclicReprList D Δ Γ vs vs' ∧
+      ηs' = ηs ∧ (q' = false → ζ' = ζ ∧ φ' = φ)
   | .cyclicMutLoan vis ℓ Α_c α τ_f τ_s, .cyclicMutLoan vis' ℓ' Α_c' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ Α_c' = Α_c ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧
@@ -105,6 +107,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         CyclicRepr D Δ Γ v v'
   | .fnPtr f τs τ_fn τ_fn_0, .fnPtr f' τs' τ'_fn τ'_fn_0 =>
       f' = f ∧ τs' = τs ∧ τ'_fn = τ_fn ∧ τ'_fn_0 = τ_fn_0
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v,
+      .pinnedMutBorrow ℓ' α'₀ τ'_p_0 τ'_p τ'_c v' =>
+      ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

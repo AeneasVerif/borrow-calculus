@@ -93,29 +93,40 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
         · simp
         · refine ⟨?_, .refl rfl, by simp⟩
           simpa only [CompatType, Value.toBC, Literal.toBC] using conditionalFixture_compat b
+  have hh : (conditionalFixtureEnv b wrapped).hidden = [] := by
+    cases wrapped with
+    | false => simp [conditionalFixtureEnv, Env.hidden, Env.bindings, conditionalFixtureHead,
+        Value.hidden]
+    | true => simp [conditionalFixtureEnv, Env.hidden, Env.bindings, conditionalFixtureHead,
+        Value.hidden]
+  have hΓ : BC.LftCtx.empty.extend (conditionalFixtureEnv b wrapped).hidden [] =
+      BC.LftCtx.empty := by
+    rw [hh]
+    exact BC.LftCtx.extend_nil_nil _
   have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
       (conditionalFixtureEnv b wrapped) := by
     refine {
       declsWf := ?_
       tyVarsWf := TyVarCtx.WellFormed.empty _ _
       bindingsWf := ?_
-      mlToMb := ?_
-      mbToMl := ?_
-      cmlToCmb := ?_
-      cmbToCml := ?_
-      rlToRb := ?_
-      rbToRl := ?_
-      crlToCrb := ?_
-      crbToCrl := ?_
+      mlToMbH := ?_
+      mbToMlH := ?_
+      cmlToCmbH := ?_
+      cmbToCmlH := ?_
+      rlToRbH := ?_
+      rbToRlH := ?_
+      crlToCrbH := ?_
+      crbToCrlH := ?_
       loanUnique := ?_
       borrowUnique := ?_
-      sbToSl := ?_
+      sbToSlH := ?_
       symbolicAgreement := fun hr hr' => (symbolRaw hr).trans (symbolRaw hr').symm
       symbolicConditionalAgreement := fun hr hr' => (conditionBit hr') ▸ symbolRaw hr
       conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty]
-    · intro p hp
+    · rw [hΓ]
+      intro p hp
       simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
         List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl
@@ -152,11 +163,26 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       · cases hi
     · intro π ℓ a₀ τ₀ a τ hr
       simpa [Value.loans] using noLoans hr
-    · cases wrapped with
+    · unfold Env.AllValidLifetimes
+      rw [hΓ]
+      cases wrapped with
       | false | true =>
-          simp [Env.AllValidLifetimes, conditionalFixtureEnv, Env.bindings,
+          simp [conditionalFixtureEnv, Env.bindings,
             conditionalFixtureHead, Value.AllValidLifetimes]
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_⟩
+  have hpin : Env.HiddenPinned (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
+    intro x v hm
+    cases wrapped <;>
+      simp [conditionalFixtureEnv, conditionalFixtureHead, Env.consAnonList, Env.hidden,
+        Env.bindings, Value.hidden]
+  have hlinks : Env.PinnedLinks .empty .empty .empty
+      (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
+    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    rcases conditionalFixture_read hr with h | h | h | h <;> cases h
+  have hfks : Env.FrozenKillSteps .empty .empty .empty
+      (Env.consAnonList [] (conditionalFixtureEnv b wrapped)) := by
+    rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -⟩
+    rcases conditionalFixture_read hr with h | h | h | h <;> cases h
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, hfks⟩
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
@@ -164,9 +190,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       Prod.mk.injEq, reduceCtorEq, false_and, false_or, true_and] at hm
     subst v
     exact .lit rfl
-  · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames,
-      Env.bindings, Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes,
-      Value.eraseCyclicSets, Value.AllValidLifetimes]
+  · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames, Env.bindings]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl
@@ -194,6 +218,18 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       exact h.elim
     · intro ℓ h
       exact h
+  · have hh' : (Env.consAnonList [] (conditionalFixtureEnv b wrapped)).hidden = [] := hh
+    refine ⟨by rw [hh']; exact List.nodup_nil, by rw [hh']; rfl,
+      fun x v _ => by rw [hh']; rfl, fun binder v hm => ?_⟩
+    change (binder, v) ∈ (conditionalFixtureEnv b wrapped).bindings at hm
+    simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
+      List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
+    rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · cases wrapped with
+      | false => trivial
+      | true => trivial
+    · trivial
+    · trivial
 
 
 
@@ -307,8 +343,8 @@ theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
       subst_vars
       exact Or.inr hi
   | base hp hv => exact Or.inl ⟨hp, hv, rfl⟩
-  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv
+  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefPinnedMutBorrow hv
+  | derefShrBorrow hv | enterSharedLoan hv
   | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv
   | enterVirtualBottom hv | enterActivatedResBorrow hv | cyclicResBorrow hv
   | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv

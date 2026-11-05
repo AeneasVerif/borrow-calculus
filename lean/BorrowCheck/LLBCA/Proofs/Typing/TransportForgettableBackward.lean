@@ -110,6 +110,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .cyclicMutBorrow rfl
             (hH.1.mono (BC.Ctx.Le.kill_dead hwf.2.1))
             hH.2.change_alpha_inside
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+          simp only [Value.toBC, BC.ForgetHead] at hH
+          exact .pinnedMutBorrow rfl hH.1 hH.2.change_alpha_inside
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hforget hH
           simp only [BC.ForgetHead] at hH
@@ -218,21 +221,23 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
             omega) hwf hval rfl hH rfl
-      | adt T m cons αs τs vs =>
-          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
+      | adt T m cons αs τs vs ηs ζ φ =>
+          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hc, hnc, hlen, hcomp, htype, hvsW, -⟩ :=
+            hwf
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
-            simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using
-              (hrest _ rfl).1
+            simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hlen
           have hvs : Values.AllValidLifetimes Γv vs := by
             cases αs with
-            | none => exact hval
-            | some _ => exact hval.2.2
+            | none => exact hval.2
+            | some _ => exact hval.2.2.2
           cases cons with
           | true =>
+              obtain ⟨rfl, rfl, rfl⟩ := hc rfl
               simp only [Value.toBC, BC.ForgetHead] at hH
               refine .adt rfl hd hshape hlenτ.symm hm hlenvs
-                (by simp) (fun k hk => ?_)
-              apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                (by simp) rfl (fun k hk => ?_)
+              simp only [Option.toList_none, List.flatMap_nil, BC.LftCtx.extend_nil_nil]
+              apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hvsW k hk)
                 (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
               · have hlt := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
@@ -244,22 +249,32 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 | none => simp at hshape
                 | some lfts => exact ⟨lfts, rfl⟩
               obtain ⟨lfts, rfl⟩ := hsome
-              simp only [Option.getD_some] at hrest
+              by_cases hfold : ηs = [] ∧ ζ = none
+              case neg =>
+                /- TODO(selfref): a folded value with hidden lifetimes or a fold anchor has
+                   its fields typed in `kill(Γ, ζ)` at the hidden instantiation, and
+                   Forgettable-Adt checks them in `Γ_h = Γ ∪ {η⃗, ζ ≤ η⃗}`; deriving their
+                   forgettability there from BC's forgettability of the folded type is
+                   obligation P5/P15 of the LLBCα design for self-referential types. -/
+                sorry
+              obtain ⟨rfl, rfl⟩ := hfold
+              simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
+                at hlen hcomp htype
               simp only [Value.toBC] at hforget hH
               rw [coeLft_eq_map] at hforget hH
               simp only [BC.ForgetHead, List.map_map, Function.comp_def,
                 BC.LftVar.toFree?_ofOpt, List.map_id'] at hH
               refine .adt rfl hd hshape hlenτ.symm hm hlenvs
-                (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hforget⟩) (fun k hk => ?_)
-              obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
-              have hsub := htype trivial k hk (hlenf ▸ hk)
-              apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hforget⟩) rfl (fun k hk => ?_)
+              simp only [Option.toList_none, List.flatMap_nil, BC.LftCtx.extend_nil_nil]
+              have hsub := htype trivial k hk (hlen ▸ hk)
+              apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hvsW k hk)
                 (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
               · have hlt := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
               · exact hsub.forgettable_leftRecCS
-                  (hH T_d hd m _ (List.getElem_mem (hlenf ▸ hk)))
+                  (hH T_d hd m [] _ (List.getElem_mem (hlen ▸ hk)))
       | bot inner τ => exact .bot rfl
 
 end BorrowCheck.LLBCA

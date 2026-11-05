@@ -61,7 +61,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       intro he hΓ
       cases he
       exact .bot ht (hc.trans hcomp)
-  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
+  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv | folded hv
   | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resBorrow hv
@@ -106,6 +106,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases he
         exact ((hdead.leDead hle).not_live hδ).elim
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+  | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
   | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
@@ -171,7 +172,7 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
       intro he hΓ
       cases he
       exact .bot ht (hc.trans hcomp)
-  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
+  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv | folded hv
   | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resLoan hv
@@ -211,6 +212,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       exact ⟨_, π, .base hQ rfl,
         fun _ => ⟨⟨Α, hn⟩, fun hs => hs.activate_borrow_view hD hn hpin @hviews rfl (.refl Γ)⟩⟩
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+  | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
   | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
@@ -230,7 +232,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env
   {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
   {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current returned : Value}
-  (hwf : Env.WellFormed D Δ Γ Ω true)
+  (hwf : Env.WellFormed D Δ Γ Ω true) (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
   (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
   (hdisj : Path.Disjoint π_l π_b)
@@ -256,22 +258,26 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env
         (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
     else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned))
 
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
+include hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_sharedLoan_target
     {π : Path} {visible : Bool} {k : LoanId} {a : Option Lifetime} {inner : Value}
     (hr : EnvRead Ω π (.shrLoan visible k a inner)) (hu : UsableSharedLifetime Γ a) :
     ∃ π' visible' b inner', EnvRead Ω₂ π' (.shrLoan visible' k b inner') ∧
       BC.LftLe Γ a b ∧ Value.SharedTransform D Δ Γ inner inner' := by
+  have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
+    have h := hwf.bindingsWf
+    rwa [BC.LftCtx.extend_nil_of_live hhidLive] at h
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, visible', b, inner', ht, hbranch, hle, hsteps⟩ := hlinks.sharedLoanTargets.read hi hu
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+    rw [BC.LftCtx.extend_nil_of_live hhidLive] at hwi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', b, inner',
       Env.activateReserved_returned_read hwBorrow ht,
       hle, hsteps.toSharedTransform hwf.declsWf hwi⟩
-  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.sharedLoanTarget_outside hwf.declsWf hwf.bindingsWf
+  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.sharedLoanTarget_outside hwf.declsWf hbw
       hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hn := hb₁.activation_rb_not_prefix hm (by intro he; cases he)
@@ -279,24 +285,28 @@ private theorem activation_sharedLoan_target
       hb₁ hlocalBorrow (fun hl hv => hwBorrow.return_targetRoot_wf hbindings₂ hl hv hwf.declsWf) hm hn
     exact ⟨π, visible, a, last, ht, .refl rfl, hrel₀.trans hrel⟩
 
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
+include hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_cmb_target
     {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored inner)) :
     ∃ π' b promise'₀ promise' stored'₀ stored' inner',
       EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise'₀ promise' stored'₀ stored' inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
+  have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
+    have h := hwf.bindingsWf
+    rwa [BC.LftCtx.extend_nil_of_live hhidLive] at h
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, b, promise'₀, promise', stored'₀, stored', ht, -⟩ := hlinks.cyclicLinks.borrowTarget hi
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+    rw [BC.LftCtx.extend_nil_of_live hhidLive] at hwi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise'₀, promise',
       stored'₀, stored', inner,
       Env.activateReserved_returned_read hwBorrow ht,
       .refl hwi⟩
-  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf
+  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicMutBorrowTarget_outside hwf.declsWf hbw
       hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hn := hb₁.activation_rb_not_prefix hm (by intro he; cases he)
@@ -304,23 +314,27 @@ private theorem activation_cmb_target
       hb₁ hlocalBorrow (fun hl hv => hwBorrow.return_targetRoot_wf hbindings₂ hl hv hwf.declsWf) hm hn
     exact ⟨π, a, promise₀, promise, stored₀, stored, last, ht, hrel₀.trans hrel⟩
 
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
+include hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_crl_target
     {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
     {future : BC.Value} {suffix : List BC.Value} {inner : Value}
     (hr : EnvRead Ω π (.cyclicResLoan visible k Α_c a₀ a future suffix inner)) :
     ∃ π' visible' b suffix' inner', EnvRead Ω₂ π' (.cyclicResLoan visible' k Α_c a₀ b future suffix' inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
+  have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
+    have h := hwf.bindingsWf
+    rwa [BC.LftCtx.extend_nil_of_live hhidLive] at h
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, visible', b, suffix', ht⟩ := hlinks.cyclicResLoanTarget hi
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    rw [BC.LftCtx.extend_nil_of_live hhidLive] at hwi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', b, suffix', inner,
       Env.activateReserved_returned_read hwBorrow ht,
       .refl hwi⟩
-  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf
+  · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicResLoanTarget_outside hwf.declsWf hbw
       hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hn := hb₁.activation_rb_not_prefix hm (by intro he; cases he)
@@ -346,7 +360,7 @@ private theorem activation_sharedBorrow_origin
       | ifThenElse hv => cases hv
       | base hp hv => cases hv
       | var hv | derefBox hv | derefMutBorrow hv
-      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | bot hv | fieldTuple hv | fieldAdt hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
@@ -370,7 +384,7 @@ private theorem activation_sharedBorrow_origin
       exact ⟨π_l ++ (.loan :: S₀), a, t₀, hloan.append (.resLoan rfl rfl ho)⟩
   · exact (hw.shrBorrow_not_ancestor hn).elim
 
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
+include hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 theorem Env.activateReserved_sbToSl (hnosb : Ω.NoHardShrBorrow Γ) :
     ∀ {π_b' k a₀ initial b t},
       EnvRead Ω₂ π_b' (.shrBorrow k a₀ initial b t) →
@@ -378,13 +392,13 @@ theorem Env.activateReserved_sbToSl (hnosb : Ω.NoHardShrBorrow Γ) :
         EnvRead Ω₂ π_l' (.shrLoan visible k β loan) ∧ BC.LftLe Γ (some a₀) β ∧
         SharedSubtypeVT D Δ Γ loan initial := by
   apply Env.sbToSl_of_live_targets
-    (activation_sharedLoan_target hwf hloan hborrow hdisj hlinks hwLoan hwBorrow
+    (activation_sharedLoan_target hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow
       hbindings₁ hbindings₂ hlocalLoan hlocalBorrow)
     (activation_sharedBorrow_origin hloan hlinks hwLoan hwBorrow) hwf
   intro π π' k a₀ initial a a' t t' hs ht
   exact hnosb hs
 
-include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ in
+include hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ in
 theorem Env.activateReserved_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
@@ -394,10 +408,14 @@ theorem Env.activateReserved_wellFormed
     (hwReturned : returned.WellFormed D Δ Γ
       (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b)) true)
     (hto : returned.toBC = latestFuture p_b ts_b)
-    (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω₂ true := by
+    (hnosb : Ω.NoHardShrBorrow Γ) (hhidLive₂ : ∀ x ∈ Ω₂.hidden, x ∈ Γ.live) :
+    Env.WellFormed D Δ Γ Ω₂ true := by
+  have hbw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ true := by
+    have h := hwf.bindingsWf
+    rwa [BC.LftCtx.extend_nil_of_live hhidLive] at h
   have hD := hwf.declsWf
-  have hwL := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
-  have hwB := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
+  have hwL := Env.wellFormed_read_at hbw hloan hwf.declsWf
+  have hwB := Env.wellFormed_read_at hbw hborrow hwf.declsWf
   have hwCurrent := hwL.2.2.2.1
   have hnL := Value.resLoan_activated_wf hD hwL hdead
   have hnB := Value.resBorrow_activated_wf hwB hwReturned hto
@@ -425,7 +443,8 @@ theorem Env.activateReserved_wellFormed
     intro t hm
     have ht := BC.Subtype.trans (BC.Subtype.of_empty_alpha hcurrent)
       (hwB.2.2.2.2.1.mem_subtype hm)
-    have hv := SharedSubtypeVT.trans hD hwCurrent (hwCurrent.shared_toBC hD)
+    have hv := SharedSubtypeVT.trans hD hwCurrent
+      (hwCurrent.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwCurrent))
       (ht.toSharedRec)
     exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γ' b t f'}, BC.Ctx.Le Γ Γ' → BC.LftGe Γ' (some β₀) b →
@@ -435,7 +454,7 @@ theorem Env.activateReserved_wellFormed
     exact .mutBorrow rfl rfl hge hc ((hreturnedViews t hm).mono hΓ)
   have hlocalBorrow := Value.SharedTransform.activate_resBorrow hD hwB hnB @hborrowViews
   have hreserved :=
-    Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
+    Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf hhidLive
   have hshared : current.SharedLoanUnique := by
     intro P Q visible visible' k a a' value value' hp hq
     have he := hwf.loanUnique (hloan.append (.resLoan rfl rfl hp))
@@ -479,10 +498,11 @@ theorem Env.activateReserved_wellFormed
       (show (ReturnObservation.conditional s b).At (.ifThenElse s b child pin other) from ⟨rfl, rfl⟩)
     obtain ⟨child₀, pin₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
     exact ⟨ρ₀, child₀, pin₀, other₀, hs⟩
+  have hΓ₂ : Γ.extend Ω₂.hidden [] = Γ := BC.LftCtx.extend_nil_of_live hhidLive₂
   exact {
     declsWf := hD
     tyVarsWf := hwf.tyVarsWf
-    bindingsWf := hbindings₂
+    bindingsWf := by rw [hΓ₂]; exact hbindings₂
     symbolicAgreement := fun hr hr' => by
       obtain ⟨ρ, transparent, lv, hs, he⟩ := hsymOrigin hr
       obtain ⟨ρ', transparent', lv', hs', he'⟩ := hsymOrigin hr'
@@ -495,19 +515,37 @@ theorem Env.activateReserved_wellFormed
       obtain ⟨ρ, child, pin, other, hs⟩ := hcondOrigin hr
       obtain ⟨ρ', child', pin', other', hs'⟩ := hcondOrigin hr'
       exact hwf.conditionalAgreement hs hs'
-    mlToMb := Env.activateReserved_mlToMb hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
-    mbToMl := Env.activateReserved_mbToMl hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
-    cmlToCmb := Env.activateReserved_cmlToCmb hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
-    cmbToCml := Env.activateReserved_cmbToCml hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
-    rlToRb := hreserved.rlToRb
-    rbToRl := hreserved.rbToRl
-    crlToCrb := hreserved.crlToCrb
-    crbToCrl := hreserved.crbToCrl
+    mlToMbH := by
+      rw [hΓ₂]
+      exact Env.activateReserved_mlToMb hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
+    mbToMlH := by
+      rw [hΓ₂]
+      exact Env.activateReserved_mbToMl hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
+    cmlToCmbH := by
+      rw [hΓ₂]
+      exact Env.activateReserved_cmlToCmb hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
+    cmbToCmlH := by
+      rw [hΓ₂]
+      exact Env.activateReserved_cmbToCml hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
+    rlToRbH := by
+      rw [hΓ₂]
+      exact hreserved.rlToRb
+    rbToRlH := by
+      rw [hΓ₂]
+      exact hreserved.rbToRl
+    crlToCrbH := by
+      rw [hΓ₂]
+      exact hreserved.crlToCrb
+    crbToCrlH := by
+      rw [hΓ₂]
+      exact hreserved.crbToCrl
     loanUnique := Env.activateReserved_loanUnique hloan hdisj hlinks hwLoan hwBorrow hwf
       (hseq.sharedLoanUnique hshared)
     borrowUnique := Env.activateReserved_borrowUnique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf
-    sbToSl := Env.activateReserved_sbToSl hwf hloan hborrow hdisj hlinks hwLoan hwBorrow
-      hbindings₁ hbindings₂ hlocalLoan hlocalBorrow hnosb }
+    sbToSlH := by
+      rw [hΓ₂]
+      exact Env.activateReserved_sbToSl hwf hhidLive hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hbindings₁ hbindings₂ hlocalLoan hlocalBorrow hnosb }
 
 end Disjoint
 

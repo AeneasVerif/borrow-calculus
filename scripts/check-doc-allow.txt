@@ -49,6 +49,7 @@ Overwritable-Box
 Overwritable-MutableBorrow
 Overwritable-SharedBorrow
 Overwritable-CyclicMutableBorrow
+Overwritable-PinnedMutableBorrow
 Overwritable-SharedLoan
 Overwritable-Var
 Overwritable-DeadMutableBorrow
@@ -79,7 +80,8 @@ Overwritable-IfThenElse
 # --- Equational definitions mechanized as inductive judgements --------------
 # The reference defines moveable (10-operand), all_valid / all_live (04-lifetimes),
 # no_lifetime_for (llbca), has_dead_borrow / strong_endable (17-strong-reorg),
-# endable (12-reorganization), well_formed (13-well-formed) and fn_vars (15-adt) by
+# endable and fold_path (12-reorganization), no_shared (14-statements),
+# well_formed (13-well-formed) and fn_vars (15-adt) by
 # equations, one clause per type former. Lean mechanizes each as an inductive
 # judgement with one constructor per clause (one per disjunct / branch), so that its
 # lifetime metavariables range over free lifetimes as the reference convention
@@ -187,6 +189,18 @@ NoLifetimeFor-ReservedBorrow
 NoLifetimeFor-ReservedLoan
 NoLifetimeFor-SharedBorrow
 NoLifetimeFor-SharedLoan
+FoldPath-Box
+FoldPath-Empty
+FoldPath-FieldCons
+FoldPath-FieldTuple
+NoShared-Base
+NoShared-Box
+NoShared-Empty
+NoShared-FieldCons
+NoShared-FieldTuple
+NoShared-MutableBorrow
+NoShared-MutableLoan
+NoShared-ReservedLoan
 NoLifetimeFor-Symbolic
 NoLifetimeFor-Tuple
 NoLifetimeFor-Var

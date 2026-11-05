@@ -211,13 +211,13 @@ private theorem FutureObservation.backward
       subst hs; subst ht
       exact fun ho => .transRule (.cons rfl rfl hlenτ hτ hlenf (fun k hk => (hf k
           hk).shared_change_alpha ∅)) ho
-  | consAdt hs ht hT hα hlenτ hτ hn hfields hlenf hf ih =>
+  | consAdt hs ht hT hα hlenτ hτ hn hex hfields hlenf hf ih =>
       subst hs; subst ht
-      exact fun ho => .transRule (.consAdt rfl rfl hT hα hlenτ hτ hn hfields hlenf (fun k
+      exact fun ho => .transRule (.consAdt rfl rfl hT hα hlenτ hτ hn hex hfields hlenf (fun k
           hk => (hf k hk).shared_change_alpha ∅)) ho
-  | adtStruct hs ht hT hα hone hlenτ hτ hfields hlenf hf ih =>
+  | adtStruct hs ht hT hα hone hex hlenτ hτ hfields hlenf hf ih =>
       subst hs; subst ht
-      exact fun ho => .transRule (.adtStruct rfl rfl hT hα hone hlenτ hτ hfields
+      exact fun ho => .transRule (.adtStruct rfl rfl hT hα hone hex hlenτ hτ hfields
           hlenf (fun k hk => (hf k hk).shared_change_alpha ∅)) ho
   | fnPtr _ _ _ hv₁ =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁

@@ -368,7 +368,7 @@ namespace BorrowCheck.LLBCA
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
     and place it below every live lifetime. The environment is unchanged. -/
 theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hγX : γ ∉ Ω.hidden)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
   have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
@@ -380,7 +380,7 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         intro _
         rw [BC.LftCtx.freshBelowOn_empty]
         exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
-          Env.SimInvariant.addLive hfresh hinv⟩
+          Env.SimInvariant.addLive hfresh hγX hinv⟩
     | insert l S _ ih =>
         intro hsub
         have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
@@ -402,7 +402,7 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {γ : Lifetime} {Ω : Env}
     (hγ : γ ∉ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
-    (hendable : Env.EndableOrNoHard D Δ Γ Ω)
+    (hendable : Env.EndableOrNoHard D Δ Γ (Γ.extend Ω.hidden []) Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by

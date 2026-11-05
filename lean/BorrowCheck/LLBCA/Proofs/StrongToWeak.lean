@@ -57,6 +57,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
+  | pinnedMutBorrow ℓ α₀ τ_p_0 tp tc v =>
+      obtain ⟨hsub, hc, hty, hv, hp, hcur⟩ := h
+      exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
+        hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp⟩
   | virtualMutLoan α₀ α v tf ts =>
       exact ⟨h.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.1 h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
@@ -93,13 +97,22 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hc.trans hlatest.symm, hf, hpin.wf_compat hD hf,
         hpin.wf_fwd hD hf, hp, strong_sequence_weak hD hs hp hts⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
-  | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
-      refine ⟨⟨Td, hd, hshape, hα, ht, hn, ?_⟩, hvs.weak hD, hh⟩
-      dsimp only
+  | adt T n cons αs ts vs ηs ζ φ =>
+      obtain ⟨Td, hd, hshape, hα, ht, hn, hcons, -, hlen, hcompat, -, hvs, hh⟩ := h
+      refine ⟨⟨Td, hd, hshape, hα, ht, hn, hcons, ?_⟩, hvs.weak hD, hh⟩
+      dsimp only at hlen hcompat ⊢
       intro fields he
-      have hfields := hf fields he
-      exact ⟨hfields.1, hfields.2.1⟩
+      subst he
+      have hlenEq : ∀ (A A' G G' : List (Option Lifetime)),
+          (Td.fieldTypes n A ts G).length = (Td.fieldTypes n A' ts G').length := by
+        intro A A' G G'
+        simp [BC.TypeDecl.fieldTypes]
+      have hw : ∀ τ ∈ ts, τ.WellFormedLayout D Δ.toBC := fun τ hτ => (hh τ hτ).toLayout
+      refine ⟨hlen.trans (hlenEq _ _ _ _), fun k hk hk' => ?_⟩
+      have hk₀ := hlen ▸ hk
+      exact (hcompat k hk hk₀).trans
+        (BC.TypeDecl.fieldTypes_compat_of_args hD hd ht.symm rfl hw hw
+          (fun _ _ => .refl rfl) k hk₀ hk')
   | bot ov τ =>
       cases ov with
       | none => exact h
@@ -128,9 +141,13 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intros; rename_i hl
     obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
-    exact ⟨π_b, β₀, β, p₀, p, c, hb,
-      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
-        ((hb.weak_value hbindings).2.2.1).closed).symm⟩
+    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    · exact ⟨π_b, β₀, β, p₀, p, c, .inl hb,
+        (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+          ((hb.weak_value hbindings).2.2.1).closed).symm⟩
+    · exact ⟨π_b, β₀, β, p₀, p, c, .inr ⟨τ_c, hβ, hb⟩,
+        (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.2.1).toL
+          ((hb.weak_value hbindings).2.2.2.1).closed).symm⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
@@ -250,6 +267,9 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.1, lcvOf hal.2.2.2.2.2.1⟩
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+          simp only [Value.toBC, BC.Value.LCv]
+          exact ⟨lftVar_LC_coe none [], lcvOf hal.2.2.1, lcvOf hal.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe (some α) [], latestFuture_LCv hal.2.2.2.1 hal.2.2.2.2⟩
@@ -340,8 +360,8 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           | true =>
               have hvs : Values.AllValidLifetimes Γ vs := by
                 cases αs with
-                | none => exact hal
-                | some αs => exact hal.2.2
+                | none => exact hal.2
+                | some αs => exact hal.2.2.2
               simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
               rintro _ ⟨w, hw, rfl⟩
               obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw

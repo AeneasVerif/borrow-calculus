@@ -249,6 +249,11 @@ private theorem ToBC.sizeOf_le_transportWork
           have hαs := sizeOf_coe_opt_le α
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
           omega
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c inner =>
+          have hα₀pos : 0 < sizeOf α₀ := by cases α₀; simp; omega
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec,
+            Option.none.sizeOf_spec]
+          omega
       | virtualMutLoan α₀ α inner τ_f τs =>
           have hα₀s := sizeOf_coe_lft_le α₀
           have hαs := sizeOf_coe_lft_le α
@@ -339,6 +344,7 @@ private noncomputable def Value.transportWorkAt
       | .var _ v, .var => v.transportWorkAt P
       | .box v, .deref => v.transportWorkAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.transportWorkAt P
+      | .pinnedMutBorrow _ _ _ _ _ v, .deref => v.transportWorkAt P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.transportWorkAt P
       | .virtualMutLoan _ _ v _ _, .loan =>
@@ -354,7 +360,7 @@ private noncomputable def Value.transportWorkAt
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
@@ -381,6 +387,10 @@ private theorem Read.transportWorkAt
       subst hP
       exact ih
   | derefMutBorrow hv hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih
+  | pinnedMutBorrow hv hP hinner ih =>
       subst hv
       subst hP
       exact ih
@@ -481,6 +491,12 @@ private theorem Write.transportWork_balance
       subst hout
       simp only [Value.transportWork, Value.transportWorkAt]
       omega
+  | pinnedMutBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.transportWork, Value.transportWorkAt]
+      omega
   | cyclicMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hP
@@ -522,7 +538,7 @@ private theorem Write.transportWork_balance
       have hlenSet : (vs.set i replacement).length = vs.length :=
         List.length_set
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

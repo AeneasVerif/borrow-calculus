@@ -25,24 +25,24 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
-      Env.WellFormedAndLive D Δ Γ Ω →
       (v.toBC = τ) →
       Value.AllValidLifetimes Γ v →
       Value.WellFormed D Δ Γ Α v allowDead →
+      v.AnchorsDead Γ →
       v.MutBorrowLinked D Δ Γ Ω →
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →
       D.WellFormed →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
-  intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
+  intro Ω Λ v hto hal hwt hanc hmutb hshared hvalid hal' hD
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
-    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
+    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hanc hto hal htargets hseq
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u

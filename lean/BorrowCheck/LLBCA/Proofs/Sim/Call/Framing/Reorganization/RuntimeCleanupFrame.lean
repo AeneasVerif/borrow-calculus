@@ -444,14 +444,14 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he := dead_valid_none hlocal.2.1 hv.1
+      have he := dead_valid_none (BC.LftDead.of_extend_nil hlocal.2.1) hv.1
       subst α
       rfl
   | @deadShrBorrow π α τ₀ τ hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he := dead_valid_none hlocal.1 hv.1
+      have he := dead_valid_none (BC.LftDead.of_extend_nil hlocal.1) hv.1
       subst α
       rfl
   | shrBorrowKeep hr hd hl hw =>
@@ -481,6 +481,15 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hb hwb ?_, hpairs.envWrite hwf hwf' hwb⟩
       intro hv
       exact (hd.not_live hv.1).elim
+  | pinnedMutBorrowKill hb hl hdisj hd hstatus hwb hs hos hseq hwl =>
+      have hbc := current_of_invalid hvalid hb (fun hv => hd.not_live hv.1)
+      have hlc := current_of_invalid hvalid hl (fun hv => hd.not_live hv.1)
+      exact ⟨HiddenEq.of_eq (two_current_writes_outer hbc hlc hwb hwl),
+        hpairs.envWrite₂ hwf hwf' hwb hwl (.inl ⟨hbc, hlc⟩)⟩
+  | pinnedMutBorrowCyclic hb hl hd hstatus hw hwb =>
+      refine ⟨cleanup_write_outer hvalid hb hwb ?_, hpairs.envWrite hwf hwf' hwb⟩
+      intro hv
+      exact (hd.not_live hv.1).elim
   | cyclicMutBorrow hb hl hdisj hwb hs hos hseq hwl =>
       have hlc := disjoint_cycle_current hwf hclosed hb hl hdisj
       have hbc := (hpairs.1 hl hb).mp hlc
@@ -490,7 +499,7 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      rw [dead_valid_none hlocal.2.1 hv.1]
+      rw [dead_valid_none (BC.LftDead.of_extend_nil hlocal.2.1) hv.1]
   | cyclicMutLoan hr hd hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
@@ -572,10 +581,12 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem ending_outer_erasedValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
     ∀ b ∈ Ω.outFrames.bindings,
-      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.killSet Alpha) := by
-  intro b hb
-  exact Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly)
-    (Γ' := Γ.killSet Alpha) (fun _ ha => hgroup.frozen_live ha) (h b hb)
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
+        ((Γ.killSet Alpha).extend Ω.hidden []) := by
+  -- TODO(selfref): Q6. The positive `outer_frozen` only freezes the BC lifetimes and the initial
+  -- lifetimes of the *named* outer bindings; the erased view of every outer binding (anonymous
+  -- ones included) needs a lemma bounding its valid lifetimes by those frozen ones.
+  sorry
 
 private theorem batch_values_eq (Γ : BC.LftCtx) (vs : List Value)
     (h : ∀ i (hi : i < vs.length), (vs[i]).endHardShrBorrows Γ = vs[i]) :
@@ -639,6 +650,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | cyclicMutBorrow ℓ Α_c β τ_p_0 τp τ_c_0 τc v =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.2.2.2 rfl
           exact congrArg (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τp τ_c_0 τc) he
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τp τc v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.2.2 rfl
+          exact congrArg (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τp τc) he
       | virtualMutLoan α₀ α v τf τs =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (fun w => Value.virtualMutLoan α₀ α w τf τs) he
@@ -654,17 +668,17 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | box v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he
-      | adt T n cons αs τs vs =>
+      | adt T n cons αs τs vs ηs ζ φ =>
           have hfields₀ : Values.AllValidLifetimes Γ
               (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := by
             cases αs with
-            | none => exact h
-            | some => exact h.2.2
+            | none => exact h.2
+            | some => exact h.2.2.2
           have hfields : Values.AllValidLifetimes Γ
               (vs.map fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets) := by
             simpa only [Values.eraseCyclicSets_eq_map, Values.eraseHiddenLoanLifetimes_eq_map,
               List.map_map, Function.comp_def] using hfields₀
-          apply congrArg (Value.adt T n cons αs τs)
+          apply congrArg (fun ws => Value.adt T n cons αs τs ws ηs ζ φ)
           apply batch_values_eq
           intro i hi
           have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)

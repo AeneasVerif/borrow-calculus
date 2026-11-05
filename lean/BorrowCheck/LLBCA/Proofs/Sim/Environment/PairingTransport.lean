@@ -22,7 +22,7 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
     Forgettable D Δ Γ ∅ true target := by
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
-  have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
+  have hf := (hloan.2.2.2.2.1.toBC hloan.2.2.2.1).mono (BC.Ctx.Le.extend_nil Γ _)
   exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
     (BC.Forgettable.of_subtypeRecCS hs hf)
 
@@ -56,8 +56,9 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
 
 theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
-  ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
+    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) :
+    Ω.ReservedPairs D Δ (Γ.extend Ω.hidden []) :=
+  ⟨h.rlToRbH, h.rbToRlH, h.crlToCrbH, h.crbToCrlH⟩
 
 theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Ω.ReservedPairs D Δ Γ)

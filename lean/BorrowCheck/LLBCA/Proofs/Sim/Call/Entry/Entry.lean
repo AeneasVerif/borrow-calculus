@@ -44,7 +44,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
-      (τ.subst σ).WellFormed D Δ.toBC) :
+      (τ.subst σ).WellFormed D Δ.toBC)
+    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
@@ -57,16 +58,30 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have htarget : target.bindings.map Prod.snd =
       locals ++ (args ++ out :: Ω.bindings.map Prod.snd) :=
     callee_entry_values f_d σ values Ω
-  have hlocalWF : ∀ v ∈ locals, v.WellFormed D Δ Γ.freeze ∅ := by
+  have hhidden : ∀ Ω' : Env, Ω'.hidden = (Ω'.bindings.map Prod.snd).flatMap Value.hidden := by
+    intro Ω'
+    simp only [Env.hidden, List.flatMap_map]
+  have hhidT : target.hidden = source.hidden := by
+    rw [hhidden target, hhidden source, htarget, hsource]
+    have hloc : locals.flatMap Value.hidden = [] := by
+      simp only [List.flatMap_eq_nil_iff]
+      intro v hv
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
+      rfl
+    simp only [List.flatMap_append, List.flatMap_cons, hloc, List.nil_append]
+    rfl
+  have hhidS : Env.HiddenWf Γ source := hinv.hiddenWf
+  let Γs := Γ.freeze.extend source.hidden []
+  have hlocalWF : ∀ v ∈ locals, v.WellFormed D Δ Γs ∅ := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
     simp only [Value.WellFormed]
     exact (htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
       ⟨p, List.mem_append_right _ hp, rfl⟩)))
-  have houtWF : out.WellFormed D Δ Γ.freeze ∅ := by
+  have houtWF : out.WellFormed D Δ Γs ∅ := by
     simp only [out, Value.WellFormed]
     exact (htypes f_d.output (List.mem_append_right _ (List.mem_singleton_self _)))
-  have hlocalLive : ∀ v ∈ locals, v.AllValidLifetimes Γ.freeze := by
+  have hlocalLive : ∀ v ∈ locals, v.AllValidLifetimes Γs := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
     simp [Value.AllValidLifetimes]
@@ -74,27 +89,29 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
     simp [Value.loans]
-  have houtLive : out.AllValidLifetimes Γ.freeze := by simp [out, Value.AllValidLifetimes]
+  have houtLive : out.AllValidLifetimes Γs := by simp [out, Value.AllValidLifetimes]
   have houtLoans : out.loans = [] := by simp [out, Value.loans]
   have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
-    hinv.core.wellFormedAndLive.freeze
-  have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γ.freeze ∅ := by
+    hinv.core.wellFormedAndLive.freeze hhidS.not_live
+  have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γs ∅ := by
     rw [← hsource]
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
     exact hsourceWF.bindingsWf p hp
-  have hsLive : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.AllValidLifetimes Γ.freeze := by
+  have hsLive : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.AllValidLifetimes Γs := by
     rw [← hsource]
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
     exact hsourceWF.allLive p hp
-  have htWF : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ.freeze ∅ := by
+  have htWF : ∀ p ∈ target.bindings, p.2.WellFormed D Δ (Γ.freeze.extend target.hidden []) ∅ := by
     intro p hp
+    rw [hhidT]
     apply entry_forall hsWF hlocalWF houtWF p.2
     rw [← htarget]
     exact List.mem_map.mpr ⟨p, hp, rfl⟩
   have htLive : Env.AllValidLifetimes Γ.freeze target := by
     intro p hp
+    rw [hhidT]
     apply entry_forall hsLive hlocalLive houtLive p.2
     rw [← htarget]
     exact List.mem_map.mpr ⟨p, hp, rfl⟩
@@ -115,17 +132,32 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro π s b v τ_i_0 τ hr
     obtain ⟨π₀, hr₀⟩ := horigin (fun τ he => by cases he) hr
     exact ⟨π₀, v, τ_i_0, τ, hr₀⟩
-  have hwf := wellFormed_relocate _ hsourceWF htWF htLive hfwd hback hsymbol hconditional
+  have hwf := wellFormed_relocate _ hsourceWF (fun a => by rw [hhidT]) htWF htLive hfwd hback
+    hsymbol hconditional
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
-  have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hΓ hinv.core.anonDroppable
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc'⟩
+  have hdrop : Env.AnonDroppable D Δ (Γ.freeze.extend source.hidden []) Ω :=
+    Env.AnonDroppable.mono (BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live)
+      hinv.core.anonDroppable
+  have hsel :
+      Env.OuterFramesFrozen Γ.freeze (Env.consAnonList [] target) ∧
+      (Env.consAnonList [] target).HiddenPinned ∧
+      Env.PinnedLinks D Δ Γ.freeze (Env.consAnonList [] target) ∧
+      Env.FrozenKillSteps D Δ Γ.freeze (Env.consAnonList [] target) := by
+    -- TODO(selfref): Q5/Q6. Call entry turns every caller binding into an outer binding:
+    -- the positive `outer_frozen` needs `τ.lifetimes ∪ init_lfts` of each named caller binding
+    -- live in `Γ` (from `htLive`, with `hidden_wf`/`hidden_pinned` excluding the hidden
+    -- lifetimes); `hidden_pinned`, `pinned_links` and `frozen_kill_steps` must be transported
+    -- along the relocation `entry_reads` (paths shift by the new frame, the arguments become
+    -- named and visible).
+    sorry
+  refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_, hsel.2.1, hsel.2.2.1, hsel.2.2.2⟩
   · rw [Env.consAnonList_nil]
     exact hwf
-  · intro b v hm hb
+  · rw [Env.consAnonList_nil, hhidT]
+    intro b v hm hb
     subst b
     have hno : (.anon, v) ∉ (FunDecl.envCall f_d σ values).bindings := by
       simp [FunDecl.envCall, Env.bindings, List.filterMap_map]
@@ -133,12 +165,60 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.anon, v) ∈ Ω.bindings := by
       simpa [target, Env.pushCallFrame, Env.bindings] using hm
     exact hdrop (hm'.resolve_left hno) rfl
-  · intro p hp
-    exact Value.AllValidLifetimes.monoLive (Γ := Γ.freeze) (Γ' := Γ.freeze.frozenOnly)
-      (fun _ ha => Finset.mem_union_left _ ha)
-      (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
   · rw [Env.consAnonList_nil]
     exact hclosed
+  · rw [Env.consAnonList_nil]
+    obtain ⟨hnd, hdisj, _, hanchors⟩ := hhidS
+    have hlft : Γ.freeze.lifetimes = Γ.lifetimes := by
+      simp only [BC.LftCtx.lifetimes, BC.LftCtx.freeze, ← Finset.union_assoc, Finset.union_idempotent]
+    refine ⟨hhidT ▸ hnd, by rw [hhidT, hlft]; exact hdisj, ?_, ?_⟩
+    · /- The arguments, anonymous in the caller, become named parameters of the callee:
+         their BC views are BC's argument values, valid in `Γ`, hence avoid `hidden(Ω)`. -/
+      rename_i hnamed
+      intro x v hm
+      rw [hhidT]
+      have hm' : (.named x, v) ∈ (FunDecl.envCall f_d σ values).bindings ∨
+          (.named x, v) ∈ Ω.bindings := by
+        simpa [target, Env.pushCallFrame, Env.bindings] using hm
+      rcases hm' with hc | hΩ
+      · have hv : v ∈ (FunDecl.envCall f_d σ values).bindings.map Prod.snd :=
+          List.mem_map.mpr ⟨_, hc, rfl⟩
+        simp [FunDecl.envCall, Env.bindings, List.filterMap_map] at hv
+        rcases hv with ⟨_, _, _, rfl⟩ | ⟨_, _, k, hk, rfl⟩ | rfl
+        · simp [Value.toBC, BC.Value.lifetimes]
+        · have hlt : k < f_d.inputs.length := by
+            have := List.mem_zipIdx hk
+            omega
+          refine Finset.eq_empty_of_forall_notMem fun a ha => ?_
+          obtain ⟨hh, hl⟩ := Finset.mem_inter.mp ha
+          have hlive := BC.Value.lifetimes_allLive (hargsBC k hlt) a hl
+          have hmem : a ∈ source.hidden.toFinset ∩ Γ.lifetimes :=
+            Finset.mem_inter.mpr ⟨hh, by
+              simp only [BC.LftCtx.lifetimes, Finset.mem_union]
+              exact Or.inl (Or.inl hlive)⟩
+          rw [hdisj] at hmem
+          exact Finset.notMem_empty a hmem
+        · simp [Value.toBC, BC.Value.lifetimes]
+      · exact hnamed x v (by
+          rw [Env.bindings_consAnonList]
+          exact List.mem_append_right _ hΩ)
+    · intro b v hm
+      have hmem : v ∈ target.bindings.map Prod.snd := List.mem_map.mpr ⟨(b, v), hm, rfl⟩
+      rw [htarget] at hmem
+      rcases List.mem_append.mp hmem with hl | hrest
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hl)
+        trivial
+      · have hsrc : v ∈ source.bindings.map Prod.snd ∨ v = out := by
+          rw [hsource]
+          rcases List.mem_append.mp hrest with ha | hr
+          · exact Or.inl (List.mem_append_left _ ha)
+          · rcases List.mem_cons.mp hr with he | hr
+            · exact Or.inr he
+            · exact Or.inl (List.mem_append_right _ hr)
+        rcases hsrc with hsrc | rfl
+        · obtain ⟨⟨b₀, v₀⟩, hm₀, rfl⟩ := List.mem_map.mp hsrc
+          exact hanchors b₀ _ hm₀
+        · trivial
 
 end BorrowCheck.LLBCA.Call
 

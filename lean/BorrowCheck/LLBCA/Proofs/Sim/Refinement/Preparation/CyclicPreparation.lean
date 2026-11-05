@@ -39,13 +39,14 @@ theorem Env.CyclicRepr.place
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hhid : Ω'.hidden = Ω.hidden)
     (hp : Place Γ Ω p k v π) :
     ∃ w, Place Γ Ω' p k w π ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
   cases hp with
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
       obtain ⟨w, heval', hrel⟩ := h.placeEval hroot heval
-      exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' heval', hrel⟩
+      exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' (hhid ▸ heval'), hrel⟩
 
 /-- The chosen constructor and endpoint survive cyclic preparation even when
     the concrete constructor flag and nested CML annotations change. -/
@@ -55,13 +56,15 @@ theorem Env.CyclicRepr.place_adt
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ cons' αs' ws, Place Γ Ω' p k (.adt T c cons' αs' τs ws) π ∧
+    (hhid : Ω'.hidden = Ω.hidden)
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    ∃ cons' αs' ws ηs ζ φ, Place Γ Ω' p k (.adt T c cons' αs' τs ws ηs ζ φ) π ∧
       ((cons' = cons ∧ αs' = αs) ∨ (cons = false ∧ cons' = true ∧ αs' = none)) ∧
       CyclicReprList D Δ Γ_s vs ws := by
-  obtain ⟨w, hp', hrel⟩ := h.place hlen hp
-  obtain ⟨cons', αs', ws, rfl, hflag, hfields⟩ := hrel.invert
-  exact ⟨cons', αs', ws, hp', hflag, hfields⟩
+  obtain ⟨w, hp', hrel⟩ := h.place hlen hhid hp
+  obtain ⟨cons', αs', ws, ζ', φ', rfl, hflag, hfields, -⟩ := hrel.invert
+  exact ⟨cons', αs', ws, ηs, ζ', φ', hp',
+    hflag.imp id (fun hf => ⟨hf.1, hf.2.1, hf.2.2.1⟩), hfields⟩
 
 theorem CyclicRepr.currentViewSpine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
@@ -121,7 +124,7 @@ theorem CyclicRepr.currentViewSpine
           | true =>
               cases e with
               | field i =>
-                  obtain ⟨q, αs', ws, rfl, hflag, hr⟩ := h.invert
+                  obtain ⟨q, αs', ws, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
                   have hq : q = true := by
                     cases hflag with
                     | inl heq => exact heq.1
@@ -135,6 +138,7 @@ theorem CyclicRepr.currentViewSpine
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr =>
           cases e with
@@ -165,7 +169,7 @@ theorem CyclicRepr.spine_image
   | var hv hP hr ih
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
   | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih
-  | cyclicMutBorrow hv hP hr ih
+  | cyclicMutBorrow hv hP hr ih | pinnedMutBorrow hv hP hr ih
   | virtualMutLoan hv hP hr ih | bot hv hP hr ih =>
       subst_vars
       cases hs
@@ -212,12 +216,12 @@ theorem CyclicRepr.spine_image
       simp only [CyclicRepr.SpineVis] at hsv
       exact ih hrel hs hs' (image_at (BC.Value.tuple.inj heq) hget hc)
         (CyclicRepr.SpineVis.of_lookup hsv hget hc)
-  | @fieldAdt source inner result T n cons αs τs vs i P Q hv hget hP hr ih =>
+  | @fieldAdt source inner result T n cons αs τs vs _ _ _ i P Q hv hget hP hr ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, αs', ws, rfl, hflag, hlist⟩ := h.invert
+          obtain ⟨q, αs', ws, ζ', φ', rfl, hflag, hlist, -⟩ := h.invert
           have hq : q = true := by
             cases hflag with
             | inl heq => exact heq.1
@@ -258,6 +262,7 @@ theorem CyclicRepr.write_current_image
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih =>
       subst_vars
@@ -320,13 +325,13 @@ theorem CyclicRepr.write_current_image
         (CyclicRepr.SpineVis.of_lookup hsv hget hc)
       refine ⟨_, .fieldTuple rfl hc rfl rfl hw', ?_⟩
       simp only [Value.toBC, List.map_set, hm, heq']
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i P Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, αs', ws, rfl, hflag, hr⟩ := h.invert
+          obtain ⟨q, αs', ws, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
           have hq : q = true := by
             cases hflag with
             | inl heq => exact heq.1
@@ -423,7 +428,7 @@ theorem Env.CyclicRepr.write_current_image
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.CyclicRepr D Δ Γ Ω Ω'
+  views : Env.CyclicRepr D Δ (Γ.extend Ω.hidden []) Ω Ω'
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   spineVis : Env.SpineVis Ω Ω'
@@ -431,8 +436,8 @@ structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
-    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v w)
-    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ Γ w)
+    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Γ.extend Ω.hidden []) v w)
+    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Γ.extend Ω.hidden []) w)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
     (hvis : CyclicRepr.SpineVis v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by

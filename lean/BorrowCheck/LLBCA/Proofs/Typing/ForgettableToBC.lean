@@ -18,25 +18,20 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- For a consistent source, annotated forgettability implies BC-image
     forgettability. A hidden mutable view exposes the forgettable future payload.
-    The WF ambient index is independent
-    of the forgettability index, as visible shared-loan descent requires. -/
+    The WF ambient index and context are independent of the forgettability ones (the
+    well-formedness is only used for the shapes of the values), as visible shared-loan descent
+    requires. -/
 theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α Αwf : BC.LftSet}
+    {Γ Γwf : BC.LftCtx} {Α Αwf : BC.LftSet}
     {inside allowDead : Bool} {v : Value}
     (hforget : Forgettable D Δ Γ Α inside v)
-    (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) :
     BC.Forgettable D Δ.toBC Γ Α inside v.toBC := by
   revert Αwf allowDead
-  apply Forgettable.rec (t := hforget)
-    (motive_1 := fun _ _ _ _ _ => True)
-    (motive_2 := fun Α inside v _ =>
-      ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γ Αwf allowDead →
+  apply Forgettable.recFixed (t := hforget)
+    (motive := fun Α inside v =>
+      ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γwf Αwf allowDead →
         BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
   case fnPtr =>
       intro Α inside v f τs τ_fn τ_fn_0 hv Αwf allowDead hwf
       subst hv
@@ -54,40 +49,6 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC, ↓reduceIte]
           exact .ifThenElse rfl hv hτ
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
   case lit =>
       intro Α inside source q lv he Αwf allowDead hwf
       subst source
@@ -174,6 +135,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
          `Forgettable τ_c`. -/
       simp only [Value.toBC]
       exact .mutBorrow rfl (hsub.kill_mono _) hforget.change_alpha_inside
+  case pinnedMutBorrow =>
+      intros
+      subst_vars
+      rename_i hsub hforget Αwf allowDead hwf
+      /- BC sees `&∅ mut (τ_p | τ_c)`: `Forgettable-MutableBorrow` at the empty lifetime. -/
+      simp only [Value.toBC]
+      exact .mutBorrow (β := none) rfl (hsub.kill_mono _) hforget.change_alpha_inside
   case virtualMutLoan =>
       intros
       subst_vars
@@ -264,25 +232,38 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       exact .bot rfl
   case adt =>
       intros
-      rename_i inside v T T_d n cons αs τs vs
-        hv hd hshape hlenτ hm hlenvs hclause hfields ih Αwf allowDead hwf
+      rename_i inside v T T_d n cons αs τs vs ηs ζ φ Γ_h
+        hv hd hshape hlenτ hm hlenvs hclause hΓh hfields ih Αwf allowDead hwf
       subst hv
       -- the value names its constructor, so it converts to `BC.Value.cons`
       -- exactly when it is seen as a constructor application
       cases hc : cons with
       | true =>
           subst hc
+          obtain ⟨-, -, -, -, -, -, hcons, -, -, -, -, hvsW, -⟩ := hwf
+          obtain ⟨rfl, rfl, -⟩ := hcons rfl
+          have hΓ : Γ_h = Γ := by
+            rw [hΓh]
+            simp only [Option.toList_none, List.flatMap_nil, BC.LftCtx.extend_nil_nil]
           simp only [Value.toBC]
           exact .cons rfl hd hlenτ hm (by simpa using hlenvs) (fun k hk => by
             simpa only [List.getElem_map] using
-              ih k (by simpa using hk) _ _ (Values.WellFormed.get hwf.2.1 k (by simpa using hk)))
+              ih k (by simpa using hk) hΓ _ _ (Values.WellFormed.get hvsW k (by simpa using hk)))
       | false =>
           subst hc
-          -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
-          -- carries the BC judgement for exactly that type
-          obtain ⟨lfts, hsome, _, hbc⟩ := hclause rfl
-          subst αs
-          simpa only [Value.toBC, coeLft_eq_map] using hbc
+          cases hφ : φ with
+          | true =>
+              /- TODO(selfref): a value folded by Reorg-Forget-MutableBorrow (`φ`) carries no
+                 BC evidence for the forgettability of its folded type (Forgettable-Adt guards
+                 that premise by `¬φ`); BC's forgettability of the folded type at the forget
+                 site is obligation P15 of the LLBCα design for self-referential types. -/
+              sorry
+          | false =>
+              -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
+              -- carries the BC judgement for exactly that type
+              obtain ⟨lfts, hsome, _, hbc⟩ := hclause ⟨rfl, hφ⟩
+              subst αs
+              simpa only [Value.toBC, coeLft_eq_map] using hbc
 
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :

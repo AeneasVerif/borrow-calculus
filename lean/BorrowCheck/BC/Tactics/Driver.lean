@@ -929,11 +929,13 @@ def stmtStep (g : MVarId) (lfts : Array Term) (bot : Bool := false) :
     | none =>
       s'.restore
       match ← runOn g (← `(tactic| apply wpStmt_matchAdt')) with
-      | hacc :: hdecl :: hlt :: hcover :: hbranches :: _ =>
+      | hacc :: hdecl :: hlt :: hcover :: hnoex :: hbranches :: _ =>
         solveTop hacc
         solveTop hdecl
         let _ ← runOn hlt (← `(tactic| bc_decide))
         let _ ← runOn hcover (← `(tactic| bc_decide))
+        -- the constructors of the crates have no existential lifetimes
+        let _ ← runOn hnoex (← `(tactic| bc_decide))
         for bg in ← splitBranches hbranches do
           let gs ← runOn bg (← `(tactic| refine ⟨?_, ?_, ?_⟩))
           let mut hw? := none
@@ -1535,8 +1537,9 @@ partial def Value.unfoldStructs (D : DeclCtx) : Value → Value
   | .adt T αs τs =>
     match D.types.find? (·.name == T) with
     | some T_d =>
-      if T_d.constructors.length == 1 then
-        .cons T 0 τs (T_d.fieldTypes 0 (αs.map LftVar.toFree?) τs)
+      -- Subtype-Adt-Struct only unfolds constructors without existential lifetimes
+      if T_d.constructors.length == 1 && (T_d.ctorExists 0).isEmpty then
+        .cons T 0 τs (T_d.fieldTypes 0 (αs.map LftVar.toFree?) τs [])
       else .adt T αs τs
     | none => .adt T αs τs
   | .mutBorrow α τ_p τ_c => .mutBorrow α τ_p (Value.unfoldStructs D τ_c)

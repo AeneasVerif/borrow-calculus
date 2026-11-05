@@ -152,7 +152,8 @@ private theorem loan_read_loanSet {Ω : Env} {π : Path} {v : Value} {ℓ : Loan
   hr.loanSet_subset (Value.loanId_mem_loanSet hid)
 
 theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
+    Env.ReservedRecordsRel D Δ (Γ.extend Ω.hidden []) Ω Ω' := by
   intro i
   cases hl : Ω.lookup i with
   | none =>
@@ -202,7 +203,7 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hrecords : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+    {Γs : BC.LftCtx} (hs : Ω.WeakWellFormed D Δ Γs) (hrecords : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     (hshared : ∀ {π π' vis vis' ℓ α β v v'}, EnvRead Ω' π (.shrLoan vis ℓ α v) →
       EnvRead Ω' π' (.shrLoan vis' ℓ β v') → π' = π)
     (horigin : ∀ {π ℓ v}, EnvRead Ω' π v → v.loanId = some ℓ →

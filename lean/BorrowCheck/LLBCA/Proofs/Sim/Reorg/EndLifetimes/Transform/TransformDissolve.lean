@@ -806,10 +806,11 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
     (hD : D.WellFormed)
+    {Γw Γw₁ : BC.LftCtx}
     (hbindingsWf :
-      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ Γw ∅ allowDead)
     (hbindingsWf₁ :
-      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ Γw₁ ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1360,17 +1361,50 @@ private theorem Value.nonreserved_loan_cases {v : Value} {ℓ : LoanId}
   · obtain ⟨vis, A, b₀, b, f, ts, c, rfl⟩ := h
     cases hn
 
+/-- The pinned mutable borrows across a dissolve: they come from pinned borrows of the
+    source with the same identifier, are unique, and survive with their header. -/
+private theorem Env.dissolve_pinned {allowDead : Bool}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
+    {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c v_f : Value}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hborrow : EnvRead Ω π_b
+      (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hwrite_b : EnvWrite Ω π_b
+      (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    {vis_l : Bool}
+    (hwrite_l : EnvWrite Ω₁ π_l
+      (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (∀ {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {σ_p_0 σ_p σ_c : BC.Value} {w : Value},
+      EnvRead Ω₂ ρ (.pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c w) →
+      ∃ ρ₀ u, EnvRead Ω ρ₀ (.pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c u)) ∧
+    (∀ {ρ ρ' : Path} {ℓ : LoanId} {α₀ α₀' : Lifetime} {σ_p_0 σ_p σ_c σ'_p_0 σ'_p σ'_c : BC.Value}
+      {w w' : Value},
+      EnvRead Ω₂ ρ (.pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c w) →
+      EnvRead Ω₂ ρ' (.pinnedMutBorrow ℓ α₀' σ'_p_0 σ'_p σ'_c w') → ρ' = ρ) ∧
+    (∀ {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {σ_p_0 σ_p σ_c : BC.Value} {u : Value},
+      EnvRead Ω ρ (.pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c u) →
+      ∃ ρ' w, EnvRead Ω₂ ρ' (.pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c w)) := by
+  -- TODO(selfref): Q3. `SequenceLinks` and the dissolve transport lemmas
+  -- (`dissolve_mutBorrowOrigin`/`Target`, `dissolve_mbUnique`) have no pinned-borrow
+  -- counterparts: a pinned borrow inside the dissolved cyclic borrow's content moves to the
+  -- restored loan, which the sequence links do not track.
+  sorry
+
 private theorem Value.nonreserved_borrow_cases {v : Value} {ℓ : LoanId}
     (hid : v.mutBorrowId = some ℓ) (hn : v.reservedDescriptor = none) :
     (∃ a₀ a p₀ p w, v = .mutBorrow ℓ a₀ a p₀ p w) ∨
-    (∃ A a p₀ p c₀ c w, v = .cyclicMutBorrow ℓ A a p₀ p c₀ c w) := by
-  rcases Value.mutBorrowId_eq_some_iff.mp hid with h | h | h | h
+    (∃ A a p₀ p c₀ c w, v = .cyclicMutBorrow ℓ A a p₀ p c₀ c w) ∨
+    (∃ a₀ p₀ p c w, v = .pinnedMutBorrow ℓ a₀ p₀ p c w) := by
+  rcases Value.mutBorrowId_eq_some_iff.mp hid with h | h | h | h | h
   · exact .inl h
-  · exact .inr h
+  · exact .inr (.inl h)
   · obtain ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ := h
     cases hn
   · obtain ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ := h
     cases hn
+  · exact .inr (.inr h)
 
 private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path}
@@ -1459,7 +1493,11 @@ private theorem Env.dissolve_reservedBorrow_compare {allowDead : Bool}
     cases hd₀
   rcases Value.mutBorrowId_eq_some_iff.mp hid' with
     ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, _, p, _, c, w, rfl⟩ |
-    ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
+    ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
+    ⟨a₀, p₀, p, c, w, rfl⟩
+  rotate_left 4
+  · obtain ⟨q', u, hw'⟩ := (Env.dissolve_pinned hwf hb hwb hwl hlinks).1 hr'
+    exact (clash hw' rfl rfl).elim
   · obtain ⟨q', a₀', a', p', c', hw', _⟩ :=
       Env.dissolve_mutBorrowOrigin hb hwb hwl hlinks hr'
     exact (clash hw' rfl rfl).elim
@@ -1653,7 +1691,10 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
     intro ρ ρ' w w' hr hr' hi hi' hn
     rcases Value.mutBorrowId_eq_some_iff.mp hi with
       ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, _, p, _, c, w, rfl⟩ |
-      ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
+      ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
+      ⟨_, _, _, _, _, rfl⟩
+    rotate_left 4
+    · exact (hn rfl).elim
     · exact (hn rfl).elim
     · exact (hn rfl).elim
     · exact Env.dissolve_reservedBorrow_compare hwf hborrow hwrite_b hwrite_l hlinks
@@ -1664,10 +1705,39 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
   case neg => exact hreserved hread hread' hid hid' hn
   by_cases hn' : v'.reservedDescriptor = none
   case neg => exact (hreserved hread' hread hid' hid hn').symm
+  have hpin := Env.dissolve_pinned hwf hborrow hwrite_b hwrite_l hlinks
   rcases Value.nonreserved_borrow_cases hid hn with
-    ⟨γ₀, γ, σ_p_0, σ_p, w, rfl⟩ | ⟨A, γ, _, σ_p, _, σ_c, w, rfl⟩
+    ⟨γ₀, γ, σ_p_0, σ_p, w, rfl⟩ | ⟨A, γ, _, σ_p, _, σ_c, w, rfl⟩ | ⟨γ₀, σ_p_0, σ_p, σ_c, w, rfl⟩
+  rotate_left 2
   · rcases Value.nonreserved_borrow_cases hid' hn' with
-      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩
+      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
+      ⟨γ'₀, σ'_p_0, σ'_p, σ'_c, w', rfl⟩
+    · obtain ⟨ρ₀, u, hsource⟩ := hpin.1 hread
+      obtain ⟨ρ₀', _, _, _, _, hsource'⟩ := hmbOrigin hread'
+      have hpath := hwf.borrowUnique (ℓ := ℓ) hsource hsource'
+        (by simp [Value.mutBorrowId]) (by simp [Value.mutBorrowId])
+      subst hpath
+      have hvalue := EnvRead.det hsource hsource'
+      simp at hvalue
+    · obtain ⟨ρ₀, u, hsource⟩ := hpin.1 hread
+      obtain ⟨ρ₀', _, _, _, _, _, _, hsource'⟩ := hcmbOrigin hread'
+      have hpath := hwf.borrowUnique (ℓ := ℓ) hsource hsource'
+        (by simp [Value.mutBorrowId]) (by simp [Value.mutBorrowId])
+      subst hpath
+      have hvalue := EnvRead.det hsource hsource'
+      simp at hvalue
+    · exact hpin.2.1 hread hread'
+  · rcases Value.nonreserved_borrow_cases hid' hn' with
+      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
+      ⟨γ'₀, σ'_p_0, σ'_p, σ'_c, w', rfl⟩
+    rotate_left 2
+    · obtain ⟨ρ₀, _, _, _, _, hsource⟩ := hmbOrigin hread
+      obtain ⟨ρ₀', u, hsource'⟩ := hpin.1 hread'
+      have hpath := hwf.borrowUnique (ℓ := ℓ) hsource hsource'
+        (by simp [Value.mutBorrowId]) (by simp [Value.mutBorrowId])
+      subst hpath
+      have hvalue := EnvRead.det hsource hsource'
+      simp at hvalue
     · exact Env.dissolve_mbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hread hread'
     · obtain ⟨ρ₀, _, _, _, _, hsource⟩ := hmbOrigin hread
@@ -1678,7 +1748,16 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
       have hvalue := EnvRead.det hsource hsource'
       simp at hvalue
   · rcases Value.nonreserved_borrow_cases hid' hn' with
-      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩
+      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', _, σ'_p, _, σ'_c, w', rfl⟩ |
+      ⟨γ'₀, σ'_p_0, σ'_p, σ'_c, w', rfl⟩
+    rotate_left 2
+    · obtain ⟨ρ₀, _, _, _, _, _, _, hsource⟩ := hcmbOrigin hread
+      obtain ⟨ρ₀', u, hsource'⟩ := hpin.1 hread'
+      have hpath := hwf.borrowUnique (ℓ := ℓ) hsource hsource'
+        (by simp [Value.mutBorrowId]) (by simp [Value.mutBorrowId])
+      subst hpath
+      have hvalue := EnvRead.det hsource hsource'
+      simp at hvalue
     · obtain ⟨ρ₀, _, _, _, _, _, _, hsource⟩ := hcmbOrigin hread
       obtain ⟨ρ₀', _, _, _, _, hsource'⟩ := hmbOrigin hread'
       have hpath := hwf.borrowUnique (ℓ := ℓ) hsource hsource'
@@ -1718,8 +1797,8 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
       ∃ (π' : Path) (δ₀ : Lifetime)
         (δ : Option Lifetime) (σ_p_0 σ_p : BC.Value)
         (current : Value),
-        EnvRead Ω₂ π'
-          (.mutBorrow ℓ δ₀ δ σ_p_0 σ_p current) ∧
+        (EnvRead Ω₂ π' (.mutBorrow ℓ δ₀ δ σ_p_0 σ_p current) ∨
+          ∃ τ_c, δ = none ∧ EnvRead Ω₂ π' (.pinnedMutBorrow ℓ δ₀ σ_p_0 σ_p τ_c current)) ∧
         relatedMutb D Δ Γ γ₀ δ₀ σ_f σ_p := by
   intro π vis ℓ γ₀ γ σ_f σs htargetLoan
   obtain ⟨sourceLoan, vis_s, γ_s, σs_s, hsourceLoan,
@@ -1729,12 +1808,18 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
   obtain ⟨sourceBorrow, δ₀, δ, σ_p_0, σ_p, sourceCurrent,
       hsourceBorrow, hrelated⟩ :=
     hwf.mlToMb hsourceLoan
+  rcases hsourceBorrow with hsourceBorrow | ⟨τ_c, hδ, hpinned⟩
+  rotate_left
+  · obtain ⟨ρ', w, htarget⟩ :=
+      (Env.dissolve_pinned hwf hborrow hwrite_b hwrite_l hlinks).2.2 hpinned
+    exact ⟨ρ', δ₀, δ, σ_p_0, σ_p, w, .inr ⟨τ_c, hδ, htarget⟩, hrelated.1,
+      by simpa using hrelated.2⟩
   obtain ⟨targetBorrow, δ', σ'_p, targetCurrent,
       htargetBorrow, hleBorrow, hpromise, _⟩ :=
     Env.dissolve_mutBorrowTarget hborrow hloan hdisj
       hwrite_b hwrite_l hlinks hsourceBorrow
   exact ⟨targetBorrow, δ₀, δ', σ_p_0, σ'_p, targetCurrent,
-    htargetBorrow,
+    .inl htargetBorrow,
     hrelated.1,
     BC.Subtype.trans hpromise hrelated.2⟩
 

@@ -153,52 +153,12 @@ theorem SharedSubtypeVT.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {v : Value}
 theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {inside : Bool} {v : Value} (hΔ : TyVarCtx.FreshExt Δ Δ')
     (h : Forgettable D Δ Γ Α inside v) : Forgettable D Δ' Γ Α inside v := by
-  apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ => True)
-    (motive_2 := fun Α inside v _ => Forgettable D Δ' Γ Α inside v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
+  apply Forgettable.recFixed (t := h)
+    (motive := fun Α inside v => Forgettable D Δ' Γ Α inside v)
   case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
       intros; rename_i he _ ht ih
       exact .ifThenElse he ih (ht.tyVarMono hΔ.forget)
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
   case lit => intros; exact .lit (by assumption)
   case var =>
     intros; rename_i he hforget

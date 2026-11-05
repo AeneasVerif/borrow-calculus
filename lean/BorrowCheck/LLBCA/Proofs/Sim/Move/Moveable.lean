@@ -70,23 +70,10 @@ theorem LftCtxWellFormed.kill_eq_self {Γ : LftCtx}
 `Value.StructMoveable` is the structural reading of `Moveable`: it holds exactly
 when every loan reachable *inside the value* sits behind a borrow or a box, or
 carries the empty lifetime. It is the structural analogue of BC's
-`Value.isMoveable`, plus the
-certificate a cyclic mutable loan needs to justify the environment jump of
-`Moveable-CyclicMutableLoan`: its lifetime is empty, and its base future type —
-the type at which `Env.WellFormed.cmlToCmb` types the value parked in the
-matching cyclic mutable borrow — sits below a moveable BC type. -/
-
-/-- The certificate a cyclic mutable loan's base future type must carry: it is
-    below some moveable BC type. `BC.Forgettable D Δ.toBC Γ false τ` implies it,
-    at `ρ = ⊥⟨τ⟩`. -/
-def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : LftCtx)
-    (τ : BC.Value) : Prop :=
-  ∃ ρ, BC.Subtype D Δ Γ ∅ τ ρ ∧ ρ.isMoveable D Δ
-
-private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {τ : BC.Value} (h : BC.Forgettable D Δ Γ ∅ false τ) :
-    BC.Value.SubMoveable D Δ Γ τ :=
-  ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl) nofun, .bot rfl⟩
+`Value.isMoveable`; a cyclic mutable loan only needs its lifetime to be empty, since
+under `Env.ClosedCycles` it never occurs outside a cycle content. The predicate does
+not depend on the lifetime context, so it holds of the fields of a folded value
+whatever context they are checked in. -/
 
 def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ _ => True
@@ -103,6 +90,7 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .deadMutBorrow _ _ _ _ _ => True
   -- A cyclic mutable borrow remains an opaque borrow boundary.
   | .cyclicMutBorrow .. => True
+  | .pinnedMutBorrow .. => True
   | .fnPtr .. => True
   | .shrBorrow .. => True
   | .deadShrBorrow _ _ _ => True
@@ -111,26 +99,23 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   -- moveability additionally checks borrower absence in the environment.
   | .mutLoan .. => False
   | .virtualMutLoan .. => False
-  -- A cyclic mutable loan stores no value, so beyond its lifetime being empty the
-  -- structural predicate can only record what the *type* of the value parked in
-  -- the matching borrow has to satisfy. Under `Env.ClosedCycles` such a loan
+  -- A cyclic mutable loan stores no value. Under `Env.ClosedCycles` such a loan
   -- never occurs outside a cycle content, where the bridge applies.
-  | .cyclicMutLoan _ _ _ α τ_f _ =>
-      α = none ∧ BC.Value.SubMoveable D Δ.toBC Γ τ_f
+  | .cyclicMutLoan _ _ _ α _ _ => α = none
   | .fakeMutLoan α v => α = none ∧ v.StructMoveable D Δ Γ
   | .shrLoan _ _ α v => α = none ∧ v.StructMoveable D Δ Γ
   -- An LLBCα ADT is moveable when all its field values are.
-  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.StructMoveable D Δ Γ
+  | .adt _ _ _ _ _ vs _ _ _ => ∀ v ∈ vs, v.StructMoveable D Δ Γ
   | .bot none _ => True
   | .bot (some v) _ => v.StructMoveable D Δ Γ
 
 private theorem adt_fieldsLive {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    (h : (Value.adt T n cons αs? τs vs).AllValidLifetimes Γ) :
+    (h : (Value.adt T n cons αs? τs vs ηs ζ φ).AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by
   cases αs? with
-  | none => exact h
-  | some αs => exact h.2.2
+  | none => exact h.2
+  | some αs => exact h.2.2.2
 
 /-- **In LLBC^α, forgettability implies structural moveability.**
 
@@ -152,16 +137,25 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
   /- The recursion runs in the permissive mode: a *visible* shared loan of a
      dead lifetime has to give its payload's index back to `∅`, and
      `Value.WellFormed.to_empty_alpha` only holds there. The mode of the
-     hypothesis is irrelevant, since the permissive one is implied by both. -/
+     hypothesis is irrelevant, since the permissive one is implied by both.
+     The forgettability is stated in a context `Γc` with more live lifetimes than `Γ`:
+     the fields of a folded value are forgettable in `Γc ∪ {η⃗, ζ ≤ η⃗}`, while their
+     well-formedness and validity stay in `Γ`. A lifetime dead in `Γc` is dead in `Γ`. -/
   have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
-  have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
+  have key : ∀ n, ∀ {v : Value} {Γc : LftCtx}, sizeOf v < n →
+      (∀ x ∈ Γ.live, x ∈ Γc.live) →
       v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
-      Forgettable D Δ Γ ∅ false v → v.StructMoveable D Δ Γ := by
+      Forgettable D Δ Γc ∅ false v → v.StructMoveable D Δ Γ := by
     intro n
     induction n with
-    | zero => intro v hsize; omega
+    | zero => intro v Γc hsize; omega
     | succ n ih =>
-        intro v hsize hwf hal h
+        intro v Γc hsize hΓc hwf hal h
+        have hdeadΓ : ∀ {α : Option Lifetime}, LftDead Γc α → LftDead Γ α := by
+          intro α hd
+          cases hd with
+          | empty => exact .empty
+          | mem hx => exact .mem fun hl => hx (hΓc _ hl)
         cases h with
         | fnPtr hv =>
             subst hv
@@ -169,32 +163,34 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | ifThenElse hv hi ht =>
             subst hv
             simp only [Value.StructMoveable]
-            exact ih (by simp at hsize ⊢; omega) hwf.1 hal.1 hi
+            exact ih (by simp at hsize ⊢; omega) hΓc hwf.1 hal.1 hi
         | resLoan hv hf ht hc =>
             subst hv
-            exact absurd hal.2.2.1 ((bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2.2.2 hc).1.leDead hwf.2.1).not_live
+            exact absurd hal.2.2.1 ((hdeadΓ (bcForgettable_mutLoanLatest_inv hD
+              hwf.2.2.2.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2.2.2 hc).1).leDead
+              hwf.2.1).not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>
             subst hv
             simp only [Value.StructMoveable]
         | cyclicResLoan hv hf =>
             subst hv
-            exact absurd hal.2.1
-              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hf).1.not_live
+            exact absurd hal.2.1 (hdeadΓ (bcForgettable_mutLoanLatest_inv hD
+              hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hf).1).not_live
         | activatedResLoan hv hf hi =>
             subst hv
             simp only [Value.StructMoveable]
-            exact ih (by simp at hsize ⊢; omega) hwf.2.2.1 hal.2.2.1 hi
+            exact ih (by simp at hsize ⊢; omega) hΓc hwf.2.2.1 hal.2.2.1 hi
         | activatedResBorrow hv hf hi =>
             subst hv
             simp only [Value.StructMoveable]
-            exact ih (by simp at hsize ⊢; omega) hwf.2.1 hal.2.2.1 hi
+            exact ih (by simp at hsize ⊢; omega) hΓc hwf.2.1 hal.2.2.1 hi
         | var hv htyvar =>
             rename_i v_inner name
             subst hv
             obtain ⟨_, _, hwfInner, _, _, _, hforget, -⟩ := hwf
             simp only [Value.StructMoveable]
             simp only [Value.var.sizeOf_spec] at hsize
-            exact ih (by omega) hwfInner hal (hforget htyvar)
+            exact ih (by omega) (fun _ hx => hx) hwfInner hal (hforget htyvar)
         | lit hv =>
             subst hv
             simp only [Value.StructMoveable]
@@ -205,20 +201,18 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.tuple.sizeOf_spec] at hsize
-            exact ih (by omega) (Values.WellFormed.get hwf i hi)
+            exact ih (by omega) hΓc (Values.WellFormed.get hwf i hi)
               (Values.AllValidLifetimes.get hal i hi) (hfields i hi)
         | mutBorrow hv _ _ =>
             subst hv
             simp only [Value.StructMoveable]
         | deadMutBorrow hv hbc =>
-            rename_i α τ_p τ_c ov
             subst hv
             simp only [Value.StructMoveable]
         | shrBorrow hv =>
             subst hv
             simp only [Value.StructMoveable]
         | deadShrBorrow hv =>
-            rename_i α τ ov
             subst hv
             simp only [Value.StructMoveable]
         | box hv _ =>
@@ -234,41 +228,37 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 exact ih (v := w) (by
                     simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec] at hsize
                     omega)
-                  hwf.2.2.1 hal hwf.1
+                  (fun _ hx => hx) hwf.2.2.1 hal hwf.1
         | mutLoan hv hbc =>
             subst hv
-            exact absurd hal.2.1
-              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc).1.not_live
+            exact absurd hal.2.1 (hdeadΓ
+              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc).1).not_live
         | virtualMutLoan hv hbc _ =>
             subst hv
-            exact absurd hal.2.1
-              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hbc).1.not_live
+            exact absurd hal.2.1 (hdeadΓ (bcForgettable_mutLoanLatest_inv hD
+              hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hbc).1).not_live
         | cyclicMutBorrow hv _ =>
+            subst hv
+            simp only [Value.StructMoveable]
+        | pinnedMutBorrow hv _ =>
             subst hv
             simp only [Value.StructMoveable]
         | cyclicMutLoan hv hbc =>
             /- `Forgettable-CyclicMutableLoan` mirrors `Forgettable-MutableLoan`,
                but a cyclic loan's lifetime is *optional*, so it cannot be
-               refuted: it is dead and valid, hence empty. The certificate on
-               the base future type comes from the loan's subtype sequence:
-               `τ_f` is below the latest future, which the BC premise makes
-               forgettable. -/
+               refuted: it is dead and valid, hence empty. -/
             subst hv
-            obtain ⟨hdead, hforgetLatest⟩ :=
-              bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc
             simp only [Value.StructMoveable]
-            refine ⟨lft_eq_none_of_dead hdead hal.1,
-              BC.Value.SubMoveable.of_forgettable
-                (BC.Subtype.forgettable_left
-                  (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest)⟩
+            exact lft_eq_none_of_dead (hdeadΓ
+              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc).1) hal.1
         | fakeMutLoan hv hd hinner =>
             subst hv
             simp only [Value.StructMoveable]
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-            refine ⟨?_, ih (by omega) hwf hal.2 hinner⟩
+            refine ⟨?_, ih (by omega) hΓc hwf hal.2 hinner⟩
             rcases hd with hin | hdead
             · simp at hin
-            · exact lft_eq_none_of_dead hdead hal.1
+            · exact lft_eq_none_of_dead (hdeadΓ hdead) hal.1
         | shrLoan hv hd hinner =>
             rename_i v_inner vis ℓ β
             subst hv
@@ -279,13 +269,15 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                or it is hidden and `Value.WellFormed`'s own side condition does.
                Either way `β` is dead, which both makes it `∅` and lets the
                payload's index be brought back down to `∅`. -/
+            have hdeadc : vis = true → LftDead Γc β := by
+              intro hvis
+              rcases hd hvis with hin | hdead | ⟨γ, hγ, -⟩
+              · simp at hin
+              · exact hdead
+              · simp at hγ
             have hdead : LftDead Γ β := by
               cases vis with
-              | true =>
-                  rcases hd rfl with hin | hdead | ⟨γ, hγ, -⟩
-                  · simp at hin
-                  · exact hdead
-                  · simp at hγ
+              | true => exact hdeadΓ (hdeadc rfl)
               | false =>
                   rcases hwf.1 rfl with hdead | ⟨γ, hγ, -⟩
                   · exact hdead.2
@@ -298,26 +290,31 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead
                   · simp at hγ
               | false => simp at hγ
-            have hinner' : Forgettable D Δ Γ ∅ false v_inner := by
+            have hinner' : Forgettable D Δ Γc ∅ false v_inner := by
               refine hinner.retarget_alpha (fun γ hγ => Or.inl ?_)
               cases vis with
               | true =>
                   rcases Finset.mem_insert.mp hγ with rfl | hγ
-                  · exact hdead
+                  · exact hdeadc rfl
                   · simp at hγ
               | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hdead hal.1,
-              ih (by omega) hwfInner hal.2 hinner'⟩
-        | adt hv _ _ _ _ _ _ hfields =>
+              ih (by omega) hΓc hwfInner hal.2 hinner'⟩
+        | adt hv hd hcons hlenτ hn hlenvs hfold hΓh hfields =>
             subst hv
+            rename_i ηs ζ φ Γ_h
+            subst hΓh
             simp only [Value.StructMoveable]
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.adt.sizeOf_spec] at hsize
-            exact ih (by omega) (Values.WellFormed.get hwf.2.1 i hi)
+            exact ih (by omega)
+              (fun x hx => (BC.LftCtx.mem_extend_live_iff_of_longer
+                (BC.anchorConstraints_longer ζ ηs)).mpr (Or.inl (hΓc x hx)))
+              (Values.WellFormed.get hwf.adt_values i hi)
               (Values.AllValidLifetimes.get (adt_fieldsLive hal) i hi) (hfields i hi)
-  exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal h
+  exact key (sizeOf v + 1) (Nat.lt_succ_self _) (fun _ hx => hx) hwf hal h
 
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
     folded ADT value. -/
@@ -325,16 +322,15 @@ private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value}
     {Α : BC.LftSet} {allowDead : Bool}
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T n false αs τs vs) allowDead) :
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T n false αs τs vs [] none φ) allowDead) :
     ∃ T_d, D.HasTypeDecl T T_d ∧ τs.length = T_d.typeVars.length ∧
       n < T_d.constructors.length ∧
-      vs.length = (T_d.fieldTypes n αs τs).length ∧
+      vs.length = (T_d.fieldTypes n αs τs []).length ∧
       ∀ k (hk : k < vs.length)
-        (hk' : k < (T_d.fieldTypes n αs τs).length),
-        HasType D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs)[k] := by
-  obtain ⟨⟨T_d, hd, _, _, hlenτ, hn, hfields⟩, _⟩ := hwf
-  simp only [Option.getD_some] at hfields
-  obtain ⟨hlen, _, hty⟩ := hfields _ rfl
+        (hk' : k < (T_d.fieldTypes n αs τs []).length),
+        HasType D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs [])[k] := by
+  obtain ⟨T_d, hd, _, _, hlenτ, hn, _, _, hlen, _, hty, _, _⟩ := hwf
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil] at hlen hty
   exact ⟨T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty trivial k hk hk'⟩
 
 /-- BC moveability only ever *uses* a `Move` constraint, so it is monotone in the
@@ -639,21 +635,22 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rename_i hv hτ
             subst hv; subst hτ
             simp only [Value.StructMoveable]
+        case pinnedMutBorrow =>
+            intros
+            rename_i hv hτ
+            subst hv; subst hτ
+            simp only [Value.StructMoveable]
         case cyclicMutLoanVisible =>
             intros
             rename_i hv hτ
             /- `toBC`'s visible-CML case: as for a concrete mutable loan the BC
                inversion applies, but a cyclic loan's lifetime is optional, so
                instead of a contradiction it yields the empty lifetime, and the
-               inversion's own certificate — transported from the latest future
-               to the base future type — is exactly what the loan must carry. -/
+               inversion's own certificate is not needed. -/
             subst hv; subst hτ
-            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, -⟩
             · exact hescape hf
-            · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
-              simp only [Value.StructMoveable]
-              refine ⟨?_, ρ, BC.SubtypeM.transRule
-                (subtypeSequence.baseToLatest hwf.2.2.1) hsubρ, hmvρ⟩
+            · simp only [Value.StructMoveable]
               rcases hβ with hnone | hdead
               · exact hnone
               · exact lft_eq_none_of_dead hdead hal.1
@@ -663,11 +660,10 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             /- `toBC`'s hidden-CML case: unlike a hidden concrete mutable loan
                this cannot be refuted — a cyclic loan's lifetime is optional and
                `LftLiveOpt Γ none` is vacuous — so hiding merely forces the
-               lifetime to be empty, and the target type serves as certificate. -/
+               lifetime to be empty. -/
             subst hv; subst hτ
             simp only [Value.StructMoveable]
-            exact ⟨lft_eq_none_of_dead (hwf.1 rfl) hal.1,
-              τ, BC.SubtypeM.transRule (subtypeSequence.baseToLatest hwf.2.2.1) hsub, hmv⟩
+            exact lft_eq_none_of_dead (hwf.1 rfl) hal.1
         case var =>
             intros
             rename_i hv hτ
@@ -761,37 +757,46 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
             have hmemsz := List.sizeOf_lt_of_mem hw
             simp only [Value.adt.sizeOf_spec] at hsv
-            obtain ⟨T_d, hd, _, _, hlenτ, _⟩ := hwf.1
+            have hvs := hwf.adt_values
+            obtain ⟨T_d, hd, _, _, hlenτ, _⟩ := hwf
             rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstf hmv
               k (by omega) with ⟨ρ, hsubρ, hmvρ⟩ | hforg
-            · exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
+            · exact ihv (by omega) (Values.WellFormed.get hvs k hk)
                 (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hsubρ hmvρ
-            · exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
+            · exact Forgettable.structMoveable hD (Values.WellFormed.get hvs k hk)
                 (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk)
-                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
+                (Forgettable.of_toBC hD (Values.WellFormed.get hvs k hk)
                   (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hforg)
         case adt =>
             intros
-            rename_i T n αs τs vs hv hτ
+            rename_i T n αs τs vs ηs ζ φ hv hτ
             subst hv
             have hsome : ∃ lfts, αs = some lfts := by
               cases αs with
               | none =>
-                  obtain ⟨Td, hd, hshape, _⟩ := hwf.1
+                  obtain ⟨Td, hd, hshape, _⟩ := hwf
                   simp at hshape
               | some lfts => exact ⟨lfts, rfl⟩
             obtain ⟨lfts, rfl⟩ := hsome
             simp only [Option.getD_some] at hτ
             subst hτ
+            by_cases hplain : ηs = [] ∧ ζ = none
+            swap
+            · /- TODO(selfref): P9. A folded value with hidden lifetimes, or folded by
+                 Reorg-Forget-MutableBorrow (`ζ ≠ ∅`), has its fields typed at the existential
+                 lifetimes `η⃗` or in `kill(Γ, ζ)`; BC's moveability of `T⟨α⃗⟩⟨τ⃗⟩` does not unfold
+                 to them through Subtype-Cons-Adt. -/
+              sorry
+            obtain ⟨rfl, rfl⟩ := hplain
             obtain ⟨T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
             have hlenα : lfts.length = T_d.lifetimes.length := by
-              obtain ⟨Td, hd', _, hα, _⟩ := hwf.1
+              obtain ⟨Td, hd', _, hα, _⟩ := hwf
               obtain rfl := hd.unique hd'
               exact hα lfts rfl
             have hfold : BC.Subtype D Δ.toBC Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
-              refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn rfl
-                (by simp only [List.length_map, hlenvs]) ?_
+              refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn
+                (hwf.adt_ctorExists_nil hd) rfl (by simp only [List.length_map, hlenvs]) ?_
               intro k hk
               rw [List.length_map] at hk
               rw [List.getElem_map]
@@ -819,13 +824,13 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstfcons hmv k hkmap with
               ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · rw [List.getElem_map] at hsubρ
-              exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2 k hk) rfl hsubρ hmvρ
+              exact ihv (by omega) (Values.WellFormed.get hwf.adt_values k hk)
+                (Values.AllValidLifetimes.get hal.2.2.2 k hk) rfl hsubρ hmvρ
             · rw [List.getElem_map] at hforg
-              exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2 k hk)
-                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
-                  (Values.AllValidLifetimes.get hal.2.2 k hk) rfl hforg)
+              exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.adt_values k hk)
+                (Values.AllValidLifetimes.get hal.2.2.2 k hk)
+                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.adt_values k hk)
+                  (Values.AllValidLifetimes.get hal.2.2.2 k hk) rfl hforg)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.
@@ -863,6 +868,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .tuple vs => Values.cyclicMutLoanCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
+  | .pinnedMutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
   | .deadMutBorrow _ _ _ _ _ => 0
   | .fnPtr .. => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 1
@@ -873,7 +879,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .shrBorrow _ _ _ _ _ => 0
   | .deadShrBorrow _ _ _ => 0
   | .box v => v.cyclicMutLoanCount
-  | .adt _ _ _ _ _ vs => Values.cyclicMutLoanCount vs
+  | .adt _ _ _ _ _ vs _ _ _ => Values.cyclicMutLoanCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cyclicMutLoanCount
 
@@ -893,6 +899,7 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
       | .ifThenElse _ _ v _ _, .ifThenElse => v.cyclicMutLoanCountAt P
       | .box v, .deref => v.cyclicMutLoanCountAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
+      | .pinnedMutBorrow _ _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle => v.cyclicMutLoanCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cyclicMutLoanCountAt P
       | .fakeMutLoan _ v, .loan => v.cyclicMutLoanCountAt P
@@ -906,7 +913,7 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
           match vs[i]? with
           | none => none
           | some v => v.cyclicMutLoanCountAt P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.cyclicMutLoanCountAt P
@@ -929,7 +936,7 @@ private theorem Read.cyclicMutLoanCountAt {v old : Value} {P : PathElems}
       subst hP
       exact ih
   | derefBox hv hP hinner ih
-  | derefMutBorrow hv hP hinner ih
+  | derefMutBorrow hv hP hinner ih | pinnedMutBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -991,7 +998,7 @@ private theorem Write.cyclicMutLoanCount_balance {v new out : Value} {P : PathEl
       simp only [Value.cyclicMutLoanCount, Value.cyclicMutLoanCountAt]
       omega
   | derefBox hv hP hout hinner ih
-  | derefMutBorrow hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih | pinnedMutBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
@@ -1009,7 +1016,7 @@ private theorem Write.cyclicMutLoanCount_balance {v new out : Value} {P : PathEl
       simp only [Value.cyclicMutLoanCount, Value.cyclicMutLoanCountAt, hlookup]
       have hlist := Values.cyclicMutLoanCount_set_balance (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -1086,7 +1093,7 @@ private theorem Read.nil_of_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | ifThenElse hv => cases hv
   | base hp he => exact hp
-  | var | derefBox | derefMutBorrow | cyclicMutBorrow
+  | var | derefBox | derefMutBorrow | pinnedMutBorrow | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | bot | shrLoan | fieldTuple | fieldAdt => simp_all
 
 private theorem Read.nil_of_botNone {τ : BC.Value} {Q : PathElems} {r : Value}
@@ -1095,7 +1102,7 @@ private theorem Read.nil_of_botNone {τ : BC.Value} {Q : PathElems} {r : Value}
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | ifThenElse hv => cases hv
   | base hp he => exact hp
-  | var | derefBox | derefMutBorrow | cyclicMutBorrow
+  | var | derefBox | derefMutBorrow | pinnedMutBorrow | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | bot | shrLoan | fieldTuple | fieldAdt => simp_all
 
 private theorem path_trichotomy (p q : Path) :
@@ -1194,7 +1201,7 @@ private theorem Read.nil_of_shrBorrow {ℓ : LoanId}
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | ifThenElse hv => cases hv
   | base hQ hv => exact hQ
-  | var hv | derefBox hv | derefMutBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
   | fieldTuple hv | fieldAdt hv => cases hv
 
@@ -1241,7 +1248,7 @@ private theorem Write.shrLoan_origin_bot {v w : Value} {P : PathElems}
       exact ⟨_, hv⟩
   | base hP hout => cases hout
   | var hv hP hout hinner | derefBox hv hP hout hinner
-  | derefMutBorrow hv hP hout hinner
+  | derefMutBorrow hv hP hout hinner | pinnedMutBorrow hv hP hout hinner
   | cyclicMutBorrow hv hP hout hinner
   | virtualMutLoan hv hP hout hinner | fakeMutLoan hv hP hout hinner
   | bot hv hP hout hinner => cases hout
@@ -1289,6 +1296,8 @@ private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
   | derefBox _ _ hout _ _ =>
       intro _ _; subst hout; simp only [Value.StructMoveable]
   | derefMutBorrow _ _ hout _ _ =>
+      intro _ _; subst hout; simp only [Value.StructMoveable]
+  | pinnedMutBorrow _ _ hout _ _ =>
       intro _ _; subst hout; simp only [Value.StructMoveable]
   | cyclicMutBorrow _ _ hout _ _ =>
       intro _ _; subst hout; simp only [Value.StructMoveable]
@@ -1411,6 +1420,11 @@ theorem placeEval_mut_outside {Γ : LftCtx} {Ω : Env}
       intro hk hr hout
       subst hv
       exact ih hk (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp))
+  | derefPinnedMutBorrow hv _ _ _ ih =>
+      intro hk hr hout
+      subst hv
+      exact ih hk (hr.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp))
   | derefMutBorrowDerefCapa _ _ hcapa _ _ =>
       intro hk
@@ -1542,7 +1556,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
               (hout.append hread (by simp) (by intros; simp))
               (hread.append (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl
                 (.base rfl rfl))) (hsm _ hw)
-        | .adt T n? cns αs τs vs =>
+        | .adt T n? cns αs τs vs _ _ _ =>
             simp only [Value.StructMoveable] at hsm
             simp only [Value.adt.sizeOf_spec] at hsz
             refine .adt rfl (fun w hw => ?_)
@@ -1560,6 +1574,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
         | .deadMutBorrow _ _ _ _ _ =>
             exact .deadMutBorrow rfl
         | .cyclicMutBorrow _ _ _ _ _ _ _ _ => exact .cyclicMutBorrow rfl
+        | .pinnedMutBorrow _ _ _ _ _ _ => exact .pinnedMutBorrow rfl
         | .shrBorrow _ _ _ _ _ => exact .shrBorrow rfl
         | .deadShrBorrow _ _ _ =>
             exact .deadShrBorrow rfl
@@ -1656,6 +1671,12 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       simp only [Value.WellFormed] at hwf
       exact ih hk (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp)) (by simpa using hwf.2.2.2.1)
+  | derefPinnedMutBorrow hv _ _ _ ih =>
+      intro hk hr hout hwf
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      exact ih hk (hr.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp)) (by simpa using hwf.2.2.2.1)
   | derefMutBorrowDerefCapa _ _ hcapa _ _ =>
       intro hk
       rw [hk] at hcapa
@@ -1701,11 +1722,10 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
   | fieldAdt hv hlookup _ _ ih =>
       intro hk hr hout hwf
       subst hv
-      simp only [Value.WellFormed] at hwf
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       exact ih hk (hr.append (.fieldAdt rfl hlookup rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp))
-        (hget ▸ Values.WellFormed.get hwf.2.1 _ hi)
+        (hget ▸ Values.WellFormed.get hwf.adt_values _ hi)
 
 /-- The path reached by a mutable place lies outside the cycle contents. -/
 theorem place_outsideCycleContent {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value}
@@ -1720,10 +1740,10 @@ theorem place_outsideCycleContent {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : V
     itself well formed. -/
 theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path}
-    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅)
+    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ (Γ.extend Ω.hidden []) ∅)
     (hclosed : Env.ClosedCycles Ω)
     (h : Place Γ Ω p .mut v π) (hD : D.WellFormed := by assumption) :
-    v.WellFormed D Δ Γ ∅ true := by
+    v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true := by
   cases h with
   | @base i₀ v₀ hfind hlook hpe =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
@@ -1737,17 +1757,18 @@ theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hp : Place Γ Ω p .mut v π) :
-    v.WellFormed D Δ Γ ∅ true ∧ v.AllValidLifetimes Γ :=
+    v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ true ∧
+      v.AllValidLifetimes (Γ.extend Ω.hidden []) :=
   ⟨place_wellFormed hinv.bindingsWf hclosed hp hinv.declsWf, hinv.allLive.read (place_envRead hp)⟩
 
 /-- **In LLBC^α, forgettability implies moveability.** -/
-private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {π : Path}
     {v : Value}
     (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (_htyMove : TyVarsMoveAgree D Δ)
     (hclosed : Env.ClosedCycles Ω) (hout : Env.OutsideCycleContent Ω π)
     (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅) (hal : Value.AllValidLifetimes Γ v)
-    (h : Forgettable D Δ Γ ∅ false v) :
+    (hwf : v.WellFormed D Δ Γ' ∅) (hal : Value.AllValidLifetimes Γ' v)
+    (h : Forgettable D Δ Γ' ∅ false v) :
     Moveable D Δ Ω v :=
   Value.StructMoveable.moveable hclosed
     (fun hl π_b α₀ τ₀ α τ hb =>
@@ -1756,13 +1777,13 @@ private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {�
     (Forgettable.structMoveable hwfΩ.declsWf hwf hal h)
 
 /-- **Subtyping reflects moveability in LLBC^α.** -/
-private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem hasType_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {π : Path}
     {v : Value} {μ τ : BC.Value} {allowDead : Bool}
     (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hclosed : Env.ClosedCycles Ω) (hout : Env.OutsideCycleContent Ω π)
     (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
-    (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γ ∅ μ τ)
+    (hwf : v.WellFormed D Δ Γv ∅ allowDead) (hal : Value.AllValidLifetimes Γv v)
+    (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γv ∅ μ τ)
     (hmv : τ.isMoveable D Δ.toBC) :
     Moveable D Δ Ω v :=
   Value.StructMoveable.moveable hclosed
@@ -1772,12 +1793,12 @@ private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : 
     (hasType_structMoveable hwfΩ.declsWf htyMove hwf hal hto hsub hmv)
 
 /-- A BC-moveable type has an LLBC^α-moveable value behind it. -/
-theorem toBC_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+theorem toBC_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {π : Path}
     {v : Value} {τ_v : BC.Value} {allowDead : Bool}
     (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hclosed : Env.ClosedCycles Ω) (hout : Env.OutsideCycleContent Ω π)
     (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γv ∅ allowDead) (hal : Value.AllValidLifetimes Γv v)
     (h : (v.toBC = τ_v)) (hmv : τ_v.isMoveable D Δ.toBC) :
     Moveable D Δ Ω v :=
   hasType_moveable hwfΩ htyMove hclosed hout hread hwf hal h (.refl rfl) hmv

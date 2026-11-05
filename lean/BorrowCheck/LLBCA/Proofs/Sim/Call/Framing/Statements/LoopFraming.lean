@@ -54,6 +54,7 @@ theorem loop_entry_realization
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hle
         (hi.core.wellFormedAndLive.tyVarsWf.typesWf ht)
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht) hf⟩
+    · exact hi.hiddenWf.of_live (fun a ha => by simpa only [hlive] using ha)
   exact ⟨Ω.withCurFrame bs, hstep, hi', hb, hout,
     envSubtype_preserves_var_frozen hstep hvars⟩
 

@@ -99,6 +99,12 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         optional_fixed h.1.1.1.1.1.2, substLifetimes_fixed τ_p_0 h.1.1.1.1.2,
         substLifetimes_fixed τ_p h.1.1.1.2, substLifetimes_fixed τ_c_0 h.1.1.2,
         substLifetimes_fixed τ_c h.1.2, runtimeValue_substLifetimes_fixed v h.2]
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_singleton,
+        or_imp, forall_and, forall_eq] at h
+      simp only [Value.substLifetimes, h.1.1.1.1, substLifetimes_fixed τ_p_0 h.1.1.1.2,
+        substLifetimes_fixed τ_p h.1.1.2, substLifetimes_fixed τ_c h.1.2,
+        runtimeValue_substLifetimes_fixed v h.2]
   | virtualMutLoan α₀ α v τ_f τs =>
       simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
         Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
@@ -164,7 +170,7 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
   | box v =>
       simp only [Value.allLifetimes] at h
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h]
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs ζ φ =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       have hl : αs.map (fun as => as.map (fun α => α.map ρ)) = αs := by
         cases αs with
@@ -175,7 +181,7 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
             intro α hα
             apply optional_fixed
             intro β hβ
-            apply h.1.1 β
+            apply h.1.1.1.1 β
             apply List.mem_toFinset.mpr
             apply List.mem_flatMap.mpr
             refine ⟨α, by simpa using hα, ?_⟩
@@ -187,7 +193,9 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         intro v hv
         exact runtimeValue_substLifetimes_fixed v
           (((forall_support Value.allLifetimes _ vs ∅).mp h.2).2 v hv)
-      simp only [Value.substLifetimes, hl, type_list_fixed h.1.2, hv]
+      have hη : ηs.map ρ = ηs := map_fixed fun η hη => h.1.1.2 η (List.mem_toFinset.mpr hη)
+      simp only [Value.substLifetimes, hl, type_list_fixed h.1.1.1.2, hv, hη,
+        optional_fixed h.1.2]
   | bot v τ =>
       cases v with
       | none =>

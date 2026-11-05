@@ -119,6 +119,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
+  | pinnedMutBorrow hv => cases hv
+  | folded hv => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
@@ -197,6 +199,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         exact ⟨out', π',
           .enterSharedLoan rfl hk hinner', hpres⟩
     | derefBox hv hP hinner => cases hv
+    | derefPinnedMutBorrow hv => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv

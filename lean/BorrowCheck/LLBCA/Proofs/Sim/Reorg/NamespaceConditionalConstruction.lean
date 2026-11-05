@@ -111,7 +111,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
       cases hs
       cases ht
       exact BC.Literal.Ty.val.inj (scalarSingleton_backward hi rfl)
-  | var hs | mutBorrow hs | cyclicMutBorrow hs | deadMutBorrow hs
+  | var hs | mutBorrow hs | cyclicMutBorrow hs | pinnedMutBorrow hs | folded hs | deadMutBorrow hs
   | shrBorrow hs | deadShrBorrow hs
   | mutLoan hs | virtualMutLoan hs | cyclicMutLoan hs | fakeMutLoan hs
   | virtualMutLoanSkip hs | fakeMutLoanSkip hs | shrLoan hs | resBorrow hs
@@ -139,6 +139,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction hview generalizing s lit ρ with
   | lit hs ht hi | var hs ht hc | mutBorrow hs ht hl hc hi ih
   | cyclicMutBorrow hs ht hl hc hi | deadMutBorrow hs ht hl hc hi
+  | pinnedMutBorrow hs ht hl hc hi ih
   | shrBorrow hs ht hl hi | deadShrBorrow hs ht hl hi
   | fakeMutLoan hs ht hl hi ih | shrLoan hs ht hi ih
   | cyclicResBorrow hs ht hl hm hc hi | activatedResBorrow hs ht hi ih
@@ -151,6 +152,10 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | ifThenElseTrue hs ht hi hj ih | ifThenElseFalse hs ht hi hj ih =>
       cases ht.symm.trans heq
   | fnPtr hs ht => cases ht.symm.trans heq
+  | folded hs hne hss =>
+      subst heq
+      have hsh := hss.toShape
+      simp [BC.Value.shape] at hsh
   | symbolicSubtype hs ht hi ih =>
       subst hs
       cases ht.symm.trans heq
@@ -196,7 +201,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutLoan hs hl hm hi | virtualMutLoan hs hl hm hi =>
       subst hs
       subst heq
-      have hall := hwf.allLive_of_envRead hread
+      have hall := hwf.allLive_read_selfref hread
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hl).not_live hall.1
       exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hi
@@ -209,7 +214,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrow hs ha hb hm hc hi =>
       subst hs
       subst heq
-      have hall := hwf.allLive_of_envRead hread
+      have hall := hwf.allLive_read_selfref hread
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hall.1
       exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hi).copy
@@ -217,7 +222,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resLoan hs ha hb hc hi hm hj ih =>
       subst hs
       subst heq
-      have hall := hwf.allLive_of_envRead hread
+      have hall := hwf.allLive_read_selfref hread
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hall.2.2.1
       exact ((SharedReservedRoot.resLoan hnotDead hj).copy
@@ -225,7 +230,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResLoan hs hb hm hi =>
       subst hs
       subst heq
-      have hall := hwf.allLive_of_envRead hread
+      have hall := hwf.allLive_read_selfref hread
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hall.1
       exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hi
@@ -247,7 +252,10 @@ theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨vis, transparent, π', ρ', ?_, hr⟩
   cases hp with
   | base hf hl hp =>
-      exact .base hf hl (by simpa only [List.append_nil] using hp.then he)
+      exact .base hf hl (by
+        simpa only [List.append_nil] using
+          hp.then ((he.changeCtx_of_ne_deref (fun _ h => by cases h)) :
+            PlaceEval (Γ.extend Ω.hidden []) Ω _ _ _ _ _ _))
 
 theorem access_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place} {π : BC.Path}
@@ -433,7 +441,7 @@ private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
   | derefMutBorrow hv hp ho hi =>
       cases hv
       exact ⟨_, ho⟩
-  | var hv | derefBox hv | cyclicMutBorrow hv
+  | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | resLoan hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
   | fieldAdt hv | ifThenElse hv => cases hv
@@ -447,7 +455,7 @@ private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
   | derefMutBorrow hv hp ho hi =>
       cases ho
       exact ⟨_, hv⟩
-  | var hv hp ho | derefBox hv hp ho
+  | var hv hp ho | derefBox hv hp ho | pinnedMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho
   | shrLoan hv hp ho | bot hv hp ho | resLoan hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
@@ -463,7 +471,7 @@ private theorem write_resLoan_target {out new : Value} {P : PathElems}
   | resLoan hv hp ho hi =>
       cases hv
       exact ⟨_, ho⟩
-  | var hv | derefBox hv | derefMutBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
   | fieldAdt hv | ifThenElse hv => cases hv
@@ -478,7 +486,7 @@ private theorem write_resLoan_source {old new : Value} {P : PathElems}
   | resLoan hv hp ho hi =>
       cases ho
       exact ⟨_, hv⟩
-  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
+  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
@@ -617,8 +625,9 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ π r₀, ConditionalEnvPath cut π ρ ∧ EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
       ⟨A, b, p₀, p, c₀, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
-      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ | ⟨a₀, p₀, p, c, v, rfl⟩
     · obtain ⟨π, c₀, he, hr⟩ := backMb hr; exact ⟨π, _, he, hr, rfl⟩
+    · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
@@ -642,7 +651,7 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ π, (ConditionalEnvPath cut π ρ ∧ NotAboveCut cut π) ∧ EnvRead Ω π r := by
     obtain ⟨π, hrel, hr₀⟩ := back hs hne hr
     exact ⟨π, ⟨hrel, notAbove hs hr₀⟩, hr₀⟩
-  have hbindings : ∀ q ∈ Ω'.bindings, Value.WellFormed D Δ Γ ∅ q.2 := by
+  have hbindings : ∀ q ∈ Ω'.bindings, Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ q.2 := by
     cases hw with
     | @base old out hlook hwrite he =>
         cases Option.some.inj (hlook.symm.trans hl)
@@ -653,71 +662,83 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst root'
         have hrw := hwf.bindingsWf (binder, root) (List.mem_of_getElem? hq)
         have hcw := hrw.mutRead hc
-        have hnew : (Value.ifThenElse s b current τ τ).WellFormed D Δ Γ ∅ :=
+        have hnew : (Value.ifThenElse s b current τ τ).WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
           ⟨hcw, hτ, hcompat, .refl rfl, hτ⟩
         have hshape : (Value.ifThenElse s b current τ τ).toBC.shape = current.toBC.shape := by
           cases b with
           | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
           | true => simp only [Value.toBC, ↓reduceIte, BC.Value.shape]
-        exact update_forall (P := fun v => Value.WellFormed D Δ Γ ∅ v) hq hwf.bindingsWf
+        exact update_forall (P := fun v => Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v) hq hwf.bindingsWf
           (hrw.write_pres hwrite hc hnew hshape hn hu hwf.declsWf)
+  have hhid := EnvWrite.hidden_eq hw (EnvRead.base hl hc.toRead) (by simp only [Value.hidden])
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
-    bindingsWf := hbindings
-    mlToMb := ?_
-    mbToMl := ?_
-    cmlToCmb := ?_
-    cmbToCml := ?_
-    rlToRb := ?_
-    rbToRl := ?_
-    crlToCrb := ?_
-    crbToCrl := ?_
+    bindingsWf := by rw [hhid]; exact hbindings
+    mlToMbH := ?_
+    mbToMlH := ?_
+    cmlToCmbH := ?_
+    cmbToCmlH := ?_
+    rlToRbH := ?_
+    rbToRlH := ?_
+    crlToCrbH := ?_
+    crbToCrlH := ?_
     loanUnique := ?_
     borrowUnique := ?_
-    sbToSl := ?_
+    sbToSlH := ?_
     symbolicAgreement := ?_
     symbolicConditionalAgreement := ?_
     conditionalAgreement := ?_
     allLive := ?_ }
-  · intro π vis ℓ a₀ a f fs hr
+  · rw [hhid]
+    intro π vis ℓ a₀ a f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', b₀, b, p₀, p, c, hr', hrel⟩ := hwf.mlToMb hr₀
-    obtain ⟨ρ, c', _, hr''⟩ := forwardMb hr'
-    exact ⟨ρ, b₀, b, p₀, p, c', hr'', hrel⟩
-  · intro π ℓ a₀ a p₀ p c hr
+    obtain ⟨π', b₀, b, p₀, p, c, hr', hrel⟩ := hwf.mlToMbH hr₀
+    rcases hr' with hr' | ⟨τ_c, hb, hr'⟩
+    · obtain ⟨ρ, c', _, hr''⟩ := forwardMb hr'
+      exact ⟨ρ, b₀, b, p₀, p, c', Or.inl hr'', hrel⟩
+    · obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+      exact ⟨ρ, b₀, b, p₀, p, c, Or.inr ⟨τ_c, hb, hr''⟩, hrel⟩
+  · rw [hhid]
+    intro π ℓ a₀ a p₀ p c hr
     obtain ⟨π₀, c₀, _, hr₀⟩ := backMb hr
-    obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
+    obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMlH hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, b₀, b, f, fs, hr'', hrel⟩
-  · intro π vis ℓ A a f fs hr
+  · rw [hhid]
+    intro π vis ℓ A a f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', b, p₀, p, c₀, c, v, hr', hty⟩ := hwf.cmlToCmb hr₀
+    obtain ⟨π', b, p₀, p, c₀, c, v, hr', hty⟩ := hwf.cmlToCmbH hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, b, p₀, p, c₀, c, v, hr'', hty⟩
-  · intro π ℓ A b p₀ p c₀ c v hr
+  · rw [hhid]
+    intro π ℓ A b p₀ p c₀ c v hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbToCml hr₀
+    obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbToCmlH hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, a, f, fs, hr'', hty⟩
-  · intro π res vis ℓ a₀ b₀ b a p f fs c hr
+  · rw [hhid]
+    intro π res vis ℓ a₀ b₀ b a p f fs c hr
     obtain ⟨π₀, c₀, _, hr₀⟩ := backRl hr
-    obtain ⟨π', res', a', b', p', f₀', f', fs', hr', hp, hf⟩ := hwf.rlToRb hr₀
+    obtain ⟨π', res', a', b', p', f₀', f', fs', hr', hp, hf⟩ := hwf.rlToRbH hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, res', a', b', p', f₀', f', fs', hr'', hp, hf⟩
-  · intro π res ℓ a₀ a b₀ b p f₀ f fs hr
+  · rw [hhid]
+    intro π res ℓ a₀ a b₀ b p f₀ f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', res', vis, a', b', p', f', fs', c, hr', hp, hf⟩ := hwf.rbToRl hr₀
+    obtain ⟨π', res', vis, a', b', p', f', fs', c, hr', hp, hf⟩ := hwf.rbToRlH hr₀
     obtain ⟨ρ, c', _, hr''⟩ := forwardRl hr'
     exact ⟨ρ, res', vis, a', b', p', f', fs', c', hr'', hp, hf⟩
-  · intro π vis ℓ A b₀ b f fs c hr
+  · rw [hhid]
+    intro π vis ℓ A b₀ b f fs c hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', b', f₀', f', p, fs', hr', hty, hf⟩ := hwf.crlToCrb hr₀
+    obtain ⟨π', b', f₀', f', p, fs', hr', hty, hf⟩ := hwf.crlToCrbH hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, b', f₀', f', p, fs', hr'', hty, hf⟩
-  · intro π ℓ A b₀ b f₀ f p fs hr
+  · rw [hhid]
+    intro π ℓ A b₀ b f₀ f p fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ := hwf.crbToCrl hr₀
+    obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ := hwf.crbToCrlH hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, b', f', fs', c, hr'', hty, hf⟩
   · intro π π' ℓ v v' hr hr' hi hi'
@@ -732,9 +753,10 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have he := hwf.borrowUnique hr₀ hr₁ hi₀ hi₁
     subst π₁
     exact (hrel₀.functional hrel₁).symm
-  · intro π ℓ α₀ τ₀ α τ hr
+  · rw [hhid]
+    intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hwf.sbToSl hr₀
+    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hwf.sbToSlH hr₀
     obtain ⟨ρ_l, _, hr_l⟩ := forward rfl hr'
     exact ⟨ρ_l, vis, β, v_l, hr_l, hle, hsub⟩
   · intro π π' t lit lit' vis vis' hr hr'
@@ -759,7 +781,9 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact BC.Literal.Val.bool.inj (hwf.symbolicConditionalAgreement hflag hr₁)
       · cases he'
         rfl
-  · cases hw with
+  · unfold Env.AllValidLifetimes
+    rw [hhid]
+    cases hw with
     | @base old out hlook hwrite he =>
         cases Option.some.inj (hlook.symm.trans hl)
         subst Ω'
@@ -768,8 +792,23 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         change root' = root at he
         subst root'
         have hv := hwf.allLive_of_envRead (EnvRead.base hl hc.toRead)
-        exact update_forall (P := Value.AllValidLifetimes Γ) hq hwf.allLive
-          ((hwf.allLive (binder, root) (List.mem_of_getElem? hq)).write hwrite ⟨hv, hlive, hlive⟩)
+        have hliveE : τ.AllValidLifetimes (Γ.extend Ω.hidden []) :=
+          BC.Value.AllValidLifetimes.monoLive (fun _ ha => BC.LftCtx.live_extend_nil ha) hlive
+        exact update_forall (P := Value.AllValidLifetimes (Γ.extend Ω.hidden [])) hq hwf.allLive
+          ((hwf.allLive (binder, root) (List.mem_of_getElem? hq)).write hwrite ⟨hv, hliveE, hliveE⟩)
+
+/-- Wrapping a mutable place in a conditional value preserves the self-referential
+    invariants `hidden_pinned`, `pinned_links` and `frozen_kill_steps`. -/
+theorem Env.selfrefFields_conditionalWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {cut : Path} {v : Value}
+    {s : SymbolId} {b : Bool} {τ : BC.Value}
+    (hr : EnvRead Ω cut v) (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω')
+    (h : Ω.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω ∧ Env.FrozenKillSteps D Δ Γ Ω) :
+    Ω'.HiddenPinned ∧ Env.PinnedLinks D Δ Γ Ω' ∧ Env.FrozenKillSteps D Δ Γ Ω' := by
+  -- TODO(selfref): Q2/Q5. Every path through the wrapped place gains an `ifThenElse` step;
+  -- missing is the path-relocation lemma for `pinned_links` and `frozen_kill_steps` (and the
+  -- visibility of the relocated paths, since the conditional value is BC-visible).
+  sorry
 
 theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {cut ρflag : Path} {v : Value}
@@ -791,8 +830,39 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     | base hl hi =>
         exact conditional_write_wellFormed hinv.core.wellFormedAndLive hl (hm _ hl)
           hw (hu _ hl) hn hflag hcompat hlive hτ
-  refine ⟨⟨hwf, Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw,
-    Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_⟩
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
+  have hhw' : Env.HiddenWf Γ Ω' := by
+    have hτΓ : ∀ a ∈ τ.lifetimes, a ∈ Γ.lifetimes := fun a ha =>
+      BC.LftCtx.live_sub_lifetimes Γ _ (BC.Value.lifetimes_allLive hlive a ha)
+    have h := hhw.writePlace_selfref (w := .lit none ⟨false, .bool b⟩) hr
+      (hp.cycleFreePath hinv.closedCycles) hn hw
+      (by simp only [Value.hidden, List.append_nil, List.Perm.refl])
+      (fun h => ⟨h, trivial⟩)
+      (fun a ha => by
+        cases b with
+        | false =>
+            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes,
+              Finset.mem_union] at ha
+            rcases ha with ha | ha
+            · exact Or.inl (hτΓ a ha)
+            · exact Or.inr ha
+        | true =>
+            simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.mem_union] at ha
+            rcases ha with ha | ha
+            · exact Or.inr ha
+            · exact Or.inl (hτΓ a ha))
+    exact Env.HiddenWf.tail_consAnon h rfl
+  have hsel := Env.selfrefFields_conditionalWrite (D := D) (Δ := Δ) (Γ := Γ) hr hw
+    (by simpa [Env.consAnonList] using
+      (⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩ :
+        (Env.consAnonList [] Ω).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
+          Env.FrozenKillSteps D Δ Γ (Env.consAnonList [] Ω)))
+  refine ⟨⟨hwf, Env.AnonDroppable.congr_hidden (fun a => by
+      simp only [Env.consAnonList, hhid])
+      (Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw),
+    Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_,
+    by simpa [Env.consAnonList] using hhw', hsel.1, hsel.2.1, hsel.2.2⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
@@ -827,12 +897,13 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, hp, hto, hl, hu, hm⟩ :=
-    access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles ha
+    access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive
+      (by simpa [Env.consAnonList] using hinv.hiddenWf) hinv.closedCycles ha
   have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
     exact hcompat.substSymbolsRec
       (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL
-      (access_toBCWithSymbols_valid η hinv.core.wellFormedAndLive hplace).toLCv
+      (access_toBCWithSymbols_valid η hinv.core.wellFormedAndLive hinv.hiddenWf hplace).toLCv
       (BC.Value.ClosedIn.toLCv hwf.closed) η.symm
   have hlive₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hlive
   have hwf₀ := hwf.substSymbols η.symm

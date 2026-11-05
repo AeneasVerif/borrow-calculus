@@ -44,6 +44,10 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       {τ_p_0 τ_p : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) (.deref :: P) r
+  | pinnedMutBorrow : ∀ {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Value} {c r : Value} {P : PathElems},
+      HiddenWrapPath c P r →
+      HiddenWrapPath (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c) (.deref :: P) r
   | fakeMutLoan : ∀ {α : Option Lifetime} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.fakeMutLoan α c) (.loan :: P) r
@@ -84,9 +88,9 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       HiddenWrapPath (.tuple vs) (.field i :: P) r
   | adt : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
       {τs : List BC.Value} {vs : List Value} {i : Nat} {c r : Value}
-      {P : PathElems},
+      {P : PathElems} {ηs ζ φ},
       vs[i]? = some c → HiddenWrapPath c P r →
-      HiddenWrapPath (.adt T n cons αs τs vs) (.field i :: P) r
+      HiddenWrapPath (.adt T n cons αs τs vs ηs ζ φ) (.field i :: P) r
 
 theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
     (h : HiddenWrapPath v P r) : Read v P r := by
@@ -96,6 +100,7 @@ theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
   | ifThenElse _ ih => exact .ifThenElse rfl rfl ih
   | box _ ih => exact .derefBox rfl rfl ih
   | mutBorrow _ ih => exact .derefMutBorrow rfl rfl ih
+  | pinnedMutBorrow _ ih => exact .pinnedMutBorrow rfl rfl ih
   | fakeMutLoan _ ih => exact .fakeMutLoan rfl rfl ih
   | shrLoan _ ih => exact .shrLoan rfl rfl ih
   | resLoan _ ih => exact .resLoan rfl rfl ih
@@ -132,6 +137,10 @@ theorem Read.hiddenWrapPath {v r : Value} {P : PathElems}
       subst hv
       subst hP
       exact .cyclicMutBorrow ih
+  | pinnedMutBorrow hv hP _ ih =>
+      subst hv
+      subst hP
+      exact .pinnedMutBorrow ih
   | virtualMutLoan hv hP _ ih =>
       subst hv
       subst hP
@@ -192,10 +201,11 @@ theorem Write.inv_fieldTuple {vs : List Value} {i : Nat} {P : PathElems}
 
 theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {i : Nat} {P : PathElems}
-    {new out : Value} (h : Write (.adt T n cons αs τs vs) (.field i :: P) new out) :
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {i : Nat}
+    {P : PathElems}
+    {new out : Value} (h : Write (.adt T n cons αs τs vs ηs ζ φ) (.field i :: P) new out) :
     ∃ c c', vs[i]? = some c ∧ Write c P new c' ∧
-      out = .adt T n cons αs τs (vs.set i c') := by
+      out = .adt T n cons αs τs (vs.set i c') ηs ζ φ := by
   cases h with
   | fieldAdt hv hl hp hout hw =>
       cases hv
@@ -206,6 +216,7 @@ theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
       exact ⟨_, _, hl, hw, hout⟩
   | _ => simp_all
 
+set_option maxHeartbeats 400000 in
 /-- Forgettability survives the wrap: a hidden shared loan is forgotten by
     forgetting its content, and the BC image under every borrow is unchanged. -/
 theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -215,7 +226,7 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hwrite : Write root Pi (.shrLoan false ℓ β v_a) out)
     (hf : Forgettable D Δ Γ Α ins root) :
     Forgettable D Δ Γ Α ins out := by
-  induction hpath generalizing Α ins out with
+  induction hpath generalizing Γ Α ins out with
   | base =>
       cases hwrite with
       | base _ hout =>
@@ -274,6 +285,19 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
               refine .mutBorrow rfl ?_ (ih hw hin)
               rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
               exact hsub
+          | _ => simp_all
+      | _ => simp_all
+  | pinnedMutBorrow hinner ih =>
+      cases hwrite with
+      | pinnedMutBorrow hv hp hout hw =>
+          cases hv
+          injection hp with _ hp
+          subst hp
+          subst hout
+          cases hf with
+          | pinnedMutBorrow he hsub hforg =>
+              cases he
+              exact .pinnedMutBorrow rfl hsub hforg
           | _ => simp_all
       | _ => simp_all
   | fakeMutLoan hinner ih =>
@@ -400,15 +424,15 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
       | _ => simp_all
-  | @adt T n cons αs τs vs i c r P hlookup hinner ih =>
+  | @adt T n cons αs τs vs i c r P ηs ζ φ hlookup hinner ih =>
       obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldAdt hwrite
       subst hout
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       cases hf with
-      | adt he hd hcons hlenτ hn hlenvs hfold hall =>
+      | adt he hd hcons hlenτ hn hlenvs hfold hΓh hall =>
           cases he
-          refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold
+          refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hΓh
             (fun j hj => ?_)
           by_cases hji : j = i
           · subst j
@@ -488,6 +512,16 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hout
           exact ⟨hwfRoot.1, hwfRoot.2.1.hwrap_congr (hiddenWrap_toBC hinner hw),
             hwfRoot.2.2.1, ih hw hwfRoot.2.2.2.1 hjust, hwfRoot.2.2.2.2⟩
+      | _ => simp only [reduceCtorEq] at *
+  | pinnedMutBorrow hinner ih =>
+      cases hwrite with
+      | pinnedMutBorrow hv hp hout hw =>
+          cases hv
+          injection hp with _ hp
+          subst hp
+          subst hout
+          obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆⟩ := hwfRoot
+          exact ⟨h₁, h₂, h₃.hwrap_congr (hiddenWrap_toBC hinner hw), ih hw h₄ hjust, h₅, h₆⟩
       | _ => simp only [reduceCtorEq] at *
   | fakeMutLoan hinner ih =>
       cases hwrite with
@@ -595,7 +629,7 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         Values.WellFormed.get (by simpa only [Value.WellFormed] using hwfRoot) _ hi
       rw [hget] at hcompRoot
       exact ih hw hcompRoot (by simpa only [Value.alphaAt, hlookup] using hjust)
-  | @adt T n cons αs τs vs i c r P hlookup hinner ih =>
+  | @adt T n cons αs τs vs i c r P ηs ζ φ hlookup hinner ih =>
       obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldAdt hwrite
       subst hout
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
@@ -603,23 +637,23 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hc : target.toBC = vs[i].toBC := by
         rw [hget]
         exact hiddenWrap_toBC hinner hw
-      obtain ⟨⟨T_d, hd, hcons, hαs, hτs, hn, hall⟩, hvs, hτwf⟩ := hwfRoot
-      refine ⟨⟨T_d, hd, hcons, hαs, hτs, hn, fun τf hτf => ?_⟩,
-        Values.WellFormed.set hvs hi ?_, hτwf⟩
-      · obtain ⟨hlen, hcompat, hfold⟩ := hall τf hτf
-        refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hc' k hk hk' => ?_⟩
-        · by_cases hki : k = i
-          · subst k
-            simp only [List.getElem_set_self]
-            exact (hcompat i hi hk').hwrap_congr hc
-          · simp only [List.getElem_set_ne (fun h => hki h.symm)]
-            exact hcompat k (by simpa using hk) hk'
-        · by_cases hki : k = i
-          · subst k
-            simp only [List.getElem_set_self]
-            exact (hfold hc' i hi hk').hwrap_congr hc
-          · simp only [List.getElem_set_ne (fun h => hki h.symm)]
-            exact hfold hc' k (by simpa using hk) hk'
+      simp only [Value.WellFormed] at hwfRoot ⊢
+      obtain ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat, hfold, hvs, hτwf⟩ :=
+        hwfRoot
+      refine ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, by simpa using hlen,
+        fun k hk hk' => ?_, fun hc' k hk hk' => ?_, Values.WellFormed.set hvs hi ?_, hτwf⟩
+      · by_cases hki : k = i
+        · subst k
+          simp only [List.getElem_set_self]
+          exact (hcompat i hi hk').hwrap_congr hc
+        · simp only [List.getElem_set_ne (fun h => hki h.symm)]
+          exact hcompat k (by simpa using hk) hk'
+      · by_cases hki : k = i
+        · subst k
+          simp only [List.getElem_set_self]
+          exact (hfold hc' i hi hk').hwrap_congr hc
+        · simp only [List.getElem_set_ne (fun h => hki h.symm)]
+          exact hfold hc' k (by simpa using hk) hk'
       · have hcompRoot := Values.WellFormed.get hvs _ hi
         rw [hget] at hcompRoot
         exact ih hw hcompRoot (by simpa only [Value.alphaAt, hlookup] using hjust)
@@ -708,6 +742,7 @@ theorem HiddenWrapPath.append {root v w : Value} {Q R : PathElems}
   | ifThenElse _ ih => exact .ifThenElse (ih h₂)
   | box _ ih => exact .box (ih h₂)
   | mutBorrow _ ih => exact .mutBorrow (ih h₂)
+  | pinnedMutBorrow _ ih => exact .pinnedMutBorrow (ih h₂)
   | fakeMutLoan _ ih => exact .fakeMutLoan (ih h₂)
   | shrLoan _ ih => exact .shrLoan (ih h₂)
   | resLoan _ ih => exact .resLoan (ih h₂)
@@ -744,7 +779,7 @@ theorem hiddenWrap_mem_filterLe {Γ : LftCtx} {β α₀ : Lifetime} {Α : BC.Lft
 theorem Env.WellFormedAndLive.root_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat}
     {root : Value} (hlook : Ω.lookup i = some root) :
-    root.WellFormed D Δ Γ ∅ := by
+    root.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ := by
   obtain ⟨⟨b, w₀⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   change w₀ = root at heq
   subst w₀
@@ -774,12 +809,12 @@ theorem HiddenWrapSite.step {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
     index, a hidden one is itself justified by a live lifetime of the index. -/
 theorem hiddenWrapSite_enterLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {β : Lifetime}
-    (hβ : BC.LftLive Γ β) {π : Path} {root v : Value} {vis : Bool}
+    (hβ : BC.LftLive (Γ.extend Ω.hidden []) β) {π : Path} {root v : Value} {vis : Bool}
     {ℓ : LoanId} {βl : Option Lifetime}
     (hlook : Ω.lookup π.pos = some root)
     (hpath : HiddenWrapPath root π.projs (.shrLoan vis ℓ βl v))
-    (hle : BC.LftLe Γ (some β) βl) :
-    HiddenWrapSite Γ Ω β (π ++ [PathElem.loan]) v := by
+    (hle : BC.LftLe (Γ.extend Ω.hidden []) (some β) βl) :
+    HiddenWrapSite (Γ.extend Ω.hidden []) Ω β (π ++ [PathElem.loan]) v := by
   have hwfL := Value.WellFormed.read_at (hwf.root_wellFormed hlook) hpath.read hwf.declsWf
   refine ⟨root, by simpa using hlook,
     by simpa using hpath.append (.shrLoan .base), ?_⟩
@@ -797,11 +832,11 @@ theorem hiddenWrapSite_enterLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     loan's lifetime, yields a site. -/
 theorem hiddenWrapSite_enterLoan_read {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {β : Lifetime}
-    (hβ : BC.LftLive Γ β) {π : Path} {vis : Bool} {ℓ : LoanId}
+    (hβ : BC.LftLive (Γ.extend Ω.hidden []) β) {π : Path} {vis : Bool} {ℓ : LoanId}
     {βl : Option Lifetime} {v : Value}
     (hread : EnvRead Ω π (.shrLoan vis ℓ βl v))
-    (hle : BC.LftLe Γ (some β) βl) :
-    HiddenWrapSite Γ Ω β (π ++ [PathElem.loan]) v := by
+    (hle : BC.LftLe (Γ.extend Ω.hidden []) (some β) βl) :
+    HiddenWrapSite (Γ.extend Ω.hidden []) Ω β (π ++ [PathElem.loan]) v := by
   obtain ⟨pos, projs⟩ := π
   cases hread with
   | @base root hlook hrd =>
@@ -858,7 +893,23 @@ theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
           obtain ⟨⟨b, w₀⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change w₀ = root at heq
           subst w₀
-          refine ⟨(Env.frames_update _ _ _).symm, ?_⟩
+          refine ⟨(Env.frames_update _ _ _).symm, ?_, ?_, ?_⟩
+          rotate_left
+          · rw [Env.bindings_update _ _ _ hg]
+            refine forall₂_hidden_set hg (hwr.hidden_eq fun r hr' => ?_)
+            rw [Read.det hr' hrd]
+            simp only [Value.hidden]
+          · rw [Env.bindings_update _ _ _ hg]
+            apply List.forall₂_iff_get.mpr
+            refine ⟨by simp, ?_⟩
+            intro i hi hi'
+            simp only [List.get_eq_getElem]
+            by_cases hpos : i = π.pos
+            · subst i
+              simp only [List.getElem_set_self]
+              rw [(List.getElem?_eq_some_iff.mp hg).2]
+              exact hwr.initLfts_congr hrd (by simp only [Value.initLfts])
+            · simp [Ne.symm hpos]
           rw [Env.bindings_update _ _ _ hg]
           apply List.forall₂_iff_get.mpr
           refine ⟨by simp, ?_⟩
@@ -882,29 +933,30 @@ end Call
     and its BC image unchanged — provided the write path is a
     `HiddenWrapPath` and `β` is below a live lifetime of the index the
     well-formedness descent reaches at `π` (the justification the hidden loan
-    needs). -/
-theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    needs). The index is computed, as by place evaluation, in `Γ ∪ {hidden(Ω), ∅}`. -/
+theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γa : LftCtx}
     {Ω Ω' : Env} {π : Path} {root v_a : Value} {ℓ : LoanId} {β : Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hanon : Env.AnonDroppable D Δ Γ Ω)
+    (hanon : Env.AnonDroppable D Δ Γa Ω)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup π.pos = some root)
     (hpath : HiddenWrapPath root π.projs v_a)
-    (hjust : ∃ γ ∈ Value.alphaAt Γ ∅ root π.projs,
-      BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ)
+    (hjust : ∃ γ ∈ Value.alphaAt (Γ.extend Ω.hidden []) ∅ root π.projs,
+      BC.LftLe (Γ.extend Ω.hidden []) (some β) γ ∧ ¬ BC.LftDead (Γ.extend Ω.hidden []) γ)
     (hβ : BC.LftLive Γ β)
     (hfresh : Ω.FreshLoan ℓ)
     (hwrite : EnvWrite Ω π (.shrLoan false ℓ (some β) v_a) Ω') :
-    Env.WellFormedAndLive D Δ Γ Ω' ∧ Env.AnonDroppable D Δ Γ Ω' ∧
+    Env.WellFormedAndLive D Δ Γ Ω' ∧ Env.AnonDroppable D Δ Γa Ω' ∧
       Env.OuterFramesFrozen Γ Ω' ∧ Env.ClosedCycles Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hreadRoot : Read root π.projs v_a := hpath.read
   have hread : EnvRead Ω π v_a := EnvRead.base hlook hreadRoot
   have htransport := Call.hiddenWrap_frameTransport hread hwrite
   have hclosed' : Env.ClosedCycles Ω' := Env.ClosedCycles.wrap hclosed hread hwrite
+  have hhid : Ω'.hidden = Ω.hidden :=
+    EnvWrite.hidden_eq hwrite hread (by simp only [Value.hidden])
   have hfrozen' : Env.OuterFramesFrozen Γ Ω' :=
-    Call.binding_validity_outer_frozen htransport.frames
-      (htransport.bindings.imp (fun _ _ hp => hp.2.2)) hfrozen
+    htransport.outerFramesFrozen hfrozen
   cases hwrite with
   | @base old out hlook' hw hΩ =>
       obtain rfl : old = root := Option.some.inj (hlook'.symm.trans hlook)
@@ -913,16 +965,18 @@ theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst w₀
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ old :=
         EnvRead.base hlook (Read.base rfl rfl)
-      have hwfRoot : old.WellFormed D Δ Γ ∅ :=
+      have hwfRoot : old.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
         hwf.bindingsWf (b, old) (List.mem_of_getElem? hget)
       have hΛ : ℓ ∉ Ω.loanSet := by
         unfold Env.FreshLoan at hfresh
         simpa [Env.loanSet] using hfresh
-      have hwfOut : out.WellFormed D Δ Γ ∅ := hpath.wellFormed hw hwfRoot hjust
-      have halOut : out.AllValidLifetimes Γ :=
+      have hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
+        hpath.wellFormed hw hwfRoot hjust
+      have halOut : out.AllValidLifetimes (Γ.extend Ω.hidden []) :=
         Value.AllValidLifetimes.write (hwf.allLive_of_envRead hrootRead) hw
-          ⟨by simpa [BC.LftLiveOpt] using hβ, hwf.allLive_of_envRead hread⟩
-      have hforget : b = .anon → Forgettable D Δ Γ ∅ false out :=
+          ⟨by simpa [BC.LftLiveOpt] using BC.LftCtx.live_extend_nil (X := Ω.hidden) hβ,
+            hwf.allLive_of_envRead hread⟩
+      have hforget : b = .anon → Forgettable D Δ Γa ∅ false out :=
         fun hb => hpath.forgettable hw (hanon (List.mem_of_getElem? hget) hb)
       subst hΩ
       refine ⟨Env.WellFormedAndLive.hwrap hwf hget hreadRoot hw hΛ hwfOut halOut, ?_,

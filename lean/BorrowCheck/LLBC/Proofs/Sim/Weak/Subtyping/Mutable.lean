@@ -11,16 +11,19 @@ theorem EnvWrite.weak_subtype_mutable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {v v' : Value}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v') (hw : EnvWrite Ω π v' Ω') :
+    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet v v') (hw : EnvWrite Ω π v' Ω') :
     LLBC.SimInv D Δ Γ Ω' := by
   obtain ⟨hsafe, hclosed⟩ := hp.cycleSafe hs.2 ⟨by simp, fun α => by simp⟩
-  exact ⟨hsub.write_weak (Finset.Subset.refl _) hs.1 hp.read_at_output hw,
+  have hweak : Ω.WeakWellFormed D Δ (Γ.extend Ω.hidden []) :=
+    hs.1.recontextualize (TyVarCtx.WellFormed.extend_nil_iff_any.mpr hs.1.tyVarsWf)
+  have hweak' := hsub.write_weak (Finset.Subset.refl _) hweak hp.read_at_output hw
+  exact ⟨hweak'.recontextualize (TyVarCtx.WellFormed.extend_nil_iff_any.mp hweak'.tyVarsWf),
     hs.2.envWrite hw (hsub.closedCycles hclosed) hsafe⟩
 
 theorem Subtype.mutable_write_transfer
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
     {p : BC.Place} {π : Path} {v v' : Value}
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v')
+    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet v v')
     (hp : Place Γ Ω p .mut v π) (hw : EnvWrite Ω π v' Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧

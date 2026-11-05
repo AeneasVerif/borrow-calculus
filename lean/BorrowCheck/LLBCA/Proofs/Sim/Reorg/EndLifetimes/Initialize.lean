@@ -51,7 +51,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
     rfl
-    Set.Subset.rfl hvalueWf hgroup hvalueEnd
+    (by rw [BC.LftCtx.extend_nil_frozen]) hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}
@@ -66,61 +66,79 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
           Γ'.frozenOnly ∅ false τ)
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live)
     (h : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.WellFormed D Δ Γ' Ω allowDead := by
+  have hle := BC.Ctx.Le.extend_nil_mono hΓΓ' hX hX'
+  have hfrozen : (Γ.extend Ω.hidden []).frozen ⊆ (Γ'.extend Ω.hidden []).frozen := by
+    rw [BC.LftCtx.extend_nil_frozen, BC.LftCtx.extend_nil_frozen]
+    exact hFrozenSubset
+  have hdead : allowDead = false → ∀ α : Option Lifetime,
+      BC.LftDead (Γ'.extend Ω.hidden []) α → BC.LftDead (Γ.extend Ω.hidden []) α := by
+    intro hm α hd
+    have hd' := hDeadBack hm α (BC.LftDead.of_extend_nil hd)
+    cases hd with
+    | empty => exact .empty
+    | mem hn =>
+        rename_i a
+        have ha : a ∉ Ω.hidden :=
+          fun hx => hn ((BC.LftCtx.extend_nil_live Γ' Ω.hidden a).2 (Or.inr hx))
+        cases hd' with
+        | mem hn' =>
+            exact .mem fun hl => ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hl).elim hn' ha
   refine
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf.withLifetimes hTyFrozen hTyForget
       bindingsWf := ?_
-      mlToMb := ?_
-      mbToMl := ?_
-      cmlToCmb := ?_
-      cmbToCml := ?_
-      rlToRb := ?_
-      rbToRl := ?_
-      crlToCrb := ?_
-      crbToCrl := ?_
+      mlToMbH := ?_
+      mbToMlH := ?_
+      cmlToCmbH := ?_
+      cmbToCmlH := ?_
+      rlToRbH := ?_
+      rbToRlH := ?_
+      crlToCrbH := ?_
+      crbToCrlH := ?_
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
       conditionalAgreement := h.conditionalAgreement
-      sbToSl := ?_ }
+      sbToSlH := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hFrozenSubset hDeadBack
+    exact (h.bindingsWf p hp).mono h.declsWf hle hfrozen hdead
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
-      hborrow, hrel⟩ := h.mlToMb hread
+      hborrow, hrel⟩ := h.mlToMbH hread
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
-      hborrow, hrel.mono hΓΓ'⟩
+      hborrow, hrel.mono hle⟩
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel⟩ := h.mbToMl hread
+      hloan, hrel⟩ := h.mbToMlH hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel.mono hΓΓ'⟩
+      hloan, hrel.mono hle⟩
   · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty⟩ :=
-      h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
+      h.cmlToCmbH hread
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty.mono hle⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
-      h.cmbToCml hread
-    exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
+      h.cmbToCmlH hread
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hle⟩
   · intro π res vis ℓ α₀ β₀ β α p f ts c hr
-    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
-    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := h.rlToRbH hr
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp.mono hle, hf.mono hle⟩
   · intro π res_b ℓ α₀ α β₀ β p f₀ f ts hr
-    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hr
-    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRlH hr
+    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hle, hf.mono hle⟩
   · intro π vis ℓ Α_c β₀ β f ts c hr
-    obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+    obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrbH hr
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.mono hle, hf.mono hle⟩
   · intro π ℓ Α_c β₀ β f₀ f p ts hr
-    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrlH hr
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hle, hf.mono hle⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
+    obtain ⟨π_l, vis, β, v_l, hloan, hle', hsub⟩ := h.sbToSlH hread
+    exact ⟨π_l, vis, β, v_l, hloan, hle.lftLe hle', hsub.mono hle⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -128,11 +146,15 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
+      ((Γ.killSet Alpha).extend Ω.hidden []) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
+    have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+    exact hhw.not_live
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
     rw [hgroup.killSet_frozen]
@@ -231,12 +253,16 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         obtain ⟨τ, hlookup, hforget⟩ :=
           hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
+      hX (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
-      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,
+      (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
+        (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1))
+      (hinv.core.anonDroppable : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω),
     hsame,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
-    hinv.borrowDepAcyclic⟩
+    hinv.borrowDepAcyclic,
+    (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

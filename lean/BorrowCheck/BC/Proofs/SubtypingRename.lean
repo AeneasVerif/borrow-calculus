@@ -213,7 +213,7 @@ theorem Compat.substLifetimes
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (fun j hj => ?_) hn
-        (TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
+        (TypeDecl.fieldTypes_substLifetimes_empty (σ := σ) rfl)
         (by simpa) (fun k hk => ?_)
       · simpa only [List.getElem_map] using ihargs j (by simpa using hj)
       · have hfield := ihfields k (by simpa using hk)
@@ -248,10 +248,10 @@ theorem Value.WellFormedLayout.substLifetimes (σ : Lifetime → Lifetime) {Δ :
       subst heq
       simp only [Value.substLifetimes]
       have hft := TypeDecl.fieldTypes_substLifetimes (σ := σ)
-        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs = _)
+        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n) = _)
       have hemp : T_d.emptyLftArgs.map (Option.map σ) = T_d.emptyLftArgs := by
         simp [TypeDecl.emptyLftArgs]
-      rw [hemp] at hft
+      rw [hemp, TypeDecl.emptyExistsArgs_map _ _ rfl] at hft
       refine .cons rfl (fun τ hτ' => ?_) hd (by simpa using hτ) hn (by simpa using hυ)
         (fun k hk hk' => ?_) (fun υ hυ' => ?_)
       · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
@@ -329,10 +329,10 @@ theorem Value.WellFormed.substLifetimesR {Δ : TyVarCtx} {τ : Value}
       subst heq
       simp only [Value.substLifetimes]
       have hft := TypeDecl.fieldTypes_substLifetimes (σ := σ)
-        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs = _)
+        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n) = _)
       have hemp : T_d.emptyLftArgs.map (Option.map σ) = T_d.emptyLftArgs := by
         simp [TypeDecl.emptyLftArgs]
-      rw [hemp] at hft
+      rw [hemp, TypeDecl.emptyExistsArgs_map _ _ rfl] at hft
       refine .cons rfl (fun τ hτ' => ?_) hd (by simpa using hτ) hn (by simpa using hυ)
         (fun k hk hk' => ?_) (fun υ hυ' => ?_)
       · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
@@ -743,11 +743,11 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ σ hσ
+      rename_i h₀ h₁ hd hα hlenτ hargs hn hex hfields hlenυ hsubs ihυ σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_ hn
+      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_ hn hex
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · intro j hj
@@ -757,11 +757,11 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ σ hσ
+      rename_i h₀ h₁ hd hα hone hex hlenτ hargs hfields hlenυ hsubs ihυ σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-      refine .adtStruct rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ) ?_
+      refine .adtStruct rfl rfl hd (by simpa using hα) hone hex (by simpa using hlenτ) ?_
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · intro j hj
@@ -866,11 +866,11 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       simpa only [List.getElem_map] using harg
   case fstruct =>
       intros
-      rename_i hτ hd hlenα hlenτ hone hτf _ ih σ hσ
+      rename_i hτ hd hlenα hlenτ hone hex hτf _ ih σ hσ
       subst hτ
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
-        (by simpa only [List.length_map] using hlenτ) hone
+        (by simpa only [List.length_map] using hlenτ) hone hex
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
       have hfield := ih (σ := σ) k (by simpa using hk)
       simpa only [List.getElem_map] using hfield

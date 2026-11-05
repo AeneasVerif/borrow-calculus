@@ -74,6 +74,12 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     intro u hu
     simp only [Finset.mem_union] at hu ⊢
     tauto
+  case pinnedMutBorrow =>
+    intros
+    simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+    intro u hu
+    simp only [Finset.mem_union] at hu ⊢
+    tauto
   case virtualMutLoan =>
     intro α₀ α v f ts ih
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
@@ -153,7 +159,7 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hp))
       · exact Finset.mem_union_right _ ht
   case adt =>
-    intro T n cons αs ts vs ih
+    intro T n cons αs ts vs ηs ζ φ ih
     cases cons with
     | true => simpa only [Value.toBC, Value.symbols, BC.Value.symbols, ↓reduceIte, Finset.empty_union] using ih
     | false =>

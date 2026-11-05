@@ -167,8 +167,9 @@ theorem compat_consAdt' {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : Ty
     (hlenτ : τs.length = τs'.length)
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hn : n < T_d.constructors.length)
-    (hlenυ : υs.length = (T_d.fieldTypes n αs' τs').length)
-    (hυs : ∀ k (hk : k < υs.length), Compat D υs[k] (T_d.fieldTypes n αs' τs')[k]) :
+    (hlenυ : υs.length = (T_d.fieldTypes n αs' τs' (T_d.emptyExistsArgs n)).length)
+    (hυs : ∀ k (hk : k < υs.length),
+      Compat D υs[k] (T_d.fieldTypes n αs' τs' (T_d.emptyExistsArgs n))[k]) :
     Compat D v₀ v₁ :=
   Compat.consAdt h₀ h₁ hdecl hαs hlenτ hτs hn rfl hlenυ hυs
 
@@ -182,8 +183,9 @@ theorem compat_consAdt_right' {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_
     (hlenτ : τs.length = τs'.length)
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hn : n < T_d.constructors.length)
-    (hlenυ : υs.length = (T_d.fieldTypes n αs' τs').length)
-    (hυs : ∀ k (hk : k < υs.length), Compat D υs[k] (T_d.fieldTypes n αs' τs')[k]) :
+    (hlenυ : υs.length = (T_d.fieldTypes n αs' τs' (T_d.emptyExistsArgs n)).length)
+    (hυs : ∀ k (hk : k < υs.length),
+      Compat D υs[k] (T_d.fieldTypes n αs' τs' (T_d.emptyExistsArgs n))[k]) :
     Compat D v₀ v₁ :=
   Compat.symm (compat_consAdt' h₁ h₀ hdecl hαs hlenτ hτs hn hlenυ hυs)
 
@@ -256,9 +258,10 @@ theorem evalOp_cons' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (htys : T_d.typeVars.length = τargs.length)
     (hwf : ∀ τ ∈ τargs, Value.WellFormed D Δ τ)
     (hops : EvalOp D Δ Γ Ω (.tuple ops) (.tuple υs) Ω')
-    (hlenf : υs.length = (T_d.fieldTypes n T_d.emptyLftArgs τargs).length)
+    (hlenf : υs.length =
+      (T_d.fieldTypes n T_d.emptyLftArgs τargs (T_d.emptyExistsArgs n)).length)
     (hcompat : ∀ k (hk : k < υs.length),
-      Compat D (T_d.fieldTypes n T_d.emptyLftArgs τargs)[k] υs[k]) :
+      Compat D (T_d.fieldTypes n T_d.emptyLftArgs τargs (T_d.emptyExistsArgs n))[k] υs[k]) :
     EvalOp D Δ Γ Ω op τ Ω' := by
   obtain ⟨Ωs, henvs, h0, hlast, htypes, hall⟩ := evalOp_tuple_inv hops
   exact EvalOp.cons hop hτ hdecl hn htys hwf henvs h0 hlast htypes hall rfl hlenf hcompat

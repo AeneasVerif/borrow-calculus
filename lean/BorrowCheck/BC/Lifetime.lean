@@ -539,6 +539,13 @@ noncomputable def LftCtx.extend (Γ : LftCtx) (βs : List Lifetime)
   Γ₁.killSet (Γ₁.live.filter (fun γ =>
     ∃ c ∈ C, c.shorter = some γ ∧ LftDead Γ₁ c.longer))
 
+/-- `Γ ∪ C`: extend `Γ` with the constraints `C` only, i.e. `Γ ∪ {[], C}`
+    (`LftCtx.extend` with no lifetime). Used by `Reorg-Forget-MutableBorrow`
+    (`doc/BC/12-reorganization.typ`). -/
+@[typst "lextendc" [true, true] false]
+noncomputable def LftCtx.extendConstraints (Γ : LftCtx) (C : Finset LftConstraint) : LftCtx :=
+  Γ.extend [] (C.toList.map (fun c => (⟨some c.shorter, some c.longer⟩ : LftOptConstraint)))
+
 /-- `Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}`: `Γ` extended with a fresh live lifetime `γ`
     placed below every live lifetime of `Γ` (the context `Γ'` of Subtype-FnPtr,
     `doc/BC/06-subtyping.typ`). -/

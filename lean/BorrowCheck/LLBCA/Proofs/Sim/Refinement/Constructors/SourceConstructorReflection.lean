@@ -38,10 +38,11 @@ private theorem snapshot_source_bound
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {bases : SnapTable} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
-    (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases) :
+    (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases)
+    (hanc : v.AnchorsHidden) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC v.toBC :=
   Value.cyclicSnapshot_constructor_reflection hD hw hv (toBC_allLive (hw.weak hD) hv rfl)
-    hw.toBC_V.1 hb (.refl rfl) (hw.shared_toBC hD) (.refl D _)
+    hw.toBC_V.1 hb (.refl rfl) (hw.shared_toBC hD hanc) (.refl D _)
 
 set_option maxRecDepth 4096
 
@@ -49,7 +50,8 @@ mutual
 theorem Value.source_constructor_reflection
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {τ₀ η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hl : τ₀.AllValidLifetimes Γ)
     (htable : Ω.SnapshotTable D Δ Γ bases)
     (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
@@ -58,12 +60,14 @@ theorem Value.source_constructor_reflection
   have hctx := htable.ctx
   subst hctx
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+  rw [hΓ] at hw
   have hv := hwf.allLive_of_envRead hr
+  rw [hΓ] at hv
   have hlc : τ₀.Closed := (himage.closed_iff hwf.declsWf).mp (hw.weak hwf.declsWf).toBC_closed
-  obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback hwf hacyc hr
+  obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback hwf hΓ hacyc hr
     (toBC_allLive (hw.weak hwf.declsWf) hv rfl) hl hlc himage hcf
-    (hw.shared_toBC hwf.declsWf) hs
-  exact .transRule (source_constructor_reflection_exact hwf hacyc hr htable hnew hc) ht
+    (hw.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref hr)) hs
+  exact .transRule (source_constructor_reflection_exact hwf hΓ hacyc hr htable hnew hc) ht
 termination_by (sizeOf v, 1)
 decreasing_by
   remove_invImage_assumptions
@@ -72,7 +76,8 @@ decreasing_by
 private theorem source_constructor_reflection_exact
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {η : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hΓ : Γ.extend Ω.hidden [] = Γ)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ v.toBC η) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true (Ω.alphaAt Γ pre)).toBC η := by
@@ -80,9 +85,13 @@ private theorem source_constructor_reflection_exact
   subst hctx
   have hD := hwf.declsWf
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+  rw [hΓ] at hw
   have hηF : η.WellFormed D Δ.toBC := hs.wellFormedWF hD hw
   have hv := hwf.allLive_of_envRead hr
-  have hb := hwf.toWellFormed.snapshot_bounds_read htable hr hv hwf.allLive
+  rw [hΓ] at hv
+  have hb := hwf.toWellFormed.snapshot_bounds_read (by rw [hΓ]; exact htable) hr
+    (by rw [hΓ]; exact hv) hwf.allLive
+  rw [hΓ] at hb
   have hmax := hs.toSharedCore hwf.declsWf hw
   have htov := toBC_allLive (hw.weak hwf.declsWf) hv rfl
   have keep (ho : v.toBC.CurrentRefinementOpaque) :
@@ -90,7 +99,7 @@ private theorem source_constructor_reflection_exact
         (v.cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre)).toBC η := by
     have he := hcf.eq_of_opaque ho
     rw [he]
-    exact snapshot_source_bound hwf.declsWf hw hv hb
+    exact snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
   cases v with
   | lit tag l =>
       cases tag with
@@ -103,14 +112,14 @@ private theorem source_constructor_reflection_exact
               have he := source_refines_symbolic_or_conditional_eq hcf
                 (.inl ⟨s, l.toBC, by simp only [Value.toBC]⟩)
               rw [he]
-              exact snapshot_source_bound hwf.declsWf hw hv hb
+              exact snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
   | ifThenElse s b child τ_i_0 other =>
       have he := source_refines_symbolic_or_conditional_eq hcf (by
         cases b with
         | false => exact .inr ⟨s, other, child.toBC, by simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]⟩
         | true => exact .inr ⟨s, child.toBC, other, by simp only [Value.toBC, ↓reduceIte]⟩)
       rw [he]
-      exact snapshot_source_bound hwf.declsWf hw hv hb
+      exact snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
   | var a child => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | bot child τ => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | fnPtr f τs τ_fn =>
@@ -130,7 +139,7 @@ private theorem source_constructor_reflection_exact
       have hcw : child.WellFormed D Δ bases.ctx (Ω.alphaAt bases.ctx pre) true := hw
       have hchild := (child.sharedCore_shared D Δ _ hcw).trans hwf.declsWf hcw hcurrent
       have hread : Read (.box child) [PathElem.deref] child := .derefBox rfl rfl (.base rfl rfl)
-      have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+      have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
         htable hchild hc
       rw [Env.alphaAt_append' hr] at hbound
       simp only [Value.alphaAt] at hbound
@@ -152,7 +161,7 @@ private theorem source_constructor_reflection_exact
             hwf.declsWf hw.2.2.2.1 hcurrent
           have hread : Read (.mutBorrow ℓ a₀ (some a) p₀ p child) [PathElem.deref] child :=
             .derefMutBorrow rfl rfl (.base rfl rfl)
-          have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+          have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
             htable hchild hc
           rw [Env.alphaAt_append' hr] at hbound
           simp only [Value.alphaAt] at hbound
@@ -164,6 +173,9 @@ private theorem source_constructor_reflection_exact
           simp only [BC.Value.CurrentRefinementOpaque, Value.toBC,
             Option.pure_def, Option.bind_eq_bind, Option.bind_none])
       | some a => exact (hw.2.1.not_live hv.1).elim
+  | pinnedMutBorrow ℓ a₀ τ_p_0 p c child =>
+      exact keep (by
+        simp only [BC.Value.CurrentRefinementOpaque, Value.toBC])
   | shrBorrow ℓ a₀ initial α current =>
       cases α with
       | none => exact keep (by
@@ -234,7 +246,7 @@ private theorem source_constructor_reflection_exact
                 hwf.declsWf hw.2.2.2.1 hcurrent
               have hread : Read (.resLoan true ℓ a₀ (some α) p child true b₀ β f ts) [PathElem.loan] child :=
                 .resLoan rfl rfl (.base rfl rfl)
-              have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+              have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
                 htable hchild hc
               rw [Env.alphaAt_append' hr] at hbound
               simp only [Value.alphaAt] at hbound
@@ -318,7 +330,7 @@ private theorem source_constructor_reflection_exact
           have hchild := (child.sharedCore_shared D Δ _ hcw).trans hwf.declsWf hcw hn
           have hread : Read (.fakeMutLoan none child) [PathElem.loan] child :=
             .fakeMutLoan rfl rfl (.base rfl rfl)
-          have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+          have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
             htable hchild hc
           rw [Env.alphaAt_append' hr] at hbound
           simp only [Value.alphaAt] at hbound
@@ -332,7 +344,7 @@ private theorem source_constructor_reflection_exact
       | false =>
           simp only [Value.toBC] at hcf
           have hchild := (child.sharedCore_shared D Δ _ hw.2).trans hwf.declsWf hw.2 hmax
-          have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+          have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
             htable hchild hcf
           rw [Env.alphaAt_append' hr] at hbound
           simp only [Value.alphaAt] at hbound
@@ -342,7 +354,7 @@ private theorem source_constructor_reflection_exact
           obtain ⟨new, rfl, hc⟩ := hcf.shrLoan_inv
           have hn := BC.SubtypeM.transRule hmax (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
           have hchild := (child.sharedCore_shared D Δ _ hw.2).trans hwf.declsWf hw.2 hn
-          have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+          have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
             htable hchild hc
           rw [Env.alphaAt_append' hr] at hbound
           simp only [Value.alphaAt] at hbound
@@ -370,7 +382,7 @@ private theorem source_constructor_reflection_exact
                   (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl rfl))
               have hread : Read (.activatedResLoan none p c none f child) [PathElem.loan] child :=
                 .activatedResLoan rfl rfl (.base rfl rfl)
-              have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)
+              have hbound := Value.source_constructor_reflection hwf hΓ hacyc (hr.append hread)
                 hv.2.2.2.2.2 htable hold hchild hc
               rw [Env.alphaAt_append' hr] at hbound
               simp only [Value.alphaAt] at hbound
@@ -395,7 +407,9 @@ private theorem source_constructor_reflection_exact
             (by simpa only [Value.toBC] using (hw.weak hwf.declsWf).toBCWF)).1 bases.ctx
             (toBC_allLive (hw.weak hwf.declsWf) hv (by simp only [Value.toBC]))
           have htyped := hw.2.2.toSharedRec
-          have hhold := (hw.2.1.shared_toBC hwf.declsWf).trans hwf.declsWf hw.2.1 htyped
+          have hhold := (hw.2.1.shared_toBC hwf.declsWf (hwf.anchorsHidden_read_selfref
+            (hr.append (Read.activatedResBorrow rfl rfl (.base rfl rfl))))).trans
+            hwf.declsWf hw.2.1 htyped
           simp only [Value.sharedCore] at hmax
           have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).trans hwf.declsWf hw.2.1 hmax
           have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes bases.ctx :=
@@ -405,7 +419,7 @@ private theorem source_constructor_reflection_exact
             hwf.declsWf hw.2.1 hv.2.2.1 hhold hlold htargetLive hchildRB
           have hread : Read (.activatedResBorrow α p (some β) f child) [PathElem.loan] child :=
             .activatedResBorrow rfl rfl (.base rfl rfl)
-          have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)
+          have hbound := Value.source_constructor_reflection hwf hΓ hacyc (hr.append hread)
             hlold htable htyped hchild (.mutBorrow hc)
           rw [Env.alphaAt_append' hr] at hbound
           simp only [Value.alphaAt] at hbound
@@ -444,20 +458,20 @@ private theorem source_constructor_reflection_exact
         exact hh
       have hread : Read (.tuple vs) [PathElem.field i] vs[i] :=
         .fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
-      have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+      have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
         htable hchild hcfchild
       rw [Env.alphaAt_append' hr, Value.alphaAt_fieldTuple hiv] at hbound
       simp only [List.getElem_map]
       rw [Values.cyclicSnapshot_get bases true _ vs i hiv]
       exact hbound
-  | adt T n cons as args vs =>
-      have hcoreW := ((Value.adt T n cons as args vs).sharedCore_shared D Δ _ hw).wellFormed
+  | adt T n cons as args vs ηs ζ φ =>
+      have hcoreW := ((Value.adt T n cons as args vs ηs ζ φ).sharedCore_shared D Δ _ hw).wellFormed
         hwf.declsWf hw
       have hcoreCl := (hw.weak hwf.declsWf).sharedCore_closed
       have hcoreF := (hw.weak hwf.declsWf).sharedCore_wf hwf.declsWf
-      simp only [Value.sharedCore] at hmax hcoreW hcoreCl hcoreF
       cases cons with
       | true =>
+          simp only [Value.sharedCore_adt_true] at hmax hcoreW hcoreCl hcoreF
           simp only [Value.toBC] at hcf
           obtain ⟨fields, rfl, hlen, hc⟩ := hcf.cons_inv
           obtain ⟨_, _, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreF
@@ -472,15 +486,15 @@ private theorem source_constructor_reflection_exact
           have hiκ : i < (vs.map (Value.sharedCore D)).length := by simp only [List.length_map]; omega
           have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx (vs[i].sharedCore D) fields[i] := by
             simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
-          have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw.2.1 i hiv)).trans
-            hwf.declsWf (Values.WellFormed.get hw.2.1 i hiv) hcurrent
+          have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw.adt_values i hiv)).trans
+            hwf.declsWf (Values.WellFormed.get hw.adt_values i hiv) hcurrent
           have hcfchild : BC.SourceConstructorRefines D bases.ctx vs[i].toBC fields[i] := by
             have hh := hc i (by simpa only [List.length_map] using hiv) hif
             simp only [List.getElem_map] at hh
             exact hh
-          have hread : Read (.adt T n true as args vs) [PathElem.field i] vs[i] :=
+          have hread : Read (.adt T n true as args vs ηs ζ φ) [PathElem.field i] vs[i] :=
             .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
-          have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
+          have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
             htable hchild hcfchild
           rw [Env.alphaAt_append' hr, Value.alphaAt_fieldAdt hiv] at hbound
           simp only [List.getElem_map]
@@ -489,15 +503,31 @@ private theorem source_constructor_reflection_exact
       | false =>
           cases as with
           | none =>
-              obtain ⟨⟨Td, hT, hshape, hrest⟩, htail⟩ := hw
+              obtain ⟨Td, hT, hshape, -⟩ := hw
               cases hshape.mpr rfl
           | some as =>
               simp only [Value.toBC, coeLft_eq_map] at hcf
               simp only [Value.toBC, coeLft_eq_map] at htov
-              rcases hcf.adt_inv with he | ⟨c, fields, Td, he, hT, hidx, hlen, hc⟩
+              rcases hcf.adt_inv with he | ⟨c, fields, Td, he, hT, hidx, hex, hlen, hc⟩
               · rw [he]
-                simpa only [Value.toBC, coeLft_eq_map] using snapshot_source_bound hwf.declsWf hw hv hb
+                simpa only [Value.toBC, coeLft_eq_map] using snapshot_source_bound hwf.declsWf hw hv hb (hwf.anchorsHidden_read_selfref hr)
               · subst η
+                have hanc := hwf.anchorsHidden_read_selfref hr
+                obtain ⟨Td'', hT'', -, -, -, hn'', -, hnc, -⟩ := id hw
+                cases hT.unique hT''
+                cases ηs with
+                | cons η ηs =>
+                    exfalso
+                    rw [Value.sharedCore_adt_hidden, coeLft_eq_map] at hmax hcoreF
+                    obtain ⟨-, Td₀, hT₀, hone, -, hex₀, -⟩ :=
+                      hmax.folded_cons_components hwf.declsWf hcoreF
+                    cases hT.unique hT₀
+                    have hn0 : n = 0 := by omega
+                    subst n
+                    simp [hex₀] at hnc
+                | nil =>
+                obtain rfl : ζ = none := hanc.1
+                simp only [Value.sharedCore_adt_nil] at hmax hcoreW hcoreCl hcoreF
                 obtain ⟨_, hn, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreF
                 subst c
                 simp only [map_toFree?_map_ofOpt] at hlen hc
@@ -505,14 +535,16 @@ private theorem source_constructor_reflection_exact
                     (vs[i].cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre)).toBC.WellFormed
                       D Δ.toBC := by
                   intro i hiv
-                  have hread : Read (.adt T n false (some as) args vs) [PathElem.field i] vs[i] :=
+                  have hread : Read (.adt T n false (some as) args vs [] none φ) [PathElem.field i] vs[i] :=
                     .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
                   have h := ((vs[i].cyclicSnapshot_wellFormed true hD (hw.read_at hread).to_allowDead
                     (hb.subread hread) (fun _ => rfl)).weak hD).toBCWF
                   rwa [Value.alphaAt_fieldAdt hiv] at h
-                obtain ⟨⟨Td', hT', hshape, hαs, hτs, hidx', htyped⟩, hvalues, hhead⟩ := hw
+                obtain ⟨Td', hT', hshape, hαs, hτs, hidx', -, -, hlenV, hcompat, htypes, hvalues,
+                  hhead⟩ := hw
                 cases hT.unique hT'
-                obtain ⟨hlenV, hcompat, htypes⟩ := htyped (Td.fieldTypes n as args) rfl
+                simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil,
+                  BC.LftCtx.kill] at hlenV htypes
                 have hn : vs.length = fields.length := hlenV.trans hlen
                 simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_or, Bool.not_false, Bool.true_and, ↓reduceIte]
                 refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
@@ -521,7 +553,7 @@ private theorem source_constructor_reflection_exact
                 intro i hi
                 have hiv : i < vs.length := by simpa only [List.length_map,
                   SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
-                have hib : i < (Td.fieldTypes n as args).length := by omega
+                have hib : i < (Td.fieldTypes n as args []).length := by omega
                 have hif : i < fields.length := by omega
                 have hiκ : i < (vs.map (Value.sharedCore D)).length := by
                   simp only [List.length_map]; omega
@@ -529,14 +561,14 @@ private theorem source_constructor_reflection_exact
                   simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
                 have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hvalues i hiv)).trans
                   hwf.declsWf (Values.WellFormed.get hvalues i hiv) hcurrent
-                have hold := (htypes rfl i hiv hib).toSharedRec
+                have hold := (htypes trivial i hiv hib).toSharedRec
                 have htov' := BC.Value.AllValidLifetimes_adt.mp htov
                 have hlfield := BC.TypeDecl.fieldTypes_allLive hwf.declsWf hT
                   (fun α hα => BC.LftLiveOptV_ofOpt.mp (htov'.1 _ (List.mem_map_of_mem hα)))
-                  htov'.2 _ (List.getElem_mem hib)
-                have hread : Read (.adt T n false (some as) args vs) [PathElem.field i] vs[i] :=
+                  htov'.2 _ (γs := []) (fun _ hγ => by simp at hγ) (List.getElem_mem hib)
+                have hread : Read (.adt T n false (some as) args vs [] none φ) [PathElem.field i] vs[i] :=
                   .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
-                have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)
+                have hbound := Value.source_constructor_reflection hwf hΓ hacyc (hr.append hread)
                   hlfield htable hold hchild (hc i hib hif)
                 rw [Env.alphaAt_append' hr, Value.alphaAt_fieldAdt hiv] at hbound
                 have hreal := bases.realizeAt_realized true (Ω.alphaAt bases.ctx pre) T n false
@@ -556,6 +588,38 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiv)
       omega
 end
+
+/-- `Value.source_constructor_reflection` from facts in `Γ` and a snapshot table in
+    `Γ ∪ {hidden(Ω), ∅}`: the reflection runs in `Γ ∪ {hidden(Ω), ∅}`, where the local
+    well-formedness of the bindings holds, and its result is lowered to `Γ`. -/
+theorem Value.source_constructor_reflection_lower
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {bases : SnapTable} {pre : Path} {v : Value} {τ₀ η : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hr : EnvRead Ω pre v) (hl : τ₀.AllValidLifetimes Γ)
+    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases)
+    (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
+    (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ τ₀ η) :
+    BC.SharedSubtype D Δ.toBC Γ
+      (v.cyclicSnapshot bases true (Ω.alphaAt (Γ.extend Ω.hidden []) pre)).toBC η := by
+  have hD := hwf.declsWf
+  have hww := Env.wellFormed_read_at hwf.bindingsWf hr hD
+  have hwtv := toBC_allLive (hww.weak hD) (hwf.allLive_read_selfref hr) rfl
+  have hwtc := (hww.weak hD).toBC_closed
+  have hτc : τ₀.Closed := (himage.closed_iff hD).mp hwtc
+  have hlive : ∀ a, BC.LftLive Γ a → BC.LftLive (Γ.extend Ω.hidden []) a :=
+    fun _ ha => BC.LftCtx.live_extend_nil ha
+  have hτF : τ₀.WellFormed D Δ.toBC := himage.wf_fwd hD (hww.weak hD).toBCWF
+  have hηF : η.WellFormed D Δ.toBC := hs.wellFormedWF hD hww
+  have hsH := (hwf.sharedRead_selfref hr).2.2 η ((hcf.initial_support hD hτF).1 Γ hl)
+    (BC.Value.WellFormed.closed _ hηF) hs
+  have hreflect := Value.source_constructor_reflection (hwf.extend_hidden hX)
+    (BC.LftCtx.extend_hidden_idem Γ Ω) hacyc hr
+    (BC.Value.AllValidLifetimes.monoLive hlive hl) htable
+    (BC.SharedSubtype.extend_nil_of_valid (X := Ω.hidden) hD hwtv hl
+      (hww.weak hD).toBCWF.toL hwtc hτc himage) hsH (hcf.mono_live hlive)
+  exact hreflect.mono (BC.Ctx.Le.extend_nil Γ _)
 
 end BorrowCheck.LLBCA
 

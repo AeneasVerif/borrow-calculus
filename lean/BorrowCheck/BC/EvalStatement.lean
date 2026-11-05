@@ -51,6 +51,68 @@ def Outcome.lift : Outcome → Option Outcome
   | .state (.continue 0) _ _ => none
   | .state (.continue (n + 1)) Γ Ω => some (.state (.continue n) Γ Ω)
 
+/-! ### Paths with no shared borrow or loan
+
+See `doc/BC/14-statements.typ` (*No shared place*). The reference defines
+`no_shared` by equations, which do not cover the projections the path judgements
+cannot take and whose lifetimes range over optional *free* lifetimes
+(`doc/BC/01-grammar.typ`, ⚠ Convention). It is mechanized as an inductive
+judgement with one constructor per equation whose right-hand side is not `false`
+(none for the `false` equations), so that the cases the equations do not define
+are not derivable. -/
+
+/-- `no_shared(τ, Π)`: the projections `Π` from a value of type `τ` dereference no
+    shared borrow and enter no shared loan. -/
+@[rules "No shared borrow or loan along a path", "NoShared",
+  typst "pnoshared" [true, true] false]
+inductive NoShared : Value → PathElems → Prop where
+  | empty : ∀ {τ : Value} {projs : PathElems},
+      projs = [] →
+      NoShared τ projs
+  | box : ∀ {v τ : Value} {projs Pi : PathElems},
+      v = .box τ →
+      projs = .deref :: Pi →
+      NoShared τ Pi →
+      NoShared v projs
+  | mutBorrow : ∀ {v : Value} {α : Option Lifetime} {τ_p τ_c : Value}
+      {projs Pi : PathElems},
+      v = .mutBorrow α τ_p τ_c →
+      projs = .deref :: Pi →
+      NoShared τ_c Pi →
+      NoShared v projs
+  | mutLoan : ∀ {v τ : Value} {α : Option Lifetime} {projs Pi : PathElems},
+      v = .mutLoan α τ →
+      projs = .loan :: Pi →
+      NoShared τ Pi →
+      NoShared v projs
+  | resLoan : ∀ {v τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+      {projs Pi : PathElems},
+      v = .resLoan α τ_p τ_c β τ_f →
+      projs = .loan :: Pi →
+      NoShared τ_c Pi →
+      NoShared v projs
+  | fieldTuple : ∀ {v τ_i : Value} {τs : List Value} {i : Nat} {projs Pi : PathElems},
+      v = .tuple τs →
+      τs[i]? = some τ_i →
+      projs = .field i :: Pi →
+      NoShared τ_i Pi →
+      NoShared v projs
+  | fieldCons : ∀ {v υ_f : Value} {T : String} {n : Nat} {τs υs : List Value} {f : Nat}
+      {projs Pi : PathElems},
+      v = .cons T n τs υs →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      NoShared υ_f Pi →
+      NoShared v projs
+
+/-- `no_shared(Ω, π) ::= no_shared(Ω[i], Π)` for `π = (i, Π)`. -/
+@[rules_ext NoShared "NoShared", typst "pnoshared" [true, true] false]
+inductive EnvNoShared (Ω : Env) (π : Path) : Prop where
+  | base : ∀ {τ : Value},
+      Ω.lookup π.pos = some τ →
+      NoShared τ π.projs →
+      EnvNoShared Ω π
+
 /-! ### Statement and block evaluation
 
 `EvalStmt` and `EvalBlock` are mutually defined: a `loop`, a `switch` and a
@@ -137,9 +199,12 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalBlock D Δ Γ Ω b_l Out_l →
       Out_l ⊆ Out →
       EvalStmt D Δ Γ Ω s Out
-  /-- Eval-Match-Adt: refine an exact folded ADT view in every branch. -/
+  /-- Eval-Match-Adt: refine an exact folded ADT view in every branch, after
+      instantiating the existential lifetimes of the constructor of the branch
+      with fresh lifetimes `γ⃗_k`. -/
   | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
       {p π T τs T_d branches} {αs : List (Option Lifetime)}
+      {γs : Nat → List Lifetime} {Γs : Nat → LftCtx}
       {Ωs : Nat → Env} {outs : Nat → Set Outcome},
       s = .match p branches →
       EnvAccess Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π →
@@ -147,9 +212,15 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ k ∈ branches, k < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, n ∈ branches) →
       (∀ k b, branches[k]? = some b →
-        EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
+        Fresh (T_d.ctorExists k).length (γs k) Γ.lifetimes) →
       (∀ k b, branches[k]? = some b →
-        EvalBlock D Δ Γ (Ωs k) b (outs k)) →
+        Γs k = Γ.extend (γs k) []) →
+      (∀ k b, branches[k]? = some b →
+        T_d.ctorExists k ≠ [] → EnvNoShared Ω π) →
+      (∀ k b, branches[k]? = some b →
+        EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs ((γs k).map some))) (Ωs k)) →
+      (∀ k b, branches[k]? = some b →
+        EvalBlock D Δ (Γs k) (Ωs k) b (outs k)) →
       (∀ k b, branches[k]? = some b → outs k ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Loop -/
@@ -328,6 +399,14 @@ attribute [docRule "CallPtr"] EvalStmt.callPtr
 attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq"] EvalBlock.seq
+attribute [docRule "Empty"] NoShared.empty
+attribute [docRule "Box"] NoShared.box
+attribute [docRule "MutableBorrow"] NoShared.mutBorrow
+attribute [docRule "MutableLoan"] NoShared.mutLoan
+attribute [docRule "ReservedLoan"] NoShared.resLoan
+attribute [docRule "FieldTuple"] NoShared.fieldTuple
+attribute [docRule "FieldCons"] NoShared.fieldCons
+attribute [docRule "Base"] EnvNoShared.base
 
 attribute [typst "runit"] Result.unit
 attribute [typst "rreturn"] Result.return

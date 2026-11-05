@@ -207,6 +207,18 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
             (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
           exact (List.cons_eq_cons.mp this).2)
       simp [Value.dissolveAt, hstep]
+  | @pinnedMutBorrow v v_n out v_cur v'_cur ℓ α₀ τ_p_0 τ_p τ_c projs Pi
+      hv hprojs hout hinner ih =>
+      subst hv
+      subst hprojs
+      subst hout
+      have hstep := ih
+        (fun hread => himage (.pinnedMutBorrow rfl rfl hread))
+        (fun hread hpre => by
+          have := hthrough (.pinnedMutBorrow rfl rfl hread)
+            (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
+          exact (List.cons_eq_cons.mp this).2)
+      simp [Value.dissolveAt, hstep]
   | @cyclicMutBorrow v v_n out v_c v'_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c projs Pi
       hv hprojs hout hinner ih =>
       subst hv
@@ -283,7 +295,7 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
           exact (List.cons_eq_cons.mp this).2)
       simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
         List.map_set, hstep, Values.set_dissolveAt_self hlookup]
-  | @fieldAdt v v_n out υ_f υ' T n? cons αs τs υs f projs Pi
+  | @fieldAdt v v_n out υ_f υ' T n? cons αs τs υs _ _ _ f projs Pi
       hv hlookup hprojs hout hinner ih =>
       subst hv
       subst hprojs
@@ -775,7 +787,8 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       subst hout
       obtain ⟨Α_out, hwfOut, hoccOut⟩ := hwfOut
       have hresult :=
-        Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut hvf
+        Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut
+          (hvf.monoLive fun _ h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h))
           (hval.read hroot)
       exact ⟨⟨_, hresult.wellFormed.to_allowDead hwf.declsWf⟩,
         fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
@@ -797,6 +810,23 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         cases hcapa
       · rw [hnoShr] at hcapa
         cases hcapa
+  | derefPinnedMutBorrow hsource hP hallow hinner ih =>
+      subst hsource
+      rcases hallow with himmut | ⟨γ, hk, hle⟩
+      · rw [himmut] at hcapa
+        cases hcapa
+      · subst hk
+        have heq : Capa.deref δ = Capa.deref _ := hcapa
+        injection heq with hγ
+        subst hγ
+        refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+          (Or.inr ⟨_, hcapa.symm⟩) ?_
+        obtain ⟨out', π', hpe', hpres⟩ :=
+          ih (hroot.append (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
+            (.outer rfl) (pre' ++ [PathElem.deref]) hcapa
+        refine ⟨out', π', ?_, hpres⟩
+        simp only [Value.dissolveAt]
+        exact .derefPinnedMutBorrow rfl hP (Or.inr ⟨_, rfl, hle⟩) hpe'
   | derefMutBorrowDerefCapa hsource hP hk hle hinner ih =>
       subst hsource
       subst hk
@@ -937,7 +967,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       simp only [Value.dissolveAt]
       refine .fieldTuple rfl ?_ hP hpe'
       simp [Values.dissolveAt_eq_map, List.getElem?_map, hlookup]
-  | @fieldAdt πc π'c vc υ_fc v'c T n? cons αs τsc υs fi Pc Qc capac
+  | @fieldAdt πc π'c vc υ_fc v'c T n? cons αs τsc υs _ _ _ fi Pc Qc capac
       hsource hlookup hP hinner ih =>
       subst hsource
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
@@ -970,7 +1000,8 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       EnvRead Ω₂ π' (.shrBorrow ℓ α₀ τ₀ α' τ') →
-      BC.LftLive Γ α₀) :
+      BC.LftLive Γ α₀)
+    (hhidLive : ∀ x ∈ Ω.hidden, x ∈ Γ.live) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -990,12 +1021,15 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     hcorr.sharedLoanTarget hloans husable
   have hrootLoan := hloans.append (.shrLoan rfl rfl (.base rfl rfl))
   have hwfl := Env.wellFormed_read_at hwf.bindingsWf hrootLoan hwf.declsWf
+  rw [BC.LftCtx.extend_nil_of_live hhidLive] at hwfl
   refine ⟨π_l', vis_t, γ, v_l', hloan', .trans hα₀β hβγ, ?_⟩
   cases hvcorr with
   | outer heq =>
       subst heq
       have hresult := Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfl
-        (Env.dissolve_occ_of_read hwf hloan hrootLoan) hvf (hval.read hrootLoan)
+        (Env.dissolve_occ_of_read hwf hloan hrootLoan)
+        (hvf.monoLive fun _ h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h))
+        (hval.read hrootLoan)
       exact hresult.sharedView (BC.Ctx.Le.refl Γ) hshared
   | inner _ _ hsteps' =>
       exact hsteps'.sharedSubtype hwf.declsWf ⟨_, hwfl⟩ hshared

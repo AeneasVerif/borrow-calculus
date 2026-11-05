@@ -401,7 +401,7 @@ private theorem source_statement_step
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
-          obtain ⟨cons, αs, τs', vs, π_v, hplace⟩ :=
+          obtain ⟨cons, αs, τs', vs, π_v, ζ, φ, hplace⟩ :=
             source_matchPlace_cons hinj hinv hacc_a hlayout
           rw [← hbfixed] at hbody
           have hsmall : BC.Statement.blockRank b <
@@ -411,17 +411,17 @@ private theorem source_statement_step
             hBlocks b hsmall hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
               hsig hw hinv (.inl hb) hv hsaved hbody
-          refine ⟨out, .match
+          refine ⟨out, evalStmt_match_unhidden
             (branches := branches.map (BC.Block.subst σ))
             ?_ hplace ?_ (.refl rfl) hebody,
             hresult.mono hout⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
           · exact BC.PartialMap.getElem?_map_of_getElem? hget
-      | matchAdt he hacc hdecl hbounds hcover hwrites hbodies hout =>
+      | matchAdt he hacc hdecl hbounds hcover hfresh hΓs hnoshared hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T ts T_d αs Ωs outs
+          rename_i π T ts T_d αs γs Γs Ωs outs
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
@@ -433,7 +433,7 @@ private theorem source_statement_step
             exact BC.LftVar.map_rename_ofOpt _ a
           rw [hαs] at hlayout
           obtain ⟨ts_a, hlen, rfl, hargs⟩ := hlayout.adt_right
-          obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
+          obtain ⟨c, cons, αs', τs', vs, π_v, ηs, ζ, φ, hc, hplace, hηs, hbranch⟩ :=
             source_match_folded (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl
           obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp (hcover c hc)
           obtain ⟨η, hη⟩ := exists_namespace_permutation hinj₀
@@ -446,12 +446,26 @@ private theorem source_statement_step
             apply Finset.mem_union_right
             exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
               (Or.inr ⟨a, ha, hs⟩)
+          by_cases hexc : T_d.ctorExists c = []
+          swap
+          · /- TODO(selfref): Eval-Match-Adt reveals the existential lifetimes `γ⃗_c` of the
+               selected constructor as fresh lifetimes (`Γ_c = Γ ∪ {γ⃗_c, ∅}`). The LLBCα
+               match does not represent existential lifetimes yet, so this branch (in a
+               function body) needs the LLBCα design for self-referential types. -/
+            sorry
+          obtain rfl := hηs hexc
+          have hγ : γs c = [] := List.eq_nil_of_length_eq_zero (by
+            have h := (hfresh c b hget).1
+            rwa [hexc, List.length_nil] at h)
+          have hΓc : Γs c = _ := hΓs c b hget
+          rw [hγ, BC.LftCtx.extend_nil_nil] at hΓc
           have hwrite := hwrites c b hget
+          rw [hγ, List.map_nil] at hwrite
           obtain ⟨Ω_a', hwrite_a, hlayout_a, hw'⟩ :=
             source_folded_branch ν₀ σ η himages hD (fun x _ => ht.closed x) hdecl hc hw hacc
               (envAccess_wellFormed (actual_source_wellFormed hinv ν) hacc_a)
               hlen hargs hb hwrite
-          obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hwrite_a
+          obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hexc hwrite_a
           have hagree' : NamespaceAgrees (imported ∪ ∅) ν₀ ν' :=
             fun s hs => (ha' s hs).trans (hagree s hs)
           have hsubset : (Ωs c).symbols ⊆ Ω_s.symbols :=
@@ -473,6 +487,7 @@ private theorem source_statement_step
               BC.Statement.rank (BC.Statement.match p branches) :=
             BC.Statement.blockRank_lt_match_branch hget
           have hbody := hbodies c b hget
+          rw [hΓc] at hbody
           rw [← hbfixed] at hbody
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks b hsmall hinj₀ hn' hagree' himported
@@ -482,7 +497,7 @@ private theorem source_statement_step
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           have hfinal := SourceResult.recheck himported hroot
             (hresult.mono (hout c b hget))
-          refine ⟨out, .match
+          refine ⟨out, evalStmt_match_unhidden
             (branches := branches.map (BC.Block.subst σ))
             ?_ hplace ?_ (href.toRaw hD hinv) hebody, hfinal.prepend hf'⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]

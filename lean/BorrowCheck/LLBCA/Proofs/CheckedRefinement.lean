@@ -17,17 +17,25 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- Check one complete replacement against the source `Ω`. The root is strict;
-    named payloads retain their stronger frozen check through `WellFormed`. -/
+    named payloads retain their stronger frozen check through `WellFormed`. As in the
+    simulation invariant, the local checks, the links and the droppability of an anonymous
+    binding are stated in `Γ ∪ {hidden(Ω), ∅}`, and an outer-frame replacement keeps the
+    lifetimes BC sees, and the initial lifetimes, frozen whenever the replaced value had them
+    frozen (`outer_frozen`). The last three checks keep `hidden_wf`. -/
 @[typst "pcheckbinding" [true, true, true, true, true, true] false]
 def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (i : Nat) (v' : Value) : Prop :=
   ∃ b v, Ω.bindings[i]? = some (b, v) ∧
-    v'.WellFormed D Δ Γ ∅ false ∧
-    v'.AllValidLifetimes Γ ∧
-    v'.MutBorrowLinked D Δ Γ Ω ∧
-    v'.SharedBorrowLinked D Δ Γ Ω ∧
-    (b = .anon → Forgettable D Δ Γ ∅ false v') ∧
-    (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ)
+    v'.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ false ∧
+    v'.AllValidLifetimes (Γ.extend Ω.hidden []) ∧
+    v'.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω ∧
+    v'.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω ∧
+    (b = .anon → Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v') ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      v.toBC.lifetimes ∪ v.initLfts ⊆ Γ.frozen →
+      v'.toBC.lifetimes ∪ v'.initLfts ⊆ Γ.frozen) ∧
+    v'.hidden = v.hidden ∧ v'.AnchorsHidden ∧
+    (∀ x, b = .named x → Ω.hidden.toFinset ∩ v'.toBC.lifetimes = ∅)
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/
@@ -41,7 +49,7 @@ def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
       BC.LftDead Γ α ∧ CurrentViewSpine Γ v Pi w
   | .tuple vs, .field f :: Pi, w =>
       ∃ h : f < vs.length, CurrentViewSpine Γ vs[f] Pi w
-  | .adt _ _ true _ _ vs, .field f :: Pi, w =>
+  | .adt _ _ true _ _ vs _ _ _, .field f :: Pi, w =>
       ∃ h : f < vs.length, CurrentViewSpine Γ vs[f] Pi w
   | _, _, _ => False
 
@@ -51,7 +59,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
-      Subtype D Δ Γ ∅ Ω.loanSet v v' →
+      Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet v v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'
@@ -60,8 +68,8 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α : Option Lifetime},
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ →
+      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) τ'₀ τ₀ →
+      BC.SharedSubtype D Δ.toBC (Γ.extend Ω.hidden []) τ'₀ τ →
       Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
@@ -80,9 +88,9 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectRefine D Δ Γ Ω Ω'
   | cyclic : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
-      CyclicRepr D Δ Γ v v' →
+      CyclicRepr D Δ (Γ.extend Ω.hidden []) v v' →
       CheckBinding D Δ Γ Ω i v' →
-      CyclicPairs D Δ Γ v' →
+      CyclicPairs D Δ (Γ.extend Ω.hidden []) v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'
 

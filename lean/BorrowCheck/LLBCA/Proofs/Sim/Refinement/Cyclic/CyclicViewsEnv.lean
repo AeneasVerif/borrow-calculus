@@ -20,7 +20,7 @@ def CyclicRepr.SpineVis : Value → Value → Prop
       CyclicRepr.SpineVis c d
   | .tuple vs, .tuple ws =>
       ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), CyclicRepr.SpineVis vs[i] ws[i]
-  | .adt _ _ true _ _ vs, .adt _ _ _ _ _ ws =>
+  | .adt _ _ true _ _ vs _ _ _, .adt _ _ _ _ _ ws _ _ _ =>
       ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), CyclicRepr.SpineVis vs[i] ws[i]
   | _, _ => True
 termination_by v => sizeOf v
@@ -51,7 +51,8 @@ theorem CyclicRepr.SpineVis.refl (v : Value) : CyclicRepr.SpineVis v v := by
           have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
           exact CyclicRepr.SpineVis.refl vs[i]
       | false => simp only [CyclicRepr.SpineVis]
-  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
   | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr => simp only [CyclicRepr.SpineVis]
 termination_by sizeOf v
@@ -229,8 +230,8 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
       cases he
       exact .some ⟨rfl, hc⟩
   case h_18 | h_19 | h_20 | h_22 => exact .none
-  case h_23 | h_24 => exact .none
-  case h_25 => cases h
+  case h_23 | h_24 | h_25 => exact .none
+  case h_26 => cases h
 
 theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CyclicRepr D Δ Γ_s v w)
@@ -264,7 +265,8 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lf
   case h_18 | h_19 | h_20 | h_22 => rfl
   case h_23 => rfl
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_25 => rfl
+  case h_26 => cases h
 
 theorem Env.CyclicRepr.directBorrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
@@ -348,6 +350,11 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefMutBorrow rfl rfl hk he, ho⟩
+  | derefPinnedMutBorrow hv hp hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .derefPinnedMutBorrow rfl rfl hk he, ho⟩
   | derefMutBorrowDerefCapa hv hp hk hle hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert
@@ -396,7 +403,7 @@ theorem Env.CyclicRepr.placeEval
       exact ⟨out', .fieldTuple rfl hget' rfl he, ho⟩
   | fieldAdt hv hget hp hr ih =>
       subst_vars
-      obtain ⟨q, αs', cs, rfl, hq, hcs⟩ := hrel.invert
+      obtain ⟨q, αs', cs, _, _, rfl, hq, hcs, -⟩ := hrel.invert
       obtain ⟨c, hget', hc⟩ := hcs.lookup hget
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
@@ -472,6 +479,11 @@ theorem Env.CyclicRepr.placeEval_back
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .derefMutBorrow rfl rfl hk he⟩
+  | derefPinnedMutBorrow hv hp hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .derefPinnedMutBorrow rfl rfl hk he⟩
   | derefMutBorrowDerefCapa hv hp hk hle hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
@@ -520,7 +532,7 @@ theorem Env.CyclicRepr.placeEval_back
       exact ⟨out', .fieldTuple rfl hget' rfl he⟩
   | fieldAdt hv hget hp hr ih =>
       subst_vars
-      obtain ⟨q, αs', cs, rfl, hq, hcs⟩ := hrel.invert_back
+      obtain ⟨q, αs', cs, _, _, rfl, hq, hcs, -⟩ := hrel.invert_back
       obtain ⟨c, hget', hc⟩ := hcs.lookup_back hget
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he⟩

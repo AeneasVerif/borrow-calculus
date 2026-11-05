@@ -160,14 +160,14 @@ theorem fieldTypes_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
     {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length ≤ τs.length) :
-    (T_d.fieldTypes n αs τs).map (BC.Value.subst σ) =
-      T_d.fieldTypes n (αs.map (Option.map σ.lft)) (τs.map (BC.Value.subst σ)) := by
+    (T_d.fieldTypes n αs τs []).map (BC.Value.subst σ) =
+      T_d.fieldTypes n (αs.map (Option.map σ.lft)) (τs.map (BC.Value.subst σ)) [] := by
   obtain ⟨S, βs, υs, he, hl⟩ :=
-    exists_value_adapter σ (T_d.fieldTypes n αs τs ++ τs) (αs.map BC.LftVar.ofOpt)
+    exists_value_adapter σ (T_d.fieldTypes n αs τs [] ++ τs) (αs.map BC.LftVar.ofOpt)
   have hv : τs.map (BC.Value.subst σ) = τs.map (BC.Value.substDecl S (βs.map BC.LftVar.ofOpt) υs) :=
     List.map_congr_left (fun v hv => he v (List.mem_append_right _ hv))
-  have hf : (T_d.fieldTypes n αs τs).map (BC.Value.subst σ) =
-      (T_d.fieldTypes n αs τs).map (BC.Value.substDecl S (βs.map BC.LftVar.ofOpt) υs) :=
+  have hf : (T_d.fieldTypes n αs τs []).map (BC.Value.subst σ) =
+      (T_d.fieldTypes n αs τs []).map (BC.Value.substDecl S (βs.map BC.LftVar.ofOpt) υs) :=
     List.map_congr_left (fun v hv => he v (List.mem_append_left _ hv))
   have hlL : αs.map (fun b => b.bind (S.lftArg βs)) = αs.map (Option.map σ.lft) := by
     rw [BC.TypeDecl.map_substLftVar_ofOpt] at hl
@@ -176,7 +176,7 @@ theorem fieldTypes_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
       rw [hl, List.map_map, List.map_map]
       exact List.map_congr_left fun a _ => BC.LftVar.map_rename_ofOpt σ.lft a
     exact List.map_injective_iff.mpr (fun _ _ h => BC.LftVar.ofOpt_inj.mp h) hl'
-  rw [hf, BC.TypeDecl.fieldTypes_substDecl hD hd hlen, hlL, ← hv]
+  rw [hf, BC.TypeDecl.fieldTypes_substDecl hD hd hlen, hlL, ← hv, List.map_nil]
 
 theorem substDecl_subst {σ : BC.Subst} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value} {τ : BC.Value}
@@ -716,12 +716,14 @@ private theorem compat_subst_closed {D : BC.DeclCtx} {σ : BC.Subst}
       have heq := hd.unique hd'
       subst U_d'
       have hlenτ : U_d.typeVars.length ≤ ts'.length := by omega
-      refine .consAdt (τf := (U_d.fieldTypes n as' ts').map (BC.Value.subst σ)) rfl rfl hd
+      refine .consAdt (τf := (U_d.fieldTypes n as' ts' (U_d.emptyExistsArgs n)).map
+          (BC.Value.subst σ)) rfl rfl hd
         (by simpa using hlenα) (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_
       · intro j hj
         simp only [List.getElem_map]
         exact ihargs j (by simpa using hj) (hargsSource.get j (by simpa using hj))
-      · exact (fieldTypes_subst hD hd hlenτ).symm
+      · rw [BC.TypeDecl.fieldTypes_emptyExistsArgs, BC.TypeDecl.fieldTypes_emptyExistsArgs]
+        exact (fieldTypes_subst hD hd hlenτ).symm
       · simpa using hlenυ
       · intro k hk
         simp only [List.getElem_map]
@@ -834,6 +836,7 @@ private theorem value_subst_wellFormedLayout_closed {D : BC.DeclCtx} {δ δ' : B
   | @cons _ T n τs υs T_d he hargs hd hτ hn hlen hcompat hfields iha ihf =>
       subst he
       rw [BC.Value.subst]
+      simp only [BC.TypeDecl.fieldTypes_emptyExistsArgs] at hcompat
       have hfe := fieldTypes_subst (σ := σ) (n := n) (αs := T_d.emptyLftArgs) (τs := τs)
         hD hd (Nat.le_of_eq hτ)
       have hempty : T_d.emptyLftArgs.map (Option.map σ.lft) = T_d.emptyLftArgs := by
@@ -843,16 +846,17 @@ private theorem value_subst_wellFormedLayout_closed {D : BC.DeclCtx} {δ δ' : B
         (fun t ht => ?_)
       · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
         exact iha u hu
-      · intro k hk hk'
-        have hk₀ : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length := by
+      · simp only [BC.TypeDecl.fieldTypes_emptyExistsArgs]
+        intro k hk hk'
+        have hk₀ : k < (T_d.fieldTypes n T_d.emptyLftArgs τs []).length := by
           rw [← hfe] at hk; simpa using hk
         have hk₁ : k < υs.length := by simpa using hk'
-        have hget : (T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst σ)))[k] =
-            ((T_d.fieldTypes n T_d.emptyLftArgs τs)[k]).subst σ := by
+        have hget : (T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Value.subst σ)) [])[k] =
+            ((T_d.fieldTypes n T_d.emptyLftArgs τs [])[k]).subst σ := by
           simp only [← hfe, List.getElem_map]
         rw [hget, List.getElem_map]
         have hc := hcompat k hk₀ hk₁
-        have hfc : (T_d.fieldTypes n T_d.emptyLftArgs τs)[k].Closed :=
+        have hfc : (T_d.fieldTypes n T_d.emptyLftArgs τs [])[k].Closed :=
           (hc.closed_iff hD).mpr ((hfields _ (List.getElem_mem hk₁)).closed _)
         exact compat_subst_of_closed hD hσc ((BC.Compat.wellFormedL_iff hD hc hfc).mpr
           (hfields _ (List.getElem_mem hk₁)).toL).arityOk hc

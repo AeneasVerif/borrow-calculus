@@ -213,13 +213,15 @@ theorem store_held_result_namespace
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
     (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest τ Ω_r') :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
-      Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
+      Place Γ Ω p .mut old π ∧
+      Forgettable D Δ (Γ.extend (Env.consAnonList [v] Ω).hidden []) ∅ false old ∧
       Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧
@@ -253,7 +255,7 @@ theorem store_held_result_namespace
   have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
+    store_held_result hinv hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
   have hback := hwr₀.substSymbols ν
   change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
     ((Ω_r'.substSymbols ρ).substSymbols ν) at hback

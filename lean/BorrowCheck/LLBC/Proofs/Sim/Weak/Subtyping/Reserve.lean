@@ -43,15 +43,13 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     (h : Subtype D Δ Γ Α Λ v w) : Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun Α Λ v w _ => Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive := fun Α Λ v w _ => Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w)
   case literalValue =>
     intro Α Λ v w lit hv hw
     exact .literalValue hv hw
   case fnPtr =>
     intro Α Λ v w f τs τ_fn τ'_fn τ_fn_0 n C' τs' τ' hv hw hshape hs
     exact .fnPtr hv hw hshape hs
-  case fnPtr => intros; trivial
   case symbolicElim =>
     intro Α Λ v w s lv hv hw
     exact .symbolicElim hv hw
@@ -91,7 +89,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .activatedResBorrowRight hv ht
   case resLoan =>
     intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih
     subst v; subst v'
     apply Subtype.resLoan rfl rfl hα hβ hp
     · simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
@@ -123,6 +121,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case cyclicMutBorrow =>
     intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hw hα hp hc
     exact .cyclicMutBorrow hv hw hα hp hc
+  case pinnedMutBorrow =>
+    intro Α Λ v w ℓ α₀ τ_p_0 τ_p τ'_p τ_c τ'_c v_c hv hw hp hc
+    exact .pinnedMutBorrow hv hw hp hc
   case deadMutBorrow =>
     intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc
@@ -139,7 +140,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w vis vis' ℓ A α β tf ts ts' hv hw hα hprefix hseq hdead
     exact .cyclicMutLoan hv hw hα hprefix hseq hdead
   case virtualMutLoan =>
-    intro Α Λ v w vc vc' α₀ α β tf ts ts' hv hw hα hprefix hs hseq hb hf ih ihf
+    intro Α Λ v w vc vc' α₀ α β tf ts ts' hv hw hα hprefix hs hseq hb hf ih
     subst v; subst w
     apply Subtype.virtualMutLoan rfl rfl hα hprefix
     · simpa only [Value.loanSet_virtualMutLoan] using ih
@@ -200,10 +201,10 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro i hi
     exact (ih i hi).narrowLoans (saturated_component_subset (tuple_source_cover hi))
   case adt =>
-    intro Α Λ v w T n cons cons' αs αs' ts ts' vs ws
-      hv hw hshape hshape' hlents hargs hh hlen hs hf ih
+    intro Α Λ v w T n cons cons' αs αs' ts ts' vs ws ηs ζ ζ' φ φ'
+      hv hw hshape hshape' hlents hargs hh hη hφ hζ hex hlen hs hf ih
     subst v; subst w
-    apply Subtype.adt rfl rfl hshape hshape' hlents hargs hh hlen
+    apply Subtype.adt rfl rfl hshape hshape' hlents hargs hh hη hφ hζ hex hlen
     · intro i hi
       apply (ih i hi).narrowLoans
       simpa only [Value.loanSet, Value.loans] using
@@ -211,18 +212,18 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (tuple_source_cover hi)
     · exact hf
   case bot =>
-    intro Α Λ v w vc vc' τ hv hw hs hf hc ih ihf
+    intro Α Λ v w vc vc' τ hv hw hs hf hc ih
     subst v; subst w
     exact .bot rfl rfl ih hf hc
   case botBotEmpty =>
     intro Α Λ v w τ τ' hv hw hc
     exact .botBotEmpty hv hw hc
   case botBotValue =>
-    intro Α Λ v w vc vc' τ τ' hv hw hc hs hf ht ih ihf
+    intro Α Λ v w vc vc' τ τ' hv hw hc hs hf ht ih
     subst v; subst w
     exact .botBotValue rfl rfl hc ih hf ht
   case virtualMutLoanRight =>
-    intro Α Λ v w vc vc' α tf ts hv hw hl hs hf ht hseq ih ihf
+    intro Α Λ v w vc vc' α tf ts hv hw hl hs hf ht hseq ih
     subst v; subst w
     exact .virtualMutLoanRight rfl rfl hl ih hf ht hseq
   case fakeMutLoanRight =>
@@ -237,13 +238,6 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact hvf
     · exact hh
     · simpa [Finset.insert_union] using ih
-  case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
-  | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | ifThenElse =>
-    intros
-    trivial
 
 end BorrowCheck.LLBCA
 

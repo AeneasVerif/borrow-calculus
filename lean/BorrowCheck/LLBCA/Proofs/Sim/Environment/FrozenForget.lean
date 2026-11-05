@@ -404,14 +404,18 @@ theorem fields_allFrozen
     {αs : List (Option Lifetime)} {τs : List BC.Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hn : n < T_d.constructors.length)
-    (hlen : T_d.lifetimes.length = αs.length)
+    (hlen : T_d.lifetimes.length = αs.length) (hex : T_d.ctorExists n = [])
     (hfrozen : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).AllFrozen Γ)
-    {ρ : BC.Value} (hρ : ρ ∈ T_d.fieldTypes n αs τs) :
+    {ρ : BC.Value} (hρ : ρ ∈ T_d.fieldTypes n αs τs []) :
     ρ.AllFrozen Γ := by
   simp only [BC.Value.AllFrozen] at hfrozen
+  rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hρ
   obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hρ
-  have hbound := ((hD.consistent hd).1 _ (BC.TypeDecl.ctor_mem hn) _ hυ).1
-  have hnone := (hD.consistent hd).2.1 _ (BC.TypeDecl.ctor_mem hn) _ hυ
+  have hbound : υ.allLifetimes ⊆ T_d.boundLifetimes := by
+    have h := ((hD.consistent hd).1 _ (BC.TypeDecl.ctor_mem hn) _ hυ).1
+    rwa [show (T_d.ctor n).exists = [] from hex, List.toFinset_nil,
+      Finset.union_empty] at h
+  have hnone := (hD.consistent hd).2.2.1 _ (BC.TypeDecl.ctor_mem hn) _ hυ
   exact allFrozen_substDecl hnone
     (fun a ha => hfrozen.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hlen))) hfrozen.2
 

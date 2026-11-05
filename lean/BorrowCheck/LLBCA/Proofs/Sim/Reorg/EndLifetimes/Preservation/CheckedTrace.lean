@@ -37,15 +37,20 @@ theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem SimpleReorgEnd.checked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (h : SimpleReorgEnd (Γ.killSet Alpha) Ω Ω')
+    (h : SimpleReorgEnd ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω')
     (hi : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
-    (hn : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' := by
+    (hn : Ω.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω.hidden [])) :
+    ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω Ω' := by
   induction h with
   | refl => exact .refl
-  | tail hprefix hlast ih =>
-      obtain ⟨hi', hn'⟩ := SimpleReorgEnd.preserve hprefix hi hn
-      exact ih.tail ⟨hi'.wellFormed, hi'.cyclicResPairsUnderVar, hlast.toDirect⟩
+  | @tail b c hprefix hlast ih =>
+      obtain ⟨hi', -⟩ := SimpleReorgEnd.preserve hprefix hi hn
+      have hhid := SimpleReorgEnd.hidden_eq hprefix
+      have hwf : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) b true := by
+        rw [← hhid]
+        exact (Env.WellFormed.extend_hidden_iff
+          (Env.HiddenWfEnd.not_live_killSet hi'.hiddenWf Alpha)).mpr hi'.wellFormed
+      exact ih.tail ⟨hwf, hi'.cyclicResPairsUnderVar, hlast.toDirect⟩
 
 end BorrowCheck.LLBCA
 

@@ -53,6 +53,7 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v
       | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ
       | ifThenElse s b v τ_i_0 τ | fnPtr =>
           cases e with
@@ -113,10 +114,10 @@ theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (ih (hd.preserves hinv))
 
 theorem Env.InitialViews.trans
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (hD : D.WellFormed) (h : Env.InitialViews D Δ Γ Ω Ω₁)
     (h' : Env.InitialViews D Δ Γ Ω₁ Ω₂)
-    (hw : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ false) :
+    (hw : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γw ∅ false) :
     Env.InitialViews D Δ Γ Ω Ω₂ := by
   intro i
   have hleft := h i
@@ -250,8 +251,8 @@ theorem InitialPreparation.place_adt
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
       InitialViewsList D Δ Γ vs ws :=
   h.views.place_adt h.frameLength hp
 
@@ -298,9 +299,10 @@ theorem InitialPreparation.finish_constructor
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      BC.SharedSubtype D Δ.toBC Γ η τ')
+      BC.SharedSubtype D Δ.toBC (Γ.extend Ω₁.hidden []) η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
@@ -311,14 +313,15 @@ theorem InitialPreparation.finish_constructor
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
   cases heq
-  obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
+  obtain ⟨selected, hwselected, hbc⟩ :=
+    hchosen η hbelow (hready.mono (BC.Ctx.Le.extend_nil Γ _))
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
     h.views.write (InitialViews.refl (.shrBorrow ℓ α₀ η α τ')) hwselected
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hD hT hc hwr
+      hready hacc hD hT hc hex hwr
   have hframe : Ω_l.curFrame.bindings.length = selected.curFrame.bindings.length :=
     (hwfinal.curFrame_bindings_length.trans h.frameLength).trans
       hwselected.curFrame_bindings_length.symm

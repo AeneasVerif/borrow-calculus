@@ -249,6 +249,10 @@ theorem Env.CurrentViews.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefMutBorrow rfl rfl hk he, ho⟩
+  | derefPinnedMutBorrow hv hp hk hr ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .derefPinnedMutBorrow rfl rfl hk he, ho⟩
   | derefMutBorrowDerefCapa hv hp hk hle hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert
@@ -294,7 +298,7 @@ theorem Env.CurrentViews.placeEval
       exact ⟨out', .fieldTuple rfl hget' rfl he, ho⟩
   | fieldAdt hv hget hp hr ih =>
       subst_vars
-      obtain ⟨cs, rfl, hcs⟩ := hrel.adt
+      obtain ⟨cs, _, _, _, rfl, hcs, -⟩ := hrel.adt
       obtain ⟨c, hget', hc⟩ := hcs.lookup hget
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩

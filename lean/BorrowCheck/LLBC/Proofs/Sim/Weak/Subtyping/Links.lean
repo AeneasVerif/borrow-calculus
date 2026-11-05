@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 
 theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
-    (hs : Ω.WeakWellFormed D Δ Γ)
+    {Γs : BC.LftCtx} (hs : Ω.WeakWellFormed D Δ Γs)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
     {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
@@ -29,7 +29,7 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
-    (hs : Ω.WeakWellFormed D Δ Γ)
+    {Γs : BC.LftCtx} (hs : Ω.WeakWellFormed D Δ Γs)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
@@ -81,7 +81,8 @@ theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem EnvSubtype.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v : Value}
     (h : EnvSubtype D Δ Γ Ω Ω') (hl : Ω.lookup i = some v) :
-    ∃ v' Λ, Ω'.lookup i = some v' ∧ Ω.loanSet ⊆ Λ ∧ Subtype D Δ Γ ∅ Λ v v' :=
+    ∃ v' Λ, Ω'.lookup i = some v' ∧ Ω.loanSet ⊆ Λ ∧
+      Subtype D Δ (Γ.extend Ω.hidden []) ∅ Λ v v' :=
   EnvSubtypeAux.lookup_source h hl
 
 theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -179,6 +180,7 @@ private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx
       · cases source with
         | mutBorrow => cases hd₀
         | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | pinnedMutBorrow
         | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
         | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
         | box | adt | bot | ifThenElse | fnPtr => rfl
@@ -193,7 +195,8 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, tp₀, tp, u, rfl⟩ | ⟨Α_c, α, tp₀, tp, tc₀, tc, u, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩ |
+    ⟨α₀, tp₀, tp, tc, u, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
@@ -204,6 +207,12 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     exact ⟨π₀, .cyclicMutBorrow ℓ Α_c β tp'₀ tp' tc'₀ tc' u, hr', rfl, rfl, hpos, htrace⟩
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
+  · cases hr with
+    | base hl hr =>
+        obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
+        obtain ⟨Q, β₀, σ_p, σ_c, w, hr', htrace⟩ := hsub.pinnedMutBorrowOrigin hr
+        exact ⟨⟨π.pos, Q⟩, .pinnedMutBorrow ℓ β₀ tp₀ σ_p σ_c w, .base hroot hr',
+          rfl, rfl, rfl, htrace⟩
 
 theorem EnvSubtype.weak_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)

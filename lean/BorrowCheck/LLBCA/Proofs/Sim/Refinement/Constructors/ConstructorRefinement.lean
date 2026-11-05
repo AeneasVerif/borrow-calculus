@@ -98,14 +98,14 @@ theorem ConstructorRefines.sharedSubtypeRec
         (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
           ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, T_d, hT, hc, hex, hlen, h⟩ := h
       have hadt := Value.WellFormed.adt_iff.mp hw
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hadt.2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
       obtain ⟨⟨Td, hd, ha, _⟩, -, _⟩ := id hadt
       obtain rfl := hT.unique hd
       exact .consAdt rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
-        (fun _ _ => .refl rfl) hc rfl
+        (fun _ _ => .refl rfl) hc hex rfl
         hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
           (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega)))
   case h_9 =>
@@ -177,7 +177,7 @@ theorem ConstructorRefines.closedIn
       exact (h i hi (by omega)).closedIn hD
         ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
   case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, T_d, hT, hc, -, hlen, h⟩ := h
       refine ⟨hw.closed.2, Values.LC_iff.mpr fun v hv => ?_⟩
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed (Value.WellFormed.adt_iff.mp hw).2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
@@ -210,7 +210,7 @@ theorem TypeDecl.fieldTypes_closed_of_wellFormedV {D : DeclCtx} (hD : D.WellForm
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
     {τs : List Value} (hd : D.HasTypeDecl T T_d)
     (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedV D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].Closed :=
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs []).length), (T_d.fieldTypes n αs τs [])[k].Closed :=
   have hadt := Value.WellFormedV.adt_iff.mp hw
   TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1)
 
@@ -231,12 +231,13 @@ theorem ConstructorRefines.wellFormedV
 theorem ConstructorRefines.fold
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List Value}
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length) :
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hex : T_d.ctorExists c = []) :
     ConstructorRefines D (.adt T (αs.map LftVar.ofOpt) τs)
-      (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+      (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
   rw [ConstructorRefines]
   simp only [map_toFree?_map_ofOpt, true_and]
-  exact ⟨T_d, hT, hc, rfl,
+  exact ⟨T_d, hT, hc, hex, rfl,
     fun i hi hi' => ConstructorRefines.refl D _⟩
 
 theorem ConstructorRefines.tuple_set
@@ -414,9 +415,9 @@ theorem ConstructorRefines.trans
       case h_8 =>
           rename_i heq
           cases heq
-          obtain ⟨rfl, rfl, T_d, hT, hc, hlen₀, h₀⟩ := h₀
+          obtain ⟨rfl, rfl, T_d, hT, hc, hex, hlen₀, h₀⟩ := h₀
           rw [ConstructorRefines]
-          refine ⟨rfl, rfl, T_d, hT, hc, hlen₀.trans hlen₁, ?_⟩
+          refine ⟨rfl, rfl, T_d, hT, hc, hex, hlen₀.trans hlen₁, ?_⟩
           intro i hi hi'
           exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_9 | h_10 =>

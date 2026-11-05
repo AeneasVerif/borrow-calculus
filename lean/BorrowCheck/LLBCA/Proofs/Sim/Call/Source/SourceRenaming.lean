@@ -6,6 +6,26 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- TODO(selfref): P3/P7, cross-frame (parked with `reveal_selfref` and the B-fold sites,
+    after the closable sorries; `reports/dbsl-design.md` § 2.7–2.8 and Addendum 2). The lifted
+    renaming of a source-body Reorg-SubstLifetimes or Reorg-CollapseLifetimes must fix the hidden
+    lifetimes of the callee environment, so that the outer frames stay frozen up to `hidden(Ω)`,
+    and the lifetimes `X` that a lifted Reorg-CollapseLifetimes collapses, or that a lifted
+    Reorg-FreshLifetime adds, must not be hidden (`Env.SimInvariant.addLive`). False as stated
+    for an arbitrary renaming: the simulation must first move the hidden names out of the
+    renaming's support and out of `X` (`reports/bc3-llbca-design.md` § 4), as
+    `reorganization_renameHiddenAway_sim` does at the top level. The blocker is a hidden name of
+    the current frame that also occurs in a caller frame, at a BC-invisible position (a
+    `⊥(some …)` content, an anonymous leftover, a pinned view): moving it renames that
+    occurrence too, while `FrameTransport` requires the caller frames unchanged (same BC views,
+    same validity, same hidden lists). Closing it needs the cross-frame framing exception for
+    BC-invisible positions (`reports/dbsl-design.md` § 2.7), not a local argument. -/
+private theorem renaming_fixesHidden_selfref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {ρ : Lifetime → Lifetime} (_hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (X : Finset Lifetime) :
+    (∀ α ∈ Ω.hidden, ρ α = α) ∧ ∀ x ∈ X, x ∉ Ω.hidden := by
+  sorry
+
 /-- Realize an actual source-body rename, choosing its lifted map and
 discharging saved-caller identity from the actual CALL freshness witness. -/
 theorem callee_rename_realization
@@ -37,7 +57,7 @@ theorem callee_rename_realization
   have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
   have hresult := reorganization_rename_frameTransport hinv hvars hf₀ hinj' hfixLift
-    hsaved hretained
+    (renaming_fixesHidden_selfref hinv ∅).1 hsaved hretained
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
@@ -97,8 +117,9 @@ theorem callee_collapse_realization
   have hfix' : ∀ γ ≠ σ.applyLft α, ρ' γ = γ :=
     fun γ hg => if_neg hg
   have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfresh ha
+  have hH := (renaming_fixesHidden_selfref (ρ := ρ') hinv {σ.applyLft α, σ.applyLft β}).2
   have hresult := reorganization_collapse_frameTransport hinv hvars hf₀ hmap'
-    ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hsaved hretained
+    ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' (hH _ (by simp)) (hH _ (by simp)) hsaved hretained
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s

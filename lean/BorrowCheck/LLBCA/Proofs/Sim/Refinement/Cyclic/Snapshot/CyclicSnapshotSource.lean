@@ -39,7 +39,7 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
-    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs [])[k]? = some φ →
     s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
@@ -60,10 +60,11 @@ theorem Env.alphaAt_root {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value}
     and of the reserved borrows and cyclic mutable loans rolled back by the
     snapshot. Its entries at unused identifiers are immaterial. -/
 theorem Env.WellFormed.snapshot_table
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow) (hΩv : Env.AllValidLifetimes Γ Ω) :
-    ∃ bases : SnapTable, Ω.SnapshotTable D Δ Γ bases := by
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    (hΩ : Env.WellFormed D Δ Γ₀ Ω allow) (hΩv : Env.AllValidLifetimes Γ₀ Ω) :
+    ∃ bases : SnapTable, Ω.SnapshotTable D Δ (Γ₀.extend Ω.hidden []) bases := by
   classical
+  set Γ := Γ₀.extend Ω.hidden [] with hΓ
   have hD := hΩ.declsWf
   have hwf := hΩ.bindingsWf
   have chooseBase : ∀ ℓ : LoanId, ∃ σ : BC.Value,
@@ -92,7 +93,7 @@ theorem Env.WellFormed.snapshot_table
     intro ℓ
     by_cases hex : ∃ π vis Α_c α τ_f τs, EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
     · obtain ⟨π, vis, Α_c, α, τ_f, τs, hr⟩ := hex
-      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, ht⟩ := hΩ.cmlToCmb hr
+      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, ht⟩ := hΩ.cmlToCmbH hr
       have hv := Env.wellFormed_read_at hwf hr
       have hcw := (Env.wellFormed_read_at hwf hc).2.2.2.1
       have hbw : (base ℓ).WellFormed D Δ.toBC := by
@@ -179,23 +180,26 @@ theorem Env.WellFormed.snapshot_table
 
 /-- The bounds of any source read, at its environment index. -/
 theorem Env.WellFormed.snapshot_bounds_read
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {π : Path} {c : Value}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow) (htable : Ω.SnapshotTable D Δ Γ bases)
-    (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes Γ) (hΩv : Env.AllValidLifetimes Γ Ω) :
-    c.SnapshotBounds D Δ Γ (Ω.alphaAt Γ π) bases := by
+    (hΩ : Env.WellFormed D Δ Γ₀ Ω allow)
+    (htable : Ω.SnapshotTable D Δ (Γ₀.extend Ω.hidden []) bases)
+    (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes (Γ₀.extend Ω.hidden []))
+    (hΩv : Env.AllValidLifetimes Γ₀ Ω) :
+    c.SnapshotBounds D Δ (Γ₀.extend Ω.hidden []) (Ω.alphaAt (Γ₀.extend Ω.hidden []) π) bases := by
+  set Γ := Γ₀.extend Ω.hidden [] with hΓ
   obtain ⟨pos, P⟩ := π
   have ha : ∀ Q, Ω.alphaAt Γ ⟨pos, P ++ Q⟩ = Value.alphaAt Γ (Ω.alphaAt Γ ⟨pos, P⟩) c Q :=
     fun _ => Env.alphaAt_append hr
   exact
     { cml := fun Q vis ℓ A α τ_f τs hq => by
-        obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, ht⟩ := hΩ.cmlToCmb (hr.append hq)
+        obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, ht⟩ := hΩ.cmlToCmbH (hr.append hq)
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
         exact ⟨(hcw.2.2.2.1.weak hΩ.declsWf).toBCWF, ht⟩
       live := hlive
       cmlLive := fun Q vis ℓ A α τ_f τs hq => by
-        obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, -⟩ := hΩ.cmlToCmb (hr.append hq)
+        obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, -⟩ := hΩ.cmlToCmbH (hr.append hq)
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
         exact toBC_allLive (hcw.2.2.2.1.weak hΩ.declsWf) (hΩv.read hc).2.2.2.2.2.2 rfl
@@ -217,12 +221,13 @@ theorem Env.WellFormed.snapshot_bounds_read
 
 /-- The bounds of a root binding, at its top-level index `∅`. -/
 theorem Env.WellFormed.snapshot_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {i : Nat} {v : Value}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow) (htable : Ω.SnapshotTable D Δ Γ bases)
-    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes Γ)
-    (hΩv : Env.AllValidLifetimes Γ Ω) :
-    v.SnapshotBounds D Δ Γ ∅ bases := by
+    (hΩ : Env.WellFormed D Δ Γ₀ Ω allow)
+    (htable : Ω.SnapshotTable D Δ (Γ₀.extend Ω.hidden []) bases)
+    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes (Γ₀.extend Ω.hidden []))
+    (hΩv : Env.AllValidLifetimes Γ₀ Ω) :
+    v.SnapshotBounds D Δ (Γ₀.extend Ω.hidden []) ∅ bases := by
   have h := hΩ.snapshot_bounds_read htable (EnvRead.base (π := ⟨i, []⟩) hlook (.base rfl rfl))
     hlive hΩv
   rwa [Env.alphaAt_root hlook] at h
@@ -230,9 +235,10 @@ theorem Env.WellFormed.snapshot_bounds
 theorem Env.WellFormedAndLive.snapshot_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : SnapTable} {i : Nat} {v : Value}
-    (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (htable : Ω.SnapshotTable D Δ Γ bases)
+    (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (htable : Ω.SnapshotTable D Δ (Γ.extend Ω.hidden []) bases)
     (hlook : Ω.lookup i = some v) :
-    v.SnapshotBounds D Δ Γ ∅ bases :=
+    v.SnapshotBounds D Δ (Γ.extend Ω.hidden []) ∅ bases :=
   hΩ.toWellFormed.snapshot_bounds htable hlook
     (hΩ.allLive_of_envRead (.base (π := ⟨i, []⟩) hlook (.base rfl rfl))) hΩ.allLive
 

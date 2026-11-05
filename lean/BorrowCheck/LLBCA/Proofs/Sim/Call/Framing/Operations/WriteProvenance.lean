@@ -39,6 +39,7 @@ private theorem nonempty_write_var {source new w : Value}
   | derefBox hs hp ht hw => cases ht
   | derefMutBorrow hs hp ht hw => cases ht
   | cyclicMutBorrow hs hp ht hw => cases ht
+  | pinnedMutBorrow hs hp ht hw => cases ht
   | virtualMutLoan hs hp ht hw => cases ht
   | fakeMutLoan hs hp ht hw => cases ht
   | bot hs hp ht hw => cases ht
@@ -84,7 +85,7 @@ theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
       | var hs hp hi =>
           rw [hp]
           exact List.mem_append_right _ (List.mem_cons_self ..)
-      | derefBox hs | derefMutBorrow hs
+      | derefBox hs | derefMutBorrow hs | pinnedMutBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
       | bot hs | fieldTuple hs | fieldAdt hs => cases hs

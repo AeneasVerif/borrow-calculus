@@ -51,11 +51,12 @@ theorem source_match_folded
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
-      (τs' : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs' : List BC.Value) (vs : List Value) (π_v : Path) (ηs : List BC.Lifetime) (ζ : Option BC.Lifetime) (φ : Bool),
       c < T_d.constructors.length ∧
-      Place Γ E p .immut (.adt T c cons αs' τs' vs) π_v ∧
-      ∀ Ω_r, BC.EnvWrite (E.toBCWithSymbols ν) π
-        (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_r →
+      Place Γ E p .immut (.adt T c cons αs' τs' vs ηs ζ φ) π_v ∧
+      (T_d.ctorExists c = [] → ηs = []) ∧
+      ∀ Ω_r, T_d.ctorExists c = [] → BC.EnvWrite (E.toBCWithSymbols ν) π
+        (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_r →
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
@@ -73,21 +74,55 @@ theorem source_match_folded
         simp only [List.map_cons, ← ih]
         rfl
   rw [← hco] at ha₀
-  obtain ⟨c, cons, αs', τs', vs, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
-  refine ⟨c, cons, αs', τs', vs, π_v, hc, hp, ?_⟩
-  intro Ω_r hw
+  obtain ⟨c, cons, αs', τs', vs, π_v, ηs, ζ, φ, hc, hp⟩ := matchPlace_adt hi ha₀ hd
+  have hηs : T_d.ctorExists c = [] → ηs = [] := by
+    intro hex
+    obtain ⟨ρ, hread⟩ := hp.envRead
+    have hwfl : Env.WellFormedAndLive D Δ Γ E := by
+      simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
+    obtain ⟨Α, hwv⟩ := hwfl.wellFormed_of_envRead hread
+    obtain ⟨T_d', hd', -, -, -, -, hcons, hnc, -⟩ := hwv
+    obtain rfl := hd.unique hd'
+    cases cons with
+    | true => exact (hcons rfl).1
+    | false =>
+        apply List.eq_nil_of_length_eq_zero
+        rw [(hnc rfl).1, hex, List.length_nil]
+  refine ⟨c, cons, αs', τs', vs, π_v, ηs, ζ, φ, hc, hp, hηs, ?_⟩
+  intro Ω_r hex hw
   rw [← hinput] at hw
   have hw₀ := hw.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hw₀
-  have hnew := unfold_cons_rename_layout η.symm hD hd hc
+  have hnew := unfold_cons_rename_layout (γs := []) η.symm hD hd hc
     (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha)
     (access_toBCWithSymbols_closed η hi.core.wellFormedAndLive ha)
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
   obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
-    refinePlace_frameTransport hD hi hv ha₀ hd hp hwrite
+    refinePlace_frameTransport hD hi hv ha₀ hd hex hp hwrite
   have hout := env_layout_substSymbols hlayout η
   rw [env_substSymbols_perm_symm] at hout
   refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩
   simpa only [Env.toBCWithSymbols, hb'] using hout
+
+/-- Eval-Match on a scrutinee without hidden lifetimes: nothing is revealed or renamed
+    (`γ⃗ = []`), and the branch runs in `Γ` on the refined environment. -/
+theorem evalStmt_match_unhidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {n : Nat} {s : BC.Statement} {o : Outcome} {p : BC.Place} {T : String} {c : Nat}
+    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {vs : List Value} {ζ : Option Lifetime} {φ : Bool} {π : Path} {Ω_l : Env}
+    {b_l : BC.Block} {branches : BC.PartialMap Nat BC.Block}
+    (hs : s = .match p branches)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs? τs vs [] ζ φ) π)
+    (hb : branches[c]? = some b_l)
+    (hr : RawRefine D Δ Γ Ω Ω_l)
+    (heval : EvalBlock D Δ Γ Ω_l n b_l o) :
+    EvalStmt D Δ Γ Ω n s o := by
+  have hΓ : Γ.extend [] [] = Γ := BC.LftCtx.extend_nil_nil Γ
+  have hfresh : BC.Fresh ([] : List Lifetime).length []
+      (Γ.lifetimes ∪ (Ω.lifetimesNl \ ([] : List Lifetime).toFinset)) :=
+    ⟨rfl, List.nodup_nil, by simp⟩
+  rw [← hΓ] at hr heval
+  exact .match (Ω_r := Ω) hs hp hb (fun h => absurd rfl h) hfresh rfl rfl (fun _ => rfl)
+    (fun h => absurd rfl h) hr heval
 
 end BorrowCheck.LLBCA.Call

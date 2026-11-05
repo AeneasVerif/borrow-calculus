@@ -73,7 +73,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current := by
-  have hvc : current.AllValidLifetimes Γv := (hval.read hr).2.2.2.1
+  have hvc := (hval.read hr).2.2.2.1
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := horigin hr rfl
   have hk : d₀.stableKey = (2, ℓ, [β₀], τ_f) := hrel.1
   obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2.1

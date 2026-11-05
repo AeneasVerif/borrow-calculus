@@ -10,9 +10,10 @@ namespace BorrowCheck.LLBCA
 
 open private BCValueEndableSource BCValueChildSources BCValueEndableSource_childSources
   Value.EndableEvidence Value.EndableEvidence.toSource
-  Env.ReorgInvariant.endableEvidence_of_deadReal Env.ReorgInvariant.envRead_endableTargetFact
-  Env.ReorgInvariant.mutBorrow_current_pending Env.ReorgInvariant.pending_resLoan_current
+  Env.ReorgInvariant.endableEvidence_of_deadReal Env.ReorgInvariant.pending_resLoan_current
   Env.ReorgInvariant.pending_resBorrow_return Env.ReorgInvariant.pending_cyclicResBorrow_return
+  Env.ReorgInvariant.endableSource_hidden_selfref Env.ReorgInvariant.killSet_hidden
+  Env.ReorgInvariant.deadBorrowH BCValueDeadBorrow
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 
 /-- The index of a subtyping towards an endable type can be emptied: every
@@ -30,9 +31,9 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
 
 /-- An endable source of the existential form of the scheduling machinery is an
     `endable_source` at any enclosing set `Α`. -/
-private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     {Alpha : Finset Lifetime} {Α : BC.LftSet} {τ : BC.Value}
-    (hs : BCValueEndableSource D Δ Γ Alpha τ) :
+    (hs : BCValueEndableSource D Δ Γ Γv Alpha τ) :
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
   rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩ | ⟨Α', T, hsub, hinst⟩
   · obtain ⟨T', hsub', hend'⟩ := BC.Subtype.wrapShrLoans Α' hsub hend
@@ -54,37 +55,42 @@ section
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   {Ω : Env} {Ω'_r : BC.Env}
 
-/-- The existential endable source of a dying head. -/
+/-- The existential endable source of a dying head, in
+    `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}` (`Env.ReorgInvariant.killSet_hidden`). -/
 private theorem Env.ReorgInvariant.headSource
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {v : Value} {Α : BC.LftSet} {a : Lifetime} (hr : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
-    (hd : BC.LftDead (Γ.killSet Alpha) (some a))
-    (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen)
-    (hnh : v.HardHeadLive (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
-    BCValueEndableSource D Δ Γ Alpha v.toBC :=
-  (hinv.endableEvidence_of_deadReal hr hd hreal hnh).toSource hinv.wellFormed.declsWf hwf
-    (hinv.allValid.read hr)
+    (hwf : v.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α true)
+    (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a))
+    (hreal : v.FrozenLifetimesH Γ Ω.hidden → BC.LftLive (Γ.frozenOnly.extend Ω.hidden []) a)
+    (hnh : v.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
+      BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a) :
+    BCValueEndableSource D Δ (Γ.extend Ω.hidden []) (Γ.extend Ω.hidden [])
+      (Alpha.filter (· ∉ Ω.hidden)) v.toBC :=
+  hinv.endableSource_hidden_selfref hr
+    ((hinv.endableEvidence_of_deadReal hr hd hreal hnh).toSource hinv.wellFormed.declsWf hwf
+      (hinv.allValid.read hr))
+
+/-- An endable source in `Ξh`, as `endable_dying` asks. -/
+private theorem Env.ReorgInvariant.endableSourceH
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {Γv : BC.LftCtx} {Α : BC.LftSet}
+    {τ : BC.Value}
+    (hs : BCValueEndableSource D Δ (Γ.extend Ω.hidden []) Γv (Alpha.filter (· ∉ Ω.hidden)) τ) :
+    EndableSource D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α τ := by
+  have h := EndableSource.of_source (Α := Α) hs
+  rwa [hinv.killSet_hidden] at h
 
 /-- The give-back obligation of a dying mutable borrow. -/
 private theorem Env.ReorgInvariant.mutBorrow_giveBack
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {v : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
-    (hd : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
-    BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v.toBC τ_p := by
-  have hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := hd.not_live
-  have hcur : π.pos < Ω.curFrame.bindings.length := by
-    by_contra hout
-    have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hr hout
-    exact hα₀ (hinv.group.frozen_live hfrozen.1)
-  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v,
-      rfl⟩) with
-    ⟨α'₀, α', τ'_p_0, τ'_p, current', heq, htype⟩ | ⟨vis', α'₀, α', τ'_f, τs', heq, -⟩
-  · injection heq
-    subst_vars
-    exact htype (hinv.mutBorrow_current_pending hr hα₀)
-  · simp at heq
+    (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α₀)) :
+    BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v.toBC τ_p := by
+  have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf
+  have hdb := hinv.deadBorrowH hr hd (fun hf => hf.1) (fun h => h)
+  simp only [Value.toBC, BCValueDeadBorrow] at hdb
+  exact hdb (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
 
 mutual
 /-- **`endable_dying` of every value read in the environment**, at the
@@ -92,8 +98,8 @@ mutual
 private theorem Value.endableDying_of_read
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
     ∀ (v : Value) {Α : BC.LftSet}, (∃ π, EnvRead Ω π v) →
-      v.WellFormed D Δ (Γ.killSet Alpha) Α true →
-      v.EndableDying D Δ (Γ.killSet Alpha) Α
+      v.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α true →
+      v.EndableDying D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α
   | .lit _ _, _, _, _ => by simp only [Value.EndableDying]
   | .var _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
@@ -116,10 +122,10 @@ private theorem Value.endableDying_of_read
             (by simpa only [Value.toBC, BC.Value.Closed] using
               (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
           simp only [Value.toBC, BCValueChildSources] at hc
-          exact EndableSource.of_source hc
+          exact hinv.endableSourceH hc
       | false =>
           simp only [Value.toBC] at hs
-          exact EndableSource.of_source hs
+          exact hinv.endableSourceH hs
   | .mutBorrow _ _ _ _ _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
       refine ⟨fun hd => ?_, Value.endableDying_of_read hinv w
@@ -127,6 +133,10 @@ private theorem Value.endableDying_of_read
       obtain ⟨π, hr⟩ := hr
       exact hinv.mutBorrow_giveBack hr hd
   | .deadMutBorrow .., _, _, _ => by simp only [Value.EndableDying]
+  | .pinnedMutBorrow _ _ _ _ _ w, _, hr, hwf => by
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_read hinv w
+        (EnvRead.child hr (.pinnedMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.1
   | .cyclicMutLoan .., _, _, _ => by simp only [Value.EndableDying]
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
@@ -156,10 +166,10 @@ private theorem Value.endableDying_of_read
       cases res with
       | true =>
           simp only [Value.toBC, BCValueChildSources] at hc
-          exact EndableSource.of_source hc
+          exact hinv.endableSourceH hc
       | false =>
           simp only [Value.toBC, BCValueChildSources] at hc
-          exact EndableSource.of_source hc
+          exact hinv.endableSourceH hc
   | .activatedResBorrow _ _ _ _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
       exact Value.endableDying_of_read hinv w
@@ -173,7 +183,7 @@ private theorem Value.endableDying_of_read
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       simp only [Value.toBC, BCValueChildSources] at hc
-      exact EndableSource.of_source hc
+      exact hinv.endableSourceH hc
   | .resLoan res _ _ _ _ w vis _ _ _ _, _, hr, hwf => by
       simp only [Value.EndableDying]
       have hrest := Value.endableDying_of_read hinv w
@@ -189,16 +199,18 @@ private theorem Value.endableDying_of_read
         cases res with
         | true =>
             simp only [Value.toBC, BCValueChildSources] at hc
-            exact EndableSource.of_source
-              (hc.2 (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead (.leDead hd hwf.2.2.1) hwf.1))
+            exact hinv.endableSourceH
+              (hc.2 (by
+                rw [BC.LftVar.toFree?_monadLift, hinv.killSet_hidden]
+                exact .leDead (.leDead hd hwf.2.2.1) hwf.1))
         | false =>
             cases vis with
             | true =>
                 simp only [Value.toBC, BCValueChildSources] at hc
-                exact EndableSource.of_source hc
+                exact hinv.endableSourceH hc
             | false =>
                 simp only [Value.toBC] at hs
-                exact EndableSource.of_source hs
+                exact hinv.endableSourceH hs
   | .activatedResLoan _ _ _ _ _ w, _, hr, hwf => by
       simp only [Value.EndableDying]
       exact Value.endableDying_of_read hinv w
@@ -217,17 +229,17 @@ private theorem Value.endableDying_of_read
             (by simpa only [Value.toBC, BC.Value.Closed] using
               (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
           simp only [Value.toBC, BCValueChildSources] at hc
-          exact EndableSource.of_source hc
+          exact hinv.endableSourceH hc
       | false =>
           simp only [Value.toBC] at hs
-          exact EndableSource.of_source hs
+          exact hinv.endableSourceH hs
   | .box w, _, hr, hwf => by
       simp only [Value.EndableDying]
       exact Value.endableDying_of_read hinv w
         (EnvRead.child hr (.derefBox rfl rfl (.base rfl rfl))) hwf
-  | .adt _ _ _ _ _ vs, _, hr, hwf => by
+  | .adt _ _ _ _ _ vs _ _ _, _, hr, hwf => by
       simp only [Value.EndableDying]
-      refine Values.endableDying_of_read hinv vs (fun w hw => ?_) hwf.2.1
+      refine Values.endableDying_of_read hinv vs (fun w hw => ?_) hwf.adt_values
       obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hw
       exact EnvRead.child hr (.fieldAdt rfl hi rfl (.base rfl rfl))
   | .bot none _, _, _, _ => by simp only [Value.EndableDying]
@@ -244,8 +256,8 @@ private theorem Value.endableDying_of_read
 private theorem Values.endableDying_of_read
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
     ∀ (vs : List Value) {Α : BC.LftSet}, (∀ w ∈ vs, ∃ π, EnvRead Ω π w) →
-      Values.WellFormed D Δ (Γ.killSet Alpha) Α vs true →
-      Values.EndableDying D Δ (Γ.killSet Alpha) Α vs
+      Values.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α vs true →
+      Values.EndableDying D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α vs
   | [], _, _, _ => by simp only [Values.EndableDying]
   | w :: tl, _, hr, hwf => by
       simp only [Values.EndableDying]

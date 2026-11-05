@@ -54,7 +54,7 @@ private theorem Value.toMutOrCyclicBorrow_mutBorrowId {v v_c : Value} {ℓ : Loa
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : v.mutBorrowId = some ℓ := by
   cases v with
   | ifThenElse => simp [Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
       simp_all [Value.toMutOrCyclicBorrow, Value.mutBorrowId]
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr =>
@@ -67,7 +67,7 @@ private theorem Value.toMutOrCyclicBorrow_toBorrowCurrent {v v_c : Value} {ℓ :
     v.toBorrowCurrent = some (ℓ, v_c) := by
   cases v with
   | ifThenElse => simp [Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
       simpa only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] using h
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
@@ -80,7 +80,7 @@ private theorem Value.toMutOrCyclicLoan_loanId {v : Value} {ℓ : LoanId}
   | ifThenElse => simp [Value.toMutOrCyclicLoan] at h
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp_all [Value.toMutOrCyclicLoan, Value.loanId]
-  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
+  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr =>
       simp [Value.toMutOrCyclicLoan] at h
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
@@ -94,7 +94,7 @@ private theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanI
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : ℓ ∈ v.loans := by
   cases v with
   | ifThenElse => simp [Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
       simp_all [Value.toMutOrCyclicBorrow, Value.loans]
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr =>
@@ -106,7 +106,7 @@ private theorem Value.toBorrowCurrent_mem_loans {v v_c : Value} {ℓ : LoanId}
     (h : v.toBorrowCurrent = some (ℓ, v_c)) : ℓ ∈ v.loans := by
   cases v with
   | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow | resLoan | cyclicResLoan =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | resLoan | cyclicResLoan =>
       simp_all [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Value.loans]
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
@@ -119,7 +119,7 @@ theorem Value.toMutOrCyclicLoan_mem_loans {v : Value} {ℓ : LoanId}
   | ifThenElse => simp [Value.toMutOrCyclicLoan] at h
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp_all [Value.toMutOrCyclicLoan, Value.loans]
-  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
+  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr =>
       simp [Value.toMutOrCyclicLoan] at h
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>

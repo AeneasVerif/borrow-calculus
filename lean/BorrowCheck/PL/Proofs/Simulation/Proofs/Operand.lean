@@ -461,7 +461,7 @@ theorem EvalOp.simV
       obtain ⟨vs_l, φs, hl, hφl, hev, hfr, hnd, hvi'⟩ := ih hvi hx
       have hroot := hvi'.pendRoots (hl.trans hvs.symm) (hφl.trans hvs.symm) hnd
       have hcomp' : ∀ k (hk : k < vs_l.length),
-          vs_l[k].Compatible D ((T_d.fieldTypes n T_d.emptyLftArgs τs)[k]'(by omega)) := by
+          vs_l[k].Compatible D ((T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n))[k]'(by omega)) := by
         intro k hk
         have hk' : k < vs.length := by omega
         obtain ⟨τ_l, τ_r, hτl, hτr, hc₁⟩ := (hroot k hk').1

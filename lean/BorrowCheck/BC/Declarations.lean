@@ -73,12 +73,16 @@ structure Field where
     its type (`doc/BC/15-adt.typ`): a field coerces to its type. -/
 instance : Coe Field Value := ⟨Field.type⟩
 
-/-- A constructor `C^?(x⃗^? : τ⃗)` of a type declaration: its optional name and
-    the list of its fields, each a pair of an optional field name and a declared
-    type. Constructor and field names are presentation only: the rules refer to
-    constructors and fields by index. -/
+/-- A constructor `C^?⟨γ⃗⟩(x⃗^? : τ⃗)` of a type declaration: its optional name,
+    the list `γ⃗` of its existential lifetimes, which are existentially quantified
+    in its fields (`doc/BC/01-grammar.typ`), and the list of its fields, each a
+    pair of an optional field name and a declared type. Constructor and field
+    names are presentation only: the rules refer to constructors and fields by
+    index. -/
 structure Constructor where
   name : Option String
+  /-- The existential lifetimes `γ⃗` of the constructor. -/
+  «exists» : List Lifetime
   fields : List Field
   deriving Inhabited
 
@@ -89,7 +93,7 @@ def Constructor.types (C : Constructor) : List Value :=
   C.fields.map Field.type
 
 /-- A type declaration
-    `type T⟨α^variance⃗, a^variance⃗⟩ = C^?₀(x⃗^? : τ⃗) | … | C^?ₘ(x⃗^? : τ⃗) where …`.
+    `type T⟨α^variance⃗, a^variance⃗⟩ = C^?₀⟨γ⃗⟩(x⃗^? : τ⃗) | … | C^?ₘ⟨γ⃗⟩(x⃗^? : τ⃗) where …`.
 
     The forgettability and callability clauses (`a : Forget`, `a : Call`) are
     represented by the names `a` of the type variables they constrain; the
@@ -126,11 +130,17 @@ structure TypeDecl where
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
 
     The lookup is *total*: an out-of-range index yields the constructor with no
-    field. Well-formed values never index out of range, so the default is never
-    observed. -/
+    existential lifetime and no field. Well-formed values never index out of
+    range, so the default is never observed. -/
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
-  (T_d.constructors[n]?).getD ⟨none, []⟩
+  (T_d.constructors[n]?).getD ⟨none, [], []⟩
+
+/-- `T_d.C_n.exists`: the existential lifetimes of the `n`-th constructor of a
+    type declaration (`doc/BC/15-adt.typ`). Total, as `TypeDecl.ctor`. -/
+@[typst "dconsexists" [true, true] false]
+def TypeDecl.ctorExists (T_d : TypeDecl) (n : Nat) : List Lifetime :=
+  (T_d.ctor n).exists
 
 /-- `T_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
     An out-of-range index yields `false`. -/
@@ -375,14 +385,41 @@ def Value.substDecl (T_d : TypeDecl) :
   | αs, τs, .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
 
-/-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
-    under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. Total, as
-    `TypeDecl.ctor`. The arguments `αs` are optional free lifetimes
-    (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
-@[typst "dfieldtypes" [true, true, true, true]]
+/-- The binders instantiated in the fields of the `n`-th constructor of `T_d`: the
+    lifetimes of `T_d` followed by the existential lifetimes of `T_d.C_n`, and the
+    type variables of `T_d`, packaged as a type declaration.
+
+    As for `FunDecl.binders`, `Value.substDecl` reads only the *names* of the
+    binders it substitutes; the variance given to the existential lifetimes is
+    never observed. -/
+def TypeDecl.ctorBinders (T_d : TypeDecl) (n : Nat) : TypeDecl :=
+  { T_d with
+    lifetimes := T_d.lifetimes ++ (T_d.ctorExists n).map (fun γ => ⟨γ, .invariant⟩) }
+
+/-- `T_d.field_types n α?⃗ τ⃗ γ?⃗ ::= σ(T_d.C_n.fields)` where
+    `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j, T_d.C_n.exists[l] ↦ γ?_l}`:
+    the instantiated types of the fields of the `n`-th constructor of `T_d`
+    (`doc/BC/15-adt.typ`). Total, as `TypeDecl.ctor`. The arguments `αs` and `γs`
+    are optional free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention).
+
+    `σ` is `Value.substDecl` at `T_d.ctorBinders n`, whose lifetime arguments are
+    `αs`, completed with `∅` (or truncated) to the arity of `T_d`, followed by
+    `γs`: a missing argument is mapped to `∅`, as by `TypeDecl.lftArg`. -/
+@[typst "dfieldtypes" [true, true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
-  (T_d.ctor n).types.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+    (αs : List (Option Lifetime)) (τs : List Value)
+    (γs : List (Option Lifetime)) : List Value :=
+  (T_d.ctor n).types.map (fun τ =>
+    τ.substDecl (T_d.ctorBinders n)
+      ((T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs).map LftVar.ofOpt) τs)
+
+/-- The instantiation `T_d.C_n.exists[l] ↦ ∅` of every existential lifetime of the
+    `n`-th constructor of `T_d` with `∅` (the list `∅⃗` of length
+    `|T_d.C_n.exists|`): the instantiation of `Compat-Cons-Adt`, `Op-Cons` and
+    `well_formed`. -/
+@[typst "dexistsemptyargs" [true, true] false]
+def TypeDecl.emptyExistsArgs (T_d : TypeDecl) (n : Nat) : List (Option Lifetime) :=
+  List.replicate (T_d.ctorExists n).length none
 
 /-- The lifetime arguments `∅⃗` instantiating every lifetime parameter of `T_d`
     with `∅`: the instantiation used to compare the fields of a constructor

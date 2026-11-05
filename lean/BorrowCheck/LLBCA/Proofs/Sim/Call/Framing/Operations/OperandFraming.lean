@@ -206,7 +206,7 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
-  · intro Ω vals T n αs τargs hP
+  · intro Ω vals T n αs τargs ηs ζ φ hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
 
@@ -284,7 +284,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
-  · intro Ω vals T n αs τargs hP
+  · intro Ω vals T n αs τargs ηs ζ φ hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
 

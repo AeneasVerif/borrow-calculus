@@ -25,9 +25,9 @@ private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {Td : BC.TypeDecl} {tag : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))} {αs : List (Option Lifetime)}
     {ts : List BC.Value} {vs : List Value}
-    (h : (Value.adt T tag cons αs? ts vs).WeakWellFormed D Δ)
+    (h : (Value.adt T tag cons αs? ts vs ηs ζ φ).WeakWellFormed D Δ)
     (hd : D.HasTypeDecl T Td) (ha : αs.length = Td.lifetimes.length) :
-    BC.Compat D (Value.adt T tag cons αs? ts vs).toBC (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
+    BC.Compat D (Value.adt T tag cons αs? ts vs ηs ζ φ).toBC (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
   have hbc := h.toBC
   have hcl := h.toBC_closed
   obtain ⟨⟨Td', hd', hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
@@ -134,6 +134,13 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
         (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
+  | pinnedMutBorrow hv ht hl hp hs ih =>
+      subst hv; subst ht
+      obtain ⟨-, hcv, hwv, -, -, hcp, hwp₀⟩ := hw
+      have hwp' := (hp.wellFormedL_iff hD).mpr hwp₀.toL
+      simp only [Value.toBC]
+      exact .mutBorrow (α := none) rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
+        (hcv.symm.trans (ih hwv))
   | deadMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
       obtain ⟨-, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw
@@ -210,17 +217,29 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | adt hv ht hd hα hlenτ hc hm hf hlen hs ih =>
       subst hv; subst ht
       exact (weak_adt_fold hw hd hα).trans (.adt rfl rfl rfl hlenτ hc)
+  | folded hv hne hs =>
+      subst hv
+      have hwhole := hw
+      have hcl := hw.toBC_closed
+      obtain ⟨⟨Td, hd, -, ha, ht, -, -⟩, -, hargs⟩ := hw
+      have hα := ha _ rfl
+      simp only [coeLft_eq_map] at hs
+      refine (weak_adt_fold hwhole hd hα).trans (hs.toCompatRec hD ?_ ?_)
+      · exact BC.Value.WellFormedL.adt_iff.mpr
+          ⟨⟨Td, hd, by simpa only [List.length_map] using hα.symm, ht.symm⟩,
+            (fun _x _hx => (hargs _x _hx).toL)⟩
+      · simpa only [Value.toBC, coeLft_eq_map] using hcl
   | cons hv ht hlenτ hc hlen hs ih =>
       subst hv; subst ht
-      rename_i Γ T n cons αs ts ts' vs fs
+      rename_i Γ T n cons αs ts ts' vs fs φ
       have hwhole := hw
-      obtain ⟨⟨Td, hd, hshape, ha, ht, hm, hf⟩, hvs, hh⟩ := hw
+      obtain ⟨⟨Td, hd, hshape, ha, ht, hm, -, hf⟩, hvs, hh⟩ := hw
       have hα : (αs.getD (List.replicate Td.lifetimes.length none)).length =
           Td.lifetimes.length := by
         cases αs with
         | none => simp
         | some as => exact ha as rfl
-      obtain ⟨hlenf, hfields⟩ := hf _ rfl
+      obtain ⟨hlenf, hfields⟩ := hf _ (BC.TypeDecl.fieldTypes_emptyExistsArgs _ _ _ _).symm
       refine (weak_adt_fold hwhole hd ?_).trans (BC.Compat.symm (.consAdt rfl rfl hd ?_
         hlenτ.symm (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_))
       · simpa using hα

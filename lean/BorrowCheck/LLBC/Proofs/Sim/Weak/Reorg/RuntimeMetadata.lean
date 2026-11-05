@@ -25,6 +25,7 @@ def borrow : Value → Option (Nat × LoanId × BC.Shape × BC.LftSet)
   | .cyclicMutBorrow ℓ Α_c _ _ _ _ _ v => some (1, ℓ, v.toBC.shape, Α_c)
   | .resBorrow _ ℓ _ _ τ _ _ _ _ _ => some (2, ℓ, τ.shape, ∅)
   | .cyclicResBorrow ℓ Α_c _ _ _ _ τ _ => some (3, ℓ, τ.shape, Α_c)
+  | .pinnedMutBorrow ℓ _ _ τ _ _ => some (4, ℓ, τ.shape, ∅)
   | _ => none
 
 theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
@@ -32,6 +33,7 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   | lit l | var a v | tuple vs | box v | mutLoan vis ℓ α₀ α τ ts
   | mutBorrow ℓ α₀ α τ₀ τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ Α_c α τ ts
   | cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
+  | pinnedMutBorrow
   | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
@@ -42,6 +44,7 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   | lit l | var a v | tuple vs | box v | mutLoan vis ℓ α₀ α τ ts
   | mutBorrow ℓ α₀ α τ₀ τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ Α_c α τ ts
   | cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
+  | pinnedMutBorrow
   | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
@@ -81,8 +84,10 @@ theorem mutBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, _, tp, _, tc, u, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩ |
+    ⟨_, _, _, _, _, rfl⟩
   · exact ⟨α₀, α, τ₀, τ, u, rfl, by simp [borrow] at h; exact h.1⟩
+  · simp [borrow] at h
   · simp [borrow] at h
   · simp [borrow] at h
   · simp [borrow] at h
@@ -93,13 +98,29 @@ theorem cyclicBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {Α_c : BC.LftSet
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, tp₀, tp, tc₀, tc, u, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩ |
+    ⟨_, _, _, _, _, rfl⟩
   · simp [borrow] at h
   · simp only [borrow, Option.some.injEq, Prod.mk.injEq, true_and] at h
     obtain ⟨hs, rfl⟩ := h
     exact ⟨α, tp₀, tp, tc₀, tc, u, rfl, hs⟩
   · simp [borrow] at h
   · simp [borrow] at h
+  · simp [borrow] at h
+
+theorem pinnedBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
+    (h : borrow v = some (4, ℓ, s, A)) :
+    ∃ α₀ τ₀ τ τ_c u, v = .pinnedMutBorrow ℓ α₀ τ₀ τ τ_c u ∧ τ.shape = s := by
+  have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
+  rcases Value.mutBorrowId_eq_some_iff.mp hid with
+    ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, _, tp, _, tc, u, rfl⟩ |
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩ |
+    ⟨α₀, τ₀, τ, τ_c, u, rfl⟩
+  · simp [borrow] at h
+  · simp [borrow] at h
+  · simp [borrow] at h
+  · simp [borrow] at h
+  · exact ⟨α₀, τ₀, τ, τ_c, u, rfl, by simp [borrow] at h; exact h.1⟩
 
 theorem resLoan {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
     (h : loan v = some (3, ℓ, s, A)) :
@@ -136,10 +157,12 @@ theorem resBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, _, p, _, c, v, rfl⟩ |
-    ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
+    ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
+    ⟨_, _, _, _, _, rfl⟩
   · simp [borrow] at h
   · simp [borrow] at h
   · exact ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl, by simp [borrow] at h; exact h.1⟩
+  · simp [borrow] at h
   · simp [borrow] at h
 
 theorem cyclicResBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {Α_c : BC.LftSet}
@@ -148,13 +171,15 @@ theorem cyclicResBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {Α_c : BC.Lft
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, _, p, _, c, v, rfl⟩ |
-    ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
+    ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ |
+    ⟨_, _, _, _, _, rfl⟩
   · simp [borrow] at h
   · simp [borrow] at h
   · simp [borrow] at h
   · simp only [borrow, Option.some.injEq, Prod.mk.injEq, true_and] at h
     obtain ⟨hs, rfl⟩ := h
     exact ⟨b₀, b, f₀, f, p, ts, rfl, hs⟩
+  · simp [borrow] at h
 
 end WeakHeads
 
@@ -181,8 +206,8 @@ theorem of_reservedDescriptor {v : Value} {d : ReservedDescriptor}
       subst d
       exact ⟨rfl, rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResBorrow | activatedResLoan | box | adt | bot
+  | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | deadShrBorrow | activatedResBorrow | activatedResLoan | box | adt | bot
   | ifThenElse | fnPtr => cases h
 
 theorem reserved_transport {v : Value} {d e : ReservedDescriptor}
@@ -253,12 +278,19 @@ theorem Env.WeakWellFormed.heads_transport
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
     obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
-    obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
-    obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
-    exact ⟨π_b, δ₀, δ, tp₀', tp', vc', hbr',
-      BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
-        (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
-        (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+    rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+    · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
+      obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+      exact ⟨π_b, δ₀, δ, tp₀', tp', vc', Or.inl hbr',
+        BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+          (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
+          (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+    · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
+      obtain ⟨δ₀, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
+      exact ⟨π_b, δ₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hbr'⟩,
+        BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.2.1.toL
+          (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.2.1.closed
+          (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
     obtain ⟨γ₀, γ, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
@@ -303,6 +335,128 @@ theorem Env.WeakWellFormed.heads_transport
     have hwr := hr.weak_value hb
     exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
 
+namespace WeakHeads
+
+/-- The borrow heads before and after pinning a mutable borrow: equal, or a mutable borrow
+    turned into the pinned borrow of the same loan and promise shape. -/
+def PinRel (b b' : Option (Nat × LoanId × BC.Shape × BC.LftSet)) : Prop :=
+  b = b' ∨ ∃ ℓ s, b = some (0, ℓ, s, ∅) ∧ b' = some (4, ℓ, s, ∅)
+
+theorem PinRel.borrow_map {b b' : Option (Nat × LoanId × BC.Shape × BC.LftSet)}
+    (h : PinRel b b') : b.map (fun p => p.2.1) = b'.map (fun p => p.2.1) := by
+  rcases h with rfl | ⟨ℓ, s, rfl, rfl⟩ <;> rfl
+
+theorem PinRel.eq_of_left {b b' : Option (Nat × LoanId × BC.Shape × BC.LftSet)}
+    (hb : ∀ ℓ s, b ≠ some (0, ℓ, s, ∅)) (h : PinRel b b') : b = b' := by
+  rcases h with h | ⟨ℓ, s, h, -⟩
+  · exact h
+  · exact (hb ℓ s h).elim
+
+theorem PinRel.eq_of_right {b b' : Option (Nat × LoanId × BC.Shape × BC.LftSet)}
+    (hb : ∀ ℓ s, b' ≠ some (4, ℓ, s, ∅)) (h : PinRel b b') : b = b' := by
+  rcases h with h | ⟨ℓ, s, -, h⟩
+  · exact h
+  · exact (hb ℓ s h).elim
+
+end WeakHeads
+
+theorem Env.WeakWellFormed.heads_transport_pin
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hb : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
+    (hforward : ∀ {π v}, EnvRead Ω π v → ∃ w, EnvRead Ω' π w ∧
+      WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.PinRel (WeakHeads.borrow v) (WeakHeads.borrow w))
+    (hback : ∀ {π w}, EnvRead Ω' π w → ∃ v, EnvRead Ω π v ∧
+      WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.PinRel (WeakHeads.borrow v) (WeakHeads.borrow w)) :
+    Ω'.WeakWellFormed D Δ Γ := by
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro π π' ℓ v v' hr hr' hid hid'
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
+    obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr'
+    apply hs.loanUnique h₀ h₁
+    · simpa only [WeakHeads.loan_id, he₀] using hid
+    · simpa only [WeakHeads.loan_id, he₁] using hid'
+  · intro π π' ℓ v v' hr hr' hid hid'
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
+    obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr'
+    apply hs.borrowUnique h₀ h₁
+    · rw [WeakHeads.borrow_id] at hid ⊢; rw [hb₀.borrow_map]; exact hid
+    · rw [WeakHeads.borrow_id] at hid' ⊢; rw [hb₁.borrow_map]; exact hid'
+  · intro π vis ℓ α₀ α tf ts hr
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
+    obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
+    rcases hbr with hbr | ⟨τ_c, hβ, hbr⟩
+    · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
+      rcases hb' with hb' | ⟨k, sh, hk, hb'⟩
+      · obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+        exact ⟨π_b, δ₀, δ, tp₀', tp', vc', Or.inl hbr',
+          BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+            (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
+            (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+      · simp only [WeakHeads.borrow, Option.some.injEq, Prod.mk.injEq] at hk
+        obtain ⟨-, rfl, rfl, -⟩ := hk
+        obtain ⟨δ₀, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'
+        exact ⟨π_b, δ₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hbr'⟩,
+          BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.2.1.toL
+            (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.2.1.closed
+            (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+    · obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
+      have hb' := hb'.eq_of_left (by simp [WeakHeads.borrow])
+      obtain ⟨δ₀, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
+      exact ⟨π_b, δ₀, none, tp₀', tp', vc', Or.inr ⟨tc', rfl, hbr'⟩,
+        BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.2.1.toL
+          (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.2.1.closed
+          (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+  · intro π ℓ β₀ β pin tp vc hr
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
+    have hb₀ := hb₀.eq_of_right (by simp [WeakHeads.borrow])
+    obtain ⟨γ₀, γ, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
+    obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
+    obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl
+    obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
+    exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1.toL (hr.weak_value hb).2.2.1.toL
+        (hl'.weak_value hb).1.closed (hr.weak_value hb).2.2.1.closed
+        (hf.trans (hc.toShape.trans hp))⟩
+  · intro π vis ℓ A α tf ts hr
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
+    obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
+    have hb' := hb'.eq_of_left (by simp [WeakHeads.borrow])
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC ((hr.weak_value hb).1).toL
+        (hbr'.weak_value hb).2.2.1.toBC_closed ((hr.weak_value hb).1).closed
+        (hp.trans (hc.toShape.trans hf))⟩
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
+    have hb₀ := hb₀.eq_of_right (by simp [WeakHeads.borrow])
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
+    obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl
+    obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
+    exact ⟨π_l, vis', δ, tf', ts', hl',
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC ((hl'.weak_value hb).1).toL
+        (hr.weak_value hb).2.2.1.toBC_closed ((hl'.weak_value hb).1).closed
+        (hp.symm.trans (hc.toShape.trans hf.symm))⟩
+
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr
+    have hm_r := hm_r.eq_of_right (by simp [WeakHeads.borrow])
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr
+    have hm_r := hm_r.eq_of_right (by simp [WeakHeads.borrow])
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
+
 theorem Write.weak_heads_ancestor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v out old new : Value} {P : PathElems}
@@ -318,6 +472,7 @@ theorem Write.weak_heads_ancestor
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.2.1) hc
       exact ⟨rfl, congrArg (fun s => some (1, ℓ, s, Α_c)) hcompat.toShape⟩
   | var hvEq hpath hout | derefBox hvEq hpath hout | derefMutBorrow hvEq hpath hout
+  | pinnedMutBorrow hvEq hpath hout
   | virtualMutLoan hvEq hpath hout | fakeMutLoan hvEq hpath hout
   | shrLoan hvEq hpath hout | bot hvEq hpath hout
   | activatedResBorrow hvEq hpath hout | activatedResLoan hvEq hpath hout
@@ -360,6 +515,44 @@ theorem EnvWrite.read_heads_back
     have he := hu₀.det hu
     subst u₀
     exact ⟨u, hu, hwrite.weak_heads_ancestor hD hΔ hread hS (hu.weak_value hb) hc⟩
+
+/-- `EnvWrite.read_heads_back` up to a reflexive relation between the borrow heads of the
+    overwritten and the written value. -/
+theorem EnvWrite.read_heads_rel
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {R : Option (Nat × LoanId × BC.Shape × BC.LftSet) →
+      Option (Nat × LoanId × BC.Shape × BC.LftSet) → Prop}
+    (hR : ∀ b, R b b)
+    {p : Path} {old new : Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hb : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ)
+    (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω p old)
+    (hc : BC.Compat D old.toBC new.toBC)
+    (hchildren : ∀ e, old.childAt e = new.childAt e)
+    (hheads : WeakHeads.loan old = WeakHeads.loan new ∧
+      R (WeakHeads.borrow old) (WeakHeads.borrow new))
+    {π : Path} {v : Value} (hv : EnvRead Ω' π v) :
+    ∃ u, EnvRead Ω π u ∧
+      WeakHeads.loan u = WeakHeads.loan v ∧ R (WeakHeads.borrow u) (WeakHeads.borrow v) := by
+  rcases hw.read_cases hv with ⟨hdisj, hold⟩ | ⟨S, rfl, hnew⟩ |
+    ⟨S, hp, hS, u, hu, hwrite⟩
+  · exact ⟨v, hold, rfl, hR _⟩
+  · cases S with
+    | nil =>
+        have he := hnew.det (.base rfl rfl)
+        subst v
+        exact ⟨old, hr.append (.base rfl rfl), hheads⟩
+    | cons e S =>
+        obtain ⟨child, he, hchild⟩ := Read.cons_iff.mp hnew
+        have hold : Read old (e :: S) v :=
+          Read.cons_iff.mpr ⟨child, (hchildren e).trans he, hchild⟩
+        exact ⟨v, hr.append hold, rfl, hR _⟩
+  · have hr' : EnvRead Ω (π ++ S) old := hp ▸ hr
+    obtain ⟨u₀, hu₀, hread⟩ := hr'.split
+    have he := hu₀.det hu
+    subst u₀
+    obtain ⟨hl, hm⟩ := hwrite.weak_heads_ancestor hD hΔ hread hS (hu.weak_value hb) hc
+    exact ⟨u, hu, hl, hm ▸ hR _⟩
 
 private theorem updateElems_self {es : List EnvElem} {i : Nat} {v : Value}
     (hl : (Env.mk es).lookup i = some v) : Env.updateElems es i v = es := by

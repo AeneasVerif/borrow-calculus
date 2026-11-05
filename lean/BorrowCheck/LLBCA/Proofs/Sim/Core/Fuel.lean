@@ -98,8 +98,8 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .switchSymbolic hs hdom htrue hfalse haccess hplace hexp (ih m hle hne)
   case «match» =>
       intros
-      rename_i hs hplace hbranch hrefine hbody ih m hle hne
-      exact .match hs hplace hbranch hrefine (ih m hle hne)
+      rename_i hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine hbody ih m hle hne
+      exact .match hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine (ih m hle hne)
   case loopOutOfFuel =>
       intros
       rename_i _ _ ho _ _ hne

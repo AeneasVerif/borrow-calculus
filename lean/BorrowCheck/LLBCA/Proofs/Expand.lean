@@ -89,7 +89,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
     · cases vis with
       | false => simp only [Value.expandFn, Value.toBC, BC.Value.expandFn]
       | true => simp only [Value.expandFn, Value.toBC, BC.Value.expandFn]
-  case var | cyclicMutBorrow | shrBorrow | activatedResBorrow | activatedResLoan =>
+  case var | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | activatedResBorrow | activatedResLoan =>
     intros
     simp only [Value.expandFn, Value.toBC, BC.Value.expandFn]
   case fnPtr =>
@@ -168,7 +168,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
     simp only [Value.expandFn, Value.toBC, BC.Value.expandFn,
       ih (fun hr => h (.derefBox rfl rfl hr))]
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs ζ φ ih h
     cases cons with
     | true =>
         simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, List.map_map,
@@ -381,6 +381,12 @@ theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Va
       BCValueAllFrozenDeep.expandFn s b p h.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c₀ h.2.2.2.1,
       BCValueAllFrozenDeep.expandFn s b c h.2.2.2.2.1, ih h.2.2.2.2.2⟩
+  case pinnedMutBorrow =>
+    intro ℓ α₀ p₀ p c v ih h
+    simp only [Value.expandFn, Value.Frozen] at h ⊢
+    exact ⟨h.1, BCValueAllFrozenDeep.expandFn s b p₀ h.2.1,
+      BCValueAllFrozenDeep.expandFn s b p h.2.2.1,
+      BCValueAllFrozenDeep.expandFn s b c h.2.2.2.1, ih h.2.2.2.2⟩
   case virtualMutLoan =>
     intro α₀ α v f ts ih h
     simp only [Value.expandFn, Value.Frozen] at h ⊢
@@ -447,7 +453,7 @@ theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Va
     simp only [Value.expandFn, Value.Frozen] at h ⊢
     exact ih h
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs ζ φ ih h
     simp only [Value.expandFn, Value.Frozen] at h ⊢
     refine ⟨ih h.1, ?_⟩
     intro hc
@@ -531,6 +537,10 @@ theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bo
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, h.2.1, hτ p₀ h.2.2.1, hτ p h.2.2.2.1, hτ c₀ h.2.2.2.2.1,
       hτ c h.2.2.2.2.2.1, ih h.2.2.2.2.2.2⟩
+  case pinnedMutBorrow =>
+    intro ℓ α₀ p₀ p c v ih h
+    simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
+    exact ⟨h.1, hτ p₀ h.2.1, hτ p h.2.2.1, hτ c h.2.2.2.1, ih h.2.2.2.2⟩
   case virtualMutLoan =>
     intro α₀ α v f ts ih h
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
@@ -583,14 +593,14 @@ theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bo
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
     exact ih h
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs ζ φ ih h
     cases αs with
     | none =>
         simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        exact ih h
+        exact ⟨h.1, ih h.2⟩
     | some αs =>
         simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        refine ⟨h.1, ?_, ih h.2.2⟩
+        refine ⟨h.1, ?_, h.2.2.1, ih h.2.2.2⟩
         cases cons with
         | true => simpa only [↓reduceIte] using h.2.1
         | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hτs ts h.2.1
@@ -711,6 +721,11 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
       cases e with
       | cycle => simp only [Value.expandFn, Value.childAt, Option.map_some]
       | var | deref | loan | bot | field i | ifThenElse =>
+          simp only [Value.expandFn, Value.childAt, Option.map_none]
+  | pinnedMutBorrow ℓ α₀ τ_p_0 p c w =>
+      cases e with
+      | deref => simp only [Value.expandFn, Value.childAt, Option.map_some]
+      | var | loan | cycle | bot | field i | ifThenElse =>
           simp only [Value.expandFn, Value.childAt, Option.map_none]
   | virtualMutLoan α₀ α w f ts =>
       cases e with
@@ -839,7 +854,7 @@ theorem Read.var_of_expand {s : SymbolId} {b : Bool} {v : Value} {P : PathElems}
       cases ow with
       | none => simp only [Value.expandFn, reduceCtorEq] at hx
       | some u => simp only [Value.expandFn, reduceCtorEq] at hx
-  | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | box | adt | fnPtr =>
@@ -893,7 +908,7 @@ theorem Value.isGuard_iff {s : SymbolId} {v : Value} :
       · intro h; exact ⟨b, w, τ'_i_0, τ, h.symm, rfl, rfl, rfl, rfl⟩
       · rintro ⟨-, -, -, -, h, -, -, -, -⟩; exact h.symm
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | adt | bot | fnPtr =>
       simp only [Value.isGuard, Bool.false_eq_true, reduceCtorEq, exists_false]

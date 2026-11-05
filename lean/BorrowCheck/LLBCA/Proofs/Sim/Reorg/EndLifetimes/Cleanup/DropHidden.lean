@@ -33,11 +33,11 @@ even when the enclosing value is checked strictly.
   is the strict-mode one. The drop is precisely the difference between the two
   modes (`Value.WellFormed.dropDeadHidden`).
 
-The five **BC-invisible payloads** — the value under a `.var` wrapper and the
-values retained by `DMB`, `DSB`, `CMB` and `CRL` — are left untouched: `Value.toBC`
+The six **BC-invisible payloads** — the value under a `.var` wrapper and the
+values retained by `DMB`, `DSB`, `CMB`, `PMB` and `CRL` — are left untouched: `Value.toBC`
 erases them and `Subtype` carries them *invariantly*
 (`Subtype-DeadMutableBorrow`, `-DeadSharedBorrow`, `-CyclicMutableBorrow`,
-`-CyclicReservedLoan`), so the closing subtype cannot modify them.
+`-PinnedMutableBorrow`, `-CyclicReservedLoan`), so the closing subtype cannot modify them.
 They are exactly the payloads
 `Value.WellFormed` checks at the permissive mode in either mode, so leaving them
 alone is not merely allowed but required. -/
@@ -45,7 +45,7 @@ alone is not merely allowed but required. -/
 mutual
 /-- Erase every hidden shared loan of the empty lifetime, structurally.
 
-    The recursion deliberately stops at the five BC-invisible payloads. -/
+    The recursion deliberately stops at the six BC-invisible payloads. -/
 noncomputable def Value.dropDeadHidden : Value → Value
   | .lit q lv => .lit q lv
   | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
@@ -59,6 +59,7 @@ noncomputable def Value.dropDeadHidden : Value → Value
   | .tuple vs => .tuple (Values.dropDeadHidden vs)
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p c => .mutBorrow ℓ α₀ α τ_p_0 τ_p c.dropDeadHidden
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c => .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs => .cyclicMutLoan vis ℓ Α_c α τ_f τs
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c => .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c
@@ -71,7 +72,7 @@ noncomputable def Value.dropDeadHidden : Value → Value
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α τ
   | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
   | .box v => .box v.dropDeadHidden
-  | .adt T n? cons αs τs vs => .adt T n? cons αs τs (Values.dropDeadHidden vs)
+  | .adt T n? cons αs τs vs ηs ζ φ => .adt T n? cons αs τs (Values.dropDeadHidden vs) ηs ζ φ
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some v.dropDeadHidden) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.dropDeadHidden τ_i_0 τ
@@ -136,6 +137,124 @@ noncomputable def Env.dropDeadHidden (Ω : Env) : Env :=
   | nil => rfl
   | cons v vs ih =>
       simp only [Values.dropDeadHidden, List.length_cons, ih]
+
+mutual
+/-- The drop keeps the hidden lists: it only erases shared loans. -/
+theorem Value.hidden_dropDeadHidden : ∀ (v : Value), v.dropDeadHidden.hidden = v.hidden
+  | .lit .. => rfl
+  | .fnPtr .. => rfl
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden c
+  | .resBorrow .. => rfl
+  | .activatedResLoan _ _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden c
+  | .activatedResBorrow _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden c
+  | .cyclicResLoan .. => rfl
+  | .cyclicResBorrow .. => rfl
+  | .var .. => rfl
+  | .tuple vs => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Values.hidden_dropDeadHidden vs
+  | .mutLoan .. => rfl
+  | .mutBorrow _ _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden c
+  | .pinnedMutBorrow .. => rfl
+  | .deadMutBorrow .. => rfl
+  | .cyclicMutLoan .. => rfl
+  | .cyclicMutBorrow .. => rfl
+  | .virtualMutLoan _ _ w _ _ => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .fakeMutLoan _ w => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .shrLoan false _ none w => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .shrLoan false _ (some _) w => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .shrLoan true _ _ w => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .shrBorrow .. => rfl
+  | .deadShrBorrow .. => rfl
+  | .box w => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      rw [Values.hidden_dropDeadHidden vs]
+  | .bot none _ => rfl
+  | .bot (some w) _ => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+  | .ifThenElse _ _ w _ _ => by
+      simp only [Value.dropDeadHidden, Value.hidden]
+      exact Value.hidden_dropDeadHidden w
+
+theorem Values.hidden_dropDeadHidden :
+    ∀ (vs : List Value), Values.hidden (Values.dropDeadHidden vs) = Values.hidden vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.dropDeadHidden, Values.hidden]
+      rw [Value.hidden_dropDeadHidden v, Values.hidden_dropDeadHidden vs]
+end
+
+mutual
+/-- The drop keeps the fold anchors hidden. -/
+theorem Value.anchorsHidden_dropDeadHidden :
+    ∀ (v : Value), v.AnchorsHidden → v.dropDeadHidden.AnchorsHidden
+  | .lit .., h => h
+  | .fnPtr .., h => h
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h => Value.anchorsHidden_dropDeadHidden c h
+  | .resBorrow .., h => h
+  | .activatedResLoan _ _ _ _ _ c, h => Value.anchorsHidden_dropDeadHidden c h
+  | .activatedResBorrow _ _ _ _ c, h => Value.anchorsHidden_dropDeadHidden c h
+  | .cyclicResLoan .., h => h
+  | .cyclicResBorrow .., h => h
+  | .var .., h => h
+  | .tuple vs, h => Values.anchorsHidden_dropDeadHidden vs h
+  | .mutLoan .., h => h
+  | .mutBorrow _ _ _ _ _ c, h => Value.anchorsHidden_dropDeadHidden c h
+  | .pinnedMutBorrow .., h => h
+  | .deadMutBorrow .., h => h
+  | .cyclicMutLoan .., h => h
+  | .cyclicMutBorrow .., h => h
+  | .virtualMutLoan _ _ w _ _, h => Value.anchorsHidden_dropDeadHidden w h
+  | .fakeMutLoan _ w, h => Value.anchorsHidden_dropDeadHidden w h
+  | .shrLoan false _ none w, h => Value.anchorsHidden_dropDeadHidden w h
+  | .shrLoan false _ (some _) w, h => Value.anchorsHidden_dropDeadHidden w h
+  | .shrLoan true _ _ w, h => Value.anchorsHidden_dropDeadHidden w h
+  | .shrBorrow .., h => h
+  | .deadShrBorrow .., h => h
+  | .box w, h => Value.anchorsHidden_dropDeadHidden w h
+  | .adt _ _ _ _ _ vs _ _ _, h => ⟨h.1, Values.anchorsHidden_dropDeadHidden vs h.2⟩
+  | .bot none _, h => h
+  | .bot (some _) _, _ => trivial
+  | .ifThenElse _ _ w _ _, h => Value.anchorsHidden_dropDeadHidden w h
+
+theorem Values.anchorsHidden_dropDeadHidden :
+    ∀ (vs : List Value), Values.AnchorsHidden vs →
+      Values.AnchorsHidden (Values.dropDeadHidden vs)
+  | [], h => h
+  | v :: vs, h =>
+      ⟨Value.anchorsHidden_dropDeadHidden v h.1, Values.anchorsHidden_dropDeadHidden vs h.2⟩
+end
+
+theorem Env.hidden_dropDeadHidden (Ω : Env) : Ω.dropDeadHidden.hidden = Ω.hidden := by
+  unfold Env.hidden
+  rw [Env.bindings_dropDeadHidden]
+  induction Ω.bindings with
+  | nil => rfl
+  | cons p ps ih =>
+      simp only [List.map_cons, List.flatMap_cons]
+      rw [Value.hidden_dropDeadHidden, ih]
 
 theorem Values.dropDeadHidden_getElem {vs : List Value} {i : Nat}
     (hi : i < vs.length) :
@@ -204,6 +323,7 @@ theorem Value.toBC_dropDeadHidden :
   | .mutBorrow _ _ _ _ _ c => by
       simp only [Value.dropDeadHidden, Value.toBC,
         Value.toBC_dropDeadHidden c]
+  | .pinnedMutBorrow _ _ _ _ _ _ => rfl
   | .deadMutBorrow _ _ _ _ _ => rfl
   | .cyclicMutLoan _ _ _ _ _ _ => rfl
   | .cyclicMutBorrow _ _ _ _ _ _ _ _ => rfl
@@ -226,7 +346,7 @@ theorem Value.toBC_dropDeadHidden :
   | .box v => by
       simp only [Value.dropDeadHidden, Value.toBC,
         Value.toBC_dropDeadHidden v]
-  | .adt T n cons αs τs vs => by
+  | .adt T n cons αs τs vs _ _ _ => by
       cases cons with
       | false =>
           cases αs with
@@ -250,6 +370,41 @@ theorem Values.toBC_dropDeadHidden :
   | v :: vs => by
       simp only [List.map_cons, Value.toBC_dropDeadHidden v,
         Values.toBC_dropDeadHidden vs]
+end
+
+mutual
+/-- The drop keeps the initial lifetimes: a dropped hidden shared loan has those of its
+    content. -/
+theorem Value.initLfts_dropDeadHidden :
+    ∀ v : Value, v.dropDeadHidden.initLfts = v.initLfts
+  | .lit .. | .fnPtr .. | .resBorrow .. | .cyclicResBorrow .. | .var _ _
+  | .mutLoan .. | .pinnedMutBorrow .. | .deadMutBorrow .. | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .shrBorrow .. | .deadShrBorrow .. | .bot none _ => rfl
+  | .resLoan res _ _ _ _ c vis _ _ _ _ => by
+      cases res <;> cases vis <;>
+        simp only [Value.dropDeadHidden, Value.initLfts, Value.initLfts_dropDeadHidden c]
+  | .activatedResLoan .. | .activatedResBorrow .. | .virtualMutLoan .. => by
+      simp only [Value.dropDeadHidden, Value.initLfts]
+  | .cyclicResLoan vis .. => by
+      cases vis <;> simp only [Value.dropDeadHidden, Value.initLfts]
+  | .tuple vs => by
+      simp only [Value.dropDeadHidden, Value.initLfts, Values.initLfts_dropDeadHidden vs]
+  | .mutBorrow _ _ _ _ _ c => by
+      simp only [Value.dropDeadHidden, Value.initLfts, Value.initLfts_dropDeadHidden c]
+  | .fakeMutLoan _ v | .shrLoan false _ none v | .shrLoan false _ (some _) v
+  | .shrLoan true _ _ v | .box v | .ifThenElse _ _ v _ _ => by
+      simp only [Value.dropDeadHidden, Value.initLfts, Value.initLfts_dropDeadHidden v]
+  | .adt _ _ cons _ _ vs _ _ _ => by
+      cases cons <;>
+        simp only [Value.dropDeadHidden, Value.initLfts, Values.initLfts_dropDeadHidden vs]
+  | .bot (some _) _ => by simp only [Value.dropDeadHidden, Value.initLfts]
+
+theorem Values.initLfts_dropDeadHidden :
+    ∀ vs : List Value, Values.initLfts (Values.dropDeadHidden vs) = Values.initLfts vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.dropDeadHidden, Values.initLfts, Value.initLfts_dropDeadHidden v,
+        Values.initLfts_dropDeadHidden vs]
 end
 
 theorem Env.toBC_dropDeadHidden (Ω : Env) :
@@ -302,6 +457,7 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimes.dropDeadHidden (v := c) h.2.2.2.2⟩
+  | .pinnedMutBorrow _ _ _ _ _ _, h => h
   | .deadMutBorrow _ _ _ _ _, h => h
   | .cyclicMutLoan _ _ _ _ _ _, h => h
   | .cyclicMutBorrow _ _ _ _ _ _ _ _, h => h
@@ -320,12 +476,12 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimes.dropDeadHidden (v := w) h
-  | .adt _ _ _ αs _ vs, h => by
+  | .adt _ _ _ αs _ vs _ _ _, h => by
       cases αs with
-      | none => exact Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h
+      | none => exact ⟨h.1, Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1,
-            Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1,
+            Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2.2.2⟩
   | .bot none _, h => h
   | .bot (some w) _, h =>
       Value.AllValidLifetimes.dropDeadHidden (v := w) h
@@ -363,6 +519,7 @@ theorem Value.AllValidLifetimes.erase_dropDeadHidden {Γ : BC.LftCtx} :
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimes.erase_dropDeadHidden (v := c) h.2.2.2.2⟩
+  | .pinnedMutBorrow _ _ _ _ _ _, h => h
   | .deadMutBorrow _ _ _ _ _, h => h
   | .cyclicMutLoan _ _ _ _ _ _, h => h
   | .cyclicMutBorrow _ _ _ _ _ _ _ _, h => h
@@ -381,12 +538,12 @@ theorem Value.AllValidLifetimes.erase_dropDeadHidden {Γ : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimes.erase_dropDeadHidden (v := w) h
-  | .adt _ _ _ αs _ vs, h => by
+  | .adt _ _ _ αs _ vs _ _ _, h => by
       cases αs with
-      | none => exact Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h
+      | none => exact ⟨h.1, Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1,
-            Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h.2.2⟩
+          exact ⟨h.1, h.2.1, h.2.2.1,
+            Values.AllValidLifetimes.erase_dropDeadHidden (Γ := Γ) (vs := vs) h.2.2.2⟩
   | .bot none _, h => h
   | .bot (some w) _, h =>
       Value.AllValidLifetimes.erase_dropDeadHidden (v := w) h
@@ -408,6 +565,8 @@ end
 theorem Env.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.AllValidLifetimes Γ Ω) :
     Env.AllValidLifetimes Γ Ω.dropDeadHidden := by
+  unfold Env.AllValidLifetimes at h ⊢
+  rw [Env.hidden_dropDeadHidden]
   intro p hp
   simp only [Env.bindings_dropDeadHidden, List.mem_map] at hp
   obtain ⟨q, hq, rfl⟩ := hp
@@ -477,6 +636,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
             (by simpa only [Value.toBC_dropDeadHidden] using hsub)
             (Forgettable.dropDeadHidden c hinner)
       | _ => simp only [reduceCtorEq] at *
+  | .pinnedMutBorrow _ _ _ _ _ _, _, _, h => h
   | .virtualMutLoan _ _ w _ _, Α, inside, h => by
       cases h with
       | virtualMutLoan hv hbc hinner =>
@@ -514,12 +674,12 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
           cases hv
           exact .box rfl (Forgettable.dropDeadHidden w hinner)
       | _ => simp only [reduceCtorEq] at *
-  | .adt _ _ _ _ _ vs, Α, inside, h => by
+  | .adt _ _ _ _ _ vs _ _ _, Α, inside, h => by
       cases h with
-      | adt hv hd hlenα hlenτ hm hlenvs hcons hall =>
+      | adt hv hd hlenα hlenτ hm hlenvs hcons hΓh hall =>
           cases hv
           exact .adt (vs := Values.dropDeadHidden vs) rfl hd hlenα hlenτ hm
-            (by simpa using hlenvs) hcons
+            (by simpa using hlenvs) hcons hΓh
             (Forgettables.dropDeadHidden vs hall)
       | _ => simp only [reduceCtorEq] at *
   | .ifThenElse s b v τ_i_0 τ, Α, inside, h => by
@@ -528,7 +688,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
           cases hv
           exact .ifThenElse rfl (Forgettable.dropDeadHidden v hc) ht
       | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
-      | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+      | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
       | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | box hv | adt hv | bot hv | fnPtr hv => cases hv
@@ -613,6 +773,7 @@ theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
       ⟨h.1, CompatType.dropDeadHidden h.2.1, h.2.2.1,
         Value.WellFormed.dropDeadHidden hD c hall.2.2.2.2 h.2.2.2.1,
         h.2.2.2.2⟩
+  | .pinnedMutBorrow _ _ _ _ _ _, _, _, h => h
   | .virtualMutLoan _ _ w _ _, Α, hall, h =>
       ⟨Value.WellFormed.dropDeadHidden hD w hall.2.2.1 h.1,
         h.2.1, HasType.dropDeadHidden h.2.2.1, h.2.2.2.1,
@@ -634,18 +795,17 @@ theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
       · exact Or.inr hjust
   | .shrLoan true _ _ w, Α, hall, h =>
       ⟨by simp, Value.WellFormed.dropDeadHidden hD w hall.2 h.2⟩
-  | .adt _ _ _ αs _ vs, _Α, hall, h => by
-      obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hfields⟩ := h.1
+  | .adt _ _ _ αs _ vs _ _ _, _Α, hall, h => by
+      obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hcons₃, hnc, hclause⟩ := h
       have hfieldsLive : Values.AllValidLifetimes Γ vs := by
         cases αs with
-        | none => exact hall
-        | some lfts => exact hall.2.2
-      refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hlt, ?_⟩,
-        Values.WellFormed.dropDeadHidden hD vs hfieldsLive h.2.1, h.2.2⟩
+        | none => exact hall.2
+        | some lfts => exact hall.2.2.2
+      obtain ⟨hlen, hcompat, htyped, hwfs, hargs⟩ := hclause
+      refine ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hcons₃, hnc, ?_⟩
       dsimp only
-      intro τf hτf
-      obtain ⟨hlen, hcompat, htyped⟩ := hfields τf hτf
-      refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
+      refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hcons k hk hk' => ?_,
+        Values.WellFormed.dropDeadHidden hD vs hfieldsLive hwfs, hargs⟩
       · have hk₀ : k < vs.length := by simpa using hk
         rw [Values.dropDeadHidden_getElem hk₀]
         exact CompatType.dropDeadHidden (hcompat k hk₀ hk')
@@ -712,6 +872,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
   | .mutBorrow _ _ _ _ _ c, Α, Λ, h =>
       .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         (Subtype.dropDeadHidden c h.2.2.2.1)
+  | .pinnedMutBorrow _ _ _ _ _ _, _, _, _ => .refl rfl
   | .fakeMutLoan _ w, Α, Λ, h =>
       .fakeMutLoan rfl rfl (.refl rfl) (Subtype.dropDeadHidden w h)
   | .box w, Α, Λ, h =>
@@ -741,26 +902,39 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
         (by simp) (fun i hi => ?_)
       rw [Values.dropDeadHidden_getElem hi]
       exact Subtypes.dropDeadHidden vs h i hi _
-  | .adt T n cons αs τs vs, Α, Λ, h => by
-      obtain ⟨T_d, hd, hshape, hα, hτ, hlt, hfields⟩ := h.1
+  | .adt T n cons αs τs vs ηs ζ φ, Α, Λ, h => by
+      obtain ⟨T_d, hd, hshape, hα, hτ, hlt, hcons₃, hnc, hclause⟩ := h
+      obtain ⟨-, -, htyped, hwfs, -⟩ := hclause
       refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl hshape hshape
-        rfl (fun _ _ => .refl rfl) ?_ (by simp) (fun k hk => ?_) (fun hcons => ?_)
+        rfl (fun _ _ => .refl rfl) ?_ ?_ ?_ ?_ (fun hne => absurd rfl hne) (by simp)
+        (fun k hk => ?_) (fun hcons => ?_)
       · intro lfts lfts' hleft hright
         have he := Option.some.inj (hleft.symm.trans hright)
         subst lfts'
         exact .refl rfl
+      · intro hη
+        cases cons with
+        | false => exact ⟨rfl, rfl⟩
+        | true => exact absurd (hcons₃ rfl).1 hη
+      · cases cons with
+        | false => simp
+        | true => simp [(hcons₃ rfl).2.2]
+      · cases cons with
+        | false => simp
+        | true => simp [(hcons₃ rfl).2.1]
       · rw [Values.dropDeadHidden_getElem hk]
-        exact Subtypes.dropDeadHidden vs h.2.1 k hk _
+        exact Subtypes.dropDeadHidden vs hwfs k hk _
       · subst cons
         cases αs with
         | none => simp at hshape
         | some lfts =>
-            refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, ?_⟩
+            refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, (hnc rfl).1, ?_⟩
             intro τf hτf k hk hk'
-            obtain ⟨_, _, htyped⟩ := hfields τf (by simpa only [Option.getD_some] using hτf)
+            simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some] at htyped
+            subst hτf
             have hk₀ : k < vs.length := by simpa using hk
             rw [Values.dropDeadHidden_getElem hk₀]
-            exact HasType.dropDeadHidden (htyped rfl k hk₀ hk')
+            exact HasType.dropDeadHidden (htyped trivial k hk₀ hk')
   | .ifThenElse s b v τ_i_0 τ, Α, Λ, h =>
       .ifThenElse rfl rfl (Subtype.dropDeadHidden v h.1) (.refl rfl)
 
@@ -855,6 +1029,7 @@ theorem Read.dropDeadHidden_reflect :
           obtain ⟨Q', u', hread, hd⟩ := Read.dropDeadHidden_reflect c hinner
           exact ⟨.deref :: Q', u', .derefMutBorrow rfl rfl hread, hd⟩
       | _ => simp only [reduceCtorEq] at *
+  | .pinnedMutBorrow _ _ _ _ _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .virtualMutLoan _ _ w _ _, Q, u, h => by
       simp only [Value.dropDeadHidden] at h
       cases h with
@@ -923,7 +1098,7 @@ theorem Read.dropDeadHidden_reflect :
             Reads.dropDeadHidden_reflect vs hw hinner
           exact ⟨.field _ :: Q', u', .fieldTuple rfl hw rfl hread, hd⟩
       | _ => simp only [reduceCtorEq] at *
-  | .adt _ _ _ _ _ vs, Q, u, h => by
+  | .adt _ _ _ _ _ vs _ _ _, Q, u, h => by
       simp only [Value.dropDeadHidden] at h
       cases h with
       | base hq hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩
@@ -942,7 +1117,7 @@ theorem Read.dropDeadHidden_reflect :
           cases hv
           obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect v hi
           exact ⟨.ifThenElse :: Q', u', .ifThenElse rfl rfl hr, hd⟩
-      | var hv | derefBox hv | derefMutBorrow hv
+      | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | fieldTuple hv | fieldAdt hv => cases hv
@@ -983,6 +1158,8 @@ theorem Value.dropDeadHidden_eq_mutBorrow :
   | .mutBorrow _ _ _ _ _ c', _, _, _, _, _, _, h => by
       cases h
       exact ⟨[], c', .base rfl rfl⟩
+  | .pinnedMutBorrow _ _ _ _ _ _, _, _, _, _, _, _, h => by
+      simp [Value.dropDeadHidden] at h
   | .shrLoan false _ none w, _, _, _, _, _, _, h => by
       obtain ⟨Q, c', hread⟩ := Value.dropDeadHidden_eq_mutBorrow w h
       exact ⟨.loan :: Q, c', .shrLoan rfl rfl hread⟩
@@ -1007,7 +1184,7 @@ theorem Value.dropDeadHidden_eq_mutBorrow :
       simp [Value.dropDeadHidden] at h
   | .deadShrBorrow _ _ _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .box _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
-  | .adt _ _ _ _ _ _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
+  | .adt _ _ _ _ _ _ _ _ _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .bot none _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .bot (some _) _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .ifThenElse .., _, _, _, _, _, _, h => by
@@ -1036,6 +1213,8 @@ theorem Value.dropDeadHidden_eq_shrBorrow :
       simp [Value.dropDeadHidden] at h
   | .mutBorrow _ _ _ _ _ _, _, _, _, _, _, h => by
       simp [Value.dropDeadHidden] at h
+  | .pinnedMutBorrow _ _ _ _ _ _, _, _, _, _, _, h => by
+      simp [Value.dropDeadHidden] at h
   | .deadMutBorrow _ _ _ _ _, _, _, _, _, _, h => by
       simp [Value.dropDeadHidden] at h
   | .cyclicMutLoan _ _ _ _ _ _, _, _, _, _, _, h => by
@@ -1052,7 +1231,7 @@ theorem Value.dropDeadHidden_eq_shrBorrow :
   | .deadShrBorrow _ _ _, _, _, _, _, _, h => by
       simp [Value.dropDeadHidden] at h
   | .box _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
-  | .adt _ _ _ _ _ _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
+  | .adt _ _ _ _ _ _ _ _ _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .bot none _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .bot (some _) _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
   | .ifThenElse .., _, _, _, _, _, h => by
@@ -1125,18 +1304,18 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           unfold Env.lookup
           rw [hget]
           rfl) (Read.base rfl rfl)
-      have hal_v : Value.AllValidLifetimes Γ v :=
+      have hal_v : Value.AllValidLifetimes (Γ.extend Ω.hidden []) v :=
         hwf.allLive_read hread
-      have hwt_v : Value.WellFormed D Δ Γ ∅ v true :=
+      have hwt_v : Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v true :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
-      have hwt_out : Value.WellFormed D Δ Γ ∅ v.dropDeadHidden :=
+      have hwt_out : Value.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ v.dropDeadHidden :=
         Value.WellFormed.dropDeadHidden hwf.declsWf v hal_v hwt_v
-      have hborrow_v : v.MutBorrowLinked D Δ Γ Ω := by
+      have hborrow_v : v.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
         intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
-        exact hwf.mbToMl (hread.append hr)
-      have hshared_v : v.SharedBorrowLinked D Δ Γ Ω := by
+        exact hwf.mbToMlH (hread.append hr)
+      have hshared_v : v.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω := by
         intro Q ℓ α₀ τ₀ α τ hr
-        exact hwf.sbToSl (hread.append hr)
+        exact hwf.sbToSlH (hread.append hr)
       have hbindings_tail :
           Ω.bindings = (pre ++ [(b, v)]) ++ tail := by
         simpa [List.append_assoc] using hbindings
@@ -1158,6 +1337,37 @@ theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   rw [Env.bindings_dropDeadHidden]
   exact dropBindingsAux hwf [] Ω.bindings Ω.loanSet (by simp)
 
+/-- Dropping dead hidden shared loans keeps `hidden_wf`. -/
+theorem Env.HiddenWf.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env} (hhidden : Env.HiddenWf Γ Ω) :
+    Env.HiddenWf Γ Ω.dropDeadHidden := by
+  have hh := Env.hidden_dropDeadHidden Ω
+  refine ⟨hh ▸ hhidden.1, hh ▸ hhidden.2.1, ?_, ?_⟩
+  · intro x v hv
+    rw [hh]
+    rw [Env.bindings_dropDeadHidden] at hv
+    obtain ⟨⟨b, w⟩, hw, he⟩ := List.mem_map.mp hv
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [Value.toBC_dropDeadHidden]
+    exact hhidden.2.2.1 x w hw
+  · intro b v hv
+    rw [Env.bindings_dropDeadHidden] at hv
+    obtain ⟨⟨b', w⟩, hw, he⟩ := List.mem_map.mp hv
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact Value.anchorsHidden_dropDeadHidden w (hhidden.2.2.2 b' w hw)
+
+/-- Dropping dead hidden shared loans keeps the outer frames frozen. -/
+theorem Env.OuterFramesFrozen.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
+    (hfrozen : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω.dropDeadHidden := by
+  intro x v hp
+  rw [Env.outFrames_bindings_dropDeadHidden] at hp
+  obtain ⟨⟨b, w⟩, hq, hpq⟩ := List.mem_map.mp hp
+  simp only [Prod.mk.injEq] at hpq
+  obtain ⟨rfl, rfl⟩ := hpq
+  rw [Value.toBC_dropDeadHidden, Value.initLfts_dropDeadHidden]
+  exact hfrozen x w hq
+
 /-- **The closing step of `Reorg-EndLifetimes`.**
 
     One `Reorg-Subtype` that drops every hidden shared loan of the empty
@@ -1167,26 +1377,23 @@ theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
-    (hdrop : Env.AnonDroppable D Δ Γ Ω)
+    (hdrop : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
+    (hhidden : Env.HiddenWf Γ Ω)
     (hfrozen : Env.OuterFramesFrozen Γ Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω.toBC := by
   have hbindings := Env.dropDeadHidden_retargets hwf
+  have hh := Env.hidden_dropDeadHidden Ω
   refine ⟨Ω.dropDeadHidden,
     Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
     hbindings.simInvariant_of_permissive hD hwf hdrop hclosed hacyc
-      (by
-        intro p hp
-        rw [Env.outFrames_bindings_dropDeadHidden] at hp
-        obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
-        subst hpq
-        exact Value.AllValidLifetimes.erase_dropDeadHidden (hfrozen q hq)),
+      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

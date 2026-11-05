@@ -62,6 +62,11 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hP
       exact ih (hread.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+  | derefPinnedMutBorrow hv hP _ _ ih =>
+      subst hv
+      subst hP
+      exact ih (hread.append
+        (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl)))
   | derefMutBorrowDerefCapa hv hP _ _ _ ih =>
       subst hv
       subst hP
@@ -473,7 +478,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
+    (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) (hanc : v.AnchorsHidden) :
     SharedSubtypeVT D Δ Γ v τ := by
   rw [← hto]
   cases hread with
@@ -481,7 +486,7 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
-      exact hreadWf.shared_toBC hwf.declsWf
+      exact (hreadWf.shared_toBC hwf.declsWf hanc).mono (BC.Ctx.Le.extend_nil Γ _)
 
 /-- Membership in the future-view list of a loan is a BC subtype of the base
     future type. -/
@@ -508,10 +513,10 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
     (hseq : subtypeSequence D Δ Γ Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
-    (h : HasType D Δ Γ Α' v τ_f) :
+    (h : HasType D Δ Γ Α' v τ_f) (hanc : v.AnchorsHidden) :
     SharedSubtypeVT D Δ Γ v τ_view := by
   have hsub : BC.Subtype D Δ.toBC Γ Α' v.toBC τ_f := h
-  have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
+  have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD hanc
   have hwfBC : BC.Value.WellFormedL D Δ.toBC v.toBC := hwf.toBC
   have hf : SharedSubtypeVT D Δ Γ v τ_f :=
     SharedSubtypeVT.trans hD hwf hbase (hsub.toSharedRec)
@@ -714,6 +719,44 @@ theorem _root_.BorrowCheck.BC.Access.fnView {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | fieldTuple he _ _ _ _ _ | fieldCons he _ _ _ _ _ =>
       subst he
       simp [BC.Value.FnView] at hv
+
+/- TODO(selfref): P2 and P14 (design risk 1, shared accesses): the single obligation of the
+   shared-access simulation for a value `v` read in `Ω`.
+   1. Validity in `Γ`. The invariant gives the validity of the values of `Ω` in
+      `Γ ∪ {hidden(Ω), ∅}`; the simulation of BC's shared accesses (`SharedAccess`,
+      `SharedNormalize`) still refutes BC-dead loans and borrows by their validity in `Γ`. This
+      conjunct is false in reachable states (a borrow `&∅` below a live shared loan may keep a
+      hidden initial lifetime, `reports/bc3-fallout.md` checkpoint 7). Restating the
+      shared-access simulation in `Γ ∪ {hidden(Ω), ∅}` needs, at each clash, that the initial
+      lifetime of a loan or borrow with a live current lifetime is not hidden: this follows from
+      `W` and `hidden_wf` at the BC-visible positions of named bindings, but not at the shared
+      loans and cyclic partners the access jumps to.
+   2. `anchors_hidden(v)` (P14): the shared views of the values reached by a shared access
+      (bindings, and the retained values of cyclic loans and borrows met on the way) need their
+      fold anchors hidden. `hidden_wf` gives it for every value read along a path without a `⊥`
+      element; this simulation does not track `hidden_wf`, nor that the cyclic partners it
+      jumps to lie outside every `⊥`.
+   3. The shared views computed in `Γ` hold in `Γ ∪ {hidden(Ω), ∅}`, where the invariant states
+      the links of the shared borrows it creates. For a value valid in `Γ` this is the
+      `Γ ∪ {hidden(Ω), ∅}` analogue of `SharedSubtypeVT.addLive` (`Reorg/Fresh.lean`); it is
+      not proved. -/
+theorem Env.WellFormedAndLive.sharedRead_selfref {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {π : Path} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hread : EnvRead Ω π v) :
+    v.AllValidLifetimes Γ ∧ v.AnchorsHidden ∧
+      ∀ τ : BC.Value, BC.Value.AllValidLifetimes Γ τ → τ.Closed →
+        SharedSubtypeVT D Δ Γ v τ → SharedSubtypeVT D Δ (Γ.extend Ω.hidden []) v τ := by
+  sorry
+
+theorem Env.WellFormedAndLive.allLive_read_selfref {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {π : Path} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hread : EnvRead Ω π v) : v.AllValidLifetimes Γ :=
+  (hwf.sharedRead_selfref hread).1
+
+theorem Env.WellFormedAndLive.anchorsHidden_read_selfref {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {π : Path} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hread : EnvRead Ω π v) : v.AnchorsHidden :=
+  (hwf.sharedRead_selfref hread).2.1
 
 end BorrowCheck.LLBCA
 

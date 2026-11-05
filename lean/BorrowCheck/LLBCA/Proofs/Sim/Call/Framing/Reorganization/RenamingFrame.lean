@@ -87,15 +87,53 @@ theorem fixed_types_of_fixed_env {σ : Lifetime → Lifetime} {Ω : Env}
   exact (Value.toBC_renameLifetimes σ _).symm.trans
     (congrArg Value.toBC hv)
 
-theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
-    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
-    (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimes Γ p.2)
-    (ht : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
+theorem rename_frameTransport {Γ : BC.LftCtx} {X : List Lifetime}
+    {σ : Lifetime → Lifetime} {Ω : Env}
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) (hfixedX : ∀ α ∈ X, σ α = α)
+    (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimesH Γ X p.2)
+    (ht : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC)
+    (hfixH : ∀ p ∈ Ω.bindings, ∀ a ∈ p.2.hidden, σ a = a)
+    (hinit : ∀ p ∈ Ω.bindings, (p.2.substLifetimes σ).initLfts = p.2.initLfts) :
     FrameTransport Ω (Ω.substLifetimes σ) := by
-  refine ⟨(rename_frames σ Ω).symm, ?_⟩
+  refine ⟨(rename_frames σ Ω).symm, ?_, ?_, ?_⟩
+  rotate_left 2
+  · rw [rename_bindings]
+    have keyI : ∀ bs : List (Binder × Value),
+        (∀ p ∈ bs, (p.2.substLifetimes σ).initLfts = p.2.initLfts) →
+        List.Forall₂ (fun p q : Binder × Value => q.2.initLfts = p.2.initLfts)
+          bs (bs.map (fun p => (p.1, p.2.substLifetimes σ))) := by
+      intro bs
+      induction bs with
+      | nil => intro _; exact .nil
+      | cons p ps ih =>
+          intro hf
+          exact .cons (hf p List.mem_cons_self)
+            (ih (fun q hq => hf q (List.mem_cons_of_mem _ hq)))
+    exact keyI Ω.bindings hinit
+  swap
+  · rw [rename_bindings]
+    have keyH : ∀ bs : List (Binder × Value),
+        (∀ p ∈ bs, ∀ a ∈ p.2.hidden, σ a = a) →
+        List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
+          bs (bs.map (fun p => (p.1, p.2.substLifetimes σ))) := by
+      intro bs
+      induction bs with
+      | nil => intro _; exact .nil
+      | cons p ps ih =>
+          intro hf
+          refine .cons ?_ (ih (fun q hq => hf q (List.mem_cons_of_mem _ hq)))
+          change (p.2.substLifetimes σ).hidden = p.2.hidden
+          rw [Value.hidden_substLifetimes]
+          exact (List.map_congr_left (hf p List.mem_cons_self)).trans (List.map_id _)
+    exact keyH Ω.bindings hfixH
   rw [rename_bindings]
+  have hfix : ∀ α ∈ (Γ.frozenOnly.extend X []).live, σ α = α := by
+    intro α hα
+    rcases (BC.LftCtx.extend_nil_live _ X α).mp hα with h | h
+    · exact hfixed α h
+    · exact hfixedX α h
   have key : ∀ bs : List (Binder × Value),
-      (∀ p ∈ bs, Value.FrozenLifetimes Γ p.2) →
+      (∀ p ∈ bs, Value.FrozenLifetimesH Γ X p.2) →
       (∀ p ∈ bs, p.2.toBC.substLifetimes σ = p.2.toBC) →
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
@@ -112,7 +150,7 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
             (ht p (List.mem_cons_self ..)),
           fun Ξ hp => by
             rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
-            exact rename_preserves_original_validity hfixed
+            exact rename_preserves_validity_of_fixed hfix
               (hv p (List.mem_cons_self ..)) hp⟩
           (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))
             (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
@@ -125,13 +163,23 @@ theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
+    (hfixedH : ∀ α ∈ Ω.hidden, σ α = α)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hsavedFixed : saved.substLifetimes σ = saved) :
     FrameTransport Ω.outFrames (Ω.substLifetimes σ).outFrames := by
   rw [rename_outFrames]
-  have hv : ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimes Γ p.2 :=
-    hinv.core.outerFrozen
-  exact rename_frameTransport hfixed hv
+  have hv : ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimesH Γ Ω.hidden p.2 ∧
+      (p.2.substLifetimes σ).initLfts = p.2.initLfts := by
+    -- TODO(selfref): Q6. The positive `outer_frozen` only constrains the BC view and the
+    -- initial lifetimes of the *named* outer bindings, while this transport needs every outer
+    -- binding's lifetimes fixed by `σ` (`FrozenLifetimesH`, the former negative reading) and
+    -- `σ` to fix their initial lifetimes; the caller-frame transport must be re-derived from
+    -- the positive form (design §6, Q6).
+    sorry
+  exact rename_frameTransport hfixed hfixedH (fun p hp => (hv p hp).1)
     (hsaved.fixed_types (fixed_types_of_fixed_env hsavedFixed))
+    (fun p hp a ha => hfixedH a
+      (List.mem_flatMap.mpr ⟨p, Env.mem_bindings_of_mem_outFrames hp, ha⟩))
+    (fun p hp => (hv p hp).2)
 
 end BorrowCheck.LLBCA.Call

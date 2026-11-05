@@ -35,6 +35,8 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
       exact PlaceEval.derefBox hv hP (ih hnext)
   | derefMutBorrow hv hP hallow _ ih =>
       exact PlaceEval.derefMutBorrow hv hP hallow (ih hnext)
+  | derefPinnedMutBorrow hv hP hallow _ ih =>
+      exact PlaceEval.derefPinnedMutBorrow hv hP hallow (ih hnext)
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       exact PlaceEval.derefMutBorrowDerefCapa hv hP hk hle (ih hnext)
   | derefShrBorrow hv hread hallow _ ih =>
@@ -192,6 +194,11 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       rw [← htarget] at he
       simp only [BC.Value.shape] at he
       cases he
+  | folded hv hne hs =>
+      have he := hs.toShape
+      rw [← htarget] at he
+      simp only [BC.Value.shape] at he
+      cases he
   | cyclicResLoan hv hb hm hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -251,7 +258,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
       obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread_b
       have hnone :=
-        hsourceWf.deadShrBorrow_lifetime_eq_none hal
+        hsourceWf.deadShrBorrow_lifetime_eq_none
+          (Value.AllValidLifetimes.monoLive
+            (fun α h => (BC.LftCtx.extend_nil_live _ _ α).2 (Or.inl h)) hal)
       subst hnone
       exact (hge.not_le_none hβlive).elim
   | mutLoan hv hle hmem hshared =>
@@ -295,14 +304,15 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
         obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
         obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
-          hwf.cmlToCmb hread_l
+          hwf.cmlToCmbH hread_l
         have hreadC := hborrow.append
           (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
             rfl rfl (Read.base rfl rfl))
-        have halC := hwf.allLive_read hreadC
+        have halC := hwf.allLive_read_selfref hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+            (hwf.anchorsHidden_read_selfref hreadC)).mono (BC.Ctx.Le.extend_nil _ _)
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=

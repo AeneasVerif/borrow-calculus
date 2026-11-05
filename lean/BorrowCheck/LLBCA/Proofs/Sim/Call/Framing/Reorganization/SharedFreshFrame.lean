@@ -11,7 +11,7 @@ shared borrow. Closed cyclic pairs keep the remaining jump at the same root. -/
 theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
-    (h : PlaceEval Γ Ω π v P .noShrDeref v' π') (hr : EnvRead Ω π v) :
+    {Γp : BC.LftCtx} (h : PlaceEval Γp Ω π v P .noShrDeref v' π') (hr : EnvRead Ω π v) :
     π'.pos = π.pos := by
   generalize hk : Capa.noShrDeref = k at h
   induction h with
@@ -28,6 +28,11 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       subst_vars
       cases hk
+  | derefPinnedMutBorrow hs hp hcap h ih =>
+      subst_vars
+      rcases hcap with he | ⟨γ, he, hl⟩
+      · cases he
+      · cases he
   | derefShrBorrow hs hloan hcap h ih =>
       subst_vars
       rcases hcap with he | ⟨γ, he, hl⟩

@@ -137,7 +137,11 @@ def Value.IsLitType : Value → Prop
   | .lit (.val _) => True
   | _ => False
 
-/-- Lifetimes occurring in a BC type, ignoring bottom and constructor layout annotations. -/
+/-- `lifetimes_nl(τ)`: the free lifetimes occurring in a BC type (including those of
+    the constraints of function pointers), ignoring layout annotations: the types
+    inside bottom annotations and the type arguments of unfolded constructors
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
+@[typst "plftsnl" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ => ∅

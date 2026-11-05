@@ -79,6 +79,14 @@ private theorem Values.endHardShrBorrows_eq_map
       | bot => rfl
       | cycle => rfl
       | field i | ifThenElse => rfl
+  | pinnedMutBorrow =>
+      cases e with
+      | var => rfl
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | cycle => rfl
+      | field i | ifThenElse => rfl
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => rfl
   | virtualMutLoan =>
       cases e with
@@ -163,6 +171,9 @@ private theorem Read.endHardShrBorrows
   | derefMutBorrow hsource hQ hinner ih =>
       subst hsource
       exact .derefMutBorrow rfl hQ ih
+  | pinnedMutBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .pinnedMutBorrow rfl hQ ih
   | cyclicMutBorrow hsource hQ hinner ih =>
       subst hsource
       exact .cyclicMutBorrow rfl hQ ih

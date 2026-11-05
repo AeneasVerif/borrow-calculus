@@ -41,7 +41,8 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst_vars
       exact hnew
   | var hv hP hout hinner ih
-  | cyclicMutBorrow hv hP hout hinner ih =>
+  | cyclicMutBorrow hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih =>
       subst_vars
       exact htarget
   | derefBox hv hP hout hinner ih
@@ -74,13 +75,16 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | fieldAdt hv hget hP hout hinner ih =>
       subst_vars
       obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
-      have hsourceField := Values.WellFormed.get hsource.2.1 _ hi
-      have htargetField := Values.WellFormed.get htarget.2.1 _ (by simpa using hi)
+      have hsourceField := Values.WellFormed.get hsource.adt_values _ hi
+      have htargetField := Values.WellFormed.get htarget.adt_values _ (by simpa using hi)
       rw [hvalue] at hsourceField
       rw [List.getElem_set_self (by simpa using hi)] at htargetField
-      exact ⟨htarget.1, Values.WellFormed.set hsource.2.1 hi
-        (ih hsourceField htargetField (by simpa only [Value.alphaAt, hget] using hnew)),
-        htarget.2.2⟩
+      obtain ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat, hhas, -, hargs⟩ :=
+        htarget
+      exact ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat, hhas,
+        Values.WellFormed.set hsource.adt_values hi
+          (ih hsourceField htargetField (by simpa only [Value.alphaAt, hget] using hnew)),
+        hargs⟩
 
 private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -102,6 +106,7 @@ private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
   | virtualMutLoan hv hp hout hinner
   | fakeMutLoan hv hp hout hinner
   | cyclicMutBorrow hv hp hout hinner
+  | pinnedMutBorrow hv hp hout hinner
   | shrLoan hv hp hout hinner
   | bot hv hp hout hinner => cases hout
   | fieldTuple hv hget hp hout hinner
@@ -123,6 +128,7 @@ private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
   | virtualMutLoan hv hp hout hinner
   | fakeMutLoan hv hp hout hinner
   | cyclicMutBorrow hv hp hout hinner
+  | pinnedMutBorrow hv hp hout hinner
   | shrLoan hv hp hout hinner
   | bot hv hp hout hinner => cases hout
   | fieldTuple hv hget hp hout hinner
@@ -238,6 +244,7 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact hback
   | var hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih =>
       subst_vars
@@ -278,7 +285,7 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro j hj
       simpa only [List.getElem_map] using
         toBC_set_subtypes hget hb j (by simpa using hj)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i P Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
       intro Α
@@ -396,7 +403,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               hsub hback hsv.1) (.refl rfl)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | fieldAdt => grind
   | @resLoan source inner old P Q res vis ℓ a₀ b₀ b a p f ts hv hP hr ih =>
       subst_vars
@@ -460,7 +467,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact hsub
       | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | fieldAdt | ifThenElse => grind
   | @derefBox source inner old P Q hv hP hr ih =>
       subst_vars
@@ -473,7 +480,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hsub hback hsv)
       | base | var | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | fieldAdt | ifThenElse => grind
   | @derefMutBorrow source inner old P Q ℓ α₀ α τ_p_0 τ_p hv hP hr ih =>
       subst_vars
@@ -492,7 +499,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (by simpa only [Finset.insert_eq_of_mem hid] using hs)
       | base | var | derefBox
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | fieldAdt | ifThenElse => grind
   | @shrLoan source inner old P Q vis ℓ α hv hP hr ih =>
       subst_vars
@@ -513,7 +520,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · simpa only [Finset.insert_eq_of_mem hid] using hs
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot
       | fieldTuple | fieldAdt | ifThenElse => grind
   | fakeMutLoan hv hP hr ih =>
       subst_vars
@@ -526,7 +533,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
       | fieldAdt | ifThenElse => grind
   | @virtualBottom source inner old P Q τ hv hP hr ih =>
       subst_vars
@@ -549,7 +556,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
       | fieldTuple | fieldAdt | ifThenElse => grind
   | @fieldTuple source inner old vs i P Q hv hget hP hr ih =>
       subst_vars
@@ -571,12 +578,12 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact .tuple rfl rfl (by simp) (subtype_set_fields hget hvalid hs)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldAdt | ifThenElse => grind
-  | @fieldAdt source inner old T n cons αs τs vs i P Q hv hget hP hr ih =>
+  | @fieldAdt source inner old T n cons αs τs vs ηs ζ φ i P Q hv hget hP hr ih =>
       subst_vars
       cases hwrite with
-      | @fieldAdt v new out inner inner' T n cons αs τs vs i projs Pi
+      | @fieldAdt v new out inner inner' T n cons αs τs vs ηs ζ φ i projs Pi
           hv' hget' hp' hout hw =>
           injection hv'
           injection hp' with he htail
@@ -586,41 +593,54 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
           have hwf_i : inner.WellFormed D Δ Γ Α :=
-            hvalue ▸ Values.WellFormed.get hwf.2.1 i hi
+            hvalue ▸ Values.WellFormed.get hwf.adt_values i hi
           have hsv_i : inner.AllValidLifetimes Γv := by
             have hvs : Values.AllValidLifetimes Γv vs := by
               cases αs with
-              | none => exact hsv
-              | some _ => exact hsv.2.2
+              | none => exact hsv.2
+              | some _ => exact hsv.2.2.2
             exact hvalue ▸ Values.AllValidLifetimes.get hvs i hi
-          have hinnerRead : Read (.adt T n cons αs τs vs) [.field i] inner :=
+          have hinnerRead : Read (.adt T n cons αs τs vs ηs ζ φ) [.field i] inner :=
             .fieldAdt rfl hget rfl (.base rfl rfl)
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
             (by simpa only [Value.alphaAt, hget] using hsub) hback hsv_i
           have hwf_i' := hwf_i.subtype hD hs
-          have hb := hw.subtype_back hr.toRead hback (hwf_i.weak hD) Γ Α
+          have hb := hw.subtype_back hr.toRead hback (hwf_i.weak hD) (Γ.kill ζ) Α
           have hvalid' : (Value.tuple vs).loanSet ⊆ Λ := by
             simpa only [Value.loanSet, Value.loans] using hvalid
-          obtain ⟨T_d, hT, hshape, hαs, hτs, hcBound, hfields⟩ := hwf.1
-          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ (by simp)
-            (subtype_set_fields hget hvalid' hs) ?_
+          obtain ⟨T_d, hT, hshape, hαs, hτs, hcBound, hcons, hnc, -, -, hhas, -, -⟩ := hwf
+          have hη : ηs ≠ [] → cons = false ∧ cons = false := by
+            intro hne
+            cases cons with
+            | false => exact ⟨rfl, rfl⟩
+            | true => exact absurd (hcons rfl).1 hne
+          have hφ : φ = (φ && !cons) := by
+            cases cons with
+            | false => simp
+            | true => simp [(hcons rfl).2.2]
+          have hζ : ζ = (if cons then none else ζ) := by
+            cases cons with
+            | false => simp
+            | true => simp [(hcons rfl).2.1]
+          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ hη hφ hζ
+            (fun h => absurd rfl h) (by simp) (subtype_set_fields hget hvalid' hs) ?_
           · intro xs ys hx hy
             have he := Option.some.inj (hx.symm.trans hy)
             cases he
             exact .refl rfl
-          · intro hcons
+          · intro hconsF
             have hsome : ∃ ls, αs = some ls := by
               cases αs with
               | none =>
                   have htrue := hshape.mpr rfl
-                  simp [hcons] at htrue
+                  simp [hconsF] at htrue
               | some ls => exact ⟨ls, rfl⟩
             obtain ⟨ls, rfl⟩ := hsome
-            refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, ?_⟩
+            refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, (hnc hconsF).1, ?_⟩
             intro τf hτf j hj hj'
-            simp only [Option.getD_some] at hfields
-            obtain ⟨hlen, hcompat, htypes⟩ := hfields τf hτf
-            have htype := htypes hcons j (by simpa using hj) hj'
+            subst hτf
+            simp only [hconsF, Bool.false_eq_true, ↓reduceIte, Option.getD_some] at hhas
+            have htype := hhas trivial j (by simpa using hj) hj'
             by_cases hji : j = i
             · subst j
               rw [List.getElem_set_self]
@@ -629,7 +649,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji)] using htype
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
-      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | ifThenElse => grind
 
 /-- A physical write below a named root assembles a complete binding retarget,
@@ -640,13 +660,13 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
+    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
-    (halNew : new.AllValidLifetimes Γ)
-    (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hwfNew : new.WellFormed D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π))
+    (halNew : new.AllValidLifetimes (Γ.extend Ω.hidden []))
+    (hmbNew : new.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
+    (hsbNew : new.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
@@ -662,10 +682,10 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         hrootRead.loanSet_subset hsub hback (hwf.allLive_of_envRead hrootRead)
       have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype hwf.declsWf hs) hwfNew
       have halOut := (hwf.allLive_of_envRead hrootRead).write hw halNew
-      have hmbOut : out.MutBorrowLinked D Δ Γ Ω :=
-        hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmbNew
-      have hsbOut : out.SharedBorrowLinked D Δ Γ Ω :=
-        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsbNew
+      have hmbOut : out.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
+        hw.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hrootRead) hmbNew
+      have hsbOut : out.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
+        hw.sharedBorrowLinked (hwf.sharedBorrowLinkedH_of_envRead hrootRead) hsbNew
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut
 
@@ -678,13 +698,13 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
+    (hsub : Subtype D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
-    (halNew : new.AllValidLifetimes Γ)
-    (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hwfNew : new.WellFormed D Δ (Γ.extend Ω.hidden []) (Ω.alphaAt (Γ.extend Ω.hidden []) π))
+    (halNew : new.AllValidLifetimes (Γ.extend Ω.hidden []))
+    (hmbNew : new.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω)
+    (hsbNew : new.SharedBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -695,13 +715,18 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   have hlt : π.pos < Ω.curFrame.bindings.length := by
     rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
     exact hfind.1
+  have hhw : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hbindings
   have hf : Env.OuterFramesFrozen Γ Ω' := by
     cases hwrite with
     | base hlook hw hΩ =>
         subst Ω'
-        exact hinv.core.outerFrozen.update_of_lt hlt
-  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
+        have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
+        exact houter.shrink (fun p hp => by
+          rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hlt] at hp)
+  exact hbindings.simInvariant_of_shrink hwf.declsWf hwf.mono_allowDead
+    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hhw.not_live hhid' hval hhw' hf
 
 end BorrowCheck.LLBCA
 

@@ -24,8 +24,9 @@ inductive Overwritable : Env → Value → Prop where
   | box : ∀ {Ω : Env} {v v₀ : Value},
       v = .box v₀ → Overwritable Ω v
   | adt : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value},
-      v = .adt Τ n cons αs? τs υs →
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+      {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
+      v = .adt Τ n cons αs? τs υs ηs ζ φ →
       (∀ υ ∈ υs, Overwritable Ω υ) → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
@@ -36,6 +37,9 @@ inductive Overwritable : Env → Value → Prop where
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v₀ → Overwritable Ω v
+  | pinnedMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Value},
+      v = .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v₀ → Overwritable Ω v
   | resBorrow : ∀ {Ω : Env} {v : Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
       {τs : List BC.Value},
@@ -88,6 +92,7 @@ attribute [docRule "Adt"] Overwritable.adt
 attribute [docRule "MutableBorrow"] Overwritable.mutBorrow
 attribute [docRule "SharedBorrow"] Overwritable.shrBorrow
 attribute [docRule "CyclicMutableBorrow"] Overwritable.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] Overwritable.pinnedMutBorrow
 attribute [docRule "ReservedBorrow"] Overwritable.resBorrow
 attribute [docRule "ActivatedReservedBorrow"] Overwritable.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] Overwritable.cyclicResBorrow

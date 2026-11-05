@@ -72,7 +72,7 @@ theorem runtime_fresh_framed
   obtain ⟨i, Pi⟩ := π
   have ha₀ := access_of_namespace hν ha
   obtain ⟨v, j, hp, hto, hal, hu, hm⟩ :=
-    access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀
+    access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.hiddenWf hi.closedCycles ha₀
   have hr : EnvRead E ⟨j, Pi.toLLBCA⟩ v := by
     cases hp with
     | base hf hl he => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) he rfl
@@ -154,7 +154,7 @@ theorem runtime_conditional_framed
     access_symbolic_singleton_place hi hg₀
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, hp, hto, hal, hu, hm⟩ :=
-    access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀
+    access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.hiddenWf hi.closedCycles ha₀
   have hc₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
     exact hc.substSymbolsRec
@@ -199,8 +199,8 @@ theorem runtime_lifetime_framed
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hcompat : LftSubstCompat ρ Γ)
-    (hfixed : ∀ α ∈ Γ.frozen, ρ α = α)
+    (hsim : Env.SimInvariant D Δ (Γ.substLifetimes ρ) [] (E.substLifetimes ρ))
+    (hfixed : ∀ α ∈ Γ.frozen, ρ α = α) (hfixedH : ∀ α ∈ E.hidden, ρ α = α)
     (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ = saved)
     (hstep : DirectReorg D Δ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.substLifetimes ρ)
@@ -208,9 +208,9 @@ theorem runtime_lifetime_framed
   have hb : (E.substLifetimes ρ).toBCWithSymbols ν = (E.toBCWithSymbols ν).substLifetimes ρ := by
     rw [Env.toBCWithSymbols, Env.toBC_substLifetimes]
     exact env_substSymbols_substLifetimes ν ρ E.toBC
-  exact ⟨E.substLifetimes ρ, ν, .single hstep, hi.substLifetimes ρ hcompat hfixed,
+  exact ⟨E.substLifetimes ρ, ν, .single hstep, hsim,
     hν, fun _ _ => rfl, hb, rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hv,
-    rename_caller_frameTransport hi hfixed hsaved hretained⟩
+    rename_caller_frameTransport hi hfixed hfixedH hsaved hretained⟩
 
 theorem runtime_end_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}

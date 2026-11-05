@@ -86,6 +86,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | deadMutBorrow hv _ _ hw => subst hv; subst hw; rfl
   | cyclicMutLoan hv _ _ hw => subst hv; subst hw; rfl
   | cyclicMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
+  | pinnedMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
   | virtualMutLoan hv _ _ _ hw => subst hv; subst hw; rfl
   | fakeMutLoan hv _ hw => subst hv; subst hw; rfl
   | fnPtr hv _ hw => subst hv; subst hw; rfl
@@ -98,7 +99,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | resLoan hv hw => subst hv; subst hw; rfl
   | activatedResLoan hv hw => subst hv; subst hw; rfl
   | cyclicResLoan hv hw => subst hv; subst hw; rfl
-  | adt hv _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | adt hv _ _ _ _ _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
   | bot hv _ _ hw => subst hv; subst hw; rfl
   | ifThenElse hv hw => subst hv; subst hw; rfl
 
@@ -126,9 +127,13 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
-    obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
-    obtain ⟨tp', vc', rfl, htp, hchild⟩ := hRb.invert
-    exact ⟨π_b, β₀, β, tp₀, tp', vc', hb', htf.symm.trans (hc.trans htp)⟩
+    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    · obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
+      obtain ⟨tp', vc', rfl, htp, hchild⟩ := hRb.invert
+      exact ⟨π_b, β₀, β, tp₀, tp', vc', .inl hb', htf.symm.trans (hc.trans htp)⟩
+    · obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
+      obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
+      exact ⟨π_b, β₀, β, tp₀, tp', vc', .inr ⟨tc', hβ, hb'⟩, htf.symm.trans (hc.trans htp)⟩
   · intro π ℓ β₀ β tp₀' tp vc hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨tp₀, vc₀, rfl, htp, hchild⟩ := hR₀.invert_back

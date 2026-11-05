@@ -101,6 +101,14 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_c_0
+  | .pinnedMutBorrow _ α₀ τ_p_0 τ_p τ_c v =>
+      BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
+      BC.Compat D τ_p τ_c ∧
+      HasType D Δ Γ ∅ v τ_c ∧
+      /- As for the cyclic mutable borrow, `Subtype-PinnedMutableBorrow`
+         leaves the content fixed, so it is checked permissively. -/
+      v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -185,25 +193,30 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
-  | .adt T n cons αs? τs vs =>
-      (∃ T_d, D.HasTypeDecl T T_d ∧
+  /- `doc/Proofs/llbca.typ`, § Self-referential values, *Well-formed ADT values*. -/
+  | .adt T n cons αs? τs vs ηs ζ φ =>
+      ∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
-        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
+        (∀ αs', αs? = some αs' → αs'.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
-        let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
-        ∀ τf, T_d.fieldTypes n αs τs = τf →
-          vs.length = τf.length ∧
-          -- the field values always have the declared layout
-          (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-            CompatType D vs[k] τf[k]) ∧
-          /- Unless the value is seen as a constructor application in
-             BC, the fields also have the declared type. -/
-          (cons = false →
-            ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-              HasType D Δ Γ Α vs[k] τf[k])) ∧
-      Values.WellFormed D Δ Γ Α vs allowDead ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+        (cons = true → ηs = [] ∧ ζ = none ∧ φ = false) ∧
+        (cons = false → ηs.length = (T_d.ctorExists n).length ∧ ηs.Nodup) ∧
+        let αs := if cons then List.replicate T_d.lifetimes.length none else αs?.getD []
+        let γs := if cons then List.replicate (T_d.ctorExists n).length none
+          else ηs.map some
+        let τf := T_d.fieldTypes n αs τs γs
+        vs.length = τf.length ∧
+        -- the field values always have the declared layout
+        (∀ k (hk : k < vs.length) (hk' : k < τf.length),
+          CompatType D vs[k] τf[k]) ∧
+        /- Unless the value is seen as a constructor application in
+           BC, the fields also have the declared type. -/
+        (cons = false →
+          ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            HasType D Δ (Γ.kill ζ) Α vs[k] τf[k]) ∧
+        Values.WellFormed D Δ Γ Α vs allowDead ∧
+        ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧
@@ -304,6 +317,103 @@ def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lf
   | [] => True
   | v :: tl => v.WellFormed D Δ Γ Α allowDead ∧ Values.WellFormed D Δ Γ Α tl allowDead
 end
+
+mutual
+/-- `anchors_hidden(v)`: the ADT values of `v` with a fold anchor lie below a bottom,
+    invisible to BC (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "panchorshidden" [true] false]
+def Value.AnchorsHidden : Value → Prop
+  | .lit _ _ => True
+  | .var _ v => v.AnchorsHidden
+  | .tuple vs => Values.AnchorsHidden vs
+  | .mutLoan .. => True
+  | .mutBorrow _ _ _ _ _ v_cur => v_cur.AnchorsHidden
+  | .deadMutBorrow .. => True
+  | .cyclicMutLoan .. => True
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.AnchorsHidden
+  | .pinnedMutBorrow _ _ _ _ _ v_cur => v_cur.AnchorsHidden
+  | .virtualMutLoan _ _ v _ _ => v.AnchorsHidden
+  | .fakeMutLoan _ v => v.AnchorsHidden
+  | .shrLoan _ _ _ v => v.AnchorsHidden
+  | .shrBorrow .. => True
+  | .deadShrBorrow .. => True
+  | .resBorrow .. => True
+  | .activatedResBorrow _ _ _ _ v => v.AnchorsHidden
+  | .cyclicResBorrow .. => True
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.AnchorsHidden
+  | .activatedResLoan _ _ _ _ _ v => v.AnchorsHidden
+  | .cyclicResLoan _ _ _ _ _ _ _ v => v.AnchorsHidden
+  | .box v => v.AnchorsHidden
+  | .adt _ _ _ _ _ vs _ ζ _ => ζ = none ∧ Values.AnchorsHidden vs
+  | .bot _ _ => True
+  | .fnPtr .. => True
+  | .ifThenElse _ _ v _ _ => v.AnchorsHidden
+
+def Values.AnchorsHidden : List Value → Prop
+  | [] => True
+  | v :: vs => v.AnchorsHidden ∧ Values.AnchorsHidden vs
+end
+
+/-- `hidden_wf(Γ, Ω)`: the hidden lifetimes are pairwise distinct, are not lifetimes of
+    `Γ`, and occur in no BC view of a named binding outside its layout annotations; the
+    fold anchors of every binding are hidden (`doc/Proofs/llbca.typ`, § Self-referential
+    values). -/
+@[typst "phiddenwf" [true, true] false]
+def Env.HiddenWf (Γ : LftCtx) (Ω : Env) : Prop :=
+  Ω.hidden.Nodup ∧ Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ ∧
+  (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
+  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsHidden
+
+/-- `hidden_pinned(Ω)`: no initial lifetime that BC sees in a named binding is hidden
+    (`doc/Proofs/llbca.typ`, § Self-referential values, *Pinned dependents*). -/
+@[typst "phiddenpinned" [true] false]
+def Env.HiddenPinned (Ω : Env) : Prop :=
+  ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.initLfts = ∅
+
+mutual
+/-- `anchors_dead(Γ, v)`: the ADT values of `v` outside bottoms have a fold anchor dead in `Γ`
+    (`doc/Proofs/llbca.typ`, § Self-referential values, *During lifetime ending*). -/
+@[typst "panchorsdead" [true, true] false]
+def Value.AnchorsDead (Γ : LftCtx) : Value → Prop
+  | .lit _ _ => True
+  | .var _ v => v.AnchorsDead Γ
+  | .tuple vs => Values.AnchorsDead Γ vs
+  | .mutLoan .. => True
+  | .mutBorrow _ _ _ _ _ v_cur => v_cur.AnchorsDead Γ
+  | .deadMutBorrow .. => True
+  | .cyclicMutLoan .. => True
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v_cur => v_cur.AnchorsDead Γ
+  | .pinnedMutBorrow _ _ _ _ _ v_cur => v_cur.AnchorsDead Γ
+  | .virtualMutLoan _ _ v _ _ => v.AnchorsDead Γ
+  | .fakeMutLoan _ v => v.AnchorsDead Γ
+  | .shrLoan _ _ _ v => v.AnchorsDead Γ
+  | .shrBorrow .. => True
+  | .deadShrBorrow .. => True
+  | .resBorrow .. => True
+  | .activatedResBorrow _ _ _ _ v => v.AnchorsDead Γ
+  | .cyclicResBorrow .. => True
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.AnchorsDead Γ
+  | .activatedResLoan _ _ _ _ _ v => v.AnchorsDead Γ
+  | .cyclicResLoan _ _ _ _ _ _ _ v => v.AnchorsDead Γ
+  | .box v => v.AnchorsDead Γ
+  | .adt _ _ _ _ _ vs _ ζ _ => BC.LftDead Γ ζ ∧ Values.AnchorsDead Γ vs
+  | .bot _ _ => True
+  | .fnPtr .. => True
+  | .ifThenElse _ _ v _ _ => v.AnchorsDead Γ
+
+def Values.AnchorsDead (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | v :: vs => v.AnchorsDead Γ ∧ Values.AnchorsDead Γ vs
+end
+
+/-- `hidden_wf_end(Γ, Α, Ω)`: `hidden_wf(Γ, Ω)` during Reorg-EndLifetimes, the fold anchors
+    being only dead in `kill(Γ, Α) ∪ {hidden(Ω), ∅}` (`doc/Proofs/llbca.typ`,
+    § Self-referential values, *During lifetime ending*). -/
+@[typst "phiddenwfend" [true, true, true] false]
+def Env.HiddenWfEnd (Γ : LftCtx) (Α : Finset Lifetime) (Ω : Env) : Prop :=
+  Ω.hidden.Nodup ∧ Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ ∧
+  (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
+  ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead ((Γ.killSet Α).extend Ω.hidden [])
 
 end BorrowCheck.LLBCA
 

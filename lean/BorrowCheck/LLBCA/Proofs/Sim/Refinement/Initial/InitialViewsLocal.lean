@@ -68,7 +68,8 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       rw [h.invert]
       exact .fnPtr rfl
-  | @tuple Α inside v vs hv hf =>
+  | tuple hv hf =>
+      rename_i vs
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
@@ -96,6 +97,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .cyclicMutBorrow rfl hs hf
+  | pinnedMutBorrow hv hs hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .pinnedMutBorrow rfl hs hf
   | virtualMutLoan hv hloan hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -120,15 +125,17 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
+  | adt hv hT hα hτ hc hlen hfold hΓh hf =>
+      rename_i vs _ _ _ _
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold ?_
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hΓh ?_
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | @bot Α inside v c τ hv =>
+  | bot hv =>
+      rename_i c τ
       subst v
       cases c with
       | none =>
@@ -151,10 +158,10 @@ decreasing_by
 mutual
 /-- Compose initial changes using the final value's actual local WF to justify
     shared-subtype transitivity at each changed annotation. -/
-theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v mid w : Value}
     (hD : D.WellFormed) (h : InitialViews D Δ Γ v mid)
-    (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γ Α allowDead) :
+    (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γw Α allowDead) :
     InitialViews D Δ Γ v w := by
   cases v with
   | resBorrow | cyclicResBorrow =>
@@ -193,6 +200,10 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
@@ -221,7 +232,8 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt T n cons αs τs cs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
       obtain ⟨es, rfl, hr'⟩ := h'.invert
-      exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hws, _⟩ := hw
+      exact ⟨rfl, hr.trans hD hr' hws⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       have heq := h.invert
       subst mid
@@ -246,10 +258,10 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨rfl, hr.trans hD hr' hw.1⟩
 termination_by sizeOf v
 
-theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ms ws : List Value}
     (hD : D.WellFormed) (h : InitialViewsList D Δ Γ vs ms)
-    (h' : InitialViewsList D Δ Γ ms ws) (hw : Values.WellFormed D Δ Γ Α ws allowDead) :
+    (h' : InitialViewsList D Δ Γ ms ws) (hw : Values.WellFormed D Δ Γw Α ws allowDead) :
     InitialViewsList D Δ Γ vs ws := by
   cases vs with
   | nil =>
@@ -339,6 +351,11 @@ theorem InitialViews.write
       obtain ⟨child, rfl, hc⟩ := h.invert
       obtain ⟨out, hw', hr⟩ := ih hc hnew
       exact ⟨_, .cyclicMutBorrow rfl rfl rfl hw', rfl, hr⟩
+  | pinnedMutBorrow hv hPi hout hw ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .pinnedMutBorrow rfl rfl rfl hw', rfl, hr⟩
   | virtualMutLoan hv hPi hout hw ih =>
       subst_vars
       obtain ⟨child, rfl, hc⟩ := h.invert

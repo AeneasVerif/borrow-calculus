@@ -35,8 +35,11 @@ theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   · intro π vis ℓ α₀ α τ ts hr
     obtain ⟨ρ, hR, h⟩ := envRead_swap_heads hr
     obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := hs.mlToMb h
-    obtain ⟨σ', hS, hb'⟩ := envRead_swap_heads hb
-    exact ⟨σ', β₀, β, tp₀, tp, vc, hb', ht⟩
+    rcases hb with hb | ⟨τ_c, hβ, hb⟩
+    · obtain ⟨σ', hS, hb'⟩ := envRead_swap_heads hb
+      exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inl hb', ht⟩
+    · obtain ⟨σ', hS, hb'⟩ := envRead_swap_heads hb
+      exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hβ, hb'⟩, ht⟩
   · intro π ℓ β₀ β tp₀ tp vc hr
     obtain ⟨ρ, hR, h⟩ := envRead_swap_heads hr
     obtain ⟨σ, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl h
@@ -111,8 +114,11 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         obtain ⟨ρ_l, hrel_l, hl'⟩ := reloc_out_simple hlook hread hwriteEnv
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
         obtain ⟨ρ_b, β₀, β, tp₀, tp, vc', hb', ht⟩ := hs.mlToMb hl'
-        obtain ⟨π_b, vc, hrel_b, hb⟩ := reloc_in_mutBorrow hlook hread hwrite hb'
-        exact ⟨π_b, β₀, β, tp₀, tp, vc, hb, ht⟩
+        rcases hb' with hb' | ⟨τ_c, hβ, hb'⟩
+        · obtain ⟨π_b, vc, hrel_b, hb⟩ := reloc_in_mutBorrow hlook hread hwrite hb'
+          exact ⟨π_b, β₀, β, tp₀, tp, vc, Or.inl hb, ht⟩
+        · obtain ⟨π_b, vc, hrel_b, hb⟩ := reloc_in_pinnedMutBorrow hlook hread hwrite hb'
+          exact ⟨π_b, β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hβ, hb⟩, ht⟩
       · intro π_b ℓ β₀ β tp₀ tp vc hb
         obtain ⟨ρ_b, vc', hrel_b, hb'⟩ := reloc_out_mutBorrow hlook hread hwriteEnv hb
         obtain ⟨ρ_l, vis, α₀, α, tf, ts, hl', ht⟩ := hs.mbToMl hb'

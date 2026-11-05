@@ -179,15 +179,23 @@ def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
 
 /-- *Consistency*: every free lifetime and type variable referred to by the
     constructor fields is bound (`Value.allLifetimes` only collects free
-    lifetimes), no empty lifetime occurs in a field, the lifetime constraints only
+    lifetimes), except that the fields of a constructor may also refer to its
+    existential lifetimes, the existential lifetimes of every constructor are
+    pairwise distinct and distinct from the bound lifetimes, no empty lifetime
+    occurs in a field, the lifetime constraints only
     relate bound lifetimes, the binders are pairwise distinct, the move and copy
     clauses have the right length, the forgettability and callability clauses only
     name bound type variables, and no symbolic identifier occurs in a field. -/
 def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
-  -- every lifetime and type variable of a field is bound
+  -- every lifetime and type variable of a field is bound, by the declaration or,
+  -- for a lifetime, as an existential lifetime of the constructor
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
-      τ.allLifetimes ⊆ T_d.boundLifetimes ∧
+      τ.allLifetimes ⊆ T_d.boundLifetimes ∪ C.exists.toFinset ∧
       τ.typeVars ⊆ T_d.boundTypeVars) ∧
+  -- the existential lifetimes of every constructor are pairwise distinct and
+  -- distinct from the lifetimes bound by the declaration
+  (∀ C ∈ T_d.constructors,
+      C.exists.Nodup ∧ ∀ γ ∈ C.exists, γ ∉ T_d.boundLifetimes) ∧
   -- no empty lifetime appears in a constructor field
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.noEmptyLifetime) ∧
   -- the declared lifetime constraints only relate bound lifetimes
@@ -387,9 +395,26 @@ noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent
   { live := T_d.boundLifetimes
     frozen := ∅
     constraints := LftConstraint.toFinset T_d.boundLifetimes T_d.lifetimeConstraints
-      hconsistent.2.2.1
+      hconsistent.2.2.2.1
     frozenLive := by grind
     liveValid := by grind }
+
+/-- `Γ_n := T_d.lifetimes ∪ T_d.C_n.exists ∪ T_d.lifetimeConstraints`: the lifetime
+    context of the `n`-th constructor of a consistent declaration, in which the
+    bound lifetimes and the existential lifetimes of `T_d.C_n` are live, together
+    with the declared lifetime constraints (`doc/BC/15-adt.typ`, § Well-formed
+    forgettability conditions). -/
+noncomputable def TypeDecl.ctorLftCtx (T_d : TypeDecl) (n : Nat)
+    (hconsistent : T_d.Consistent) : LftCtx :=
+  { live := T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset
+    frozen := ∅
+    constraints := LftConstraint.toFinset T_d.boundLifetimes T_d.lifetimeConstraints
+      hconsistent.2.2.2.1
+    frozenLive := by grind
+    liveValid := by
+      intro c hc
+      have h := hconsistent.2.2.2.1 c ((LftConstraint.mem_toFinset _ _ _ c).mp hc)
+      exact ⟨Finset.mem_union_left _ h.1, Finset.mem_union_left _ h.2⟩ }
 
 /-! ### Well-formed moveability and forgettability conditions -/
 
@@ -401,11 +426,12 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
       τ.isMoveable D T_d.tyVarCtxMove
 
 /-- *Well-formed copyability conditions*: if the declaration has a copy clause,
-    all its declared field types must be copyable under the clause. -/
+    no constructor has existential lifetimes and all its declared field types
+    must be copyable under the clause. -/
 def TypeDecl.WfCopyable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C, T_d.copy = some C →
-    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
-      Copyable D T_d.tyVarCtxCopy τ
+    ∀ Ctor ∈ T_d.constructors,
+      Ctor.exists = [] ∧ ∀ τ ∈ Ctor.types, Copyable D T_d.tyVarCtxCopy τ
 
 /-- `a ∈ fn_vars(𝒟, τ)`: the type variable `a` occurs in `τ` at a position that
     `τ` compares in the `fnptr` mode — inside a function-pointer type, or inside an
@@ -545,13 +571,57 @@ def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
       { a | ∃ j, ∃ hj : j < T_d.typeVars.length,
           (T_d.typeVars[j]).name = a ∧ T_d.callClause j = true }
 
-/-- All declared field types must be forgettable outside an indirection
-    under the mandatory forget constraints. -/
+/-- *Well-formed forgettability conditions*: for every constructor `T_d.C_n`, all
+    its declared field types must be forgettable outside an indirection under the
+    mandatory forget constraints, in the context `Γ_n` (`TypeDecl.ctorLftCtx`)
+    where the existential lifetimes of `T_d.C_n` are live:
+    `∀ n k. 𝒟, Δ(T_d), Γ_n, ∅ ⊢_false T_d.C_n.fields[k] ≤ ⊥`. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
     (hconsistent : T_d.Consistent) : Prop :=
-  ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
-      Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
+  ∀ n < T_d.constructors.length, ∀ τ ∈ (T_d.ctor n).types,
+      Forgettable D T_d.tyVarCtx (T_d.ctorLftCtx n hconsistent)
         ∅ false τ
+
+/-! ### Well-formed existential lifetimes -/
+
+/-- `restricted_lfts(τ)`: the free lifetimes of `τ` that occur in a function
+    pointer, in a lifetime or type argument of an ADT, in the promised type of a
+    mutable borrow, or in the promised or future type of a reserved borrow or
+    reserved loan, layout annotations excluded (`doc/BC/15-adt.typ`, § Well-formed
+    existential lifetimes). `lifetimes_nl` is `Value.lifetimes`.
+
+    The equations of the reference cover every type (their lifetimes range over
+    `ℓ^?`, free or bound, and are only read through `lifetimes(·)`, which keeps the
+    free ones), so it is mechanized as a function, one clause per type former;
+    the unions `⋃_i` are folds over the lists. -/
+@[typst "prestrictedlfts" [true] false]
+def Value.restrictedLfts : Value → Finset Lifetime
+  | .lit _ => ∅
+  | .var _ => ∅
+  | .bot _ => ∅
+  | .symbolic _ _ => ∅
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.restrictedLfts) ∅
+  | .box τ => τ.restrictedLfts
+  | .shrBorrow _ τ => τ.restrictedLfts
+  | .mutLoan _ τ => τ.restrictedLfts
+  | .shrLoan _ τ => τ.restrictedLfts
+  | .mutBorrow _ τ_p τ_c => τ_p.lifetimes ∪ τ_c.restrictedLfts
+  | .resBorrow _ τ_p _ τ_f => τ_p.lifetimes ∪ τ_f.lifetimes
+  | .resLoan _ τ_p τ_c _ τ_f => τ_p.lifetimes ∪ τ_c.restrictedLfts ∪ τ_f.lifetimes
+  | .ifThenElse _ τ₀ τ₁ => τ₀.restrictedLfts ∪ τ₁.restrictedLfts
+  | .adt _ ℓs τs =>
+      ℓs.foldl (fun acc ℓ => acc ∪ LftVar.freeLifetimes ℓ) ∅ ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+  | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.restrictedLfts) ∅
+  | .fnPtr n C τs τ => (Value.fnPtr n C τs τ).lifetimes
+
+/-- *Well-formed existential lifetimes*: no existential lifetime of a constructor
+    occurs at a restricted position in its fields:
+    `∀ n k. {T_d.C_n.exists} ∩ restricted_lfts(T_d.C_n.fields[k]) = ∅`.
+    See `doc/BC/15-adt.typ`. -/
+def TypeDecl.WfExists (T_d : TypeDecl) : Prop :=
+  ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
+    (T_d.ctorExists n).toFinset ∩ Value.restrictedLfts T_d.constructors[n].fields[k] = ∅
 
 /-! ### Well-formed constructors -/
 
@@ -574,7 +644,8 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.WfMoveable D ∧
   T_d.WfCopyable D ∧
   T_d.WfCall D ∧
-  T_d.WfForgettable D hconsistent
+  T_d.WfForgettable D hconsistent ∧
+  T_d.WfExists
 
 /-! ### Well-formed function declarations
 

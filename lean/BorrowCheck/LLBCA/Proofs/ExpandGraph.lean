@@ -56,6 +56,10 @@ theorem Value.Expand.eq_expandFn {s : SymbolId} {b : Bool} {v v' : Value}
       subst h h'
       rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁,
         BC.Value.Expand.eq_expandFn h₂, BC.Value.Expand.eq_expandFn h₃, ih]
+  | pinnedMutBorrow h h' h₀ h₁ h₂ _ ih =>
+      subst h h'
+      rw [Value.expandFn, BC.Value.Expand.eq_expandFn h₀, BC.Value.Expand.eq_expandFn h₁,
+        BC.Value.Expand.eq_expandFn h₂, ih]
   | virtualMutLoan h h' _ hf hs ih =>
       subst h h'
       rw [Value.expandFn, ih, BC.Value.Expand.eq_expandFn hf, BC.Values.Expand.eq_map hs]
@@ -185,6 +189,11 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
       exact .cyclicMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.2.2.1) (bc_expand s b hw.2.2.2.1)
         (bc_expand s b hw.2.2.2.2.2.2.2.2) (bc_expand s b hw.2.2.2.2.1)
         (ih' _ (by simp only [Value.cyclicMutBorrow.sizeOf_spec]; omega) hw.2.2.1)
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v₀ =>
+      rw [Value.expandFn]
+      exact .pinnedMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.2.2) (bc_expand s b hw.2.2.2.1)
+        (bc_expand s b hw.2.2.2.2.1)
+        (ih' _ (by simp only [Value.pinnedMutBorrow.sizeOf_spec]; omega) hw.2.2.1)
   | virtualMutLoan α₀ α v₀ τ_f τs =>
       rw [Value.expandFn]
       exact .virtualMutLoan rfl rfl (ih' _ (by simp only [Value.virtualMutLoan.sizeOf_spec]; omega) hw.1) (bc_expand s b hw.2.2.1)

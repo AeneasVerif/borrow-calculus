@@ -17,7 +17,7 @@ theorem MutRead.ancestor_head {root current witness : Value} {P Q : PathElems}
     (hp : Q <+: P) (hne : Q ≠ P) : witness.mutableSpineHead = true := by
   rcases ancestor_descendable hcut hr hp hne with
     ⟨c, rfl⟩ | ⟨ℓ, a₀, a, p₀, p, c, rfl⟩ | ⟨c, t, rfl⟩ | ⟨cs, rfl⟩ |
-    ⟨T, n, cons, as, ts, cs, rfl⟩ | ⟨a, c, rfl⟩ |
+    ⟨T, n, cons, as, ts, cs, _, _, _, rfl⟩ | ⟨a, c, rfl⟩ |
     ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩
   · rfl
   · rfl
@@ -32,7 +32,7 @@ theorem Write.mutableSpineHead_eq {v w new : Value} {P : PathElems}
     v.mutableSpineHead = w.mutableSpineHead := by
   cases h with
   | base hp hw => exact (hne hp).elim
-  | var hv hp hw hi | derefBox hv hp hw hi | derefMutBorrow hv hp hw hi
+  | var hv hp hw hi | derefBox hv hp hw hi | derefMutBorrow hv hp hw hi | pinnedMutBorrow hv hp hw hi
   | cyclicMutBorrow hv hp hw hi | virtualMutLoan hv hp hw hi
   | fakeMutLoan hv hp hw hi | shrLoan hv hp hw hi | bot hv hp hw hi
   | resLoan hv hp hw hi | cyclicResLoan hv hp hw hi
@@ -156,7 +156,7 @@ private theorem Write.nested_mutBorrow_source {source new : Value} {P : PathElem
       subst_vars
       exact ⟨_, rfl⟩
   | var hv hp ho hi | derefBox hv hp ho hi
-  | cyclicMutBorrow hv hp ho hi | virtualMutLoan hv hp ho hi
+  | cyclicMutBorrow hv hp ho hi | pinnedMutBorrow hv hp ho hi | virtualMutLoan hv hp ho hi
   | fakeMutLoan hv hp ho hi | shrLoan hv hp ho hi | bot hv hp ho hi
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases ho
@@ -174,7 +174,7 @@ private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElem
       subst_vars
       exact ⟨_, rfl⟩
   | var hv hp ho hi | derefBox hv hp ho hi
-  | cyclicMutBorrow hv hp ho hi | virtualMutLoan hv hp ho hi
+  | cyclicMutBorrow hv hp ho hi | pinnedMutBorrow hv hp ho hi | virtualMutLoan hv hp ho hi
   | fakeMutLoan hv hp ho hi | shrLoan hv hp ho hi | bot hv hp ho hi
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases hv
@@ -244,7 +244,7 @@ private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
   | resLoan hv hp ho hi =>
       cases ho
       exact ⟨_, hv⟩
-  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
+  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
@@ -260,7 +260,7 @@ private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
   | resLoan hv hp ho hi =>
       cases hv
       exact ⟨_, ho⟩
-  | var hv | derefBox hv | derefMutBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
   | fieldAdt hv | ifThenElse hv => cases hv
@@ -601,6 +601,9 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
   | derefMutBorrow hv hP hk hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])
       exact ⟨ρ, .derefMutBorrow hv hP hk hr⟩
+  | derefPinnedMutBorrow hv hP hk hi ih =>
+      obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])
+      exact ⟨ρ, .derefPinnedMutBorrow hv hP hk hr⟩
   | derefMutBorrowDerefCapa hv hP hk hl hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])
       exact ⟨ρ, .derefMutBorrowDerefCapa hv hP hk hl hr⟩

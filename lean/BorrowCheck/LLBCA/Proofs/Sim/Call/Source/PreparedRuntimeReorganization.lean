@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimePrimitives
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
 @[expose] public section
 
@@ -9,6 +10,8 @@ namespace BorrowCheck.LLBCA.Call
 
 open private bindings_toBCWithSymbols_wellFormed
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+open private renaming_fixesHidden_selfref
+  from BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
 private theorem map_source_relation {D : BC.DeclCtx} {σ : BC.Subst}
     {R R' : (String × BC.Value) → (String × BC.Value) → Prop}
@@ -84,8 +87,10 @@ theorem runtimeSource_lifetime_step
     (hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen)
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
-    (hcompat : LftSubstCompat ρ' (liftContext Γ Ξ σ.applyLft))
+    (hsim : Env.SimInvariant D Δ ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') []
+      (E.substLifetimes ρ'))
     (hfixed : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α)
+    (hfixedH : ∀ α ∈ E.hidden, ρ' α = α)
     (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ' = saved)
     (hrt : DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) E
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') (E.substLifetimes ρ'))
@@ -99,7 +104,7 @@ theorem runtimeSource_lifetime_step
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hν hf hv hcompat hfixed hsaved hretained hrt
+  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hfixedH hsaved hretained hrt
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -256,6 +261,17 @@ theorem callee_runtime_direct
     | true => exact .single (.addIfThenElseTrue hga haa hcv hl''
         (htw'.substSymbols (↑η)) hwrite' rfl)
   cases he with
+  | fold | unfold | forgetMutBorrow =>
+      /- TODO(selfref): Reorg-Fold, Reorg-Unfold and Reorg-Forget-MutableBorrow on the runtime
+         image of a prepared callee environment. The BC side is available up to layout
+         equivalence (`callee_directReorg`: Fold and Unfold; Forget-MutableBorrow open), but the
+         LLBCα side has nothing to reuse yet: the caller-level simulations of the three rules
+         (`reorganization_step_sim`, `Reorg/Step`) are themselves open (Fold and
+         Forget-MutableBorrow need B-fold, Unfold needs `Env.OuterFramesFrozen.reveal_selfref`,
+         false under the current invariant). Once they exist, this case is their instance at
+         `E.toBCWithSymbols ν`, transported along `hb` as the Fresh-Symbolic case is, with the
+         frame result from the same transports as `runtime_fresh_framed`. -/
+      sorry
   | @freshSymbolic s p π l hnew ha hwrite hΓ =>
       subst Ξ'
       have hnewθ : θ s ∉ (Ω.substSymbols θ).symbols := by
@@ -329,8 +345,11 @@ theorem callee_runtime_direct
         have hc' := (liftContext Γ Ξ σ.applyLft).liveValid c hc
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
       rw [liftContext_addLive]
+      have hαX : σ.applyLft α ∉ E.hidden :=
+        (renaming_fixesHidden_selfref (ρ := id) hi {σ.applyLft α}).2 _
+          (Finset.mem_singleton_self _)
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
-        E, ν, .single (.freshLifetime hnew' rfl rfl), hi.addLive hnew',
+        E, ν, .single (.freshLifetime hnew' rfl rfl), hi.addLive hnew' hαX,
         hν, hagree, rfl, hv, .refl _⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
@@ -370,6 +389,7 @@ theorem callee_runtime_direct
           (fun hc => by
             obtain ⟨τ, ht, hf⟩ := hi.core.wellFormedAndLive.tyVarsWf.forget hc
             exact ⟨τ, ht, hf.mono hfctx⟩)
+          (hi.hiddenWf.of_live (fun _ h => h))
       rw [hcontext]
       exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
         E, ν, .single (.addConstraint ha' hb'' rfl rfl), hi_same,
@@ -409,12 +429,17 @@ theorem callee_runtime_direct
       have heq' : BC.LftEq (liftContext Γ Ξ σ.applyLft)
           (some (σ.applyLft α)) (some (σ.applyLft β)) :=
         ⟨hm.le heq.1, hm.le heq.2⟩
+      have hH := (renaming_fixesHidden_selfref (ρ := ρ') hi
+        {σ.applyLft α, σ.applyLft β}).2
+      have hαH : σ.applyLft α ∉ E.hidden := hH _ (by simp)
+      have hβH : σ.applyLft β ∉ E.hidden := hH _ (by simp)
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
-          (LftSubstCompat.of_collapse hmap' heq' hfix') hfixFrozen hsaved
+          (hi.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH) hfixFrozen
+          (collapse_fixesHidden hmap' hfix' hαH hβH).1 hsaved
           (collapse_lift_fixes_caller hfresh ha)
-          (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
+          (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
@@ -431,7 +456,8 @@ theorem callee_runtime_direct
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
-          (LftSubstCompat.of_injective hinj') hfixLift hsaved hretained
+          (hi.substLifetimes_of_injective ρ' hinj' hfixLift) hfixLift
+          (renaming_fixesHidden_selfref hi ∅).1 hsaved hretained
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>

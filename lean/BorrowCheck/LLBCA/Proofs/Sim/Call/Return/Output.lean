@@ -138,7 +138,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       Ω.findVarPos x = some i ∧ Ω.lookup i = some old ∧
       Ω.toBC.findVarPos x = some j ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      old.toBC = τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      old.toBC = τ ∧ Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
       Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨i, old, hfind, hget, hlook, htoEq, hi⟩ := named_root_of_toBC_lookup hlookup
@@ -148,17 +148,35 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hread : EnvRead Ω ⟨i, []⟩ old := .base hlook (.base rfl rfl)
   have hwt := hwf.bindingsWf (.named x, old) (List.mem_of_getElem? hget)
+  have hhw : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  /- BC types valid in `Γ` and the BC view of a named binding avoid the hidden lifetimes, so the
+     BC step holds in `Γ ∪ {hidden(Ω), ∅}`. -/
+  have hc₀ : old.toBC.Closed := hwt.toBC_closed
+  have hsubH : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ old.toBC τ' :=
+    BC.Subtype.extend_nil_of_not_mem hwf.declsWf
+      (fun a ha ht => hhw.not_mem_named (List.mem_of_getElem? hget) a ht ha)
+      (fun a ha ht => hhw.not_live a ha (BC.Value.lifetimes_allLive hvalid a ht))
+      hwt.toBC hc₀ ((BorrowCheck.BC.Subtype.closed_iff hwf.declsWf (htoEq ▸ hsub)).mp hc₀)
+      (htoEq ▸ hsub)
   obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
-    BorrowCheck.LLBCA.BC.Subtype.retargetValue hsub hwf htoEq
-      (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
-      (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
+    BorrowCheck.LLBCA.BC.Subtype.retargetValue hsubH (Ω := Ω) rfl
+      (hwf.allLive_of_envRead hread) hwt
+      (hhw.2.2.2 _ old (List.mem_of_getElem? hget)).anchorsDead
+      (hwf.mutBorrowLinkedH_of_envRead hread)
+      (hwf.sharedBorrowLinkedH_of_envRead hread) hread.loanSet_subset
+      (BC.Value.AllValidLifetimes.monoLive (fun _ h => BC.LftCtx.live_extend_nil h) hvalid)
+      hwf.declsWf
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
-  have hinv' := hb.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
-    (hinv.core.outerFrozen.update_of_lt hi)
+  obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hb
+  have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
+  have hinv' := hb.simInvariant_of_shrink hwf.declsWf hwf.mono_allowDead
+    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hhw.not_live hhid' hval hhw'
+    (houter.shrink (fun p hp => by
+      rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -182,7 +200,7 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      old.toBC = τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      old.toBC = τ ∧ Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
       Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨i, j, old, out, Ω', hg, _, _, _, hp, ht, hs, ht', hw, he, hi⟩ :=
@@ -229,11 +247,22 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwτ : τ.WellFormed D Δ.toBC := by
     rw [← hto]
     exact ((place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
+  have hsel := Env.selfrefFields_evalOp (held := []) (Ω := Ω)
+    (Ω' := Ω.update i (.bot none τ)) (.move rfl hpl hmoveable hcompat hwr)
+    ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
   refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
-  · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
-      Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
-      Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩
+  · have hhw : Env.HiddenWf Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
+      Env.AnonDroppable.congr_hidden (Env.mem_hidden_movePlace hr hwr rfl rfl)
+        (Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr),
+      Env.OuterFramesFrozen.movePlace (Ω := Ω) hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr,
+      by simpa only [Env.consAnonList] using
+        hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr
+          (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
+          (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes]),
+      hsel.1, hsel.2.1, hsel.2.2⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwr
       (Value.ClosedCycles.bot (by simp))
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
@@ -247,7 +276,7 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      Subtype D Δ (Γ.extend Ω.hidden []) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
       EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
       Env.SimInvariant D Δ Γ [out] Ω_r ∧

@@ -32,9 +32,9 @@ structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lft
     ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
   adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {cs : List Value} {d : Value},
-    Read v P (.adt T n false αs τs cs) → Read w P d →
-    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs).toBC
+    {τs : List BC.Value} {cs : List Value} {d : Value} {ηs ζ φ},
+    Read v P (.adt T n false αs τs cs ηs ζ φ) → Read w P d →
+    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC
 
 theorem CyclicRepr.OrdinaryBases.subread
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -198,6 +198,10 @@ theorem CyclicRepr.toBC_subtype_empty
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .refl rfl
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -273,7 +277,7 @@ theorem CyclicRepr.toBC_subtype_empty
         (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
           (Values.WeakWellFormed.get hv (List.getElem?_eq_getElem hi₀))
   | adt T c cons αs τs cs =>
-      obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
+      obtain ⟨cons', αs', ds, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
       have hlen := hr.forall₂.length_eq
       cases cons with
       | true =>
@@ -444,6 +448,10 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
+  | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .refl rfl
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -509,16 +517,16 @@ theorem CyclicRepr.toBC_sharedSubtype
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
-  | adt T c cons αs τs cs =>
-      obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
+  | adt T c cons αs τs cs ηs ζ φ =>
+      obtain ⟨cons', αs', ds, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
+      obtain ⟨T_d, hT, hshape, hαs, -, hc, -, hnc, hlenf, -, hhas, hcs, -⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
         intro i hi hi₀
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
         exact (hr.forall₂.get hi₀ hi).toBC_sharedSubtype hD
-          (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi)
+          (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.adt_values i hi)
       cases cons with
       | true =>
           have hflag' : cons' = true := by
@@ -546,24 +554,38 @@ theorem CyclicRepr.toBC_sharedSubtype
               have hnone : αs' = none := by
                 rcases hflag with ⟨he, _⟩ | ⟨_, _, he⟩
                 · cases he
-                · exact he
+                · exact he.1
               subst αs'
               cases αs with
               | none => have he := hshape.mpr rfl; cases he
               | some αs =>
-                  simp only [Option.getD_some] at hfields
-                  obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
+                  have hex : T_d.ctorExists c = [] := by
+                    rcases hflag with ⟨he, _⟩ | ⟨_, _, _, T_d', hT', hex⟩
+                    · cases he
+                    · obtain rfl := hT.unique hT'
+                      exact hex
+                  obtain ⟨hηlen, -⟩ := hnc rfl
+                  obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa [hex] using hηlen)
+                  simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, List.map_nil]
+                    at hlenf hhas
+                  cases ζ with
+                  | some β =>
+                      /- TODO(selfref): P14. The flip of a value folded by
+                         Reorg-Forget-MutableBorrow (`ζ = β`): its fields are typed in
+                         `kill(Γ, β)` only, while the BC view of the flip needs them in `Γ`. -/
+                      sorry
+                  | none =>
                   simp only [Value.toBC, coeLft_eq_map]
                   refine .consAdt rfl rfl hT
                     (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
-                    (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
+                    (fun _ _ => .refl rfl) hc hex rfl
+                    (by simp [← hlen, hlenf]) ?_
                   intro i hi
                   have hi' : i < ds.length := by simpa using hi
                   have hi₀ : i < cs.length := by omega
-                  have hcw := (Values.WellFormed.get hcs i hi₀).toBC
                   simpa only [List.getElem_map] using
                     BC.SubtypeM.transRule (hsubfields i hi' hi₀)
-                      ((htyped trivial i hi₀ (by omega)).toSharedRec)
+                      ((hhas trivial i hi₀ (by omega)).toSharedRec)
 termination_by sizeOf v
 decreasing_by
   all_goals

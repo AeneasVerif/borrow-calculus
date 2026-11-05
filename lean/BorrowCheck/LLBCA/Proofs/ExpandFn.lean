@@ -35,6 +35,9 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
         (τ_c.expandFn s b) (expandFn s b v)
+  | .pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c.expandFn s b)
+        (expandFn s b v)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (expandFn s b v) (τ_f.expandFn s b)
         (τs.map (BC.Value.expandFn s b))
@@ -61,9 +64,9 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
       .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
         (expandFn s b v)
   | .box v => .box (expandFn s b v)
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs ηs ζ φ =>
       .adt T n cons αs (if cons then τs else τs.map (BC.Value.expandFn s b))
-        (vs.map (expandFn s b))
+        (vs.map (expandFn s b)) ηs ζ φ
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expandFn s b v)) τ
   | .fnPtr f τs τ_fn τ_fn_0 =>

@@ -91,8 +91,8 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact hcopies.get hi (by simpa only [← hcopies.length_eq] using hi)
       · rw [ToLLBC.cases_iff]
         exact ⟨ws', rfl, hrels⟩
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc hd hshape' hlenτ
-      hcompat hfold ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' φ φ' hv hv' hlen hc hd hshape' hex hφ
+      hlenτ hcompat hfold ih =>
       intro hD w hw he
       subst hv; subst hv'
       rw [ToLLBC.cases_iff] at he

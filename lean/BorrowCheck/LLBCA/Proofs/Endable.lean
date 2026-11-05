@@ -54,6 +54,9 @@ def Value.Endable
          i.e. the recursion into `τ_c` is unconditional and only the give-back
          check is guarded. -/
       (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ
+  /- As for the cyclic case: BC sees a pinned mutable borrow as `&∅ mut (τ_p | τ_c)`. -/
+  | .pinnedMutBorrow _ _ _ τ_p τ_c _ =>
+      (BC.Value.mutBorrow none τ_p τ_c).Endable D Δ.toBC Γ
   | .virtualMutLoan _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .fakeMutLoan _ v =>
@@ -82,7 +85,7 @@ def Value.Endable
   /- Folded fields are omitted from BC. The folded BC type checks whole-ADT
      forgettability if a direct lifetime is dead, otherwise endability of the
      forget-selected type arguments. -/
-  | .adt T _ cons αs? τs vs =>
+  | .adt T _ cons αs? τs vs _ _ _ =>
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ
       else

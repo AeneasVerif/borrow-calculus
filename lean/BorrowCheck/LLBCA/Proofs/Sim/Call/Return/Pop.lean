@@ -99,6 +99,29 @@ private theorem read_of_values_eq {Ω Ω' : Env}
     cases hr with
     | base hlookup hread => exact .base (hl.trans hlookup) hread
 
+private theorem hidden_of_values_eq {Ω Ω' : Env}
+    (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) : Ω'.hidden = Ω.hidden := by
+  have hfm : ∀ Ω₀ : Env, Ω₀.hidden = (Ω₀.bindings.map Prod.snd).flatMap Value.hidden := by
+    intro Ω₀
+    simp only [Env.hidden, List.flatMap_map]
+  rw [hfm, hfm, hv]
+
+private theorem popFrame_named_mem {Ω : Env} {x : String} {v : Value}
+    (h : (BC.Binder.named x, v) ∈ Ω.popFrame.bindings) :
+    (BC.Binder.named x, v) ∈ Ω.bindings := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at h
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using h
+          | binding b w =>
+              simp only [Env.popFrame, Env.popFrameElems, Env.bindings, List.filterMap_cons,
+                List.mem_cons, Prod.mk.injEq, reduceCtorEq, false_and, false_or] at h ⊢
+              exact Or.inr (ih h)
+
 /-- Equality of the complete physical value list preserves every environment
     obligation, including symbolic agreement in hidden and held values. -/
 private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -117,63 +140,77 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact List.mem_map.mpr ⟨p, hp, rfl⟩
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
     exact ⟨q, hq, he.symm⟩
+  have hhid : Ω'.hidden = Ω.hidden := hidden_of_values_eq hv
   refine {
     declsWf := hw.declsWf
     tyVarsWf := hw.tyVarsWf
     bindingsWf := ?_
-    mlToMb := ?_
-    mbToMl := ?_
-    cmlToCmb := ?_
-    cmbToCml := ?_
-    rlToRb := ?_
-    rbToRl := ?_
-    crlToCrb := ?_
-    crbToCrl := ?_
+    mlToMbH := ?_
+    mbToMlH := ?_
+    cmlToCmbH := ?_
+    cmbToCmlH := ?_
+    rlToRbH := ?_
+    rbToRlH := ?_
+    crlToCrbH := ?_
+    crbToCrlH := ?_
     loanUnique := ?_
     borrowUnique := ?_
-    sbToSl := ?_
+    sbToSlH := ?_
     symbolicAgreement := fun h₀ h₁ => hw.symbolicAgreement (back h₀) (back h₁)
     symbolicConditionalAgreement := fun h₀ h₁ =>
       hw.symbolicConditionalAgreement (back h₀) (back h₁)
     conditionalAgreement := fun h₀ h₁ =>
       hw.conditionalAgreement (back h₀) (back h₁)
     allLive := ?_ }
-  · intro p hp
+  · rw [hhid]
+    intro p hp
     obtain ⟨q, hq, he⟩ := values hp
     rw [he]
     exact hw.bindingsWf q hq
-  · intro π vis ℓ α₀ α f fs hr
-    obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hw.mlToMb (back hr)
-    exact ⟨π', β₀, β, p₀, p, v, forward hr', hrel⟩
-  · intro π ℓ α₀ α p₀ p v hr
-    obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hw.mbToMl (back hr)
+  · rw [hhid]
+    intro π vis ℓ α₀ α f fs hr
+    obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hw.mlToMbH (back hr)
+    exact ⟨π', β₀, β, p₀, p, v,
+      hr'.imp forward (Exists.imp fun _ h => ⟨h.1, forward h.2⟩), hrel⟩
+  · rw [hhid]
+    intro π ℓ α₀ α p₀ p v hr
+    obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hw.mbToMlH (back hr)
     exact ⟨π', vis, β₀, β, f, fs, forward hr', hrel⟩
-  · intro π vis ℓ Α_c α f fs hr
-    obtain ⟨π', β, p₀, p, c₀, c, v, hr', hty⟩ := hw.cmlToCmb (back hr)
+  · rw [hhid]
+    intro π vis ℓ Α_c α f fs hr
+    obtain ⟨π', β, p₀, p, c₀, c, v, hr', hty⟩ := hw.cmlToCmbH (back hr)
     exact ⟨π', β, p₀, p, c₀, c, v, forward hr', hty⟩
-  · intro π ℓ Α_c β p₀ p c₀ c v hr
-    obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hw.cmbToCml (back hr)
+  · rw [hhid]
+    intro π ℓ Α_c β p₀ p c₀ c v hr
+    obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hw.cmbToCmlH (back hr)
     exact ⟨π', vis, α, f, fs, forward hr', hty⟩
-  · intro π res vis ℓ α₀ β₀ β α p f fs v hr
-    obtain ⟨π', res', α', β', p', f₀', f', fs', hr', hp, hf⟩ := hw.rlToRb (back hr)
+  · rw [hhid]
+    intro π res vis ℓ α₀ β₀ β α p f fs v hr
+    obtain ⟨π', res', α', β', p', f₀', f', fs', hr', hp, hf⟩ := hw.rlToRbH (back hr)
     exact ⟨π', res', α', β', p', f₀', f', fs', forward hr', hp, hf⟩
-  · intro π res ℓ α₀ α β₀ β p f₀ f fs hr
-    obtain ⟨π', res', vis, α', β', p', f', fs', v, hr', hp, hf⟩ := hw.rbToRl (back hr)
+  · rw [hhid]
+    intro π res ℓ α₀ α β₀ β p f₀ f fs hr
+    obtain ⟨π', res', vis, α', β', p', f', fs', v, hr', hp, hf⟩ := hw.rbToRlH (back hr)
     exact ⟨π', res', vis, α', β', p', f', fs', v, forward hr', hp, hf⟩
-  · intro π vis ℓ Α_c β₀ β f fs v hr
-    obtain ⟨π', β', f₀', f', p, fs', hr', hty, hf⟩ := hw.crlToCrb (back hr)
+  · rw [hhid]
+    intro π vis ℓ Α_c β₀ β f fs v hr
+    obtain ⟨π', β', f₀', f', p, fs', hr', hty, hf⟩ := hw.crlToCrbH (back hr)
     exact ⟨π', β', f₀', f', p, fs', forward hr', hty, hf⟩
-  · intro π ℓ Α_c β₀ β f₀ f p fs hr
-    obtain ⟨π', vis, β', f', fs', v, hr', hty, hf⟩ := hw.crbToCrl (back hr)
+  · rw [hhid]
+    intro π ℓ Α_c β₀ β f₀ f p fs hr
+    obtain ⟨π', vis, β', f', fs', v, hr', hty, hf⟩ := hw.crbToCrlH (back hr)
     exact ⟨π', vis, β', f', fs', v, forward hr', hty, hf⟩
   · intro π π' ℓ v v' hr hr' hi hi'
     exact hw.loanUnique (back hr) (back hr') hi hi'
   · intro π π' ℓ v v' hr hr' hi hi'
     exact hw.borrowUnique (back hr) (back hr') hi hi'
-  · intro π ℓ α₀ τ₀ α τ hr
-    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hw.sbToSl (back hr)
+  · rw [hhid]
+    intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hw.sbToSlH (back hr)
     exact ⟨π_l, vis, β, v_l, forward hr', hle, hsub⟩
-  · intro p hp
+  · unfold Env.AllValidLifetimes
+    rw [hhid]
+    intro p hp
     obtain ⟨q, hq, he⟩ := values hp
     rw [he]
     exact hw.allLive q hq
@@ -183,11 +220,12 @@ while their links participate in the full invariant and counted acyclicity. -/
 theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings,
+      Forgettable D Δ (Γ.extend (Env.consAnonList held Ω).hidden []) ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω.popFrame := by
   have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
       (Env.consAnonList held Ω).bindings.map Prod.snd := by
-    clear h
+    clear h hc
     induction held with
     | nil => exact popFrame_values Ω
     | cons v held ih => exact congrArg (v :: ·) ih
@@ -202,27 +240,62 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hw' := wellFormed_of_values_eq hv h.core.wellFormedAndLive
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
-  refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
-    acyclic_relocate id h.borrowDepAcyclic hbw⟩
-  intro p hp
-  exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
+  have hhid := hidden_of_values_eq hv
+  have hnamed : ∀ x v, (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω.popFrame).bindings →
+      (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω).bindings := by
+    clear h hv hfw hbw hw' hcl' hhid hc
+    intro x v hm
+    induction held with
+    | nil => exact popFrame_named_mem hm
+    | cons w held ih =>
+        simp only [Env.consAnonList, Env.consAnon, Env.bindings, List.filterMap_cons,
+          List.mem_cons, Prod.mk.injEq, reduceCtorEq, false_and, false_or] at hm ⊢
+        exact ih hm
+  have hvals : ∀ b v, (b, v) ∈ (Env.consAnonList held Ω.popFrame).bindings →
+      ∃ b', (b', v) ∈ (Env.consAnonList held Ω).bindings := by
+    intro b v hm
+    have hm' : v ∈ (Env.consAnonList held Ω).bindings.map Prod.snd := by
+      rw [← hv]
+      exact List.mem_map.mpr ⟨(b, v), hm, rfl⟩
+    obtain ⟨⟨b', v'⟩, hq, he⟩ := List.mem_map.mp hm'
+    exact ⟨b', by simpa [← he] using hq⟩
+  have hhw : Env.HiddenWf Γ (Env.consAnonList held Ω.popFrame) := by
+    obtain ⟨hnd, hdisj, hnm, hanc⟩ := h.hiddenWf
+    refine ⟨hhid ▸ hnd, hhid ▸ hdisj, fun x v hm => hhid ▸ hnm x v (hnamed x v hm), ?_⟩
+    intro b v hm
+    obtain ⟨b', hq⟩ := hvals b v hm
+    exact hanc b' v hq
+  have hpl : Env.PinnedLinks D Δ Γ (Env.consAnonList held Ω.popFrame) := by
+    intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+    obtain ⟨π₀, hr₀, rfl⟩ := hbw (by simp [Value.loans]) hr
+    obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, hty⟩ := h.pinnedLinks _ _ _ _ _ _ _ hr₀
+    exact ⟨rootPath id π_l, vis, α_l, τ_f, τs, hfw hl, hhid ▸ hsub, hhid ▸ hty⟩
+  have hfks : Env.FrozenKillSteps D Δ Γ (Env.consAnonList held Ω.popFrame) := by
+    -- TODO(selfref): Q5. Popping a frame turns the caller frame into the current one and
+    -- may unname bindings, so neither `¬ VisiblePath` nor `OutsideCurFrame` transports
+    -- back to the pre-pop environment; `frozen_kill_steps` must be re-established.
+    sorry
+  refine ⟨⟨hw', by rw [hhid]; exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
+    acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
+    fun x v hm => hhid ▸ h.hiddenPinned x v (hnamed x v hm), hpl, hfks⟩
+  exact h.core.outerFrozen.consAnonList (fun q hq => popFrame_outer_subset Ω hq)
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/
 theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false p.2) :
     Env.SimInvariant D Δ Γ [] Ω.popFrame := by
   simpa only [Env.consAnonList_nil] using popFrame_invariant_held h hc
 
 theorem current_droppable_of_binding_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hD : D.WellFormed)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    (hd : Env.AnonDroppable D Δ Γ Ω)
+    (hD : D.WellFormed) {X : List Lifetime}
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.extend X []) ∅)
+    {Γv : BC.LftCtx} (hval : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γv)
+    (hd : Env.AnonDroppable D Δ (Γ.extend X []) Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
+    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Γ.extend X []) ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
   have hm := Env.mem_bindings_of_mem_curFrame hp
   cases b with
@@ -236,10 +309,11 @@ theorem current_droppable_of_binding_bottoms
 theorem current_droppable_of_named_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    (hd : Env.AnonDroppable D Δ Γ Ω)
+    (hd : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
-  exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hval hd hb
+    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false p.2 := by
+  exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf (fun p hp => hval p hp)
+    hd hb
 
 end BorrowCheck.LLBCA.Call
 

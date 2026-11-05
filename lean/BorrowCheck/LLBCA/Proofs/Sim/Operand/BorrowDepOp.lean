@@ -40,7 +40,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
       (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
   cases v with
-  | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
@@ -128,13 +128,13 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
       | _ => simp only [reduceCtorEq] at *
-  | adt hv hout hlen hcomponents _ _ _ _ _ ih =>
+  | adt hv hout hlen hcomponents _ _ _ _ _ _ _ ih =>
       subst hv
       subst hout
       intro Q w w_c ℓ hread
       cases hread with
       | fieldAdt hvalue hlookup hP hinner =>
-          injection hvalue with _ _ _ _ _ hυs
+          injection hvalue with _ _ _ _ _ hυs _ _ _
           subst hυs
           obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
           rw [← hget] at hinner
@@ -161,7 +161,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | ifThenElse he hQ hi =>
           cases he
           exact ih hi
-      | var he | derefBox he | derefMutBorrow he
+      | var he | derefBox he | derefMutBorrow he | pinnedMutBorrow he
       | cyclicMutBorrow he | virtualMutLoan he
       | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
@@ -256,7 +256,7 @@ theorem Env.BorrowDepAcyclic.tuple_of_stack {Ω : Env} {vs : List Value}
 theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
     {αs : Option (List (Option Lifetime))} {τargs : List BC.Value} {vs : List Value}
     (hacyc : (Env.consAnonList vs.reverse Ω).BorrowDepAcyclic) :
-    (Env.consAnon (.adt T n true αs τargs vs) Ω).BorrowDepAcyclic := by
+    (Env.consAnon (.adt T n true αs τargs vs ηs ζ φ) Ω).BorrowDepAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' m hdep
   cases hdep with
@@ -345,6 +345,7 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
       injection hP with _ hPeq
       subst hPeq
       exact ⟨π₀, v_p₀, houter₀, hinner₀⟩
+  | pinnedMutBorrow hv _ _ => simp at hv
   | base hP hr => simp at hP
   | var hv _ _ => simp at hv
   | derefBox hv _ _ => simp at hv

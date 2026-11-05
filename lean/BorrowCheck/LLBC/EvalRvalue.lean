@@ -102,7 +102,7 @@ inductive EvalOp (D : BC.DeclCtx) : Env → BC.Operand → Value → Env → Pro
       n < T_d.constructors.length →
       T_d.typeVars.length = τs.length →
       EvalOps D Ω ops vs Ω' →
-      T_d.fieldTypes n T_d.emptyLftArgs τs = τ_f →
+      T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n) = τ_f →
       (hlen : vs.length = τ_f.length) →
       (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
       v = .adt T n τs vs →

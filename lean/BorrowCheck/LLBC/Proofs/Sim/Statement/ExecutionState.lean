@@ -113,68 +113,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     induction he with
     | refl => exact fun hstate => hstate
     | tail hprefix hlast ih =>
-        intro hsource
-        rename_i b c
-        rcases b with ⟨Γ₁, Ω₁⟩
-        rcases c with ⟨Γ₂, Ω₂⟩
-        dsimp at hlast ih ⊢
-        have hstate := ih hsource
-        cases hlast with
-        | freshSymbolic hf hp hhidden hw hΓ =>
-            subst hΓ
-            have hweak := ReorganizationSimulation.symbolic_write_weak_preservation
-              hstate.1 hp.read_at_output hw
-            have hsafe := hp.cycleSafe hstate.2
-              ⟨(by intro h; cases h), (by intro α h; cases h)⟩
-            exact ⟨hweak, hstate.2.envWrite hw .lit hsafe.1⟩
-        | addIfThenElseTrue hf hp hc hl ht hw hΓ
-        | addIfThenElseFalse hf hp hc hl ht hw hΓ =>
-            subst hΓ
-            have hsafe := hp.cycleSafe hstate.2
-              ⟨(by intro h; cases h), (by intro α h; cases h)⟩
-            exact ⟨ReorganizationSimulation.conditional_write_weak_preservation
-              hstate.1 hp.read_at_output hw ht hc,
-              hstate.2.envWrite hw hsafe.2.ifThenElse hsafe.1⟩
-        | subtype hΓ hsub hvalid =>
-            subst hΓ
-            exact ⟨hsub.weak_preservation hstate.1, hsub.closedCycles hstate.2⟩
-        | equiv hle hge hΩ =>
-            subst hΩ
-            exact ⟨hstate.1.mono hle, hstate.2⟩
-        | freshLifetime hfresh hΓ hΩ =>
-            subst hΓ; subst hΩ
-            exact ⟨hstate.1.recontextualize (hstate.1.tyVarsWf.addLive hfresh), hstate.2⟩
-        | addConstraint hα hβ hΓ hΩ =>
-            rename_i α β
-            subst hΓ; subst hΩ
-            have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα hβ
-            have hle : Γ₁.Le (Γ₁.addConstraint ⟨α, β⟩ hα hβ) :=
-              ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
-            exact ⟨hstate.1.mono hle, hstate.2⟩
-        | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
-            rename_i σ α β
-            subst hΓ; subst hΩ
-            have hfixes : ∀ γ ∈ Γ₁.frozen, σ γ = γ := by
-              intro γ hγ
-              exact hfixed γ (fun he => hnot (he ▸ hγ))
-            exact ⟨hstate.1.renameLifetimes σ
-              (LftSubstCompat.of_collapse hmap heq hfixed) hfixes hstate.2,
-              Env.ClosedCycles.renameLifetimes σ hstate.2⟩
-        | substLifetimes hinj hfixes hΓ hΩ =>
-            rename_i σ
-            subst hΓ; subst hΩ
-            exact ⟨hstate.1.renameLifetimes σ
-              (LftSubstCompat.of_injective hinj) hfixes hstate.2,
-              Env.ClosedCycles.renameLifetimes σ hstate.2⟩
-        | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
-            rename_i Alpha Ωe
-            subst hΓ
-            have hstart := hstate.1.killSet hgroup
-            refine ⟨hmetadata.weak_preservation ?_ hno hclosed, hmetadata.closedCycles hclosed⟩
-            exact hcleanup.weak_preservation hstart
-        | enlargeCyclicSets he hΓ =>
-            subst hΓ
-            exact Env.ClosedCycles.enlargeCyclicSets he hstate
+        exact fun hsource => ReorganizationSimulation.direct_weak_preservation hlast (ih hsource)
   exact preserve h hs
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}

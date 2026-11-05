@@ -330,9 +330,10 @@ private theorem avoid_lfts {Z : Finset Lifetime} {T : String} {αs : List (Optio
   exact Or.inl ⟨_, ⟨some z, hα, rfl⟩, by simp [LftVar.ofOpt, LftVar.toFree?]⟩
 
 private theorem avoid_fieldTypes {Z : Finset Lifetime} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value} (hα : ∀ α ∈ αs, LftAvoids Z α)
+    {αs : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)}
+    (hα : ∀ α ∈ αs, LftAvoids Z α) (hγ : ∀ γ ∈ γs, LftAvoids Z γ)
     (hτ : ∀ τ ∈ τs, ∀ z ∈ Z, z ∉ τ.allLifetimes) :
-    ∀ τ ∈ T_d.fieldTypes n αs τs, ∀ z ∈ Z, z ∉ τ.allLifetimes := by
+    ∀ τ ∈ T_d.fieldTypes n αs τs γs, ∀ z ∈ Z, z ∉ τ.allLifetimes := by
   intro τ hτm z hz
   obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτm
   refine Value.not_mem_allLifetimes_substDecl τ₀ (fun α hαm hm => ?_) (fun v hv => hτ v hv z hz)
@@ -340,7 +341,9 @@ private theorem avoid_fieldTypes {Z : Finset Lifetime} {T_d : TypeDecl} {n : Nat
   rcases α₀ with _ | a
   · simp [LftVar.ofOpt, LftVar.freeLifetimes, LftVar.toFree?] at hm
   · simp [LftVar.ofOpt, LftVar.freeLifetimes, LftVar.toFree?] at hm
-    exact hα _ hα₀ z hz (by rw [hm])
+    rcases List.mem_append.mp hα₀ with hα₀ | hα₀
+    · exact hα _ (TypeDecl.mem_of_mem_mapIdx_getD hα₀) z hz (by rw [hm])
+    · exact hγ _ hα₀ z hz (by rw [hm])
 
 private theorem avoid_list {Z : Finset Lifetime} {τs : List Value}
     (h : ∀ z ∈ Z, z ∉ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅) :
@@ -876,20 +879,20 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case consAdt =>
       intros
-      rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      rename_i he0 he1 hd hlenα hlenτ hargs hn hex hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1 hfields
-      exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
+      exact .consAdt rfl rfl hd hlenα hlenτ hargs hn hex rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀)
-          (avoid_fieldTypes (avoid_lfts hz₁) (fun τ hτ z hz hm => hz₁ z hz (by
+          (avoid_fieldTypes (avoid_lfts hz₁) (by simp) (fun τ hτ z hz hm => hz₁ z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
             exact Or.inr (Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
   case adtStruct =>
       intros
-      rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      rename_i he0 he1 hd hlenα hone hex hlenτ hargs hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1 hfields
-      exact .adtStruct rfl rfl hd hlenα hone hlenτ hargs rfl hlenυ
+      exact .adtStruct rfl rfl hd hlenα hone hex hlenτ hargs rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ
-          (avoid_fieldTypes (avoid_lfts hz₀) (fun τ hτ z hz hm => hz₀ z hz (by
+          (avoid_fieldTypes (avoid_lfts hz₀) (by simp) (fun τ hτ z hz hm => hz₀ z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
             exact Or.inr (Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _))
           (by avoid_get hz₁) hzA)
@@ -973,10 +976,10 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       subst hv
       exact .cons rfl hd hlenτ hn hlenυ (fun k hk => ih k hk Γ' Z hΓ hΓZ (by avoid_get hzv) hzA)
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Γ' Z hΓ hΓZ hzv hzA
+      intros; rename_i hv hd hlenα hlenτ hone hex hτf _ ih Γ' Z hΓ hΓZ hzv hzA
       subst hv hτf
-      exact .struct rfl hd hlenα hlenτ hone rfl (fun k hk => ih k hk Γ' Z hΓ hΓZ
-        (avoid_fieldTypes (avoid_lfts hzv) (fun τ hτ z hz hm => hzv z hz (by
+      exact .struct rfl hd hlenα hlenτ hone hex rfl (fun k hk => ih k hk Γ' Z hΓ hΓZ
+        (avoid_fieldTypes (avoid_lfts hzv) (by simp) (fun τ hτ z hz hm => hzv z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
             exact Or.inr (Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
   case fBot => intros; rename_i hv _ _ _ _ _ _; exact .bot hv

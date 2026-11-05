@@ -37,6 +37,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cmbCount
+  | .pinnedMutBorrow _ _ _ _ _ v => v.cmbCount
   | .deadMutBorrow _ _ _ _ _ => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 0
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => 1 + v.cmbCount
@@ -50,7 +51,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .resBorrow .. => 0
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
-  | .adt _ _ _ _ _ vs => Values.cmbCount vs
+  | .adt _ _ _ _ _ vs _ _ _ => Values.cmbCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cmbCount
   | .fnPtr .. => 0
@@ -121,22 +122,25 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     exact Nat.le_refl _
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
     simp only [Value.cmbCount]
     assumption
+  case pinnedMutBorrow =>
+    intros
+    subst_vars
+    simp only [Value.cmbCount]
+    exact Nat.le_refl _
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf
+    rename_i ih
     exact ih
   case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
     intros
@@ -146,8 +150,6 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     intros
     subst_vars
     exact Nat.le_refl _
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
-    intros; trivial
   case refl =>
     intros
     subst_vars
@@ -261,28 +263,11 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv'
-      hshape hshape' hlenτ hcompat hfold hlen hfields htyped ih
+    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' ηs ζ ζ' φ φ'
+      hv hv' hshape hshape' hlenτ hcompat hfold hη hφ hζ hex hlen hfields htyped ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
@@ -311,6 +296,7 @@ private noncomputable def Value.cmbCountAt
       | .var _ v, .var => v.cmbCountAt P
       | .box v, .deref => v.cmbCountAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.cmbCountAt P
+      | .pinnedMutBorrow _ _ _ _ _ v, .deref => v.cmbCountAt P
       | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
@@ -324,7 +310,7 @@ private noncomputable def Value.cmbCountAt
           match vs[i]? with
           | none => none
           | some v => v.cmbCountAt P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _ _ _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.cmbCountAt P
@@ -349,7 +335,7 @@ private theorem Read.cmbCountAt
       exact ih
   | derefBox hv hP hinner ih
   | ifThenElse hv hP hinner ih
-  | derefMutBorrow hv hP hinner ih
+  | derefMutBorrow hv hP hinner ih | pinnedMutBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -416,7 +402,7 @@ private theorem Write.cmbCount_balance
       omega
   | derefBox hv hP hout hinner ih
   | ifThenElse hv hP hout hinner ih
-  | derefMutBorrow hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih | pinnedMutBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
@@ -436,7 +422,7 @@ private theorem Write.cmbCount_balance
       have hlist := Values.cmbCount_set_balance
         (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

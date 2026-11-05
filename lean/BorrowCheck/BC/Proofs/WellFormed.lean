@@ -64,8 +64,9 @@ inductive Value.WellFormedLayout (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop 
       T_d.typeVars.length = τs.length →
       n < T_d.constructors.length →
       (T_d.ctor n).fields.length = υs.length →
-      (∀ k (hk : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length) (hk' : k < υs.length),
-        Compat D (T_d.fieldTypes n T_d.emptyLftArgs τs)[k] υs[k]) →
+      (∀ k (hk : k < (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n)).length)
+        (hk' : k < υs.length),
+        Compat D (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.emptyExistsArgs n))[k] υs[k]) →
       (∀ υ ∈ υs, WellFormedLayout D Δ υ) →
       WellFormedLayout D Δ v
   | box : ∀ {v τ : Value},
@@ -527,9 +528,10 @@ theorem Value.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : Strin
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
+          (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedLayout D Δ) := by
   constructor
   · intro h
@@ -1028,9 +1030,10 @@ theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n 
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
+          (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormed D Δ) := by
   constructor
   · intro h
@@ -1114,9 +1117,10 @@ def Value.WellFormedL (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
+          (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedL D Δ)
   | .box τ => τ.WellFormedL D Δ
   | .mutBorrow _ τ_p τ_c =>
@@ -1232,9 +1236,10 @@ theorem Value.WellFormedL.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
         let αs := List.replicate T_d.lifetimes.length none
-        (T_d.fieldTypes n αs τs).length = υs.length ∧
-        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
-          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
+        (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n)).length)
+          (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs (T_d.emptyExistsArgs n))[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedL D Δ) := by
   conv_lhs => rw [Value.WellFormedL]
 

@@ -69,10 +69,10 @@ theorem forgettable_of_namespace
 
 
 theorem hasType_of_namespace_layout
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
     {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν)
-    (hw : v.WellFormed D Δ Γ ∅) (hwτ : τ.WellFormed D Δ.toBC)
+    (hw : v.WellFormed D Δ Γw ∅) (hwτ : τ.WellFormed D Δ.toBC)
     (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
     (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
     HasType D Δ Γ ∅ v τ := by
@@ -89,7 +89,7 @@ theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E : Env} {held : List Value} {v : Value}
     (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
-    v.WellFormed D Δ Γ ∅ := by
+    v.WellFormed D Δ (Γ.extend (Env.consAnonList held E).hidden []) ∅ := by
   apply hi.core.wellFormedAndLive.bindingsWf (.anon, v)
   rw [Env.bindings_consAnonList]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)
@@ -228,5 +228,26 @@ theorem arguments_sim_framed_namespace
             subst k
             simpa [υs'] using hto
   exact build ops.length (by omega)
+
+/-- The BC image of an environment satisfying the invariant has valid lifetimes. -/
+theorem Env.SimInvariant.image_allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
+    BC.Env.AllValidLifetimes Γ (Ω.toBCWithSymbols ν) := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hmem := Env.mem_bindings_of_mem_curFrame hm
+  have hw := hi.core.wellFormedAndLive.bindingsWf (b, v) hmem
+  have hl := hi.core.wellFormedAndLive.allLive (b, v) hmem
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      have hσ := toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl
+      have hnh : ∀ a ∈ v.toBC.lifetimes, a ∉ Ω.hidden := hi.hiddenWf.not_mem_named hmem
+      exact (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
+        (hσ.mono_on fun a ha hlive =>
+          ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hlive).resolve_right (hnh a ha))
 
 end BorrowCheck.LLBCA.Call

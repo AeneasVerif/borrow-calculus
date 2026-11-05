@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 
 @[expose] public section
 
@@ -413,7 +414,8 @@ theorem call_frozen_induction_step
           obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
             hstages ops.length (Nat.le_refl _)
           have hwvalues (k : Nat) (hk : k < ops.length) :
-              (values k).WellFormed D Δ Γ ∅ := by
+              (values k).WellFormed D Δ (Γ.extend (Env.consAnonList
+                ((List.range ops.length).map values).reverse (Ωls ops.length)).hidden []) ∅ := by
             apply held_value_wellFormed hargInv
             exact List.mem_reverse.mpr
               (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)
@@ -472,7 +474,26 @@ theorem call_frozen_induction_step
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)).bindings,
               ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
             simpa only [hleninputs] using hargVars
-          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
+          have hvalidΩs : ∀ k ≤ ops.length, BC.Env.AllValidLifetimes Γ (Ωs k) := by
+            intro k
+            induction k with
+            | zero =>
+                intro _
+                rw [hstart]
+                exact Env.SimInvariant.image_allValid hi ν
+            | succ k ih =>
+                intro hk
+                exact (BC.EvalOp.freshBelow (γ := default)
+                  (hsteps k (by omega) ops[k] (List.getElem?_eq_getElem (by omega)))
+                  (ih (by omega))).2
+          have hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ := by
+            intro k hk
+            have hk' : k < ops.length := by omega
+            have hv := evalOp_value_allValid
+              (hsteps k hk' ops[k] (List.getElem?_eq_getElem hk')) (hvalidΩs k (by omega))
+            rw [← htypes k hk', Value.toBCWithSymbols] at hv
+            exact (allValidLifetimes_substSymbols ν Γ _).mp hv
+          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared hargsBC
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
                 HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
@@ -676,9 +697,11 @@ theorem call_frozen_induction_step
               obtain ⟨hd_r, hi_pop, hpop_image, hpop_values, hpop_scope⟩ :=
                 return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
                   hmove_out_rt hi_r hbottoms_raw hget_out himage_r
+              have hd_r' : ∀ bv ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false bv.2 :=
+                fun bv hbv => (hd_r bv hbv).mono (BC.Ctx.Le.extend_nil Γ_b _)
               have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
                 hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-                  (by rw [← hΩ_r]; exact hd_r)
+                  (by rw [← hΩ_r]; exact hd_r')
               have hle_b : Γ_b.Le Γ.freeze := by
                 rw [hcontext_b]
                 have hlift := liftContext_le hσlft hfresh
@@ -708,12 +731,22 @@ theorem call_frozen_induction_step
                   π_dest τ_out Ω' := by
                 rw [hcaller_image]
                 exact hwrite
+              have hval_out : ∀ a ∈ v_out.toBC.lifetimes, a ∈ Γ.lifetimes := by
+                have hvΓ := (hrawLayout.allValidLifetimes Γ).mp
+                  (signature_subst_allValid hwf hσlft hσty hαs hlargsRaw
+                    (fun τ hτ => (hwargsRaw τ hτ).closed)
+                    (List.mem_append_right _ (List.mem_singleton_self _)))
+                intro a ha
+                rw [htype_out] at ha
+                have hl := BC.Value.lifetimes_allLive hvΓ a ha
+                simp only [BC.LftCtx.lifetimes, Finset.mem_union]
+                exact Or.inl (Or.inl hl)
               have hmoved : v_out.toBC.isMoveable D Δ.toBC := by
                 rw [htype_out]
                 exact hmove_desired
               obtain ⟨v_dest, π_runtime, Ω_dest, hplace_dest, hforget_dest,
                 hcompat_dest, hwrite_dest, hi_final, himage_final, hframes_final, hv_final⟩ :=
-                store_held_result_namespace hinj hi_return hv_return hreturned hmoved
+                store_held_result_namespace hinj hi_return hv_return hval_out hreturned hmoved
                   hacc_return hdrop hcompat hwrite_return
               have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
               have hmember : BC.Outcome.state .unit Γ
@@ -725,7 +758,8 @@ theorem call_frozen_induction_step
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart
                   hchain hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
-                  hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
+                  hle_b hplace_out hwiden_out hwrite_out hover_frame
+                  hmove_out_rt hd_r' rfl
                   hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                 ⟨hi_final, ν, hinj, hmember⟩,
                 ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_⟩
@@ -740,8 +774,8 @@ theorem call_frozen_induction_step
                   rw [Env.bindings_consAnonList]
                   exact List.mem_append_left _ (by simp)
                 have hPv : CallOutputValue D Δ Γ ν f αs τs v_out := by
-                  refine ⟨held_value_wellFormed hi_return (List.mem_singleton_self _),
-                    hi_return.core.wellFormedAndLive.allLive _ hout_mem, ?_⟩
+                  refine ⟨⟨_, hi_return.core.wellFormedAndLive.bindingsWf _ hout_mem,
+                    hi_return.core.wellFormedAndLive.allLive _ hout_mem⟩, ?_⟩
                   intro f_d' hdecl'
                   obtain rfl := hdecl.unique hdecl'
                   rw [hreturned, hout]

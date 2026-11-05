@@ -116,7 +116,7 @@ def Env.BorrowsUnique (Ω : Env) : Prop :=
 theorem Value.loanId_eraseCyclicSets (v : Value) :
     v.eraseCyclicSets.loanId = v.loanId := by
   match v with
-  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan ..
+  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .pinnedMutBorrow .. | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
@@ -127,7 +127,7 @@ theorem Value.loanId_eraseCyclicSets (v : Value) :
 theorem Value.mutBorrowId_eraseCyclicSets (v : Value) :
     v.eraseCyclicSets.mutBorrowId = v.mutBorrowId := by
   match v with
-  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan ..
+  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .pinnedMutBorrow .. | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
@@ -444,9 +444,9 @@ theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
   | .tuple vs => by
       simp only [Value.eraseCyclicSets, Value.Frozen]
       exact Values.frozen_eraseCyclicSets vs
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Values.frozen_eraseCyclicSets vs]
-  | .mutBorrow _ _ _ _ _ w | .cyclicMutBorrow _ _ _ _ _ _ _ w
+  | .mutBorrow _ _ _ _ _ w | .pinnedMutBorrow _ _ _ _ _ w | .cyclicMutBorrow _ _ _ _ _ _ _ w
   | .virtualMutLoan _ _ w _ _ | .fakeMutLoan _ w | .shrLoan _ _ _ w
   | .activatedResBorrow _ _ _ _ w
   | .resLoan _ _ _ _ _ w _ _ _ _ _ | .activatedResLoan _ _ _ _ _ w

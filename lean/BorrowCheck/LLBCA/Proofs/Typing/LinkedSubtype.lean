@@ -32,7 +32,7 @@ private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     cases w with
     | mutBorrow => exact h.1 hr
     | shrBorrow => exact h.2 hr
-    | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | deadShrBorrow | resLoan | resBorrow
     | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot
     | ifThenElse | fnPtr => trivial
@@ -67,9 +67,8 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have h : v.ReadProperty (rootLinked D Δ Γ Ω) := linked_iff.mpr ⟨hm, hsh⟩
   revert h
   apply Subtype.rec (t := hs)
-    (motive_1 := fun _ _ v v' _ =>
+    (motive := fun _ _ v v' _ =>
       v.ReadProperty (rootLinked D Δ Γ Ω) → v'.ReadProperty (rootLinked D Δ Γ Ω))
-    (motive_2 := fun _ _ _ _ => True)
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
@@ -103,7 +102,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case deadMutBorrow | deadShrBorrow | cyclicMutBorrow | cyclicResLoan =>
+  case deadMutBorrow | deadShrBorrow | cyclicMutBorrow | pinnedMutBorrow | cyclicResLoan =>
     intros
     subst_vars
     rename_i h
@@ -120,11 +119,10 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro e
     cases e with
     | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case fnPtr => intros; trivial
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
@@ -142,7 +140,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case virtualMutLoan =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
@@ -195,8 +193,8 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
     | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
   case adt =>
-    intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
+    intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs' ηs ζ ζ' φ φ'
+      hv hv' hshape hshape' hlenT hc ht hη hφ hζ hex hlen hs hf ih h
     subst v; subst v'
     apply Value.ReadProperty.of_children trivial
     intro e c he
@@ -209,7 +207,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case bot =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
@@ -218,7 +216,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case botBotValue =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
@@ -227,7 +225,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case virtualMutLoanRight =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
@@ -250,10 +248,6 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih h
-  case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

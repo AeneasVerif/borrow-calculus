@@ -217,6 +217,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrow hsource hτ hle hshared => cases hsource
   | mutLoan hsource hle hmem hshared => cases hsource
   | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
+  | pinnedMutBorrow hsource => cases hsource
+  | folded hsource => cases hsource
   | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
@@ -284,6 +286,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
         exact (LftCtxWellFormed.not_live_of_dead
           (.leDead hfixed hle) hlive).elim
     | derefBox hsource hP hinner => cases hsource
+    | derefPinnedMutBorrow hsource => cases hsource
     | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterSharedLoan hsource hk hinner => cases hsource
@@ -423,7 +426,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
               hΓΓ' hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hcurrentWf hmem
           (fun hwf htoView => by
-            have hexact := hwf.shared_toBC hD
+            have hexact := hwf.shared_toBC hD (Value.anchorsHidden_storedView_selfref hwf)
             rw [htoView] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
@@ -451,6 +454,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | shrBorrow hsource hτ hle hshared => cases hsource
   | deadShrBorrow hsource hτ hle hshared => cases hsource
   | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
+  | pinnedMutBorrow hsource => cases hsource
+  | folded hsource => cases hsource
   | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
@@ -533,6 +538,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
         | true => exact ⟨Α, htargetWf⟩
         | false => exact ⟨Α, htargetWf⟩
     | derefBox hsource hP hinner => cases hsource
+    | derefPinnedMutBorrow hsource => cases hsource
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
@@ -623,6 +629,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrow hsource hτ hle hshared => cases hsource
   | mutLoan hsource hle hmem hshared => cases hsource
   | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
+  | pinnedMutBorrow hsource => cases hsource
+  | folded hsource => cases hsource
   | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
@@ -681,6 +689,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
           exact (LftCtxWellFormed.not_live_of_dead
             (.leDead hfixed hle) hlive).elim
     | derefBox hsource hP hinner => cases hsource
+    | derefPinnedMutBorrow hsource => cases hsource
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource

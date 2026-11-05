@@ -112,7 +112,7 @@ private theorem Write.cyclicResLoan_target
       cases hv
       exact ⟨_, ht⟩
   | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-  | derefBox hv | derefMutBorrow hv
+  | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
   | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
@@ -170,7 +170,7 @@ private theorem Write.cyclicResBorrow_not_ancestor
   | base hp ht => exact hn hp
   | var hv hp ht | resLoan hv hp ht | cyclicResLoan hv hp ht
   | activatedResLoan hv hp ht | activatedResBorrow hv hp ht
-  | derefBox hv hp ht | derefMutBorrow hv hp ht
+  | derefBox hv hp ht | derefMutBorrow hv hp ht | pinnedMutBorrow hv hp ht
   | cyclicMutBorrow hv hp ht | virtualMutLoan hv hp ht
   | fakeMutLoan hv hp ht | shrLoan hv hp ht | bot hv hp ht
   | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht | ifThenElse hv hp ht => cases ht

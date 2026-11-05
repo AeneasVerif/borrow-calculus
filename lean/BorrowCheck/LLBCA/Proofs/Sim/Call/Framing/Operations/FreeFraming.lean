@@ -54,6 +54,22 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   simpa only [BC.Value.substSymbols] using
     hcompat.trans (hbox.compat_substSymbols (BC.Value.ClosedIn.toLCv hτc) ρ)
 
+/-- Moving the content of a box out to the stack and leaving a bottom preserves the
+    self-referential invariants. -/
+theorem Env.selfrefFields_free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ : Env} {π : Path} {v : Value} {τ_b : BC.Value}
+    (hr : EnvRead Ω π (.box v)) (hwl : EnvWrite Ω π (.bot none τ_b) Ω₁)
+    (h : (Env.consAnonList [] Ω).HiddenPinned ∧
+      Env.PinnedLinks D Δ Γ (Env.consAnonList [] Ω) ∧
+      Env.FrozenKillSteps D Δ Γ (Env.consAnonList [] Ω)) :
+    (Ω₁.pushAnon v).HiddenPinned ∧ Env.PinnedLinks D Δ Γ (Ω₁.pushAnon v) ∧
+      Env.FrozenKillSteps D Δ Γ (Ω₁.pushAnon v) := by
+  -- TODO(selfref): Q2/Q5. The box content moves to the stack (its paths lose the place prefix
+  -- and the `deref`); missing are the path-relocation lemmas for `pinned_links` and
+  -- `frozen_kill_steps` and visibility of the relocated paths, as for
+  -- `Env.selfrefFields_assign`.
+  sorry
+
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/
 theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
@@ -73,15 +89,15 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.bot_not_mem_toLLBCA Pi
   have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.cycle_not_mem_toLLBCA Pi
   obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup, hmut⟩ :=
-    access_toBC_mut_supported hwf hclosed hacc
-  have hwf_box : v_box.WellFormed D Δ Γ ∅ :=
+    access_toBC_mut_supported hwf hhw hclosed hacc
+  have hwf_box : v_box.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
     hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
   obtain ⟨v, rfl, hto_v⟩ :=
     (toBC_box_inv hwf_box.fnPtrShaped hto_box).resolve_right
@@ -91,9 +107,13 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inl hc))
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
         · exact hr.not_plain hwf_box hal_box trivial)
-  have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
-  have hforget_v : Forgettable D Δ Γ ∅ false v :=
-    Forgettable.of_toBC hD hwf_v hal_box hto_v hdrop
+  have hwf_v : v.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ := hwf_box
+  have hvis : ∀ a ∈ τ.lifetimes, a ∉ Ω.hidden := by
+    have h := BC.EnvAccess.not_mem_hidden (held := []) hhw hacc
+    intro a ha
+    exact h a (by simpa only [BC.Value.lifetimes] using ha)
+  have hforget_v : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false v :=
+    Forgettable.of_toBC_extend_nil hD hwf_v hal_box hvis hto_v hdrop
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
@@ -118,13 +138,26 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         (empty_payloads_var_frozen (by simp [varPayloads])))
   have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
     simpa only [hto_v] using hcompat
+  have hself := Env.selfrefFields_free (place_envRead hpl) hwl ⟨hpin, hlinks, hfks⟩
+  have hhidPush : ∀ a, a ∈ (Ω₁.pushAnon v).hidden ↔ a ∈ Ω.hidden := by
+    intro a
+    have h := Env.mem_hidden_movePlace (place_envRead hpl) hwl (by simp only [Value.hidden])
+      (show v.hidden = (Value.box v).hidden from rfl) a
+    simpa [Env.consAnonList, Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using h
   refine ⟨Ω₁.pushAnon v,
     .free rfl hpl hforget_v hcompat_v
       (hinv₀.overwritable_box_payload hpl hforget_v) hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
-      Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
-      Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
-      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl⟩,
+      Env.AnonDroppable.congr_hidden hhidPush
+        (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
+      by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
+        hfrozen.movePlaceWith (w := v) hpl hclosed hwl⟩,
+      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl,
+      by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
+        hhw.writePlace_selfref (w := v) (place_envRead hpl) (hpl.cycleFreePath hclosed) hnb hwl
+          (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
+          (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes]),
+      hself.1, hself.2.1, hself.2.2⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 
