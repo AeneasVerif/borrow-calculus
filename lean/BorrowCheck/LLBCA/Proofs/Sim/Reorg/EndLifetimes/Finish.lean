@@ -374,7 +374,7 @@ private theorem Env.EndLifetimes.read
           apply Option.map_eq_some_iff.mpr
           exact ⟨p', hp', rfl⟩
 
-private theorem Value.EndLifetimes.childAt_right
+theorem Value.EndLifetimes.childAt_right
     {Ξ : BC.LftCtx} {v v' child' : Value}
     {e : PathElem}
     (hend : v.EndLifetimes D Ξ v')
@@ -618,7 +618,7 @@ private theorem Value.EndLifetimes.childAt_right
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
 
-private theorem Value.EndLifetimes.read_right
+theorem Value.EndLifetimes.read_right
     {Ξ : BC.LftCtx} {v v' r' : Value}
     {P : PathElems}
     (hend : v.EndLifetimes D Ξ v')
@@ -639,7 +639,7 @@ private theorem Value.EndLifetimes.read_right
       exact ⟨r, Read.cons_iff.mpr
         ⟨child, hchild, hr⟩, hendr⟩
 
-private theorem Env.EndLifetimes.read_right
+theorem Env.EndLifetimes.read_right
     {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hend : Env.EndLifetimes D Ξ Ω Ω')
     {π : Path} {v' : Value}
@@ -3993,7 +3993,7 @@ private theorem Value.EndLifetimes.cyclicResBorrow_right_inv {Ξ : BC.LftCtx} {v
   | activatedResLoan hs ht | activatedResBorrow hs ht | cyclicResLoan hs ht
   | box hs ht | adt hs ht | cons hs ht | botNone hs ht | botSome hs ht | fnPtr hs ht => cases ht
 
-private theorem Value.EndLifetimes.mutBorrow_right_inv
+theorem Value.EndLifetimes.mutBorrow_right_inv
     {Ξ : BC.LftCtx} {v : Value}
     {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
@@ -4038,7 +4038,7 @@ private theorem Value.EndLifetimes.pinnedMutBorrow_right_inv
     (h : v.EndLifetimes D Ξ (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c current)) :
     ∃ σ_p_0 σ_p σ_c source,
       v = .pinnedMutBorrow ℓ α₀ σ_p_0 σ_p σ_c source ∧
-      source.EndLifetimes D Ξ current := by
+      source.EndLifetimes D Ξ current ∧ σ_p.EndLifetimes D Ξ τ_p := by
   cases h with
   | ifThenElse hs ht => cases ht
   | resLoan hv ht | resBorrow hv ht | activatedResLoan hv ht | activatedResBorrow hv ht
@@ -4047,7 +4047,7 @@ private theorem Value.EndLifetimes.pinnedMutBorrow_right_inv
   | pinnedMutBorrow hsource htarget hp₀ hp hc hinner =>
       injection htarget
       subst_vars
-      exact ⟨_, _, _, _, rfl, hinner⟩
+      exact ⟨_, _, _, _, rfl, hinner, hp⟩
   | lit hsource htarget => cases htarget
   | tuple hsource htarget hlen hcomponents => cases htarget
   | mutLoan hsource htarget hf hlen hs => cases htarget
@@ -4064,6 +4064,20 @@ private theorem Value.EndLifetimes.pinnedMutBorrow_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt | cons => simp only [reduceCtorEq] at *
+
+/-- A mutable loan ends into a mutable loan with the same fields but its future types. -/
+private theorem Value.EndLifetimes.mutLoan_left_inv
+    {Ξ : BC.LftCtx} {v' : Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (h : (Value.mutLoan vis ℓ α₀ α τ_f τs).EndLifetimes D Ξ v') :
+    ∃ τ'_f τs', v' = .mutLoan vis ℓ α₀ α τ'_f τs' ∧ τ_f.EndLifetimes D Ξ τ'_f := by
+  cases h with
+  | mutLoan hsource htarget hf =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, rfl, hf⟩
+  | _ => simp_all
 
 private theorem Value.EndLifetimes.shrLoan_right_inv
     {Ξ : BC.LftCtx} {v : Value} {vis : Bool}
@@ -5205,6 +5219,43 @@ private theorem Env.HiddenWfEnd.endLifetimes {Γ : BC.LftCtx} {Alpha : Finset Li
     obtain ⟨v, hv, hendv⟩ := hsource _ _ hm
     exact hendv.anchorsHidden_of_dead (hhid.2.2.2 b v hv)
 
+/-- **`pinned_links` at the exit of `Reorg-EndLifetimes`**: the phase carries `pinned_links` in
+    `kill(Γ, Α)` (`Env.ReorgInvariant.pinnedLinks`), and the closing End keeps it: End keeps the
+    loan and initial lifetime of every pinned borrow and of its loan, and transports the promised
+    view below the base future type and the content's typing (`BC.Subtype.endLifetimesCtx`,
+    `Value.EndLifetimes.toBCSubtype`). -/
+theorem Env.ReorgInvariant.pinnedLinks_endLifetimes {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
+    Env.PinnedLinks D Δ (Γ.endLifetimes Alpha) Ω' := by
+  have hD : D.WellFormed := hinv.wellFormed.declsWf
+  have hhid : Ω'.hidden = Ω.hidden := Env.EndLifetimes.hidden_eq hend
+  have hK : (Γ.endLifetimes Alpha).extend Ω'.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] := by
+    rw [hhid]
+    rfl
+  intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
+  rw [hK]
+  obtain ⟨src, hsrc, hendv⟩ := Env.EndLifetimes.read_right hend hr
+  obtain ⟨σ_p_0, σ_p, σ_c, w_c, rfl, hendc, hendp⟩ := hendv.pinnedMutBorrow_right_inv
+  obtain ⟨π_l, vis, α_l, σ_f, σs, hl, hsp, hty⟩ := hinv.pinnedLinks _ _ _ _ _ _ _ hsrc
+  obtain ⟨vl', hl', hendl⟩ := Env.EndLifetimes.read hend hl
+  obtain ⟨τ'_f, τs', rfl, hendf⟩ := hendl.mutLoan_left_inv
+  obtain ⟨Α, hwb⟩ := hinv.wellFormed.readValue hsrc
+  obtain ⟨-, -, -, hcw, hpw, -⟩ := hwb
+  obtain ⟨Α_l, hwl⟩ := hinv.wellFormed.readValue hl
+  obtain ⟨-, -, -, hfw, -⟩ := hwl
+  have hcbw := (hcw.weak hD).toBCWF
+  obtain ⟨τ_w, hendw⟩ := BC.Value.exists_endLifetimes hD
+    ((Γ.killSet Alpha).extend Ω.hidden []) w_c.toBC hcbw
+  have hsubw : BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v_c.toBC τ_w :=
+    Value.EndLifetimes.toBCSubtype hD hendc hcbw.toL hcbw.closed hendw
+  refine ⟨π_l, vis, α_l, τ'_f, τs', hl',
+    BC.Subtype.endLifetimesCtx hD (BC.EndCtx.refl _) hsp hpw hendp hendf hfw.closed, ?_⟩
+  exact BC.Subtype.trans hsubw
+    (BC.Subtype.endLifetimesCtx hD (BC.EndCtx.refl _) hty hcbw hendw hendf hfw.closed)
+
 /-- **The lifetime-ending phase's exit, at the permissive mode.**
 
     The phase cannot exit at the *strict* mode: `ReorgEnd-SharedLoan` retargets
@@ -5216,7 +5267,8 @@ private theorem Env.HiddenWfEnd.endLifetimes {Γ : BC.LftCtx} {Alpha : Finset Li
     therefore discharged in two steps: this theorem produces the permissive
     invariant, and `reorganization_endLifetimes_sim` appends one further
     `Reorg-Subtype` step that **drops** every hidden shared loan of the dead
-    lifetime `∅` (`Env.dropDeadHidden_sim`). `toBC`'s hidden-SL case erases a
+    lifetime `∅` (`Env.dropDeadHidden_simPending`), then policy P's pins
+    (`end_pins_aux`). `toBC`'s hidden-SL case erases a
     hidden loan outright, so that step leaves `Ω.toBC` unchanged. -/
 theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -5398,7 +5450,7 @@ private theorem Value.EndLifetimes.toMutOrCyclicBorrow_right
   | pinnedMutBorrow ℓ₀ α₀ τ_p_0 τ_p τ_c current =>
       simp only [Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hborrow
       rcases hborrow with ⟨rfl, rfl⟩
-      obtain ⟨_, _, _, source, rfl, hv⟩ := hend.pinnedMutBorrow_right_inv
+      obtain ⟨_, _, _, source, rfl, hv, -⟩ := hend.pinnedMutBorrow_right_inv
       exact ⟨source, rfl, hv⟩
   | _ => simp [Value.toMutOrCyclicBorrow] at hborrow
 
@@ -5426,7 +5478,7 @@ private theorem Value.EndLifetimes.toBorrowCurrent_right
       exact ⟨v₀, rfl, hv⟩
   | pinnedMutBorrow k a₀ τ_p_0 p c current =>
       cases Option.some.inj hborrow
-      obtain ⟨_, _, _, v₀, rfl, hv⟩ := hend.pinnedMutBorrow_right_inv
+      obtain ⟨_, _, _, v₀, rfl, hv, -⟩ := hend.pinnedMutBorrow_right_inv
       exact ⟨v₀, rfl, hv⟩
   | lit | var | tuple | box | adt | bot | mutLoan | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadMutBorrow | deadShrBorrow
@@ -5479,49 +5531,6 @@ theorem Env.BorrowDepAcyclic.metadataEnding {Ξ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨v_t, hi₀, htmeta⟩ := hv.read_right hi
       exact .single (.loan hr₀ hb₀ hi₀ (htmeta.toMutOrCyclicLoan_right ht) hn)
 
-/-- Metadata ending establishes the outer-frame invariant when all target
-    live lifetimes are frozen. Source outer values may be arbitrary.
-    Value well-formedness, droppability and closed cycles are transported by
-    the existing ending proofs, at the same strict mode. -/
-theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) Ω)
-    (hdrop : Env.AnonDroppable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω)
-    (hclosed : Ω.ClosedCycles)
-    (hacyc : Ω.BorrowDepAcyclic)
-    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
-    (hfrozen : ∀ α, BC.LftLive (Γ.killSet Alpha) α →
-      α ∈ (Γ.killSet Alpha).frozen)
-    (hhid : Env.HiddenWf Γ Ω) :
-    Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' := by
-  have hwf' := hwf.toWellFormed.endLifetimes hnone hwf.allLive hend hhid.not_live
-  have hall' : Env.AllValidLifetimes (Γ.endLifetimes Alpha) Ω' :=
-    hwf.allLive.endLifetimes (fun _ ha _ => ha) hnone hend
-  have hsel :
-      Env.OuterFramesFrozen (Γ.endLifetimes Alpha) (Env.consAnonList [] Ω') ∧
-      (Env.consAnonList [] Ω').HiddenPinned ∧
-      Env.PinnedLinks D Δ (Γ.endLifetimes Alpha) (Env.consAnonList [] Ω') ∧
-      Env.FrozenKillSteps D Δ (Γ.endLifetimes Alpha) (Env.consAnonList [] Ω') := by
-    -- TODO(selfref): Q3/Q5/Q6. After metadata ending: `outer_frozen` from `hfrozen` needs the
-    -- liveness of `τ.lifetimes ∪ init_lfts` of every outer named binding (from `hall'` and
-    -- `hidden_wf`/`hidden_pinned`, which this theorem does not assume); `hidden_pinned`,
-    -- `pinned_links`, `frozen_kill_steps` need `SimInvariant` hypotheses on `Ω` that the
-    -- statement does not carry.
-    sorry
-  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, hsel.1⟩, ?_, ?_,
-    ?_, hsel.2.1, hsel.2.2.1, Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2⟩
-  · rw [Env.consAnonList_nil]
-    exact { toWellFormed := hwf', allLive := hall' }
-  · rw [Env.consAnonList_nil]
-    exact hclosed.endLifetimes hend
-  · rw [Env.consAnonList_nil]
-    intro ℓ n hcycle
-    exact hend.borrowDepAcyclic hacyc hcycle
-  · rw [Env.consAnonList_nil]
-    exact Env.HiddenWfEnd.endLifetimes ⟨hhid.1, hhid.2.1, hhid.2.2.1,
-      fun b v hv => (hhid.2.2.2 b v hv).anchorsDead⟩ hnone hend
-
 /-- Ending preserves a payload's original frozen context whenever those
 frozen lifetimes stay live in the actual ending context. -/
 theorem Call.ending_preserves_frozen {Γ Ξ : BC.LftCtx} {v v' : Value}
@@ -5544,6 +5553,24 @@ theorem Call.ending_preserves_frozenLifetimesH {Γ Ξ : BC.LftCtx} {X : List Lif
     (hf : Value.FrozenLifetimesH Γ X v) : Value.FrozenLifetimesH Γ X v' :=
   Value.AllValidLifetimes.endLifetimes (fun _ ha _ => ha) hf hnone.eraseHidden.eraseCyclicSets
     hend.eraseHidden.eraseCyclicSets
+
+/-- Every read of the source of an End has an ended counterpart at the same path. -/
+theorem Value.EndLifetimes.read_left {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' r : Value}
+    {P : PathElems} (hend : v.EndLifetimes D Ξ v') (hread : Read v P r) :
+    ∃ r', Read v' P r' ∧ r.EndLifetimes D Ξ r' :=
+  Value.EndLifetimes.read hend hread
+
+/-- The BC view of an End, for a value storing no dead lifetime. -/
+theorem Value.EndLifetimes.toBC_of_noLifetimeFor {D : BC.DeclCtx} {Ξ : BC.LftCtx}
+    {v v' : Value} (hend : v.EndLifetimes D Ξ v') (hnone : v.noLifetimeFor Ξ) :
+    BC.Value.EndLifetimes D Ξ v.toBC v'.toBC :=
+  Value.EndLifetimes.toBC hend hnone
+
+/-- Every read of the source of a closing End has an ended counterpart at the same path. -/
+theorem Env.EndLifetimes.read_left {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (hend : Env.EndLifetimes D Ξ Ω Ω') {π : Path} {v : Value} (hread : EnvRead Ω π v) :
+    ∃ v', EnvRead Ω' π v' ∧ Value.EndLifetimes D (Ξ.extend Ω.hidden []) v v' :=
+  Env.EndLifetimes.read hend hread
 
 end BorrowCheck.LLBCA
 

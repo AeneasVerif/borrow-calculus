@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LayoutView
 
 @[expose] public section
 
@@ -69,7 +70,8 @@ private theorem forall₂_exists_left {A : Type} {R : A → A → Prop} {xs ys :
 theorem binding_validity_outer_frozen {Ω Ω' : Env}
     (hf : Ω.frames = Ω'.frames)
     (hr : List.Forall₂ (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts)
+      p.1 = q.1 ∧ (p.1 ≠ .anon →
+        q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts))
       Ω.bindings Ω'.bindings)
     {Γ₀ : BC.LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω) :
     Env.OuterFramesFrozen Γ₀ Ω' := by
@@ -78,12 +80,13 @@ theorem binding_validity_outer_frozen {Ω Ω' : Env}
   obtain ⟨⟨b, w⟩, hmem, hb, hsub⟩ := forall₂_exists_left houter hp
   simp only at hb
   subst hb
-  exact hsub.trans (h x w hmem)
+  exact (hsub (by simp)).trans (h x w hmem)
 
 theorem binding_validity_caller_frozen {Ω Ω' : Env}
     (hf : Ω.frames = Ω'.frames)
     (hr : List.Forall₂ (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts)
+      p.1 = q.1 ∧ (p.1 ≠ .anon →
+        q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts))
       Ω.bindings Ω'.bindings)
     {Γ₀ : BC.LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
     Env.OuterFramesFrozen Γ₀ Ω'.outFrames := by
@@ -124,24 +127,62 @@ theorem Values.initLfts_eraseHiddenLoanLifetimes :
         Value.initLfts_eraseHiddenLoanLifetimes v, Values.initLfts_eraseHiddenLoanLifetimes vs]
 end
 
+/-- Proof-only: the BC view `τ'` is `τ` with lifetimes renamed by a map fixing the lifetimes of
+    `τ` (`BC.Value.lifetimes`, outside the layout annotations): `τ'` differs from `τ` in its
+    layout annotations only, by a renaming. -/
+def ViewImage (τ τ' : BC.Value) : Prop :=
+  ∃ f : Lifetime → Lifetime, (∀ a ∈ τ.lifetimes, f a = a) ∧ τ' = τ.substLifetimes f
+
+theorem ViewImage.refl (τ : BC.Value) : ViewImage τ τ :=
+  ⟨id, fun _ _ => rfl, (BorrowCheck.BC.Value.substLifetimes_id τ).symm⟩
+
+theorem ViewImage.of_eq {τ τ' : BC.Value} (h : τ' = τ) : ViewImage τ τ' := h ▸ ViewImage.refl τ
+
+theorem ViewImage.skel {τ τ' : BC.Value} (h : ViewImage τ τ') :
+    BC.Value.skel τ' = BC.Value.skel τ := by
+  obtain ⟨f, hf, rfl⟩ := h
+  exact BC.Value.skel_substLifetimes_of_fix hf
+
+theorem ViewImage.trans {τ τ' τ'' : BC.Value} (h₁ : ViewImage τ τ') (h₂ : ViewImage τ' τ'') :
+    ViewImage τ τ'' := by
+  have hl := BC.Value.lifetimes_eq_of_skel h₁.skel
+  obtain ⟨f, hf, rfl⟩ := h₁
+  obtain ⟨g, hg, rfl⟩ := h₂
+  refine ⟨g ∘ f, fun a ha => ?_, ?_⟩
+  · simp only [Function.comp_apply, hf a ha]
+    exact hg a (hl ▸ ha)
+  · rw [BorrowCheck.BC.Value.substLifetimes_comp]
+
+/-- Proof-only: a binding keeps its binder and, when it is named, its BC view up to a renaming of
+    its layout annotations (`ViewImage`) and the initial lifetimes BC sees. -/
+def NamedImage (p q : Binder × Value) : Prop :=
+  p.1 = q.1 ∧ (p.1 ≠ .anon → ViewImage p.2.toBC q.2.toBC ∧ q.2.initLfts = p.2.initLfts)
+
+theorem NamedImage.refl (p : Binder × Value) : NamedImage p p :=
+  ⟨rfl, fun _ => ⟨ViewImage.refl _, rfl⟩⟩
+
+theorem NamedImage.trans {p q r : Binder × Value} (h₁ : NamedImage p q)
+    (h₂ : NamedImage q r) : NamedImage p r := by
+  refine ⟨h₁.1.trans h₂.1, fun hp => ?_⟩
+  obtain ⟨hto₁, hi₁⟩ := h₁.2 hp
+  obtain ⟨hto₂, hi₂⟩ := h₂.2 (h₁.1 ▸ hp)
+  exact ⟨hto₁.trans hto₂, hi₂.trans hi₁⟩
+
+/-- A binding whose BC view and initial lifetimes are kept is a named image of itself. -/
+theorem NamedImage.of_eq {b : Binder} {v w : Value} (hto : w.toBC = v.toBC)
+    (hi : w.initLfts = v.initLfts) : NamedImage (b, v) (b, w) :=
+  ⟨rfl, fun _ => ⟨ViewImage.of_eq hto, hi⟩⟩
+
 /-- A proof-only certificate for chosen endpoints, not a simulation invariant
-or an operational rule. Representation may change, but every frame image and
-every original binding-validity context of the erased view
-(`eraseHiddenLoanLifetimes`, which exempts hidden shared loans, matching
-`Value.FrozenLifetimes`) can be recovered, and every binding keeps its hidden
-list. -/
+or an operational rule. The frame layout and the binders are kept, and so are the BC view up to
+its layout annotations and the initial lifetimes BC sees of every named binding
+(`doc/Proofs/llbca.typ`, § Environments). Anonymous bindings and the positions BC does not see
+may change: a callee may reveal, rename and end its own lifetimes there
+(`reports/bc3-phase2-design.md` § 2.5); a reveal may also rename the lifetimes of the layout
+annotations. -/
 structure FrameTransport (Ω Ω' : Env) : Prop where
   frames : Ω.frames = Ω'.frames
-  bindings : List.Forall₂ (fun p q : Binder × Value =>
-    p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
-    Ω.bindings Ω'.bindings
-  hidden : List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
-    Ω.bindings Ω'.bindings
-  /-- The initial lifetimes BC sees are kept (`doc/Proofs/llbca.typ`, § Environments). -/
-  initLfts : List.Forall₂ (fun p q : Binder × Value => q.2.initLfts = p.2.initLfts)
-    Ω.bindings Ω'.bindings
+  bindings : List.Forall₂ NamedImage Ω.bindings Ω'.bindings
 
 mutual
 theorem _root_.BorrowCheck.LLBCA.Value.hidden_eraseHiddenLoanLifetimes :
@@ -215,11 +256,6 @@ theorem hidden_eq_of_forall₂ {xs ys : List (Binder × Value)}
   | nil => rfl
   | cons hp _ ih => simp only [List.flatMap_cons, hp, ih]
 
-/-- The environments of a frame transport have the same hidden list. -/
-theorem FrameTransport.hidden_eq {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
-    Ω'.hidden = Ω.hidden :=
-  hidden_eq_of_forall₂ h.hidden
-
 /-- Every binding keeps its hidden list in its own image. -/
 theorem forall₂_hidden_refl (bs : List (Binder × Value)) :
     List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden) bs bs := by
@@ -263,18 +299,8 @@ theorem EnvWrite.forall₂_hidden {Ω Ω' : Env} {π : Path} {old new : Value}
       rw [Env.bindings_update Ω π.pos root' (b := b) (w := w) (by simpa using hq)]
       exact forall₂_hidden_set (by simpa using hq) hroot
 
-theorem FrameTransport.refl (Ω : Env) : FrameTransport Ω Ω := by
-  refine ⟨rfl, ?_, forall₂_hidden_refl Ω.bindings, List.forall₂_same.mpr (fun _ _ => rfl)⟩
-  have h : ∀ bs : List (Binder × Value),
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) bs bs := by
-    intro bs
-    induction bs with
-    | nil => exact .nil
-    | cons p ps ih => exact .cons ⟨rfl, rfl, fun _ h => h⟩ ih
-  exact h Ω.bindings
+theorem FrameTransport.refl (Ω : Env) : FrameTransport Ω Ω :=
+  ⟨rfl, List.forall₂_same.mpr fun p _ => NamedImage.refl p⟩
 
 private theorem forall₂_trans_of {A : Type} {R : A → A → Prop}
     (htrans : ∀ a b c, R a b → R b c → R a c)
@@ -299,37 +325,30 @@ theorem FrameTransport.trans {Ω Ω₁ Ω₂ : Env}
     (h₁ : FrameTransport Ω Ω₁) (h₂ : FrameTransport Ω₁ Ω₂) :
     FrameTransport Ω Ω₂ :=
   ⟨h₁.frames.trans h₂.frames,
-    forall₂_trans_of (fun _ _ _ hp hq =>
-      ⟨hp.1.trans hq.1, hq.2.1.trans hp.2.1,
-        fun Ξ hv => hq.2.2 Ξ (hp.2.2 Ξ hv)⟩) h₁.bindings h₂.bindings,
-    forall₂_hidden_trans h₁.hidden h₂.hidden,
-    forall₂_trans_of (fun _ _ _ hp hq => hq.trans hp) h₁.initLfts h₂.initLfts⟩
+    forall₂_trans_of (fun _ _ _ hp hq => hp.trans hq) h₁.bindings h₂.bindings⟩
 
 theorem FrameTransport.outFrames {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
     FrameTransport Ω.outFrames Ω'.outFrames :=
   let ⟨hf, hb⟩ := related_outFrames h.frames h.bindings
-  ⟨hf, hb, (related_outFrames h.frames h.hidden).2, (related_outFrames h.frames h.initLfts).2⟩
+  ⟨hf, hb⟩
 
 theorem FrameTransport.outerFramesFrozen {Ω Ω' : Env} (h : FrameTransport Ω Ω')
     {Γ₀ : BC.LftCtx} (hf : Env.OuterFramesFrozen Γ₀ Ω) : Env.OuterFramesFrozen Γ₀ Ω' := by
   refine binding_validity_outer_frozen h.frames ?_ hf
   have key : ∀ {bs bs' : List (Binder × Value)},
-      List.Forall₂ (fun p q : Binder × Value => p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-          q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) bs bs' →
-      List.Forall₂ (fun p q : Binder × Value => q.2.initLfts = p.2.initLfts) bs bs' →
+      List.Forall₂ NamedImage bs bs' →
       List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts)
+        p.1 = q.1 ∧ (p.1 ≠ .anon →
+          q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts))
         bs bs' := by
-    intro bs bs' hb hi
+    intro bs bs' hb
     induction hb with
     | nil => exact .nil
     | cons hp _ ih =>
-        cases hi with
-        | cons hq hrest =>
-            refine .cons ⟨hp.1, ?_⟩ (ih hrest)
-            rw [hp.2.1, hq]
-  exact key h.bindings h.initLfts
+        refine .cons ⟨hp.1, fun hn => ?_⟩ ih
+        obtain ⟨hto, hi⟩ := hp.2 hn
+        rw [BC.Value.lifetimes_eq_of_skel hto.skel, hi]
+  exact key h.bindings
 
 theorem FrameTransport.of_outFrames_eq {Ω Ω' : Env} (h : Ω'.outFrames = Ω.outFrames) :
     FrameTransport Ω.outFrames Ω'.outFrames := by

@@ -233,7 +233,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
   have hwk₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
     (Env.WellFormed.extend_hidden_iff hX₂).mp (by rw [hctx₂]; exact hw₂)
   obtain ⟨hendable₂, hdrop₂⟩ := hinv.killSide_selfref hstep
-  exact ⟨Ω₂, out, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep,
+  exact ⟨Ω₂, out, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
     { group := hinv.group
       endable := hendable₂
       allValid := hl₂
@@ -544,7 +544,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   rw [hloanCount, hgivenCount] at hbalance_l
   exact ⟨Ω₂, ReorgEnd.Checked.single
       ((Env.WellFormed.extend_hidden_iff (Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha)).mpr
-        hinv.wellFormed) hinv.cyclicResPairsUnderVar hstep,
+        hinv.wellFormed) hinv.cyclicResPairsUnderVar hstep hinv,
     hinv₂, hnosb₂, hhard₂, by omega⟩
   case inr hpair =>
     obtain ⟨π_l, π_b, vis, ℓ, Α₁, β₀, β_l, β_b, f_l, f_b_0, f_b, p, ts_l, ts_b,

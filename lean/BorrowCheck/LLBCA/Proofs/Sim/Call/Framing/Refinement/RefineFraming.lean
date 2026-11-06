@@ -71,12 +71,12 @@ theorem physical_view_framed
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
-      Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
+      Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     physical_view_frameTransport hT hex hinv hvars h
-  exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
+  exact ⟨Ω_l, he, hi, hb, hf.toBC_skel, hv, hf.outerFramesFrozen houter⟩
 
 theorem finish_constructor_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
@@ -150,13 +150,13 @@ theorem finish_constructor_supported
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
-      Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
+      Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs
       hacc hD hT hc hex hwr hready hchosen
-  exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
+  exact ⟨Ω_l, he, hi, hb, hf.toBC_skel, hv, hf.outerFramesFrozen houter⟩
 
 /-- Actual arbitrary Match preserves a complete caller-tail transport
 certificate; no original older-frame frozen condition is assumed. -/
@@ -263,11 +263,11 @@ theorem refinePlace_framed
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs [])) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
-      Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
+      Ω_l.toBC = Ω_c ∧ BCEnvSkel Ω_l.outFrames.toBC = BCEnvSkel Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     refinePlace_frameTransport hD hinv hvars hacc hT hex hpl hwr
-  exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
+  exact ⟨Ω_l, he, hi, hb, hf.toBC_skel, hv, hf.outerFramesFrozen houter⟩
 
 end BorrowCheck.LLBCA.Call

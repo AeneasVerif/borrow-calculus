@@ -367,16 +367,36 @@ theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | tuple hop => cases hop
   | cons hop => cases hop
 
+/-- Moving the value of binding `i` out into a held anonymous binding, leaving a value without
+    hidden lifetimes behind, keeps the hidden lifetimes of the environment. -/
+theorem Env.mem_hidden_moveHeld {Ω : Env} {i : Nat} {out w : Value}
+    (hl : Ω.lookup i = some out) (hw : w.hidden = []) :
+    ∀ a, a ∈ Ω.hidden ↔ a ∈ (Env.consAnonList [out] (Ω.update i w)).hidden := by
+  intro a
+  rw [Env.hidden_consAnonList, List.flatMap_singleton, List.mem_append]
+  constructor
+  · intro ha
+    rcases Env.mem_hidden_update_rev (w := w) hl a ha with h | h
+    · exact Or.inr h
+    · exact Or.inl h
+  · rintro (h | h)
+    · exact Env.mem_hidden_of_lookup hl a h
+    · rcases Env.mem_hidden_update a h with h | h
+      · exact h
+      · simp [hw] at h
+
 /-- At a function return, every binding of the callee frame can be overwritten
     just before the output is moved out: the output binding holds the moved
     value (moveable), and every other binding is unchanged by the move, so it
-    is forgettable after the move and, being well formed and live, overwritable. -/
+    is forgettable after the move in `Γ ∪ {hidden(Ω), ∅}` (`return_frame_cleanup_held`) and,
+    being well formed and live, overwritable. -/
 theorem Env.SimInvariant.curFrame_overwritable_of_move
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {out w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlook : Ω.lookup i = some out)
     (hmv : Moveable D Δ Ω out)
-    (hd : ∀ bv ∈ (Ω.update i w).curFrame.bindings, Forgettable D Δ Γ ∅ false bv.2) :
+    (hd : ∀ bv ∈ (Ω.update i w).curFrame.bindings,
+      Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false bv.2) :
     ∀ bv ∈ Ω.curFrame.bindings, Overwritable Ω bv.2 := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -407,28 +427,8 @@ theorem Env.SimInvariant.curFrame_overwritable_of_move
           rw [← hset]
           exact List.getElem_mem hk'
     have hread : EnvRead Ω ⟨k, []⟩ Ω.curFrame.bindings[k].2 := .base hlookk (.base rfl rfl)
-    have hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false Ω.curFrame.bindings[k].2 := by
-      cases hb : Ω.curFrame.bindings[k].1 with
-      | anon =>
-          have hmemk : (BC.Binder.anon, Ω.curFrame.bindings[k].2) ∈ Ω.bindings := by
-            rw [← hb]
-            exact List.mem_of_getElem? hgetk
-          simpa only [Env.consAnonList_nil] using hinv.core.anonDroppable
-            (by simpa only [Env.consAnonList_nil] using hmemk) rfl
-      | named x =>
-          /- TODO(selfref): P1, named callee bindings. Forgettability in `Γ ∪ {hidden(Ω), ∅}`
-             from forgettability in `Γ` (Eval-Call-Body-Return checks the callee frame in
-             `Γ'`). Anonymous bindings have it from `anon_droppable`. For a named binding the
-             loans at the positions that `overwritable` enters avoid `hidden(Ω)`
-             (`reports/bc3-refute-hs.md` §1.2): at BC-visible positions by `hidden_wf`, below a
-             bottom or a type-variable value by their own forgettability in
-             `Γ ∪ {hidden(Ω), ∅}`, but inside a folded field (and the contents of activated
-             reservations) only through the field's typing `has_type(Γ ∪ hidden, υ_k,
-             field_types(…, η⃗))`: that needs a BC lemma ("a loan of a live, only reflexively
-             constrained lifetime in `σ ≤ τ` occurs in `τ`") and the outward recursion through
-             nested folded values, whose contravariant and `∅` arguments the refuter's argument
-             does not cover. -/
-          sorry
+    have hf' : Forgettable D Δ (Γ.extend Ω.hidden []) ∅ false Ω.curFrame.bindings[k].2 :=
+      hd _ hmem
     exact hf'.overwritable_of_wellFormed hwf
       (hwf.bindingsWf _ (List.mem_of_getElem? hgetk)) (hwf.allLive_read hread)
       (hclosed.root hlookk) hread

@@ -34,67 +34,55 @@ end BorrowCheck.LLBCA
 namespace BorrowCheck.LLBCA.Call
 
 /-- A guard absent from the saved frames is absent from the BC image of every
-    binding they are transported to. -/
+    named binding they are transported to. -/
 theorem FrameTransport.toBC_symbols_not_mem {saved Ω : Env} {s : SymbolId}
     (h : FrameTransport saved Ω) (hs : s ∉ saved.symbols) :
-    ∀ q ∈ Ω.bindings, s ∉ q.2.toBC.symbols := by
+    ∀ q ∈ Ω.bindings, q.1 ≠ .anon → s ∉ q.2.toBC.symbols := by
   have hsaved : ∀ p ∈ saved.bindings, s ∉ p.2.symbols :=
     fun p hp hm => hs (Env.symbols_of_mem hp hm)
-  have key : ∀ {ps qs : List (Binder × Value)},
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-            q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) ps qs →
-      (∀ p ∈ ps, s ∉ p.2.symbols) → ∀ q ∈ qs, s ∉ q.2.toBC.symbols := by
+  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ NamedImage ps qs →
+      (∀ p ∈ ps, s ∉ p.2.symbols) → ∀ q ∈ qs, q.1 ≠ .anon → s ∉ q.2.toBC.symbols := by
     intro ps qs hf
     induction hf with
     | nil => intro _ q hq; cases hq
     | @cons p q ps qs hpq _ ih =>
-        intro hps q' hq'
+        intro hps q' hq' hn
         rcases List.mem_cons.mp hq' with rfl | hq'
-        · rw [hpq.2.1]
+        · rw [BC.Value.symbols_eq_of_skel (hpq.2 (hpq.1 ▸ hn)).1.skel]
           exact fun hm => hps p (List.mem_cons_self ..) (Value.toBC_symbols_subset p.2 hm)
-        · exact ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp')) q' hq'
+        · exact ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp')) q' hq' hn
   exact key h.bindings hsaved
 
 /-- Expansion along a guard absent from the transported BC images keeps them,
     as long as every guard on it selects the expanded branch. -/
 theorem FrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
-    (h : FrameTransport Ω₀ Ω) (hs : ∀ p ∈ Ω₀.bindings, s ∉ p.2.toBC.symbols)
+    (h : FrameTransport Ω₀ Ω) (hs : ∀ p ∈ Ω₀.bindings, p.1 ≠ .anon → s ∉ p.2.toBC.symbols)
     (hg : ∀ p ∈ Ω.bindings, p.2.GuardsAgree s c) :
     FrameTransport Ω₀ (Ω.expandFn s c) := by
-  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ?_, ?_, ?_⟩
-  rotate_right
-  · rw [Env.expand_bindings, List.forall₂_map_right_iff]
-    exact h.initLfts.imp fun _ q hpq => (Value.initLfts_expandFn s c q.2).trans hpq
-  swap
-  · rw [Env.expand_bindings, List.forall₂_map_right_iff]
-    exact h.hidden.imp fun _ q hpq => (Value.hidden_expandFn s c q.2).trans hpq
+  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ?_⟩
   rw [Env.expand_bindings, List.forall₂_map_right_iff]
-  have key : ∀ {ps qs : List (Binder × Value)},
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-            q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) ps qs →
-      (∀ p ∈ ps, s ∉ p.2.toBC.symbols) → (∀ q ∈ qs, q.2.GuardsAgree s c) →
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ (q.2.expandFn s c).toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-            (q.2.expandFn s c).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
+  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ NamedImage ps qs →
+      (∀ p ∈ ps, p.1 ≠ .anon → s ∉ p.2.toBC.symbols) → (∀ q ∈ qs, q.2.GuardsAgree s c) →
+      List.Forall₂ (fun p q : Binder × Value => NamedImage p (q.1, q.2.expandFn s c))
           ps qs := by
     intro ps qs hf
     induction hf with
     | nil => intros; exact .nil
     | @cons p q ps qs hpq _ ih =>
         intro hps hqs
-        refine .cons ⟨hpq.1, ?_, ?_⟩
+        refine .cons ⟨hpq.1, fun hn => ⟨?_, ?_⟩⟩
           (ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp'))
             (fun q' hq' => hqs q' (List.mem_cons_of_mem _ hq')))
-        · rw [Value.toBC_expand s c q.2 (hqs q (List.mem_cons_self ..)), hpq.2.1]
-          exact BC.Value.expand_eq_self s c _ (hps p (List.mem_cons_self ..))
-        · intro Ξ hv
-          rw [Value.eraseHidden_expand, Value.eraseCyclicSets_expand]
-          exact Value.AllValidLifetimes.expandFn s c _ (hpq.2.2 Ξ hv)
+        · change ViewImage p.2.toBC (q.2.expandFn s c).toBC
+          have hsk := (hpq.2 hn).1
+          rw [Value.toBC_expand s c q.2 (hqs q (List.mem_cons_self ..)),
+            BC.Value.expand_eq_self s c _ (by
+              rw [BC.Value.symbols_eq_of_skel hsk.skel]
+              exact hps p (List.mem_cons_self ..) hn)]
+          exact hsk
+        · change (q.2.expandFn s c).initLfts = p.2.initLfts
+          rw [Value.initLfts_expandFn]
+          exact (hpq.2 hn).2
   exact key h.bindings hs hg
 
 /-- Instantiation commutes with expansion along a guard absent from every

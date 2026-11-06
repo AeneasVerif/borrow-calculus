@@ -10,8 +10,17 @@ namespace BorrowCheck.LLBCA.Call
 
 open private bindings_toBCWithSymbols_wellFormed
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
-open private renaming_fixesHidden_selfref
-  from BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
+
+/-- A real reorganization in the same context, transporting the caller frames, can precede a
+    prepared framed reorganization. -/
+private theorem PreparedReorgFrameResult.prefix
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
+    {E E₂ : Env} {E_r : BC.Env} {ν : SymbolId → SymbolId} {S : Finset SymbolId}
+    (hr : Reorg D Δ Γ E Γ E₂) (hf : FrameTransport E.outFrames E₂.outFrames)
+    (h : PreparedReorgFrameResult D Δ Γ₀ Γ E₂ Γ' E_r ν S) :
+    PreparedReorgFrameResult D Δ Γ₀ Γ E Γ' E_r ν S := by
+  obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf'⟩ := h
+  exact ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf'⟩
 
 private theorem map_source_relation {D : BC.DeclCtx} {σ : BC.Subst}
     {R R' : (String × BC.Value) → (String × BC.Value) → Prop}
@@ -74,7 +83,7 @@ theorem runtimeSource_lifetimes (η θ : SymbolId → SymbolId)
 
 theorem runtimeSource_lifetime_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {σ : BC.Subst} {saved E : Env} {Ω : BC.Env} {ν : SymbolId → SymbolId}
+    {σ : BC.Subst} {E : Env} {Ω : BC.Env} {ν : SymbolId → SymbolId}
     (η θ : SymbolId → SymbolId) (S : Finset SymbolId)
     {ρ ρ' : Lifetime → Lifetime}
     (hD : D.WellFormed)
@@ -90,8 +99,6 @@ theorem runtimeSource_lifetime_step
     (hsim : Env.SimInvariant D Δ ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') []
       (E.substLifetimes ρ'))
     (hfixed : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α)
-    (hfixedH : ∀ α ∈ E.hidden, ρ' α = α)
-    (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ' = saved)
     (hrt : DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) E
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') (E.substLifetimes ρ'))
     (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
@@ -104,7 +111,7 @@ theorem runtimeSource_lifetime_step
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hfixedH hsaved hretained hrt
+  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hrt
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -375,12 +382,14 @@ theorem callee_runtime_direct
         have hc' := (liftContext Γ Ξ σ.applyLft).liveValid c hc
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
       rw [liftContext_addLive]
-      have hαX : σ.applyLft α ∉ E.hidden :=
-        (renaming_fixesHidden_selfref (ρ := id) hi {σ.applyLft α}).2 _
-          (Finset.mem_singleton_self _)
+      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαX, -⟩ :=
+        callee_hiddenAway (β := α) hfresh hsig hi hv hf₀
+          (fun h => hnew.2.1 (hsig α h))
+      have hE : E₂.toBCWithSymbols ν = E.toBCWithSymbols ν := by
+        simp only [Env.toBCWithSymbols, hto₂]
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
-        E, ν, .single (.freshLifetime hnew' rfl rfl), hi.addLive hnew' hαX,
-        hν, hagree, rfl, hv, .refl _⟩
+        E₂, ν, hr₂.trans (.single (.freshLifetime hnew' rfl rfl)), hi₂.addLive hnew' hαX,
+        hν, hagree, hE, hv₂, hfr₂⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α β
@@ -459,22 +468,21 @@ theorem callee_runtime_direct
       have heq' : BC.LftEq (liftContext Γ Ξ σ.applyLft)
           (some (σ.applyLft α)) (some (σ.applyLft β)) :=
         ⟨hm.le heq.1, hm.le heq.2⟩
-      have hH := (renaming_fixesHidden_selfref (ρ := ρ') hi
-        {σ.applyLft α, σ.applyLft β}).2
-      have hαH : σ.applyLft α ∉ E.hidden := hH _ (by simp)
-      have hβH : σ.applyLft β ∉ E.hidden := hH _ (by simp)
+      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαH, hβH⟩ :=
+        callee_hiddenAway (β := β) hfresh hsig hi hv hf₀ ha
+      have hE : E₂.toBCWithSymbols ν = E.toBCWithSymbols ν := by
+        simp only [Env.toBCWithSymbols, hto₂]
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
-          (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
-          (hi.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH) hfixFrozen
-          (collapse_fixesHidden hmap' hfix' hαH hβH).1 hsaved
-          (collapse_lift_fixes_caller hfresh ha)
+          (typeVariables_rename_fixed hσty hfallback hargs) hi₂ hν hf₀ hv₂ (hE ▸ hb)
+          (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH) hfixFrozen
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
-      exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
+      rw [hE] at hbc
+      exact ⟨E_a, hbc, hrel, (hrt.prefix hr₂ hfr₂).rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
-      obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
+      obtain ⟨ρ', hinj', hcomm, hcaller, hargs, -⟩ :=
         exists_renaming_lift_framed hσlft hfresh hinj
           (fun α ha => hfixed α (hsig α ha))
       have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
@@ -487,7 +495,6 @@ theorem callee_runtime_direct
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
           (hi.substLifetimes_of_injective ρ' hinj' hfixLift) hfixLift
-          (renaming_fixesHidden_selfref hi ∅).1 hsaved hretained
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>

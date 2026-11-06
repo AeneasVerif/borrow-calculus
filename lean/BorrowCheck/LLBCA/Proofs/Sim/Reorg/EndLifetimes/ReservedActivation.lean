@@ -552,6 +552,8 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hto : new.toBC = old.toBC)
     (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha))
     (hnoHard : ¬ old.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []))
+    (hnewKill : old.KillStepCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) →
+      new.HardCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []))
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hnewVal : new.AllValidLifetimes (Γv.extend Ω.hidden []))
     (hhidU : ∀ x ∈ Ω.hidden, x ∈ (Γ.killSet Alpha).live) :
@@ -589,7 +591,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst mode
       exact hn)
     hforget he (fun h => (hnoHard h.hardHeadLive).elim) (fun h _ => (hnoHard h).elim)
-    (fun hf => (hnotFrozen hf).elim) (fun _ => .refl hto)
+    (.refl hto) (fun _ h => hnewKill h) (fun hf => (hnotFrozen hf).elim) (fun _ => .refl hto)
     hval hnewVal hhidU
 
 /-- The bindings' well-formedness part of `EnvWrite.activation_local`, without the source

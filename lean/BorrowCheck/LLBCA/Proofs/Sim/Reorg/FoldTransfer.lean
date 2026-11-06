@@ -8,6 +8,96 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldSubtype
 
 namespace BorrowCheck.LLBCA
 
+/-- **BC Fold-Cons, transferred to LLBCα Fold-Value**, at any fold anchor `ζ`: the LLBCα
+    constructor application whose fields convert (in the namespace `η`) to BC's fields folds into
+    the LLBCα folded value (the type arguments pulled back along `η`), its fields being typed in
+    `kill(Γ_L, ζ)`, above BC's context. Used by Reorg-Fold (`ζ = ∅`) and by
+    Reorg-Forget-MutableBorrow (`ζ = β`). -/
+theorem FoldValue.of_bcFold {D : BC.DeclCtx} {Δ : TyVarCtx} {Γb ΓL : BC.LftCtx}
+    {ζ : Option Lifetime} {γs : List Lifetime} (η : Equiv.Perm SymbolId) (hD : D.WellFormed)
+    {T : String} {n : Nat} {τs fields τs' : List BC.Value} {αs' : List (Option Lifetime)}
+    {υs : List Value}
+    (hfold : BC.Fold D Δ.toBC Γb γs (.cons T n τs fields)
+      (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
+    (hτwf : (BC.Value.cons T n τs fields).WellFormed D Δ.toBC)
+    (hlenυs : υs.length = fields.length)
+    (hυk : ∀ k (hk : k < υs.length), υs[k].toBC =
+      BC.Value.substSymbols η.symm (fields[k]'(hlenυs ▸ hk)))
+    (hle : BC.Ctx.Le Γb (ΓL.kill ζ)) :
+    FoldValue D Δ ΓL ζ γs (.adt T n true none τs υs [] none false)
+      (.adt T n false (some αs') (τs'.map (BC.Value.substSymbols η.symm)) υs γs ζ ζ.isSome) := by
+  cases hfold with
+  | @cons T₀ T_d n₀ αsF τs₀ τsF fields₀ τf hv₀ hv₁ hT hn hlenα hlenτ hcompat hlenγ hnd hτf
+      hlenυ hsubk =>
+  cases hv₀
+  injection hv₁ with _ hα hτ'
+  subst hτ'
+  have hαs : αs' = αsF := by
+    have h := congrArg (List.map BC.LftVar.toFree?) hα
+    simpa [List.map_map, Function.comp_def] using h
+  subst hαs
+  obtain ⟨hτswf, ⟨T_d', hT', hlenτd, -⟩, hfieldswf⟩ := BC.Value.WellFormed.cons_iff.mp hτwf
+  obtain rfl := hT.unique hT'
+  have hτs'wf : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ.toBC := by
+    intro j hj
+    have hj' : j < τs.length := hlenτ ▸ hj
+    have hw := hτswf _ (List.getElem_mem hj')
+    have hc := hcompat j hj'
+    exact BC.Value.WellFormed.iff_closed_L.mpr
+      ⟨(hc.closed_iff hD).mp (hw.closed _), (hc.wellFormedL_iff hD (hw.closed _)).mp hw.toL⟩
+  have hτs'wf' : ∀ τ ∈ τs', τ.WellFormed D Δ.toBC := by
+    intro τ hτ
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+    exact hτs'wf j hj
+  set τs'L := τs'.map (BC.Value.substSymbols η.symm) with hτs'L
+  have hlenτ'd : T_d.typeVars.length = τs'.length := hlenτd.trans hlenτ
+  have hok : BC.SubstWfOk D T_d Δ.toBC τs' τs'L := by
+    refine ⟨hD, hlenτ'd, by simpa [hτs'L] using hlenτ'd, fun τ hτ => (hτs'wf' τ hτ).toL,
+      ?_, ?_, fun τ hτ => (hτs'wf' τ hτ).closed _, ?_⟩
+    · intro τ hτ
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
+      exact ((hτs'wf' u hu).substSymbols _).toL
+    · rw [hτs'L, List.map_map]
+      apply List.map_congr_left
+      intro u hu
+      exact ((hτs'wf' u hu).compat_substSymbols _).toShape
+    · intro τ hτ
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
+      exact ((hτs'wf' u hu).substSymbols _).closed _
+  refine .value rfl rfl hT hn hlenα (by simp [hτs'L, hlenτ]) (fun j hj => ?_) hlenγ hnd rfl
+    ?_ (fun k hk hk' => ?_) (by cases ζ with
+      | none => simp
+      | some => simp)
+  · have hj' : j < τs'.length := hlenτ ▸ hj
+    simpa [hτs'L] using (hcompat j hj).substSymbols_right (hτs'wf j hj') η.symm
+  · rw [hlenυs, hlenυ, ← hτf, BC.TypeDecl.length_fieldTypes]
+    simp [BC.Constructor.types]
+  · have hkf : k < fields.length := hlenυs ▸ hk
+    have hkτ : k < τf.length := hlenυ ▸ hkf
+    have hkτ' : k < (T_d.fieldTypes n αs' τs' (List.map some γs)).length := hτf ▸ hkτ
+    have hs₀ : BC.Subtype D Δ.toBC (ΓL.kill ζ) ∅ fields[k]
+        (T_d.fieldTypes n αs' τs' (List.map some γs))[k] := by
+      have h := (hsubk k hkf).mono hle
+      simp only [← hτf] at h
+      exact h
+    have hfw := hfieldswf _ (List.getElem_mem hkf)
+    have hτfw := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := n) (αs := αs')
+      (γs := List.map some γs) hD hT hlenτ'd hτs'wf' k hkτ'
+    have hτfLw := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := n) (αs := αs')
+      (γs := List.map some γs) hD hT hok.len'
+      (fun τ hτ => by
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
+        exact (hτs'wf' u hu).substSymbols _) k hk'
+    have hs₁ := hs₀.substSymbols_of_compatRec hD
+      (fun hw hl => hw.compat_substSymbols hl (η.symm : SymbolId → SymbolId))
+      hfw.toL (hfw.closed _) (hτfw.closed _)
+    have hlay := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
+      (αs := αs') (γs := List.map some γs) (η.symm : SymbolId → SymbolId) hok hT hn k hkτ'
+    have hs₂ := (hlay.subtype hD Δ.toBC (ΓL.kill ζ) ∅ (hτfw.substSymbols _) hτfLw).1
+    unfold HasType
+    rw [hυk k hk]
+    exact hs₁.trans hs₂
+
 /-- **BC Reorg-Fold hiding `γ⃗`, transferred to LLBCα.** In the namespace `η` of the simulation,
     BC's place, fold and write at `Γ` give the LLBCα place of an unfolded constructor at
     `Γ₀ = hideBase Γ γ⃗`, its Fold-Value (with the type arguments pulled back along `η`), the
@@ -83,20 +173,6 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
     exact hτs'wf j hj
   set τs'L := τs'.map (BC.Value.substSymbols η.symm) with hτs'L
-  have hlenτ'd : T_d.typeVars.length = τs'.length := hlenτd.trans hlenτ
-  have hok : BC.SubstWfOk D T_d Δ.toBC τs' τs'L := by
-    refine ⟨hD, hlenτ'd, by simpa [hτs'L] using hlenτ'd, fun τ hτ => (hτs'wf' τ hτ).toL,
-      ?_, ?_, fun τ hτ => (hτs'wf' τ hτ).closed _, ?_⟩
-    · intro τ hτ
-      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
-      exact ((hτs'wf' u hu).substSymbols _).toL
-    · rw [hτs'L, List.map_map]
-      apply List.map_congr_left
-      intro u hu
-      exact ((hτs'wf' u hu).compat_substSymbols _).toShape
-    · intro τ hτ
-      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
-      exact ((hτs'wf' u hu).substSymbols _).closed _
   have hlenυs : υs.length = fields.length := by
     simpa using congrArg List.length hυs
   have hυk : ∀ k (hk : k < υs.length), υs[k].toBC =
@@ -107,38 +183,10 @@ theorem fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
       List.getElem?_eq_getElem (hlenυs ▸ hk), Option.map_some, Option.some.injEq] at h
     exact h
   have hfold : FoldValue D Δ (hideBase Γ γs) none γs (.adt T n true none τs υs [] none false)
-      (.adt T n false (some αs') τs'L υs γs none false) := by
-    refine .value rfl rfl hT hn hlenα (by simp [hτs'L, hlenτ]) (fun j hj => ?_) hlenγ hnd rfl
-      ?_ (fun k hk hk' => ?_) (by simp)
-    · have hj' : j < τs'.length := hlenτ ▸ hj
-      simpa [hτs'L] using (hcompat j hj).substSymbols_right (hτs'wf j hj') η.symm
-    · rw [hlenυs, hlenυ, ← hτf, BC.TypeDecl.length_fieldTypes]
-      simp [BC.Constructor.types]
-    · have hkf : k < fields.length := hlenυs ▸ hk
-      have hkτ : k < τf.length := hlenυ ▸ hkf
-      have hkτ' : k < (T_d.fieldTypes n αs' τs' (List.map some γs)).length := hτf ▸ hkτ
-      have hs₀ : BC.Subtype D Δ.toBC (hideBase Γ γs) ∅ fields[k]
-          (T_d.fieldTypes n αs' τs' (List.map some γs))[k] := by
-        have h := (hsubk k hkf).mono hh.ctxLe_base
-        simp only [← hτf] at h
-        exact h
-      have hfw := hfieldswf _ (List.getElem_mem hkf)
-      have hτfw := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := n) (αs := αs')
-        (γs := List.map some γs) hD hT hlenτ'd hτs'wf' k hkτ'
-      have hτfLw := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := n) (αs := αs')
-        (γs := List.map some γs) hD hT hok.len'
-        (fun τ hτ => by
-          obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hτ
-          exact (hτs'wf' u hu).substSymbols _) k hk'
-      have hs₁ := hs₀.substSymbols_of_compatRec hD
-        (fun hw hl => hw.compat_substSymbols hl (η.symm : SymbolId → SymbolId))
-        hfw.toL (hfw.closed _) (hτfw.closed _)
-      have hlay := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
-        (αs := αs') (γs := List.map some γs) (η.symm : SymbolId → SymbolId) hok hT hn k hkτ'
-      have hs₂ := (hlay.subtype hD Δ.toBC (hideBase Γ γs) ∅ (hτfw.substSymbols _) hτfLw).1
-      unfold HasType
-      rw [hυk k hk]
-      exact hs₁.trans hs₂
+      (.adt T n false (some αs') τs'L υs γs none false) :=
+    FoldValue.of_bcFold η hD
+      (.cons rfl rfl hT hn hlenα hlenτ hcompat hlenγ hnd hτf hlenυ hsubk) hτwf hlenυs hυk
+      hh.ctxLe_base
   obtain ⟨Ω', hw⟩ := writeExists_of_place hpl (.adt T n false (some αs') τs'L υs γs none false)
   have hfv : (BC.Value.cons T n τs fields).AllValidLifetimes (hideBase Γ γs) :=
     access_toBCWithSymbols_valid η hwf hhw hacc₀

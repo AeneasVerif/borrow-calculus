@@ -3047,7 +3047,8 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
          borrow would have nothing behind an indirection, while `BorrowDep-Loan`
          makes the pair depend on itself at a positive count. -/
       subst hv
-      exact (sharedView_not_copyable (hwf.extend_hidden hhid) hclosed hacyc hread hmem hshared
+      exact (sharedView_not_copyable (hwf.extend_hidden hhid)
+        (fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx)) hclosed hacyc hread hmem hshared
         (hviewWf.toWF hviewCl) (BC.Value.AllValidLifetimes.monoLive hlv halτ)
         (copyable_of_copy hcp)).elim
   | mutBorrow hv hτ hge hcompat hinner

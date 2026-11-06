@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -236,6 +237,17 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSlH hr
     exact ⟨π_l, vis, β, v_l, hr', hΓh.lftLe hl, hs.mono hΓh⟩
 
+/-- The held values lie in the current frame. -/
+private theorem held_le_curFrame (held : List Value) (Ω : Env) :
+    held.length ≤ (Env.consAnonList held Ω).curFrame.bindings.length := by
+  induction held with
+  | nil => exact Nat.zero_le _
+  | cons v vs ih =>
+      simp only [Env.consAnonList]
+      rw [Env.curFrame_consAnon]
+      simp only [Env.consAnon, Env.bindings_cons_binding, List.length_cons]
+      exact Nat.succ_le_succ ih
+
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
 established by the selected realization, not inferred from an arbitrary body. -/
@@ -246,6 +258,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFramesFrozen Γ' (Env.consAnonList held Ω))
+    (hkill : Env.CallerKillSteps D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
+      (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
   have hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live := by
@@ -273,13 +287,33 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
       h.pinnedLinks π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
     exact ⟨π_l, vis, α_l, τ_f, τs, hl, BC.Subtype.mono hle hsub, HasType.mono hle htyp⟩
-  · -- TODO(selfref): Q5/Q6/Q9. `frozen_kill_steps` mentions the frozen set in its premise: in
-    -- the restored caller context `Γ'` the mutable borrows outside the current frame whose
-    -- initial lifetime is frozen during the call (`Γ.frozen`, the caller's whole live set) but
-    -- not in `Γ'` become subject to it. Their kill-steps hold before the call, but the lemma
-    -- receives only the body-end invariant, and `FrameTransport` keeps the BC views and initial
-    -- lifetimes of the caller frames, not the contents of their invisible borrows.
-    sorry
+  · /- The borrows outside the current frame whose initial lifetime is frozen in `Γ` (the
+       callee's context) but not in `Γ'` (the caller's) keep the kill-steps carried across the
+       call (`hkill`); the others keep those of `Γ`. -/
+    refine ⟨?_, ?_⟩
+    · intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase, hfold⟩
+      by_cases hres_case : (Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∈ Γ.frozen ∧
+          α₀ ∉ Γ'.frozen
+      · obtain ⟨hout, hfrΓ, hfrΓ'⟩ := hres_case
+        exact hkill π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hfrΓ hfrΓ' hfold
+      · have hcase' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
+            ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen) := by
+          rcases hcase with hh | ⟨hout, hfr'⟩
+          · exact Or.inl hh
+          · exact Or.inr ⟨hout, fun hfr => hres_case ⟨hout, hfr, hfr'⟩⟩
+        obtain ⟨h₁, h₂⟩ := h.frozenKillSteps.1 π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hcase', hfold⟩
+        exact ⟨fun hc => HasType.mono hle (h₁ hc),
+          fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
+    · intro π_b ℓ α₀ α τ_p_0 τ_p w hr hcase hfold hheld
+      have hcase' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
+          ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen) := by
+        rcases hcase with hh | ⟨hout, -⟩
+        · exact Or.inl hh
+        · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hpos, -, hlt, -⟩ := hheld
+          have hle₀ := held_le_curFrame held Ω
+          unfold Env.OutsideCurFrame at hout
+          omega
+      exact HasType.mono hle (h.frozenKillSteps.2 π_b ℓ α₀ α τ_p_0 τ_p w hr hcase' hfold hheld)
 
 /-- Original caller well-formedness supplies frozen provenance for every
 opaque payload, including payloads inside a held argument. -/
@@ -323,10 +357,12 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω))
+    (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden
+      (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter h
+  exact simInvariant_restore_held hc hc' hty hvars houter hkill h
 
 end BorrowCheck.LLBCA.Call
 

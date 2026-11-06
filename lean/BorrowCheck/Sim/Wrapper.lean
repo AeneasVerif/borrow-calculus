@@ -133,10 +133,11 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       (LLBCA.statementWithSymbols id (wrapperStmt f v_u32)) Out := by
     rw [wrapperLLBCAEnv_toBCWithSymbols, wrapperStmt_withSymbols]
     exact hbc
-  obtain ⟨out, hevalA, houtSim⟩ :=
+  obtain ⟨Ω₀, out, -, hΩ₀, hevalA, houtSim⟩ :=
     LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := BC.LftCtx.empty) (n := n)
       hD hbchk (wrapperStmt_symbols f v_u32) id Function.injective_id
       (wrapper_llbca_inv hD) Out hbc'
+  obtain rfl := hΩ₀ (fun _ _ h => by cases h)
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA
   rw [wrapperStmt_subst] at hevalL

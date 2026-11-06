@@ -26,7 +26,8 @@ and the reveal is the instance of the rule with `η⃗ = γ⃗`, whose renaming
 namespace BorrowCheck.LLBCA
 
 open private PlaceEval.substLifetimes Env.lookup_substLifetimes EnvRead.substLifetimes
-  Env.bindings_substLifetimes from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+  Read.substLifetimes Env.bindings_substLifetimes
+  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
 /-! ### The renaming map -/
 
@@ -216,6 +217,81 @@ theorem Place.substLifetimes_of_injective {Γ : BC.LftCtx} {Ω : Env} {p : BC.Pl
   refine .base (by rw [Env.findVarPos_substLifetimes]; exact hpos)
     (by rw [Env.lookup_substLifetimes, hl]; rfl) hev'
 
+/-! ### Transport of mutable and unfolded paths along a lifetime substitution -/
+
+theorem MutRead.substLifetimes (σ : Lifetime → Lifetime) {v v' : Value} {P : PathElems}
+    (h : MutRead v P v') : MutRead (v.substLifetimes σ) P (v'.substLifetimes σ) := by
+  induction h with
+  | base hP hv =>
+      subst_vars
+      exact .base rfl rfl
+  | derefBox hv hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .derefBox rfl rfl ih
+  | derefMutBorrow hv hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .derefMutBorrow rfl rfl ih
+  | fakeMutLoan hv hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .fakeMutLoan rfl rfl ih
+  | resLoan hv hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .resLoan rfl rfl ih
+  | virtualBottom hv hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .virtualBottom rfl rfl ih
+  | fieldTuple hv hlookup hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .fieldTuple rfl (by simp [List.getElem?_map, hlookup]) rfl ih
+  | fieldAdt hv hlookup hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .fieldAdt rfl (by simp [List.getElem?_map, hlookup]) rfl ih
+
+theorem Value.childAt_substLifetimes_some (σ : Lifetime → Lifetime) {v c : Value} {e : PathElem}
+    (h : v.childAt e = some c) : (v.substLifetimes σ).childAt e = some (c.substLifetimes σ) := by
+  have hr : Read v [e] c := Read.cons_iff.mpr ⟨c, h, .base rfl rfl⟩
+  obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp (Read.substLifetimes σ hr)
+  rw [hc', Read.det hr' (.base rfl rfl)]
+
+theorem Value.UnfoldedPath.substLifetimes (σ : Lifetime → Lifetime) {v : Value}
+    {P : PathElems} (h : v.UnfoldedPath P) : (v.substLifetimes σ).UnfoldedPath P := by
+  induction h with
+  | nil hP => exact .nil hP
+  | @step v c e Pi Q hP hc hcons _ ih =>
+      refine .step hP (Value.childAt_substLifetimes_some σ hc) ?_ ih
+      intro T n cons αs τs υs f ηs ζ φ hv he
+      subst he
+      cases v with
+      | adt T' n' cons' αs' τs' υs' ηs' ζ' φ' =>
+          simp only [Value.substLifetimes, Value.adt.injEq] at hv
+          obtain ⟨-, -, rfl, -⟩ := hv
+          exact hcons rfl rfl
+      | tuple vs =>
+          simp [Value.substLifetimes] at hv
+      | _ => simp [Value.childAt] at hc
+
+theorem Env.mutablePath_substLifetimes (σ : Lifetime → Lifetime) {Ω : Env} {π : Path}
+    {v : Value} (h : Ω.MutablePath π v) :
+    (Ω.substLifetimes σ).MutablePath π (v.substLifetimes σ) := by
+  intro root hl
+  rw [Env.lookup_substLifetimes] at hl
+  obtain ⟨root₀, hl₀, rfl⟩ := Option.map_eq_some_iff.mp hl
+  exact MutRead.substLifetimes σ (h root₀ hl₀)
+
+theorem Env.unfoldedPath_substLifetimes (σ : Lifetime → Lifetime) {Ω : Env} {π : Path}
+    (h : Ω.UnfoldedPath π) : (Ω.substLifetimes σ).UnfoldedPath π := by
+  intro root hl
+  rw [Env.lookup_substLifetimes] at hl
+  obtain ⟨root₀, hl₀, rfl⟩ := Option.map_eq_some_iff.mp hl
+  exact (h root₀ hl₀).substLifetimes σ
+
 /-! ### Normalizing a reveal -/
 
 /-- **Reveal normalization.** Before revealing the hidden lifetimes `η⃗` of a value read at
@@ -231,7 +307,7 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.adt T n cons αs τs vs ηs ζ φ)) (hηnd : ηs.Nodup)
     (hfresh : BC.Fresh ηs.length γs Γ.lifetimes) :
-    ∃ ρ : Lifetime → Lifetime, Function.Injective ρ ∧ (∀ a ∈ Γ.lifetimes, ρ a = a) ∧
+    ∃ ρ : Equiv.Perm Lifetime, Function.Injective ρ ∧ (∀ a ∈ Γ.lifetimes, ρ a = a) ∧
       BC.LftCtx.substLifetimes ρ Γ = Γ ∧ ηs.map ρ = γs ∧
       Reorg D Δ Γ Ω Γ (Ω.substLifetimes ρ) ∧
       Env.SimInvariant D Δ Γ [] (Ω.substLifetimes ρ) ∧
@@ -312,58 +388,23 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     .single (DirectReorg.substLifetimes ρ.injective hfrozen hΓ rfl), hinv₁,
     EnvRead.substLifetimes ρ hr⟩
 
-/-- **Reorg-Unfold with a reveal, reduced to a plain unfold.** After the normalization of
-    `reveal_normalize`, LLBCα Reorg-Unfold applies with `η⃗ = γ⃗` (identity renaming): the
-    reveal is Reorg-SubstLifetimes followed by the write of the constructor application, with
-    the fields of the normalized value, at the same path, in the context `Γ ∪ {γ⃗, ∅}`. -/
-theorem unfold_reveal_reduce {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+/-- **Reorg-Unfold with identity renaming.** A folded structure that hides lifetimes `γ⃗` unknown
+    to `Γ` (after the normalization of `reveal_normalize`) is unfolded by LLBCα Reorg-Unfold with
+    `η⃗ = γ⃗`, whose renaming is the identity: the write of the constructor application with the
+    same fields, at the same path, in the context `Γ ∪ {γ⃗, ∅}`. -/
+theorem unfold_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {υs : List Value}
-    {ηs γs : List Lifetime} {φ : Bool}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hpl : Place Γ Ω p .mut (.adt T 0 false (some αs) τs υs ηs none φ) π)
-    (hT : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1) (hηnd : ηs.Nodup)
-    (hfresh : BC.Fresh ηs.length γs Γ.lifetimes) :
-    ∃ (ρ : Lifetime → Lifetime) (Ω' : Env),
-      Function.Injective ρ ∧ (∀ a ∈ Γ.lifetimes, ρ a = a) ∧ ηs.map ρ = γs ∧
-      Env.SimInvariant D Δ Γ [] (Ω.substLifetimes ρ) ∧
-      Place Γ (Ω.substLifetimes ρ) p .mut
-        (.adt T 0 false (some (αs.map fun α => α.map ρ)) (τs.map (BC.Value.substLifetimes ρ))
-          (υs.map (Value.substLifetimes ρ)) γs none φ) π ∧
-      EnvWrite (Ω.substLifetimes ρ) π
-        (.adt T 0 true none (τs.map (BC.Value.substLifetimes ρ))
-          (υs.map (Value.substLifetimes ρ)) [] none false) Ω' ∧
-      Reorg D Δ Γ Ω (Γ.extend γs []) Ω' := by
-  obtain ⟨ρ, hinj, hΓfix, hΓ, hmap, hr₁, hinv₁, -⟩ :=
-    reveal_normalize hinv (place_envRead hpl) hηnd hfresh
-  have hpl₁ := Place.substLifetimes_of_injective ρ hinj hΓ hpl
-  simp only [Value.substLifetimes, Option.map_some, Option.map_none, hmap] at hpl₁
-  have hγΓ : ∀ γ ∈ γs, γ ∉ Γ.lifetimes := by
-    intro γ hγ hΓm
-    have hm : γ ∈ γs.toFinset ∩ Γ.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hΓm⟩
-    rw [hfresh.2.2] at hm
-    exact Finset.notMem_empty γ hm
-  obtain ⟨i, P⟩ := π
-  obtain ⟨root, hl, hrd⟩ : ∃ root, (Ω.substLifetimes ρ).lookup i = some root ∧
-      Read root P (.adt T 0 false (some (αs.map fun α => α.map ρ))
-        (τs.map (BC.Value.substLifetimes ρ)) (υs.map (Value.substLifetimes ρ)) γs none φ) := by
-    cases place_envRead hpl₁ with
-    | base hl hrd => exact ⟨_, hl, hrd⟩
-  obtain ⟨out, hwv⟩ := read_write_exists hrd (.adt T 0 true none
-    (τs.map (BC.Value.substLifetimes ρ)) (υs.map (Value.substLifetimes ρ)) [] none false)
-  have hw : EnvWrite (Ω.substLifetimes ρ) ⟨i, P⟩ (.adt T 0 true none
-      (τs.map (BC.Value.substLifetimes ρ)) (υs.map (Value.substLifetimes ρ)) [] none false)
-      ((Ω.substLifetimes ρ).update i out) := .base hl hwv rfl
-  have hw' : EnvWrite ((Ω.substLifetimes ρ).rename (renameMap γs γs)) ⟨i, P⟩
-      (.adt T 0 true none (τs.map (BC.Value.substLifetimes ρ))
-        ((υs.map (Value.substLifetimes ρ)).map (Value.rename (renameMap γs γs))) [] none false)
-      ((Ω.substLifetimes ρ).update i out) := by
+    {γs : List Lifetime} {φ : Bool}
+    (hpl : Place Γ Ω p .mut (.adt T 0 false (some αs) τs υs γs none φ) π)
+    (hT : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1) (hnd : γs.Nodup)
+    (hγΓ : ∀ γ ∈ γs, γ ∉ Γ.lifetimes)
+    (hw : EnvWrite Ω π (.adt T 0 true none τs υs [] none false) Ω') :
+    DirectReorg D Δ Γ Ω (Γ.extend γs []) Ω' := by
+  have hw' : EnvWrite (Ω.rename (renameMap γs γs)) π
+      (.adt T 0 true none τs (υs.map (Value.rename (renameMap γs γs))) [] none false) Ω' := by
     rw [Env.rename_renameMap_self, Values.rename_renameMap_self]
     exact hw
-  have hun : DirectReorg D Δ Γ (Ω.substLifetimes ρ) (Γ.extend γs [])
-      ((Ω.substLifetimes ρ).update i out) :=
-    .unfold hpl₁ .empty hT hone (fresh_self hfresh.2.1 hγΓ) rfl rfl hw'
-  exact ⟨ρ, _, hinj, hΓfix, hmap, hinv₁, hpl₁, hw, hr₁.tail hun⟩
+  exact .unfold hpl .empty hT hone (fresh_self hnd hγΓ) rfl rfl hw'
 
 end BorrowCheck.LLBCA

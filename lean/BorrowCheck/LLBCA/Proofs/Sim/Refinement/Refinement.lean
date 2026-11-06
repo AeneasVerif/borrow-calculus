@@ -173,8 +173,8 @@ theorem DirectRefine.physical_preserves
     RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
   have hΩ := hwrite.root_eq hlook
   subst Ω'
-  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic (fun a => by rw [hhid]) hhw' hf
+  exact hbindings.simInvariant_of_sim_hiddenEq hwf.declsWf hinv (fun a => by rw [hhid]) hhw' hf
+    (Env.curFrame_bindings_length_update Ω i v')
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

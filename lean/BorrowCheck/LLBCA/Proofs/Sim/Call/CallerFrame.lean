@@ -4,10 +4,11 @@
 
   `Eval-CallPtr-Body-Return` ends a fresh lifetime `γ` after the call. The
   ending needs every named binding of the caller's current frame to have no
-  hard head whose lifetime dies (`Env.EndableOrNoHard`). The bindings that the
-  call does not overwrite keep the validity of their erased view
-  (`ErasedValidTransport`), which excludes such heads; the destination root
-  additionally receives the written output.
+  hard head whose lifetime dies (`Env.EndableOrNoHard`). The evaluation of the
+  operands keeps the validity of their erased view (`ErasedValidTransport`),
+  which excludes such heads; the callee keeps their BC view and initial
+  lifetimes (`NamedView`); the destination root additionally receives the
+  written output.
 -/
 module
 
@@ -52,17 +53,22 @@ private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
   obtain ⟨u, hm, ht⟩ := h hm₁
   exact ⟨u, hm, ht.trans ht₁⟩
 
+/-- Proof-only: `u'` has the BC view up to its layout annotations and the initial lifetimes BC
+    sees of `u`, which is what a callee keeps of a named caller binding (`FrameTransport`). -/
+def NamedView (u u' : Value) : Prop :=
+  BC.Value.skel u'.toBC = BC.Value.skel u.toBC ∧ u'.initLfts = u.initLfts
+
 /-- Proof-only result of a call on the caller's current frame: every named
-    binding after the call comes from a named binding before it, by
-    `ErasedValidTransport`, possibly followed by the write of a value satisfying
-    `Pv` (the call's output, written at the destination). -/
+    binding after the call comes from a named binding before it, whose erased view the
+    evaluation of the operands keeps valid (`ErasedValidTransport`) and whose BC view and
+    initial lifetimes the callee keeps (`NamedView`), possibly followed by the write of a value
+    satisfying `Pv` (the call's output, written at the destination). -/
 def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
   | .state _ _ Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
-      ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
-        (ErasedValidTransport u u' ∨
-          ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u')
+      ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
+        (NamedView u_m u' ∨ ∃ u_c P v, NamedView u_m u_c ∧ Pv v ∧ Write u_c P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
     destination — well formed and valid in the caller's context extended with the
@@ -122,15 +128,6 @@ private theorem related_curFrame {R : (Binder × Value) → (Binder × Value) �
                           | cons hhead htail =>
                               exact .cons hhead
                                 (ih (Ω' := ⟨es'⟩) (by simpa [Env.frames] using hf) htail)
-
-private theorem FrameTransport.callerTransport {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
-    CallerTransport Ω Ω' := by
-  intro x u' hmem
-  obtain ⟨⟨b, u⟩, hm, hb, -, ht⟩ :=
-    forall₂_mem_right (related_curFrame h.frames h.bindings) hmem
-  change b = .named x at hb
-  subst hb
-  exact ⟨u, hm, ht⟩
 
 private theorem popFrameElems_named : ∀ (es : List EnvElem) {x : String} {u : Value},
     (.named x, u) ∈ (Env.mk (Env.popFrameElems es)).curFrame.bindings →
@@ -429,19 +426,19 @@ theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_
     (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransport Ω_m Ω_r.outFrames)
     (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : Pv v) {x : String} {u' : Value}
     (hmem : (.named x, u') ∈ (Ω_dest.pushAnon v_dest).curFrame.bindings) :
-    ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
-      (ErasedValidTransport u u' ∨
-        ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u') := by
-  obtain ⟨u_mid, hmid, hu⟩ := EnvWrite.named_mem hw (Env.pushAnon_named_mem.mp hmem)
-  have htr : CallerTransport Ω Ω_r.popFrame := by
-    intro y w hw'
-    exact CallerTransport.trans hargs (FrameTransport.callerTransport hcallee)
-      (Env.popFrame_named_mem hw')
-  obtain ⟨u, hm, ht⟩ := htr hmid
-  refine ⟨u, hm, ?_⟩
+    ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
+      (NamedView u_m u' ∨ ∃ u_c P v, NamedView u_m u_c ∧ Pv v ∧ Write u_c P v u') := by
+  obtain ⟨u_c, hmid, hu⟩ := EnvWrite.named_mem hw (Env.pushAnon_named_mem.mp hmem)
+  obtain ⟨⟨b, u_m⟩, hm, hb, hnamed⟩ := forall₂_mem_right
+    (related_curFrame hcallee.frames hcallee.bindings) (Env.popFrame_named_mem hmid)
+  change b = .named x at hb
+  subst hb
+  obtain ⟨hto, hin⟩ := hnamed (by simp)
+  obtain ⟨u, hu₀, ht⟩ := hargs hm
+  refine ⟨u, hu₀, u_m, ht, ?_⟩
   rcases hu with rfl | ⟨P, hwr⟩
-  · exact Or.inl ht
-  · exact Or.inr ⟨u_mid, P, v, ht, hv, hwr⟩
+  · exact Or.inl ⟨hto.skel, hin⟩
+  · exact Or.inr ⟨u_c, P, v, ⟨hto.skel, hin⟩, hv, hwr⟩
 
 end BorrowCheck.LLBCA.Call
 

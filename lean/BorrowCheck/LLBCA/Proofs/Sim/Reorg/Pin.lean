@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinAlong
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinsPending
 
 /-!
 # Reorg-PinDeadMutableBorrow keeps the simulation invariant
@@ -12,7 +13,8 @@ initial lifetimes from `init_lfts`. This file shows that the step keeps `sim_inv
 borrow sits at a pin path of a named binding (`Value.PinAlong`: visible positions, including
 below shared loans and conditionals, and fields of folded values), which covers the visible dead
 borrows that policy P pins at a hide (`reports/bc3-phase2-design.md` §3.1) and the borrows
-pinned inside folded values before they are exposed.
+pinned inside folded values before they are exposed. It also keeps `sim_inv` with pins pending
+(`Env.SimInvariantPending`), for the pins after Reorg-EndLifetimes (`end_pins_aux`).
 -/
 
 @[expose] public section
@@ -489,24 +491,36 @@ theorem Env.mem_outFrames_of_ge {Ω : Env} {i : Nat} {p : BC.Binder × Value}
   rw [Env.outFrames_bindings]
   exact List.mem_of_getElem? hp
 
-/-- **Reorg-PinDeadMutableBorrow is simulated**: at a pin path of a named binding, pinning a dead mutable borrow whose kill-step holds in
-    `Γ ∪ {hidden(Ω), ∅}` is an LLBCα reorganization that keeps `sim_inv` and the BC view. -/
-theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
+/-- A write strictly below a node keeps the node's own initial lifetimes. -/
+theorem Write.ownInitLfts_cons {y nv x : Value} {e : PathElem} {S : PathElems}
+    (h : Write y (e :: S) nv x) : x.ownInitLfts = y.ownInitLfts := by
+  cases h with
+  | base hP _ => cases hP
+  | _ => simp_all [Value.ownInitLfts]
+
+/-- **Reorg-PinDeadMutableBorrow is simulated, with pins pending**: at a pin path of a named
+    binding, pinning a dead mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}` is an
+    LLBCα reorganization that keeps `sim_inv` with pins pending and the BC view. The pin makes
+    the paths below it invisible: a pending dead mutable borrow there (visible, with a hidden
+    initial lifetime) needs the live form of `frozen_kill_steps`, `hnest`. -/
+theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariantPending D Δ Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
     (hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p)
-    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω') :
-    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω')
+    (hnest : ∀ (π_b : Path) (ℓ' : LoanId) (a₀ : Lifetime) (p₀ p : BC.Value) (w : Value),
+      EnvRead Ω π_b (.mutBorrow ℓ' a₀ none p₀ p w) → Ω.VisiblePath π_b → a₀ ∈ Ω.hidden →
+        HasType D Δ (Γ.extend Ω.hidden []) ∅ w p) :
+    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hcons : ∀ Ω₀ : Env, Env.consAnonList [] Ω₀ = Ω₀ := fun _ => by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons Ω ▸ hinv.core.wellFormedAndLive
-  have hhw : Env.HiddenWf Γ Ω := hcons Ω ▸ hinv.hiddenWf
-  have hpin : Ω.HiddenPinned := hcons Ω ▸ hinv.hiddenPinned
-  have hlinks : Env.PinnedLinks D Δ Γ Ω := hcons Ω ▸ hinv.pinnedLinks
-  have hfks : Env.FrozenKillSteps D Δ Γ Ω := hcons Ω ▸ hinv.frozenKillSteps.1
+  have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
+  have hlinks : Env.PinnedLinks D Δ Γ Ω := hinv.pinnedLinks
+  have hfks : Env.FrozenKillSteps D Δ Γ Ω := hinv.frozenKillSteps
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
   have hc := pin_childAt (ℓ := ℓ) (α₀ := α₀) (τ_p_0 := τ_p_0) (τ_p := τ_p) (v_c := v_c)
@@ -534,6 +548,22 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     · simp only [Prod.mk.injEq] at h
       exact .inr h
   have hmem₀ : (BC.Binder.named x, root₀) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hout' : ∀ ρ : Path,
+      ((Ω.update π.pos root').OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ) := by
+    intro ρ
+    unfold Env.OutsideCurFrame
+    rw [Env.curFrame_bindings_length_update]
+  have hvis : ∀ ρ : Path, (∀ (e : PathElem) (S : PathElems), ρ ≠ π ++ (e :: S)) →
+      ((Ω.update π.pos root').VisiblePath ρ ↔ Ω.VisiblePath ρ) :=
+    fun ρ hρ => hw.visiblePath_iff ρ hρ
+  have hancestor : ∀ {ρ : Path} {e : PathElem} {S : PathElems},
+      π.projs = ρ.projs ++ e :: S → ∀ (e' : PathElem) (S' : PathElems), ρ ≠ π ++ (e' :: S') := by
+    intro ρ e S hS e' S' he'
+    have h := congrArg Path.projs he'
+    simp only [Path.append_projs] at h
+    rw [h] at hS
+    have := congrArg List.length hS
+    simp at this
   refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     Env.toBC_update_of_toBC hl hto⟩
   · -- anonymous bindings are untouched
@@ -549,8 +579,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         · rw [hto] at ha
           exact h (Finset.mem_union_left _ ha)
         · exact h (Finset.mem_union_right _ (hinit ha)))
-  · simp only [Env.consAnonList]
-    have hcc : Ω.ClosedCycles := by simpa [Env.consAnonList] using hinv.closedCycles
+  · have hcc : Ω.ClosedCycles := hinv.closedCycles
     apply Env.ClosedCycles.of_roots
     intro i v hlv
     by_cases hi : i = π.pos
@@ -560,8 +589,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       exact (hcc.root hl).write_sameShape hm hwr rfl hc
     · rw [Env.lookup_update_ne (Ne.symm hi)] at hlv
       exact hcc.root hlv
-  · simp only [Env.consAnonList]
-    have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
+  · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
     have hnew : (Value.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c).BorrowBound
         (fun a b => BorrowDep Ω a b 0) := by
       simpa only [Value.BorrowBound] using Env.BorrowBound.read hbound hr
@@ -574,22 +602,35 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     intro ℓ' n hd
     exact Env.BorrowBound.acyclic_of_origin (Env.BorrowBound.write hbound hw hr hzero hnew)
       hinv.borrowDepAcyclic hd
-  · simp only [Env.consAnonList]
-    have h := hhw.writePlace_selfref (w := .lit none ⟨false, .bool true⟩) hr
+  · have h := hhw.writePlace_selfref (w := .lit none ⟨false, .bool true⟩) hr
       (fun r hlr => by rw [hl] at hlr; cases hlr; exact hpa.cycleFreePath) hpa.bot_not_mem hw
       (by simp only [Value.hidden, List.append_nil, List.Perm.refl])
       (fun h => ⟨h, trivial⟩)
       (fun a ha => Or.inr (by simpa [Value.toBC] using ha))
     exact Env.HiddenWf.tail_consAnon h rfl
-  · simp only [Env.consAnonList]
-    refine hpin.transport (fun a => by rw [hhid]) (fun y v hv => ?_)
-    rcases hmem hv with hv | ⟨hy, rfl⟩
-    · exact ⟨v, hv, subset_rfl⟩
-    · injection hy with hy
-      subst hy
-      exact ⟨root₀, hmem₀, hinit⟩
+  · -- pins pending: the pinned borrow contributes no initial lifetime, the paths below it are
+    -- invisible, and its ancestors keep their own initial lifetimes
+    intro ρ N hx hvisρ a ha hah
+    rw [hhid] at hah
+    rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with ⟨_, rfl⟩ | hx₀ |
+      ⟨e, S, y, -, hS, hy, hwy, -⟩
+    · simp [Value.ownInitLfts] at ha
+    · by_cases hbelow : ∃ (e : PathElem) (S : PathElems), ρ = π ++ (e :: S)
+      · exfalso
+        obtain ⟨e, S, rfl⟩ := hbelow
+        have h := ((hrnew.visiblePath_append (e :: S)).mp hvisρ).2
+        obtain ⟨c, hce, -⟩ := Value.visibleAlong_cons.mp h
+        simp [Value.visibleChildAt] at hce
+      · simp only [not_exists] at hbelow
+        obtain ⟨hn, hN⟩ := hinv.hiddenPinnedPending ρ N hx₀ ((hvis ρ hbelow).mp hvisρ) a ha hah
+        exact ⟨fun h => hn ((hout' ρ).mp h), hN⟩
+    · have hρ := hancestor hS
+      rw [Write.ownInitLfts_cons hwy] at ha
+      obtain ⟨hn, ℓ₁, q₀, q, w₁, rfl⟩ :=
+        hinv.hiddenPinnedPending ρ y hy ((hvis ρ hρ).mp hvisρ) a ha hah
+      obtain ⟨w', rfl⟩ := Write.mutBorrow_target_inv hwy
+      exact ⟨fun h => hn ((hout' ρ).mp h), ℓ₁, q₀, q, w', rfl⟩
   · -- pinned links: the new pinned borrow takes the link of the dead borrow it replaces
-    simp only [Env.consAnonList]
     unfold Env.PinnedLinks
     rw [hhid]
     have fwdMl {ρ : Path} {vis : Bool} {ℓ' : LoanId} {a₀ a : Lifetime} {f : BC.Value}
@@ -612,18 +653,8 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       simp [Value.pinSpineHead] at hy
   · -- frozen kill-steps: the pin only makes paths below it invisible, where every borrow was
     -- visible, hence has an initial lifetime that is neither hidden nor unfrozen outside
-    refine Env.frozenKillStepsHeld_zero.mpr ?_
-    simp only [Env.consAnonList]
     unfold Env.FrozenKillSteps
     rw [hhid]
-    have hout' : ∀ ρ : Path,
-        ((Ω.update π.pos root').OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ) := by
-      intro ρ
-      unfold Env.OutsideCurFrame
-      rw [Env.curFrame_bindings_length_update]
-    have hvis : ∀ ρ : Path, (∀ (e : PathElem) (S : PathElems), ρ ≠ π ++ (e :: S)) →
-        ((Ω.update π.pos root').VisiblePath ρ ↔ Ω.VisiblePath ρ) :=
-      fun ρ hρ => hw.visiblePath_iff ρ hρ
     have hπself : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := by
       intro e S he
       have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs he
@@ -696,10 +727,15 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     · by_cases hbelow : ∃ (e : PathElem) (S : PathElems), π_b = π ++ (e :: S)
       · obtain ⟨e, S, rfl⟩ := hbelow
         by_cases hvis₀ : Ω.VisiblePath (π ++ (e :: S))
-        · exfalso
-          rcases hcond with hα | ⟨hoc, hfr⟩
-          · exact hpin.not_hidden_of_visible hx₀ hvis₀ hα
-          · obtain ⟨y', u, hu, hvu⟩ := hvis₀
+        · rcases hcond with hα | ⟨hoc, hfr⟩
+          · -- a pending pin below the new one: dead, with the live form of `hnest`
+            obtain ⟨-, ℓ₁, q₀, q, w₁, he₁⟩ := hinv.hiddenPinnedPending _ _ hx₀ hvis₀ a₀
+              (by simp [Value.ownInitLfts]) hα
+            simp only [Value.mutBorrow.injEq] at he₁
+            obtain ⟨-, -, rfl, -, -, -⟩ := he₁
+            exact ⟨fun _ => hnest _ ℓ' a₀ p₀ p w hx₀ hvis₀ hα, fun hne => absurd rfl hne⟩
+          · exfalso
+            obtain ⟨y', u, hu, hvu⟩ := hvis₀
             have hu' : u = root₀ := by
               have : Ω.bindings[π.pos]? = some (BC.Binder.named y', u) := hu
               rw [hget] at this
@@ -726,13 +762,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
           hfold.imp_right fun hn hi => hn ((hw.insideFoldedHiding_iff _ hbelow).mpr hi)⟩
         exact ⟨fun hα => hn (hα.imp_right (hw.insideFoldedNotHiding_iff _ hbelow).mp), hs⟩
     · obtain ⟨w₀, rfl, hw₀, rfl⟩ := Write.cons_inv_mutBorrow hwy
-      have hρ : ∀ (e' : PathElem) (S' : PathElems), π_b ≠ π ++ (e' :: S') := by
-        intro e' S' he'
-        have h := congrArg Path.projs he'
-        simp only [Path.append_projs] at h
-        rw [h] at hS
-        have := congrArg List.length hS
-        simp at this
+      have hρ := hancestor hS
       have hread₀ : Read w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := by
         cases hy with
         | base hly hry =>
@@ -758,5 +788,43 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       · unfold HasType
         rw [hto₀]
         exact hs₀ ha
+
+/-- **Reorg-PinDeadMutableBorrow is simulated**: at a pin path of a named binding, pinning a dead
+    mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}` is an LLBCα reorganization that
+    keeps `sim_inv` and the BC view. -/
+theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hget : Ω.bindings[π.pos]? = some (.named x, root))
+    (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
+    (hpa : root.PinAlong π.projs)
+    (hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p)
+    (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c) Ω') :
+    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
+  have hpin : Ω.HiddenPinned := hinv.hiddenPinned
+  obtain ⟨hreorg, hinv', hto⟩ := hinv.toPending.pinDeadMutBorrow hget hm hpa hsub hw
+    (fun _ _ _ _ _ _ hr hv ha => absurd ha (hpin.not_hidden_of_visible hr hv))
+  refine ⟨hreorg, hinv'.toSimInvariant ?_, hto⟩
+  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
+  have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
+  have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
+  obtain ⟨hl', hwr, hΩ'⟩ := hw
+  rename_i root₀ root'
+  have hroot : root₀ = root := Option.some.inj (hl'.symm.trans hl)
+  subst hroot hΩ'
+  have hinit : root'.initLfts ⊆ root₀.initLfts := by
+    intro a ha
+    have h := hwr.initLfts_subset_new ha
+    simpa [Value.initLfts] using h
+  refine hpin.transport (fun a => by rw [hhid]) (fun y v hv => ?_)
+  rw [Env.bindings_update Ω π.pos root' hget] at hv
+  rcases List.mem_or_eq_of_mem_set hv with hv | hv
+  · exact ⟨v, hv, subset_rfl⟩
+  · simp only [Prod.mk.injEq] at hv
+    obtain ⟨hy, rfl⟩ := hv
+    injection hy with hy
+    subst hy
+    exact ⟨root₀, List.mem_of_getElem? hget, hinit⟩
 
 end BorrowCheck.LLBCA

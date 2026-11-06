@@ -11,6 +11,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldSubtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHide
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RenameInv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Unfold
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldSubtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealFit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LowerExposed
 
 @[expose] public section
 
@@ -62,7 +67,40 @@ private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Option.some.injEq] at he
       exact he ▸ hv
 
-theorem reorganization_subtype_sim {Δ : TyVarCtx}
+/-- **Policy P's pins before a retargeting** (G1), by induction on the number of dead mutable
+    borrows: while a dead mutable borrow with a hidden initial lifetime sits at a pin path of a
+    named binding, pin it; its premise is the live form of `frozen_kill_steps` (the borrow is
+    dead, and invisible by `hidden_pinned`). The BC view is unchanged. -/
+theorem pin_hidden_dead_aux {Δ : TyVarCtx} {Γ : BC.LftCtx} :
+    ∀ (n : Nat) (Ω : Env), Ω.deadMbCount = n → Env.SimInvariant D Δ Γ [] Ω →
+      ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
+        Ω₁.HiddenDeadPinned Value.PinAlong := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+  intro Ω hn hinv
+  by_cases hdone : Ω.HiddenDeadPinned Value.PinAlong
+  · exact ⟨Ω, .refl, hinv, rfl, hdone⟩
+  · simp only [Env.HiddenDeadPinned, not_forall, not_not] at hdone
+    obtain ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hα₀⟩ := hdone
+    have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
+    have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hrr
+    have hp : Ω.HiddenPinned := hinv.hiddenPinned
+    obtain ⟨hnv, hprem⟩ := Env.frozenKillPremise_of_hidden (Γ := Γ) hp hr hα₀
+    have hfks : Env.FrozenKillSteps D Δ Γ Ω := hinv.frozenKillSteps.1
+    have hsub : BC.Subtype D Δ.toBC (Γ.extend Ω.hidden []) ∅ v_c.toBC τ_p :=
+      (hfks π ℓ α₀ none τ_p_0 τ_p v_c ⟨hr, hnv, hprem, .inl rfl⟩).1 (.inl rfl)
+    obtain ⟨out, hwv⟩ := read_write_exists hrr (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+    have hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p v_c.toBC v_c)
+        (Ω.update π.pos out) := .base hl hwv rfl
+    obtain ⟨hr₁, hinv₁, hto₁⟩ := hinv.pinDeadMutBorrow hget hrr hpa hsub hw
+    have hlt' := EnvWrite.deadMbCount_pin hget hrr hw
+    obtain ⟨Ω₁, hr₂, hinv₂, hto₂, hpin₂⟩ := ih _ (hn ▸ hlt') _ rfl hinv₁
+    exact ⟨Ω₁, hr₁.trans hr₂, hinv₂, hto₂.trans hto₁, hpin₂⟩
+
+/-- **A retargeting as a reorganization**: policy P's pins (`pin_hidden_dead_aux`), then the
+    retargeting of the pinned environment (`Env.exists_retargeted_subtype_pinned`). -/
+theorem Env.exists_retargeted_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -71,7 +109,23 @@ theorem reorganization_subtype_sim {Δ : TyVarCtx}
     ∃ Ω',
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  exact Env.exists_retargeted_sim hinv hsub hall hD
+  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hpin₁⟩ := pin_hidden_dead_aux _ Ω rfl hinv
+  obtain ⟨Ω', -, hsubtype, hinv', hto⟩ :=
+    Env.exists_retargeted_subtype_pinned hinv₁ hpin₁ (hto₁ ▸ hsub) hall hD
+  exact ⟨Ω', hr₁.trans (.single (DirectReorg.subtype rfl hsubtype
+    hinv'.core.wellFormedAndLive.allLive)), hinv', hto⟩
+
+/-- **Reorg-Subtype is simulated** (`Env.exists_retargeted_sim`). -/
+theorem reorganization_subtype_sim {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hD : D.WellFormed) :
+    ∃ Ω',
+      Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
+      Ω'.toBC = Ω_r' :=
+  Env.exists_retargeted_sim hinv hsub hall hD
 
 private theorem bindings_toBC_closed {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
@@ -460,6 +514,305 @@ private theorem env_symbols_lifetimes_commute (σ : SymbolId → SymbolId)
   intro p hp
   exact congrArg (fun v => (p.1, v)) (symbols_lifetimes_commute σ ρ p.2)
 
+/-- **The BC subtyping that ends a reveal.** After the normalization `ρ` (which fixes the
+    lifetimes of `Γ`) and the plain unfold, the LLBCα view is a BC subtype of BC's Reorg-Unfold
+    result in `Γ ∪ {γ⃗, ∅}`: elsewhere the two differ only in layout annotations renamed by
+    `ρ`; at the place, the fields' views are subtypes of the declared field types (the field
+    typing of the folded value, which only needs the lifetimes it mentions). -/
+theorem unfold_bcEnvSubtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₀ Ω₁ : Env}
+    {ρ : Lifetime → Lifetime} {η : Equiv.Perm SymbolId} {p : BC.Place} {i_r i_l : Nat}
+    {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)}
+    {τs τs₁ : List BC.Value} {υs : List Value} {γs : List Lifetime} {φ : Bool} {c : Nat}
+    {Ω_r' : BC.Env} (hD : D.WellFormed)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv₀ : Env.SimInvariant D Δ Γ [] Ω₀)
+    (hview : Ω₀.toBC = (Ω.substLifetimes ρ).toBC)
+    (hρΓ : ∀ a ∈ Γ.lifetimes, ρ a = a)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut
+      (.adt T (αs.map BC.LftVar.ofOpt) τs) ⟨i_r, Pi⟩)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) ⟨i_r, Pi⟩
+      (.cons T c τs (T_d.fieldTypes c αs τs (γs.map some))) Ω_r')
+    (hτ₁ : τs₁.map (BC.Value.substSymbols η) = τs.map (BC.Value.substLifetimes ρ))
+    (hpl₁ : Place Γ Ω₀ p .mut (.adt T c false (some αs) τs₁ υs γs none φ)
+      ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    (hm₁ : Ω₀.MutablePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩
+      (.adt T c false (some αs) τs₁ υs γs none φ))
+    (hu₁ : Ω₀.UnfoldedPath ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    (hγh : ∀ a ∈ γs, a ∈ Ω₀.hidden)
+    (hw₁ : EnvWrite Ω₀ ⟨i_l, BC.PathElems.toLLBCA Pi⟩
+      (.adt T c true none τs₁ υs [] none false) Ω₁) :
+    BC.EnvSubtype D Δ.toBC (Γ.extend γs []) (Ω₁.toBCWithSymbols η) Ω_r' := by
+  have hcons : ∀ E : Env, Env.consAnonList [] E = E := fun _ => by simp [Env.consAnonList]
+  have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons Ω ▸ hinv.core.wellFormedAndLive
+  have hhw : Env.HiddenWf Γ Ω := hcons Ω ▸ hinv.hiddenWf
+  have hw₀ : Env.WellFormedAndLive D Δ Γ Ω₀ :=
+    hcons Ω₀ ▸ hinv₀.core.wellFormedAndLive
+  have hcc₀ : Ω₀.ClosedCycles :=
+    hcons Ω₀ ▸ hinv₀.closedCycles
+  have hXwf : ∀ q ∈ (Ω.toBCWithSymbols η).bindings, q.2.WellFormed D Δ.toBC := fun q hq =>
+    BC.Value.WellFormed.iff_closed_L.mpr
+      ⟨bindings_toBCWithSymbols_closed hw η q hq, bindings_toBCWithSymbols_wellFormed hw η q hq⟩
+  have hYwf : ∀ q ∈ (Ω₀.toBCWithSymbols η).bindings,
+      q.2.WellFormed D Δ.toBC := fun q hq =>
+    BC.Value.WellFormed.iff_closed_L.mpr
+      ⟨bindings_toBCWithSymbols_closed hw₀ η q hq, bindings_toBCWithSymbols_wellFormed hw₀ η q hq⟩
+  have hLEv : ∀ τ : BC.Value, τ.WellFormed D Δ.toBC → τ.AllValidLifetimes Γ →
+      BC.Value.LayoutEquivalent D (τ.substLifetimes ρ) τ := by
+    intro τ hτw hτv
+    have h := BC.Value.layoutEquivalent_substLifetimes_agree hD (τ.size + 1) τ
+      (Nat.lt_succ_self _) hτw.toLayout ρ id (fun a ha =>
+        hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (BC.Value.lifetimes_allLive hτv a ha)))
+    rwa [BC.Value.substLifetimes_id] at h
+  -- the normalized view is layout-equivalent to the view
+  have hYX : BC.Env.LayoutEquivalent D (Ω₀.toBCWithSymbols η)
+      (Ω.toBCWithSymbols η) := by
+    have hYeq : Ω₀.toBCWithSymbols η =
+        (Ω.toBCWithSymbols η).substLifetimes ρ := by
+      simp only [Env.toBCWithSymbols, hview, Env.toBC_substLifetimes]
+      exact env_symbols_lifetimes_commute (⇑η) ρ Ω.toBC
+    rw [hYeq]
+    unfold BC.Env.LayoutEquivalent
+    simp only [BC.Env.substLifetimes]
+    rw [List.forall₂_map_left_iff]
+    refine List.forall₂_same.mpr fun q hq => ⟨rfl, hLEv q.2 (hXwf q hq) ?_⟩
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+    exact (allValidLifetimes_substSymbols η Γ r.2).mpr (bindings_toBC_allValid hw hhw r hr)
+  have hadtV : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedV D Δ.toBC :=
+    Call.envAccess_wellFormed (fun q hq => (hXwf q hq).toV) hacc
+  have hva := BC.Value.AllValidLifetimes_adt.mp (access_toBCWithSymbols_valid η hw hhw hacc)
+  obtain ⟨⟨U_d, hU, -, hτlen⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hadtV
+  obtain rfl := hT.unique hU
+  have hτwf : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC := fun τ hτ => (hargs τ hτ).toWF
+  have hcompat := bcCons_adt_compat (n := c) (γs := γs.map some) hD hT hc hadtV
+  obtain ⟨υ, haccY, hυLE⟩ := hYX.access hacc
+  obtain ⟨W, hwW, hWLE⟩ := hYX.write (.refl rfl) hwrite
+  obtain ⟨Z, hwZ⟩ := bcEnvWrite_exists
+    ((Value.adt T c true none τs₁ υs [] none false).toBCWithSymbols η) hwW
+  have hZ : Ω₁.toBCWithSymbols η = Z :=
+    envWrite_toBC_of_namespace η.injective hpl₁ haccY hw₁ hwZ rfl hcc₀ hm₁ hu₁
+  rw [hZ]
+  refine bcEnvSubtype_trans (bcEnvSubtype_of_access_write_congr haccY hwZ hwW ?_) ?_
+  · -- the folded value's field typing, in the normalized environment
+    have hr₁ := place_envRead hpl₁
+    obtain ⟨root, hlook, -⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
+        Read root (BC.PathElems.toLLBCA Pi) (.adt T c false (some αs) τs₁ υs γs none φ) := by
+      cases hr₁ with
+      | base hl hrd => exact ⟨_, hl, hrd⟩
+    obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+    have hfw := (hw₀.bindingsWf (b, root) hmem).mutRead (hm₁ root hlook)
+    obtain ⟨T_d', hT', -, -, hτl₁, -, -, -, hlen, -, hty, hvs, hτs₁⟩ := hfw
+    obtain rfl := hT.unique hT'
+    simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, forall_const] at hlen hty
+    have hlenτ₁ : τs₁.length = τs.length := by
+      simpa using congrArg List.length hτ₁
+    have hτ₁get : ∀ j (hj : j < τs₁.length),
+        τs₁[j].substSymbols η = (τs[j]'(hlenτ₁ ▸ hj)).substLifetimes ρ := by
+      intro j hj
+      have h := congrArg (fun l => l[j]?) hτ₁
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hj,
+        List.getElem?_eq_getElem (hlenτ₁ ▸ hj), Option.map_some, Option.some.injEq] at h
+      exact h
+    -- the declared field types: those of the folded value, and BC's
+    have hfT₁wf := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := c) (αs := αs)
+      (γs := γs.map some) hD hT hτl₁.symm hτs₁
+    have hρτwf : ∀ v ∈ τs.map (BC.Value.substLifetimes ρ), v.WellFormed D Δ.toBC := by
+      intro v hv
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hv
+      exact (hτwf τ hτ).substLifetimes ρ
+    have hfTwf := BC.TypeDecl.fieldTypes_wellFormed_of_args (n := c) (αs := αs)
+      (γs := γs.map some) hD hT hτlen hτwf
+    have hok : BC.SubstWfOk D T_d Δ.toBC τs₁ (τs₁.map (BC.Value.substSymbols η)) := by
+      refine ⟨hD, hτl₁.symm, by simpa only [List.length_map] using hτl₁.symm,
+        fun v hv => (hτs₁ v hv).toL, ?_, ?_, fun v hv => (hτs₁ v hv).closed, ?_⟩
+      · intro v hv
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+        exact (hτs₁ u hu).toL.substSymbols (BC.Value.ClosedIn.toLCv (hτs₁ u hu).closed) η
+      · rw [List.map_map]
+        apply List.map_congr_left
+        intro v hv
+        exact ((hτs₁ v hv).toL.compat_substSymbols
+          (BC.Value.ClosedIn.toLCv (hτs₁ v hv).closed) η).toShape
+      · intro v hv
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+        exact BC.Value.ClosedIn.substSymbols η (hτs₁ u hu).closed
+    intro Α
+    apply BC.Subtype.of_empty_alpha
+    simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols, List.map_map]
+    refine .cons rfl rfl (by simp [hlenτ₁]) (fun j hj => ?_)
+      (by simp [hlen, BC.TypeDecl.length_fieldTypes]) (fun k hk => ?_)
+    · have h₁ := (hτs₁ _ (List.getElem_mem hj)).toL.compat_substSymbols
+        (BC.Value.ClosedIn.toLCv (hτs₁ _ (List.getElem_mem hj)).closed) η
+      rw [hτ₁get j hj] at h₁
+      exact h₁.trans ((hτwf _ (List.getElem_mem _)).compat_substLifetimes ρ).symm
+    · simp only [List.length_map] at hk
+      simp only [List.getElem_map, Function.comp_apply]
+      have hk₁ : k < (T_d.fieldTypes c αs τs₁ (γs.map some)).length := hlen ▸ hk
+      have hk₂ : k < (T_d.fieldTypes c αs τs (γs.map some)).length := by
+        simpa [BC.TypeDecl.length_fieldTypes] using hk₁
+      have hυk := Values.WellFormed.getElem hvs k hk
+      have h₁ := hty k hk hk₁
+      simp only [BC.LftCtx.kill] at h₁
+      -- move the field typing to `Γ ∪ {γ⃗, ∅}`
+      have h₂ : BC.Subtype D Δ.toBC (Γ.extend γs []) ∅ υs[k].toBC
+          (T_d.fieldTypes c αs τs₁ (γs.map some))[k] := by
+        refine BC.Subtype.keep (F := (Γ.extend Ω₀.hidden []).live ∪
+          (υs[k].toBC.lifetimes ∪ (T_d.fieldTypes c αs τs₁ (γs.map some))[k].lifetimes)) hD
+          Finset.subset_union_left
+          (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr
+            (BC.LftCtx.mem_extend_nil_constraints.mp hc))
+          (fun x _ hn hl => hn ?_) (fun _ hβ => by simp at hβ)
+          (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_left _ hx))
+          (fun _ hx => Finset.mem_union_right _ (Finset.mem_union_right _ hx))
+          hυk.toBC hυk.toBC_closed (hfT₁wf k hk₁).closed h₁
+        rcases (BC.LftCtx.extend_nil_live Γ γs x).1 hl with h | h
+        · exact (BC.LftCtx.extend_nil_live Γ _ x).2 (.inl h)
+        · exact (BC.LftCtx.extend_nil_live Γ _ x).2 (.inr (hγh x h))
+      have h₃ := BC.Subtype.substSymbols_of_compatRec hD
+        (fun hw hl => hw.compat_substSymbols hl η) h₂ hυk.toBC hυk.toBC_closed
+        (hfT₁wf k hk₁).closed
+      -- the declared field types of the folded value are BC's, up to layout
+      have hLE₁ := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent η hok hT hc
+        (αs := αs) (γs := γs.map some) k hk₁
+      have hLE₂ := BC.TypeDecl.fieldTypes_layout_args (n := c) (αs := αs) (γs := γs.map some)
+        (ts := τs₁.map (BC.Value.substSymbols η)) (us := τs) hD hT (by simpa using hτl₁.symm)
+        (by simp [hlenτ₁])
+        (fun v hv => by
+          obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+          exact ((hτs₁ u hu).substSymbols η).toV)
+        (fun v hv => (hτwf v hv).toL) (fun i hi => by
+          simp only [List.length_map] at hi
+          simp only [List.getElem_map]
+          rw [hτ₁get i hi]
+          exact hLEv _ (hτwf _ (List.getElem_mem _)) (hva.2 _ (List.getElem_mem _)))
+        k (by simpa [BC.TypeDecl.length_fieldTypes] using hk₁)
+      have hLE := hLE₁.trans hLE₂
+      exact BC.Subtype.trans h₃
+        (hLE.subtype hD Δ.toBC _ ∅ ((hfT₁wf k hk₁).substSymbols η) (hfTwf k hk₂)).1
+  · have hRwf := Call.envWrite_wellFormed hD hwrite (Call.envAccess_read hacc)
+      (fun q hq => (hXwf q hq).toV) hcompat
+    have hυwf := (Call.envAccess_wellFormed (fun q hq => (hYwf q hq).toV) haccY).toWF
+    have hWwf := Call.envWrite_wellFormed hD hwW (Call.envAccess_read haccY)
+      (fun q hq => (hYwf q hq).toV) (hcompat.trans (hυLE.compat hυwf hadtV.toWF).symm)
+    exact bcEnvSubtype_of_layoutEquivalent hD hWLE (fun q hq => (hWwf q hq).toWF)
+      (fun q hq => (hRwf q hq).toWF)
+
+/-- **The simulation of a reveal** (Reorg-Unfold, Eval-Match-Adt) of the folded value read at a
+    BC place reached with `mut`, at its constructor `n`, under BC's fresh names `γ⃗`:
+    Reorg-SubstLifetimes renames the hidden lifetimes to `γ⃗` (`reveal_normalize`), policy P
+    prepares the fields (`reveal_prepare`), the constructor application with the same fields is
+    written at the same path (`unfold_plain_sim` keeps `sim_inv` in `Γ ∪ {γ⃗, ∅}`), and the LLBCα
+    view is a BC subtype of BC's result (`unfold_bcEnvSubtype`), whose lifetimes are valid. -/
+theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm SymbolId}
+    {p : BC.Place} {i_r i_l n : Nat} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {υs : List Value}
+    {ηs γs : List Lifetime} {φ : Bool} {Ω_r' : BC.Env} (hD : D.WellFormed)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut
+      (.adt T (αs.map BC.LftVar.ofOpt) τs) ⟨i_r, Pi⟩)
+    (hT : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hpl : Place Γ Ω p .mut
+      (.adt T n false (some αs) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ)
+      ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    (hm : Ω.MutablePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩
+      (.adt T n false (some αs) (τs.map (BC.Value.substSymbols η.symm)) υs ηs none φ))
+    (hu : Ω.UnfoldedPath ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    (hbot : PathElem.bot ∉ BC.PathElems.toLLBCA Pi) (hnd : ηs.Nodup)
+    (hfresh : BC.Fresh ηs.length γs Γ.lifetimes)
+    (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) ⟨i_r, Pi⟩
+      (.cons T n τs (T_d.fieldTypes n αs τs (γs.map some))) Ω_r') :
+    ∃ (Ω₀ Ω₁ : Env) (τs₁ : List BC.Value) (υs₀ : List Value) (φ₀ : Bool),
+      Reorg D Δ Γ Ω Γ Ω₀ ∧ Env.SimInvariant D Δ Γ [] Ω₀ ∧
+      Place Γ Ω₀ p .mut (.adt T n false (some αs) τs₁ υs₀ γs none φ₀)
+        ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
+      Ω₀.MutablePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩
+        (.adt T n false (some αs) τs₁ υs₀ γs none φ₀) ∧
+      Ω₀.UnfoldedPath ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
+      EnvWrite Ω₀ ⟨i_l, BC.PathElems.toLLBCA Pi⟩ (.adt T n true none τs₁ υs₀ [] none false) Ω₁ ∧
+      Env.SimInvariant D Δ (Γ.extend γs []) [] Ω₁ ∧
+      BC.EnvSubtype D Δ.toBC (Γ.extend γs []) (Ω₁.toBCWithSymbols η) Ω_r' ∧
+      BC.Env.AllValidLifetimes (Γ.extend γs []) Ω_r' ∧
+      (∀ Γ₀ : BC.LftCtx, (∀ a ∈ Γ₀.frozen, a ∈ Γ.lifetimes) →
+        (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
+        ∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
+  have hva := BC.Value.AllValidLifetimes_adt.mp (access_toBCWithSymbols_valid η hw hhw hacc)
+  -- BC's result has valid lifetimes in `Γ ∪ {γ⃗, ∅}`
+  have hall : BC.Env.AllValidLifetimes (Γ.extend γs []) Ω_r' := by
+    have hΓγ : ∀ a, BC.LftLive Γ a → BC.LftLive (Γ.extend γs []) a :=
+      fun a ha => (BC.LftCtx.extend_nil_live _ _ a).mpr (.inl ha)
+    have hroot : BC.Env.AllValidLifetimes (Γ.extend γs []) (Ω.toBCWithSymbols η) := by
+      intro q hq
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+      exact BC.Value.AllValidLifetimes.monoLive hΓγ
+        ((allValidLifetimes_substSymbols η Γ r.2).mpr (bindings_toBC_allValid hw hhw r hr))
+    have hnew : (BC.Value.cons T n τs
+        (T_d.fieldTypes n αs τs (γs.map some))).AllValidLifetimes (Γ.extend γs []) :=
+      BC.Value.AllValidLifetimes_cons.mpr fun υ hυ =>
+        BC.TypeDecl.fieldTypes_allLive hD hT
+          (fun α hα => by
+            have h := BC.LftLiveOptV_ofOpt.mp (hva.1 _ (List.mem_map_of_mem hα))
+            cases α with
+            | none => trivial
+            | some a => exact hΓγ a h)
+          (fun τ hτ => BC.Value.AllValidLifetimes.monoLive hΓγ (hva.2 τ hτ)) n
+          (fun γ hγ => by
+            obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hγ
+            exact (BC.LftCtx.extend_nil_live _ _ a).mpr (.inr ha)) hυ
+    exact bcEnvWrite_allValid hwrite hroot hnew
+  -- the normalization
+  obtain ⟨ρ, hinjρ, hρΓ, hΓρ, hmap, hr₁, hinvn, -⟩ :=
+    reveal_normalize hinv (place_envRead hpl) hnd hfresh
+  have hpl₁ := Place.substLifetimes_of_injective ρ hinjρ hΓρ hpl
+  simp only [Value.substLifetimes, Option.map_some, Option.map_none, hmap] at hpl₁
+  have hm₁ := Env.mutablePath_substLifetimes ρ hm
+  simp only [Value.substLifetimes, Option.map_some, Option.map_none, hmap] at hm₁
+  have hu₁ := Env.unfoldedPath_substLifetimes ρ hu
+  have hαρ : (αs.map fun α => α.map ρ) = αs := by
+    conv_rhs => rw [← List.map_id αs]
+    apply List.map_congr_left
+    intro α hα
+    have h := BC.LftLiveOptV_ofOpt.mp (hva.1 _ (List.mem_map_of_mem hα))
+    cases α with
+    | none => rfl
+    | some a => simp [hρΓ a (BC.LftCtx.live_sub_lifetimes _ a h)]
+  rw [hαρ] at hpl₁ hm₁
+  have hτ₁ : ((τs.map (BC.Value.substSymbols η.symm)).map
+      (BC.Value.substLifetimes ρ)).map (BC.Value.substSymbols η) =
+      τs.map (BC.Value.substLifetimes ρ) := by
+    simp only [List.map_map]
+    apply List.map_congr_left
+    intro τ _
+    simp only [Function.comp_apply]
+    rw [symbols_lifetimes_commute, substSymbols_perm_symm]
+  -- policy P
+  obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, -, hvars₀⟩ :=
+    reveal_prepare hinvn hpl₁ hm₁ hu₁ hbot
+  -- the plain unfold
+  obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
+      Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some αs)
+        ((τs.map (BC.Value.substSymbols η.symm)).map (BC.Value.substLifetimes ρ)) υs₀ γs none
+          φ₀) := by
+    cases place_envRead hpl₀ with
+    | base hl hrd => exact ⟨_, hl, hrd⟩
+  obtain ⟨out, hwv⟩ := read_write_exists hrd (.adt T n true none
+    ((τs.map (BC.Value.substSymbols η.symm)).map (BC.Value.substLifetimes ρ)) υs₀ [] none false)
+  have hw₁ : EnvWrite Ω₀ ⟨i_l, BC.PathElems.toLLBCA Pi⟩ (.adt T n true none
+      ((τs.map (BC.Value.substSymbols η.symm)).map (BC.Value.substLifetimes ρ)) υs₀ [] none false)
+      (Ω₀.update i_l out) := .base hl hwv rfl
+  have hγh : ∀ a ∈ γs, a ∈ Ω₀.hidden := fun a ha =>
+    (place_envRead hpl₀).hidden_subset a (by simp [Value.hidden, ha])
+  have hsub := unfold_bcEnvSubtype hD hinv hinv₀ (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
+    hpl₀ hm₀ hu₀ hγh hw₁
+  refine ⟨Ω₀, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
+    unfold_plain_sim hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂, hsub, hall, ?_⟩
+  intro Γ₀ hΓ₀ hv
+  exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁
+    (BC.PathElems.var_not_mem_toLLBCA Pi)
+    (hvars₀ Γ₀ (Env.varsFrozen_substLifetimes_perm ρ (fun a ha => hρΓ a (hΓ₀ a ha)) hv))
+
 /-- One BC reorganization step, simulated in LLBCα. -/
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
@@ -522,17 +875,28 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
           (bcEnvSubtype_of_access_write hacc hwrite
             (bcUnfold_nil_subtype hT hone hex (by simpa using hlenα.symm)))
           (bcEnvWrite_allValid hwrite hroot hnew) hD
-      · /- TODO(selfref): Reorg-Unfold of a structure with existential lifetimes. The reveal's
-           renaming is handled by `unfold_reveal_reduce` (Reorg/RenameInv: Reorg-SubstLifetimes
-           mapping `η⃗` to BC's `γ⃗`, then LLBCα Reorg-Unfold with `η⃗ = γ⃗`, identity renaming), so
-           no equivariance of `sim_inv` under `ρ · Ω` is needed. Missing: (i) the LLBCα value
-           at the BC place is a folded ADT `Adt(T, 0, false, αs, τs, υs, η⃗, ∅, φ)`
-           (`access_toBC_mut_supported_of_namespace`; excluded: a hidden `SL`/`RL`/`CRL` wrapper
-           whose BC view is the ADT); (ii) `sim_inv` in `Γ ∪ {γ⃗, ∅}` after the plain unfold
-           write (the reverse of `fold_hide_sim`; the newly visible borrows must have their
-           initial lifetimes unhidden or be pinned first, policy P fix (a)); (iii) Reorg-Subtype
-           from the normalized fields and layouts to BC's `fieldTypes(0, αs, τs, γ⃗)`. -/
-        sorry
+      · /- A reveal (`reveal_sim`), followed by Reorg-Subtype to BC's field types. -/
+        subst hΓ
+        obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
+        have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
+          Ω.toBCWithSymbols_congr_of_symbols hη
+        rw [← hinput] at hacc hwrite
+        obtain ⟨i_r, Pi⟩ := π
+        obtain ⟨i_l, c, υs, ηs, φ, hc, hpl, hm, hu, hbot, hnd, hlenη⟩ :=
+          unfold_transfer η hinv hacc hT
+        obtain rfl : c = 0 := by omega
+        obtain ⟨Ω₀, Ω₁, τs₁, υs₀, φ₀, hr₀, -, hpl₀, -, -, hw₁, hinv₁, hsub, hall, -⟩ :=
+          reveal_sim hD hinv hacc hT hc hpl hm hu hbot hnd (hlenη ▸ hfresh) hwrite
+        have hγΓ : ∀ γ ∈ γs, γ ∉ Γ.lifetimes := by
+          intro γ hγ hΓm
+          have hm' : γ ∈ γs.toFinset ∩ Γ.lifetimes :=
+            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ, hΓm⟩
+          rw [hfresh.2.2] at hm'
+          exact Finset.notMem_empty γ hm'
+        have hun := unfold_step (Δ := Δ) hpl₀ hT hone hfresh.2.1 hγΓ hw₁
+        obtain ⟨Ω₂, hr₂, hi₂, hs₂⟩ :=
+          reorganization_subtype_simWithSymbols η.injective hinv₁ hsub hall hD
+        exact ⟨Ω₂, (hr₀.tail hun).trans hr₂, hi₂, hs₂⟩
   | @forgetMutBorrow p π β τ_p τ_c n Pis γss τs υs υs' H hacc hlenPi hlenγ hlenτ hlenυ hlenυ'
       h0 hH hsteps hnd hlive hfrz hβ hcons hdisj hend hkill hforg hwrite hΓ hvalid =>
       by_cases hHe : H = ∅
@@ -544,17 +908,26 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         exact reorganization_subtype_simWithSymbols hinjective hinv
           (bcForget_nil_envSubtype hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hsteps hkill hforg
             hwrite) hvalid hD
-      · /- TODO(selfref): Reorg-Forget-MutableBorrow hiding `H ≠ ∅`: LLBCα
-           Reorg-Forget-MutableBorrow folds only the constructors with existential lifetimes
-           (`reports/bc3-w1-r1.md`), so BC's folds with `γ⃗_k = []` must first be realized as
-           LLBCα subtyping of the current in `kill(Γ, β)`; then the pins of policy P (premise
-           from `H ≠ ∅ ⇒ endable(Γ, Ω)`), `frozen_kill_steps` for the MBs left below the bottom
-           (its forgettability), and the move of the invariant to `kill(Γ, H)` (P1, P5). Since
-           the live-form clause is restricted to folded values visible up to folded values, the
-           bottom's folded values no longer ask the live form of live borrows (CE-L1); the
-           `frozen_kill_steps` part needs the same row lemmas as `fold_hide_frozenKillSteps_new`
-           (`reports/bc3-fks-rows.md`, § Reorg-Forget-MutableBorrow), with `ζ = β` in the side
-           obligation `Γ ∪ {η⃗, {ζ ≤ η}} → Γ ∪ hidden`. -/
+      · -- the hidden lifetimes satisfy the side conditions of a hide: move to the base context
+        -- and apply the pins of policy P, as for Reorg-Fold
+        have hh : HideCtx Γ γss.flatten :=
+          ⟨by rw [← hH]; exact hlive, by rw [← hH]; exact hfrz, by rw [← hH]; exact hcons⟩
+        obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hdvp⟩ :=
+          fold_hide_pins hinjective hh (hinv.equiv hh.le_base hh.base_le) (hend hHe)
+        have heq : DirectReorg D Δ Γ Ω (hideBase Γ γss.flatten) Ω :=
+          .equiv hh.le_base hh.base_le rfl
+        /- TODO(selfref): Reorg-Forget-MutableBorrow hiding `H ≠ ∅`, after the pins (`Ω₁`,
+           `hdvp`, in `hideBase(Γ, H)`). Available: `FoldValue.of_bcFold` (BC Fold-Cons as LLBCα
+           Fold-Value at the anchor `ζ = β`, fields typed in `kill(Γ, β)`), `Env.ForgetRoute`
+           and `FoldEvidence.lean` for `frozen_kill_steps` below the new bottom. Missing: (1)
+           BC's folds with `γ⃗_k = []` (LLBCα Reorg-Forget-MutableBorrow folds only constructors
+           with existential lifetimes, `reports/bc3-w1-r1.md`) realized as LLBCα subtyping of
+           the borrow's current in `kill(Γ, β)`, which no LLBCα reorganization performs below a
+           live borrow; (2) the transfer of the fold paths (`fold_path`, reads and writes in the
+           content, as `fold_transfer` does at a place); (3) the move of `sim_inv` to
+           `kill(Γ, H)` (as `fold_hide_sim`), with `frozen_kill_steps` for the borrows of the
+           bottom's folded values, whose anchor is `β` (anchor design under study,
+           `reports/bc3-anchor-order.md`). -/
         sorry
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ

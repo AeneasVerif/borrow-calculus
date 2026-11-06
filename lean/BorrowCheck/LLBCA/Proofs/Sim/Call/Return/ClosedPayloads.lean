@@ -361,9 +361,9 @@ theorem ReorgEnd.Checked.var_payload_property
   induction h with
   | refl => exact ⟨hclosed, hp⟩
   | tail hprefix hlast ih =>
-      exact ⟨hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.1
+      exact ⟨hlast.2.2.1.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.1
           Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc),
-        hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.2 hstable
+        hlast.2.2.1.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.2 hstable
           hstableErase⟩
 
 end BorrowCheck.LLBCA

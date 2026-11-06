@@ -2597,7 +2597,8 @@ private theorem Env.ReorgInvariant.hardCovered_endableEvidence {Δ : TyVarCtx}
       root.HardCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) →
       Read root P target →
       ¬ target.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
-      target.EndableEvidence D Δ Γ (Γ.extend Ω.hidden []) Alpha := by
+      target.EndableEvidence D Δ Γ (Γ.extend Ω.hidden []) Alpha ∨
+        target.KillStepCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) := by
   induction P with
   | nil =>
       intro pos π root target henv hcov hread hhard
@@ -2613,24 +2614,49 @@ private theorem Env.ReorgInvariant.hardCovered_endableEvidence {Δ : TyVarCtx}
       subst heq
       cases hcov with
       | source hsub hend hvalid =>
-          exact .source rfl (Or.inl ⟨∅, _, hsub, hend,
-            hvalid.mono (fun _ h => BC.LftCtx.live_extend_nil (Finset.mem_filter.mp h).1)⟩)
+          exact .inl (.source rfl (Or.inl ⟨∅, _, hsub, hend,
+            hvalid.mono (fun _ h => BC.LftCtx.live_extend_nil (Finset.mem_filter.mp h).1)⟩))
+      | forgettable hf => exact .inl (.source rfl (Or.inr (Or.inl ⟨_, _, hf⟩)))
       | node hh _ => exact absurd hh hhard
+      | killStep hv hk hw => exact .inr (.inl ⟨_, _, _, _, _, _, hv, hk, hw⟩)
+      | resKillStep hv hk hf => exact .inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, _, hv, hk, hf⟩))
+      | cyclicResKillStep hv hk hf => exact .inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, hv, hk, hf⟩))
   | cons e Q ih =>
       intro pos π root target henv hcov hread hhard
       obtain ⟨c, hc, hrest⟩ := Read.cons_iff.mp hread
       cases hcov with
       | source hsub hend hvalid =>
-          exact hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
+          exact .inl (hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
             (extend_nil_frozen_subset _ _) henv
             (Env.wellFormed_read_at hinv.wellFormed.bindingsWf henv hinv.wellFormed.declsWf)
             (hinv.allValid.read henv)
             (.source rfl (Or.inl ⟨∅, _, hsub, hend,
               hvalid.mono (fun _ h => BC.LftCtx.live_extend_nil (Finset.mem_filter.mp h).1)⟩))
-            hread
+            hread)
+      | forgettable hf =>
+          exact .inl (hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
+            (extend_nil_frozen_subset _ _) henv
+            (Env.wellFormed_read_at hinv.wellFormed.bindingsWf henv hinv.wellFormed.declsWf)
+            (hinv.allValid.read henv) (.source rfl (Or.inr (Or.inl ⟨_, _, hf⟩))) hread)
       | node _ hch =>
           exact ih (henv.append (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)) (hch e c hc)
             hrest hhard
+      | killStep hv _ hw =>
+          subst hv
+          cases e with
+          | deref =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih (henv.append (Read.cons_iff.mpr ⟨_, (rfl : Value.childAt _ .deref = _), .base rfl rfl⟩)) hw hrest hhard
+          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | resKillStep hv _ _ =>
+          subst hv
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | cyclicResKillStep hv _ _ =>
+          subst hv
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
 
 /-- **The endable evidence available at a read of the current frame.**
 
@@ -2655,7 +2681,8 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
     (htarget : EnvRead Ω π target)
     (hcur : π.pos < Ω.curFrame.bindings.length)
     (hhard : ¬ target.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden [])) :
-    target.EndableEvidence D Δ Γ (Γ.extend Ω.hidden []) Alpha := by
+    target.EndableEvidence D Δ Γ (Γ.extend Ω.hidden []) Alpha ∨
+      target.KillStepCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) := by
   cases htarget with
   | @base root hlook hinner =>
       obtain ⟨binding, hget, hroot⟩ :=
@@ -2677,30 +2704,16 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
       cases binder with
       | named x =>
           rcases hinv.endable hmemCur with hend | hnh | hcov
-          · exact hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
+          · exact .inl (hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
               (extend_nil_frozen_subset _ _) hrootRead hrootWf hrootValid (.endable rfl hend)
-              hinner
+              hinner)
           · exact absurd (hnh.read hinner).hardHeadLive hhard
           · exact hinv.hardCovered_endableEvidence hrootRead hcov hinner hhard
       | anon =>
-          exact hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
+          exact .inl (hinv.read_endableEvidence (BC.Ctx.Le.extend_nil _ _)
             (extend_nil_frozen_subset _ _) hrootRead hrootWf hrootValid
             (.forgettable rfl (BC.Ctx.Le.extend_nil _ _)
-              (hinv.anonDroppable (b := .anon) (v := root) hmem rfl)) hinner
-
-private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : Path} {target : Value} {ℓ : LoanId}
-    (htarget : EnvRead Ω π target)
-    (hcur : π.pos < Ω.curFrame.bindings.length)
-    (hhard : ¬ target.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []))
-    (hshape : EndableTargetShape ℓ target) :
-    EndableTargetFact D Δ Γ (Γ.extend Ω.hidden []) Alpha ℓ target :=
-  (hinv.envRead_endableEvidence htarget hcur hhard).targetFact hinv.wellFormed.declsWf
-    (BC.Ctx.Le.extend_nil _ _) (Env.wellFormed_read_at hinv.wellFormed.bindingsWf htarget hinv.wellFormed.declsWf)
-    (hinv.allValid.read htarget) hshape
+              (hinv.anonDroppable (b := .anon) (v := root) hmem rfl)) hinner)
 
 /-- TODO(selfref): Q5 (BC-view agreement) and Q6 (outer frames). The endable source of the BC
     view of a value read in `Ω`, which the endable evidence gives in `kill(Γ, Α)` when the read
@@ -2718,7 +2731,9 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
       BC-invisible position whose lifetime was hidden at the call and revealed in the callee;
       `Env.ReorgInvariant` records no endability there. Missing: an outer-frame endability
       invariant (for mutable borrows, `frozen_kill_steps` carried through the phase; for
-      reserved loans and borrows, its analogue). -/
+      reserved borrows, the kill-step that their forgettable or folded context gives,
+      `reports/bc3-assess-res-fks.md`, consumed through `Value.HardCovered.resKillStep` in the
+      current frame; for reserved loans, its analogue). -/
 private theorem Env.ReorgInvariant.endableSource_hidden_selfref {Δ : TyVarCtx}
     {Γ Γv : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (_hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) {π : Path} {v : Value}
@@ -2738,6 +2753,27 @@ private theorem Env.ReorgInvariant.killSet_hidden {Δ : TyVarCtx}
   rw [BC.LftCtx.killSet_extend_nil hX (fun a ha => (Finset.mem_filter.mp ha).2),
     BC.LftCtx.killSet_filter_not_mem hX]
 
+/-- The evidence for a value read in `Ω` whose hard head `a` dies: its own kill-step
+    (`Value.KillStepCovered`), or an endable source of its BC view in `Ξh`. -/
+private theorem Env.ReorgInvariant.killCovered_or_source {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π : Path} {v : Value} {a : Lifetime} (hr : EnvRead Ω π v)
+    (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a))
+    (hnh : v.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
+      BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a) :
+    v.KillStepCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) ∨
+      BCValueEndableSource D Δ (Γ.extend Ω.hidden []) (Γ.extend Ω.hidden [])
+        (Alpha.filter (· ∉ Ω.hidden)) v.toBC := by
+  have hDw := hinv.wellFormed.declsWf
+  have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hDw
+  by_cases hcur : π.pos < Ω.curFrame.bindings.length
+  · rcases hinv.envRead_endableEvidence hr hcur (fun h => hd.not_live (hnh h)) with he | hk
+    · exact .inr (hinv.endableSource_hidden_selfref hr fun _ =>
+        he.toSource hDw hw (hinv.allValid.read hr))
+    · exact .inl hk
+  · exact .inr (hinv.endableSource_hidden_selfref hr fun h => absurd h hcur)
+
 /-- The dead-borrow facts of a value read in `Ω` whose lifetime `a` is dead in `Ξh`, in `Ξh`. -/
 private theorem Env.ReorgInvariant.deadBorrowH {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2745,16 +2781,16 @@ private theorem Env.ReorgInvariant.deadBorrowH {Δ : TyVarCtx}
     {π : Path} {v : Value} {a : Lifetime} (hr : EnvRead Ω π v)
     (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some a))
     (hnh : v.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden []) →
-      BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a) :
+      BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a)
+    (hks : v.KillStepCovered D Δ (Γ.killSet Alpha) ((Γ.killSet Alpha).extend Ω.hidden []) →
+      BCValueDeadBorrow D Δ ((Γ.killSet Alpha).extend Ω.hidden []) v.toBC) :
     BCValueDeadBorrow D Δ ((Γ.killSet Alpha).extend Ω.hidden []) v.toBC := by
   have hDw := hinv.wellFormed.declsWf
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hDw
-  have hs := fun hcur =>
-    (hinv.envRead_endableEvidence hr hcur (fun h => hd.not_live (hnh h))).toSource hDw hw
-      (hinv.allValid.read hr)
-  have h := (hinv.endableSource_hidden_selfref hr hs).deadBorrow hDw (hw.weak hDw).toBCWF
-    (hw.weak hDw).toBC_closed
-  rwa [hinv.killSet_hidden] at h
+  rcases hinv.killCovered_or_source hr hd hnh with hk | hs
+  · exact hks hk
+  · have h := hs.deadBorrow hDw (hw.weak hDw).toBCWF (hw.weak hDw).toBC_closed
+    rwa [hinv.killSet_hidden] at h
 
 private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2770,7 +2806,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
   cases res with
   | false => exact (hw.2.2.2.2.2.2.2.1 rfl).2
   | true =>
-      have hdb := hinv.deadBorrowH hr hd (fun h => h.1)
+      have hdb := hinv.deadBorrowH hr hd (fun h => h.1 rfl) (fun hk => (hk.elim rfl).elim)
       simp only [Value.toBC, BCValueDeadBorrow] at hdb
       obtain ⟨ht, hf⟩ := hdb.1
         (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
@@ -2787,7 +2823,18 @@ private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀)) :
     BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ (latestFuture p ts) f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf
-  have hdb := hinv.deadBorrowH hr hd (fun h => h.2.2)
+  have hdb := hinv.deadBorrowH hr hd (fun h => h.2) (fun hk => by
+    rcases hk with ⟨_, _, _, _, _, _, ⟨⟩, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, heq, hk, -⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, ⟨⟩, -⟩
+    cases heq
+    rw [BC.LftCtx.kill_eq_of_dead hd] at hk
+    cases res_b with
+    | false =>
+        simp only [Value.toBC, BCValueDeadBorrow]
+        exact fun _ => hk
+    | true =>
+        simp only [Value.toBC, BCValueDeadBorrow]
+        exact fun _ => hk)
   cases res_b with
   | false =>
       simp only [Value.toBC, BCValueDeadBorrow] at hdb
@@ -2805,7 +2852,13 @@ private theorem Env.ReorgInvariant.pending_cyclicResBorrow_return {Δ : TyVarCtx
     (hd : BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀)) :
     BC.Subtype D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) ∅ (latestFuture p ts) f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf
-  have hdb := hinv.deadBorrowH hr hd (fun h => h)
+  have hdb := hinv.deadBorrowH hr hd (fun h => h) (fun hk => by
+    rcases hk with ⟨_, _, _, _, _, _, ⟨⟩, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨⟩, -⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, heq, hk, -⟩
+    cases heq
+    rw [BC.LftCtx.kill_eq_of_dead hd] at hk
+    simp only [Value.toBC, BCValueDeadBorrow]
+    exact fun _ => hk)
   simp only [Value.toBC, BCValueDeadBorrow] at hdb
   exact hdb (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
 
@@ -2828,7 +2881,13 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
       (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
     HasType D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v τ_f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread hinv.wellFormed.declsWf
-  have hdb := hinv.deadBorrowH hread (.mem hα₀) (fun h => h)
+  have hdb := hinv.deadBorrowH hread (.mem hα₀) (fun h => h) (fun hk => by
+    rcases hk with ⟨_, _, _, _, _, _, heq, hk, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨⟩, -⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, ⟨⟩, -⟩
+    cases heq
+    rw [BC.LftCtx.kill_eq_of_dead (.mem hα₀)] at hk
+    simp only [Value.toBC, BCValueDeadBorrow]
+    exact fun _ => hk)
   simp only [Value.toBC, BCValueDeadBorrow] at hdb
   have hpromise : HasType D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ v τ_p :=
     hdb (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead (.mem hα₀) hw.1)
@@ -3201,7 +3260,7 @@ private theorem Env.ReorgInvariant.end_pinnedMutBorrow_dead_checked {Δ : TyVarC
       Ω₂.NoHardShrBorrow ((Γ.killSet Alpha).extend Ω₂.hidden []) :=
     hinv.preserve_giveBack_dead_of hnosb hborrow (.pinned τ_c) hloan hdisj hα₀ hfacts rfl
       hwrite_b hsequence hto_r hwf_r hendable_r hlinks_r hα'_l hwrite_l hstep hvalid₂ htarget₂
-  exact ⟨Ω₂, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep,
+  exact ⟨Ω₂, ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
     hpres.1, hpres.2, by omega, htarget₂⟩
 
 private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
@@ -3283,7 +3342,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hkillLive : ∀ {a : Lifetime}, BC.LftLive (Γ.killSet Alpha) a →
             BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) a :=
           fun h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl h)
-        refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep,
+        refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
           ?_, by rw [hctx']; exact hnosb', hstrict, htarget⟩
         have hlCutBC : cut.toBC.AllValidLifetimes (Γ.extend Ω.hidden []) :=
           toBC_allLive (hwCut.weak hinv.wellFormed.declsWf) hlCut rfl
@@ -3353,7 +3412,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         obtain ⟨hhidMem, hhw'⟩ := Env.HiddenWfEnd.reorgEnd_selfref (.single hstep) hinv.hiddenWf
         have hctx' : (Γ.killSet Alpha).extend Ω'.hidden [] =
             (Γ.killSet Alpha).extend Ω.hidden [] := BC.LftCtx.extend_nil_congr _ hhidMem
-        refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep,
+        refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
           ?_, by rw [hctx']; exact hnosb', hstrict, htarget⟩
         have hk0 := BC.LftCtx.killSet_empty ((Γ.killSet Alpha).extend Ω.hidden [])
         have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ ((Γ.killSet Alpha).extend Ω.hidden []).live :=
@@ -3566,7 +3625,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
       obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep
       obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
       rw [← hto] at hend
-      refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep.toDirect,
+      refine ⟨Ω', ReorgEnd.Checked.single hwfH hinv.cyclicResPairsUnderVar hstep.toDirect hinv,
         hinv', hnosb', ?_,
         hstep.endTargetOf (fun _ h => BC.LftDead.of_extend_nil h) hend⟩
       refine Env.hardCount_write_lt hread hwrite ?_

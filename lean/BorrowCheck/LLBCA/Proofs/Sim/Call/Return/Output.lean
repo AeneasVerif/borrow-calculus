@@ -174,10 +174,10 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
     hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
   have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
-  have hinv' := hb.simInvariant_of_shrink hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hhw.not_live hhid' hval hhw'
+  have hinv' := hb.simInvariant_of_sim hwf.declsWf hinv hhid' hval hhw'
     (houter.shrink (fun p hp => by
       rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp))
+    (Env.curFrame_bindings_length_update Ω i out)
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=

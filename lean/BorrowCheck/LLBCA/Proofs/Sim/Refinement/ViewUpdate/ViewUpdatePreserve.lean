@@ -315,7 +315,7 @@ theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
   intro Γ
   exact hwrite.subtype_back_at hread (hback Γ) hsw
 
-private theorem Read.loanSet_subset {v w : Value} {P : PathElems} (h : Read v P w) :
+theorem Read.loanSet_subset {v w : Value} {P : PathElems} (h : Read v P w) :
     w.loanSet ⊆ v.loanSet := by
   intro ℓ hmem
   have hmem' : ℓ ∈ w.loans := by simpa [Value.loanSet] using hmem
@@ -346,7 +346,7 @@ private theorem take_set_self {A : Type} (xs : List A) (i : Nat) (x : A) :
       | zero => rfl
       | succ i => simp [ih]
 
-private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vs : List Value}
     {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
@@ -743,8 +743,8 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         have houter : Env.OuterFramesFrozen Γ Ω := hinv.core.outerFrozen
         exact houter.shrink (fun p hp => by
           rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hlt] at hp)
-  exact hbindings.simInvariant_of_shrink hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hhw.not_live hhid' hval hhw' hf
+  exact hbindings.simInvariant_of_sim hwf.declsWf hinv hhid' hval hhw' hf
+    hwrite.curFrame_bindings_length
 
 end BorrowCheck.LLBCA
 

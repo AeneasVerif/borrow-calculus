@@ -795,17 +795,12 @@ private theorem Value.HardHeadLive.inter {A B C : BC.LftCtx}
     ∀ {v : Value}, v.HardHeadLive A → v.HardHeadLive B → v.HardHeadLive C := by
   intro v h₁ h₂
   cases v with
-  | mutLoan | virtualMutLoan | resLoan | cyclicResLoan =>
-      exact ⟨hl _ h₁.1 h₂.1, hl _ h₁.2 h₂.2⟩
-  | mutBorrow | shrBorrow | cyclicResBorrow => exact hl _ h₁ h₂
-  | resBorrow => exact ⟨hl _ h₁.1 h₂.1, hl _ h₁.2.1 h₂.2.1, hl _ h₁.2.2 h₂.2.2⟩
-  | cyclicMutLoan _ _ _ α =>
-      cases α with
-      | none => trivial
-      | some a => exact hl a h₁ h₂
+  | mutLoan | mutBorrow | cyclicResLoan | cyclicResBorrow => exact hl _ h₁ h₂
+  | resBorrow => exact ⟨hl _ h₁.1 h₂.1, hl _ h₁.2 h₂.2⟩
+  | resLoan => exact ⟨fun hr => hl _ (h₁.1 hr) (h₂.1 hr), hl _ h₁.2 h₂.2⟩
   | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
   | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
-  | ifThenElse => trivial
+  | ifThenElse | cyclicMutLoan | virtualMutLoan | shrBorrow => trivial
 
 /-- `Value.NoHardPendingIn` in the intersection of two contexts. -/
 private theorem Value.NoHardPendingIn.inter {A B C : BC.LftCtx}
@@ -814,15 +809,47 @@ private theorem Value.NoHardPendingIn.inter {A B C : BC.LftCtx}
   rw [← Value.hardCountIn_eq_zero_iff_noHard, Value.hardCountIn_eq_zero] at h₁ h₂ ⊢
   exact fun a ha => hl a (h₁ a ha) (h₂ a ha)
 
+/-- Proof-only: every hard head of `v`, at every position, is live in `Γ`, as checked by
+    `Value.HardHeadLive`: the initial lifetime of a pinned mutable borrow is exempt, since
+    ReorgEnd-PinnedMutableBorrow-Kill ends such a borrow through its pinned link. -/
+def _root_.BorrowCheck.LLBCA.Value.HardHeadsLive (Γ : BC.LftCtx) (v : Value) : Prop :=
+  ∀ P c, Read v P c → c.HardHeadLive Γ
+
+theorem _root_.BorrowCheck.LLBCA.Value.HardHeadsLive.hardHeadLive {Γ : BC.LftCtx} {v : Value}
+    (h : v.HardHeadsLive Γ) : v.HardHeadLive Γ :=
+  h [] v (.base rfl rfl)
+
+theorem _root_.BorrowCheck.LLBCA.Value.HardHeadsLive.childAt {Γ : BC.LftCtx} {v c : Value}
+    {e : PathElem}
+    (h : v.HardHeadsLive Γ) (hc : v.childAt e = some c) : c.HardHeadsLive Γ :=
+  fun P d hr => h (e :: P) d (Read.cons_iff.mpr ⟨c, hc, hr⟩)
+
+theorem _root_.BorrowCheck.LLBCA.Value.NoHardPendingIn.hardHeadsLive {Γ : BC.LftCtx} {v : Value}
+    (h : v.NoHardPendingIn Γ) : v.HardHeadsLive Γ :=
+  fun _ _ hr => (h.read hr).hardHeadLive
+
+/-- Hard heads live in two contexts are covered in a context containing the lifetimes live in
+    both. -/
+private theorem _root_.BorrowCheck.LLBCA.Value.HardHeadsLive.hardCovered_inter
+    {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
+    {v : Value} (hA : v.HardHeadsLive A) (hB : v.HardHeadsLive B) :
+    v.HardCovered D Δ Γ C := by
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      subst hsize
+      exact .node (Value.HardHeadLive.inter hl hA.hardHeadLive hB.hardHeadLive)
+        fun e c hc => ih (sizeOf c) (Value.sizeOf_childAt hc) (hA.childAt hc) (hB.childAt hc) rfl
+
 /-- One step of `Value.HardCovered.of_write_noHard`. -/
 private theorem Value.HardCovered.noHard_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ A B C : BC.LftCtx} {n n' c c' : Value} {e : PathElem}
     (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a)
-    (hn : n.NoHardPendingIn A) (hnB : n'.NoHardPendingIn B)
+    (hn : n.HardHeadsLive A) (hnB : n'.NoHardPendingIn B)
     (hhead : n.HardHeadLive A → n'.HardHeadLive A)
     (hchild : n.childAt e = some c) (hchild' : n'.childAt e = some c')
     (hother : ∀ e' c'', n'.childAt e' = some c'' → e' ≠ e → n.childAt e' = some c'')
-    (hc : c.NoHardPendingIn A → c'.NoHardPendingIn B → c'.HardCovered D Δ Γ C) :
+    (hc : c.HardHeadsLive A → c'.NoHardPendingIn B → c'.HardCovered D Δ Γ C) :
     n'.HardCovered D Δ Γ C := by
   refine .node (Value.HardHeadLive.inter hl (hhead hn.hardHeadLive) hnB.hardHeadLive)
     fun e' c'' h => ?_
@@ -831,16 +858,16 @@ private theorem Value.HardCovered.noHard_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [hchild'] at h
     cases h
     exact hc (hn.childAt hchild) (hnB.childAt hchild')
-  · exact (Value.NoHardPendingIn.inter hl (hn.childAt (hother e' c'' h he))
-      (hnB.childAt h)).hardCovered
+  · exact Value.HardHeadsLive.hardCovered_inter hl (hn.childAt (hother e' c'' h he))
+      (hnB.childAt h).hardHeadsLive
 
-/-- Writing a value covered by endable sources into a value without hard head in `A` gives a
-    value covered by endable sources, when the result has no hard head in `B` and the heads are
-    checked in a context `C` containing the lifetimes live in both. -/
+/-- Writing a value covered by endable sources into a value whose hard heads are live in `A`
+    gives a value covered by endable sources, when the result has no hard head in `B` and the
+    heads are checked in a context `C` containing the lifetimes live in both. -/
 private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ A B C : BC.LftCtx} (hl : ∀ a, BC.LftLive A a → BC.LftLive B a → BC.LftLive C a) :
     ∀ {u w u' : Value} {P : PathElems}, Write u P w u' → w.HardCovered D Δ Γ C →
-      u.NoHardPendingIn A → u'.NoHardPendingIn B → u'.HardCovered D Δ Γ C := by
+      u.HardHeadsLive A → u'.NoHardPendingIn B → u'.HardCovered D Δ Γ C := by
   intro u w u' P hwrite
   induction hwrite with
   | base hP hout =>
@@ -1174,10 +1201,9 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin⟩ :=
                 callPtr_return protectedSymbols hinj' hfresh hf hir hsubX hvalΩ' hvarsR
                   (by
-                    /- every named binding of the caller's frame keeps erased validity at
-                       `Γ` (`OutcomeCallerFrame`), so it has no hard head, except for the
-                       binding receiving the output, which is covered by the output's BC
-                       supertype, the visible output type (all its lifetimes live) -/
+                    /- every named binding of the caller's frame has no hard head dead in `Γ`,
+                       except for the binding receiving the output, which is covered by the
+                       output's BC supertype, the visible output type (all its lifetimes live) -/
                     intro x u' hmem
                     have hcallerΩ : CallerTransport Ω (Ωl 1) := EvalOp.callerTransport heop
                     have hvalidCaller : ∀ {y : String} {u : Value},
@@ -1211,18 +1237,42 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                           · exact absurd h₁' hγX
                           · exact Or.inl h₂'
                         · exact Or.inr h₂'
-                    obtain ⟨u, hu, hcase⟩ := hcaller_c hmem
-                    rcases hcase with ht | ⟨u_mid, P, w, ht, hPv, hwr⟩
-                    · exact Or.inr (Or.inl (Value.NoHardPendingIn.inter hl
-                        (Value.NoHardPendingIn.of_eraseHidden
-                          (Value.NoHardPendingIn.of_eraseCyclicSets
-                            (Value.AllValidLifetimes.noHardPendingIn (ht _ (hvalidCaller hu)))))
-                        hu'B))
+                    obtain ⟨u, hu, u_m, ht, hcase⟩ := hcaller_c hmem
+                    have hnoHard_m : u_m.NoHardPendingIn (Γ.extend Ω.hidden []) :=
+                      Value.NoHardPendingIn.of_eraseHidden
+                        (Value.NoHardPendingIn.of_eraseCyclicSets
+                          (Value.AllValidLifetimes.noHardPendingIn (ht _ (hvalidCaller hu))))
+                    /- TODO(selfref): Q6 (`reports/bc3-r10w1-frames.md`, Round 14). `hcallee` is
+                       false as stated: a hidden lifetime `h` of a caller folded value F2 may be
+                       the initial lifetime of a borrow at a position BC does not see in another
+                       caller value F1 (Reorg-Fold renames nothing; `hidden_wf` and
+                       `hidden_pinned` only constrain what BC sees); the callee unfolds F2 through
+                       a borrow (Reorg-Unfold renames `h` in all of `Ω`) and collapses the revealed
+                       name into `γ`, so F1 gets the hard head `γ`. `endable_dying` still holds
+                       there: `Value.HardHeadLive` now checks only the heads `endable_dying`
+                       checks, and a `⊥` content or a hidden loan is covered by its
+                       forgettability (`Value.HardCovered.forgettable`,
+                       `Value.HardCovered.node_forgetSource`), so `hcallee` must be restated as
+                       `HardCovered` (not `HardHeadsLive`). The consumers are in place:
+                       `Value.HardCovered.killStep` (a mutable borrow covered by its kill-step) and
+                       `.resKillStep`/`.cyclicResKillStep` (a reserved borrow covered by its
+                       kill-step and the forgettability of its latest promise, produced from
+                       forgettability by `Forgettable.forgetAlong_resBorrow`), all handled by
+                       `hardCovered_endableEvidence` and the end-of-phase preservation. Missing:
+                       the kill-steps of the mutable borrows at positions BC does not see, which
+                       `frozen_kill_steps` gives before the call and in the callee but drops at the
+                       collapse (a `FrameTransport` component, as for `ContextRestoration`), and
+                       the coverage of a reserved borrow below a folded field or a typed container
+                       (`reports/bc3-assess-res-fks.md` §2.2 (b)–(c)). -/
+                    have hcallee : ∀ {w : Value}, u_m.NoHardPendingIn (Γ.extend Ω.hidden []) →
+                        NamedView u_m w → w.HardHeadsLive (Γ.extend Ω.hidden []) := by
+                      intro w hm hw
+                      sorry
+                    rcases hcase with hv | ⟨u_c, P, w, hv, hPv, hwr⟩
+                    · exact Or.inr (Or.inr (Value.HardHeadsLive.hardCovered_inter hl
+                        (hcallee hnoHard_m hv) hu'B.hardHeadsLive))
                     · refine Or.inr (Or.inr (Value.HardCovered.of_write_noHard hl hwr ?_
-                        (Value.NoHardPendingIn.of_eraseHidden
-                          (Value.NoHardPendingIn.of_eraseCyclicSets
-                            (Value.AllValidLifetimes.noHardPendingIn
-                              (ht _ (hvalidCaller hu))))) hu'B))
+                        (hcallee hnoHard_m hv) hu'B))
                       have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
                       obtain ⟨hwS, hsubS⟩ := hsig f_d hdecl
                       obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse

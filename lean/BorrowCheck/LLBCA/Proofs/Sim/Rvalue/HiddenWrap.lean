@@ -877,8 +877,7 @@ theorem hiddenWrapSite_cyclicResLoan {Γ : LftCtx} {Ω : Env} {β : Lifetime}
 namespace Call
 
 /-- Wrapping a value in place in a fresh hidden shared loan keeps every
-binding's BC image (hidden loans are invisible) and its erased validity
-(the erased wrapper `SL false ℓ none` carries no lifetime). -/
+binding's BC image and initial lifetimes (hidden loans are invisible). -/
 theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
     {ℓ : LoanId} {β : Option Lifetime}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan false ℓ β v) Ω') :
@@ -893,23 +892,7 @@ theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
           obtain ⟨⟨b, w₀⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change w₀ = root at heq
           subst w₀
-          refine ⟨(Env.frames_update _ _ _).symm, ?_, ?_, ?_⟩
-          rotate_left
-          · rw [Env.bindings_update _ _ _ hg]
-            refine forall₂_hidden_set hg (hwr.hidden_eq fun r hr' => ?_)
-            rw [Read.det hr' hrd]
-            simp only [Value.hidden]
-          · rw [Env.bindings_update _ _ _ hg]
-            apply List.forall₂_iff_get.mpr
-            refine ⟨by simp, ?_⟩
-            intro i hi hi'
-            simp only [List.get_eq_getElem]
-            by_cases hpos : i = π.pos
-            · subst i
-              simp only [List.getElem_set_self]
-              rw [(List.getElem?_eq_some_iff.mp hg).2]
-              exact hwr.initLfts_congr hrd (by simp only [Value.initLfts])
-            · simp [Ne.symm hpos]
+          refine ⟨(Env.frames_update _ _ _).symm, ?_⟩
           rw [Env.bindings_update _ _ _ hg]
           apply List.forall₂_iff_get.mpr
           refine ⟨by simp, ?_⟩
@@ -919,10 +902,10 @@ theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
           · subst i
             simp only [List.getElem_set_self]
             rw [(List.getElem?_eq_some_iff.mp hg).2]
-            refine ⟨rfl, hwr.toBC_congr hrd (by simp only [Value.toBC]), fun Ξ hv => ?_⟩
-            exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
-              ⟨trivial, Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets⟩
-          · simp [Ne.symm hpos]
+            exact NamedImage.of_eq (hwr.toBC_congr hrd (by simp only [Value.toBC]))
+              (hwr.initLfts_congr hrd (by simp only [Value.initLfts]))
+          · simp only [List.getElem_set_ne (Ne.symm hpos)]
+            exact NamedImage.refl _
 
 end Call
 

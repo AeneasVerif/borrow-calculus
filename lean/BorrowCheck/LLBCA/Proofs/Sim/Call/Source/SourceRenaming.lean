@@ -1,30 +1,177 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
+import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- TODO(selfref): P3/P7, cross-frame (parked with `reveal_selfref` and the B-fold sites,
-    after the closable sorries; `reports/dbsl-design.md` § 2.7–2.8 and Addendum 2). The lifted
-    renaming of a source-body Reorg-SubstLifetimes or Reorg-CollapseLifetimes must fix the hidden
-    lifetimes of the callee environment, so that the outer frames stay frozen up to `hidden(Ω)`,
-    and the lifetimes `X` that a lifted Reorg-CollapseLifetimes collapses, or that a lifted
-    Reorg-FreshLifetime adds, must not be hidden (`Env.SimInvariant.addLive`). False as stated
-    for an arbitrary renaming: the simulation must first move the hidden names out of the
-    renaming's support and out of `X` (`reports/bc3-llbca-design.md` § 4), as
-    `reorganization_renameHiddenAway_sim` does at the top level. The blocker is a hidden name of
-    the current frame that also occurs in a caller frame, at a BC-invisible position (a
-    `⊥(some …)` content, an anonymous leftover, a pinned view): moving it renames that
-    occurrence too, while `FrameTransport` requires the caller frames unchanged (same BC views,
-    same validity, same hidden lists). Closing it needs the cross-frame framing exception for
-    BC-invisible positions (`reports/dbsl-design.md` § 2.7), not a local argument. -/
-private theorem renaming_fixesHidden_selfref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ρ : Lifetime → Lifetime} (_hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (X : Finset Lifetime) :
-    (∀ α ∈ Ω.hidden, ρ α = α) ∧ ∀ x ∈ X, x ∉ Ω.hidden := by
-  sorry
+open private bindings_toBC_wellFormed bindings_toBC_closed bindings_toBC_allValid
+  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+
+/-- P7 inside a call. The hidden lifetimes of `Ω` are moved away from a finite set `X` of
+    lifetimes absent from the saved caller environment, keeping `sim_inv`, the BC view, the
+    provenance of opaque payloads and the caller frames (`FrameTransport`). As
+    `reorganization_renameHiddenAway_sim`: Reorg-SubstLifetimes exchanges the hidden lifetimes
+    of `X` with fresh ones, then Reorg-Subtype restores the layout annotations of the current
+    frame. The exchange fixes the saved caller (neither side of it occurs there), hence the
+    named caller views (`rename_caller_frameTransport`). -/
+theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {saved Ω : Env} (X : Finset Lifetime)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hX : ∀ x ∈ X, x ∉ saved.lifetimeSet) :
+    ∃ Ω₂, Reorg D Δ Γ Ω Γ Ω₂ ∧ Env.SimInvariant D Δ Γ [] Ω₂ ∧ Ω₂.toBC = Ω.toBC ∧
+      (∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      FrameTransport Ω.outFrames Ω₂.outFrames ∧ ∀ x ∈ X, x ∉ Ω₂.hidden := by
+  classical
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
+  have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hw.declsWf
+  let H : List Lifetime := Ω.hidden.filter (· ∈ X)
+  let V : Finset Lifetime := (Ω.toBC.bindings.flatMap fun p => p.2.lifetimes.toList).toFinset
+  obtain ⟨H', hlen, hnd', hfresh⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
+    (X ∪ Γ.lifetimes ∪ Ω.hidden.toFinset ∪ V ∪ saved.lifetimeSet) H.length
+  let ρ := BC.Lifetime.swapList H H'
+  have hnd : H.Nodup := hhw.1.filter _
+  have hHhid : ∀ h ∈ H, h ∈ Ω.hidden := fun h hh => (List.mem_filter.mp hh).1
+  have hHX : ∀ h ∈ H, h ∈ X := fun h hh => by simpa using (List.mem_filter.mp hh).2
+  have hdisj : ∀ h ∈ H, h ∉ H' := fun h hh hh' =>
+    hfresh h hh' (by simp [hHhid h hh])
+  have hfix : ∀ a, a ∉ Ω.hidden → a ∉ H' → ρ a = a := fun a ha ha' =>
+    BC.Lifetime.swapList_fix (fun hh => ha (hHhid a hh)) ha'
+  have hΓfix : ∀ a ∈ Γ.lifetimes, ρ a = a := by
+    intro a ha
+    refine hfix a (fun hh => ?_) (fun hh => hfresh a hh (by simp [ha]))
+    have hmem : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, ha⟩
+    rw [hhw.2.1] at hmem
+    exact Finset.notMem_empty a hmem
+  have hfrozen : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
+    hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
+  have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
+  have hsavedFixed : saved.substLifetimes ρ = saved :=
+    runtimeEnv_substLifetimes_fixed saved fun a ha =>
+      BC.Lifetime.swapList_fix (fun hh => hX a (hHX a hh) ha)
+        (fun hh => hfresh a hh (by simp [ha]))
+  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen
+  rw [hΓ] at hinv₁
+  have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := by
+    intro p hp a ha
+    refine hfix a ?_ (fun hh => hfresh a hh (by
+      simp only [Finset.mem_union]
+      exact Or.inl (Or.inr (List.mem_toFinset.mpr
+        (List.mem_flatMap.mpr ⟨p, hp, by simpa using ha⟩)))))
+    obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
+    cases b with
+    | anon => simp at he
+    | named x =>
+        simp only [Option.some.injEq] at he
+        subst p
+        exact hhw.not_mem_named (Env.mem_bindings_of_mem_curFrame hm) a ha
+  have hsub : BC.EnvSubtype D Δ.toBC Γ (Ω.substLifetimes ρ).toBC Ω.toBC := by
+    rw [Env.toBC_substLifetimes]
+    unfold BC.EnvSubtype BC.Env.substLifetimes
+    refine List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun p hp => ⟨rfl, ?_⟩)
+    have hwf := bindings_toBC_wellFormed hw p hp
+    have hcl := bindings_toBC_closed hw p hp
+    have hle := BC.Value.layoutEquivalent_mapOptLifetimes hD (k := Option.map ρ) rfl p.2 hwf
+      hcl (fun x hx => by simp [hnamed p hp x hx])
+    rw [← BC.Value.substLifetimes_eq_mapOpt] at hle
+    exact (hle.subtypeRecCS hD .regular Δ.toBC Γ ∅ hcl
+      (BC.Value.ClosedIn.substLifetimes ρ _ hcl) hwf
+      (BC.Value.WellFormedL.substLifetimes ρ hwf)).2
+  obtain ⟨out, hr, hs, hi₂, hb₂⟩ :=
+    Env.exists_retargeted_subtype_withCurFrame hinv₁ hsub (bindings_toBC_allValid hw hhw) hD
+  have hhw₁ : Env.HiddenWf Γ (Ω.substLifetimes ρ) := by
+    simpa [Env.consAnonList] using hinv₁.hiddenWf
+  have hsubH := (hr.hiddenWf_selfref hhw₁).1
+  have hout : ((Ω.substLifetimes ρ).withCurFrame out).outFrames =
+      (Ω.substLifetimes ρ).outFrames :=
+    congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ out)
+  refine ⟨(Ω.substLifetimes ρ).withCurFrame out,
+    (Reorg.single (DirectReorg.substLifetimes ρ.injective hfrozen hΓ rfl)).trans
+      (Reorg.single (DirectReorg.subtype rfl hs hi₂.core.wellFormedAndLive.allLive)),
+    hi₂, hb₂, envSubtype_preserves_var_frozen hs
+      (rename_env_var_frozen (fun a ha => hfrozen a (hf ha)) hvars), ?_, ?_⟩
+  · rw [hout]
+    exact rename_caller_frameTransport hinv hfrozen
+  · intro x hx hxH
+    have hx₁ := hsubH x hxH
+    rw [Env.hidden_substLifetimes] at hx₁
+    obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hx₁
+    by_cases hH : h ∈ H
+    · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hH
+      have hρ : ρ H[i] = H'[i]'(hlen ▸ hi) :=
+        BC.Lifetime.swapList_getElem hnd hnd' hdisj hlen.symm i hi
+      rw [hρ] at hx
+      exact hfresh _ (List.getElem_mem _) (Finset.mem_union_left _ (Finset.mem_union_left _
+        (Finset.mem_union_left _ (Finset.mem_union_left _ hx))))
+    · have hh' : h ∉ H' := fun hh' => hfresh h hh' (by simp [hh])
+      rw [show ρ h = h from BC.Lifetime.swapList_fix hH hh'] at hx
+      exact hH (List.mem_filter.mpr ⟨hh, by simpa using hx⟩)
+
+/-- Inside a call, the hidden lifetimes are moved away from the lifted images of two source
+    lifetimes, the first of which is off the signature (a source lifetime that a lifted
+    Reorg-CollapseLifetimes collapses, or that a lifted Reorg-FreshLifetime adds). An
+    off-signature image is fresh for the saved caller (`SubstFresh`); a signature image is
+    frozen, hence not hidden (`hidden_wf`). -/
+theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {saved E : Env} {α β : Lifetime}
+    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
+    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen)
+    (ha : α ∉ f_d.lifetimes) :
+    ∃ E₂, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂ ∧
+      Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E₂ ∧ E₂.toBC = E.toBC ∧
+      (∀ b ∈ E₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      FrameTransport E.outFrames E₂.outFrames ∧
+      σ.applyLft α ∉ E₂.hidden ∧ σ.applyLft β ∉ E₂.hidden := by
+  classical
+  let X : Finset Lifetime :=
+    if β ∈ f_d.lifetimes then {σ.applyLft α} else {σ.applyLft α, σ.applyLft β}
+  have hX : ∀ x ∈ X, x ∉ saved.lifetimeSet := by
+    intro x hx
+    by_cases hβ : β ∈ f_d.lifetimes
+    · simp only [X, if_pos hβ, Finset.mem_singleton] at hx
+      subst hx
+      exact (hfresh.2 α ha).2.2.2
+    · simp only [X, if_neg hβ, Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl
+      · exact (hfresh.2 α ha).2.2.2
+      · exact (hfresh.2 β hβ).2.2.2
+  obtain ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂⟩ :=
+    reorganization_renameHiddenAway_framed X hi hv hf₀ hX
+  refine ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂ _ ?_, ?_⟩
+  · by_cases hβ : β ∈ f_d.lifetimes
+    · simp [X, hβ]
+    · simp [X, hβ]
+  · by_cases hβ : β ∈ f_d.lifetimes
+    · intro hH
+      have hfr' : σ.applyLft β ∈ (liftContext Γ Ξ σ.applyLft).frozen :=
+        Finset.mem_union_right _ (Finset.mem_image_of_mem _ (hsig β hβ))
+      have hmem : σ.applyLft β ∈ (Env.consAnonList [] E₂).hidden.toFinset ∩
+          (liftContext Γ Ξ σ.applyLft).lifetimes :=
+        Finset.mem_inter.mpr ⟨by simpa [Env.consAnonList] using hH,
+          by simp [BC.LftCtx.lifetimes, hfr']⟩
+      rw [hi₂.hiddenWf.2.1] at hmem
+      exact Finset.notMem_empty _ hmem
+    · exact hX₂ _ (by simp [X, hβ])
+
+/-- A real reorganization from `Ω` to `Ω₂` in the same context, transporting the caller
+    frames, can precede a framed reorganization from `Ω₂`. -/
+theorem ReorgFrameResult.prefix {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
+    {Ω Ω₂ : Env} {Ω_r' : BC.Env} (hr : Reorg D Δ Γ Ω Γ Ω₂)
+    (hf : FrameTransport Ω.outFrames Ω₂.outFrames)
+    (h : ReorgFrameResult D Δ Γ₀ Γ Ω₂ Γ' Ω_r') : ReorgFrameResult D Δ Γ₀ Γ Ω Γ' Ω_r' := by
+  obtain ⟨Ω', hr', hi, himg, hv, hf'⟩ := h
+  exact ⟨Ω', hr.trans hr', hi, himg, hv, hf.trans hf'⟩
 
 /-- Realize an actual source-body rename, choosing its lifted map and
 discharging saved-caller identity from the actual CALL freshness witness. -/
@@ -41,12 +188,11 @@ theorem callee_rename_realization
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hsaved : FrameTransport saved Ω.outFrames)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
-  obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
+  obtain ⟨ρ', hinj', hcomm, hcaller, hargs, -⟩ :=
     exists_renaming_lift_framed hσlft hfresh hinj (fun α ha => hfixed α (hsig α ha))
   have hfixLift : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α := by
     intro α ha
@@ -57,7 +203,6 @@ theorem callee_rename_realization
   have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
   have hresult := reorganization_rename_frameTransport hinv hvars hf₀ hinj' hfixLift
-    (renaming_fixesHidden_selfref hinv ∅).1 hsaved hretained
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
@@ -79,13 +224,16 @@ theorem callee_collapse_realization
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hsaved : FrameTransport saved Ω.outFrames)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   have ha : α ∉ f_d.lifetimes := fun h => hnot (hsig α h)
+  have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
+    fun γ hγ => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ hγ)
+  obtain ⟨Ω₂, hr₂, hinv₂, hto₂, hvars₂, hfr₂, hαH, hβH⟩ :=
+    callee_hiddenAway (β := β) hfresh hsig hinv hvars hf₀ ha
   let ρ' : Lifetime → Lifetime := fun γ => if γ = σ.applyLft α then σ.applyLft β else γ
   have hcomm : ∀ γ, ρ' (σ.applyLft γ) = σ.applyLft (ρ γ) := by
     intro γ
@@ -111,19 +259,15 @@ theorem callee_collapse_realization
       exact hnot ((off_signature_subst_unique hσlft hfresh ha he) ▸ hg)
   have hm := liftContext_source_morphism hσlft hfresh
     (fun γ hg => Ξ.frozenLive (hsig γ hg))
-  have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
-    fun γ hγ => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ hγ)
   have hmap' : ρ' (σ.applyLft α) = σ.applyLft β := by simp only [ρ', if_pos rfl]
   have hfix' : ∀ γ ≠ σ.applyLft α, ρ' γ = γ :=
     fun γ hg => if_neg hg
-  have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfresh ha
-  have hH := (renaming_fixesHidden_selfref (ρ := ρ') hinv {σ.applyLft α, σ.applyLft β}).2
-  have hresult := reorganization_collapse_frameTransport hinv hvars hf₀ hmap'
-    ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' (hH _ (by simp)) (hH _ (by simp)) hsaved hretained
+  have hresult := reorganization_collapse_frameTransport hinv₂ hvars₂ hf₀ hmap'
+    ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hαH hβH
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
-  rw [hcontext, himage, himages] at hresult
-  exact hresult
+  rw [hcontext, hto₂, himage, himages] at hresult
+  exact ReorgFrameResult.prefix hr₂ hfr₂ hresult
 
 end BorrowCheck.LLBCA.Call

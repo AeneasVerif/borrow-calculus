@@ -195,13 +195,12 @@ theorem runtime_conditional_framed
 
 theorem runtime_lifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {saved E : Env} {ν : SymbolId → SymbolId} {ρ : Lifetime → Lifetime}
+    {E : Env} {ν : SymbolId → SymbolId} {ρ : Lifetime → Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hsim : Env.SimInvariant D Δ (Γ.substLifetimes ρ) [] (E.substLifetimes ρ))
-    (hfixed : ∀ α ∈ Γ.frozen, ρ α = α) (hfixedH : ∀ α ∈ E.hidden, ρ α = α)
-    (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ = saved)
+    (hfixed : ∀ α ∈ Γ.frozen, ρ α = α)
     (hstep : DirectReorg D Δ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.substLifetimes ρ)
       ((E.toBCWithSymbols ν).substLifetimes ρ) ν S := by
@@ -210,7 +209,7 @@ theorem runtime_lifetime_framed
     exact env_substSymbols_substLifetimes ν ρ E.toBC
   exact ⟨E.substLifetimes ρ, ν, .single hstep, hsim,
     hν, fun _ _ => rfl, hb, rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hv,
-    rename_caller_frameTransport hi hfixed hfixedH hsaved hretained⟩
+    rename_caller_frameTransport hi hfixed⟩
 
 theorem runtime_end_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}

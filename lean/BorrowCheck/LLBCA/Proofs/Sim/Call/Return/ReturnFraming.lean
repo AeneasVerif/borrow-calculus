@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Pop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.ReturnReorg
 
 @[expose] public section
 
@@ -47,15 +48,6 @@ private theorem forall₂_exists_left {A B : Type} {R : A → B → Prop} {xs : 
       · obtain ⟨z, hz, hr⟩ := ih ht
         exact ⟨z, List.mem_cons_of_mem _ hz, hr⟩
 
-private theorem forall₂_and {A B : Type} {R S : A → B → Prop} {xs : List A} {ys : List B}
-    (h₁ : List.Forall₂ R xs ys) (h₂ : List.Forall₂ S xs ys) :
-    List.Forall₂ (fun x y => R x y ∧ S x y) xs ys := by
-  induction h₁ with
-  | nil => exact .nil
-  | cons hxy _ ih =>
-      cases h₂ with
-      | cons hs hrest => exact .cons ⟨hxy, hs⟩ (ih hrest)
-
 /-- A call keeps the outer frames of the caller frozen: the transport keeps the BC view and the
     initial lifetimes of every outer binding. -/
 private theorem call_outerFrozen {Γ : BC.LftCtx} {args held : List Value}
@@ -67,18 +59,58 @@ private theorem call_outerFrozen {Γ : BC.LftCtx} {args held : List Value}
     exact hframe.outFrames
   intro x v hp
   rw [Env.outFrames_consAnonList] at hp
-  obtain ⟨p, hp₀, ⟨hname, hto, -⟩, hinit⟩ :=
-    forall₂_exists_left (forall₂_and ht.bindings ht.initLfts) hp
+  obtain ⟨p, hp₀, hname, hnamed⟩ := forall₂_exists_left ht.bindings hp
   have hmem : (BC.Binder.named x, p.2) ∈ saved.outFrames.bindings := by
     have hp' : (p.1, p.2) ∈ saved.outFrames.bindings := hp₀
     rwa [hname] at hp'
+  obtain ⟨hto, hinit⟩ := hnamed (by rw [hname]; simp)
   have hsrc := houter x p.2 (by rw [Env.outFrames_consAnonList]; exact hmem)
-  rw [hto, hinit]
+  rw [BC.Value.lifetimes_eq_of_skel hto.skel, hinit]
   exact hsrc
 
-/-- The constructed caller transport supplies the exact popped image and
-original older-frame validity. Restore the unchanged full caller invariant
-while retaining every held result and its already-counted dependency graph. -/
+private theorem mem_hidden_iff {a : Lifetime} {Ω : Env} :
+    a ∈ Ω.hidden ↔ ∃ v ∈ Ω.bindings.map Prod.snd, a ∈ v.hidden := by
+  simp only [Env.hidden, List.mem_flatMap, List.mem_map]
+  constructor
+  · rintro ⟨p, hp, ha⟩
+    exact ⟨p.2, ⟨p, hp, rfl⟩, ha⟩
+  · rintro ⟨v, ⟨p, hp, rfl⟩, ha⟩
+    exact ⟨p, hp, ha⟩
+
+/-- The return value, widened and moved out of the callee's frame, carries no hidden lifetime
+    that the callee's final environment did not have. -/
+theorem return_hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {Λ : Finset LoanId} {Ω Ω_w Ω_r : Env} {i : Nat} {old out : Value} {τ : BC.Value}
+    (hread : EnvRead Ω ⟨i, []⟩ old) (hs : Subtype D Δ Γ Α Λ old out)
+    (hw : EnvWrite Ω ⟨i, []⟩ out Ω_w) (hr : Ω_r = Ω_w.update i (.bot none τ)) :
+    ∀ a ∈ (Env.consAnonList [out] Ω_r.popFrame).hidden, a ∈ Ω.hidden := by
+  have hΩw : Ω_w.hidden = Ω.hidden :=
+    hidden_eq_of_forall₂ (EnvWrite.forall₂_hidden hw hread hs.hidden_eq)
+  intro a ha
+  rw [mem_hidden_iff, Env.bindings_consAnonList, List.map_append, popFrame_values] at ha
+  obtain ⟨v, hv, hav⟩ := ha
+  rcases List.mem_append.mp hv with hv | hv
+  · simp only [List.map_cons, List.map_nil, List.mem_singleton] at hv
+    subst hv
+    rw [hs.hidden_eq] at hav
+    obtain ⟨hl, hr₀⟩ := hread
+    have he : old = _ := (Read.det hr₀ (.base rfl rfl))
+    subst he
+    obtain ⟨p, hp, hpv⟩ := Option.map_eq_some_iff.mp hl
+    exact mem_hidden_iff.mpr ⟨p.2, List.mem_map_of_mem (List.mem_of_getElem? hp),
+      hpv ▸ hav⟩
+  · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
+    subst hr
+    rcases Env.mem_bindings_update Ω_w i _ p hp with hp' | ⟨hpv, -⟩
+    · rw [← hΩw]
+      exact mem_hidden_iff.mpr ⟨p.2, List.mem_map_of_mem hp', hav⟩
+    · rw [hpv] at hav
+      simp [Value.hidden] at hav
+
+/-- The caller views, restored before the callee's `return` (`Env.restoreCallerLayout`), give the
+exact popped image (`hexact`); the constructed caller transport supplies the original
+older-frame validity. Restore the unchanged full caller invariant while retaining every held
+result and its already-counted dependency graph. -/
 theorem restore_call_return_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : BC.LftCtx}
     {held args : List Value} {saved Ω_r : Env}
@@ -89,7 +121,10 @@ theorem restore_call_return_framed
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hframe : FrameTransport saved Ω_r.outFrames)
+    (hexact : Ω_r.outFrames.toBC = saved.toBC)
     (houter : Env.OuterFramesFrozen Γ (Env.consAnonList args saved))
+    {X : List Lifetime} (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen X Ω_r.outFrames)
+    (hX : ∀ a ∈ (Env.consAnonList held Ω_r.popFrame).hidden, a ∈ X)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
     (hd : ∀ p ∈ Ω_r.curFrame.bindings,
       Forgettable D Δ (Γ_b.extend (Env.consAnonList held Ω_r).hidden []) ∅ false p.2) :
@@ -106,8 +141,8 @@ theorem restore_call_return_framed
     exact Value.Frozen.mono hf (hv b hb hr)
   have ho : Env.OuterFramesFrozen Γ (Env.consAnonList held Ω_r.popFrame) :=
     call_outerFrozen hframe houter
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho hi
-  refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho (hkill.popFrame.mono_hidden hX) hi
+  refine ⟨hi', (popFrame_image Ω_r).trans hexact, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames
 

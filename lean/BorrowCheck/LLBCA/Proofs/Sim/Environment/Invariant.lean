@@ -1242,18 +1242,17 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf₂
     (hlen₂.trans hlen₁) huntouched
 
-/-- The head of `v` has no hard lifetime dead in `Γ`: the clauses of
-    `Value.NoHardPendingIn` on the node itself, without its children. -/
+/-- The head of `v` has no hard lifetime dead in `Γ`: the lifetimes of the node itself, without
+    its children, whose death `endable_dying` (`Value.EndableDying`) asks a give-back fact for.
+    The other lifetimes of a head (the current lifetime of a borrow or loan, the lifetimes of a
+    shared borrow, of a virtual or cyclic mutable loan, and the initial lifetime of a reserved
+    loan that is no longer reserved) may die without one. -/
 def Value.HardHeadLive (Γ : LftCtx) : Value → Prop
-  | .mutLoan _ _ α₀ α _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
+  | .mutLoan _ _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .mutBorrow _ α₀ _ _ _ _ => BC.LftLive Γ α₀
-  | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
-  | .virtualMutLoan α₀ α _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
-  | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
-  | .resLoan _ _ α₀ _ _ _ _ β₀ _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀
-  | .resBorrow _ _ α₀ α _ _ β₀ _ _ _ =>
-      BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
-  | .cyclicResLoan _ _ _ β₀ β _ _ _ => BC.LftLive Γ β₀ ∧ BC.LftLive Γ β
+  | .resLoan res _ α₀ _ _ _ _ β₀ _ _ _ => (res = true → BC.LftLive Γ α₀) ∧ BC.LftLive Γ β₀
+  | .resBorrow _ _ α₀ _ _ _ β₀ _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀
+  | .cyclicResLoan _ _ _ β₀ _ _ _ _ => BC.LftLive Γ β₀
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
   | _ => True
 
@@ -1273,21 +1272,94 @@ inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) :
       v.HardHeadLive Γh →
       (∀ e c, v.childAt e = some c → HardCovered D Δ Γ Γh c) →
       HardCovered D Δ Γ Γh v
+  /- A value whose BC view is forgettable in `Γ` (the contents of a `⊥`, of a hidden loan,
+     reached by forgettability, `Reorg/ForgetReach.lean`): `endable_dying` holds of it by
+     forgettability, through the `forgettable` case of the endable sources. -/
+  | forgettable : ∀ {v : Value} {Α : BC.LftSet} {inside : Bool},
+      BC.Forgettable D Δ.toBC Γ Α inside v.toBC →
+      HardCovered D Δ Γ Γh v
+  /- A mutable borrow covered by its kill-step (`frozen_kill_steps`, or the decomposition of an
+     enclosing forgettability, `Forgettable.killSteps`): `endable_dying` asks exactly that of it
+     when its initial lifetime dies; its content is covered on its own. -/
+  | killStep : ∀ {v w : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
+      BC.Subtype D Δ.toBC (Γh.kill (some α₀)) ∅ w.toBC τ_p →
+      HardCovered D Δ Γ Γh w →
+      HardCovered D Δ Γ Γh v
+  /- A reserved borrow covered by its kill-step and the forgettability of its latest promise
+     (`reports/bc3-assess-res-fks.md`, `Forgettable.forgetAlong_resBorrow`): the two facts
+     `endable_dying` asks of it when its initial lifetimes die. -/
+  | resKillStep : ∀ {v : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+      {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value} {Α : BC.LftSet},
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
+      BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f →
+      BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs) →
+      HardCovered D Δ Γ Γh v
+  /- The same for a cyclic reserved borrow (`Forgettable.forgetAlong_cyclicResBorrow`). -/
+  | cyclicResKillStep : ∀ {v : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+      {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {Α : BC.LftSet},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
+      BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f →
+      BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs) →
+      HardCovered D Δ Γ Γh v
+
+/-- The values a kill-step can cover: mutable, reserved and cyclic reserved borrows. -/
+def Value.isKillShape : Value → Bool
+  | .mutBorrow .. | .resBorrow .. | .cyclicResBorrow .. => true
+  | _ => false
+
+/-- The coverage of a node by its own kill-step: the `killStep`, `resKillStep` and
+    `cyclicResKillStep` cases of `Value.HardCovered`. -/
+def Value.KillStepCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γh : LftCtx) (v : Value) : Prop :=
+  (∃ (w : Value) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value),
+    v = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧
+    BC.Subtype D Δ.toBC (Γh.kill (some α₀)) ∅ w.toBC τ_p ∧ w.HardCovered D Δ Γ Γh) ∨
+  (∃ (res : Bool) (ℓ : LoanId) (α₀ α β₀ : Lifetime) (β : Option Lifetime)
+    (τ_p τ_f_0 τ_f : BC.Value) (τs : List BC.Value) (Α : BC.LftSet),
+    v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f ∧
+    BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f ∧
+    BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs)) ∨
+  (∃ (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime) (β : Option Lifetime)
+    (τ_f_0 τ_f τ_p : BC.Value) (τs : List BC.Value) (Α : BC.LftSet),
+    v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs ∧
+    BC.Subtype D Δ.toBC (Γh.kill (some β₀)) ∅ (latestFuture τ_p τs) τ_f ∧
+    BC.Forgettable D Δ.toBC Γh Α true (latestFuture τ_p τs))
+
+theorem Value.KillStepCovered.isKillShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx}
+    {v : Value} (h : v.KillStepCovered D Δ Γ Γh) : v.isKillShape = true := by
+  rcases h with ⟨_, _, _, _, _, _, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ |
+    ⟨_, _, _, _, _, _, _, _, _, rfl, -⟩
+  · rfl
+  · rfl
+  · rfl
+
+/-- A value that no kill-step covers. -/
+theorem Value.KillStepCovered.elim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh : LftCtx}
+    {v : Value} (hs : v.isKillShape = false) (h : v.KillStepCovered D Δ Γ Γh) : False := by
+  rw [h.isKillShape] at hs
+  cases hs
 
 theorem Value.NoHardPendingIn.hardHeadLive {Γ : LftCtx} {v : Value}
     (h : v.NoHardPendingIn Γ) : v.HardHeadLive Γ := by
   cases v with
-  | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
-      simpa only [Value.NoHardPendingIn, Value.HardHeadLive] using h
-  | mutBorrow =>
+  | mutLoan | mutBorrow =>
       simp only [Value.NoHardPendingIn] at h
       exact h.1
-  | virtualMutLoan | resLoan | cyclicResLoan =>
+  | cyclicResBorrow =>
+      simpa only [Value.NoHardPendingIn, Value.HardHeadLive] using h
+  | resBorrow =>
       simp only [Value.NoHardPendingIn] at h
-      exact ⟨h.1, h.2.1⟩
+      exact ⟨h.1, h.2.2⟩
+  | resLoan =>
+      simp only [Value.NoHardPendingIn] at h
+      exact ⟨fun _ => h.1, h.2.1⟩
+  | cyclicResLoan =>
+      simp only [Value.NoHardPendingIn] at h
+      exact h.1
   | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
   | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
-  | ifThenElse =>
+  | ifThenElse | cyclicMutLoan | virtualMutLoan | shrBorrow =>
       trivial
 
 theorem Value.NoHardPendingIn.childAt {Γ : LftCtx} {v c : Value} {e : PathElem}

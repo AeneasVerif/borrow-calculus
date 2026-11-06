@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReturn
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.OutputFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestore
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
@@ -573,11 +574,29 @@ theorem call_frozen_induction_step
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), trivial, trivial, trivial, trivial⟩
-          | state r Γ_b Ω_b =>
+          | state r Γ_b Ω_b₀ =>
               classical
-              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
-              have hi_b := hsim_b.1
+              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b₀⟩ := hbodyResult
+              /- A reveal in the body may have renamed the layout annotations of the caller
+                 frames: restore the saved views before the `return` (`EvalBlock.reorg_exit`). -/
+              obtain ⟨Ω_b, hreorg_b, hcur_b, hi_b, hframe_b, hexact_b, hhid_b, hlen_b, haf_b,
+                hvars_b⟩ := Env.restoreCallerLayout hD hsim_b.1 (hsaved.trans hf_b)
+              /- The kill-steps of the frames below the caller, from the caller's invariant
+                 across the body and the restore. -/
+              have hk_entry : Env.CallerKillSteps D Δ Γ Γ_b.frozen Ω_e.hidden Ω_e.outFrames := by
+                rw [hf_e]
+                exact (Env.SimInvariant.callerKillSteps_outer hentrySource Γ_b.frozen).mono_hidden
+                  (entry_hidden_mem hentrySubtype)
+              have hk_b : Env.CallerKillSteps D Δ Γ Γ_b.frozen Ω_b.hidden Ω_b.outFrames := by
+                rw [hhid_b]
+                exact (EvalBlock.callerKillSteps hbodyExec hi_e
+                  (fun a ha => Finset.mem_union_left _ ha) hk_entry).of_afterCurFrame hlen_b haf_b
+              have hv_b := hvars_b hv_b₀
+              have hto_b : ∀ ν', Ω_b.toBCWithSymbols ν' = Ω_b₀.toBCWithSymbols ν' := fun ν' => by
+                simp only [Env.toBCWithSymbols, Env.toBC, hcur_b]
+              replace hbodyExec := hbodyExec.reorg_exit hreorg_b
               obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
+              rw [← hto_b] at hsource_b
               obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
                 SourceOutcomeWithSymbols.preimage hsource_b fun Ξ Ω hm hu => by
                   obtain ⟨_, _, he, -⟩ := hbodyOut _ hm
@@ -702,7 +721,10 @@ theorem call_frozen_induction_step
                 fun bv hbv => (hd_r bv hbv).mono (BC.Ctx.Le.extend_nil Γ_b _)
               have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
                 hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-                  (by rw [← hΩ_r]; exact hd_r')
+                  (by
+                    rw [BC.LftCtx.extend_nil_congr Γ_b (Env.mem_hidden_moveHeld hlook_w
+                      (w := .bot none (BC.Value.substSymbols χ τ_out)) rfl), ← hΩ_r]
+                    exact hd_r)
               have hle_b : Γ_b.Le Γ.freeze := by
                 rw [hcontext_b]
                 have hlift := liftContext_le hσlft hfresh
@@ -716,11 +738,14 @@ theorem call_frozen_induction_step
                 exact fun c hc => liftContext_caller_constraint hc
               have hframe_r : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
                 rw [hframes_r]
-                exact hsaved.trans hf_b
+                exact hframe_b
               obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
                 restore_call_return_framed hle_b hcon_b hf
                   hi.core.wellFormedAndLive.tyVarsWf
-                  hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
+                  hv_r hframe_r (by rw [hframes_r]; exact hexact_b) hargInv.core.outerFrozen
+                  (by rw [hframes_r]; exact hk_b)
+                  (return_hidden_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out hΩ_r)
+                  hi_r hd_r
               have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by
                 rw [Env.toBCWithSymbols, hreturn_image]
                 simpa only [Env.toBCWithSymbols, hmops] using hresidual

@@ -8,53 +8,55 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataChoic
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem binding_images_of_transport
-    {xs ys : List (Binder × Value)}
-    (h : List.Forall₂ (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys) :
-    ∀ i : Nat, Option.Rel (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC = p.2.toBC) xs[i]? ys[i]? := by
+/-- Proof-only: the BC view of an environment up to the layout annotations of its values. -/
+def BCEnvSkel (Ω : BC.Env) : List (String × BC.Value) :=
+  Ω.bindings.map fun p => (p.1, BC.Value.skel p.2)
+
+private theorem bindingsToBC_of_namedImage {xs ys : List (Binder × Value)}
+    (h : List.Forall₂ NamedImage xs ys) :
+    (bindingsToBC ys).map (fun p => (p.1, BC.Value.skel p.2)) =
+      (bindingsToBC xs).map (fun p => (p.1, BC.Value.skel p.2)) := by
   induction h with
-  | nil =>
-      intro i
-      simp only [List.getElem?_nil]
-      exact .none
-  | cons hp ht ih =>
-      intro i
-      cases i with
-      | zero => exact .some ⟨hp.1, hp.2.1⟩
-      | succ i => exact ih i
+  | nil => rfl
+  | @cons p q ps qs hpq _ ih =>
+      obtain ⟨b, v⟩ := p
+      obtain ⟨b', w⟩ := q
+      obtain ⟨hb, hnamed⟩ := hpq
+      simp only at hb
+      subst hb
+      cases b with
+      | anon => simpa [bindingsToBC] using ih
+      | named x =>
+          have hto := (hnamed (by simp)).1.skel
+          simp only at hto
+          simp only [bindingsToBC, List.filterMap_cons, List.map_cons] at ih ⊢
+          rw [hto, ih]
 
-theorem FrameTransport.toBC_eq {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
-    Ω'.toBC = Ω.toBC :=
-  (bindingImages_frame_images Ω.elems Ω'.elems h.frames
-    (binding_images_of_transport h.bindings)).1
+private theorem related_curFrame_bindings {R : (Binder × Value) → (Binder × Value) → Prop} :
+    ∀ {es es' : List EnvElem}, (Env.mk es).frames = (Env.mk es').frames →
+      List.Forall₂ R (Env.mk es).bindings (Env.mk es').bindings →
+      List.Forall₂ R (Env.mk es).curFrame.bindings (Env.mk es').curFrame.bindings
+  | [], [], _, _ => .nil
+  | [], _ :: _, hf, _ => by simp [Env.frames] at hf
+  | _ :: _, [], hf, _ => by simp [Env.frames] at hf
+  | .frame :: _, .frame :: _, _, _ => .nil
+  | .frame :: _, .binding _ _ :: _, hf, _ => by simp [Env.frames] at hf
+  | .binding _ _ :: _, .frame :: _, hf, _ => by simp [Env.frames] at hf
+  | .binding _ _ :: es, .binding _ _ :: es', hf, hr => by
+      cases hr with
+      | cons hhead htail =>
+          exact .cons hhead (related_curFrame_bindings (es := es) (es' := es')
+            (by simpa [Env.frames] using hf) htail)
 
-/-- A frame transport keeps the hidden lifetimes of the transported frames. -/
-theorem FrameTransport.hidden_subset {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
-    ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden := by
-  rw [h.hidden_eq]
-  exact fun _ ha => ha
-
-private theorem merge_binding_support {xs ys : List (Binder × Value)}
-    (hv : List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys)
-    (hi : ∀ i : Nat, Option.Rel (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC = p.2.toBC) xs[i]? ys[i]?) :
-    List.Forall₂ (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys := by
-  induction hv with
-  | nil => exact .nil
-  | cons hp ht ih =>
-      have hhead := hi 0
-      cases hhead with
-      | some hhead =>
-          exact .cons ⟨hhead.1, hhead.2, hp⟩ (ih (fun i => hi (i + 1)))
+/-- The current frames have the same BC view up to layout annotations. -/
+theorem FrameTransport.toBC_skel {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
+    BCEnvSkel Ω'.toBC = BCEnvSkel Ω.toBC := by
+  cases Ω with
+  | mk es =>
+      cases Ω' with
+      | mk es' =>
+          simp only [Env.toBC, BCEnvSkel]
+          exact bindingsToBC_of_namedImage (related_curFrame_bindings h.frames h.bindings)
 
 /-- A checked root replacement keeps the hidden list of every binding. -/
 theorem CheckBinding.forall₂_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -162,74 +164,16 @@ theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {Ω Ω' : Env} (h : SupportedMatchPreparation D Δ Γ Ω Ω') :
     FrameTransport Ω Ω' :=
   ⟨(refine_frames h.preparation.refinement).symm,
-    merge_binding_support h.support.lifetimes (preparation_bindingImages h.preparation),
-    Refine.forall₂_hidden h.preparation.refinement,
-    forall₂_of_getElem?_rel (preparation_initLfts h.preparation)⟩
-
-theorem FrameTransport.dropDeadHidden (Ω : Env) :
-    FrameTransport Ω Ω.dropDeadHidden := by
-  refine ⟨(Env.frames_dropDeadHidden Ω).symm, ?_, ?_, ?_⟩
-  rotate_right
-  · rw [Env.bindings_dropDeadHidden]
-    have hh : ∀ bs : List (Binder × Value),
-        List.Forall₂ (fun p q : Binder × Value => q.2.initLfts = p.2.initLfts)
-          bs (bs.map (fun p => (p.1, p.2.dropDeadHidden))) := by
-      intro bs
-      induction bs with
-      | nil => exact .nil
-      | cons p ps ih => exact .cons (Value.initLfts_dropDeadHidden p.2) ih
-    exact hh Ω.bindings
-  swap
-  · rw [Env.bindings_dropDeadHidden]
-    have hh : ∀ bs : List (Binder × Value),
-        List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
-          bs (bs.map (fun p => (p.1, p.2.dropDeadHidden))) := by
-      intro bs
-      induction bs with
-      | nil => exact .nil
-      | cons p ps ih => exact .cons (Value.hidden_dropDeadHidden p.2) ih
-    exact hh Ω.bindings
-  rw [Env.bindings_dropDeadHidden]
-  have h : ∀ bs : List (Binder × Value),
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
-        bs (bs.map (fun p => (p.1, p.2.dropDeadHidden))) := by
-    intro bs
-    induction bs with
-    | nil => exact .nil
-    | cons p ps ih =>
-        exact .cons ⟨rfl, Value.toBC_dropDeadHidden p.2,
-          fun _ hv => Value.AllValidLifetimes.erase_dropDeadHidden hv⟩ ih
-  exact h Ω.bindings
+    forall₂_of_getElem?_rel fun i =>
+      optionRel_zip₃ (preparation_bindingImages h.preparation i)
+        (preparation_initLfts h.preparation i) (preparation_initLfts h.preparation i)
+        fun _ _ himg hinit _ => ⟨himg.1, fun _ => ⟨ViewImage.of_eq himg.2, hinit⟩⟩⟩
 
 theorem cleanup_frameTransport {Ω Ω' : Env}
     (h : Ω'.outFrames = Ω.outFrames.dropDeadHidden) :
     FrameTransport Ω.outFrames Ω'.outFrames := by
   rw [h]
   exact FrameTransport.dropDeadHidden Ω.outFrames
-
-theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
-    FrameTransport Ω Ω' := by
-  refine ⟨h.1, h.2.imp ?_, h.2.imp ?_, h.2.imp ?_⟩
-  rotate_right
-  · intro p q hpq
-    have h := congrArg Value.initLfts hpq.2
-    simp only [Value.initLfts_eraseCyclicSets, Value.initLfts_eraseHiddenLoanLifetimes] at h
-    exact h.symm
-  swap
-  · intro p q hpq
-    have h := congrArg Value.hidden hpq.2
-    simp only [Value.hidden_eraseCyclicSets, Value.hidden_eraseHiddenLoanLifetimes] at h
-    exact h.symm
-  intro p q hpq
-  refine ⟨hpq.1, ?_, fun Ξ hv => hpq.2 ▸ hv⟩
-  have h := congrArg Value.toBC hpq.2
-  simp only [Value.toBC_eraseCyclicSets, Value.toBC_eraseHidden] at h
-  first
-  | exact h
-  | exact h.symm
 
 theorem reorganization_endLifetimes_frameTransport_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
@@ -246,12 +190,8 @@ theorem reorganization_endLifetimes_frameTransport_of
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω'.outFrames := by
-  obtain ⟨Ω', he, hi, hb, hv, Ω₁, hhidden, hframe⟩ :=
-    reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
-  refine ⟨Ω', he, hi, hb, hv, (FrameTransport.of_hiddenEq hhidden).trans ?_⟩
-  rw [hframe]
-  exact FrameTransport.dropDeadHidden Ω₁
+      FrameTransport Ω.outFrames Ω'.outFrames :=
+  reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
 
 theorem reorganization_endLifetimes_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}

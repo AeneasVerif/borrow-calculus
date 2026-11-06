@@ -1,0 +1,1278 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.LinkedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.Strictify
+public import BorrowCheck.LLBCA.Proofs.Typing.StrictIslands
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LayoutArgs
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
+public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+
+/-!
+# Restoring the layout annotations of a value
+
+A value whose BC view is layout-equivalent to a BC value `u` (the views differ in their layout
+annotations only) is an LLBCα subtype of a value whose view is exactly `u`, and which differs
+from it only in the BC types it stores: the shown types of its borrows and loans, the
+annotations of its bottoms and the type arguments of its ADT values. Its initial lifetimes, its
+hidden lists, its anchors and its `var` payloads are kept. Proof-only.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+/-! ### Values up to their stored BC types -/
+
+/-- The placeholder replacing the stored BC types in `Value.eraseTypes`. -/
+def erasedType : BC.Value := .tuple []
+
+mutual
+/-- Proof-only: `v` with every stored BC type replaced by `erasedType` (the payload of a `var`
+    is kept as is). Two values with the same erasure differ in their stored BC types only. -/
+def Value.eraseTypes : Value → Value
+  | .lit s l => .lit s l
+  | .var n v => .var n v
+  | .tuple vs => .tuple (Values.eraseTypes vs)
+  | .mutLoan vis ℓ α₀ α _ _ => .mutLoan vis ℓ α₀ α erasedType []
+  | .mutBorrow ℓ α₀ α _ _ c => .mutBorrow ℓ α₀ α erasedType erasedType c.eraseTypes
+  | .deadMutBorrow α _ _ _ _ => .deadMutBorrow α erasedType erasedType erasedType erasedType
+  | .cyclicMutLoan vis ℓ Α_c α _ _ => .cyclicMutLoan vis ℓ Α_c α erasedType []
+  | .cyclicMutBorrow ℓ Α_c β _ _ _ _ c =>
+      .cyclicMutBorrow ℓ Α_c β erasedType erasedType erasedType erasedType c.eraseTypes
+  | .pinnedMutBorrow ℓ α₀ _ _ _ c =>
+      .pinnedMutBorrow ℓ α₀ erasedType erasedType erasedType c.eraseTypes
+  | .virtualMutLoan α₀ α c _ _ => .virtualMutLoan α₀ α c.eraseTypes erasedType []
+  | .fakeMutLoan α c => .fakeMutLoan α c.eraseTypes
+  | .shrLoan vis ℓ α c => .shrLoan vis ℓ α c.eraseTypes
+  | .shrBorrow ℓ α₀ _ α _ => .shrBorrow ℓ α₀ erasedType α erasedType
+  | .deadShrBorrow α _ _ => .deadShrBorrow α erasedType erasedType
+  | .resBorrow res ℓ α₀ α _ _ β₀ β _ _ =>
+      .resBorrow res ℓ α₀ α erasedType [] β₀ β erasedType erasedType
+  | .activatedResBorrow α _ β _ c => .activatedResBorrow α erasedType β erasedType c.eraseTypes
+  | .cyclicResBorrow ℓ Α_c β₀ β _ _ _ _ =>
+      .cyclicResBorrow ℓ Α_c β₀ β erasedType erasedType erasedType []
+  | .resLoan res ℓ α₀ α _ c vis β₀ β _ _ =>
+      .resLoan res ℓ α₀ α erasedType c.eraseTypes vis β₀ β erasedType []
+  | .activatedResLoan α _ _ β _ c =>
+      .activatedResLoan α erasedType erasedType β erasedType c.eraseTypes
+  | .cyclicResLoan vis ℓ Α_c β₀ β _ _ c =>
+      .cyclicResLoan vis ℓ Α_c β₀ β erasedType [] c.eraseTypes
+  | .box c => .box c.eraseTypes
+  | .adt T n cons αs _ vs ηs ζ φ => .adt T n cons αs [] (Values.eraseTypes vs) ηs ζ φ
+  | .bot none _ => .bot none erasedType
+  | .bot (some c) _ => .bot (some c.eraseTypes) erasedType
+  | .fnPtr f _ _ _ => .fnPtr f [] erasedType erasedType
+  | .ifThenElse s b c _ _ => .ifThenElse s b c.eraseTypes erasedType erasedType
+
+def Values.eraseTypes : List Value → List Value
+  | [] => []
+  | v :: vs => v.eraseTypes :: Values.eraseTypes vs
+end
+
+theorem Values.eraseTypes_eq_map (vs : List Value) :
+    Values.eraseTypes vs = vs.map Value.eraseTypes := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp only [Values.eraseTypes, List.map_cons, ih]
+
+mutual
+theorem Value.initLfts_eraseTypes : ∀ v : Value, v.eraseTypes.initLfts = v.initLfts
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .virtualMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
+  | .activatedResLoan .. | .cyclicResLoan .. | .bot none _ | .bot (some _) _ | .fnPtr .. => by
+      simp only [Value.eraseTypes, Value.initLfts]
+  | .mutBorrow _ _ _ _ _ c | .fakeMutLoan _ c | .shrLoan _ _ _ c | .box c
+  | .ifThenElse _ _ c _ _ => by
+      simp only [Value.eraseTypes, Value.initLfts, Value.initLfts_eraseTypes c]
+  | .resLoan res _ _ _ _ c _ _ _ _ _ => by
+      simp only [Value.eraseTypes, Value.initLfts, Value.initLfts_eraseTypes c]
+  | .tuple vs => by
+      simp only [Value.eraseTypes, Value.initLfts, Values.initLfts_eraseTypes vs]
+  | .adt _ _ cons _ _ vs _ _ _ => by
+      cases cons with
+      | false => simp only [Value.eraseTypes, Value.initLfts]
+      | true => simp only [Value.eraseTypes, Value.initLfts, Values.initLfts_eraseTypes vs]
+
+theorem Values.initLfts_eraseTypes :
+    ∀ vs : List Value, Values.initLfts (Values.eraseTypes vs) = Values.initLfts vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.eraseTypes, Values.initLfts, Value.initLfts_eraseTypes v,
+        Values.initLfts_eraseTypes vs]
+end
+
+mutual
+theorem Value.hidden_eraseTypes : ∀ v : Value, v.eraseTypes.hidden = v.hidden
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => by
+      simp only [Value.eraseTypes, Value.hidden]
+  | .mutBorrow _ _ _ _ _ c | .cyclicMutBorrow _ _ _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ c
+  | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
+  | .activatedResBorrow _ _ _ _ c | .resLoan _ _ _ _ _ c _ _ _ _ _
+  | .activatedResLoan _ _ _ _ _ c | .cyclicResLoan _ _ _ _ _ _ _ c | .box c
+  | .bot (some c) _ | .ifThenElse _ _ c _ _ => by
+      simp only [Value.eraseTypes, Value.hidden, Value.hidden_eraseTypes c]
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.eraseTypes, Value.hidden, Values.hidden_eraseTypes vs]
+
+theorem Values.hidden_eraseTypes :
+    ∀ vs : List Value, Values.hidden (Values.eraseTypes vs) = Values.hidden vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.eraseTypes, Values.hidden, Value.hidden_eraseTypes v,
+        Values.hidden_eraseTypes vs]
+end
+
+mutual
+theorem Value.anchorsHidden_eraseTypes :
+    ∀ v : Value, v.eraseTypes.AnchorsHidden ↔ v.AnchorsHidden
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .bot (some _) _
+  | .fnPtr .. => by
+      simp only [Value.eraseTypes, Value.AnchorsHidden]
+  | .mutBorrow _ _ _ _ _ c | .cyclicMutBorrow _ _ _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ c
+  | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
+  | .activatedResBorrow _ _ _ _ c | .resLoan _ _ _ _ _ c _ _ _ _ _
+  | .activatedResLoan _ _ _ _ _ c | .cyclicResLoan _ _ _ _ _ _ _ c | .box c
+  | .ifThenElse _ _ c _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsHidden, Value.anchorsHidden_eraseTypes c]
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.eraseTypes, Value.AnchorsHidden, Values.anchorsHidden_eraseTypes vs]
+
+theorem Values.anchorsHidden_eraseTypes :
+    ∀ vs : List Value, Values.AnchorsHidden (Values.eraseTypes vs) ↔ Values.AnchorsHidden vs
+  | [] => Iff.rfl
+  | v :: vs => by
+      simp only [Values.eraseTypes, Values.AnchorsHidden, Value.anchorsHidden_eraseTypes v,
+        Values.anchorsHidden_eraseTypes vs]
+end
+
+theorem Value.eraseTypes_eq_var {v : Value} {n : String} {x : Value}
+    (h : v.eraseTypes = .var n x) : v = .var n x := by
+  cases v with
+  | var n' x' => simpa only [Value.eraseTypes] using h
+  | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.eraseTypes] at h
+      | some c => simp [Value.eraseTypes] at h
+
+/-- Away from a `var`, the children of the erasure are the erasures of the children. -/
+theorem Value.childAt_eraseTypes {v : Value} (hv : ∀ n x, v ≠ .var n x) (e : PathElem) :
+    v.eraseTypes.childAt e = (v.childAt e).map Value.eraseTypes := by
+  cases v with
+  | var n x => exact absurd rfl (hv n x)
+  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | cyclicResBorrow | fnPtr =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | tuple vs =>
+      cases e with
+      | field i =>
+          simp only [Value.eraseTypes, Value.childAt, Values.eraseTypes_eq_map,
+            List.getElem?_map]
+      | deref | loan | bot | var | cycle | ifThenElse => rfl
+  | adt T n cons αs τs vs ηs ζ φ =>
+      cases e with
+      | field i =>
+          simp only [Value.eraseTypes, Value.childAt, Values.eraseTypes_eq_map,
+            List.getElem?_map]
+      | deref | loan | bot | var | cycle | ifThenElse => rfl
+  | mutBorrow | pinnedMutBorrow | box =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | cyclicMutBorrow =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | ifThenElse =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  | bot o τ =>
+      cases o with
+      | none =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+      | some c =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+
+/-- **A `var` payload of a value is one of every value with the same erasure.** -/
+theorem Read.var_of_eraseTypes {n : String} {x : Value} :
+    ∀ {P : PathElems} {v w : Value}, w.eraseTypes = v.eraseTypes → Read w P (.var n x) →
+      ∃ P', Read v P' (.var n x)
+  | [], v, w, he, hr => by
+      have hw : Value.var n x = w := hr.det (.base rfl rfl)
+      subst hw
+      exact ⟨[], .base rfl (Value.eraseTypes_eq_var he.symm).symm⟩
+  | e :: P, v, w, he, hr => by
+      by_cases hwv : ∃ n' x', w = .var n' x'
+      · obtain ⟨n', x', rfl⟩ := hwv
+        have hv : v = .var n' x' := Value.eraseTypes_eq_var (by simpa [Value.eraseTypes] using he.symm)
+        exact ⟨e :: P, hv ▸ hr⟩
+      · simp only [not_exists] at hwv
+        have hvv : ∀ n' x', v ≠ .var n' x' := by
+          intro n' x' hv
+          subst hv
+          exact hwv n' x' (Value.eraseTypes_eq_var (by simpa [Value.eraseTypes] using he))
+        obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+        have hcv : v.eraseTypes.childAt e = some c.eraseTypes := by
+          rw [← he, Value.childAt_eraseTypes hwv, hc]
+          rfl
+        rw [Value.childAt_eraseTypes hvv] at hcv
+        obtain ⟨c', hc', hce⟩ := Option.map_eq_some_iff.mp hcv
+        obtain ⟨P', hr'⟩ := Read.var_of_eraseTypes hce.symm hrc
+        exact ⟨e :: P', Read.cons_iff.mpr ⟨c', hc', hr'⟩⟩
+
+/-! ### Strictification keeps what the erasure keeps -/
+
+mutual
+theorem Value.initLfts_strictView : ∀ v : Value, v.strictView.initLfts = v.initLfts
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow ..
+  | .resBorrow .. | .cyclicResBorrow .. | .cyclicResLoan .. | .bot none _ | .fnPtr .. => by
+      simp only [Value.strictView]
+  | .virtualMutLoan .. | .activatedResBorrow .. | .activatedResLoan .. | .bot (some _) _ => by
+      simp only [Value.strictView, Value.initLfts]
+  | .mutBorrow _ _ _ _ _ c | .fakeMutLoan _ c | .box c | .ifThenElse _ _ c _ _
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
+      simp only [Value.strictView, Value.initLfts, Value.initLfts_strictView c]
+  | .shrLoan vis _ α c => by
+      cases vis with
+      | true => simp only [Value.strictView, Value.initLfts, Value.initLfts_strictView c]
+      | false =>
+          cases α with
+          | none => simp only [Value.strictView, Value.initLfts, Value.initLfts_strictView c]
+          | some a => simp only [Value.strictView, Value.initLfts, Value.initLfts_strictView c]
+  | .tuple vs => by
+      simp only [Value.strictView, Value.initLfts, Values.initLfts_strictView vs]
+  | .adt _ _ cons _ _ vs _ _ _ => by
+      cases cons with
+      | false => simp only [Value.strictView, Value.initLfts]
+      | true => simp only [Value.strictView, Value.initLfts, Values.initLfts_strictView vs]
+
+theorem Values.initLfts_strictView :
+    ∀ vs : List Value, Values.initLfts (Values.strictView vs) = Values.initLfts vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.strictView, Values.initLfts, Value.initLfts_strictView v,
+        Values.initLfts_strictView vs]
+end
+
+mutual
+theorem Value.hidden_strictView : ∀ v : Value, v.strictView.hidden = v.hidden
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow ..
+  | .resBorrow .. | .cyclicResBorrow .. | .cyclicResLoan .. | .bot none _ | .fnPtr .. => by
+      simp only [Value.strictView]
+  | .mutBorrow _ _ _ _ _ c | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c
+  | .activatedResBorrow _ _ _ _ c | .resLoan _ _ _ _ _ c _ _ _ _ _
+  | .activatedResLoan _ _ _ _ _ c | .box c | .bot (some c) _ | .ifThenElse _ _ c _ _ => by
+      simp only [Value.strictView, Value.hidden, Value.hidden_strictView c]
+  | .shrLoan vis _ α c => by
+      cases vis with
+      | true => simp only [Value.strictView, Value.hidden, Value.hidden_strictView c]
+      | false =>
+          cases α with
+          | none => simp only [Value.strictView, Value.hidden, Value.hidden_strictView c]
+          | some a => simp only [Value.strictView, Value.hidden, Value.hidden_strictView c]
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.strictView, Value.hidden, Values.hidden_strictView vs]
+
+theorem Values.hidden_strictView :
+    ∀ vs : List Value, Values.hidden (Values.strictView vs) = Values.hidden vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.strictView, Values.hidden, Value.hidden_strictView v,
+        Values.hidden_strictView vs]
+end
+
+mutual
+theorem Value.anchorsHidden_strictView :
+    ∀ v : Value, v.AnchorsHidden → v.strictView.AnchorsHidden
+  | .lit .., h | .var .., h | .mutLoan .., h | .deadMutBorrow .., h | .cyclicMutLoan .., h
+  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h | .deadShrBorrow .., h
+  | .resBorrow .., h | .cyclicResBorrow .., h | .cyclicResLoan .., h | .bot none _, h
+  | .fnPtr .., h => by
+      simpa only [Value.strictView] using h
+  | .mutBorrow _ _ _ _ _ c, h | .virtualMutLoan _ _ c _ _, h | .fakeMutLoan _ c, h
+  | .activatedResBorrow _ _ _ _ c, h | .resLoan _ _ _ _ _ c _ _ _ _ _, h
+  | .activatedResLoan _ _ _ _ _ c, h | .box c, h | .ifThenElse _ _ c _ _, h => by
+      simp only [Value.strictView, Value.AnchorsHidden] at h ⊢
+      exact Value.anchorsHidden_strictView c h
+  | .bot (some c) _, _ => by
+      simp only [Value.strictView, Value.AnchorsHidden]
+  | .shrLoan vis _ α c, h => by
+      cases vis with
+      | true =>
+          simp only [Value.strictView, Value.AnchorsHidden] at h ⊢
+          exact Value.anchorsHidden_strictView c h
+      | false =>
+          cases α with
+          | none =>
+              simp only [Value.strictView, Value.AnchorsHidden] at h ⊢
+              exact Value.anchorsHidden_strictView c h
+          | some a =>
+              simp only [Value.strictView, Value.AnchorsHidden] at h ⊢
+              exact Value.anchorsHidden_strictView c h
+  | .tuple vs, h => by
+      simp only [Value.strictView, Value.AnchorsHidden] at h ⊢
+      exact Values.anchorsHidden_strictView vs h
+  | .adt _ _ _ _ _ vs _ _ _, h => by
+      simp only [Value.strictView, Value.AnchorsHidden] at h ⊢
+      exact ⟨h.1, Values.anchorsHidden_strictView vs h.2⟩
+
+theorem Values.anchorsHidden_strictView :
+    ∀ vs : List Value, Values.AnchorsHidden vs → Values.AnchorsHidden (Values.strictView vs)
+  | [], _ => trivial
+  | v :: vs, h => by
+      simp only [Values.strictView, Values.AnchorsHidden] at h ⊢
+      exact ⟨Value.anchorsHidden_strictView v h.1, Values.anchorsHidden_strictView vs h.2⟩
+end
+
+theorem Values.strictView_eq_map (vs : List Value) :
+    Values.strictView vs = vs.map Value.strictView := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp only [Values.strictView, List.map_cons, ih]
+
+/-- A child of the strictification is a child of the value or its strictification, or the
+    value is a dropped hidden empty shared loan. -/
+theorem Value.childAt_strictView {v c' : Value} {e : PathElem}
+    (h : v.strictView.childAt e = some c') :
+    (∃ c, v.childAt e = some c ∧ (c' = c.strictView ∨ c' = c)) ∨
+      ∃ ℓ c, v = .shrLoan false ℓ none c ∧ c.strictView.childAt e = some c' := by
+  cases v with
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+      exact .inl ⟨c', by simpa only [Value.strictView] using h, .inr rfl⟩
+  | tuple vs =>
+      cases e with
+      | field i =>
+          simp only [Value.strictView, Value.childAt, Values.strictView_eq_map,
+            List.getElem?_map, Option.map_eq_some_iff] at h
+          obtain ⟨c, hc, rfl⟩ := h
+          exact .inl ⟨c, hc, .inl rfl⟩
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.strictView, Value.childAt] at h
+  | adt T n cons αs τs vs ηs ζ φ =>
+      cases e with
+      | field i =>
+          simp only [Value.strictView, Value.childAt, Values.strictView_eq_map,
+            List.getElem?_map, Option.map_eq_some_iff] at h
+          obtain ⟨c, hc, rfl⟩ := h
+          exact .inl ⟨c, hc, .inl rfl⟩
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.strictView, Value.childAt] at h
+  | mutBorrow | box =>
+      cases e with
+      | deref =>
+          simp only [Value.strictView, Value.childAt, Option.some.injEq] at h
+          exact .inl ⟨_, rfl, .inl h.symm⟩
+      | loan | bot | var | cycle | field | ifThenElse => simp [Value.strictView, Value.childAt] at h
+  | virtualMutLoan | fakeMutLoan | activatedResBorrow | resLoan | activatedResLoan =>
+      cases e with
+      | loan =>
+          simp only [Value.strictView, Value.childAt, Option.some.injEq] at h
+          exact .inl ⟨_, rfl, .inl h.symm⟩
+      | deref | bot | var | cycle | field | ifThenElse =>
+          simp [Value.strictView, Value.childAt] at h
+  | ifThenElse =>
+      cases e with
+      | ifThenElse =>
+          simp only [Value.strictView, Value.childAt, Option.some.injEq] at h
+          exact .inl ⟨_, rfl, .inl h.symm⟩
+      | deref | loan | bot | var | cycle | field => simp [Value.strictView, Value.childAt] at h
+  | bot o τ =>
+      cases o with
+      | none => exact .inl ⟨c', by simpa only [Value.strictView] using h, .inr rfl⟩
+      | some c =>
+          cases e with
+          | bot =>
+              simp only [Value.strictView, Value.childAt, Option.some.injEq] at h
+              exact .inl ⟨_, rfl, .inl h.symm⟩
+          | deref | loan | var | cycle | field | ifThenElse =>
+              simp [Value.strictView, Value.childAt] at h
+  | shrLoan vis ℓ α c =>
+      cases vis with
+      | true =>
+          cases e with
+          | loan =>
+              simp only [Value.strictView, Value.childAt, Option.some.injEq] at h
+              exact .inl ⟨_, rfl, .inl h.symm⟩
+          | deref | bot | var | cycle | field | ifThenElse =>
+              simp [Value.strictView, Value.childAt] at h
+      | false =>
+          cases α with
+          | none => exact .inr ⟨ℓ, c, rfl, by simpa only [Value.strictView] using h⟩
+          | some a =>
+              cases e with
+              | loan =>
+                  simp only [Value.strictView, Value.childAt, Option.some.injEq] at h
+                  exact .inl ⟨_, rfl, .inl h.symm⟩
+              | deref | bot | var | cycle | field | ifThenElse =>
+                  simp [Value.strictView, Value.childAt] at h
+
+theorem Value.strictView_eq_var {v : Value} {n : String} {x : Value}
+    (h : v.strictView = .var n x) :
+    v = .var n x ∨ ∃ ℓ c, v = .shrLoan false ℓ none c ∧ c.strictView = .var n x := by
+  cases v with
+  | var n' x' => exact .inl (by simpa only [Value.strictView] using h)
+  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr
+  | tuple | adt | mutBorrow | box | virtualMutLoan | fakeMutLoan | activatedResBorrow
+  | resLoan | activatedResLoan | ifThenElse =>
+      simp [Value.strictView] at h
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.strictView] at h
+      | some c => simp [Value.strictView] at h
+  | shrLoan vis ℓ α c =>
+      cases vis with
+      | true => simp [Value.strictView] at h
+      | false =>
+          cases α with
+          | none => exact .inr ⟨ℓ, c, rfl, by simpa only [Value.strictView] using h⟩
+          | some a => simp [Value.strictView] at h
+
+/-- **A `var` payload of the strictification is one of the value.** -/
+theorem Read.var_of_strictView {n : String} {x : Value} :
+    ∀ (v : Value) {P : PathElems}, Read v.strictView P (.var n x) → ∃ P', Read v P' (.var n x)
+  | v, [], hr => by
+      have hv : Value.var n x = v.strictView := hr.det (.base rfl rfl)
+      rcases Value.strictView_eq_var hv.symm with hv' | ⟨ℓ, c, rfl, hc⟩
+      · exact ⟨[], .base rfl hv'.symm⟩
+      · obtain ⟨P', hr'⟩ := Read.var_of_strictView c (P := []) (.base rfl hc.symm)
+        exact ⟨.loan :: P', Read.cons_iff.mpr ⟨c, rfl, hr'⟩⟩
+  | v, e :: P, hr => by
+      obtain ⟨c', hc', hrc⟩ := Read.cons_iff.mp hr
+      rcases Value.childAt_strictView hc' with ⟨c, hc, hcc | hcc⟩ | ⟨ℓ, c, rfl, hc⟩
+      · subst hcc
+        obtain ⟨P', hr'⟩ := Read.var_of_strictView c hrc
+        exact ⟨e :: P', Read.cons_iff.mpr ⟨c, hc, hr'⟩⟩
+      · subst hcc
+        exact ⟨e :: P, Read.cons_iff.mpr ⟨c', hc, hrc⟩⟩
+      · obtain ⟨P', hr'⟩ := Read.var_of_strictView c (P := e :: P)
+          (Read.cons_iff.mpr ⟨c', hc, hrc⟩)
+        exact ⟨.loan :: P', Read.cons_iff.mpr ⟨c, rfl, hr'⟩⟩
+termination_by v => sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    first
+    | (have := Value.sizeOf_childAt hc; omega)
+    | simp_wf
+
+/-! ### BC values up to their layout annotations -/
+
+section
+variable {D : BC.DeclCtx}
+
+/-- The target of a layout equivalence from a well-formed type is well formed, and the two are
+    subtypes of each other in every mode. -/
+theorem BC.Value.LayoutEquivalent.restoreFacts (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {τ τ' : BC.Value} (hw : τ.WellFormed D Δ) (h : BC.Value.LayoutEquivalent D τ τ') :
+    τ'.WellFormed D Δ ∧ ∀ (Γ : BC.LftCtx) (Α : BC.LftSet) (m : BC.SubtypeMode),
+      BC.SubtypeM D Δ Γ Α m τ τ' ∧ BC.SubtypeM D Δ Γ Α m τ' τ := by
+  have hc : τ.Closed := hw.closed _
+  have hc' : τ'.Closed := (h.closed_iff hD).mp hc
+  have hl' := Call.layout_wellFormed hD h hw.toL hc
+  exact ⟨hl'.toWF hc', fun Γ Α m => h.subtypeRecCS hD m Δ Γ Α hc hc' hw.toL hl'⟩
+
+theorem BC.Value.LayoutEquivalent.inv_lit {t : BC.Literal.Ty} {u : BC.Value}
+    (h : BC.Value.LayoutEquivalent D (.lit t) u) : u = .lit t := by
+  cases h with
+  | refl he => exact he.symm
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_var {a : String} {u : BC.Value}
+    (h : BC.Value.LayoutEquivalent D (.var a) u) : u = .var a := by
+  cases h with
+  | refl he => exact he.symm
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_symbolic {s : BC.SymbolId} {t : BC.Literal.Ty}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.symbolic s t) u) : u = .symbolic s t := by
+  cases h with
+  | refl he => exact he.symm
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_tuple {ts : List BC.Value} {u : BC.Value}
+    (h : BC.Value.LayoutEquivalent D (.tuple ts) u) :
+    ∃ us, u = .tuple us ∧ ∃ hlen : ts.length = us.length,
+      ∀ i (hi : i < ts.length), BC.Value.LayoutEquivalent D ts[i] us[i] := by
+  cases h with
+  | refl he => exact ⟨ts, he.symm, rfl, fun i hi => .refl rfl⟩
+  | tuple hv hw hlen hs =>
+      cases hv
+      exact ⟨_, hw, hlen, hs⟩
+  | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv | resLoan hv
+  | box hv | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_mutBorrow {α : Option BC.LftVar} {p c : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.mutBorrow α p c) u) :
+    ∃ p' c', u = .mutBorrow α p' c' ∧ BC.Value.LayoutEquivalent D p p' ∧
+      BC.Value.LayoutEquivalent D c c' := by
+  cases h with
+  | refl he => exact ⟨p, c, he.symm, .refl rfl, .refl rfl⟩
+  | mutBorrow hv hw hp hc =>
+      cases hv
+      exact ⟨_, _, hw, hp, hc⟩
+  | tuple hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv | resLoan hv | box hv
+  | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_shrBorrow {α : Option BC.LftVar} {a : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.shrBorrow α a) u) :
+    ∃ b, u = .shrBorrow α b ∧ BC.Value.LayoutEquivalent D a b := by
+  cases h with
+  | refl he => exact ⟨a, he.symm, .refl rfl⟩
+  | shrBorrow hv hw hab =>
+      cases hv
+      exact ⟨_, hw, hab⟩
+  | tuple hv | mutBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv | resLoan hv | box hv
+  | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_mutLoan {α : Option BC.LftVar} {a : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.mutLoan α a) u) :
+    ∃ b, u = .mutLoan α b ∧ BC.Value.LayoutEquivalent D a b := by
+  cases h with
+  | refl he => exact ⟨a, he.symm, .refl rfl⟩
+  | mutLoan hv hw hab =>
+      cases hv
+      exact ⟨_, hw, hab⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | shrLoan hv | resBorrow hv | resLoan hv | box hv
+  | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_shrLoan {α : Option BC.LftVar} {a : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.shrLoan α a) u) :
+    ∃ b, u = .shrLoan α b ∧ BC.Value.LayoutEquivalent D a b := by
+  cases h with
+  | refl he => exact ⟨a, he.symm, .refl rfl⟩
+  | shrLoan hv hw hab =>
+      cases hv
+      exact ⟨_, hw, hab⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | resBorrow hv | resLoan hv | box hv
+  | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_box {a : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.box a) u) :
+    ∃ b, u = .box b ∧ BC.Value.LayoutEquivalent D a b := by
+  cases h with
+  | refl he => exact ⟨a, he.symm, .refl rfl⟩
+  | box hv hw hab =>
+      cases hv
+      exact ⟨_, hw, hab⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_bot {a : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.bot a) u) :
+    ∃ b, u = .bot b ∧ (BC.Value.LayoutEquivalent D (.bot a) (.bot b)) ∧
+      (a = b ∨ BC.Compat D a b) := by
+  cases h with
+  | refl he => exact ⟨a, he.symm, .refl rfl, .inl rfl⟩
+  | bot hv hw hab =>
+      cases hv
+      subst hw
+      exact ⟨_, rfl, .bot rfl rfl hab, .inr hab⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | cons hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_resBorrow {α β : Option BC.LftVar} {p f : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.resBorrow α p β f) u) :
+    ∃ p' f', u = .resBorrow α p' β f' ∧ BC.Value.LayoutEquivalent D p p' ∧
+      BC.Value.LayoutEquivalent D f f' := by
+  cases h with
+  | refl he => exact ⟨p, f, he.symm, .refl rfl, .refl rfl⟩
+  | resBorrow hv hw hp hf =>
+      cases hv
+      exact ⟨_, _, hw, hp, hf⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | box hv
+  | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_resLoan {α β : Option BC.LftVar} {p c f : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.resLoan α p c β f) u) :
+    ∃ p' c' f', u = .resLoan α p' c' β f' ∧ BC.Value.LayoutEquivalent D p p' ∧
+      BC.Value.LayoutEquivalent D c c' ∧ BC.Value.LayoutEquivalent D f f' := by
+  cases h with
+  | refl he => exact ⟨p, c, f, he.symm, .refl rfl, .refl rfl, .refl rfl⟩
+  | resLoan hv hw hp hc hf =>
+      cases hv
+      exact ⟨_, _, _, hw, hp, hc, hf⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv | box hv
+  | adt hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_adt {T : String} {αs : List (Option BC.LftVar)}
+    {ts : List BC.Value} {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.adt T αs ts) u) :
+    ∃ us, u = .adt T αs us ∧ ∃ hlen : ts.length = us.length,
+      ∀ i (hi : i < ts.length), BC.Value.LayoutEquivalent D ts[i] us[i] := by
+  cases h with
+  | refl he => exact ⟨ts, he.symm, rfl, fun i hi => .refl rfl⟩
+  | adt hv hw _ hlen hs =>
+      cases hv
+      exact ⟨_, hw, hlen, hs⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | cons hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_cons {T : String} {n : Nat} {ts vs : List BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.cons T n ts vs) u) :
+    ∃ us ws, u = .cons T n us ws ∧ (ts = us ∨ ∃ hlenτ : ts.length = us.length,
+      ∀ i (hi : i < ts.length), BC.Compat D ts[i] us[i]) ∧ ∃ hlen : vs.length = ws.length,
+      ∀ i (hi : i < vs.length), BC.Value.LayoutEquivalent D vs[i] ws[i] := by
+  cases h with
+  | refl he => exact ⟨ts, vs, he.symm, .inl rfl, rfl, fun i hi => .refl rfl⟩
+  | cons hv hw hlenτ hτ hlen hs =>
+      cases hv
+      exact ⟨_, _, hw, .inr ⟨hlenτ, hτ⟩, hlen, hs⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | bot hv | fnPtr hv | ifThenElse hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_ifThenElse {s : BC.SymbolId} {a b : BC.Value}
+    {u : BC.Value} (h : BC.Value.LayoutEquivalent D (.ifThenElse s a b) u) :
+    ∃ a' b', u = .ifThenElse s a' b' ∧ BC.Value.LayoutEquivalent D a a' ∧
+      BC.Value.LayoutEquivalent D b b' := by
+  cases h with
+  | refl he => exact ⟨a, b, he.symm, .refl rfl, .refl rfl⟩
+  | ifThenElse hv hw ha hb =>
+      cases hv
+      exact ⟨_, _, hw, ha, hb⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | cons hv | bot hv | fnPtr hv => cases hv
+
+theorem BC.Value.LayoutEquivalent.inv_fnPtr {n : Nat} {C : List BC.LftVarConstraint}
+    {ts : List BC.Value} {t : BC.Value} {u : BC.Value}
+    (h : BC.Value.LayoutEquivalent D (.fnPtr n C ts t) u) :
+    ∃ ts' t', u = .fnPtr n C ts' t' := by
+  cases h with
+  | refl he => exact ⟨ts, t, he.symm⟩
+  | fnPtr hv hw =>
+      cases hv
+      exact ⟨_, _, hw⟩
+  | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | resBorrow hv
+  | resLoan hv | box hv | adt hv | cons hv | bot hv | ifThenElse hv => cases hv
+
+end
+
+/-! ### Restoring the layout annotations of a value -/
+
+private theorem exists_list_of_index {α : Type} {n : Nat} {P : (i : Nat) → i < n → α → Prop}
+    (h : ∀ i (hi : i < n), ∃ a, P i hi a) :
+    ∃ as : List α, ∃ hlen : as.length = n, ∀ i (hi : i < as.length), P i (hlen ▸ hi) as[i] := by
+  refine ⟨List.ofFn (fun i : Fin n => Classical.choose (h i i.2)), List.length_ofFn, ?_⟩
+  intro i hi
+  simp only [List.getElem_ofFn]
+  exact Classical.choose_spec (h i _)
+
+private theorem Values.allValidLifetimes_of_get {Γ : BC.LftCtx} :
+    ∀ {vs : List Value}, (∀ i (hi : i < vs.length), vs[i].AllValidLifetimes Γ) →
+      Values.AllValidLifetimes Γ vs
+  | [], _ => trivial
+  | v :: vs, h => ⟨h 0 (by simp), Values.allValidLifetimes_of_get fun i hi =>
+      h (i + 1) (by simpa using hi)⟩
+
+private theorem latestFuture_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f : BC.Value}
+    {τs : List BC.Value} (hf : τ_f.WellFormed D Δ) (hs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    (latestFuture τ_f τs).WellFormed D Δ := by
+  rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with he | hm
+  · rw [he]; exact hf
+  · exact hs _ hm
+
+private theorem latestFuture_snoc (τ_f b : BC.Value) (τs : List BC.Value) :
+    latestFuture τ_f (τs ++ [b]) = b := by
+  rw [latestFuture_append]
+  rfl
+
+private theorem forall_mem_snoc {P : BC.Value → Prop} {τs : List BC.Value} {b : BC.Value}
+    (hs : ∀ τ ∈ τs, P τ) (hb : P b) : ∀ τ ∈ τs ++ [b], P τ := by
+  intro τ hτ
+  rcases List.mem_append.mp hτ with h | h
+  · exact hs τ h
+  · rw [List.mem_singleton.mp h]
+    exact hb
+
+/-- Proof-only: `w` is `v` with its view restored to `u`: an LLBCα subtype of `v` at every loan
+    set, of view `u`, valid, and equal to `v` up to its stored BC types. -/
+def Value.Relaid (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet) (v : Value)
+    (u : BC.Value) (w : Value) : Prop :=
+  (∀ Λ, Subtype D Δ Γ Α Λ v w) ∧ w.toBC = u ∧ w.AllValidLifetimes Γ ∧
+    w.eraseTypes = v.eraseTypes
+
+theorem Value.Relaid.keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {v : Value} {u : BC.Value} (hu : u = v.toBC) (hval : v.AllValidLifetimes Γ) :
+    Value.Relaid D Δ Γ Α v u v :=
+  ⟨fun _ => .refl rfl, hu.symm, hval, rfl⟩
+
+/-- **Restoring the layout annotations of a value.** A well-formed valid value whose view is
+    layout-equivalent to `u` is related to a value of view `u` (`Value.Relaid`). -/
+theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {allowDead : Bool} :
+    ∀ (v : Value) (Α : BC.LftSet) (u : BC.Value),
+      v.WellFormed D Δ Γ Α allowDead → v.AllValidLifetimes Γ →
+      BC.Value.LayoutEquivalent D v.toBC u → ∃ w, Value.Relaid D Δ Γ Α v u w := by
+  intro v
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      intro Α u hwf hval hle
+      cases v with
+      | lit s l =>
+          refine ⟨_, Value.Relaid.keep ?_ hval⟩
+          rcases s with _ | ⟨s, _ | _⟩
+          · simp only [Value.toBC] at hle ⊢
+            exact BC.Value.LayoutEquivalent.inv_lit hle
+          · simp only [Value.toBC] at hle ⊢
+            exact BC.Value.LayoutEquivalent.inv_lit hle
+          · simp only [Value.toBC] at hle ⊢
+            exact BC.Value.LayoutEquivalent.inv_symbolic hle
+      | var a x =>
+          simp only [Value.toBC] at hle
+          exact ⟨_, Value.Relaid.keep
+            (by simpa only [Value.toBC] using BC.Value.LayoutEquivalent.inv_var hle) hval⟩
+      | tuple vs =>
+          simp only [Value.toBC] at hle
+          obtain ⟨us, rfl, hlen, hs⟩ := BC.Value.LayoutEquivalent.inv_tuple hle
+          have hlen' : vs.length = us.length := by simpa only [List.length_map] using hlen
+          have hex : ∀ i (hi : i < vs.length), ∃ w,
+              Value.Relaid D Δ Γ Α vs[i] (us[i]'(hlen' ▸ hi)) w := by
+            intro i hi
+            have hli := hs i (by simpa only [List.length_map] using hi)
+            simp only [List.getElem_map] at hli
+            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+            exact ih (sizeOf vs[i]) (by simp at hsize; omega) vs[i] rfl Α _
+              (Values.WellFormed.get hwf i hi) (Values.AllValidLifetimes.get hval i hi) hli
+          obtain ⟨ws, hlenw, hws⟩ := exists_list_of_index hex
+          refine ⟨.tuple ws, fun Λ => .tuple rfl rfl hlenw.symm fun i hi =>
+              (hws i (hlenw ▸ hi)).1 _, ?_,
+            Values.allValidLifetimes_of_get fun i hi => (hws i hi).2.2.1, ?_⟩
+          · simp only [Value.toBC, BC.Value.tuple.injEq]
+            apply List.ext_getElem (by simp only [List.length_map, hlenw, hlen'])
+            intro i h₁ h₂
+            simp only [List.getElem_map]
+            exact (hws i (by simpa only [List.length_map] using h₁)).2.1
+          · simp only [Value.eraseTypes, Values.eraseTypes_eq_map, Value.tuple.injEq]
+            apply List.ext_getElem (by simp only [List.length_map, hlenw])
+            intro i h₁ h₂
+            simp only [List.getElem_map]
+            exact (hws i (by simpa only [List.length_map] using h₁)).2.2.2
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          obtain ⟨hα, hdead, hseq, hwff, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwff hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.1 hval.2.2.2
+          have key : ∀ b, BC.Value.LayoutEquivalent D (latestFuture τ_f τs) b →
+              Value.Relaid D Δ Γ Α (.mutLoan vis ℓ α₀ α τ_f τs)
+                (Value.mutLoan vis ℓ α₀ α τ_f (τs ++ [b])).toBC
+                (.mutLoan vis ℓ α₀ α τ_f (τs ++ [b])) := by
+            intro b hb
+            have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α .regular).1
+            refine ⟨fun Λ => .mutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
+              (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1,
+                forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl⟩
+          cases vis with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
+              have h := key b hb
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+          | false =>
+              simp only [Value.toBC] at hle
+              have h := key u hle
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
+          obtain ⟨-, -, -, hwfc, hwfp⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨p', c', rfl, hp, hc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
+          obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+            ih (sizeOf c) (by simp at hsize; omega) c rfl _ c' hwfc hval.2.2.2.2 hc
+          have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅ .regular).2
+          exact ⟨.mutBorrow ℓ α₀ α τ_p_0 p' w,
+            fun Λ => .mutBorrow rfl rfl (BC.LftLe.refl rfl) hsub (hsw _),
+            by simp only [Value.toBC, hto],
+            ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1, hvw⟩,
+            by simp only [Value.eraseTypes, hew]⟩
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+          obtain ⟨-, -, hwfp, hwfc, -⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨p', c', rfl, hp, hc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
+          have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅ .regular).2
+          have hsc := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfc hc).2 Γ ∅ .regular).1
+          exact ⟨.deadMutBorrow α τ_p_0 p' τ_c_0 c',
+            fun Λ => .deadMutBorrow rfl rfl (BC.LftLe.refl rfl) hsp hsc,
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.1, hval.2.2.2.1,
+              (hc.allValidLifetimes Γ).mp hval.2.2.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+          obtain ⟨hdead, -, hseq, hwff, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwff hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.1 hval.2.2.2
+          have key : ∀ b, BC.Value.LayoutEquivalent D (latestFuture τ_f τs) b →
+              Value.Relaid D Δ Γ Α (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
+                (Value.cyclicMutLoan vis ℓ Α_c α τ_f (τs ++ [b])).toBC
+                (.cyclicMutLoan vis ℓ Α_c α τ_f (τs ++ [b])) := by
+            intro b hb
+            have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α .regular).1
+            refine ⟨fun Λ => .cyclicMutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
+              (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1,
+                forall_mem_snoc hval.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl⟩
+          cases vis with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
+              have h := key b hb
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+          | false =>
+              simp only [Value.toBC] at hle
+              have h := key u hle
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+      | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c =>
+          obtain ⟨-, -, -, -, hwfp, hwfc, -⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨p', c', rfl, hp, hc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
+          have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅ .regular).2
+          have hsc := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfc hc).2 Γ ∅ .regular).1
+          exact ⟨.cyclicMutBorrow ℓ Α_c β τ_p_0 p' τ_c_0 c' c,
+            fun Λ => .cyclicMutBorrow rfl rfl (BC.LftLe.refl rfl) hsp hsc,
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
+              hval.2.2.2.2.1, (hc.allValidLifetimes Γ).mp hval.2.2.2.2.2.1, hval.2.2.2.2.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c c =>
+          obtain ⟨-, -, -, -, hwfp, hwfc⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨p', c', rfl, hp, hc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
+          have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅ .regular).2
+          have hsc := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfc hc).2 Γ ∅ .regular).1
+          exact ⟨.pinnedMutBorrow ℓ α₀ τ_p_0 p' c' c,
+            fun Λ => .pinnedMutBorrow rfl rfl hsp hsc,
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.1,
+              (hc.allValidLifetimes Γ).mp hval.2.2.2.1, hval.2.2.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | virtualMutLoan α₀ α c τ_f τs =>
+          obtain ⟨-, -, hty, hseq, hforget, hwff, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwff hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.2.1 hval.2.2.2.2
+          simp only [Value.toBC] at hle
+          obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
+          have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α .regular).1
+          exact ⟨.virtualMutLoan α₀ α c τ_f (τs ++ [b]),
+            fun Λ => .virtualMutLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
+              (.refl rfl) (hseq.snoc hsub) hty hforget.change_alpha_inside,
+            by simp only [Value.toBC, latestFuture_snoc],
+            ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1,
+              forall_mem_snoc hval.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
+            by simp only [Value.eraseTypes]⟩
+      | fakeMutLoan α c =>
+          simp only [Value.toBC] at hle
+          obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
+          obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+            ih (sizeOf c) (by simp at hsize; omega) c rfl _ b hwf hval.2 hb
+          exact ⟨.fakeMutLoan α w, fun Λ => .fakeMutLoan rfl rfl (BC.LftLe.refl rfl) (hsw _),
+            by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩, by simp only [Value.eraseTypes, hew]⟩
+      | shrLoan vis ℓ α c =>
+          obtain ⟨hhide, hwfc⟩ := hwf
+          have hguard : vis = false → BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ := by
+            intro hv
+            rcases hhide hv with ⟨-, hd⟩ | ⟨γ, hγ, hle', -⟩
+            · exact .inl hd
+            · exact .inr ⟨γ, hγ, hle'⟩
+          cases vis with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_shrLoan hle
+              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+                ih (sizeOf c) (by simp at hsize; omega) c rfl _ b hwfc hval.2 hb
+              exact ⟨.shrLoan true ℓ α w,
+                fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) hguard (hsw _),
+                by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩,
+                by simp only [Value.eraseTypes, hew]⟩
+          | false =>
+              simp only [Value.toBC] at hle
+              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+                ih (sizeOf c) (by simp at hsize; omega) c rfl _ u hwfc hval.2 hle
+              exact ⟨.shrLoan false ℓ α w,
+                fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) hguard (hsw _),
+                by simp only [Value.toBC, hto], ⟨hval.1, hvw⟩,
+                by simp only [Value.eraseTypes, hew]⟩
+      | shrBorrow ℓ α₀ τ₀ α τ =>
+          obtain ⟨-, -, -, hwft⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_shrBorrow hle
+          have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwft hb).2 Γ ∅ .shared).1
+          exact ⟨.shrBorrow ℓ α₀ τ₀ α b,
+            fun Λ => .shrBorrow rfl rfl (BC.LftLe.refl rfl) hsub,
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, hval.2.2.1, (hb.allValidLifetimes Γ).mp hval.2.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | deadShrBorrow α τ₀ τ =>
+          obtain ⟨-, hwft, -⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_shrBorrow hle
+          have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwft hb).2 Γ ∅ .shared).1
+          exact ⟨.deadShrBorrow α τ₀ b,
+            fun Λ => .deadShrBorrow rfl rfl (BC.LftLe.refl rfl) hsub,
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, (hb.allValidLifetimes Γ).mp hval.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+          obtain ⟨-, -, -, hdead, hseq, -, -, hwfp, hwff, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwfp hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.2.2.1
+            hval.2.2.2.2.2.2.2
+          have key : ∀ b f', BC.Value.LayoutEquivalent D (latestFuture τ_p τs) b →
+              BC.Value.LayoutEquivalent D τ_f f' →
+              Value.Relaid D Δ Γ Α (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)
+                (Value.resBorrow res ℓ α₀ α τ_p (τs ++ [b]) β₀ β τ_f_0 f').toBC
+                (.resBorrow res ℓ α₀ α τ_p (τs ++ [b]) β₀ β τ_f_0 f') := by
+            intro b f' hb hf
+            have hsb := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ
+              (BC.LftSet.filterLe Γ (some β₀) Α) .regular).1
+            have hsf := ((BC.Value.LayoutEquivalent.restoreFacts hD hwff hf).2 Γ ∅ .regular).2
+            refine ⟨fun Λ => .resBorrow rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl)
+              (List.prefix_append _ _) (hseq.snoc hsb) hsf hdead, rfl,
+              ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hval.2.2.2.2.1, hval.2.2.2.2.2.1,
+                (hf.allValidLifetimes Γ).mp hval.2.2.2.2.2.2.1,
+                forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩, rfl⟩
+          cases res with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨b, f', rfl, hb, hf⟩ := BC.Value.LayoutEquivalent.inv_resBorrow hle
+              have h := key b f' hb hf
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+          | false =>
+              simp only [Value.toBC] at hle
+              obtain ⟨f', b, rfl, hf, hb⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
+              have h := key b f' hb hf
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+      | activatedResBorrow α τ_p β τ_f c =>
+          obtain ⟨hwfR, -, hty⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨p', f', rfl, hp, hf⟩ := BC.Value.LayoutEquivalent.inv_resBorrow hle
+          have hsR := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfR hle).2 Γ Α .regular).1
+          obtain ⟨hpf, hwp, hwf', -, hβ⟩ := BC.Value.WellFormedV.resBorrow_iff.mp hwfR.toV
+          have hwfM : (BC.Value.mutBorrow β τ_f τ_p).WellFormed D Δ.toBC :=
+            (BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hpf.symm, hwf', hwp, hβ⟩).toWF
+          have hsM := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfM
+            (.mutBorrow rfl rfl hf hp)).2 Γ Α .regular).1
+          exact ⟨.activatedResBorrow α p' β f' c,
+            fun Λ => .activatedResBorrow rfl rfl hsR (.refl rfl) (hty.trans hsM),
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
+              (hf.allValidLifetimes Γ).mp hval.2.2.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+          obtain ⟨-, -, -, -, hseq, hwff, hwfp, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwfp hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.2.2.2.1
+            hval.2.2.2.2.2.2
+          simp only [Value.toBC] at hle
+          obtain ⟨f', b, rfl, hf, hb⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
+          have hsb := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ
+            (BC.LftSet.filterLe Γ (some β₀) Α) .regular).1
+          have hsf := ((BC.Value.LayoutEquivalent.restoreFacts hD hwff hf).2 Γ ∅ .regular).2
+          exact ⟨.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 f' τ_p (τs ++ [b]),
+            fun Λ => .cyclicResBorrow rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _) hsf
+              (hseq.snoc hsb),
+            by simp only [Value.toBC, latestFuture_snoc],
+            ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, (hf.allValidLifetimes Γ).mp hval.2.2.2.2.1,
+              hval.2.2.2.2.2.1, forall_mem_snoc hval.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
+            by simp only [Value.eraseTypes]⟩
+      | resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs =>
+          obtain ⟨-, -, -, hwfc, -, -, hseq, hres, hvis, hwfp, hwff, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwff hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.2.2.2.2.1
+            hval.2.2.2.2.2.2.2
+          cases res with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨p', c', b, rfl, hp, hc, hb⟩ := BC.Value.LayoutEquivalent.inv_resLoan hle
+              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+                ih (sizeOf c) (by simp at hsize; omega) c rfl _ c' hwfc hval.2.2.2.2.1 hc
+              have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp hp).2 Γ ∅
+                .regular).2
+              have hsb := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α
+                .regular).1
+              exact ⟨.resLoan true ℓ α₀ α p' w vis β₀ β τ_f (τs ++ [b]),
+                fun Λ => .resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) hsp (hsw _)
+                  (List.prefix_append _ _) (hseq.snoc hsb) (fun h => nomatch h)
+                  (fun h => nomatch h) (fun h => nomatch h) hvis,
+                by simp only [Value.toBC, hto, latestFuture_snoc],
+                ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hvw,
+                  (hp.allValidLifetimes Γ).mp hval.2.2.2.2.2.1, hval.2.2.2.2.2.2.1,
+                  forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
+                by simp only [Value.eraseTypes, hew]⟩
+          | false =>
+              have hsp := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfp (.refl rfl)).2 Γ ∅
+                .regular).1
+              have key : ∀ b, BC.Value.LayoutEquivalent D (latestFuture τ_f τs) b →
+                  Value.Relaid D Δ Γ Α (.resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f τs)
+                    (Value.resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f (τs ++ [b])).toBC
+                    (.resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f (τs ++ [b])) := by
+                intro b hb
+                have hsb := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α
+                  .regular).1
+                refine ⟨fun Λ => .resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) hsp
+                  (.refl rfl) (List.prefix_append _ _) (hseq.snoc hsb) (fun h => (hres h).1)
+                  (fun h => (hres h).2.2) (fun h => (hres h).2.1) hvis, rfl,
+                  ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1, hval.2.2.2.2.1,
+                    hval.2.2.2.2.2.1, hval.2.2.2.2.2.2.1,
+                    forall_mem_snoc hval.2.2.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
+                  rfl⟩
+              cases vis with
+              | true =>
+                  simp only [Value.toBC] at hle
+                  obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
+                  have h := key b hb
+                  simp only [Value.toBC, latestFuture_snoc] at h
+                  exact ⟨_, h⟩
+              | false =>
+                  simp only [Value.toBC] at hle
+                  have h := key u hle
+                  simp only [Value.toBC, latestFuture_snoc] at h
+                  exact ⟨_, h⟩
+      | activatedResLoan α τ_p τ_c β τ_f c =>
+          obtain ⟨hdead, hwfR, -, hty⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨p', c', f', rfl, hp, hc, hf⟩ := BC.Value.LayoutEquivalent.inv_resLoan hle
+          have hsR := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfR hle).2 Γ Α .regular).1
+          obtain ⟨-, -, -, -, hwf', -, hβ⟩ := BC.Value.WellFormedV.resLoan_iff.mp hwfR.toV
+          have hwfM : (BC.Value.mutLoan β τ_f).WellFormed D Δ.toBC :=
+            (BC.Value.WellFormedV.mutLoan_iff.mpr ⟨hwf', hβ⟩).toWF
+          have hsM := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfM
+            (.mutLoan rfl rfl hf)).2 Γ Α .regular).1
+          exact ⟨.activatedResLoan α p' c' β f' c,
+            fun Λ => .activatedResLoan rfl rfl hsR hdead (.refl rfl) (hty.trans hsM),
+            by simp only [Value.toBC],
+            ⟨hval.1, hval.2.1, hval.2.2.1, (hp.allValidLifetimes Γ).mp hval.2.2.2.1,
+              (hc.allValidLifetimes Γ).mp hval.2.2.2.2.1,
+              (hf.allValidLifetimes Γ).mp hval.2.2.2.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c =>
+          obtain ⟨-, hdead, hseq, -, -, hwff, hwfs⟩ := hwf
+          have hwfL := latestFuture_wf hwff hwfs
+          have hvalL := BC.Value.AllValidLifetimes.latestFuture hval.2.2.2.2.1 hval.2.2.2.2.2
+          have key : ∀ b, BC.Value.LayoutEquivalent D (latestFuture τ_f τs) b →
+              Value.Relaid D Δ Γ Α (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c)
+                (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f (τs ++ [b]) c).toBC
+                (.cyclicResLoan vis ℓ Α_c β₀ β τ_f (τs ++ [b]) c) := by
+            intro b hb
+            have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfL hb).2 Γ Α .regular).1
+            refine ⟨fun Λ => .cyclicResLoan rfl rfl (BC.LftLe.refl rfl) (List.prefix_append _ _)
+              (hseq.snoc hsub) hdead, rfl, ⟨hval.1, hval.2.1, hval.2.2.1, hval.2.2.2.1,
+                hval.2.2.2.2.1, forall_mem_snoc hval.2.2.2.2.2 ((hb.allValidLifetimes Γ).mp hvalL)⟩,
+              rfl⟩
+          cases vis with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_mutLoan hle
+              have h := key b hb
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+          | false =>
+              simp only [Value.toBC] at hle
+              have h := key u hle
+              simp only [Value.toBC, latestFuture_snoc] at h
+              exact ⟨_, h⟩
+      | box c =>
+          simp only [Value.toBC] at hle
+          obtain ⟨b, rfl, hb⟩ := BC.Value.LayoutEquivalent.inv_box hle
+          obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+            ih (sizeOf c) (by simp at hsize; omega) c rfl _ b hwf hval hb
+          exact ⟨.box w, fun Λ => .box rfl rfl (hsw _), by simp only [Value.toBC, hto], hvw,
+            by simp only [Value.eraseTypes, hew]⟩
+      | adt T k cons αs τs vs ηs ζ φ =>
+          obtain ⟨T_d, hT, hconsNone, hαlen, hτlen, hk, hconsT, hconsF, hvslen, hcompat, hhas,
+            hwfs, hwfτs⟩ := hwf
+          cases cons with
+          | true =>
+              obtain rfl := hconsNone.mp rfl
+              obtain ⟨rfl, rfl, rfl⟩ := hconsT rfl
+              simp only [Value.toBC] at hle
+              obtain ⟨us, ws, rfl, hτ, hlen, hs⟩ := BC.Value.LayoutEquivalent.inv_cons hle
+              have hτus : ∃ hl : τs.length = us.length,
+                  ∀ j (hj : j < τs.length), BC.Compat D τs[j] us[j] := by
+                rcases hτ with rfl | h
+                · exact ⟨rfl, fun j hj => .refl rfl⟩
+                · exact h
+              obtain ⟨hlτ, hcτ⟩ := hτus
+              have hlen' : vs.length = ws.length := by simpa only [List.length_map] using hlen
+              have hex : ∀ i (hi : i < vs.length), ∃ w,
+                  Value.Relaid D Δ Γ Α vs[i] (ws[i]'(hlen' ▸ hi)) w := by
+                intro i hi
+                have hli := hs i (by simpa only [List.length_map] using hi)
+                simp only [List.getElem_map] at hli
+                have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+                exact ih (sizeOf vs[i]) (by simp at hsize; omega) vs[i] rfl Α _
+                  (Values.WellFormed.get hwfs i hi) (Values.AllValidLifetimes.get hval.2 i hi) hli
+              obtain ⟨fs, hlenf, hfs⟩ := exists_list_of_index hex
+              refine ⟨.adt T k true none us fs [] none false,
+                fun Λ => .adt rfl rfl hconsNone hconsNone hlτ hcτ (fun _ _ h => nomatch h)
+                  (fun h => absurd rfl h) rfl rfl (fun h => absurd rfl h) hlenf.symm
+                  (fun i hi => (hfs i (hlenf ▸ hi)).1 _) (fun h => nomatch h), ?_,
+                ⟨hval.1, Values.allValidLifetimes_of_get fun i hi => (hfs i hi).2.2.1⟩, ?_⟩
+              · simp only [Value.toBC, BC.Value.cons.injEq, true_and]
+                apply List.ext_getElem (by simp only [List.length_map, hlenf, hlen'])
+                intro i h₁ h₂
+                simp only [List.getElem_map]
+                exact (hfs i (by simpa only [List.length_map] using h₁)).2.1
+              · simp only [Value.eraseTypes, Values.eraseTypes_eq_map, Value.adt.injEq, true_and,
+                  and_true]
+                apply List.ext_getElem (by simp only [List.length_map, hlenf])
+                intro i h₁ h₂
+                simp only [List.getElem_map]
+                exact (hfs i (by simpa only [List.length_map] using h₁)).2.2.2
+          | false =>
+              obtain ⟨αs', rfl⟩ := Option.ne_none_iff_exists'.mp
+                (fun h => Bool.false_ne_true (hconsNone.mpr h))
+              simp only [Bool.false_eq_true, ↓reduceIte, Option.getD_some, forall_const]
+                at hhas hvslen
+              simp only [Value.toBC] at hle
+              obtain ⟨ws, rfl, hlen, hs⟩ := BC.Value.LayoutEquivalent.inv_adt hle
+              have hfacts : ∀ j (hj : j < τs.length), ws[j].WellFormed D Δ.toBC := fun j hj =>
+                (BC.Value.LayoutEquivalent.restoreFacts hD (hwfτs _ (List.getElem_mem hj))
+                  (hs j hj)).1
+              have hwfws : ∀ τ ∈ ws, τ.WellFormed D Δ.toBC := by
+                intro τ hτ
+                obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+                exact hfacts j (hlen ▸ hj)
+              have hclosed : ∀ α ∈ (↑αs' : List (Option BC.LftVar)), BC.LftVar.ClosedIn [] α := by
+                intro α hα
+                simp only [List.pure_def, List.bind_eq_flatMap, List.mem_flatMap, List.mem_cons,
+                  List.not_mem_nil, or_false] at hα
+                obtain ⟨x, -, rfl⟩ := hα
+                cases x with
+                | none => trivial
+                | some a => trivial
+              have hwfA : (BC.Value.adt T (↑αs' : List (Option BC.LftVar)) τs).WellFormed D
+                  Δ.toBC :=
+                BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hT, by simp [hαlen αs' rfl], hτlen.symm⟩,
+                  hwfτs, hclosed⟩
+              have hsH := ((BC.Value.LayoutEquivalent.restoreFacts hD hwfA hle).2 Γ Α
+                .regular).1
+              have hfield : ∀ (τf : List BC.Value),
+                  T_d.fieldTypes k αs' ws (ηs.map some) = τf →
+                  ∀ j (hj : j < vs.length) (hj' : j < τf.length),
+                    BC.Subtype D Δ.toBC (Γ.kill ζ) Α vs[j].toBC τf[j] := by
+                intro τf hτf j hj hj'
+                subst hτf
+                have hj₀ : j < (T_d.fieldTypes k αs' τs (ηs.map some)).length := by
+                  simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hj'
+                have hwfF := BC.TypeDecl.fieldTypes_wellFormed_of_args hD hT hτlen.symm hwfτs j hj₀
+                have hLE := BC.TypeDecl.fieldTypes_layout_args hD hT hτlen.symm hlen
+                  (fun τ hτ => (hwfτs τ hτ).toV) (fun τ hτ => (hwfws τ hτ).toL) hs j hj₀
+                exact BC.Subtype.trans (hhas j hj hj₀)
+                  ((BC.Value.LayoutEquivalent.restoreFacts hD hwfF hLE).2 (Γ.kill ζ) Α .regular).1
+              refine ⟨.adt T k false (some αs') ws vs ηs ζ φ,
+                fun Λ => .adt rfl rfl hconsNone hconsNone hlen
+                  (fun j hj => (hs j hj).compat (hwfτs _ (List.getElem_mem hj)) (hfacts j hj))
+                  (fun a a' ha ha' => by cases ha; cases ha'; exact hsH)
+                  (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h) rfl
+                  (fun j hj => .refl rfl)
+                  (fun _ => ⟨T_d, αs', rfl, hT, hαlen αs' rfl, hk, (hconsF rfl).1, hfield⟩),
+                by simp only [Value.toBC], ⟨hval.1, fun τ hτ => ?_, hval.2.2.1, hval.2.2.2⟩,
+                by simp only [Value.eraseTypes]⟩
+              obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+              exact ((hs j (hlen ▸ hj)).allValidLifetimes Γ).mp
+                (hval.2.1 _ (List.getElem_mem _))
+      | bot o τ =>
+          simp only [Value.toBC] at hle
+          obtain ⟨b, rfl, -, hτb⟩ := BC.Value.LayoutEquivalent.inv_bot hle
+          have hcompat : BC.Compat D τ b := by
+            rcases hτb with rfl | h
+            · exact .refl rfl
+            · exact h
+          cases o with
+          | none =>
+              exact ⟨.bot none b, fun Λ => .botBotEmpty rfl rfl hcompat,
+                by simp only [Value.toBC], trivial, by simp only [Value.eraseTypes]⟩
+          | some c =>
+              obtain ⟨hforget, hct, -, -⟩ := hwf
+              exact ⟨.bot (some c) b, fun Λ => .botBotValue rfl rfl hcompat (.refl rfl) hforget
+                  (BC.Compat.trans hct hcompat),
+                by simp only [Value.toBC], hval, by simp only [Value.eraseTypes]⟩
+      | fnPtr f τs τ_fn τ_fn_0 =>
+          obtain ⟨f_d, -, -, n₀, C₀, τs_fn, τ'', -, -, hwffn, -, -, -, -, -, -, -, -,
+            m, C, τs', τ', rfl⟩ := hwf
+          simp only [Value.toBC] at hle
+          obtain ⟨ts', t', rfl⟩ := BC.Value.LayoutEquivalent.inv_fnPtr hle
+          have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwffn hle).2 Γ ∅ .regular).1
+          exact ⟨.fnPtr f τs (.fnPtr m C ts' t') τ_fn_0,
+            fun Λ => .fnPtr rfl rfl rfl hsub, by simp only [Value.toBC],
+            ⟨hval.1, (hle.allValidLifetimes Γ).mp hval.2.1, hval.2.2⟩,
+            by simp only [Value.eraseTypes]⟩
+      | ifThenElse s b c τ_i_0 τ =>
+          obtain ⟨hwfc, hwft, -⟩ := hwf
+          cases b with
+          | true =>
+              simp only [Value.toBC] at hle
+              obtain ⟨x, y, rfl, hx, hy⟩ := BC.Value.LayoutEquivalent.inv_ifThenElse hle
+              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+                ih (sizeOf c) (by simp at hsize; omega) c rfl _ x hwfc hval.1 hx
+              have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwft hy).2 Γ Α
+                .regular).1
+              exact ⟨.ifThenElse s true w τ_i_0 y, fun Λ => .ifThenElse rfl rfl (hsw _) hsub,
+                by simp only [Value.toBC, hto, if_true],
+                ⟨hvw, hval.2.1, (hy.allValidLifetimes Γ).mp hval.2.2⟩,
+                by simp only [Value.eraseTypes, hew]⟩
+          | false =>
+              simp only [Value.toBC] at hle
+              obtain ⟨x, y, rfl, hx, hy⟩ := BC.Value.LayoutEquivalent.inv_ifThenElse hle
+              obtain ⟨w, hsw, hto, hvw, hew⟩ :=
+                ih (sizeOf c) (by simp at hsize; omega) c rfl _ y hwfc hval.1 hy
+              have hsub := ((BC.Value.LayoutEquivalent.restoreFacts hD hwft hx).2 Γ Α
+                .regular).1
+              exact ⟨.ifThenElse s false w τ_i_0 x, fun Λ => .ifThenElse rfl rfl (hsw _) hsub,
+                by simp only [Value.toBC, hto]; rfl,
+                ⟨hvw, hval.2.1, (hx.allValidLifetimes Γ).mp hval.2.2⟩,
+                by simp only [Value.eraseTypes, hew]⟩
+
+/-- **A value retargeted to a layout-equivalent view.** Everything a binding retargeting asks of
+    its target, in the strict mode, together with the facts the retargeting keeps: initial
+    lifetimes, hidden list, anchors and `var` payloads. -/
+theorem Value.restoreLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Ω : Env} {v : Value} {u : BC.Value}
+    (hwf : v.WellFormed D Δ Γ Α) (hval : v.AllValidLifetimes Γ)
+    (hmb : v.MutBorrowLinked D Δ Γ Ω) (hsb : v.SharedBorrowLinked D Δ Γ Ω)
+    (hle : BC.Value.LayoutEquivalent D v.toBC u) :
+    ∃ t, (∀ Λ, Subtype D Δ Γ Α Λ v t) ∧ t.toBC = u ∧ t.AllValidLifetimes Γ ∧
+      t.WellFormed D Δ Γ Α ∧ t.MutLoanLinked D Δ Γ ∧ t.MutBorrowLinked D Δ Γ Ω ∧
+      t.SharedBorrowLinked D Δ Γ Ω ∧ t.initLfts = v.initLfts ∧ t.hidden = v.hidden ∧
+      (v.AnchorsHidden → t.AnchorsHidden) ∧
+      ∀ {P name x}, Read t P (.var name x) → ∃ P', Read v P' (.var name x) := by
+  obtain ⟨w, hs, hto, hvw, hew⟩ := Value.relayout hD v Α u hwf hval hle
+  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype hD hwf (hs ∅)
+  obtain ⟨hstrict, hsv⟩ := Value.strictify hD hwP hvw ((hs ∅).strictIslands hwf.strictIslands)
+  have hsub : ∀ Λ, Subtype D Δ Γ Α Λ v w.strictView :=
+    fun Λ => .transRule (hs Λ) (hsv (Λ ∪ v.loanSet))
+  obtain ⟨hmb', hsb'⟩ := (hsub ∅).linked hmb hsb
+  refine ⟨w.strictView, hsub, (Value.strictView_toBC w).trans hto, Value.strictView_allLive hvw,
+    hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_, fun hr => ?_⟩
+  · rw [Value.initLfts_strictView, ← Value.initLfts_eraseTypes w, hew,
+      Value.initLfts_eraseTypes]
+  · rw [Value.hidden_strictView, ← Value.hidden_eraseTypes w, hew, Value.hidden_eraseTypes]
+  · apply Value.anchorsHidden_strictView
+    rw [← Value.anchorsHidden_eraseTypes, hew, Value.anchorsHidden_eraseTypes]
+    exact ha
+  · obtain ⟨P', hr'⟩ := Read.var_of_strictView w hr
+    exact Read.var_of_eraseTypes hew hr'
+
+end BorrowCheck.LLBCA
+
+end

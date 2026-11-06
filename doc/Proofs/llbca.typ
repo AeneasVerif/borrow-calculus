@@ -4537,7 +4537,8 @@ $zeta^?$ becomes the fold anchor.
         $#avmb($ell$, $beta_0$, $beta$, $tau_(p,0)$, $tau_p$, $v_0$)$, $pi$)$,
       $#ov($Pi_k$).#kw("length") = #ov($#ov($gamma$)_k$).#kw("length") = n
         quad H = {#ov($gamma$)_0 #pconcat dots #pconcat #ov($gamma$)_(n-1)}$,
-      $forall k < n. quad #jreadty($v_k$, $Pi_k$, $u_k$)
+      $forall k < n. quad #pfoldpath($v_k$, $Pi_k$)
+        quad #jreadty($v_k$, $Pi_k$, $u_k$)
         quad #jfoldv($cal(D)$, $Delta$, $Gamma$, $beta$, $#ov($gamma$)_k$, $u_k$, $u'_k$)
         quad #jwritety($v_k$, $Pi_k$, $u'_k$, $v_(k+1)$)$,
       $forall k < n. quad #ov($gamma$)_k != []$,
@@ -4584,7 +4585,9 @@ $zeta^?$ becomes the fold anchor.
 Reorg-Fold and Reorg-Forget-MutableBorrow remove the hidden lifetimes from $Gamma$.
 Reorg-Unfold reveals them under the names that BC chooses, renaming them in all of $Omega$.
 Reorg-Forget-MutableBorrow folds only constructors with existential lifetimes, so that a folded
-value with a fold anchor has hidden lifetimes.
+value with a fold anchor has hidden lifetimes, and only at borrow-free paths, as BC:
+$#pfoldpath($v$, $Pi$)$ holds when $Pi$ goes through boxes, tuple fields and fields of
+constructor applications ($#kw("cons") = #lltrue$) only.
 Reorg-RenameHidden renames, in all of $Omega$, lifetimes that BC does not see (in particular
 the hidden ones), away from the names BC is about to choose.
 Reorg-CollapseLifetimes does not collapse hidden lifetimes, which keeps them pairwise distinct.
@@ -4648,7 +4651,8 @@ It is a conjunct of the simulation invariant.
 every value strictly above it along $pi$ converts, through $#tobc($dot$)$, the child value that
 $pi$ enters. So a visible path enters no content of a bottom, of a VML, ARB, ARL, CMB, PMB or CRL, of
 a type-variable value or of a reserved loan with $#kw("res") = #llfalse$, and no field of a folded
-ADT value.
+ADT value. A path is _visible up to folded values_ when the same holds, except that it may enter
+fields of folded ADT values.
 
 *Initial lifetimes that BC sees:* $#pinitlfts($v$)$ collects the initial lifetimes of the borrows
 and loans of $v$ at the positions that $#tobc($v$)$ converts, except those of pinned mutable
@@ -4704,7 +4708,7 @@ The matching borrow of a mutable loan may be a pinned mutable borrow.
 hidden, or lies outside the current frame and is not frozen, keeps its kill-step; a dead one keeps
 it with its initial lifetime live, so that it can be pinned before it becomes visible, and so does
 a live one that becomes visible when a folded value not hiding $alpha_0$ is unfolded (a strict
-prefix of $pi_b$ reads a value
+prefix of $pi_b$, visible in $Omega$ up to folded values, reads a value
 $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$, $zeta^?$, $phi$)$
 with $alpha_0 in.not {#ov($eta$)}$ and the rest of $pi_b$ is a field $k$ followed by a visible
 position of $upsilon_k$), since BC sees it as dead. A live one
@@ -4721,7 +4725,8 @@ $
     or (pi_b "lies outside the current frame" and alpha_0 in.not Gamma.#kw("frozen"))) \
   & quad and (alpha^? = emptyset or pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0) \
   & quad arrow.r.double
-    ((alpha^? = emptyset or pi_b "is visible in a folded value of" Omega "not hiding" alpha_0)
+    ((alpha^? = emptyset or pi_b "is visible in a folded value of" Omega
+      "whose path is visible in" Omega "up to folded values and which does not hide" alpha_0)
       arrow.r.double #phas_type($cal(D)$, $Delta$, $#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$)$, $emptyset$, $w$, $tau_p$)) \
   & quad quad and (alpha^? != emptyset arrow.r.double
       #phas_type($cal(D)$, $Delta$, $#lkill($(#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$))$, $alpha_0$)$, $emptyset$, $w$, $tau_p$))
@@ -4736,14 +4741,39 @@ $
     &::= Gamma tack.r #ldead($zeta^?$) and forall k. thin #panchorsdead($Gamma$, $upsilon_k$) \
   #panchorsdead($Gamma$, $#avbot($v^?$, $tau$)$) &::= top
 $
-the other values requiring it of their child values, and
+the other values requiring it of their child values.
+
+*Contained fold anchors:* the fold anchors in the content of an MB, PMB or RL are dead once its
+initial lifetime is killed, and those in the content of a CMB or CRL are dead:
+$
+  #panchorscontained($Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
+    &::= #panchorsdead($#lkill($Gamma$, $alpha_0$)$, $v_c$) and #panchorscontained($Gamma$, $v_c$) \
+  #panchorscontained($Gamma$, $#avpmb($ell$, $alpha_0$, $tau_(p,0)$, $tau_p$, $tau_c$, $v_c$)$)
+    &::= #panchorsdead($#lkill($Gamma$, $alpha_0$)$, $v_c$) and #panchorscontained($Gamma$, $v_c$) \
+  #panchorscontained($Gamma$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+      $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$)
+    &::= #panchorsdead($#lkill($Gamma$, $alpha_0$)$, $v_c$) and #panchorscontained($Gamma$, $v_c$) \
+  #panchorscontained($Gamma$, $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)
+    &::= #panchorsdead($Gamma$, $v_c$) and #panchorscontained($Gamma$, $v_c$) \
+  #panchorscontained($Gamma$, $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+    &::= #panchorsdead($Gamma$, $v_c$) and #panchorscontained($Gamma$, $v_c$)
+$
+the other values requiring it of their child values (including the contents of bottoms and the
+fields of ADT values).
+$forall b thin v. thin (#ebinding($b$, $v$)) in #ebindings($Omega$) arrow.r.double
+#panchorscontained($#lextend($Gamma$, $#phidden($Omega$)$, $emptyset$)$, $v$)$ is a conjunct of
+the simulation invariant.
+
+During lifetime ending, $#phiddenwf($Gamma$, $Omega$)$ and this conjunct become:
 $
   #phiddenwfend($Gamma$, $Alpha$, $Omega$) ::= & #pnodup($#phidden($Omega$)$)
     and {#phidden($Omega$)} inter #plfts($Gamma$) = emptyset \
     & and forall x thin v. thin (#ebinding($x$, $v$)) in #ebindings($Omega$) arrow.r.double
       {#phidden($Omega$)} inter #plftsnl($#tobc($v$)$) = emptyset \
     & and forall b thin v. thin (#ebinding($b$, $v$)) in #ebindings($Omega$) arrow.r.double
-      #panchorsdead($#lextend($#lkill($Gamma$, $Alpha$)$, $#phidden($Omega$)$, $emptyset$)$, $v$)
+      #panchorsdead($#lextend($#lkill($Gamma$, $Alpha$)$, $#phidden($Omega$)$, $emptyset$)$, $v$) \
+    & and forall b thin v. thin (#ebinding($b$, $v$)) in #ebindings($Omega$) arrow.r.double
+      #panchorscontained($#lextend($#lkill($Gamma$, $Alpha$)$, $#phidden($Omega$)$, $emptyset$)$, $v$)
 $
 
 = Environment refinement <sec-llbca-refinement>

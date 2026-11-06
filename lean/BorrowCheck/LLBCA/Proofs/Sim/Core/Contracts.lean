@@ -125,6 +125,27 @@ def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
     (Ω : Env) (b : Block) : Prop :=
   ∀ ν : SymbolId → SymbolId, BlockSimWithSymbols D Δ Γ n ν Ω b
 
+/-- Statement simulation at one injective input namespace and fuel `n`, up to a reorganization
+    prefix that keeps the lifetime context: LLBCα's Eval-Match has no reorganization prefix of
+    its own, and a reveal (Eval-Match-Adt with existential lifetimes) first renames the hidden
+    lifetimes to BC's fresh names and prepares the fields (`reveal_sim`). The prefix is the
+    identity unless the statement is a `match`; `block_sim` absorbs it into the reorganization
+    that precedes the statement in its block (Eval-Block-Seq). -/
+def StmtSimPrefixWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (ν : SymbolId → SymbolId) (Ω : Env) (s : Statement) : Prop :=
+  Function.Injective ν →
+  Env.SimInvariant D Δ Γ [] Ω →
+  ∀ Out : Set BC.Outcome,
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν) (statementWithSymbols ν s) Out →
+    ∃ (Ω₀ : Env) (out : Outcome), Reorg D Δ Γ Ω Γ Ω₀ ∧
+      ((∀ p bs, s ≠ .match p bs) → Ω₀ = Ω) ∧
+      EvalStmt D Δ Γ Ω₀ n s out ∧ Outcome.Sim D Δ Out out
+
+/-- `StmtSimPrefixWithSymbols` for every injective input namespace. -/
+def StmtSimPrefix (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (Ω : Env) (s : Statement) : Prop :=
+  ∀ ν : SymbolId → SymbolId, StmtSimPrefixWithSymbols D Δ Γ n ν Ω s
+
 end BorrowCheck.LLBCA
 
 end

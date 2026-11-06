@@ -624,7 +624,7 @@ private theorem ShrEnvEnd.pushFrame
   | tail hprefix hlast ih =>
       exact .tail ih hlast.pushFrame
 
-private theorem Env.endHardShrBorrows_shr
+theorem Env.endHardShrBorrows_shr
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α)) :
     ∀ Ω : Env,

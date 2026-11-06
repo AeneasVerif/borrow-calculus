@@ -127,11 +127,6 @@ theorem erasedEq_write_frameTransport {Ω Ω' : Env} {π : Path} {old new : Valu
     (he : new.eraseHiddenLoanLifetimes.eraseCyclicSets =
       old.eraseHiddenLoanLifetimes.eraseCyclicSets) :
     FrameTransport Ω Ω' := by
-  have hhid : List.Forall₂ (fun p q : Binder × Value => q.2.hidden = p.2.hidden)
-      Ω.bindings Ω'.bindings := by
-    refine EnvWrite.forall₂_hidden hw hr ?_
-    have h := congrArg Value.hidden he
-    simpa only [Value.hidden_eraseCyclicSets, Value.hidden_eraseHiddenLoanLifetimes] using h
   cases hw with
   | @base root target hl hwr hΩ =>
       subst Ω'
@@ -142,34 +137,22 @@ theorem erasedEq_write_frameTransport {Ω Ω' : Env} {π : Path} {old new : Valu
           obtain ⟨⟨b, w₀⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change w₀ = root at heq
           subst w₀
-          refine ⟨(Env.frames_update _ _ _).symm, ?_, hhid, ?_⟩
-          · rw [Env.bindings_update _ _ _ hg]
-            apply List.forall₂_iff_get.mpr
-            refine ⟨by simp, ?_⟩
-            intro i hi hi'
-            simp only [List.get_eq_getElem]
-            by_cases hpos : i = π.pos
-            · subst i
-              simp only [List.getElem_set_self]
-              rw [(List.getElem?_eq_some_iff.mp hg).2]
-              refine ⟨rfl, hwr.toBC_congr hrd hbc, fun Ξ hv => ?_⟩
-              exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
-                (he ▸ Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets)
-            · simp [Ne.symm hpos]
-          · rw [Env.bindings_update _ _ _ hg]
-            apply List.forall₂_iff_get.mpr
-            refine ⟨by simp, ?_⟩
-            intro i hi hi'
-            simp only [List.get_eq_getElem]
-            by_cases hpos : i = π.pos
-            · subst i
-              simp only [List.getElem_set_self]
-              rw [(List.getElem?_eq_some_iff.mp hg).2]
-              refine hwr.initLfts_congr hrd ?_
-              have h := congrArg Value.initLfts he
-              simpa only [Value.initLfts_eraseCyclicSets,
-                Value.initLfts_eraseHiddenLoanLifetimes] using h
-            · simp [Ne.symm hpos]
+          refine ⟨(Env.frames_update _ _ _).symm, ?_⟩
+          rw [Env.bindings_update _ _ _ hg]
+          apply List.forall₂_iff_get.mpr
+          refine ⟨by simp, ?_⟩
+          intro i hi hi'
+          simp only [List.get_eq_getElem]
+          by_cases hpos : i = π.pos
+          · subst i
+            simp only [List.getElem_set_self]
+            rw [(List.getElem?_eq_some_iff.mp hg).2]
+            refine NamedImage.of_eq (hwr.toBC_congr hrd hbc) (hwr.initLfts_congr hrd ?_)
+            have h := congrArg Value.initLfts he
+            simpa only [Value.initLfts_eraseCyclicSets,
+              Value.initLfts_eraseHiddenLoanLifetimes] using h
+          · simp only [List.getElem_set_ne (Ne.symm hpos)]
+            exact NamedImage.refl _
 
 /-- Enlarging stored cyclic sets transports every binding. -/
 theorem enlargeCyclicSets_frameTransport {Γ : BC.LftCtx} {Ω Ω' : Env}

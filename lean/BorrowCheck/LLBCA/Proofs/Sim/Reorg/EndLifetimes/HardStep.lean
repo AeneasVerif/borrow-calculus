@@ -832,7 +832,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv₁.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
-      (ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep).trans
+      (ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv).trans
         (by rw [← hctx₁]; exact hcleanEnv₁.checked hinv₁ hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
@@ -939,7 +939,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv₁.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
-      (ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep).trans
+      (ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv).trans
         (by rw [← hctx₁]; exact hcleanEnv₁.checked hinv₁ hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
@@ -1442,7 +1442,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       exact hnosb₁Ξ
     obtain ⟨hendable₁, hdrop₁⟩ := hinv.killSide_selfref hstep
     exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
-      ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
+      ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
       ⟨hinv.group, hendable₁, hvalid₁,
         ⟨Ω₁.toBC, rfl, htarget₁⟩, hwf₁, hdrop₁,
@@ -1600,7 +1600,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (BC.LftLe.deadLe .empty) hwrite_l
         hstep hvalid₂ htarget₂
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
-      ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep,
+      ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv,
       hborrow₂, by
         cases vis with
         | true =>
@@ -1706,7 +1706,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (BC.LftLe.refl rfl) hwrite_l
         hstep hvalid₂ htarget₂
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c,
-      ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep,
+      ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv,
       hborrow₂, Or.inl hroot₂, hvalid₂, by omega,
       htarget₂, hinv₂, hnosb₂⟩
 
@@ -2044,7 +2044,7 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
     exact hnosb₁Ξ
   obtain ⟨hendable₁, hdrop₁⟩ := hinv.killSide_selfref hstep
   exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), τ_c, v'_c,
-    ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
+    ReorgEnd.Checked.single hinv.wellFormedH hinv.cyclicResPairsUnderVar hstep hinv, hwrite_b.read_written,
     hvalid₁, hlt, htarget₁,
     ⟨hinv.group, hendable₁, hvalid₁,
       ⟨Ω₁.toBC, rfl, htarget₁⟩, hwf₁, hdrop₁,

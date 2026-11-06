@@ -1396,6 +1396,33 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden,
     Env.toBC_dropDeadHidden Ω⟩
 
+/-- `Env.dropDeadHidden_sim` with pins pending: the closing drop re-establishes `sim_inv` up to
+    the pins of the dead mutable borrows with a hidden initial lifetime that the phase's
+    give-backs left visible (CE-A2-MB, `reports/bc3-cea2mb.md`), which `end_pins_aux` performs. -/
+theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
+    (hdrop : Env.AnonDroppable D Δ (Γ.extend Ω.hidden []) Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hhidden : Env.HiddenWf Γ Ω)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hpl : Env.PinnedLinks D Δ Γ Ω)
+    (hfks : Env.FrozenKillSteps D Δ Γ Ω.dropDeadHidden) :
+    ∃ Ω' : Env,
+      Reorg D Δ Γ Ω Γ Ω' ∧
+      Env.SimInvariantPending D Δ Γ Ω' ∧
+      Ω'.toBC = Ω.toBC := by
+  have hbindings := Env.dropDeadHidden_retargets hwf
+  have hh := Env.hidden_dropDeadHidden Ω
+  refine ⟨Ω.dropDeadHidden,
+    Reorg.single (DirectReorg.subtype rfl
+      (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
+      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
+    hbindings.simInvariantPending_of_permissive hD hwf hdrop hclosed hacyc
+      (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden hpl hfks,
+    Env.toBC_dropDeadHidden Ω⟩
+
 end BorrowCheck.LLBCA
 
 end

@@ -178,6 +178,260 @@ theorem bcAccess_mut_subtype_write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
       | resLoan _ hp => cases hp
       | fieldTuple hv' => cases hv'
 
+open BC in
+/-- Subtyping lifts along a path reached with `mut`: writing two related types at the same
+    path gives related roots (the context of the access plays no role). -/
+theorem bcAccess_mut_write_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γa : BC.LftCtx}
+    {τ τ' : BC.Value} {ps : List BC.Proj} {Pi : BC.PathElems}
+    (ha : BC.Access Γa τ ps .mut τ' Pi) :
+    ∀ {a b o o' : BC.Value}, BC.Write τ Pi a o → BC.Write τ Pi b o' →
+      (∀ Α, BC.Subtype D Δ Γ Α a b) → ∀ Α, BC.Subtype D Δ Γ Α o o' := by
+  generalize hk : BC.Capa.mut = k at ha
+  induction ha with
+  | base hps hτ hps' =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hps' hτ
+      cases hw₁ with
+      | base _ hout =>
+          subst hout
+          cases hw₂ with
+          | base _ hout' => subst hout'; exact hsub Α
+          | derefBox _ hp => cases hp
+          | derefMutBorrow _ hp => cases hp
+          | mutLoan _ hp => cases hp
+          | derefShrBorrow _ hp => cases hp
+          | shrLoan _ hp => cases hp
+          | resLoan _ hp => cases hp
+          | fieldTuple _ _ hp => cases hp
+          | fieldCons _ _ hp => cases hp
+      | derefBox _ hp => cases hp
+      | derefMutBorrow _ hp => cases hp
+      | mutLoan _ hp => cases hp
+      | derefShrBorrow _ hp => cases hp
+      | shrLoan _ hp => cases hp
+      | resLoan _ hp => cases hp
+      | fieldTuple _ _ hp => cases hp
+      | fieldCons _ _ hp => cases hp
+  | derefBox hv hps hps' ha ih =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hv hps'
+      cases hw₁ with
+      | derefBox hv₁ hp₁ hout₁ hw₁' =>
+          cases hv₁
+          cases hp₁
+          subst hout₁
+          cases hw₂ with
+          | derefBox hv₂ hp₂ hout₂ hw₂' =>
+              cases hv₂
+              cases hp₂
+              subst hout₂
+              exact .box rfl rfl (ih hk hw₁' hw₂' hsub Α)
+          | base hp => cases hp
+          | derefMutBorrow hv' => cases hv'
+          | mutLoan _ hp => cases hp
+          | derefShrBorrow hv' => cases hv'
+          | shrLoan _ hp => cases hp
+          | resLoan _ hp => cases hp
+          | fieldTuple _ _ hp => cases hp
+          | fieldCons _ _ hp => cases hp
+      | base hp => cases hp
+      | derefMutBorrow hv' => cases hv'
+      | mutLoan _ hp => cases hp
+      | derefShrBorrow hv' => cases hv'
+      | shrLoan _ hp => cases hp
+      | resLoan _ hp => cases hp
+      | fieldTuple _ _ hp => cases hp
+      | fieldCons _ _ hp => cases hp
+  | derefMutBorrow hv hps hps' hcap ha ih =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hv hps'
+      cases hw₁ with
+      | derefMutBorrow hv₁ hp₁ hout₁ hw₁' =>
+          injection hv₁ with hα₁ hτp₁ hτc₁
+          subst hτp₁ hτc₁
+          cases hp₁
+          subst hout₁
+          cases hw₂ with
+          | derefMutBorrow hv₂ hp₂ hout₂ hw₂' =>
+              injection hv₂ with hα₂ hτp₂ hτc₂
+              subst hτp₂ hτc₂
+              cases hp₂
+              subst hout₂
+              rw [← hα₁, ← hα₂]
+              exact .mutBorrow (α := some _) (β := some _) rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+                (ih hk hw₁' hw₂' hsub _)
+          | base hp => cases hp
+          | derefBox hv' => cases hv'
+          | mutLoan _ hp => cases hp
+          | derefShrBorrow hv' => cases hv'
+          | shrLoan _ hp => cases hp
+          | resLoan _ hp => cases hp
+          | fieldTuple _ _ hp => cases hp
+          | fieldCons _ _ hp => cases hp
+      | base hp => cases hp
+      | derefBox hv' => cases hv'
+      | mutLoan _ hp => cases hp
+      | derefShrBorrow hv' => cases hv'
+      | shrLoan _ hp => cases hp
+      | resLoan _ hp => cases hp
+      | fieldTuple _ _ hp => cases hp
+      | fieldCons _ _ hp => cases hp
+  | derefSharedBorrow hv hps hps' hcap =>
+      subst hk
+      rcases hcap with hcap | ⟨β, hcap, _⟩
+      · cases hcap
+      · cases hcap
+  | enterMutableLoan hv hdead hps hps' ha ih =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hv hps'
+      cases hw₁ with
+      | mutLoan hv₁ hp₁ hout₁ hw₁' =>
+          injection hv₁ with hα₁ hτ₁
+          subst hτ₁
+          cases hp₁
+          subst hout₁
+          cases hw₂ with
+          | mutLoan hv₂ hp₂ hout₂ hw₂' =>
+              injection hv₂ with hα₂ hτ₂
+              subst hτ₂
+              cases hp₂
+              subst hout₂
+              rw [← hα₁, ← hα₂]
+              exact .mutLoan rfl rfl (BC.LftLe.refl rfl) (ih hk hw₁' hw₂' hsub Α)
+          | base hp => cases hp
+          | derefBox _ hp => cases hp
+          | derefMutBorrow _ hp => cases hp
+          | derefShrBorrow _ hp => cases hp
+          | shrLoan hv' => cases hv'
+          | resLoan hv' => cases hv'
+          | fieldTuple _ _ hp => cases hp
+          | fieldCons _ _ hp => cases hp
+      | base hp => cases hp
+      | derefBox _ hp => cases hp
+      | derefMutBorrow _ hp => cases hp
+      | derefShrBorrow _ hp => cases hp
+      | shrLoan hv' => cases hv'
+      | resLoan hv' => cases hv'
+      | fieldTuple _ _ hp => cases hp
+      | fieldCons _ _ hp => cases hp
+  | enterSharedLoan hv hne =>
+      subst hk
+      exact (hne rfl).elim
+  | enterReservedLoan hv hlive hcap hps hps' ha ih =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hv hps'
+      cases hw₁ with
+      | resLoan hv₁ hp₁ hout₁ hw₁' =>
+          injection hv₁ with hα₁ hτp₁ hτc₁ hβ₁ hτf₁
+          subst hτp₁ hτc₁ hτf₁
+          cases hp₁
+          subst hout₁
+          cases hw₂ with
+          | resLoan hv₂ hp₂ hout₂ hw₂' =>
+              injection hv₂ with hα₂ hτp₂ hτc₂ hβ₂ hτf₂
+              subst hτp₂ hτc₂ hτf₂
+              cases hp₂
+              subst hout₂
+              rw [← hα₁, ← hβ₁, ← hα₂, ← hβ₂]
+              exact .resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
+                (ih hk hw₁' hw₂' hsub _) (.refl rfl)
+          | base hp => cases hp
+          | derefBox _ hp => cases hp
+          | derefMutBorrow _ hp => cases hp
+          | derefShrBorrow _ hp => cases hp
+          | mutLoan hv' => cases hv'
+          | shrLoan hv' => cases hv'
+          | fieldTuple _ _ hp => cases hp
+          | fieldCons _ _ hp => cases hp
+      | base hp => cases hp
+      | derefBox _ hp => cases hp
+      | derefMutBorrow _ hp => cases hp
+      | derefShrBorrow _ hp => cases hp
+      | mutLoan hv' => cases hv'
+      | shrLoan hv' => cases hv'
+      | fieldTuple _ _ hp => cases hp
+      | fieldCons _ _ hp => cases hp
+  | @fieldTuple v τ₀ τ'₀ τs i ps P ps' Pi k hv hget hps hps' ha ih =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hv hps'
+      cases hw₁ with
+      | fieldTuple hv₁ hget₁ hp₁ hout₁ hw₁' =>
+          cases hv₁
+          cases hp₁
+          subst hout₁
+          rw [hget] at hget₁
+          cases hget₁
+          cases hw₂ with
+          | fieldTuple hv₂ hget₂ hp₂ hout₂ hw₂' =>
+              cases hv₂
+              cases hp₂
+              subst hout₂
+              rw [hget] at hget₂
+              cases hget₂
+              refine .tuple rfl rfl (by simp) (fun j hj => ?_)
+              by_cases hji : j = i
+              · subst hji
+                simp only [List.getElem_set_self]
+                exact ih hk hw₁' hw₂' hsub Α
+              · rw [List.getElem_set_ne (Ne.symm hji), List.getElem_set_ne (Ne.symm hji)]
+                exact .refl rfl
+          | base hp => cases hp
+          | derefBox _ hp => cases hp
+          | derefMutBorrow _ hp => cases hp
+          | mutLoan _ hp => cases hp
+          | derefShrBorrow _ hp => cases hp
+          | shrLoan _ hp => cases hp
+          | resLoan _ hp => cases hp
+          | fieldCons hv' => cases hv'
+      | base hp => cases hp
+      | derefBox _ hp => cases hp
+      | derefMutBorrow _ hp => cases hp
+      | mutLoan _ hp => cases hp
+      | derefShrBorrow _ hp => cases hp
+      | shrLoan _ hp => cases hp
+      | resLoan _ hp => cases hp
+      | fieldCons hv' => cases hv'
+  | @fieldCons v τ'₀ υ_f T n τs υs i ps P ps' Pi k hv hget hps hps' ha ih =>
+      intro a b o o' hw₁ hw₂ hsub Α
+      subst hv hps'
+      cases hw₁ with
+      | fieldCons hv₁ hget₁ hp₁ hout₁ hw₁' =>
+          cases hv₁
+          cases hp₁
+          subst hout₁
+          rw [hget] at hget₁
+          cases hget₁
+          cases hw₂ with
+          | fieldCons hv₂ hget₂ hp₂ hout₂ hw₂' =>
+              cases hv₂
+              cases hp₂
+              subst hout₂
+              rw [hget] at hget₂
+              cases hget₂
+              refine .cons rfl rfl rfl (fun j hj => BC.Compat.refl rfl) (by simp) (fun j hj => ?_)
+              by_cases hji : j = i
+              · subst hji
+                simp only [List.getElem_set_self]
+                exact ih hk hw₁' hw₂' hsub Α
+              · rw [List.getElem_set_ne (Ne.symm hji), List.getElem_set_ne (Ne.symm hji)]
+                exact .refl rfl
+          | base hp => cases hp
+          | derefBox _ hp => cases hp
+          | derefMutBorrow _ hp => cases hp
+          | mutLoan _ hp => cases hp
+          | derefShrBorrow _ hp => cases hp
+          | shrLoan _ hp => cases hp
+          | resLoan _ hp => cases hp
+          | fieldTuple hv' => cases hv'
+      | base hp => cases hp
+      | derefBox _ hp => cases hp
+      | derefMutBorrow _ hp => cases hp
+      | mutLoan _ hp => cases hp
+      | derefShrBorrow _ hp => cases hp
+      | shrLoan _ hp => cases hp
+      | resLoan _ hp => cases hp
+      | fieldTuple hv' => cases hv'
+
 private theorem forall₂_set {α : Type} {R : α → α → Prop} :
     ∀ {l : List α} {i : Nat} {x y : α}, (∀ a ∈ l, R a a) → l[i]? = some x → R x y →
       List.Forall₂ R l (l.set i y)
@@ -190,6 +444,18 @@ private theorem forall₂_set {α : Type} {R : α → α → Prop} :
       simp only [List.getElem?_cons_succ] at hget
       exact .cons (hrefl a (List.mem_cons_self ..))
         (forall₂_set (fun b hb => hrefl b (List.mem_cons_of_mem _ hb)) hget hxy)
+
+private theorem forall₂_set_set {α : Type} {R : α → α → Prop} :
+    ∀ {l : List α} {i : Nat} {y z : α}, (∀ a ∈ l, R a a) → R y z →
+      List.Forall₂ R (l.set i y) (l.set i z)
+  | [], _, _, _, _, _ => by simp
+  | a :: l, 0, y, z, hrefl, hyz => by
+      simp only [List.set_cons_zero]
+      exact .cons hyz (List.forall₂_same.mpr fun b hb => hrefl b (List.mem_cons_of_mem _ hb))
+  | a :: l, i + 1, y, z, hrefl, hyz => by
+      simp only [List.set_cons_succ]
+      exact .cons (hrefl a (List.mem_cons_self ..))
+        (forall₂_set_set (fun b hb => hrefl b (List.mem_cons_of_mem _ hb)) hyz)
 
 /-- BC Reorg-Subtype from a write of a supertype at a place reached with `mut`. -/
 theorem bcEnvSubtype_of_access_write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -211,6 +477,31 @@ theorem bcEnvSubtype_of_access_write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
           unfold BC.EnvSubtype BC.Env.update
           simp only [hget]
           exact forall₂_set (fun q _ => ⟨rfl, .refl rfl⟩) hget ⟨rfl, hroot⟩
+
+/-- BC Reorg-Subtype between two writes of related types at a place reached with `mut`. -/
+theorem bcEnvSubtype_of_access_write_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ Γa : BC.LftCtx} {Ω Ω₁ Ω₂ : BC.Env} {p : BC.Place} {τ' a b : BC.Value} {π : BC.Path}
+    (ha : BC.EnvAccess Γa Ω p .mut τ' π) (hw₁ : BC.EnvWrite Ω π a Ω₁)
+    (hw₂ : BC.EnvWrite Ω π b Ω₂) (hsub : ∀ Α, BC.Subtype D Δ Γ Α a b) :
+    BC.EnvSubtype D Δ Γ Ω₁ Ω₂ := by
+  cases ha with
+  | base hf hl hacc hπ =>
+      subst hπ
+      cases hw₁ with
+      | base hl₁ hwr₁ hΩ₁ =>
+          cases hw₂ with
+          | base hl₂ hwr₂ hΩ₂ =>
+              rw [hl] at hl₁ hl₂
+              cases hl₁
+              cases hl₂
+              subst hΩ₁ hΩ₂
+              have hroot := bcAccess_mut_write_congr hacc hwr₁ hwr₂ hsub ∅
+              obtain ⟨⟨x, τ₀⟩, hget, he⟩ := Option.map_eq_some_iff.mp hl
+              simp only at he
+              subst he
+              unfold BC.EnvSubtype BC.Env.update
+              simp only [hget]
+              exact forall₂_set_set (fun q _ => ⟨rfl, .refl rfl⟩) ⟨rfl, hroot⟩
 
 /-- A fold that hides no lifetime is Subtype-Cons-Adt. -/
 theorem bcFold_nil_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}

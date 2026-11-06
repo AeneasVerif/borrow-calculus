@@ -1,20 +1,21 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RuntimeCleanupFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.NamedCleanupFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFraming
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- The selected complete runtime cleanup retains both the actual caller
-environment, up to hidden-loan lifetimes and stored cyclic sets (`HiddenEq`), and original
-opaque-payload provenance. The caller's closed roots
-come from the simulation invariant before beginning the real cleanup. -/
+/-- The selected complete runtime cleanup keeps the BC view and the initial lifetimes of every
+named caller binding (`FrameTransport`) and original opaque-payload provenance. The caller's
+frozen views and closed roots come from the simulation invariant before beginning the real
+cleanup. -/
 theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (houter : Env.OuterFramesFrozen Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -22,7 +23,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ HiddenEq Ω.outFrames Ω'.outFrames := by
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames := by
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
   have hwfΞ : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω true :=
     (Env.WellFormed.extend_hidden_iff hX).mpr hinv.wellFormed
@@ -36,12 +37,11 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hwfΞ
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
-  have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv)
-  have hbatchClosed :
-      ∀ b ∈ (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).outFrames.bindings,
-        b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles := by
-    rw [hbatchFrame]
-    exact fun b hb => (closedCycles_outer_bindings hclosed b hb).erased
+  have hbatchFrame : FrameTransport Ω.outFrames
+      (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])).outFrames :=
+    FrameTransport.endHardShrBorrows_outFrames hinv.group houter
+  obtain ⟨hFbatch, hCbatch⟩ :=
+    ReorgEnd.outerFramesFrozen_cycleFree hinv.group hbatch houter hclosed.outerCycleFree
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
     hibatch.runHard_checked (by rw [hctxB]; exact hsbatch)
   have hctxH : (Γ.killSet Alpha).extend Ω_h.hidden [] = (Γ.killSet Alpha).extend Ω.hidden [] :=
@@ -78,23 +78,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have h := hsimple₂.checked hic hsc
     rwa [hctxC, hhidE, hctxH] at h
   have hchecked := hhard.trans (hsimpleC.trans (hcyclicC.trans hsimpleC₂))
-  have hctxF : (Γ.killSet Alpha).extend Ω_f.hidden [] =
-      (Γ.killSet Alpha).extend Ω.hidden [] := by
-    rw [SimpleReorgEnd.hidden_eq hsimple₂, hctxC, hhidE, hctxH]
-  have hwfF : Env.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω_f true := by
-    rw [← hctxF]
-    exact (Env.WellFormed.extend_hidden_iff
-      (Env.HiddenWfEnd.not_live_killSet hif.hiddenWf Alpha)).mpr hif.wellFormed
-  have hvalidB : ∀ b ∈ (Ω.endHardShrBorrows
-      ((Γ.killSet Alpha).extend Ω.hidden [])).outFrames.bindings,
-      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-        ((Γ.killSet Alpha).extend Ω.hidden []) := by
-    have h := ending_outer_erasedValid hibatch
-    rwa [hctxB] at h
-  have hframe := (checked_cleanup_outer
-    (Env.CyclicPairsSameFrame.of_closedCycles hinv.wellFormed hclosed).endHardShrBorrows hvalidB hbatchClosed
-    hchecked hwfF).1
+  have hframe := (ReorgEnd.Checked.namedOuterFrame hinv.group hchecked hFbatch hCbatch).1
   exact ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, Env.pendingCount_eq_zero.mp hnf, hclosedf,
-    hvf, hbatchFrame ▸ hframe⟩
+    hvf, hbatchFrame.trans hframe⟩
 
 end BorrowCheck.LLBCA.Call

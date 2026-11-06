@@ -123,7 +123,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     (by intro target hold; simpa only [hLoanImage] using hold)
   have he₂ := BC.Env.EndLifetimes.write_left_llbca he₁ hb₁ hwBorrow
     (by intro target hold; simpa only [hBorrowImage] using hold)
-  refine ⟨.single hwfH hinv.cyclicResPairsUnderVar hstep,
+  refine ⟨.single hwfH hinv.cyclicResPairsUnderVar hstep hinv,
     { group := hinv.group
       endable := hendable₂
       allValid := hl₂

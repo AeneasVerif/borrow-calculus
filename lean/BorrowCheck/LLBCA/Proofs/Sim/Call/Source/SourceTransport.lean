@@ -108,6 +108,11 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   /-- The type arguments of the instantiation are closed (they are well formed
       in the caller), so the instantiation commutes with opening binders. -/
   closed : ∀ a, (σ.ty a).ClosedIn []
+  /-- Lifetimes fresh in the body context (the existential lifetimes Eval-Match-Adt reveals)
+      have runtime images fresh in the runtime context. -/
+  reveal : ∀ (Ξ : BC.LftCtx) (k : Nat) (γs : List Lifetime),
+    (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → BC.Fresh k γs Ξ.lifetimes →
+    BC.Fresh k (γs.map σ.applyLft) (liftContext Γ Ξ σ.applyLft).lifetimes
 
 private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅ := by
   apply BC.Operand.rec
@@ -401,7 +406,31 @@ theorem callee_sourceTransport
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
     rw [← instantiateValueWithSymbols_conjugate ν σ η hη q, allValidLifetimes_substSymbols]
     exact hlv Ξ _ ((allValidLifetimes_substSymbols _ Ξ q).mpr hq)
-  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl⟩
+  have hreveal : ∀ (Ξ : BC.LftCtx) (k : Nat) (γs : List Lifetime),
+      (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → BC.Fresh k γs Ξ.lifetimes →
+      BC.Fresh k (γs.map σ.applyLft) (liftContext Γ Ξ σ.applyLft).lifetimes := by
+    intro Ξ k γs hsig hfreshγ
+    have hnotsig : ∀ γ ∈ γs, γ ∉ f_d.lifetimes := by
+      intro γ hγ hs
+      have hm' : γ ∈ γs.toFinset ∩ Ξ.lifetimes := Finset.mem_inter.mpr
+        ⟨List.mem_toFinset.mpr hγ,
+          (BC.LftCtx.mem_lifetimes_iff_live Ξ).mpr (hsourceLive Ξ hsig γ hs)⟩
+      rw [hfreshγ.2.2] at hm'
+      exact Finset.notMem_empty γ hm'
+    refine ⟨by rw [List.length_map, hfreshγ.1], ?_, ?_⟩
+    · exact hfreshγ.2.1.map_on
+        (fun x hx y hy he => hfresh.1 x y (hnotsig x hx) (hnotsig y hy) he)
+    · apply Finset.eq_empty_of_forall_notMem
+      intro x hx
+      obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
+      obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hx₁)
+      have hl' := (liftContext_source_live_iff hσlft hfresh (hsourceLive Ξ hsig) γ).mp
+        ((BC.LftCtx.mem_lifetimes_iff_live _).mp hx₂)
+      have hm' : γ ∈ γs.toFinset ∩ Ξ.lifetimes := Finset.mem_inter.mpr
+        ⟨List.mem_toFinset.mpr hγ, (BC.LftCtx.mem_lifetimes_iff_live Ξ).mpr hl'⟩
+      rw [hfreshγ.2.2] at hm'
+      exact Finset.notMem_empty γ hm'
+  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl, hreveal⟩
   · intro ν₀ runtimeEntry callerContinuation
     obtain ⟨hinputs, hbody⟩ :
         (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧

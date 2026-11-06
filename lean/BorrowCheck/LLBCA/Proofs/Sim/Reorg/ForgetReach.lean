@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
 /-!
 # Forgettable-reachable mutable borrows
@@ -478,5 +480,42 @@ theorem Env.InsideFoldedNotHiding.visiblePathUpToFolded {Ω : Env} {π : Path} {
   refine (hrf.visiblePathUpToFolded_append _).mpr ⟨hvf, ?_⟩
   exact Value.visibleAlongUpToFolded_cons.mpr ⟨υ, by simpa [Value.upToFoldedChildAt] using hk,
     hS.upToFolded⟩
+
+/-! ### Covering by forgettability (`Value.HardCovered.forgettable`) -/
+
+/-- A forgettable value is covered by endable sources, through the forgettability of its BC
+    view. -/
+theorem Forgettable.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γh Γwf : BC.LftCtx}
+    {Α Αwf : BC.LftSet} {inside allowDead : Bool} {v : Value}
+    (hf : Forgettable D Δ Γ Α inside v) (hwf : v.WellFormed D Δ Γwf Αwf allowDead) :
+    v.HardCovered D Δ Γ Γh :=
+  .forgettable (hf.toBC hwf)
+
+/-- The content of a forgettability source (a `⊥`, a cyclic reserved loan, a virtual mutable
+    loan, a reserved loan no longer reserved) is covered by endable sources. -/
+theorem Value.WellFormed.forgetSource_hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γh : BC.LftCtx} {Α : BC.LftSet} {a : Bool} {v c : Value} {e : PathElem}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Α a) (hc : v.forgetSourceAt e = some c) :
+    c.HardCovered D Δ Γ Γh := by
+  obtain ⟨Α', inside, hfc⟩ := hwf.forgetSource hc
+  obtain ⟨Αc, hwc⟩ := hwf.read (Read.cons_iff.mpr
+    ⟨c, Value.childAt_of_forgetSourceAt hc, .base rfl rfl⟩) hD
+  exact hfc.hardCovered hwc
+
+/-- A node whose children are each covered, or the content of a forgettability source, is
+    covered when its head is live. -/
+theorem Value.HardCovered.node_forgetSource {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γh : BC.LftCtx} {Α : BC.LftSet} {a : Bool} {v : Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Α a) (hh : v.HardHeadLive Γh)
+    (hch : ∀ e c, v.childAt e = some c → v.forgetSourceAt e = none → c.HardCovered D Δ Γ Γh) :
+    v.HardCovered D Δ Γ Γh := by
+  refine .node hh fun e c hc => ?_
+  cases hs : v.forgetSourceAt e with
+  | none => exact hch e c hc hs
+  | some c' =>
+      have := Value.childAt_of_forgetSourceAt hs
+      rw [hc] at this
+      cases this
+      exact hwf.forgetSource_hardCovered hD hs
 
 end BorrowCheck.LLBCA
