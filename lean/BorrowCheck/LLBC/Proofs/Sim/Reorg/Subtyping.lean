@@ -624,7 +624,340 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst v'
     exact ⟨hw', hΓ⟩
 
-set_option maxHeartbeats 400000 in
+private theorem subtype_value_deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {α β : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value} {ov : Option Value}
+    (hα : BC.LftGe Γ α β) (hp : BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p)
+    (hc : BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c)
+    (hm : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov).MemoryWf D Δ) {w : LLBC.Value}
+    (hr : ToLLBC D Δ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov) w)
+    (hweak : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov).WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ov) w := by
+  have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov)
+      (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ov) := .deadMutBorrow rfl rfl hα hp hc
+  have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
+    .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
+  have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+    simpa only [Value.toBC] using hm.root.layout.bcWf
+  have hw₁ := hb.wf_fwd hD hw₀
+  have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
+  have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk
+    (hb.toCompatRec hD hw₀.toL)
+  have hr' : ToLLBC D Δ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ov) w := by
+    cases ov with
+    | none =>
+        rw [ToLLBC.cases_iff] at hr
+        obtain ⟨τ_w, rfl, hAnn⟩ := hr
+        exact .deadMutBorrowNone rfl (hσ.symm.trans hAnn) rfl
+    | some vi =>
+        rw [ToLLBC.cases_iff] at hr
+        exact .deadMutBorrowSome rfl hr
+  have ha := hm.root.annotations
+  simp only [Value.AnnotationsWf] at ha
+  refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
+  · simpa only [Value.toBC] using hw₁
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hparts.2.1, hparts.2.2.1, ha.2.2⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    cases ov with
+    | none => simp [Value.childAt] at hg
+    | some vi =>
+        have he : u = vi := by unfold Value.childAt at hg; grind
+        subst u
+        exact hm.read (.deadMutBorrow rfl rfl (.base rfl rfl))
+
+private theorem subtype_value_deadMutBorrowValue {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {vi vi' : Value} {α β : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value}
+    (hα : BC.LftGe Γ α β) (hp : BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p)
+    (hc : BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c) (hsub : Subtype D Δ Γ Α Λ vi vi')
+    (hforget : Forgettable D Δ Γ Α false vi') (htype : CompatType D vi' (.mutBorrow β τ'_p τ'_c))
+    (ih : vi.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ vi w →
+      vi.WeakWellFormed D Δ → SubtypeResult D Δ Λ vi' w)
+    (hm : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some vi)).MemoryWf D Δ) {w : LLBC.Value}
+    (hr : ToLLBC D Δ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some vi)) w)
+    (hweak : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some vi)).WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c (some vi')) w := by
+  have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some vi))
+      (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c (some vi')) :=
+    .deadMutBorrowValue rfl rfl hα hp hc hsub hforget htype
+  have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
+    .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
+  have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+    simpa only [Value.toBC] using hm.root.layout.bcWf
+  have hw₁ := hb.wf_fwd hD hw₀
+  have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
+  have hi := hm.read (.deadMutBorrow rfl rfl (.base rfl rfl))
+  rw [ToLLBC.cases_iff] at hr
+  obtain ⟨w', hr', hcg, hm'⟩ := ih hi hr hweak.2.2.2.2.2.2.2.2
+  have hrel : ToLLBC D Δ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c (some vi')) w' :=
+    .deadMutBorrowSome rfl hr'
+  refine ⟨w', hrel, hcg, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+    hparent hm (.deadMutBorrowSome rfl hr) hrel hcg.layout
+  · simpa only [Value.toBC] using hw₁
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hparts.2.1, hparts.2.2.1, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    have he : u = vi' := by unfold Value.childAt at hg; grind
+    subst u
+    exact hm'
+
+private theorem subtype_value_deadShrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {α β : Option Lifetime} {τ₀ τ τ' : BC.Value} {ov : Option Value}
+    (hα : BC.LftGe Γ α β) (hs : BC.SharedSubtype D Δ.toBC Γ τ τ')
+    (hm : (Value.deadShrBorrow α τ₀ τ ov).MemoryWf D Δ) {w : LLBC.Value}
+    (hr : ToLLBC D Δ (.deadShrBorrow α τ₀ τ ov) w)
+    (hweak : (Value.deadShrBorrow α τ₀ τ ov).WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.deadShrBorrow β τ₀ τ' ov) w := by
+  have hparent : Subtype D Δ Γ Α Λ (.deadShrBorrow α τ₀ τ ov) (.deadShrBorrow β τ₀ τ' ov) :=
+    .deadShrBorrow rfl rfl hα hs
+  have ha := hm.root.annotations
+  simp only [Value.AnnotationsWf] at ha
+  have hc := hs.toCompatRec hD ha.1.toL
+  have hw' := hs.wf_fwd hD ha.1
+  have hσ := Call.compat_layout (Δ := Δ) hD ha.1.toL.arityOk hc
+  have hfull : BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst)
+      ((BC.Value.shrBorrow β τ').subst Δ.layoutSubst) := by
+    simp only [BC.Value.subst, layout_rename]
+    exact .shrBorrow rfl rfl hσ
+  have hr' : ToLLBC D Δ (.deadShrBorrow β τ₀ τ' ov) w := by
+    cases ov with
+    | none =>
+        rw [ToLLBC.cases_iff] at hr
+        obtain ⟨τ_w, rfl, hAnn⟩ := hr
+        exact .deadShrBorrowNone rfl (hfull.symm.trans hAnn) rfl
+    | some vi =>
+        rw [ToLLBC.cases_iff] at hr
+        exact .deadShrBorrowSome rfl hr
+  refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
+  · simp only [Value.toBC]
+    exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', by simp [BC.LftVar.ClosedIn]⟩
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hw', ha.2⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    cases ov with
+    | none => simp [Value.childAt] at hg
+    | some vi =>
+        have he : u = vi := by unfold Value.childAt at hg; grind
+        subst u
+        exact hm.read (.deadShrBorrow rfl rfl (.base rfl rfl))
+
+private theorem subtype_value_deadShrBorrowValue {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {vi vi' : Value} {α β : Option Lifetime} {τ₀ τ τ' : BC.Value}
+    (hα : BC.LftGe Γ α β) (hs : BC.SharedSubtype D Δ.toBC Γ τ τ')
+    (hsub : Subtype D Δ Γ Α Λ vi vi') (hforget : Forgettable D Δ Γ Α false vi')
+    (htype : CompatType D vi' (.shrBorrow β τ'))
+    (ih : vi.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ vi w →
+      vi.WeakWellFormed D Δ → SubtypeResult D Δ Λ vi' w)
+    (hm : (Value.deadShrBorrow α τ₀ τ (some vi)).MemoryWf D Δ) {w : LLBC.Value}
+    (hr : ToLLBC D Δ (.deadShrBorrow α τ₀ τ (some vi)) w)
+    (hweak : (Value.deadShrBorrow α τ₀ τ (some vi)).WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.deadShrBorrow β τ₀ τ' (some vi')) w := by
+  have hparent : Subtype D Δ Γ Α Λ (.deadShrBorrow α τ₀ τ (some vi))
+      (.deadShrBorrow β τ₀ τ' (some vi')) :=
+    .deadShrBorrowValue rfl rfl hα hs hsub hforget htype
+  have ha := hm.root.annotations
+  simp only [Value.AnnotationsWf] at ha
+  have hw' := hs.wf_fwd hD ha.1
+  have hi := hm.read (.deadShrBorrow rfl rfl (.base rfl rfl))
+  rw [ToLLBC.cases_iff] at hr
+  obtain ⟨w', hr', hcg, hm'⟩ := ih hi hr hweak.2.2.2.2
+  have hrel : ToLLBC D Δ (.deadShrBorrow β τ₀ τ' (some vi')) w' := .deadShrBorrowSome rfl hr'
+  refine ⟨w', hrel, hcg, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+    hparent hm (.deadShrBorrowSome rfl hr) hrel hcg.layout
+  · simp only [Value.toBC]
+    exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', by simp [BC.LftVar.ClosedIn]⟩
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hw', fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    have he : u = vi' := by unfold Value.childAt at hg; grind
+    subst u
+    exact hm'
+
+private theorem subtype_value_mutBorrowDeadRight {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {v vi' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hdead : BC.LftDead Γ α) (hsub : Subtype D Δ Γ Α Λ v vi')
+    (hforget : Forgettable D Δ Γ Α false vi') (hpc : BC.Compat D τ_p τ_c)
+    (htype : CompatType D vi' (.mutBorrow α τ_p τ_c))
+    (ih : v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w →
+      v.WeakWellFormed D Δ → SubtypeResult D Δ Λ vi' w)
+    (hm : v.MemoryWf D Δ) {w : LLBC.Value} (hr : ToLLBC D Δ v w)
+    (hweak : v.WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.deadMutBorrow α τ_p τ_p τ_c τ_c (some vi')) w := by
+  have hparent : Subtype D Δ Γ Α Λ v (.deadMutBorrow α τ_p τ_p τ_c τ_c (some vi')) :=
+    .mutBorrowDeadRight rfl hdead hsub hforget hpc htype
+  obtain ⟨w', hr', hcg, hm'⟩ := ih hm hr hweak
+  have hfull := BC.Compat.wf_fwd htype hD hm'.root.layout.bcWf
+  have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hfull
+  have hrel : ToLLBC D Δ (.deadMutBorrow α τ_p τ_p τ_c τ_c (some vi')) w' :=
+    .deadMutBorrowSome rfl hr'
+  refine ⟨w', hrel, hcg, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+    hparent hm hr hrel hcg.layout
+  · simpa only [Value.toBC] using hfull
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hparts.2.1, hparts.2.2.1, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    have he : u = vi' := by unfold Value.childAt at hg; grind
+    subst u
+    exact hm'
+
+private theorem subtype_value_shrBorrowDeadRight {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {v vi' : Value} {α : Option Lifetime} {τ : BC.Value}
+    (hdead : BC.LftDead Γ α) (hsub : Subtype D Δ Γ Α Λ v vi')
+    (hforget : Forgettable D Δ Γ Α false vi') (htype : CompatType D vi' (.shrBorrow α τ))
+    (ih : v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w →
+      v.WeakWellFormed D Δ → SubtypeResult D Δ Λ vi' w)
+    (hm : v.MemoryWf D Δ) {w : LLBC.Value} (hr : ToLLBC D Δ v w)
+    (hweak : v.WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.deadShrBorrow α τ τ (some vi')) w := by
+  have hparent : Subtype D Δ Γ Α Λ v (.deadShrBorrow α τ τ (some vi')) :=
+    .shrBorrowDeadRight rfl hdead hsub hforget htype
+  obtain ⟨w', hr', hcg, hm'⟩ := ih hm hr hweak
+  have hfull := BC.Compat.wf_fwd htype hD hm'.root.layout.bcWf
+  have hτ := (BC.Value.WellFormed.shrBorrow_iff.mp hfull).1
+  have hrel : ToLLBC D Δ (.deadShrBorrow α τ τ (some vi')) w' := .deadShrBorrowSome rfl hr'
+  refine ⟨w', hrel, hcg, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+    hparent hm hr hrel hcg.layout
+  · simpa only [Value.toBC] using hfull
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    have he : u = vi' := by unfold Value.childAt at hg; grind
+    subst u
+    exact hm'
+
+private theorem subtype_value_botBotEmpty {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {τ τ' : BC.Value} (hc : BC.Compat D τ τ')
+    (hm : (Value.bot none τ).MemoryWf D Δ) {w : LLBC.Value}
+    (hr : ToLLBC D Δ (.bot none τ) w) (hweak : (Value.bot none τ).WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.bot none τ') w := by
+  have hparent : Subtype D Δ Γ Α Λ (.bot none τ) (.bot none τ') := .botBotEmpty rfl rfl hc
+  have ha := hm.root.annotations
+  simp only [Value.AnnotationsWf] at ha
+  have hw' := hc.wf_fwd hD ha.1
+  have hσ := Call.compat_layout (Δ := Δ) hD ha.1.toL.arityOk hc
+  have hr' : ToLLBC D Δ (.bot none τ') w := by
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨τ_w, rfl, hAnn⟩ := hr
+    exact .botNone rfl (hσ.symm.trans hAnn) rfl
+  refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
+  · simpa only [Value.toBC, BC.Value.WellFormed.bot_iff] using hw'
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hw', fun u he => by cases he⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    simp [Value.childAt] at hg
+
+private theorem subtype_value_bot {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {vi vi' : Value} {τ : BC.Value} (hsub : Subtype D Δ Γ Α Λ vi vi')
+    (hforget : Forgettable D Δ Γ Α false vi') (htype : CompatType D vi' τ)
+    (ih : vi.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ vi w →
+      vi.WeakWellFormed D Δ → SubtypeResult D Δ Λ vi' w)
+    (hm : vi.MemoryWf D Δ) {w : LLBC.Value} (hr : ToLLBC D Δ vi w)
+    (hweak : vi.WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.bot (some vi') τ) w := by
+  have hparent : Subtype D Δ Γ Α Λ vi (.bot (some vi') τ) := .bot rfl rfl hsub hforget htype
+  obtain ⟨w', hr', hc, hm'⟩ := ih hm hr hweak
+  have hτ := BC.Compat.wf_fwd htype hD hm'.root.layout.bcWf
+  have hrel : ToLLBC D Δ (.bot (some vi') τ) w' := .botSome rfl hr'
+  refine ⟨w', hrel, hc, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hrel hc.layout
+  · simpa only [Value.toBC, BC.Value.WellFormed.bot_iff] using hτ
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    have he : u = vi' := by unfold Value.childAt at hg; grind
+    subst u
+    exact hm'
+
+private theorem subtype_value_botBotValue {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} (Α : BC.LftSet) {Λ : Finset LoanId} (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed)
+    {vi vi' : Value} {τ τ' : BC.Value} (hcomp : BC.Compat D τ τ')
+    (hsub : Subtype D Δ Γ Α Λ vi vi') (hforget : Forgettable D Δ Γ Α false vi')
+    (htype : CompatType D vi' τ')
+    (ih : vi.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ vi w →
+      vi.WeakWellFormed D Δ → SubtypeResult D Δ Λ vi' w)
+    (hm : (Value.bot (some vi) τ).MemoryWf D Δ) {w : LLBC.Value}
+    (hr : ToLLBC D Δ (.bot (some vi) τ) w)
+    (hweak : (Value.bot (some vi) τ).WeakWellFormed D Δ) :
+    SubtypeResult D Δ Λ (.bot (some vi') τ') w := by
+  have hparent : Subtype D Δ Γ Α Λ (.bot (some vi) τ) (.bot (some vi') τ') :=
+    .botBotValue rfl rfl hcomp hsub hforget htype
+  have hi := hm.read (.bot rfl rfl (.base rfl rfl))
+  have ha := hm.root.annotations
+  simp only [Value.AnnotationsWf] at ha
+  have hτ := hcomp.wf_fwd hD ha.1
+  rw [ToLLBC.cases_iff] at hr
+  obtain ⟨w', hr', hc, hm'⟩ := ih hi hr hweak.2.1
+  have hrel : ToLLBC D Δ (.bot (some vi') τ') w' := .botSome rfl hr'
+  refine ⟨w', hrel, hc, ?_⟩
+  apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+    hparent hm (.botSome rfl hr) hrel hc.layout
+  · simpa only [Value.toBC, BC.Value.WellFormed.bot_iff] using hτ
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+  · intro T tag cons αs ts vs he
+    cases he
+  · intro k α₀ τ₀ α τ he
+    cases he
+  · intro e u hg
+    have he : u = vi' := by unfold Value.childAt at hg; grind
+    subst u
+    exact hm'
+
 theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hs : Subtype D Δ Γ Α Λ v v') (hD : D.WellFormed)
@@ -1119,259 +1452,40 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case deadMutBorrow =>
     intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ov hv hv' hα hp hc hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov)
-        (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ov) := .deadMutBorrow rfl rfl hα hp hc
-    have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
-      .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
-    have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
-      simpa only [Value.toBC] using hm.root.layout.bcWf
-    have hw₁ := hb.wf_fwd hD hw₀
-    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
-    have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk
-      (hb.toCompatRec hD hw₀.toL)
-    have hr' : ToLLBC D Δ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ov) w := by
-      cases ov with
-      | none =>
-          rw [ToLLBC.cases_iff] at hr
-          obtain ⟨τ_w, rfl, hAnn⟩ := hr
-          exact .deadMutBorrowNone rfl (hσ.symm.trans hAnn) rfl
-      | some vi =>
-          rw [ToLLBC.cases_iff] at hr
-          exact .deadMutBorrowSome rfl hr
-    have ha := hm.root.annotations
-    simp only [Value.AnnotationsWf] at ha
-    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
-    · simpa only [Value.toBC] using hw₁
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1, ha.2.2⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      cases ov with
-      | none => simp [Value.childAt] at hg
-      | some vi =>
-          have he : u = vi := by unfold Value.childAt at hg; grind
-          subst u
-          exact hm.read (.deadMutBorrow rfl rfl (.base rfl rfl))
+    exact subtype_value_deadMutBorrow Α hD hΔc hα hp hc hm hr hweak
   case deadMutBorrowValue =>
     intro Α Λ v v' vi vi' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα hp hc hsub hforget htype
       ih hforgetIh hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some vi))
-        (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c (some vi')) :=
-      .deadMutBorrowValue rfl rfl hα hp hc hsub hforget htype
-    have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
-      .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
-    have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
-      simpa only [Value.toBC] using hm.root.layout.bcWf
-    have hw₁ := hb.wf_fwd hD hw₀
-    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
-    have hi := hm.read (.deadMutBorrow rfl rfl (.base rfl rfl))
-    rw [ToLLBC.cases_iff] at hr
-    obtain ⟨w', hr', hcg, hm'⟩ := ih hi hr hweak.2.2.2.2.2.2.2.2
-    have hrel : ToLLBC D Δ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c (some vi')) w' :=
-      .deadMutBorrowSome rfl hr'
-    refine ⟨w', hrel, hcg, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
-      hparent hm (.deadMutBorrowSome rfl hr) hrel hcg.layout
-    · simpa only [Value.toBC] using hw₁
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi' := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm'
+    exact subtype_value_deadMutBorrowValue Α hD hΔc hα hp hc hsub hforget htype ih hm hr hweak
   case deadShrBorrow =>
     intro Α Λ v v' α β τ₀ τ τ' ov hv hv' hα hs hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.deadShrBorrow α τ₀ τ ov) (.deadShrBorrow β τ₀ τ' ov) :=
-      .deadShrBorrow rfl rfl hα hs
-    have ha := hm.root.annotations
-    simp only [Value.AnnotationsWf] at ha
-    have hc := hs.toCompatRec hD ha.1.toL
-    have hw' := hs.wf_fwd hD ha.1
-    have hσ := Call.compat_layout (Δ := Δ) hD ha.1.toL.arityOk hc
-    have hfull : BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst)
-        ((BC.Value.shrBorrow β τ').subst Δ.layoutSubst) := by
-      simp only [BC.Value.subst, layout_rename]
-      exact .shrBorrow rfl rfl hσ
-    have hr' : ToLLBC D Δ (.deadShrBorrow β τ₀ τ' ov) w := by
-      cases ov with
-      | none =>
-          rw [ToLLBC.cases_iff] at hr
-          obtain ⟨τ_w, rfl, hAnn⟩ := hr
-          exact .deadShrBorrowNone rfl (hfull.symm.trans hAnn) rfl
-      | some vi =>
-          rw [ToLLBC.cases_iff] at hr
-          exact .deadShrBorrowSome rfl hr
-    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
-    · simp only [Value.toBC]
-      exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', by simp [BC.LftVar.ClosedIn]⟩
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hw', ha.2⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      cases ov with
-      | none => simp [Value.childAt] at hg
-      | some vi =>
-          have he : u = vi := by unfold Value.childAt at hg; grind
-          subst u
-          exact hm.read (.deadShrBorrow rfl rfl (.base rfl rfl))
+    exact subtype_value_deadShrBorrow Α hD hΔc hα hs hm hr hweak
   case deadShrBorrowValue =>
     intro Α Λ v v' vi vi' α β τ₀ τ τ' hv hv' hα hs hsub hforget htype ih hforgetIh hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.deadShrBorrow α τ₀ τ (some vi))
-        (.deadShrBorrow β τ₀ τ' (some vi')) :=
-      .deadShrBorrowValue rfl rfl hα hs hsub hforget htype
-    have ha := hm.root.annotations
-    simp only [Value.AnnotationsWf] at ha
-    have hw' := hs.wf_fwd hD ha.1
-    have hi := hm.read (.deadShrBorrow rfl rfl (.base rfl rfl))
-    rw [ToLLBC.cases_iff] at hr
-    obtain ⟨w', hr', hcg, hm'⟩ := ih hi hr hweak.2.2.2.2
-    have hrel : ToLLBC D Δ (.deadShrBorrow β τ₀ τ' (some vi')) w' := .deadShrBorrowSome rfl hr'
-    refine ⟨w', hrel, hcg, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
-      hparent hm (.deadShrBorrowSome rfl hr) hrel hcg.layout
-    · simp only [Value.toBC]
-      exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw', by simp [BC.LftVar.ClosedIn]⟩
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hw', fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi' := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm'
+    exact subtype_value_deadShrBorrowValue Α hD hΔc hα hs hsub hforget htype ih hm hr hweak
   case mutBorrowDeadRight =>
     intro Α Λ v v' vi' α τ_p τ_c hv' hdead hsub hforget hpc htype ih hforgetIh hm w hr hweak
     subst v'
-    have hparent : Subtype D Δ Γ Α Λ v (.deadMutBorrow α τ_p τ_p τ_c τ_c (some vi')) :=
-      .mutBorrowDeadRight rfl hdead hsub hforget hpc htype
-    obtain ⟨w', hr', hcg, hm'⟩ := ih hm hr hweak
-    have hfull := BC.Compat.wf_fwd htype hD hm'.root.layout.bcWf
-    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hfull
-    have hrel : ToLLBC D Δ (.deadMutBorrow α τ_p τ_p τ_c τ_c (some vi')) w' :=
-      .deadMutBorrowSome rfl hr'
-    refine ⟨w', hrel, hcg, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
-      hparent hm hr hrel hcg.layout
-    · simpa only [Value.toBC] using hfull
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi' := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm'
+    exact subtype_value_mutBorrowDeadRight Α hD hΔc hdead hsub hforget hpc htype ih hm hr hweak
   case shrBorrowDeadRight =>
     intro Α Λ v v' vi' α τ hv' hdead hsub hforget htype ih hforgetIh hm w hr hweak
     subst v'
-    have hparent : Subtype D Δ Γ Α Λ v (.deadShrBorrow α τ τ (some vi')) :=
-      .shrBorrowDeadRight rfl hdead hsub hforget htype
-    obtain ⟨w', hr', hcg, hm'⟩ := ih hm hr hweak
-    have hfull := BC.Compat.wf_fwd htype hD hm'.root.layout.bcWf
-    have hτ := (BC.Value.WellFormed.shrBorrow_iff.mp hfull).1
-    have hrel : ToLLBC D Δ (.deadShrBorrow α τ τ (some vi')) w' := .deadShrBorrowSome rfl hr'
-    refine ⟨w', hrel, hcg, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
-      hparent hm hr hrel hcg.layout
-    · simpa only [Value.toBC] using hfull
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi' := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm'
+    exact subtype_value_shrBorrowDeadRight Α hD hΔc hdead hsub hforget htype ih hm hr hweak
   case botBotEmpty =>
     intro Α Λ v v' τ τ' hv hv' hc hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.bot none τ) (.bot none τ') := .botBotEmpty rfl rfl hc
-    have ha := hm.root.annotations
-    simp only [Value.AnnotationsWf] at ha
-    have hw' := hc.wf_fwd hD ha.1
-    have hσ := Call.compat_layout (Δ := Δ) hD ha.1.toL.arityOk hc
-    have hr' : ToLLBC D Δ (.bot none τ') w := by
-      rw [ToLLBC.cases_iff] at hr
-      obtain ⟨τ_w, rfl, hAnn⟩ := hr
-      exact .botNone rfl (hσ.symm.trans hAnn) rfl
-    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
-    · simpa only [Value.toBC, BC.Value.WellFormed.bot_iff] using hw'
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hw', fun u he => by cases he⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      simp [Value.childAt] at hg
+    exact subtype_value_botBotEmpty (Γ := Γ) Α hD hΔc hc hm hr hweak
   case bot =>
     intro Α Λ v v' vi vi' τ hv hv' hsub hforget htype ih hforgetIh hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ vi (.bot (some vi') τ) := .bot rfl rfl hsub hforget htype
-    obtain ⟨w', hr', hc, hm'⟩ := ih hm hr hweak
-    have hτ := BC.Compat.wf_fwd htype hD hm'.root.layout.bcWf
-    have hrel : ToLLBC D Δ (.bot (some vi') τ) w' := .botSome rfl hr'
-    refine ⟨w', hrel, hc, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hrel hc.layout
-    · simpa only [Value.toBC, BC.Value.WellFormed.bot_iff] using hτ
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi' := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm'
+    exact subtype_value_bot Α hD hΔc hsub hforget htype ih hm hr hweak
   case botBotValue =>
     intro Α Λ v v' vi vi' τ τ' hv hv' hcomp hsub hforget htype ih hforgetIh hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.bot (some vi) τ) (.bot (some vi') τ') :=
-      .botBotValue rfl rfl hcomp hsub hforget htype
-    have hi := hm.read (.bot rfl rfl (.base rfl rfl))
-    have ha := hm.root.annotations
-    simp only [Value.AnnotationsWf] at ha
-    have hτ := hcomp.wf_fwd hD ha.1
-    rw [ToLLBC.cases_iff] at hr
-    obtain ⟨w', hr', hc, hm'⟩ := ih hi hr hweak.2.1
-    have hrel : ToLLBC D Δ (.bot (some vi') τ') w' := .botSome rfl hr'
-    refine ⟨w', hrel, hc, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
-      hparent hm (.botSome rfl hr) hrel hc.layout
-    · simpa only [Value.toBC, BC.Value.WellFormed.bot_iff] using hτ
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
-    · intro T tag cons αs ts vs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi' := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm'
+    exact subtype_value_botBotValue Α hD hΔc hcomp hsub hforget htype ih hm hr hweak
   case virtualMutLoan =>
     intro Α Λ v v' vi vi' α₀ α β τ_f ts ts' hv hv' hα hprefix
       hsub hseq hbase hforget ih hforgetIh hm w hr hweak
