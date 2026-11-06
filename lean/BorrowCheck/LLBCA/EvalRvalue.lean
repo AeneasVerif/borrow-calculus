@@ -17,6 +17,7 @@ public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.PL.Literal
 
 @[expose] public section
 

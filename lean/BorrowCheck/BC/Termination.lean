@@ -15,7 +15,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Env
+public import BorrowCheck.BC.Ty
 
 @[expose] public section
 

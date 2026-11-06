@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBC.Layout
 public import BorrowCheck.LLBC.Path
 public import BorrowCheck.BC.EvalRvalue
+public import BorrowCheck.PL.Literal
 
 @[expose] public section
 

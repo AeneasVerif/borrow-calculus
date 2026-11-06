@@ -117,8 +117,9 @@ inductive Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
       WellFormed D Δ (τ.openBody (βs.map some)) →
       WellFormed D Δ v
 
-abbrev Values.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Value) : Prop :=
-  ∀ τ ∈ τs, τ.WellFormed D Δ
+/-- Well-formedness lifted pointwise to environments. -/
+def Env.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (Ω : Env) : Prop :=
+  Ω.bindings.Forall (fun p => p.2.WellFormed D Δ)
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Value.WellFormed.lit
@@ -137,10 +138,6 @@ attribute [docRule "Bot"] Value.WellFormed.bot
 attribute [docRule "Symbolic"] Value.WellFormed.symbolic
 attribute [docRule "IfThenElse"] Value.WellFormed.ifThenElse
 attribute [docRule "FnPtr"] Value.WellFormed.fnPtr
-
-/-- Well-formedness lifted pointwise to environments. -/
-def Env.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.WellFormed D Δ)
 
 end BorrowCheck.BC
 

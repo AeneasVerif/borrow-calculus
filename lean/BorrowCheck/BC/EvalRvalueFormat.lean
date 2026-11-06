@@ -1,5 +1,7 @@
 import Lean
 import BorrowCheck.BC.EvalRvalue
+import BorrowCheck.BC.EvalPlace
+import BorrowCheck.BC.EvalOperand
 
 namespace BorrowCheck.BC.EvalRvalueFormat
 

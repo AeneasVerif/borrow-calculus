@@ -1,12 +1,12 @@
 /-
-  BorrowCheck.BC.Copyable — copyable types and the copy judgement on BC types
+  BorrowCheck.BC.Copy — copyable types and the copy judgement on BC types
 
   See `doc/BC/10-operand.typ` (§ Copyable types, `Op-Copy`) and
   `doc/BC/15-adt.typ` (the copy clause of a type declaration) for the canonical
   definitions.
 
   This lives in its own module rather than beside `Op-Copy` in
-  `EvalRvalue.lean` because `DeclWellFormed.lean` needs copyability to state the
+  `EvalOperand.lean` because `TypeDeclWellFormed.lean` needs copyability to state the
   well-formedness of a copy clause, and must not depend on the evaluation
   judgements (as for `Moveable.lean`).
 -/

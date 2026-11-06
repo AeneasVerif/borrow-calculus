@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Env
 public import BorrowCheck.BC.Compatibility
+public import BorrowCheck.BC.EvalRvalue
 
 @[expose] public section
 

@@ -1,5 +1,6 @@
 import Lean
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.BC.Path
 import BorrowCheck.BC.EnvFormat
 
 namespace BorrowCheck.BC

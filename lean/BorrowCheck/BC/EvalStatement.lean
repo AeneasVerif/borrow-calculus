@@ -1,15 +1,13 @@
 /-
-  BorrowCheck.BC.EvalStatement — Statement and block evaluation judgements
+  BorrowCheck.BC.EvalStatement — Statement and block evaluation
 
-  See `doc/BC/14-statements.typ` for the canonical rules, including `Eval-Assign`.
+  See `doc/BC/14-statements.typ`.
 -/
 module
 
 public import BorrowCheck.BC.Statement
 public import BorrowCheck.BC.EvalRvalue
-public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Reorganization
-public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -50,6 +48,142 @@ def Outcome.lift : Outcome → Option Outcome
   | .state (.break (n + 1)) Γ Ω => some (.state (.break n) Γ Ω)
   | .state (.continue 0) _ _ => none
   | .state (.continue (n + 1)) Γ Ω => some (.state (.continue n) Γ Ω)
+
+/-! ### Expansion of `if then else` types -/
+
+/-- `τ' = expand(s, b, τ)`: simplify the conditional types on `s`; symbolic
+    literals and layouts are unchanged (`doc/BC/14-statements.typ`, symbolic value
+    expansion). The reference defines `expand` as a function; it is mechanized as
+    a relation, with one constructor per clause (the conditional clause is split
+    in three), so that its lifetime metavariables range over *free* lifetimes
+    (`doc/BC/01-grammar.typ`, ⚠ Convention) and the binder of a function pointer
+    is opened with fresh lifetimes. The relation is lifted pointwise to lists
+    (`hlen` and a pointwise premise). -/
+@[typst "jexpand" [true, true, true, true] false]
+inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop where
+  | lit : ∀ {τ τ' : Value} {τ_lit : Literal.Ty},
+      τ = .lit τ_lit →
+      τ' = .lit τ_lit →
+      Expand s b τ τ'
+  | var : ∀ {τ τ' : Value} {a : String},
+      τ = .var a →
+      τ' = .var a →
+      Expand s b τ τ'
+  | tuple : ∀ {τ τ' : Value} {τs τs' : List Value},
+      τ = .tuple τs →
+      τ' = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), Expand s b τs[i] τs'[i]) →
+      Expand s b τ τ'
+  | mutBorrow : ∀ {τ τ' : Value} {α : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Value},
+      τ = .mutBorrow α τ_p τ_c →
+      τ' = .mutBorrow α τ'_p τ'_c →
+      Expand s b τ_p τ'_p →
+      Expand s b τ_c τ'_c →
+      Expand s b τ τ'
+  | shrBorrow : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+      τ = .shrBorrow α τ₀ →
+      τ' = .shrBorrow α τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | resBorrow : ∀ {τ τ' : Value} {α β : Option Lifetime} {τ_p τ_f τ'_p τ'_f : Value},
+      τ = .resBorrow α τ_p β τ_f →
+      τ' = .resBorrow α τ'_p β τ'_f →
+      Expand s b τ_p τ'_p →
+      Expand s b τ_f τ'_f →
+      Expand s b τ τ'
+  | box : ∀ {τ τ' τ₀ τ'₀ : Value},
+      τ = .box τ₀ →
+      τ' = .box τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | adt : ∀ {τ τ' : Value} {T : String} {αs : List (Option Lifetime)} {τs τs' : List Value},
+      τ = .adt T (αs.map LftVar.ofOpt) τs →
+      τ' = .adt T (αs.map LftVar.ofOpt) τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Expand s b τs[j] τs'[j]) →
+      Expand s b τ τ'
+  | cons : ∀ {τ τ' : Value} {T : String} {n : Nat} {τs υs υs' : List Value},
+      τ = .cons T n τs υs →
+      τ' = .cons T n τs υs' →
+      (hlen : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), Expand s b υs[k] υs'[k]) →
+      Expand s b τ τ'
+  | mutLoan : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+      τ = .mutLoan α τ₀ →
+      τ' = .mutLoan α τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | shrLoan : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+      τ = .shrLoan α τ₀ →
+      τ' = .shrLoan α τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | resLoan : ∀ {τ τ' : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f τ'_p τ'_c τ'_f : Value},
+      τ = .resLoan α τ_p τ_c β τ_f →
+      τ' = .resLoan α τ'_p τ'_c β τ'_f →
+      Expand s b τ_p τ'_p →
+      Expand s b τ_c τ'_c →
+      Expand s b τ_f τ'_f →
+      Expand s b τ τ'
+  | bot : ∀ {τ τ' τ₀ : Value},
+      τ = .bot τ₀ →
+      τ' = .bot τ₀ →
+      Expand s b τ τ'
+  /-- The binder is opened with fresh lifetimes and closed back. As in
+      `End-FnPtr`, `τ'_k = close(β⃗, expand(s, b, open(β⃗, τ_k)))` is split in two
+      premises (through the intermediate `τ''_k`): Lean does not accept the
+      relation nested inside an equation. -/
+  | fnPtr : ∀ {τ τ' : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs τs' τs'' : List Value} {τ₀ τ'₀ τ''₀ : Value} {βs : List Lifetime},
+      τ = .fnPtr n C τs τ₀ →
+      τ' = .fnPtr n C τs' τ'₀ →
+      Fresh n βs τ.lifetimes →
+      (hlen : τs.length = τs''.length) →
+      (hlen' : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), Expand s b (τs[k].openBody (βs.map some)) τs''[k]) →
+      (∀ k (hk : k < τs.length), τs'[k] = τs''[k].closeBody βs) →
+      Expand s b (τ₀.openBody (βs.map some)) τ''₀ →
+      τ'₀ = τ''₀.closeBody βs →
+      Expand s b τ τ'
+  | symbolic : ∀ {τ τ' : Value} {s' : SymbolId} {τ_lit : Literal.Ty},
+      τ = .symbolic s' τ_lit →
+      τ' = .symbolic s' τ_lit →
+      Expand s b τ τ'
+  /-- `if s = s' then (if b then expand(s, b, τ₀) …)`, the `true` branch. -/
+  | ifThenElseTrue : ∀ {τ τ' τ₀ τ₁ : Value},
+      τ = .ifThenElse s τ₀ τ₁ →
+      b = true →
+      Expand s b τ₀ τ' →
+      Expand s b τ τ'
+  /-- `if s = s' then (… else expand(s, b, τ₁))`, the `false` branch. -/
+  | ifThenElseFalse : ∀ {τ τ' τ₀ τ₁ : Value},
+      τ = .ifThenElse s τ₀ τ₁ →
+      b = false →
+      Expand s b τ₁ τ' →
+      Expand s b τ τ'
+  /-- `… else ite(s', expand(s, b, τ₀), expand(s, b, τ₁))`. -/
+  | ifThenElseOther : ∀ {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Value} {s' : SymbolId},
+      τ = .ifThenElse s' τ₀ τ₁ →
+      s ≠ s' →
+      τ' = .ifThenElse s' τ'₀ τ'₁ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ₁ τ'₁ →
+      Expand s b τ τ'
+
+/-- `τs' = expand(s, b, τs)`: symbolic value expansion lifted pointwise to lists
+    of types (`Value.Expand`). -/
+@[typst "jexpand" [true, true, true, true] false]
+def Values.Expand (s : SymbolId) (b : Bool) (τs τs' : List Value) : Prop :=
+  List.Forall₂ (Value.Expand s b) τs τs'
+
+/-- `Ω' = expand(s, b, Ω) ::= [(x, expand(s, b, τ)) | (x, τ) ∈ Ω]`: symbolic
+    value expansion lifted pointwise to environments (`Value.Expand`). -/
+@[typst "jexpand" [true, true, true, true] false]
+def Env.Expand (s : SymbolId) (b : Bool) (Ω Ω' : Env) : Prop :=
+  List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.Expand s b p.2 p'.2)
+    Ω.bindings Ω'.bindings
 
 /-! ### Statement and block evaluation
 
@@ -277,40 +411,6 @@ inductive EvalBlock (D : DeclCtx) (Δ : TyVarCtx) :
 
 end
 
-/-! ### Borrow-checking a function
-
-See `doc/BC/16-functions.typ` (§ Borrow-checking a function). -/
-
-/-- `𝒟 ⊢ f_d ✓`: the well-formed function declaration `f_d` *borrow-checks*
-    under `𝒟`. Its well-formedness supplies the signature context's validity.
-
-    Its body is evaluated in the contexts induced by its signature, and every
-    outcome must be a proper return: every input and every local has
-    been given back, the output variable holds a value of the declared output
-    type, and the final lifetime context is included back in the signature
-    context. -/
-@[typst "jborrowchecks" [true, true, false] false]
-def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl)
-    (hwf : f_d.WellFormed D) : Prop :=
-  ∃ Out : Set Outcome,
-    EvalBlock D f_d.tyVarCtx (f_d.lftCtx hwf.validLftCtx)
-      f_d.env f_d.body Out ∧
-    ∀ o ∈ Out,
-      ∃ Γ' Ω',
-        o = .state .«return» Γ' Ω' ∧
-        (∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
-          ∃ τ', Ω'.lookupVar x = some (.bot τ')) ∧
-        (∃ τ_out, Ω'.lookupVar outVar = some τ_out ∧
-          Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output) ∧
-        Γ'.Le (f_d.lftCtx hwf.validLftCtx)
-
-/-- `⊢ 𝒟`: every function declaration of `𝒟` borrow-checks. The quantification
-    over `hwf` is a Lean-only artefact: `𝒟 ⊢ f_d` is only stated for
-    well-formed declarations, whose well-formedness supplies its contexts. -/
-@[typst "jdeclsborrowcheck" [true] false]
-def DeclCtx.BorrowChecks (D : DeclCtx) : Prop :=
-  ∀ f f_d, D.HasFunDecl f f_d → ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf
-
 /-! ### DocGen annotations -/
 attribute [docRule "Assign"] EvalStmt.assign
 attribute [docRule "Abort"] EvalStmt.abort
@@ -328,7 +428,6 @@ attribute [docRule "CallPtr"] EvalStmt.callPtr
 attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq"] EvalBlock.seq
-
 attribute [typst "runit"] Result.unit
 attribute [typst "rreturn"] Result.return
 attribute [typst "rbreak" [true] false] Result.break

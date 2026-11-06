@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Env
 public import BorrowCheck.BC.Path
+public import BorrowCheck.BC.EvalPlace
 
 @[expose] public section
 

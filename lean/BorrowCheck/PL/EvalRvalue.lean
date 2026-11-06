@@ -3,6 +3,7 @@ module
 public import BorrowCheck.PL.Layout
 public import BorrowCheck.PL.Path
 public import BorrowCheck.BC.Substitution
+public import BorrowCheck.PL.Literal
 
 @[expose] public section
 

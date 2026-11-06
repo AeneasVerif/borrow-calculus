@@ -22,8 +22,28 @@ public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.EvalPlace
+public import BorrowCheck.BC.FunDeclWellFormed
 
 @[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- `freeze(Γ)`: `Γ` with all its lifetimes frozen.
+
+    The context a function body is evaluated in by `Eval-Call-Body-Return` and
+    `Eval-Call-Body-Stop` (`doc/Proofs/llbca.typ`, § Statement evaluation): the
+    caller's lifetimes must outlive the call, so the callee may not end any of
+    them. The already-frozen lifetimes are kept frozen, as in the reference. -/
+@[typst "lfreezeall" [true] false]
+def LftCtx.freeze (Γ : LftCtx) : LftCtx :=
+  { live := Γ.live
+    frozen := Γ.live ∪ Γ.frozen
+    constraints := Γ.constraints
+    frozenLive := by grind
+    liveValid := Γ.liveValid }
+
+end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 

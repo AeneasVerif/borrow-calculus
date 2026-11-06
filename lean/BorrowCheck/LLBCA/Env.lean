@@ -8,6 +8,7 @@ public import BorrowCheck.BC.Rvalue
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.LLBCA.TypeVariable
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.EvalStatement
 
 @[expose] public section
 

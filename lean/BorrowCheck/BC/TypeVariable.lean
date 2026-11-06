@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Env
+public import BorrowCheck.BC.Lifetime
 
 @[expose] public section
 

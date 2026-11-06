@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Declarations
+public import BorrowCheck.BC.Substitution
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section

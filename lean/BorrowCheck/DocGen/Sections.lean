@@ -1,5 +1,6 @@
 import BorrowCheck.BC.Defs
 import BorrowCheck.BC.Proofs.Lifetime
+import BorrowCheck.BC.Proofs.Basic
 import BorrowCheck.LLBC.Defs
 import BorrowCheck.LLBCA.Defs
 import BorrowCheck.LLBCA.Proofs.Subtyping

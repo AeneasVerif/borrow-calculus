@@ -2,8 +2,19 @@ module
 
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBC.EvalStatement
+public import BorrowCheck.BC.Substitution
 
 @[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- `τ` with every lifetime erased (replaced by `∅`): two types are equal
+    *up to lifetimes* when their erasures are equal. -/
+@[typst "terase" [true] false]
+def Value.eraseLifetimes (τ : Value) : Value :=
+  τ.mapOptLifetimes (fun _ => none)
+
+end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 

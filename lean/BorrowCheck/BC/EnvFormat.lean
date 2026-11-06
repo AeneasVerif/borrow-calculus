@@ -168,15 +168,6 @@ def delabValueBot : Delab := do
   let v ← delabArg 0
   `(⊥($v))
 
-@[app_delab BorrowCheck.BC.Binder.named]
-def delabBinderNamed : Delab := do
-  let name ← getStringArg 0
-  pure <| identTerm name
-
-@[app_delab BorrowCheck.BC.Binder.anon]
-def delabBinderAnon : Delab := do
-  pure <| identTerm "_"
-
 private def delabEnvEntry (e : Expr) : DelabM Term := do
   guard <| e.isAppOfArity ``Prod.mk 4
   let args := e.getAppArgs
@@ -208,20 +199,6 @@ def delabEnv : Delab := do
   let entries ← delabEnvEntries bindingsExpr
   let entries := entries.reverse
   `(⟪$[$entries],*⟫)
-
--- ── Binder formatting ───────────────────────────────────────────────────────
-
-instance : Repr Binder where
-  reprPrec b _ :=
-    match b with
-    | .named s => s
-    | .anon => "_"
-
-instance : ToString Binder where
-  toString b :=
-    match b with
-    | .named s => s
-    | .anon => "_"
 
 -- ── Literal.Ty formatting ──────────────────────────────────────────────────────
 
@@ -486,16 +463,6 @@ info: ⌊α (&β mut (u32 | u32))⌋ : Value
 info: Box (&'α mut (u32 | u32))
 -/
 #guard_msgs in #eval Value.box (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)))
-
-/--
-info: x : Binder
--/
-#guard_msgs in #check (Binder.named "x" : Binder)
-
-/--
-info: _ : Binder
--/
-#guard_msgs in #check (Binder.anon : Binder)
 
 private def testEnv0 : Env := ⟨[
   ("x", .lit (.int .u32)),

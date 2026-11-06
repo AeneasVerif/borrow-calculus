@@ -4,13 +4,14 @@
   See `doc/BC/10-operand.typ` (`Op-Move`) and `doc/BC/15-adt.typ` (the move
   clause of a type declaration) for the canonical definitions.
 
-  This lives in its own module rather than beside `Op-Move` in `EvalRvalue.lean`
-  because `DeclWellFormed.lean` needs moveability to state the well-formedness of
+  This lives in its own module rather than beside `Op-Move` in `EvalOperand.lean`
+  because `TypeDeclWellFormed.lean` needs moveability to state the well-formedness of
   a move clause, and must not depend on the evaluation judgements.
 -/
 module
 
 public import BorrowCheck.BC.Declarations
+public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
@@ -99,9 +100,6 @@ inductive Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
       isMoveable D Δ τ₀ →
       isMoveable D Δ τ₁ →
       isMoveable D Δ v
-
-abbrev valuesMoveable (D : DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.isMoveable D Δ
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Value.isMoveable.lit

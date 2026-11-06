@@ -5,6 +5,52 @@ import Lean
 import BorrowCheck.LLBC.Env
 import BorrowCheck.BC.EnvFormat
 
+namespace BorrowCheck.BC
+
+open Lean PrettyPrinter Delaborator SubExpr
+
+private def identTerm (s : String) : Term :=
+  ⟨Syntax.ident .none s.toRawSubstring (.mkSimple s) []⟩
+
+private def getStringArg (i : Nat) : DelabM String := do
+  let .lit (.strVal s) ← withNaryArg i getExpr | failure
+  pure s
+
+@[app_delab BorrowCheck.BC.Binder.named]
+def delabBinderNamed : Delab := do
+  let name ← getStringArg 0
+  pure <| identTerm name
+
+@[app_delab BorrowCheck.BC.Binder.anon]
+def delabBinderAnon : Delab := do
+  pure <| identTerm "_"
+
+-- ── Binder formatting ───────────────────────────────────────────────────────
+
+instance : Repr Binder where
+  reprPrec b _ :=
+    match b with
+    | .named s => s
+    | .anon => "_"
+
+instance : ToString Binder where
+  toString b :=
+    match b with
+    | .named s => s
+    | .anon => "_"
+
+/--
+info: x : Binder
+-/
+#guard_msgs in #check (Binder.named "x" : Binder)
+
+/--
+info: _ : Binder
+-/
+#guard_msgs in #check (Binder.anon : Binder)
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBC
 
 open Lean PrettyPrinter Delaborator SubExpr

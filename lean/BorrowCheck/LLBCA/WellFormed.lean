@@ -2,9 +2,10 @@ module
 
 public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.WellFormed
-public import BorrowCheck.BC.Endable
+public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Moveable
+public import BorrowCheck.LLBCA.Reorganization
 
 @[expose] public section
 

@@ -4,6 +4,34 @@ public import BorrowCheck.LLBCA.Typing
 
 @[expose] public section
 
+namespace BorrowCheck.BC
+
+/-- `K_Γ(α?)`: the lifetime is nonempty and frozen.
+    See `doc/Proofs/llbca.typ`, § Local consistency of a binding. -/
+def LftFrozenOpt (Γ : LftCtx) : Option Lifetime → Prop
+  | none => False
+  | some α => α ∈ Γ.frozen
+
+/-- `Γ` extended with the lifetimes `βs`, both live and frozen. Used to open the
+    binder of a function pointer when checking that the lifetimes of a type are
+    frozen (`LLBCA.BCValueAllFrozenDeep`): the bound lifetimes are instantiated
+    with frozen lifetimes when the pointer is called. -/
+def LftCtx.addFrozen (Γ : LftCtx) (βs : List Lifetime) : LftCtx :=
+  { live := Γ.live ∪ βs.toFinset
+    frozen := Γ.frozen ∪ βs.toFinset
+    constraints := Γ.constraints
+    frozenLive := by
+      intro α hα
+      rcases Finset.mem_union.mp hα with h | h
+      · exact Finset.mem_union_left _ (Γ.frozenLive h)
+      · exact Finset.mem_union_right _ h
+    liveValid := by
+      intro c hc
+      exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
+        Finset.mem_union_left _ (Γ.liveValid c hc).2⟩ }
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBCA
 
 /-! Frozen payload checks for call framing. -/

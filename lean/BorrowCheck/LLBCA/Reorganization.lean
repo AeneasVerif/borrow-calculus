@@ -1,11 +1,141 @@
 module
 
 public import BorrowCheck.BC.Reorganization
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.BC.Substitution
 
 @[expose] public section
+
+namespace BorrowCheck.BC
+
+open Classical in
+/-- The members of `Α` that are valid (empty or live) in `Γ`. -/
+@[typst "plftvalidset" [true, true] false]
+noncomputable def LftSet.validIn (Γ : LftCtx) (Α : LftSet) : LftSet :=
+  Α.filter (LftLiveOpt Γ)
+
+/-- `no_lifetime_for(Γ, τ)`: every lifetime inspected in `τ` is empty or live in
+    `Γ` (`doc/Proofs/llbca.typ`, § Reorganizations). The binder of a function
+    pointer is opened with fresh lifetimes, made live.
+
+    The reference defines `no_lifetime_for` by equations; it is mechanized as an
+    inductive predicate with one constructor per equation, so that its lifetime
+    metavariables range over optional *free* lifetimes (`doc/BC/01-grammar.typ`,
+    ⚠ Convention). -/
+@[rules "BC types without lifetimes for the ended lifetimes", "NoLifetimeFor",
+  typst "pnolft" [true, true] false]
+inductive Value.noLifetimeFor : LftCtx → Value → Prop where
+  | lit : ∀ {Γ : LftCtx} {v : Value} {τ_lit : Literal.Ty},
+      v = .lit τ_lit →
+      noLifetimeFor Γ v
+  | var : ∀ {Γ : LftCtx} {v : Value} {a : String},
+      v = .var a →
+      noLifetimeFor Γ v
+  | tuple : ∀ {Γ : LftCtx} {v : Value} {τs : List Value},
+      v = .tuple τs →
+      (∀ i (hi : i < τs.length), noLifetimeFor Γ τs[i]) →
+      noLifetimeFor Γ v
+  | box : ∀ {Γ : LftCtx} {v τ : Value},
+      v = .box τ →
+      noLifetimeFor Γ τ →
+      noLifetimeFor Γ v
+  | mutBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
+      v = .mutBorrow α τ_p τ_c →
+      LftLiveOpt Γ α →
+      noLifetimeFor Γ τ_p →
+      noLifetimeFor Γ τ_c →
+      noLifetimeFor Γ v
+  | shrBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .shrBorrow α τ →
+      LftLiveOpt Γ α →
+      noLifetimeFor Γ τ →
+      noLifetimeFor Γ v
+  | resBorrow : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
+      v = .resBorrow α τ_p β τ_f →
+      LftLiveOpt Γ α →
+      LftLiveOpt Γ β →
+      noLifetimeFor Γ τ_p →
+      noLifetimeFor Γ τ_f →
+      noLifetimeFor Γ v
+  | mutLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .mutLoan α τ →
+      LftLiveOpt Γ α →
+      noLifetimeFor Γ τ →
+      noLifetimeFor Γ v
+  | shrLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
+      v = .shrLoan α τ →
+      LftLiveOpt Γ α →
+      noLifetimeFor Γ τ →
+      noLifetimeFor Γ v
+  | resLoan : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      v = .resLoan α τ_p τ_c β τ_f →
+      LftLiveOpt Γ α →
+      LftLiveOpt Γ β →
+      noLifetimeFor Γ τ_p →
+      noLifetimeFor Γ τ_c →
+      noLifetimeFor Γ τ_f →
+      noLifetimeFor Γ v
+  | adt : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
+      {τs : List Value},
+      v = .adt T (αs.map LftVar.ofOpt) τs →
+      (∀ i (hi : i < αs.length), LftLiveOpt Γ αs[i]) →
+      (∀ j (hj : j < τs.length), noLifetimeFor Γ τs[j]) →
+      noLifetimeFor Γ v
+  | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value},
+      v = .cons T n τs υs →
+      (∀ k (hk : k < υs.length), noLifetimeFor Γ υs[k]) →
+      noLifetimeFor Γ v
+  | bot : ∀ {Γ : LftCtx} {v τ : Value},
+      v = .bot τ →
+      noLifetimeFor Γ v
+  | symbolic : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      noLifetimeFor Γ v
+  | ifThenElse : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
+      v = .ifThenElse s τ₀ τ₁ →
+      noLifetimeFor Γ τ₀ →
+      noLifetimeFor Γ τ₁ →
+      noLifetimeFor Γ v
+  | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Value} {τ : Value} {βs : List Lifetime},
+      v = .fnPtr n C τs τ →
+      Fresh n βs (Γ.lifetimes ∪ v.lifetimes) →
+      LftVarConstraint.AllValid (Γ.addLives βs) (LftVarConstraint.openBody (βs.map some) C) →
+      (∀ k (hk : k < τs.length),
+        noLifetimeFor (Γ.addLives βs) (τs[k].openBody (βs.map some))) →
+      noLifetimeFor (Γ.addLives βs) (τ.openBody (βs.map some)) →
+      noLifetimeFor Γ v
+
+/-- `{β ↦ ∅ | Γ ⊢ dead(β)}(τ)`: replace every lifetime of `τ` that is dead in
+    `Γ` with `∅`, leaving the rest of `τ` unchanged. The substitution is not
+    applied inside the layout annotations (the type carried by a bottom, the
+    type arguments of a constructor application). Used by `EndValue-FnPtr`
+    (`doc/Proofs/llbca.typ`) on the type arguments of a function pointer. -/
+@[typst "tenddead" [true, true] false]
+noncomputable def Value.endDeadLifetimes (Γ : LftCtx) (τ : Value) : Value :=
+  τ.mapOptLifetimesNoLayout (fun α => if LftDead Γ α then none else α)
+
+/-! ### DocGen annotations -/
+attribute [docRule "Literal"] Value.noLifetimeFor.lit
+attribute [docRule "Var"] Value.noLifetimeFor.var
+attribute [docRule "Tuple"] Value.noLifetimeFor.tuple
+attribute [docRule "Box"] Value.noLifetimeFor.box
+attribute [docRule "MutBorrow"] Value.noLifetimeFor.mutBorrow
+attribute [docRule "SharedBorrow"] Value.noLifetimeFor.shrBorrow
+attribute [docRule "ReservedBorrow"] Value.noLifetimeFor.resBorrow
+attribute [docRule "MutLoan"] Value.noLifetimeFor.mutLoan
+attribute [docRule "SharedLoan"] Value.noLifetimeFor.shrLoan
+attribute [docRule "ReservedLoan"] Value.noLifetimeFor.resLoan
+attribute [docRule "Adt"] Value.noLifetimeFor.adt
+attribute [docRule "Cons"] Value.noLifetimeFor.cons
+attribute [docRule "Bottom"] Value.noLifetimeFor.bot
+attribute [docRule "Symbolic"] Value.noLifetimeFor.symbolic
+attribute [docRule "IfThenElse"] Value.noLifetimeFor.ifThenElse
+attribute [docRule "FnPtr"] Value.noLifetimeFor.fnPtr
+
+end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 

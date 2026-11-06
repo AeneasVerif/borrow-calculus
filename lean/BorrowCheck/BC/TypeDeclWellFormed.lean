@@ -1,19 +1,62 @@
 /-
-  BorrowCheck.BC.DeclWellFormed — Well-formedness of type declarations
+  BorrowCheck.BC.TypeDeclWellFormed — Well-formedness of type declarations
 
-  See `doc/BC/15-adt.typ` for the canonical definitions.
+  See `doc/BC/15-adt.typ`.
 -/
 module
 
 public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.BC.Subtyping
-public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Moveable
-public import BorrowCheck.BC.Copyable
+public import BorrowCheck.BC.Copy
+public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
 namespace BorrowCheck.BC
+
+/-- `T_d.lifetimes`: the set of lifetimes bound by a type declaration. -/
+@[typst "dlifetimes" [true] false]
+def TypeDecl.boundLifetimes (T_d : TypeDecl) : Finset Lifetime :=
+  (T_d.lifetimes.map LftBinder.name).toFinset
+
+/-- The set of type variables bound by a type declaration. -/
+def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
+  (T_d.typeVars.map TyVarBinder.name).toFinset
+
+/-! ### The type-variable context induced by the clauses -/
+
+/-- `Δ(T_d)`: the type-variable context of a declaration — its bound type
+    variables, with the `Forget` constraints of its (mandatory) forget clause
+    (`doc/BC/15-adt.typ`). -/
+@[typst "dtyvarctx" [true] false]
+def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
+  { names := { a | a ∈ T_d.boundTypeVars }
+    constraints :=
+      { c |
+        ∃ i, ∃ _ : i < T_d.typeVars.length,
+            T_d.forgetClause i = true ∧
+            c = ⟨(T_d.typeVars[i]).name, .forget⟩ } }
+
+/-- `Δ(T_d) ∪ {T_d.move}`: `Δ(T_d)` extended with the `Move` constraints of the
+    move clause, if any. -/
+@[typst "dtyvarctxmove" [true] false]
+def TypeDecl.tyVarCtxMove (T_d : TypeDecl) : TyVarCtx :=
+  { names := T_d.tyVarCtx.names
+    constraints := T_d.tyVarCtx.constraints ∪
+      { c |
+        ∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.move = some C ∧
+            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩ } }
+
+/-- `Δ(T_d) ∪ {T_d.copy}`: `Δ(T_d)` extended with the `Copy` constraints of the
+    copy clause, if any. -/
+@[typst "dtyvarctxcopy" [true] false]
+def TypeDecl.tyVarCtxCopy (T_d : TypeDecl) : TyVarCtx :=
+  { names := T_d.tyVarCtx.names
+    constraints := T_d.tyVarCtx.constraints ∪
+      { c |
+        ∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.copy = some C ∧
+            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .copy⟩ } }
 
 /-! ### Consistency -/
 
@@ -37,108 +80,6 @@ def Value.typeVars : Value → Finset String
   | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪ τ.typeVars
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.typeVars ∪ τ₁.typeVars
-
-/-- `type_vars(τ)`: the type variables that occur in a type, *ignoring layout
-    annotations*: the type of a `⊥` and the type arguments of a constructor
-    application. Unlike `Value.typeVars`, which collects every occurrence.
-    See `doc/BC/15-adt.typ` (§ Well-formed callability conditions). -/
-@[typst "ptyvars" [true] false]
-def Value.tyvars : Value → Finset String
-  | .lit _ => ∅
-  | .var a => {a}
-  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
-  | .mutBorrow _ τ_p τ_c => τ_p.tyvars ∪ τ_c.tyvars
-  | .shrBorrow _ τ => τ.tyvars
-  | .mutLoan _ τ => τ.tyvars
-  | .shrLoan _ τ => τ.tyvars
-  | .resBorrow _ τ_p _ τ_f => τ_p.tyvars ∪ τ_f.tyvars
-  | .resLoan _ τ_p τ_c _ τ_f => τ_p.tyvars ∪ τ_c.tyvars ∪ τ_f.tyvars
-  | .box τ => τ.tyvars
-  | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
-  | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.tyvars) ∅
-  | .bot _ => ∅
-  | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ ∪ τ.tyvars
-  | .symbolic _ _ => ∅
-  | .ifThenElse _ τ₀ τ₁ => τ₀.tyvars ∪ τ₁.tyvars
-
-/-- Type variables in constructor type arguments and nested operands. -/
-def Operand.typeVars : Operand → Finset String
-  | .move _ | .copy _ | .lit _ => ∅
-  | .tuple ops => ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-  | .cons _ _ τs ops =>
-      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
-        ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-
-def Rvalue.typeVars : Rvalue → Finset String
-  | .op o | .unOp _ o | .cast o _ | .new o => o.typeVars
-  | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
-  | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
-  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
-
-/-- Symbols in the type arguments of an rvalue, ignoring constructor operand
-    layout arguments: only a function pointer creation carries type arguments
-    that are not layout annotations. -/
-def Rvalue.symbols : Rvalue → Finset SymbolId
-  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
-  | .op _ | .mutBorrow _ | .shrBorrow _ | .resBorrow _ | .binOp .. | .unOp .. | .cast ..
-  | .new _ => ∅
-
-mutual
-/-- Type variables in all type arguments and nested blocks of a statement. -/
-def Statement.typeVars : Statement → Finset String
-  | .assign _ rv => rv.typeVars
-  | .abort | .free _ | .return | .break _ | .continue _ | .nop => ∅
-  | .call _ _ _ τs ops =>
-      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
-        ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-  | .callPtr _ op _ ops =>
-      op.typeVars ∪ ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-  | .switch _ branches fallback =>
-      Statement.typeVarsLitBranches branches ∪
-        Statement.typeVarsFallback fallback
-  | .match _ branches => Statement.typeVarsCtorBranches branches
-  | .loop b => Block.typeVars b
-
-def Statement.typeVarsLitBranches : PartialMap Literal.Val (List Statement) → Finset String
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
-
-def Statement.typeVarsCtorBranches : PartialMap Nat (List Statement) → Finset String
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
-
-def Statement.typeVarsFallback : Option (List Statement) → Finset String
-  | none => ∅
-  | some b => Block.typeVars b
-
-def Block.typeVars : List Statement → Finset String
-  | [] => ∅
-  | s :: b => Statement.typeVars s ∪ Block.typeVars b
-end
-
-mutual
-/-- Symbols in source syntax, ignoring constructor operand layout arguments. -/
-def Statement.symbols : Statement → Finset SymbolId
-  | .assign _ rv => rv.symbols
-  | .abort | .free _ | .return | .break _ | .continue _ | .nop | .callPtr .. => ∅
-  | .call _ _ _ τs _ => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
-  | .switch _ branches fallback =>
-      Statement.symbolsLitBranches branches ∪ Statement.symbolsFallback fallback
-  | .match _ branches => Statement.symbolsCtorBranches branches
-  | .loop b => Block.symbols b
-
-def Statement.symbolsLitBranches : PartialMap Literal.Val (List Statement) → Finset SymbolId
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
-
-def Statement.symbolsCtorBranches : PartialMap Nat (List Statement) → Finset SymbolId
-  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
-
-def Statement.symbolsFallback : Option (List Statement) → Finset SymbolId
-  | none => ∅
-  | some b => Block.symbols b
-
-def Block.symbols : List Statement → Finset SymbolId
-  | [] => ∅
-  | s :: b => Statement.symbols s ∪ Block.symbols b
-end
 
 /-- No empty lifetime occurs anywhere in a type. -/
 def Value.noEmptyLifetime : Value → Prop
@@ -168,15 +109,6 @@ def Value.noEmptyLifetime : Value → Prop
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.noEmptyLifetime ∧ τ₁.noEmptyLifetime
 
-/-- `T_d.lifetimes`: the set of lifetimes bound by a type declaration. -/
-@[typst "dlifetimes" [true] false]
-def TypeDecl.boundLifetimes (T_d : TypeDecl) : Finset Lifetime :=
-  (T_d.lifetimes.map LftBinder.name).toFinset
-
-/-- The set of type variables bound by a type declaration. -/
-def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
-  (T_d.typeVars.map TyVarBinder.name).toFinset
-
 /-- *Consistency*: every free lifetime and type variable referred to by the
     constructor fields is bound (`Value.lifetimes` only collects free
     lifetimes, ignoring layout annotations), no empty lifetime occurs in a field, the lifetime constraints only
@@ -204,6 +136,15 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (∀ a ∈ T_d.call, a ∈ T_d.boundTypeVars) ∧
   -- no symbolic identifiers are used in the type declaration
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.symbols = ∅)
+
+/-! ### Well-formed constructors -/
+
+/-- A declaration has *well-formed constructors* when every declared field of
+    every constructor is well formed at the binders of the declaration, in
+    `Δ(T_d)`. -/
+def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
+    Value.WellFormed D T_d.tyVarCtx C.fields[i]
 
 /-! ### Well-formed variance conditions -/
 
@@ -348,50 +289,6 @@ def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
     WfVariance D .covariant T_d τ
 
-/-! ### The type-variable context induced by the clauses -/
-
-/-- `Δ(T_d)`: the type-variable context of a declaration — its bound type
-    variables, with the `Forget` constraints of its (mandatory) forget clause
-    (`doc/BC/15-adt.typ`). -/
-@[typst "dtyvarctx" [true] false]
-def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
-  { names := { a | a ∈ T_d.boundTypeVars }
-    constraints :=
-      { c |
-        ∃ i, ∃ _ : i < T_d.typeVars.length,
-            T_d.forgetClause i = true ∧
-            c = ⟨(T_d.typeVars[i]).name, .forget⟩ } }
-
-/-- `Δ(T_d) ∪ {T_d.move}`: `Δ(T_d)` extended with the `Move` constraints of the
-    move clause, if any. -/
-@[typst "dtyvarctxmove" [true] false]
-def TypeDecl.tyVarCtxMove (T_d : TypeDecl) : TyVarCtx :=
-  { names := T_d.tyVarCtx.names
-    constraints := T_d.tyVarCtx.constraints ∪
-      { c |
-        ∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.move = some C ∧
-            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩ } }
-
-/-- `Δ(T_d) ∪ {T_d.copy}`: `Δ(T_d)` extended with the `Copy` constraints of the
-    copy clause, if any. -/
-@[typst "dtyvarctxcopy" [true] false]
-def TypeDecl.tyVarCtxCopy (T_d : TypeDecl) : TyVarCtx :=
-  { names := T_d.tyVarCtx.names
-    constraints := T_d.tyVarCtx.constraints ∪
-      { c |
-        ∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.copy = some C ∧
-            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .copy⟩ } }
-
-/-- The lifetime context of a consistent declaration: its bound lifetimes,
-    live, together with its declared lifetime constraints. -/
-noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
-  { live := T_d.boundLifetimes
-    frozen := ∅
-    constraints := LftConstraint.toFinset T_d.boundLifetimes T_d.lifetimeConstraints
-      hconsistent.2.2.1
-    frozenLive := by grind
-    liveValid := by grind }
-
 /-! ### Well-formed moveability and forgettability conditions -/
 
 /-- If the declaration has a move clause, all its declared field types must be
@@ -407,6 +304,49 @@ def TypeDecl.WfCopyable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C, T_d.copy = some C →
     ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
       Copyable D T_d.tyVarCtxCopy τ
+
+/-- The lifetime context of a consistent declaration: its bound lifetimes,
+    live, together with its declared lifetime constraints. -/
+noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
+  { live := T_d.boundLifetimes
+    frozen := ∅
+    constraints := LftConstraint.toFinset T_d.boundLifetimes T_d.lifetimeConstraints
+      hconsistent.2.2.1
+    frozenLive := by grind
+    liveValid := by grind }
+
+/-- All declared field types must be forgettable outside an indirection
+    under the mandatory forget constraints. -/
+def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
+    (hconsistent : T_d.Consistent) : Prop :=
+  ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
+      Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
+        ∅ false τ
+
+/-! ### Well-formed callability conditions -/
+
+/-- `type_vars(τ)`: the type variables that occur in a type, *ignoring layout
+    annotations*: the type of a `⊥` and the type arguments of a constructor
+    application. Unlike `Value.typeVars`, which collects every occurrence.
+    See `doc/BC/15-adt.typ` (§ Well-formed callability conditions). -/
+@[typst "ptyvars" [true] false]
+def Value.tyvars : Value → Finset String
+  | .lit _ => ∅
+  | .var a => {a}
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
+  | .mutBorrow _ τ_p τ_c => τ_p.tyvars ∪ τ_c.tyvars
+  | .shrBorrow _ τ => τ.tyvars
+  | .mutLoan _ τ => τ.tyvars
+  | .shrLoan _ τ => τ.tyvars
+  | .resBorrow _ τ_p _ τ_f => τ_p.tyvars ∪ τ_f.tyvars
+  | .resLoan _ τ_p τ_c _ τ_f => τ_p.tyvars ∪ τ_c.tyvars ∪ τ_f.tyvars
+  | .box τ => τ.tyvars
+  | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
+  | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.tyvars) ∅
+  | .bot _ => ∅
+  | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ ∪ τ.tyvars
+  | .symbolic _ _ => ∅
+  | .ifThenElse _ τ₀ τ₁ => τ₀.tyvars ∪ τ₁.tyvars
 
 /-- `a ∈ fn_vars(𝒟, τ)`: the type variable `a` occurs in `τ` at a position that
     `τ` compares in the `fnptr` mode — inside a function-pointer type, or inside an
@@ -510,6 +450,36 @@ inductive Value.InFnVars (D : DeclCtx) : Value → String → Prop where
       a ∈ (Value.fnPtr n C τs τ).tyvars →
       InFnVars D v a
 
+/-- `fn_vars(𝒟, τ)`: the type variables of `τ` compared in the `fnptr` mode
+    (`Value.InFnVars`). -/
+@[typst "pfnvars" [true, true] false]
+def Value.fnVars (D : DeclCtx) (τ : Value) : Set String :=
+  { a | Value.InFnVars D τ a }
+
+/-- *Well-formed callability conditions*: every type variable of a declared field
+    compared in the `fnptr` mode is marked `Call`:
+    `∀ n k. fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | T_d.call[j]}`.
+    See `doc/BC/15-adt.typ`. -/
+def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
+    Value.fnVars D T_d.constructors[n].fields[k] ⊆
+      { a | ∃ j, ∃ hj : j < T_d.typeVars.length,
+          (T_d.typeVars[j]).name = a ∧ T_d.callClause j = true }
+
+/-! ### Well-formed type declaration -/
+
+/-- A type declaration is *well formed* when it satisfies all the conditions
+    above. -/
+@[typst "pwfdecl" [true, true] false]
+def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∃ hconsistent : T_d.Consistent,
+  T_d.WellFormedCtors D ∧
+  T_d.WfVarianceCond D ∧
+  T_d.WfMoveable D ∧
+  T_d.WfCopyable D ∧
+  T_d.WfCall D ∧
+  T_d.WfForgettable D hconsistent
+
 /-! ### DocGen annotations -/
 attribute [docRule "Tuple"] Value.InFnVars.tuple
 attribute [docRule "Box"] Value.InFnVars.box
@@ -529,125 +499,6 @@ attribute [docRule "Adt-Call"] Value.InFnVars.adtCall
 attribute [docRule "Adt-NotCall"] Value.InFnVars.adtNotCall
 attribute [docRule "Cons"] Value.InFnVars.cons
 attribute [docRule "FnPtr"] Value.InFnVars.fnPtr
-
-/-- `fn_vars(𝒟, τ)`: the type variables of `τ` compared in the `fnptr` mode
-    (`Value.InFnVars`). -/
-@[typst "pfnvars" [true, true] false]
-def Value.fnVars (D : DeclCtx) (τ : Value) : Set String :=
-  { a | Value.InFnVars D τ a }
-
-/-- *Well-formed callability conditions*: every type variable of a declared field
-    compared in the `fnptr` mode is marked `Call`:
-    `∀ n k. fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | T_d.call[j]}`.
-    See `doc/BC/15-adt.typ`. -/
-def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
-    Value.fnVars D T_d.constructors[n].fields[k] ⊆
-      { a | ∃ j, ∃ hj : j < T_d.typeVars.length,
-          (T_d.typeVars[j]).name = a ∧ T_d.callClause j = true }
-
-/-- All declared field types must be forgettable outside an indirection
-    under the mandatory forget constraints. -/
-def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
-    (hconsistent : T_d.Consistent) : Prop :=
-  ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
-      Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
-        ∅ false τ
-
-/-! ### Well-formed constructors -/
-
-/-- A declaration has *well-formed constructors* when every declared field of
-    every constructor is well formed at the binders of the declaration, in
-    `Δ(T_d)`. -/
-def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
-    Value.WellFormed D T_d.tyVarCtx C.fields[i]
-
-/-! ### Well-formed type declaration -/
-
-/-- A type declaration is *well formed* when it satisfies all the conditions
-    above. -/
-@[typst "pwfdecl" [true, true] false]
-def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∃ hconsistent : T_d.Consistent,
-  T_d.WellFormedCtors D ∧
-  T_d.WfVarianceCond D ∧
-  T_d.WfMoveable D ∧
-  T_d.WfCopyable D ∧
-  T_d.WfCall D ∧
-  T_d.WfForgettable D hconsistent
-
-/-! ### Well-formed function declarations
-
-See `doc/BC/16-functions.typ` (§ Well-formed function declarations). -/
-
-/-- A function declaration is *well formed* when its binders are pairwise
-    distinct, its variables are pairwise distinct and distinct from `outVar`,
-    its signature lifetimes and all type variables in its signature, locals
-    and body are bound, every input, local and output type is well formed,
-    no empty lifetime occurs in the signature, and the declared output type
-    is moveable.
-
-    The empty-lifetime condition is stated on the inputs and the output only:
-    together they form the signature of the function. The declared type of a
-    local is only ever used to build the `⊥` the local starts at
-    (`FunDecl.env`), and no lifetime-sensitive judgement descends under a `⊥`. -/
-@[typst "pwffundecl" [true, true] false]
-def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
-  -- the binders are pairwise distinct
-  f_d.lifetimes.Nodup ∧
-  f_d.typeVars.Nodup ∧
-  -- the variables are pairwise distinct, and none of them has the same name as the output variable
-  ((f_d.inputs ++ f_d.locals).map Prod.fst).Nodup ∧
-  (∀ p ∈ f_d.inputs ++ f_d.locals, p.1 ≠ outVar) ∧
-  -- everything the *signature* refers to is bound
-  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
-      τ.lifetimes ⊆ f_d.lifetimes.toFinset ∧
-      τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
-  -- a local type is layout information only, so its *lifetimes* are left
-  -- unconstrained; its type variables must still be bound
-  (∀ τ ∈ f_d.locals.map Prod.snd, τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
-  -- the declared lifetime constraints only relate bound lifetimes
-  (∀ c ∈ f_d.lifetimeConstraints,
-      c.shorter ∈ f_d.lifetimes.toFinset ∧ c.longer ∈ f_d.lifetimes.toFinset) ∧
-  -- the clauses only name bound type variables
-  (∀ a ∈ f_d.move, a ∈ f_d.typeVars.toFinset) ∧
-  (∀ a ∈ f_d.copy, a ∈ f_d.typeVars.toFinset) ∧
-  (∀ a ∈ f_d.forget, a ∈ f_d.typeVars.toFinset) ∧
-  -- every input, local and output type is well formed
-  (∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
-      τ.WellFormed D f_d.tyVarCtx) ∧
-  -- no empty lifetime occurs in the signature
-  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.noEmptyLifetime) ∧
-  -- the output type is moveable: the caller *moves* the value held by `outVar`
-  -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
-  -- so the output type must be one a value can be moved at
-  f_d.output.isMoveable D f_d.tyVarCtx ∧
-  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset ∧
-  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
-  Block.symbols f_d.body = ∅
-
-/-- Both endpoints of every constraint of a well-formed function are bound. -/
-@[grind →]
-theorem FunDecl.WellFormed.validLftCtx {D : DeclCtx} {f_d : FunDecl}
-    (hwf : f_d.WellFormed D) :
-    ∀ c ∈ f_d.lifetimeConstraints,
-      c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by
-  intro c hc
-  simp only [FunDecl.WellFormed] at hwf
-  rcases hwf with ⟨_, _, _, _, _, _, hbound, _⟩
-  simpa using hbound c hc
-
-/-- Every type declaration *and* every function declaration of a declaration
-    context is well formed, its type declarations have pairwise distinct names,
-    and its function declarations have pairwise distinct names. -/
-def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
-  (∀ T_d ∈ D.types, T_d.WellFormed D) ∧
-  (∀ f_d ∈ D.funs, f_d.WellFormed D) ∧
-  (D.types.map TypeDecl.name).Nodup ∧
-  (D.funs.map FunDecl.name).Nodup
-
-/-! ### DocGen annotations -/
 attribute [docRule "Literal"] WfVariance.lit
 attribute [docRule "Var"] WfVariance.var
 attribute [docRule "Tuple"] WfVariance.tuple

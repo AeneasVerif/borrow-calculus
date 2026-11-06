@@ -9,6 +9,19 @@ public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
+namespace BorrowCheck.BC
+
+/-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
+    or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its
+    environments map variable names (`String`) directly — so `BC.Env` does not use this
+    type. It is kept here as the shared binder definition aliased by `LLBC` and `LLBCA`. -/
+inductive Binder where
+  | named : String → Binder
+  | anon : Binder
+  deriving DecidableEq, Inhabited
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBC
 
 structure LoanId where

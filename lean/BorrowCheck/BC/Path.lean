@@ -1,3 +1,8 @@
+/-
+  BorrowCheck.BC.Path — Environment paths, read and write
+
+  See `doc/BC/08-path.typ`.
+-/
 module
 
 public import BorrowCheck.BC.Env
@@ -6,13 +11,6 @@ public import BorrowCheck.DocGen.Attr
 @[expose] public section
 
 namespace BorrowCheck.BC
-
-inductive Capa where
-  | mut : Capa
-  | immut : Capa
-  | noShrDeref : Capa
-  | deref : Lifetime → Capa
-  deriving DecidableEq, Inhabited
 
 /-- BC path projections `Π`. LLBC^α has its own, larger category (`LLBCA.PathElem`); the two
     are related by the injection `ι` (`BC.PathElem.toLLBCA`), never by an erasure. -/
@@ -32,12 +30,6 @@ structure Path where
   pos : Nat
   projs : PathElems
   deriving DecidableEq, Inhabited
-
-/-- Extend a path with further projections: `π ++ pe = ⟨π.pos, π.projs ++ pe⟩`. Lets the
-    place-projection rules write `π ++ [∗]` (as in the reference) instead of unfolding the
-    path structure. -/
-instance : HAppend Path PathElems Path where
-  hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
 
 @[rules "Path read rules", "Read", typst "jreadty" [false, true, true]]
 inductive Read : Value → PathElems → Value → Prop where
@@ -176,29 +168,7 @@ inductive EnvWrite (Ω : Env) (π : Path) (τ_n : Value) (Ω' : Env) : Prop wher
       Ω' = Ω.update π.pos τ' →
       EnvWrite Ω π τ_n Ω'
 
-/-! ### Path prefixes and disjointness
-
-We reuse Mathlib's list prefix definition `π <+: π'` (`List.IsPrefix`) to define
-the prefix relation between two `PathElems`. -/
-
-/-- Two value paths are disjoint iff neither is a prefix of the other. -/
-def PathElems.Disjoint (π π' : PathElems) : Prop :=
-  ¬ (π <+: π') ∧ ¬ (π' <+: π)
-
-/-- `p ≺ p'`: environment-path prefix. -/
-def Path.IsPrefix (p p' : Path) : Prop :=
-  p.pos = p'.pos ∧ p.projs <+: p'.projs
-
-/-- Two environment paths are disjoint iff neither is a prefix of the other. -/
-@[typst "pdisjoint" [true, true] false]
-def Path.Disjoint (p p' : Path) : Prop :=
-  ¬ p.IsPrefix p' ∧ ¬ p'.IsPrefix p
-
 /-! ### DocGen annotations -/
-attribute [typst "kmut"] Capa.mut
-attribute [typst "kimmut"] Capa.immut
-attribute [typst "knoshrderef"] Capa.noShrDeref
-attribute [typst "kderef"] Capa.deref
 attribute [typst "pderef"] PathElem.deref
 attribute [typst "ploan"] PathElem.loan
 attribute [typst "pfield" [true] false] PathElem.field

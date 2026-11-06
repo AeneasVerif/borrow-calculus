@@ -11,6 +11,31 @@ public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
+namespace BorrowCheck.BC
+
+open Classical in
+/-- The frozen context `Γ_fr`: retain every derivable ordering between frozen
+    lifetimes. See `doc/Proofs/llbca.typ`, § Local consistency of a binding. -/
+noncomputable def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
+  { live := Γ.frozen
+    frozen := Γ.frozen
+    constraints :=
+      ((Γ.frozen.product Γ.frozen).image (fun (α, β) => (⟨α, β⟩ : LftConstraint))).filter
+        (fun c => LftLe Γ (some c.shorter) (some c.longer))
+    frozenLive := by grind
+    liveValid := by grind only [Finset.mem_filter, LftConstraint.mem_endpointPairs] }
+
+/-- `frozen_lifetimes(Γ, τ)` — every lifetime occurrence of `τ` is empty or
+    *frozen* in `Γ`, i.e. `τ` has all-valid lifetimes in the context whose live
+    set is `Γ`'s frozen set.
+
+    See `doc/Proofs/llbca.typ` (§ Environments). -/
+@[typst "pfrozenlfts" [true, true] false]
+def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
+  Value.AllValidLifetimes Γ.frozenOnly τ
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBCA
 
 /-- `Γ ⊢ valid(Ω)` — every binding value has only valid lifetime occurrences. -/
