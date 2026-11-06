@@ -220,6 +220,15 @@ Whenever possible, the Lean follows the order of the reference:
 When the reference order is not the natural one, change the order in the
 reference (with the owner's approval) rather than diverging silently.
 
+The reference itself uses one order for the borrow and loan cases of every
+judgement, rule set and definition by cases: borrows before loans, and within
+borrows (resp. loans) mutable before shared before reserved; variants of a rule
+(`-Dead`, `-Live`, `-Activate`, …) stay next to it, and groups of special rules
+(e.g. the `-Dead-Left`/`-Right` subtyping rules) follow the same order
+internally. The grammar of types is the exception: there each loan sits just
+below the corresponding borrow (and the Lean type constructors follow the
+grammar).
+
 ## Rule names
 
 Lean names (judgements, constructors, functions, predicates) match the
