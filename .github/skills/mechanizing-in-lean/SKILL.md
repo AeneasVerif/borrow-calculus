@@ -41,6 +41,34 @@ inductive Compat (v₀ v₁ : Value) : Prop where
 
 This avoids dependent elimination issues in Lean 4 and makes case analysis simpler.
 
+### Uniform arguments are parameters
+
+An argument that every constructor uses uniformly (the same variable in every
+conclusion and in every recursive premise) is declared as a parameter of the
+inductive, not as an index:
+
+```lean
+inductive Copyable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where ...
+```
+
+not `inductive Copyable (D : DeclCtx) : TyVarCtx → Value → Prop`. Only
+arguments that some constructor changes (e.g. the lifetime context of a rule
+that kills a lifetime in its premise) stay indices.
+
+### Finite sequences
+
+When a rule of the reference uses a finite sequence (`Ω_0, …, Ω_n`,
+`υ_0, …, υ_(n-1)`), mechanize it with a `List` (with length premises) or a
+`Vector`/`Vec` when the length is part of the rule, never with a total function
+`Nat → X`. When a function is the natural encoding (e.g. a continuation),
+prefer a partial function.
+
+### Docstrings of constructors
+
+Every constructor of an inductive that mechanizes reference rules has a
+docstring that at least names the corresponding reference rule, e.g.
+`/-- End-Literal -/`.
+
 ## Separate definitions from proofs
 
 Except for the import-only `Proofs.lean` aggregator, files directly under
@@ -120,6 +148,20 @@ enough.
   premises, reorder the Lean ones too. Lean-only artefacts (equality premises
   for indices, `hlen`) go next to the premise they support.
 - Do not split, merge, or strengthen/weaken premises in only one of the two.
+  If Lean forces a split (e.g. a positivity restriction), say so in the
+  docstring of the constructor.
+- Do not add useless variable equalities (e.g. a premise `τ = τ_fn` with `τ`
+  in the conclusion): use `τ_fn` directly in the conclusion.
+- Index bounds, quantifiers and length equalities are explicit **in the
+  reference too**: if Lean needs `i < T_d.typeVars.length` or
+  `τs.length = τs'.length`, the reference writes `i < |…|` / `|τ⃗| = |τ⃗'|`; a
+  reference premise mentioning `τ_k` writes its quantifier `∀ k < |τ⃗|`.
+  Sequences indexed by position are written with their bounds, e.g.
+  `(op_0, …, op_(n-1))` with `∀ i < n` and environments `Ω_i` / `Ω_(i+1)`.
+- Substitutions are named as in the reference: when the reference writes
+  `σ = {…}` and `σ(T_d.C_n.fields[k])`, Lean defines the substitution `σ` (a
+  `Subst`) and applies it, rather than an ad-hoc helper computing the
+  substituted fields.
 - Do not encode a premise differently in Lean (e.g. cofinite quantification
   `∀ βs ∉ L` against an existential "fresh" premise in the reference).
 - Lean-only artefacts are limited to what Lean forces: equality premises
@@ -147,7 +189,8 @@ enough.
   (Technical consequence only: a clause `if c then A else B` whose branches
   mention the judgement itself cannot stay an `if` in a constructor premise, as
   Lean rejects the nested occurrence; split it into one constructor with premise
-  `c` and one with `¬ c`, as in `has_dead_borrow` and `strong_endable`.)
+  `c` and one with `¬ c`, as in `has_dead_borrow` and `strong_endable`; the
+  `then` constructor comes before the `else` constructor.)
   Register the inductive with `@[rules]`, `@[docRule]` and
   `DocGen/Sections.lean`, and record its generated rule names in
   `scripts/check-doc-allow.txt` when the reference states it as equations.
@@ -156,10 +199,33 @@ When a mismatch is found, choose one formulation and update both sides (a rule
 change on either side follows "Reference-first rule changes" and the owner's
 approval policy).
 
+## Order follows the reference
+
+Whenever possible, the Lean follows the order of the reference:
+
+- the constructors of an inductive follow the order of the rules (or grammar
+  productions, or clauses) in the reference (e.g. `Copyable-Literal` before
+  `Copyable-Var`);
+- the fields of a structure follow the order of the reference (e.g.
+  the lifetime constraints of a type declaration precede its `Move` clause);
+- the conjuncts of a definition follow the order of the reference conditions
+  (e.g. the well-formedness conditions of type and function declarations);
+- the premises of a rule follow the order of the reference premises (see
+  above);
+- the definitions inside a file, and the files, follow the order in which the
+  reference introduces them; auxiliary definitions (e.g.
+  `TypeDecl.tyVarCtx`) come before the definitions that use them, at the top
+  of the file, not in the middle of unrelated definitions.
+
+When the reference order is not the natural one, change the order in the
+reference (with the owner's approval) rather than diverging silently.
+
 ## Rule names
 
-Lean judgement and constructor names must stay close to the corresponding
-reference names across BC, LLBC, and LLBCα. Follow Lean naming conventions:
+Lean names (judgements, constructors, functions, predicates) match the
+reference names as closely as possible; when the reference name changes, the
+Lean name changes too. Lean judgement and constructor names must stay close to
+the corresponding reference names across BC, LLBC, and LLBCα. Follow Lean naming conventions:
 use the judgement namespace for the rule prefix and lower camel case for
 constructors. Established abbreviations such as `mut` for `Mutable` and `res`
 for `Reserved` are fine, but retain distinguishing suffixes such as `End` and
@@ -189,6 +255,9 @@ that judgement: similarly named value constructors and rules of other
 judgements or languages must not be renamed incidentally.
 
 ## Variable names
+
+Do not use combining characters (e.g. U+20D7 `⃗`, U+0304 `̄`) in Lean comments
+and docstrings: editors render them as placeholder boxes.
 
 Pay attention to follow the reference closely when naming variables.
 
