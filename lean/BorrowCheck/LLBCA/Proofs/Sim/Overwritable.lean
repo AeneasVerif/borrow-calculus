@@ -170,7 +170,7 @@ theorem Forgettable.overwritable_of_wellFormed
               intro π_b α₀ τ₀ α τ hb
               exact hEnv.no_sharedBorrow_for_emptyLoan hreadEmpty hb
             have hwi : v_inner.WellFormed D Δ Ξ ∅ true := by
-              refine hwf.2.to_empty_alpha (fun γ hγ => ?_)
+              refine hwf.2.to_empty_alpha (fun γ hγ => ?_) (fun η hη => hΞ η (hr.hidden_subset η hη))
               cases vis with
               | true =>
                   rcases Finset.mem_insert.mp hγ with rfl | hγ
@@ -181,7 +181,7 @@ theorem Forgettable.overwritable_of_wellFormed
               .shrLoan rfl rfl (.base rfl rfl)
             have hinner := ih hΞ (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
               hwi hal.2 (hc.read_without_cycle hread (by simp)) (hr.append hread)
-              (hforget.of_shrLoan_alpha hguard)
+              (hforget.of_shrLoan_alpha hguard (fun η hη => hΞ η (hr.hidden_subset η hη)))
             exact .shrLoan rfl hno hinner
         | shrBorrow hv =>
             subst hv
@@ -209,6 +209,7 @@ theorem Forgettable.overwritable_of_wellFormed
                 have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
                 have hwfi := Value.WellFormed.mono hEnv.declsWf hle hfr (by intro h; cases h)
                   (Values.WellFormed.get hwf.adt_values i hi)
+                  (fun η _ hl => (hlive η).mpr hl)
                 exact ih (fun x hx => (hlive x).mpr (hΞ x hx))
                   (by simp only [Value.adt.sizeOf_spec] at hsize; omega) hwfi
                   ((hal.read hread).monoLive (fun α h => (hlive α).mpr h))

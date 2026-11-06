@@ -3245,7 +3245,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
       w.WellFormed D Δ (Γ.killSet Alpha) Α' ad →
       w.WellFormed D Δ (Γ.killSet Alpha) (BC.LftSet.validIn (Γ.killSet Alpha) Α') ad :=
     fun hl h => h.change_alpha
-      (BC.LftSet.dead_or_le_validIn' _)
+      (BC.LftSet.dead_or_le_validIn' _) (Value.HiddenLive.unthreaded _ _)
   induction hend generalizing Α allowDead with
     | ifThenElse hs ht hi hi₀ ho ih =>
         subst_vars

@@ -1505,6 +1505,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
   have hwfK : ∀ {Α : BC.LftSet} {v : Value}, v.WellFormed D Δ Ξh Α true →
       v.WellFormed D Δ Γ' Α true := fun hw =>
     hw.mono hD (BC.Ctx.Le.extend_nil Γ' _) (by rw [BC.LftCtx.extend_nil_frozen]) nofun
+      -- P8 debt (`.unthreaded`) (S2 (c)), lowering to `kill(Γ, Α)` kills the hidden lifetimes.
+      (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
   have hhid : (Ω.endHardShrBorrows Ξh).hidden = Ω.hidden :=
     Env.hidden_endHardShrBorrows Ξh Ω
   have hbindingSource : ∀ p' ∈
@@ -1581,7 +1583,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hresult :=
       Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hsourceWf hsv
     have hrv := Value.AllValidLifetimes.endHardShrBorrows (Ξ := (Γ.killSet Alpha).extend Ω.hidden []) hsv
-    exact transportForgettableBackward hinv.wellFormed.declsWf
+    exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hinv.wellFormed.declsWf
       hresult.wellFormed hrv rfl
       (hresult.subtypeBack.forgettable_leftRecCS
         (hsourceDrop.toBC hsourceWf))

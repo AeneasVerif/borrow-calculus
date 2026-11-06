@@ -261,7 +261,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hvis
       subst hβ
       subst hv
-      exact ⟨hallow, hinner.of_shrLoan_alpha hallow⟩
+      exact ⟨hallow, hinner.of_shrLoan_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hallow⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
@@ -527,8 +527,9 @@ theorem EndFieldCtx.liftForget {K Γe : BC.LftCtx} (h : EndFieldCtx K K Γe) {Δ
     (hsub : BC.Subtype D Δ.toBC K ∅ new.toBC old.toBC)
     {Α' : BC.LftSet} {inside : Bool} (hf : Forgettable D Δ Γe Α' inside old) :
     Forgettable D Δ Γe Α' inside new :=
-  transportForgettableBackward hD
-    ((hnewWf.mono hD h.ctxLe (fun _ hx => h.2.1 ▸ hx) (fun _ _ hd => h.dead_back hd)).of_empty_alpha)
+  -- P8 debt (`.unthreaded`), `EndFieldCtx.liftForget` does not thread the fold-context premises.
+  transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD
+    ((hnewWf.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hD h.ctxLe (fun _ hx => h.2.1 ▸ hx) (fun _ _ hd => h.dead_back hd)).of_empty_alpha)
     hnewVal rfl
     (BC.Subtype.forgettable_leftRecCS ((hsub.mono h.ctxLe).of_empty_alpha (Α := Α'))
       (hf.toBC holdWf))
@@ -1818,7 +1819,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
          discharged at the ambient `Α` and then moved back down to `∅`. -/
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) ∅ true out :=
-        (transportForgettableBackward hD hpres.wellFormed hov
+        (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _))
+          hD hpres.wellFormed hov
           rfl
           (hpres.subtype.forgettable_leftRecCS
             (hsourceWf.2.2.2.2.1.of_empty_alpha.toBC hsourceWf.1))).change_alpha_inside
@@ -1881,7 +1883,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           hsourceWf.2.2.2.closed hshape
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) Α false out :=
-        transportForgettableBackward hD hpres.wellFormed hov
+        transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hpres.wellFormed hov
           rfl
           (hpres.subtype.forgettable_leftRecCS
             (hsourceWf.1.toBC hsourceWf.2.2.1))
@@ -2403,7 +2405,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                     Forgettable D Δ (Γ.killSet Alpha) ∅
                       false root :=
                   hdrop (List.mem_of_getElem? hget) hb
-                exact transportForgettableBackward hD
+                exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
                   hpres.wellFormed houtVal rfl
                   (hpres.subtype.forgettable_leftRecCS
                     (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
@@ -2453,7 +2455,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                     Forgettable D Δ (Γ.killSet Alpha) ∅
                       false root :=
                   hdrop (List.mem_of_getElem? hget) hb
-                exact transportForgettableBackward hD
+                exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
                   hpres.wellFormed houtVal rfl
                   (hpres.subtype.forgettable_leftRecCS
                     (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
@@ -2583,7 +2585,7 @@ theorem EnvWrite.endWrite_anonDroppable {Δ : TyVarCtx}
             have hsourceForget :
                 Forgettable D Δ (Γ.killSet Alpha) ∅ false root :=
               hdrop (List.mem_of_getElem? hget) hbinder.symm
-            exact transportForgettableBackward hD
+            exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
               hpres.wellFormed houtVal rfl
               (hpres.subtype.forgettable_leftRecCS
                 (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
@@ -3167,10 +3169,10 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     Value.EndTransform D Δ Γ Α Λ source target := by
   refine {
     sourceWf := hsourceWf.to_allowDead
-    targetWf := hsourceWf.subtype hD hsub
+    targetWf := hsourceWf.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hD hsub
     subtypeBack := hback
     sharedView := fun hΓΔ hview =>
-      hview.subtype_of_le hD hΓΔ (BC.Ctx.Le.refl Γ) hΓΔ
+      hview.subtype_of_le (hHL := (Value.HiddenLive.unthreaded _ _)) hD hΓΔ (BC.Ctx.Le.refl Γ) hΓΔ
         hsourceWf hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
@@ -3178,8 +3180,8 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       exact ⟨out', π', hpe', fun hwf =>
         ⟨hsteps.wellFormed hD ⟨_, hwf⟩,
           fun hview => hsteps.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩
-    mutLoanTargets := hsub.mutLoanTargets hD hsourceWf
-    mutLoanOrigins := hsub.mutLoanOrigins hD hsourceWf
+    mutLoanTargets := hsub.mutLoanTargets (hHL := (Value.HiddenLive.unthreaded _ _)) hD hsourceWf
+    mutLoanOrigins := hsub.mutLoanOrigins (hHL := (Value.HiddenLive.unthreaded _ _)) hD hsourceWf
     mutBorrowTargets := ?_
     mutBorrowOrigins := hsub.mutBorrowOrigins
     sharedLoanTargets := ?_
@@ -3198,7 +3200,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     obtain ⟨Q', β, τ'_p, v'_c, htarget,
         htrace, hle, hpromise, hsteps⟩ :=
-      (hsub.mutBorrowTargets hD hsourceWf).read hread
+      (hsub.mutBorrowTargets (hHL := (Value.HiddenLive.unthreaded _ _)) hD hsourceWf).read hread
     exact ⟨Q', β, τ'_p, v'_c, htarget,
       htrace, hle, hpromise⟩
   · constructor
@@ -3230,7 +3232,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         obtain ⟨Q₁, γ, σ'_p, targetCurrent,
             htarget, htraceTarget, hle,
             hpromise, hsteps⟩ :=
-          (hsub.mutBorrowTargets hD hsourceWf).read hsource
+          (hsub.mutBorrowTargets (hHL := (Value.HiddenLive.unthreaded _ _)) hD hsourceWf).read hsource
         have htargetUnique : target.MutBorrowUnique := by
           intro S S' k δ₀ δ'₀ δ δ' ρ_p_0 ρ'_p_0 ρ_p ρ'_p
               w w' hread hread'
@@ -3273,7 +3275,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         obtain ⟨Q₁, δ, σ'_p, targetCurrent,
             htarget, htraceTarget, hle,
             hpromise, hsteps⟩ :=
-          (hsub.mutBorrowTargets hD hsourceWf).read hsource
+          (hsub.mutBorrowTargets (hHL := (Value.HiddenLive.unthreaded _ _)) hD hsourceWf).read hsource
         have htargetUnique : target.MutBorrowUnique := by
           intro S S' k ε₀ ε'₀ ε ε' ρ_p_0 ρ'_p_0 ρ_p ρ'_p
               w w' hread hread'

@@ -2611,7 +2611,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.2.2.1, ?_⟩
             · exact (ih c _ allowDead (by simp at hsize; omega) hval.2.2.2.2.1 h.2.2.2.1
-              (by simpa only [Value.hidden] using hsep)).change_alpha
+              (by simpa only [Value.hidden] using hsep)).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
                 (BC.LftSet.filterLe_image_subst_retarget σ)
             · intro he
               obtain ⟨hd, ht, hf⟩ := h.2.2.2.2.2.2.2.1 he
@@ -2761,6 +2761,8 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             have hinner := (ih v _ _ (by simp_all; omega) hval.2.2.2.2 h.2.2.2.1
               (by simpa only [Value.hidden] using hsep)).change_alpha
               (BC.LftSet.filterLe_image_subst_retarget σ)
+              -- P8 debt (`.unthreaded`), the substitution lemma does not thread `HiddenLive`.
+              (Value.HiddenLive.unthreaded _ _)
             exact ⟨BC.LftLe.substLifetimesTight σ h.1,
               CompatType.substLifetimes σ h.2.1,
               by simpa only [Finset.image_empty] using
@@ -2812,6 +2814,8 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             have hinner := (ih v _ _ (by simp_all; omega) hval.2.2.2.2 h.2.2.2.1
               (by simpa only [Value.hidden] using hsep)).change_alpha
               (BC.LftSet.filterLe_image_subst_retarget σ)
+              -- P8 debt (`.unthreaded`), the substitution lemma does not thread `HiddenLive`.
+              (Value.HiddenLive.unthreaded _ _)
             simp only [Finset.image_empty] at hty
             exact ⟨by simpa only [Finset.image_empty] using BC.Subtype.substLifetimes σ h.1,
               BC.Compat.substLifetimes σ h.2.1, hty, hinner,
@@ -5975,6 +5979,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
       allLive := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono h.declsWf hΓΓ'h hfrozenh (fun _ => hDeadBackh)
+      (fun η hη _ => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (List.mem_flatMap.mpr ⟨_, hp, hη⟩)))
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMbH hread

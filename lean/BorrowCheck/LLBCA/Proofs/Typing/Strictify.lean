@@ -16,6 +16,8 @@ private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
   transportForgettableBackward hD hw₁ hval he (hf.toBC hw₀)
+    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
+    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)
 
 /-- `forget_image` at `inside = true`, where the index is inert, so the two
     values may be well formed at arbitrary indices. -/
@@ -26,7 +28,9 @@ private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
   (transportForgettableBackward hD hw₁ hval he
-    (((hf.change_alpha_inside (Α' := Α₀)).toBC hw₀).change_alpha_inside)).change_alpha_inside
+    (((hf.change_alpha_inside (Α' := Α₀)).toBC hw₀).change_alpha_inside)
+    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
+    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)).change_alpha_inside
 
 mutual
 /-- Remove only strict-mode hidden empty shared wrappers. Bodies whose model

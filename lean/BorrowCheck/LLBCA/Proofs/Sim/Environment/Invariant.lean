@@ -1564,7 +1564,12 @@ theorem Env.ReorgInvariant.pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 theorem Env.ReorgInvariant.anonDroppable_lower {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env} (h : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
-  fun hm hb => (h.anonDroppable hm hb).mono (BC.Ctx.Le.extend_nil _ _)
+  fun hm hb => (h.anonDroppable hm hb).lower
+    (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+      (Or.inr (List.mem_flatMap.mpr ⟨_, hm, hη⟩)))
+    (h.hiddenWf.2.2.2.1 _ _ hm)
+    (fun _ hc => BC.LftCtx.mem_extend_nil_constraints.mp hc)
+    (fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inl hx))
 
 /-- Every value reachable in a well-formed environment is well-formed, in
     `Γ ∪ {hidden(Ω), ∅}`. -/

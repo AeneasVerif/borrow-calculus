@@ -271,6 +271,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   have hbindingsK : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
     fun p hp => Value.WellFormed.mono (allowDead := true) hD (BC.Ctx.Le.extend_nil _ _)
       (by rw [hfrΞ]) nofun (hinv.wellFormed.bindingsWf p hp)
+      -- P8 debt (`.unthreaded`) (S2 (c)), lowering to `kill(Γ, Α)` kills the hidden lifetimes.
+      (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
   have hlocalPres :=
     hwrite.endWrite_preserves_transport hD (EndFieldCtx.extend_nil _ Ω.hidden) hbindingsK
       hinv.endable hinv.anonDroppable_lower
@@ -331,7 +333,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (by rw [endLftOpt_coe]; exact (normalize_dead hle).mpr hw.1) (.refl rfl)
           (BC.Subtype.trans hw.2.2.2 (.mutLoan rfl rfl (le_normalizeL hle β) (.refl rfl)))
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
-      refine ⟨fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
+      refine ⟨fun hw => hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
         Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -391,7 +393,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (.mutBorrow rfl rfl (normalizeL_le β) (.refl rfl)
               (.refl rfl)))
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
-      refine ⟨fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
+      refine ⟨fun hw => hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
         Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -438,7 +440,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (fun hv => (hw.2.2.2.2.2.2.2.1 hv).2.1)
           hw.2.2.2.2.2.2.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
-      refine ⟨fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
+      refine ⟨fun hw => hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
         Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -461,6 +463,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         have hw := Value.WellFormed.mono (allowDead := true) hD hle
           (by rw [hfr, BC.LftCtx.extend_nil_frozen]) nofun
           (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread)
+          -- P8 debt (`.unthreaded`), the field context `Γe` is not related to `Ξ` on hidden lifetimes.
+          (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
         obtain ⟨ht, hf⟩ := he.resLoan_dead hinv.wellFormed.declsWf hw
           (hinv.allValid.read hread) hd
         simp only [Value.Endable] at he ⊢
@@ -496,7 +500,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact .resBorrow rfl rfl (.refl rfl) (.deadLe .empty) List.prefix_rfl
           hw.2.2.2.2.1 (.refl rfl) hw.2.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
-      refine ⟨fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
+      refine ⟨fun hw => hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
         Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h, ?_, hsub, ?_⟩
       · intro Α inside hf
         cases hf with
@@ -540,7 +544,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact .cyclicResBorrow rfl rfl (.deadLe .empty) List.prefix_rfl
           (.refl rfl) hw.2.2.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
-      refine ⟨fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
+      refine ⟨fun hw => hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hinv.wellFormed.declsWf (hsub hw), ?_, ?_, fun h => h,
         Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h, ?_, hsub, ?_⟩
       · intro Α inside hf
         cases hf with
@@ -749,7 +753,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         cases vis with
         | false => simpa using hpayload
         | true =>
-            refine hpayload.change_alpha ?_
+            refine hpayload.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) ?_
             intro β hβ
             rcases Finset.mem_insert.mp hβ with rfl | hβ
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
@@ -762,7 +766,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.shrLoan vis ℓ none inner) :=
         fun hf => by
           refine .shrLoan rfl (fun _ => Or.inr (Or.inl BC.LftDead.empty)) ?_
-          refine (Forgettable.shrLoan_inv hf).2.change_alpha
+          refine (Forgettable.shrLoan_inv hf).2.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
             (fun b hb => Or.inr (Or.inr ⟨b, ?_, BC.LftLe.refl rfl⟩))
           split
           case isTrue => exact Finset.mem_insert_of_mem hb

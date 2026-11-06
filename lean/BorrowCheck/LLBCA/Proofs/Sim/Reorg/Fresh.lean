@@ -1674,7 +1674,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlb₀) hb,
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hla) hab,
               (ih c _ _ (by simp at hsize; omega) (by simpa only [Value.hidden] using hαH) (BC.LftSet.filterLe_ne_fresh hfresh)
-                hlc hc).change_alpha (BC.LftSet.filterLe_addLive_retarget hfresh),
+                hlc hc).change_alpha_of_hidden (BC.LftSet.filterLe_addLive_retarget hfresh) (fun _ _ hm hn => absurd (by simp only [BC.LftCtx.addLive, Finset.mem_insert]; exact Or.inr (BC.LftSet.mem_filterLe.mp hm).1) hn),
               hcp, hpf, subtypeSequence.addLive hD hfresh hΑ hf hs hlf hls hseq, ?_,
               (fun hv => (((hvis hv).leDead hb).not_live hlb₀).elim), hp, hf, hs⟩
             intro hvis
@@ -1839,8 +1839,9 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.1)
                 (h.2.2.2.2.closed _) ((Value.WellFormed.weak h hD).2.2.2.2.closed _) h.2.2.1,
               (ih v _ _ (by simp_all; omega) (by simpa only [Value.hidden] using hαH) (BC.LftSet.filterLe_ne_fresh hfresh)
-                hal.2.2.2.2 h.2.2.2.1).change_alpha
-                  (BC.LftSet.filterLe_addLive_retarget hfresh),
+                hal.2.2.2.2 h.2.2.2.1).change_alpha_of_hidden
+                  (BC.LftSet.filterLe_addLive_retarget hfresh)
+                  (fun _ _ hm hn => absurd (by simp only [BC.LftCtx.addLive, Finset.mem_insert]; exact Or.inr (BC.LftSet.mem_filterLe.mp hm).1) hn),
               h.2.2.2.2⟩
         | deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c =>
             exact ⟨h.1, BC.LftDead.addLive_of_ne hfresh
@@ -1892,8 +1893,9 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               HasType.addLive hD hfresh BC.LftSet.empty_ne h.2.2.2.1 hal.2.2.2.2
                 hal.2.2.2.1 (h.2.2.2.2.2.closed _) h.2.2.1,
               (ih v _ _ (by simp_all; omega) (by simpa only [Value.hidden] using hαH)
-                (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2 h.2.2.2.1).change_alpha
-                  (BC.LftSet.filterLe_addLive_retarget hfresh),
+                (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2 h.2.2.2.1).change_alpha_of_hidden
+                  (BC.LftSet.filterLe_addLive_retarget hfresh)
+                  (fun _ _ hm hn => absurd (by simp only [BC.LftCtx.addLive, Finset.mem_insert]; exact Or.inr (BC.LftSet.mem_filterLe.mp hm).1) hn),
               h.2.2.2.2.1, h.2.2.2.2.2⟩
         | virtualMutLoan α₀ β v τ_f τs =>
             have hty := h.2.2.1

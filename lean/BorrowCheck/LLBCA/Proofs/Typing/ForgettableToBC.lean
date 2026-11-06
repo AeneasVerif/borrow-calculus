@@ -321,6 +321,8 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
   exact transportForgettableBackward hD hwf hval hto hforget
+    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
+    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)
 
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/
@@ -334,7 +336,9 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     (hforget : BC.Forgettable D Δ.toBC Γ Α true τ) :
     Forgettable D Δ Γ Α true v :=
   (transportForgettableBackward hD hwf hval hto
-    hforget.change_alpha_inside).change_alpha_inside
+    hforget.change_alpha_inside
+    -- P8 debt (`.unthreaded`), the callers of this wrapper do not thread the fold-context premises.
+    (Value.HiddenLive.unthreaded _ _) (Value.AnchorsDead.unthreaded _ _)).change_alpha_inside
 
 
 end BorrowCheck.LLBCA

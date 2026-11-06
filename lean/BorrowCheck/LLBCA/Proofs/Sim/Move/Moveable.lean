@@ -131,7 +131,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
-    (hal : Value.AllValidLifetimes Γ v)
+    (hal : Value.AllValidLifetimes Γ v) (hHL : v.HiddenLive Γ)
     (h : Forgettable D Δ Γ ∅ false v) :
     v.StructMoveable D Δ Γ := by
   /- The recursion runs in the permissive mode: a *visible* shared loan of a
@@ -143,14 +143,14 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
      well-formedness and validity stay in `Γ`. A lifetime dead in `Γc` is dead in `Γ`. -/
   have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
   have key : ∀ n, ∀ {v : Value} {Γc : LftCtx}, sizeOf v < n →
-      (∀ x ∈ Γ.live, x ∈ Γc.live) →
+      (∀ x ∈ Γ.live, x ∈ Γc.live) → v.HiddenLive Γ →
       v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
       Forgettable D Δ Γc ∅ false v → v.StructMoveable D Δ Γ := by
     intro n
     induction n with
     | zero => intro v Γc hsize; omega
     | succ n ih =>
-        intro v Γc hsize hΓc hwf hal h
+        intro v Γc hsize hΓc hHL hwf hal h
         have hdeadΓ : ∀ {α : Option Lifetime}, LftDead Γc α → LftDead Γ α := by
           intro α hd
           cases hd with
@@ -163,7 +163,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | ifThenElse hv hi ht =>
             subst hv
             simp only [Value.StructMoveable]
-            exact ih (by simp at hsize ⊢; omega) hΓc hwf.1 hal.1 hi
+            exact ih (by simp at hsize ⊢; omega) hΓc hHL hwf.1 hal.1 hi
         | resLoan hv hf ht hc =>
             subst hv
             exact absurd hal.2.2.1 ((hdeadΓ (bcForgettable_mutLoanLatest_inv hD
@@ -179,18 +179,18 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | activatedResLoan hv hf hi =>
             subst hv
             simp only [Value.StructMoveable]
-            exact ih (by simp at hsize ⊢; omega) hΓc hwf.2.2.1 hal.2.2.1 hi
+            exact ih (by simp at hsize ⊢; omega) hΓc hHL hwf.2.2.1 hal.2.2.1 hi
         | activatedResBorrow hv hf hi =>
             subst hv
             simp only [Value.StructMoveable]
-            exact ih (by simp at hsize ⊢; omega) hΓc hwf.2.1 hal.2.2.1 hi
+            exact ih (by simp at hsize ⊢; omega) hΓc hHL hwf.2.1 hal.2.2.1 hi
         | var hv htyvar =>
             rename_i v_inner name
             subst hv
             obtain ⟨_, _, hwfInner, _, _, _, hforget, -⟩ := hwf
             simp only [Value.StructMoveable]
             simp only [Value.var.sizeOf_spec] at hsize
-            exact ih (by omega) (fun _ hx => hx) hwfInner hal (hforget htyvar)
+            exact ih (by omega) (fun _ hx => hx) hHL hwfInner hal (hforget htyvar)
         | lit hv =>
             subst hv
             simp only [Value.StructMoveable]
@@ -201,7 +201,8 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.tuple.sizeOf_spec] at hsize
-            exact ih (by omega) hΓc (Values.WellFormed.get hwf i hi)
+            exact ih (by omega) hΓc (fun η hη => hHL η (Values.mem_hidden_of_getElem hi hη))
+              (Values.WellFormed.get hwf i hi)
               (Values.AllValidLifetimes.get hal i hi) (hfields i hi)
         | mutBorrow hv _ _ =>
             subst hv
@@ -228,7 +229,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 exact ih (v := w) (by
                     simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec] at hsize
                     omega)
-                  (fun _ hx => hx) hwf.2.2.1 hal hwf.1
+                  (fun _ hx => hx) hHL hwf.2.2.1 hal hwf.1
         | mutLoan hv hbc =>
             subst hv
             exact absurd hal.2.1 (hdeadΓ
@@ -255,7 +256,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv
             simp only [Value.StructMoveable]
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-            refine ⟨?_, ih (by omega) hΓc hwf hal.2 hinner⟩
+            refine ⟨?_, ih (by omega) hΓc hHL hwf hal.2 hinner⟩
             rcases hd with hin | hdead
             · simp at hin
             · exact lft_eq_none_of_dead (hdeadΓ hdead) hal.1
@@ -283,7 +284,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · exact hdead.2
                   · simp at hγ
             have hwfInner : v_inner.WellFormed D Δ Γ ∅ true := by
-              refine hwf.2.to_empty_alpha (fun γ hγ => ?_)
+              refine hwf.2.to_empty_alpha (fun γ hγ => ?_) hHL
               cases vis with
               | true =>
                   rcases Finset.mem_insert.mp hγ with rfl | hγ
@@ -291,7 +292,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · simp at hγ
               | false => simp at hγ
             have hinner' : Forgettable D Δ Γc ∅ false v_inner := by
-              refine hinner.retarget_alpha (fun γ hγ => Or.inl ?_)
+              refine hinner.retarget_alpha (fun γ hγ => Or.inl ?_) (fun η hη => hΓc η (hHL η hη))
               cases vis with
               | true =>
                   rcases Finset.mem_insert.mp hγ with rfl | hγ
@@ -299,7 +300,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · simp at hγ
               | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hdead hal.1,
-              ih (by omega) hΓc hwfInner hal.2 hinner'⟩
+              ih (by omega) hΓc hHL hwfInner hal.2 hinner'⟩
         | adt hv hd hcons hlenτ hn hlenvs hfold hΓh hfields =>
             subst hv
             rename_i ηs ζ φ Γ_h
@@ -312,9 +313,10 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             exact ih (by omega)
               (fun x hx => (BC.LftCtx.mem_extend_live_iff_of_longer
                 (BC.anchorConstraints_longer ζ ηs)).mpr (Or.inl (hΓc x hx)))
+              (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hi hη)))
               (Values.WellFormed.get hwf.adt_values i hi)
               (Values.AllValidLifetimes.get (adt_fieldsLive hal) i hi) (hfields i hi)
-  exact key (sizeOf v + 1) (Nat.lt_succ_self _) (fun _ hx => hx) hwf hal h
+  exact key (sizeOf v + 1) (Nat.lt_succ_self _) (fun _ hx => hx) hHL hwf hal h
 
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
     folded ADT value. -/
@@ -370,8 +372,9 @@ theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
     (hal : Value.AllValidLifetimes Γ v)
-    (h : Forgettable D Δ Γ ∅ false v) : v.StructMoveable D Δ Γ :=
-  h.structMoveable hD hwf hal
+    (h : Forgettable D Δ Γ ∅ false v)
+    (hHL : v.HiddenLive Γ) : v.StructMoveable D Δ Γ :=
+  h.structMoveable hD hwf hal hHL
 
 private theorem option_sizeOf_pos {β : Type} [SizeOf β] (o : Option β) : 0 < sizeOf o := by
   cases o with
@@ -468,7 +471,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value} {μ τ : BC.Value}
     (hD : D.WellFormed) (htyMove : TyVarsMoveAgree D Δ)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
-    (hanc : v.AnchorsHidden)
+    (hanc : v.AnchorsHidden) (hHL : v.HiddenLive Γ)
     (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γ ∅ μ τ)
     (hmv : τ.isMoveable D Δ.toBC) :
     v.StructMoveable D Δ Γ := by
@@ -477,13 +480,14 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
   have key : ∀ nv, ∀ {v : Value} {μ τ : BC.Value},
       sizeOf v < nv →
       v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v → v.AnchorsHidden →
+      v.HiddenLive Γ →
       (v.toBC = μ) → BC.Subtype D Δ.toBC Γ ∅ μ τ → τ.isMoveable D Δ.toBC →
       v.StructMoveable D Δ Γ := by
     intro nv
     induction nv with
     | zero => intro v μ τ hsv; omega
     | succ nv ihv =>
-        intro v μ τ hsv hwf hal hanc hto hsub₀ hmv₀
+        intro v μ τ hsv hwf hal hanc hHL hto hsub₀ hmv₀
         have hμwf : μ.WellFormedL D Δ.toBC := hto ▸ hwf.toBC
         have hμc : μ.Closed := hto ▸ (hwf.weak hD).toBC_closed
         have hτlc : τ.ClosedIn [] := (hsub₀.closed_iff hD).mp hμc
@@ -493,7 +497,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         clear hsub₀ hmv₀
         have hsub := hstf.toSubtype
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
-          fun hf => Forgettable.structMoveable hD hwf hal (Forgettable.of_toBC hD hwf hal hto hf)
+          fun hf => Forgettable.structMoveable hD hwf hal hHL (Forgettable.of_toBC hD hwf hal hto hf)
         apply Value.toBC_cases hto
         case fnPtr =>
             intros
@@ -511,14 +515,14 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.StructMoveable]
             rcases bcMoveable_ifThenElse_inv hstf hmv with hf | ⟨⟨ρ, hs, hm⟩, hother⟩
             · simpa only [Value.StructMoveable] using hescape hf
-            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hanc hi hs hm
+            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hanc hHL hi hs hm
         case ifThenElseFalse =>
             intro s inner τinner τ_i_0 τother hv hi he
             subst hv; subst he
             simp only [Value.StructMoveable]
             rcases bcMoveable_ifThenElse_inv hstf hmv with hf | ⟨hother, ⟨ρ, hs, hm⟩⟩
             · simpa only [Value.StructMoveable] using hescape hf
-            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hanc hi hs hm
+            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hanc hHL hi hs hm
         case resLoanReserved =>
             intro ℓ α₀ α p c vis β₀ β f ts hv he
             subst hv; subst he
@@ -548,13 +552,13 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rcases BC.Subtype.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, ρ, hs, hm⟩
             · exact hescape hf
             · simp only [Value.StructMoveable]
-              exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.2.1 hal.2.2.1 hanc rfl
+              exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.2.1 hal.2.2.1 hanc hHL rfl
                 (.transRule hwf.2.2.2 hs) hm
         case activatedResBorrow =>
             intro α p β f inner hv he
             subst hv; subst he
             simp only [Value.StructMoveable]
-            exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.1 hal.2.2.1 hanc rfl
+            exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.1 hal.2.2.1 hanc hHL rfl
               hwf.2.2 (.mutBorrow rfl)
         case cyclicResLoanVisible =>
             intro ℓ Α_c β₀ β f ts inner hv he
@@ -602,7 +606,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             | none => simp only [Value.StructMoveable]
             | some w =>
                 simp only [Value.StructMoveable]
-                exact Forgettable.structMoveable hD hwf.2.2.1 hal hwf.1
+                exact Forgettable.structMoveable hD hwf.2.2.1 hal hHL hwf.1
         case mutLoanVisible =>
             intros
             rename_i hv hτ
@@ -677,7 +681,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               subst hτeq
               simp only [Value.StructMoveable]
               simp only [Value.var.sizeOf_spec] at hsv
-              exact ihv (by omega) hwfInner hal hanc rfl htype
+              exact ihv (by omega) hwfInner hal hanc hHL rfl htype
                 (bcIsMoveable_mono (Δ := BC.TyVarCtx.empty)
                   (by
                     intro c hc
@@ -694,7 +698,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
               simp only [Value.StructMoveable]
               simp only [Value.fakeMutLoan.sizeOf_spec] at hsv
-              refine ⟨?_, ihv (by omega) hwf hal.2 hanc htoi hsubρ hmvρ⟩
+              refine ⟨?_, ihv (by omega) hwf hal.2 hanc hHL htoi hsubρ hmvρ⟩
               rcases hβ with hnone | hdead
               · exact hnone
               · exact lft_eq_none_of_dead hdead hal.1
@@ -713,8 +717,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               simp only [Value.StructMoveable]
               simp only [Value.shrLoan.sizeOf_spec] at hsv
               refine ⟨lft_eq_none_of_dead hdead hal.1,
-                ihv (by omega) (hwf.2.to_empty_alpha (fun γ hγ => ?_))
-                  hal.2 hanc htoi hsubρ hmvρ⟩
+                ihv (by omega) (hwf.2.to_empty_alpha (fun γ hγ => ?_) hHL)
+                  hal.2 hanc hHL htoi hsubρ hmvρ⟩
               simp only [reduceIte, Finset.mem_insert] at hγ
               rcases hγ with rfl | hγ
               · exact hdead
@@ -734,7 +738,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.StructMoveable]
             simp only [Value.shrLoan.sizeOf_spec] at hsv
             exact ⟨lft_eq_none_of_dead hdead hal.1,
-              ihv (by omega) hwf.2 hal.2 hanc htoi hsub hmv⟩
+              ihv (by omega) hwf.2 hal.2 hanc hHL htoi hsub hmv⟩
         case tuple =>
             intros
             rename_i hv hτ hlen htos
@@ -749,6 +753,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               obtain ⟨ρ, hsubρ, hmvρ⟩ := hcert i (by omega)
               exact ihv (by omega) (Values.WellFormed.get hwf i hi)
                 (Values.AllValidLifetimes.get hal i hi) (Values.AnchorsHidden.get hanc i hi)
+                (fun η hη => hHL η (Values.mem_hidden_of_getElem hi hη))
                 (htos i hi) hsubρ hmvρ
         case cons =>
             intros
@@ -765,9 +770,10 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               k (by omega) with ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · exact ihv (by omega) (Values.WellFormed.get hvs k hk)
                 (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk)
-                (Values.AnchorsHidden.get hanc.2 k hk) (htos k hk) hsubρ hmvρ
+                (Values.AnchorsHidden.get hanc.2 k hk)
+                  (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη))) (htos k hk) hsubρ hmvρ
             · exact Forgettable.structMoveable hD (Values.WellFormed.get hvs k hk)
-                (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk)
+                (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 (Forgettable.of_toBC hD (Values.WellFormed.get hvs k hk)
                   (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hforg)
         case adt =>
@@ -815,7 +821,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                     (T_d.fieldTypes n lfts τs (ηs.map some))[k] := hty trivial k hk hk'
                 exact ihv (by omega) (Values.WellFormed.get hwf.adt_values k hk)
                   (Values.AllValidLifetimes.get hal.2.2.2 k hk)
-                  (Values.AnchorsHidden.get hanc.2 k hk) rfl (.transRule htyk hsubρ) hmvρ
+                  (Values.AnchorsHidden.get hanc.2 k hk)
+                  (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη))) rfl (.transRule htyk hsubρ) hmvρ
             obtain ⟨rfl, rfl⟩ := hplain
             obtain ⟨T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
             have hlenα : lfts.length = T_d.lifetimes.length := by
@@ -855,13 +862,14 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · rw [List.getElem_map] at hsubρ
               exact ihv (by omega) (Values.WellFormed.get hwf.adt_values k hk)
                 (Values.AllValidLifetimes.get hal.2.2.2 k hk) (Values.AnchorsHidden.get hanc.2 k hk)
+                  (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 rfl hsubρ hmvρ
             · rw [List.getElem_map] at hforg
               exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.adt_values k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2 k hk)
+                (Values.AllValidLifetimes.get hal.2.2.2 k hk) (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.adt_values k hk)
                   (Values.AllValidLifetimes.get hal.2.2.2 k hk) rfl hforg)
-  exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hanc hto hsub hmv
+  exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hanc hHL hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.
 
@@ -874,10 +882,10 @@ private theorem toBC_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value} {τ_v : BC.Value}
     (hD : D.WellFormed) (htyMove : TyVarsMoveAgree D Δ)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
-    (hanc : v.AnchorsHidden)
+    (hanc : v.AnchorsHidden) (hHL : v.HiddenLive Γ)
     (h : (v.toBC = τ_v)) (hmv : τ_v.isMoveable D Δ.toBC) :
     v.StructMoveable D Δ Γ :=
-  hasType_structMoveable hD htyMove hwf hal hanc h (.refl rfl) hmv
+  hasType_structMoveable hD htyMove hwf hal hanc hHL h (.refl rfl) hmv
 
 /-! ### The cyclic-mutable-loan measure
 
@@ -1799,13 +1807,14 @@ private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env
     (hclosed : Env.ClosedCycles Ω) (hout : Env.OutsideCycleContent Ω π)
     (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ' ∅) (hal : Value.AllValidLifetimes Γ' v)
+    (hHL : v.HiddenLive Γ')
     (h : Forgettable D Δ Γ' ∅ false v) :
     Moveable D Δ Ω v :=
   Value.StructMoveable.moveable hclosed
     (fun hl π_b α₀ τ₀ α τ hb =>
       hwfΩ.no_sharedBorrow_for_emptyLoan hl
         (π_b := π_b) (α₀ := α₀) (τ₀ := τ₀) (α := α) (τ := τ) hb) hout hread
-    (Forgettable.structMoveable hwfΩ.declsWf hwf hal h)
+    (Forgettable.structMoveable hwfΩ.declsWf hwf hal hHL h)
 
 /-- **Subtyping reflects moveability in LLBC^α.** -/
 private theorem hasType_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {π : Path}
@@ -1814,7 +1823,7 @@ private theorem hasType_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {�
     (hclosed : Env.ClosedCycles Ω) (hout : Env.OutsideCycleContent Ω π)
     (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γv ∅ allowDead) (hal : Value.AllValidLifetimes Γv v)
-    (hanc : v.AnchorsHidden)
+    (hanc : v.AnchorsHidden) (hHL : v.HiddenLive Γv)
     (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γv ∅ μ τ)
     (hmv : τ.isMoveable D Δ.toBC) :
     Moveable D Δ Ω v :=
@@ -1822,7 +1831,7 @@ private theorem hasType_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {�
     (fun hl π_b α₀ τ₀ α τ hb =>
       hwfΩ.no_sharedBorrow_for_emptyLoan hl
         (π_b := π_b) (α₀ := α₀) (τ₀ := τ₀) (α := α) (τ := τ) hb) hout hread
-    (hasType_structMoveable hwfΩ.declsWf htyMove hwf hal hanc hto hsub hmv)
+    (hasType_structMoveable hwfΩ.declsWf htyMove hwf hal hanc hHL hto hsub hmv)
 
 /-- A BC-moveable type has an LLBC^α-moveable value behind it. -/
 theorem toBC_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {π : Path}
@@ -1832,9 +1841,10 @@ theorem toBC_moveable {Δ : TyVarCtx} {Γ Γv : LftCtx} {Ω : Env} {π : Path}
     (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γv ∅ allowDead) (hal : Value.AllValidLifetimes Γv v)
     (hanc : v.AnchorsHidden)
-    (h : (v.toBC = τ_v)) (hmv : τ_v.isMoveable D Δ.toBC) :
+    (h : (v.toBC = τ_v)) (hmv : τ_v.isMoveable D Δ.toBC)
+    (hHL : v.HiddenLive Γv) :
     Moveable D Δ Ω v :=
-  hasType_moveable hwfΩ htyMove hclosed hout hread hwf hal hanc h (.refl rfl) hmv
+  hasType_moveable hwfΩ htyMove hclosed hout hread hwf hal hanc hHL h (.refl rfl) hmv
 
 end BorrowCheck.LLBCA
 

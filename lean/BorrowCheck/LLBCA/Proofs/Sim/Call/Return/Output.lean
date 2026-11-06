@@ -236,6 +236,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (place_outsideCycleContent hclosed hpl) hr
     (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hanc
     hto hmv
+    (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (hr.hidden_subset η hη)))
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl

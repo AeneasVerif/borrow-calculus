@@ -158,10 +158,10 @@ theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   | derefMutBorrow hv _ _ ih =>
       subst hv
       simp only [Value.WellFormed] at hwf
-      exact (ih hwf.2.2.2.1).change_alpha BC.LftSet.filterLe_retarget_self
+      exact (ih hwf.2.2.2.1).of_filterLe
   | resLoan hv _ _ ih =>
       subst hv
-      exact (ih hwf.2.2.2.1).change_alpha BC.LftSet.filterLe_retarget_self
+      exact (ih hwf.2.2.2.1).of_filterLe
   | fakeMutLoan hv _ _ ih =>
       subst hv
       exact ih hwf

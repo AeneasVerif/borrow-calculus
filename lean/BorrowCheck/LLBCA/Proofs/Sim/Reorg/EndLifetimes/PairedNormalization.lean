@@ -51,7 +51,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_invariant
     (Env.WellFormed.extend_hidden_iff (Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha)).mpr
       hinv.wellFormed
   have hwCurrent : current.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hD).2.2.2.1.to_empty_alpha
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hD).2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
       (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hlinks := subtypedValSequence.links hD
     (hwCurrent.mono_alpha (Finset.empty_subset _)) hs
@@ -279,14 +279,14 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
   have hlBorrow := hinv.allValid.read hborrow
   have hrCurrent := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hcurWf : current.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-    hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
+    hwLoan.2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_b)))
   have hseq : subtypeSequence D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
       (BC.LftSet.filterLe ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_b))
       current.toBC (p_b :: ts_b) :=
     ⟨BC.Subtype.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
-  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward (hHL := (Value.HiddenLive.unthreaded _ _)) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
     (by

@@ -660,16 +660,6 @@ theorem Value.EndLifetimes.anchorsHidden {D : BC.DeclCtx} {Γ : LftCtx} {v v' : 
   | fnPtr => subst_vars; intro; trivial
   | ifThenElse hv hv' _ _ _ ih => subst hv hv'; exact ih
 
-theorem Values.AnchorsDead.get {Γ : LftCtx} {vs : List Value} (h : Values.AnchorsDead Γ vs) :
-    ∀ k (hk : k < vs.length), vs[k].AnchorsDead Γ := by
-  induction vs with
-  | nil => intro k hk; simp at hk
-  | cons v vs ih =>
-      intro k hk
-      cases k with
-      | zero => exact h.1
-      | succ k => exact ih h.2 k (by simpa using hk)
-
 /-- Ending lifetimes resets the fold anchors that are dead in its context. -/
 theorem Value.EndLifetimes.anchorsHidden_of_dead {D : BC.DeclCtx} {Γ : LftCtx} {v v' : Value}
     (h : v.EndLifetimes D Γ v') : v.AnchorsDead Γ → v'.AnchorsHidden := by

@@ -431,7 +431,7 @@ private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       exact hw
   | cons t ts ih =>
       obtain ⟨next, hs, ht, -, hrest⟩ := h
-      exact ih (hw.subtype hD hs) hrest
+      exact ih (hw.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hD hs) hrest
 
 private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {f : BC.Value} {ts : List BC.Value}

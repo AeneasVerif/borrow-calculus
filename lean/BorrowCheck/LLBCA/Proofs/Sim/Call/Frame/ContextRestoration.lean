@@ -44,12 +44,12 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hvis, hp, hf, hts⟩ := h
       refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
-        (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.resLoan rfl rfl hr)) hc).change_alpha
+        (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.resLoan rfl rfl hr)) hc).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
           (filterLe_ctx_restore hΓ),
         hcp, hpf, hseq.mono hΓ, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
-      exact ⟨hΓ.lftDead hd, ht.mono hΓ, hforget.mono hΓ⟩
+      exact ⟨hΓ.lftDead hd, ht.mono hΓ, hforget.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hΓ⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),
@@ -58,7 +58,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), h.2.2.1.mono hΓ,
         value_wf_restore hD hΓ hΓ' (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
-        h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
+        h.2.2.2.2.1.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hΓ, h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       exact ⟨hΓ.lftLe h.1,
         (CyclicCover.mono hΓ (fun _ => hdead) h.2.1).retarget (filterLe_ctx_restore hΓ),
@@ -78,7 +78,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget, hcopy⟩ := h
       have hw' := value_wf_restore hD hΓ hΓ' (fun hr => hvars (.var rfl rfl hr)) hw
       exact ⟨τ, ht, hw', htype.mono hΓ, hvars (.base rfl rfl), hwt,
-        fun hi => (hforget hi).mono hΓ, hcopy⟩
+        fun hi => (hforget hi).mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hΓ, hcopy⟩
   | tuple vs =>
       apply values_wf_of_get
       intro i hi
@@ -91,7 +91,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ,
         (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.derefMutBorrow rfl rfl hr))
-          h.2.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
+          h.2.2.2.1).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
         h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2⟩
@@ -106,11 +106,11 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c v =>
       exact ⟨h.1.mono hΓ, h.2.1, h.2.2.1.mono hΓ,
         (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.pinnedMutBorrow rfl rfl hr))
-          h.2.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
+          h.2.2.2.1).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
   | virtualMutLoan α₀ α v τ_f τs =>
       exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
         hΓ.lftLe h.2.1, h.2.2.1.mono (hΓ.kill _), h.2.2.2.1.mono hΓ,
-        h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+        h.2.2.2.2.1.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hΓ, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | fakeMutLoan α v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
@@ -142,7 +142,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       cases v with
       | none => exact h
       | some v =>
-          exact ⟨h.1.mono hΓ, h.2.1,
+          exact ⟨h.1.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hΓ, h.2.1,
             value_wf_restore hD hΓ hΓ' (fun hr => hvars (.bot rfl rfl hr)) h.2.2.1,
             h.2.2.2⟩
 termination_by sizeOf v
@@ -281,7 +281,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
   refine ⟨⟨wellFormedAndLive_restore hΓ hΓ' hty hvars h.hiddenWf.not_live
     h.core.wellFormedAndLive,
-    Env.AnonDroppable.mono hle h.core.anonDroppable, houter⟩,
+    Env.AnonDroppable.mono hle h.core.anonDroppable
+      (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+        (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter⟩,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩, h.hiddenPinned, ?_, ?_⟩
   · intro π_b ℓ α₀ τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=

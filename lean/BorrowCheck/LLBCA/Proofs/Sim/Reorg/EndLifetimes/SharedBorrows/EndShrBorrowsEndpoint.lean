@@ -370,7 +370,9 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         (fun p hp => hvalid p (Env.mem_bindings_of_mem_curFrame hp))
         (fun p hp =>
           (hwf.bindingsWf p (Env.mem_bindings_of_mem_curFrame hp)).mono hwf.declsWf
-            (BC.Ctx.Le.extend_nil _ _) (by rw [BC.LftCtx.extend_nil_frozen]) nofun)
+            (BC.Ctx.Le.extend_nil _ _) (by rw [BC.LftCtx.extend_nil_frozen]) nofun
+            -- P8 debt (`.unthreaded`) (S2 (c)), lowering to `kill(Γ, Α)` kills the hidden lifetimes.
+            (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη))
         targets hend
 
 end BorrowCheck.LLBCA

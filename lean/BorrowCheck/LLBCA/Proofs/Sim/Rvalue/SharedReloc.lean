@@ -1663,7 +1663,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               hfreshValue hnoBot hnoVar (hpath old hlook) (hsupport old hlook) hwfRoot
           have hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
             write_freshSharedLoan_wellFormed hreadA hwriteValue hwfRoot
-              (Value.WellFormed.subtype hwf.declsWf hwfRoot hrootSub)
+              (Value.WellFormed.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hwf.declsWf hwfRoot hrootSub)
               hwf_l hnoBot hnoVar
           have halOut : out.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.write
@@ -1759,7 +1759,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               hfreshValue hnoBot hnoVar (hunfolded old hlook) (hsupport old hlook) hwfRoot
           have hwfOut : out.WellFormed D Δ (Γ.extend Ω.hidden []) ∅ :=
             write_freshSharedLoan_wellFormed hreadA hwriteValue hwfRoot
-              (Value.WellFormed.subtype hwf.declsWf hwfRoot hrootSub)
+              (Value.WellFormed.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hwf.declsWf hwfRoot hrootSub)
               hwf_l hnoBot hnoVar
           have halOut : out.AllValidLifetimes (Γ.extend Ω.hidden []) :=
             Value.AllValidLifetimes.write

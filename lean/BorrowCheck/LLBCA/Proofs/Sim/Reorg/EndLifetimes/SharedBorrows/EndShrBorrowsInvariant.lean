@@ -340,7 +340,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           intro hv
           obtain ⟨hd, ht, hf⟩ := hh hv
           have hf' : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
-            (transportForgettableBackward hD hcurrent.wellFormed
+            (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _))
+            hD hcurrent.wellFormed
               (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl
               (BC.Subtype.forgettable_leftRecCS
                 hcurrent.subtypeBack.of_empty_alpha
@@ -361,7 +362,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 hval.2.2.2.1 rfl
         have hforget : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
-          (transportForgettableBackward hD hcurrent.wellFormed
+          (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _))
+            hD hcurrent.wellFormed
             (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl
           (hcurrent.subtypeBack.of_empty_alpha.forgettable_leftRecCS
             (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha_inside
@@ -531,7 +533,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hforgetΑ :
             Forgettable D Δ Γ Α true
               (inner.endHardShrBorrows Ξ) :=
-          transportForgettableBackward hD
+          transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
             hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.1)
               rfl
             (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS
@@ -633,7 +635,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hforget :
                 Forgettable D Δ Γ Α false
                   (inner.endHardShrBorrows Ξ) :=
-              transportForgettableBackward hD
+              transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
                 hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows (v := inner) hval)
                   rfl
                 (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS

@@ -1257,7 +1257,7 @@ theorem Value.restoreLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       (v.AnchorsHidden → t.AnchorsHidden) ∧
       ∀ {P name x}, Read t P (.var name x) → ∃ P', Read v P' (.var name x) := by
   obtain ⟨w, hs, hto, hvw, hew⟩ := Value.relayout hD v Α u hwf hval hle
-  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype hD hwf (hs ∅)
+  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hD hwf (hs ∅)
   obtain ⟨hstrict, hsv⟩ := Value.strictify hD hwP hvw ((hs ∅).strictIslands hwf.strictIslands)
   have hsub : ∀ Λ, Subtype D Δ Γ Α Λ v w.strictView :=
     fun Λ => .transRule (hs Λ) (hsv (Λ ∪ v.loanSet))

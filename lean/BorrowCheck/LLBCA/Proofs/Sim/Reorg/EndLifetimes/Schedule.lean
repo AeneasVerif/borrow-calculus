@@ -2809,7 +2809,7 @@ forgettability sources (`⊥`, virtual mutable loan, cyclic reserved loan, reser
 reserved): below them, a named binding of an outer frame is covered by that forgettability. -/
 
 /-- `Q` crosses no forgettability source from `v` on. -/
-private def Value.ForgetFreeAlong : Value → PathElems → Prop
+def Value.ForgetFreeAlong : Value → PathElems → Prop
   | _, [] => True
   | v, e :: P => v.forgetSourceAt e = none ∧ ∀ c, v.childAt e = some c → c.ForgetFreeAlong P
 
@@ -2860,14 +2860,45 @@ private theorem Env.ReorgInvariant.outer_mutBorrow_killStep {Δ : TyVarCtx}
   | none => exact (hlive (.inl rfl)).mono (BC.Ctx.Le.kill_self _ _)
   | some a => exact hkill (by simp)
 
+/-- A pinned or cyclic mutable borrow: the typed containers whose content is typed against a
+    stored current type `τ_c` (`has_type(v_c, τ_c)`, local well-formedness). -/
+def Value.IsMutContainer : Value → Prop
+  | .pinnedMutBorrow .. | .cyclicMutBorrow .. => True
+  | _ => False
+
+/-- Proof-only (case N, `reports/bc3-callerloan-reveal.md` §5, `reports/bc3-r22w1-caseN.md`):
+    below a pinned or cyclic mutable borrow `y` at a visible path of a named binding of a frame
+    outside the current one, every node `u` other than a mutable borrow, read along a path crossing
+    no forgettability source, whose hard head is not live in `Γh`, has an ancestor-or-self `w`
+    below `y` whose BC view is forgettable in `Γh`. Such a hard lifetime was hidden when the
+    caller called and was revealed by the callee; at the reveal, `u`'s BC view mentioned it
+    (it is live and unconstrained), while the stored type `τ_c` of `y`, part of a named view,
+    does not: the typing of the content against `τ_c` crosses a `⊥` of `τ_c` above `u`, whose
+    Subtype-Bot premise is the forgettability of `w`. A mutable borrow is excluded: its current
+    lifetime may be dead at the reveal, its view then mentions no hidden lifetime. -/
+def Env.OuterContentCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (Ω : Env) :
+    Prop :=
+  ∀ (pos : Nat) (x : String) (root : Value) (Q₀ : PathElems) (e : PathElem) (R : PathElems)
+    (y c u : Value),
+    Ω.curFrame.bindings.length ≤ pos →
+    Ω.bindings[pos]? = some (BC.Binder.named x, root) →
+    root.VisibleAlong Q₀ → Read root Q₀ y → y.IsMutContainer → y.childAt e = some c →
+    Read c R u → root.ForgetFreeAlong (Q₀ ++ e :: R) →
+    (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ u.HardHeadLive Γh →
+    ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
+      ∃ Α inside, BC.Forgettable D Δ.toBC Γh Α inside w.toBC
+
 /-- The outer-frame facts of the runtime phase of `Reorg-EndLifetimes` at a state `Ω`:
-    `frozen_kill_steps(kill(Γ, Α), Ω)`, `outer_frozen(Γ, Ω)`, and no cycle entry at a visible
-    outer path (`Env.OuterCycleFree`). `Env.ReorgInvariant` carries none of them; they follow from
-    the phase entry and the trace reaching `Ω`
-    (`Env.SimInvariant.phaseOuterFacts_entry`, `Env.SimInvariant.phaseOuterFacts_batch`). -/
+    `frozen_kill_steps(kill(Γ, Α), Ω)`, `outer_frozen(Γ, Ω)`, no cycle entry at a visible
+    outer path (`Env.OuterCycleFree`), and the forgettable covers of the revealed heads in the
+    contents of the outer pinned and cyclic mutable borrows (`Env.OuterContentCovered`).
+    `Env.ReorgInvariant` carries none of them; they follow from the phase entry and the trace
+    reaching `Ω` (`Env.SimInvariant.phaseOuterFacts_entry`,
+    `Env.SimInvariant.phaseOuterFacts_batch`). -/
 def Env.PhaseOuterFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  Env.FrozenKillSteps D Δ (Γ.killSet Alpha) Ω ∧ Env.OuterFramesFrozen Γ Ω ∧ Ω.OuterCycleFree
+  Env.FrozenKillSteps D Δ (Γ.killSet Alpha) Ω ∧ Env.OuterFramesFrozen Γ Ω ∧ Ω.OuterCycleFree ∧
+    Env.OuterContentCovered D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Ω
 
 /-- At a visible path of a named binding of an outer frame, the initial lifetimes are frozen
     (`outer_frozen`), hence live in `Ξh` (`no_outlive_frozen`). -/
@@ -2917,23 +2948,23 @@ private theorem Value.Frozen.hardHeadLive {Γh : BC.LftCtx} {u : Value} (h : u.F
 
 /-- TODO(selfref): Q6 (outer frames), the residual heads. A node `u` with a dying hard head, read
     in a named binding of a frame outside the current one along a path crossing no forgettability
-    source, is covered in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}` by the forgettability of its BC view
-    or by its own kill-step (for a mutable borrow, the kill-step of its content only: the content
-    is covered on its own, `Env.ReorgInvariant.outer_hardCovered`). Such a head was revealed by
-    the callee (`reports/bc3-callerloan-reveal.md` §1–3). Closed: the mutable borrows
-    (`frozen_kill_steps`, `outer_mutBorrow_killStep`) and every head at a visible path
-    (`outer_frozen`: its initial lifetimes are live, so is the `β₀ ≥ α₀` of a reserved borrow;
-    no cyclic reserved borrow is visible there), and at an invisible path every head below a
-    type-variable value (frozen). Missing: the heads below a typed container (PMB, CMB, ARL, ARB,
-    folded or anchored ADT value) at a visible outer path (`Value.IsTypedContainer`):
-    * a loan in the content of a pinned or cyclic mutable borrow (case N of the report): the
-      typing of the content against the stored type `τ_c` has a `⊥` strictly above the loan,
-      recorded when the callee revealed it (a framing-certificate fact, `Call/**`), whose
-      Subtype-Bot inversion gives the forgettability of the node below it;
-    * a reserved borrow whose `α₀` dies, or a cyclic reserved borrow whose `β₀` dies: its kill-step
-      from the forgettability of its latest promise (`reports/bc3-assess-res-fks.md` §2.2 (b)–(c));
-    * a field of an anchored folded value: CE-A1 (owner decision); a field at a type-parameter
-      position: G-R2. -/
+    source, below no node whose BC view is forgettable in `Ξh = kill(Γ, Α) ∪ {hidden(Ω), ∅}`, is
+    covered in `Ξh` by the forgettability of its BC view or by its own kill-step (for a mutable
+    borrow, the kill-step of its content only: the content is covered on its own,
+    `Env.ReorgInvariant.outer_hardCovered`). Such a head was revealed by the callee
+    (`reports/bc3-callerloan-reveal.md` §1–3). Closed: the mutable borrows (`frozen_kill_steps`,
+    `outer_mutBorrow_killStep`); every head at a visible path (`outer_frozen`: its initial
+    lifetimes are live, so is the `β₀ ≥ α₀` of a reserved borrow; no cyclic reserved borrow is
+    visible there); at an invisible path, every head below a type-variable value (frozen), and
+    every loan, reserved and cyclic reserved borrow below a pinned or cyclic mutable borrow at a
+    visible outer path (case N and the reserved kill-steps of `reports/bc3-assess-res-fks.md`
+    §2.2 (c): a forgettable ancestor by `Env.OuterContentCovered`, excluded by `hnf`). Missing:
+    the heads below the other typed containers at a visible outer path:
+    * an activated reserved loan or borrow (ARL/ARB) content: phase-transient; no route by which
+      one sits at a visible outer path was found, nor an argument excluding it;
+    * a field of an anchored folded value: CE-A1 (owner decision); a field of an unanchored
+      folded value: the field type is the declaration's, `⊥`-free but at a type-parameter
+      position, G-R2. -/
 private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hfacts : Env.PhaseOuterFacts D Δ Γ Alpha Ω)
@@ -2941,6 +2972,9 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
     {Q : PathElems} (hpos : Ω.curFrame.bindings.length ≤ pos)
     (hget : Ω.bindings[pos]? = some (BC.Binder.named x, root)) (hread : Read root Q u)
     (hfree : root.ForgetFreeAlong Q)
+    (hnf : ∀ Q₁ Q₂ w, Q = Q₁ ++ Q₂ → Read root Q₁ w →
+      ¬ ∃ Α inside, BC.Forgettable D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) Α inside
+        w.toBC)
     (hhard : ¬ u.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden [])) :
     (∃ Α inside, BC.Forgettable D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) Α inside
         u.toBC) ∨
@@ -2949,7 +2983,7 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
         BC.Subtype D Δ.toBC (((Γ.killSet Alpha).extend Ω.hidden []).kill (some α₀)) ∅ w.toBC
           τ_p) ∨
       u.KillStepCovered D Δ ((Γ.killSet Alpha).extend Ω.hidden []) := by
-  obtain ⟨hfks, hof, hcf⟩ := hfacts
+  obtain ⟨hfks, hof, hcf, hcov⟩ := hfacts
   have hr : EnvRead Ω ⟨pos, Q⟩ u := .base (by simp only [Env.lookup, hget, Option.map_some]) hread
   by_cases hvis : Ω.VisiblePath ⟨pos, Q⟩
   · have hl := hinv.outer_visible_initLfts_live hof hpos hget hread hvis
@@ -2979,7 +3013,8 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
           outer_mutBorrow_killStep hfks hr hpos hvis hhard⟩)
     | mutLoan | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow =>
         have hD := hinv.wellFormed.declsWf
-        rcases Read.visibleAlong_cover' hread with hQv | ⟨Q₀, e, R, y, c, rfl, -, hy, hyc, hyv, hcR⟩
+        rcases Read.visibleAlong_cover' hread with
+          hQv | ⟨Q₀, e, R, y, c, rfl, hQ₀, hy, hyc, hyv, hcR⟩
         · exact absurd ⟨x, root, hget, hQv⟩ hvis
         have hfe := Value.ForgetFreeAlong.at hfree hy
         obtain ⟨Α, hwfy⟩ := (hinv.wellFormed.bindingsWf _ (List.mem_of_getElem? hget)).read hy hD
@@ -2989,7 +3024,12 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
             ⟨τ, rfl⟩
         · obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
           exact absurd (Value.Frozen.hardHeadLive (Value.Frozen.read hfz hcR)) hhard
-        · sorry
+        · by_cases hmc : y.IsMutContainer
+          · obtain ⟨R₁, R₂, w, rfl, hR₁, hfw⟩ := hcov pos x root Q₀ e R y c _ hpos hget hQ₀ hy hmc
+              hyc hcR hfree (fun _ _ _ _ _ _ h => by cases h) hhard
+            exact absurd hfw (hnf (Q₀ ++ e :: R₁) R₂ w (by simp)
+              (hy.append (Read.cons_iff.mpr ⟨c, hyc, hR₁⟩)))
+          · sorry
         · cases e with
           | loan => simp [Value.forgetSourceAt] at hfe
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hyc
@@ -3007,9 +3047,17 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
     | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse =>
         exact absurd trivial hhard
 
-/-- **A named binding of an outer frame is covered** in `Ξh`: below a forgettability source by
-    its forgettability (local well-formedness, in `Ξh`), elsewhere through its live heads and the
-    residual heads of `Env.ReorgInvariant.outerHead_selfref`. -/
+/-- A strict prefix of `Q ++ [e]` is a prefix of `Q`. -/
+private theorem List.prefix_of_append_singleton {α : Type} {Q Q₁ Q₂ : List α} {e : α}
+    (h : Q ++ [e] = Q₁ ++ Q₂) (hne : Q₂ ≠ []) : ∃ Q₂', Q = Q₁ ++ Q₂' := by
+  obtain ⟨Q₂', e', rfl⟩ := List.eq_nil_or_concat Q₂ |>.resolve_left hne
+  rw [List.concat_eq_append, ← List.append_assoc] at h
+  exact ⟨Q₂', (List.append_inj' h rfl).1⟩
+
+/-- **A named binding of an outer frame is covered** in `Ξh`: a node whose BC view is forgettable
+    in `Ξh` by that forgettability; below a forgettability source by its forgettability (local
+    well-formedness, in `Ξh`); elsewhere through its live heads and the residual heads of
+    `Env.ReorgInvariant.outerHead_selfref`, below no forgettable node. -/
 private theorem Env.ReorgInvariant.outer_hardCovered {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -3017,6 +3065,9 @@ private theorem Env.ReorgInvariant.outer_hardCovered {Δ : TyVarCtx}
     (hpos : Ω.curFrame.bindings.length ≤ pos)
     (hget : Ω.bindings[pos]? = some (BC.Binder.named x, root)) :
     ∀ {Q : PathElems} {u : Value}, Read root Q u → root.ForgetFreeAlong Q →
+      (∀ Q₁ Q₂ w, Q = Q₁ ++ Q₂ → Q₂ ≠ [] → Read root Q₁ w →
+        ¬ ∃ Α inside, BC.Forgettable D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) Α inside
+          w.toBC) →
       ∀ {Α : BC.LftSet} {a : Bool}, u.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α a →
       u.HardCovered D Δ ((Γ.killSet Alpha).extend Ω.hidden []) := by
   have hD := hinv.wellFormed.declsWf
@@ -3024,17 +3075,35 @@ private theorem Env.ReorgInvariant.outer_hardCovered {Δ : TyVarCtx}
   induction hsize : sizeOf u using Nat.strong_induction_on generalizing Q u with
   | h n ih =>
       subst hsize
-      intro hread hfree Α a hwf
+      intro hread hfree hnf Α a hwf
+      by_cases hfu : ∃ Α inside, BC.Forgettable D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden [])
+          Α inside u.toBC
+      · obtain ⟨Α', inside, hf⟩ := hfu
+        exact .forgettable hf
+      have hnf' : ∀ Q₁ Q₂ w, Q = Q₁ ++ Q₂ → Read root Q₁ w →
+          ¬ ∃ Α inside, BC.Forgettable D Δ.toBC ((Γ.killSet Alpha).extend Ω.hidden []) Α inside
+            w.toBC := by
+        intro Q₁ Q₂ w hQ hw
+        by_cases hQ₂ : Q₂ = []
+        · subst hQ₂
+          rw [List.append_nil] at hQ
+          subst hQ
+          rw [Read.det hw hread]
+          exact hfu
+        · exact hnf Q₁ Q₂ w hQ hQ₂ hw
       have hchild : ∀ {e : PathElem} {c : Value}, u.childAt e = some c →
           u.forgetSourceAt e = none → c.HardCovered D Δ ((Γ.killSet Alpha).extend Ω.hidden []) :=
         fun {e c} hc hs => by
           obtain ⟨Αc, hwc⟩ := hwf.read (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩) hD
-          exact ih (sizeOf c) (Value.sizeOf_childAt hc) rfl
+          refine ih (sizeOf c) (Value.sizeOf_childAt hc) rfl
             (hread.append (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩))
-            (Value.ForgetFreeAlong.snoc hread hfree hs) hwc
+            (Value.ForgetFreeAlong.snoc hread hfree hs) ?_ hwc
+          intro Q₁ Q₂ w hQ hQ₂ hw
+          obtain ⟨Q₂', hQ'⟩ := List.prefix_of_append_singleton hQ hQ₂
+          exact hnf' Q₁ Q₂' w hQ' hw
       by_cases hh : u.HardHeadLive ((Γ.killSet Alpha).extend Ω.hidden [])
       · exact Value.HardCovered.node_forgetSource hD hwf hh fun e c hc hs => hchild hc hs
-      · rcases hinv.outerHead_selfref hfacts hpos hget hread hfree hh with
+      · rcases hinv.outerHead_selfref hfacts hpos hget hread hfree hnf' hh with
           ⟨Α', inside, hf⟩ | ⟨w, ℓ, α₀, α, τ_p_0, τ_p, rfl, hk⟩ | hks
         · exact .forgettable hf
         · exact .killStep rfl hk (hchild (e := .deref) rfl rfl)
@@ -3080,6 +3149,7 @@ private theorem Env.ReorgInvariant.envRead_evidenceH {Δ : TyVarCtx}
             · exact hinv.hardCovered_evidenceH hrootRead hcov hinner hhard
           · exact hinv.hardCovered_evidenceH hrootRead
               (hinv.outer_hardCovered hfacts (Nat.le_of_not_lt hcur) hget (.base rfl rfl) trivial
+                (fun Q₁ Q₂ _ hQ hQ₂ _ => absurd (List.append_eq_nil_iff.mp hQ.symm).2 hQ₂)
                 (hinv.wellFormed.bindingsWf _ hmem))
               hinner hhard
 
@@ -3141,7 +3211,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
       obtain ⟨ht, hf⟩ := hdb.1
         (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
       exact ⟨ht, Forgettable.of_toBC hinv.wellFormed.declsWf
-        (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h))
+        (hw.2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h))
         (hinv.allValid.read hr).2.2.2.2.1 rfl hf⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}

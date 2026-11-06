@@ -1751,7 +1751,7 @@ private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ 
       obtain ⟨Q', vis', β, τs', htarget, hbranches, hle, hsub⟩ :=
         hrel.2.2.1.mutLoanTarget hD
           (hsourceValue ▸
-            hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) hinner
+            hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) (Value.HiddenLive.unthreaded _ _) hinner
       exact ⟨⟨π.pos, Q'⟩, vis', β, τs',
         EnvRead.base htargetLook htarget, rfl,
         hbranches, hle, hsub⟩
@@ -1788,7 +1788,7 @@ private theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ 
       rw [htargetValue] at hrel
       obtain ⟨Q₀, vis, α, τs, hsource, hbranches, hle, hsub⟩ :=
         hrel.2.2.1.mutLoanOrigin hD
-          (hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) hinner
+          (hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) (Value.HiddenLive.unthreaded _ _) hinner
       exact ⟨⟨π.pos, Q₀⟩, vis, α, τs,
         EnvRead.base hsourceLook hsource, rfl,
         hbranches, hle, hsub⟩
@@ -1828,7 +1828,7 @@ private theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {�
           htrace, hle, hsub, hsteps⟩ :=
         hrel.2.2.1.mutBorrowTarget hD
           (hsourceValue ▸
-            hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) hinner
+            hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) (Value.HiddenLive.unthreaded _ _) hinner
       have hbranches :=
         PathElems.branches_eq_of_borrowTrace_eq htrace
       exact ⟨⟨π.pos, Q'⟩, β, τ'_p, v'_c,
@@ -3047,6 +3047,8 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
     by the value's validity in `Γ'`, and by `hUp` for the justifiers of hidden shared loans
     and cyclic covers: a justifier live in `Γ` below a lifetime live in `Γ'` stays live in
     `Γ'`. -/
+/- P8 debt (`.unthreaded`), `Value.WellFormed.mono_valid` does not thread the no-revival premise of
+   `Value.WellFormed.mono` / `Forgettable.mono`; it is supplied explicitly below. -/
 theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
     {v : Value} (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
@@ -3059,7 +3061,7 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
     v.WellFormed D Δ Γ' Α false := by
   have hperm : ∀ {v : Value} {Α : BC.LftSet}, v.WellFormed D Δ Γ Α true →
       v.WellFormed D Δ Γ' Α true :=
-    fun h => Value.WellFormed.mono hD hΓΓ' hFrozenSubset (fun h => absurd h (by simp)) h
+    fun h => Value.WellFormed.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hD hΓΓ' hFrozenSubset (fun h => absurd h (by simp)) h
   have hfilter : ∀ {Α : BC.LftSet} {α₀ : Lifetime}, BC.LftLive Γ' α₀ →
       ∀ γ ∈ BC.LftSet.filterLe Γ (some α₀) Α, ¬ BC.LftDead Γ γ → ¬ BC.LftDead Γ' γ :=
     fun hα₀ γ hγ => hUp γ _ (BC.LftSet.mem_filterLe.mp hγ).2.1 hα₀
@@ -3119,7 +3121,7 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
               hforget, hcopy⟩ := hwf
             exact ⟨τ, hlookup, hperm hwfInner,
               htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ,
-              fun hconstraint => (hforget hconstraint).mono hΓΓ', hcopy⟩
+              fun hconstraint => (hforget hconstraint).mono hΓΓ' (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)), hcopy⟩
         | tuple vs =>
             exact listKey vs hval hwf (by simp at hsize ⊢; omega)
         | mutLoan _ _ _ _ _ _ =>
@@ -3130,14 +3132,14 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
         | mutBorrow _ _ _ _ _ v =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ',
               (ih (hfilter hval.1) hval.2.2.2.2 hwf.2.2.2.1 (by simp_all; omega)).change_alpha
-                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hwf.2.2.2.2⟩
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ') (Value.HiddenLive.unthreaded _ _), hwf.2.2.2.2⟩
         | resLoan =>
             obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
               (ih (hfilter hval.1) hval.2.2.2.2.1 hc (by simp at hsize; omega)).change_alpha
-                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.mono hΓΓ',
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ') (Value.HiddenLive.unthreaded _ _), hcp, hpf, hs.mono hΓΓ',
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ',
-                (hh hv).2.2.mono hΓΓ'⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
+                (hh hv).2.2.mono hΓΓ' (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη))⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
@@ -3153,7 +3155,7 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
         | cyclicResLoan =>
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.mono hΓΓ', hperm hwf.2.2.2.1,
-              hwf.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2⟩
+              hwf.2.2.2.2.1.mono hΓΓ' (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)), hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1,
               (hcover (hfilter hval.1) hwf.2.1).retarget
@@ -3177,14 +3179,14 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
               hwf.2.2.2.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2.2.2.2⟩
         | pinnedMutBorrow _ _ _ _ _ v =>
             exact ⟨hwf.1.mono hΓΓ', hwf.2.1, hwf.2.2.1.mono hΓΓ',
-              (hperm hwf.2.2.2.1).change_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              (hperm hwf.2.2.2.1).change_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ') (Value.HiddenLive.unthreaded _ _),
               hwf.2.2.2.2⟩
         | virtualMutLoan _ _ v _ _ =>
             exact ⟨ih hIdx hval.2.2.1 hwf.1 (by simp_all; omega),
               hΓΓ'.lftLe hwf.2.1,
               hwf.2.2.1.mono (hΓΓ'.kill _),
               hwf.2.2.2.1.mono hΓΓ',
-              hwf.2.2.2.2.1.mono hΓΓ',
+              hwf.2.2.2.2.1.mono hΓΓ' (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)),
               hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | fakeMutLoan α v =>
             change v.WellFormed D Δ Γ Α false at hwf
@@ -3215,7 +3217,7 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
             cases vopt with
             | none => exact hwf
             | some v =>
-                exact ⟨hwf.1.mono hΓΓ', hwf.2.1,
+                exact ⟨hwf.1.mono hΓΓ' (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)), hwf.2.1,
                   ih hIdx hval hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs ηs ζ φ =>
             have hvals : Values.AllValidLifetimes Γ' vs := by
@@ -3859,7 +3861,7 @@ theorem RetargetedBindings.coreFacts_of_shrink (hD : D.WellFormed)
     hbindings.forall₂
   have hwf' := hbindings.wellFormedAndLive hD hwf hX hhid hval
   refine ⟨⟨hwf', fun hm hb => (BindingRetargets.anonDroppable hpointwise hdrop hm hb).mono
-    (BC.Ctx.Le.extend_nil_subset Γ hhid), hfrozen⟩,
+    (BC.Ctx.Le.extend_nil_subset Γ hhid) (hrev := fun η hη _ => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (List.mem_flatMap.mpr ⟨_, hm, hη⟩))), hfrozen⟩,
     RetargetedBindings.closedCycles hclosed hpointwise, ?_, hhidden'⟩
   intro ℓ n hcycle
   exact hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc hcycle
@@ -4036,7 +4038,7 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
       hfksR π' ℓ α₀ α τ_p_0 τ_p w' ⟨hr, hvis, hprem, hex⟩
   refine ⟨⟨hwf',
     fun hm hb => (BindingRetargets.anonDroppable hpointwise hinv.core.anonDroppable hm hb).mono
-      (BC.Ctx.Le.extend_nil_subset Γ hhid), hfrozen⟩, ?_,
+      (BC.Ctx.Le.extend_nil_subset Γ hhid) (hrev := fun η hη _ => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (List.mem_flatMap.mpr ⟨_, hm, hη⟩))), hfrozen⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
       hinv.borrowDepAcyclic, hconsΩ'₀ ▸ hhidden', hconsΩ'₀ ▸ hhp, hconsΩ'₀ ▸ hpl,
     by rw [hconsΩ'₀]; exact Env.frozenKillStepsHeld_zero.mpr hfks⟩

@@ -691,15 +691,17 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     have hwfE := hwf_r.mono hD hle
       (fun _ hx => by rw [hΓe.2.1, BC.LftCtx.killSet_empty]; exact hx)
       (fun _ _ hd => by have h := hΓe.dead_back hd; rwa [BC.LftCtx.killSet_empty] at h)
+      -- P8 debt (`.unthreaded`), the field context `Γe` is not related to `Ξ` on hidden lifetimes.
+      (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     rcases hside with hins | hfroz | hretarget
     · subst hins
-      exact (transportForgettableBackward hD hwfE hvalid_r hto_r
+      exact (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hwfE hvalid_r hto_r
         hbc.change_alpha_inside).change_alpha_inside
     · rw [BC.LftCtx.killSet_empty] at hfroz
       simp only [Value.Frozen] at hfroz
       exact (hα₀.not_live (((Γ.killSet Alpha).extend Ω.hidden []).frozenLive hfroz.1)).elim
-    · exact transportForgettableBackward hD
-        (hwfE.change_alpha (fun β hβ => (hretarget β hβ).imp hΓe.ctxLe.lftDead
+    · exact transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD
+        (hwfE.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun β hβ => (hretarget β hβ).imp hΓe.ctxLe.lftDead
           fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hΓe.ctxLe.lftLe hl⟩)) hvalid_r hto_r hbc
   /- The transport reports the hard-obligation *bound*; the virtual mutable
      loan's own retained value is hard-free by `hhard`, so the transported value
@@ -1107,7 +1109,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hborrowWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
     have hborrowValid := hinv.allValid.read hborrow
     have hvWf : v.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-      hborrowWf.2.2.2.1.change_alpha
+      hborrowWf.2.2.2.1.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
         fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
     /- The live/dead split on the loan's current lifetime, identical to the
        `-Kill` branch. -/
@@ -1317,7 +1319,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α inside
           (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
       intro Α inside hf
-      exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
+      exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hcmbWf.of_empty_alpha hcmbValid
         rfl
         (BC.Subtype.forgettable_leftRecCS hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
     /- The kill side: the write transported in `Ξ` with the endability of the source lifted
@@ -1866,7 +1868,7 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
   have hborrowWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hborrowValid := hinv.allValid.read hborrow
   have hvWf : v.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-    hborrowWf.2.2.2.1.change_alpha
+    hborrowWf.2.2.2.1.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
   /- The live/dead split on the loan's current lifetime, identical to the
      `-Kill` branch. -/
@@ -2018,7 +2020,7 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
       Forgettable D Δ ((Γ.killSet Alpha).extend Ω.hidden []) Α inside
         (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) τ_c v'_c) := by
     intro Α inside hf
-    exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
+    exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hcmbWf.of_empty_alpha hcmbValid
       rfl
       (BC.Subtype.forgettable_leftRecCS hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
   /- The kill side: the write transported in `Ξ` with the endability of the source lifted

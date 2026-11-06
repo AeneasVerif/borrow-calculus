@@ -107,6 +107,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       sbToSlH := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono h.declsWf hle hfrozen hdead
+      (fun η hη _ => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (List.mem_flatMap.mpr ⟨_, hp, hη⟩)))
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMbH hread

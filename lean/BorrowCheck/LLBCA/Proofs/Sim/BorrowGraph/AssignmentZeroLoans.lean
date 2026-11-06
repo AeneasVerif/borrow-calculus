@@ -81,7 +81,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case shrLoan =>
     intro vis ℓ α v ih hm hwf hal hc
     simp only [Value.StructMoveable] at hm
-    have hw : v.WellFormed D Δ Γ ∅ true := hwf.2.to_empty_alpha (by
+    have hw : v.WellFormed D Δ Γ ∅ true := hwf.2.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (by
       intro β hβ
       rcases hm with ⟨rfl, hm⟩
       split at hβ
@@ -103,6 +103,8 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     | none => rfl
     | some v =>
         have hsm := hwf.1.structMoveable_of_wellFormed hD hwf.2.2.1 hal
+          -- P8 debt (`.unthreaded`), `StructMoveable.zeroLoans` does not thread `HiddenLive`.
+          (Value.HiddenLive.unthreaded _ _)
         exact ih v rfl hsm hwf.2.2.1 hal
           (hc.read_without_cycle (.bot rfl rfl (.base rfl rfl)) (by simp))
   case tuple =>
@@ -199,7 +201,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hc.read_without_cycle (.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp))
   | shrLoan hv hα hno hm ih =>
       subst hv
-      have hw := hwf.2.to_empty_alpha (by
+      have hw := hwf.2.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (by
         intro β hβ
         subst hα
         split at hβ

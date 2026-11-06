@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerKillSteps
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsReorg
@@ -12,33 +12,14 @@ The callee's runtime `ReorgEnd` steps may rewrite the frames of its callers. A l
 writes one node, and the lifetime it drops is dead in the step's context, hence in every reference
 context whose live lifetimes are frozen (`no_outlive_frozen`); the lowering lemmas of
 `KillStepsOuter.lean` then apply at the depth of the write (`EnvWrite.iterate_outFrames`). The
-moving steps and MB-Keep carry when they keep the outer frames, and otherwise go to
-`Env.KillCarry.of_gap`. Proof-only.
+moving steps lower the written nodes too, and the moved content is re-typed from the state the
+step reaches (`GiveBackCarry.lean`); MB-Keep takes the live form of the kept borrow from the
+state the step leaves. Proof-only.
 -/
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
-
-/-- A write is, at every depth below the current frame, either outside the frames there, or the
-    same write there. -/
-theorem EnvWrite.iterate_outFrames {Ω Ω' : Env} {π : Path} {old new : Value}
-    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (k : Nat) :
-    Env.outFrames^[k] Ω' = Env.outFrames^[k] Ω ∨
-      ∃ π', EnvRead (Env.outFrames^[k] Ω) π' old ∧
-        EnvWrite (Env.outFrames^[k] Ω) π' new (Env.outFrames^[k] Ω') := by
-  induction k generalizing Ω Ω' π with
-  | zero => exact .inr ⟨π, hr, hw⟩
-  | succ k ih =>
-      simp only [Function.iterate_succ_apply]
-      by_cases hc : π.pos < Ω.curFrame.bindings.length
-      · left
-        cases hw with
-        | base _ _ hΩ =>
-            subst hΩ
-            rw [Env.outFrames_update_of_lt Ω _ _ hc]
-      · have hle : Ω.curFrame.bindings.length ≤ π.pos := by omega
-        exact ih (hr.outFrames_of_ge hle) (hw.outFrames_of_ge hle)
 
 theorem Env.CyclicSetsEq.iterate_outFrames {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') (k : Nat) :
     Env.CyclicSetsEq (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') := by
@@ -79,14 +60,20 @@ theorem lftDead_of_end {Ξ : BC.LftCtx} {X Y : List Lifetime} (hY : ∀ a ∈ Y,
   ((BC.Ctx.Le.extend_thaw Ξ X).trans (BC.Ctx.Le.extend_nil_subset Ξ.thaw hY)).lftDead hd
 
 /-- **The carry across a step of the cleanup run.** The lowerings carry by the lemmas of
-    `KillStepsOuter.lean`; the moving steps and MB-Keep carry when they keep the outer frames
-    and otherwise go to the gap. -/
+    `KillStepsOuter.lean`. The moving steps carry by `Env.KillCarry.one_write` /
+    `Env.KillCarry.two_writes`, the moved content being re-typed from the state the step reaches
+    (`htgt`, `Env.CallerKillStepsBelow.of_facts`). MB-Keep carries by
+    `Env.KillStepsOutside.mutBorrowKeep`, the live form of the kept borrow coming from the state the
+    step leaves (`hsrc`, `Env.killStep_or_container`). -/
 theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormed D Δ (Ξ.extend Ω.hidden []) Ω true)
+    (hsrc : Env.CleanupFacts D Δ (Ξ.extend Ω.hidden []) Ω)
+    (htgt : Env.CleanupFacts D Δ (Ξ.extend Ω.hidden []) Ω')
     (hstep : DirectReorgEnd D Δ (Ξ.extend Ω.hidden []) Ω Ω')
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) :
     Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
+  have hD : D.WellFormed := hwf.declsWf
   have hext : (Ξ.extend Ω.hidden []).extend Ω.hidden [] = Ξ.extend Ω.hidden [] :=
     BC.LftCtx.extend_nil_of_live fun x hx => (BC.LftCtx.extend_nil_live _ _ x).2 (Or.inr hx)
   have hwfb := hwf.bindingsWf
@@ -94,10 +81,23 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
   have hdead : ∀ {α : Option Lifetime}, BC.LftDead (Ξ.extend Ω.hidden []) α →
       BC.LftDead (Ξ.thaw.extend Ω.hidden []) α :=
     fun hd => lftDead_of_end (fun _ h => h) hd
-  have hgap : Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-    by_cases hout : Ω'.outFrames = Ω.outFrames
-    · exact Env.KillCarry.of_outFrames_eq hout hhid
-    · exact Env.KillCarry.of_gap (.reorgEndStep hwf hstep hout)
+  /- The clauses below the moving site the last write of the step rewrites, in the state it
+     reaches. -/
+  have hbelow : ∀ (π_w : Path) (v_w : Value) (Ω₁ : Env) (new : Value), EnvRead Ω π_w v_w →
+      v_w.IsMovingSite → EnvWrite Ω₁ π_w new Ω' → Env.KillCarryBelow D Δ L Ξ Ω Ω' π_w := by
+    intro π_w v_w Ω₁ new hr hg hw k F hF hk π' hp hq
+    refine Env.CallerKillStepsBelow.of_facts (k + 1) hD htgt hhid ?_
+    /- TODO(selfref): Q5/Q6, the moving steps of the cleanup run writing outside the current frame
+       (give-backs MB/PMB/CMB/VML, MB/PMB/RB-Cyclic, RB-Activate, CRB and CRB-MutReturn). Proved
+       but for the tracked borrows of the moved content `new` (below the projection `π'` of the
+       moving site `π_w` of `Ω` that the last write of the step rewrites, in the frames at depth
+       `k + 1` of the state `Ω'` the step reaches) that lie below a typed container (an anchored value, a folded value visible up to
+       folded values, a PMB/CMB/ARL/ARB content) or below a var payload: every other one is
+       re-typed from the forgettability of its context (`Env.CallerKillStepsBelow.of_state`,
+       `Env.killStep_or_container`). This is the outer-frame form, in the thawed context of the
+       run and for frozen initial lifetimes too, of the residual `Env.TypedContainerBelow` of
+       `ReorgEnd.frozenKillSteps` (`FksExit.lean`). -/
+    sorry
   cases hstep with
   | deadMutBorrow hr hw =>
       have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).2.1
@@ -117,9 +117,70 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
   | shrLoan hr _ hw =>
       exact Env.KillCarry.of_write hr hw rfl fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.shrLoan h hr' hw'
-  | mutBorrowKeep => exact hgap
-  | mutBorrowKill => exact hgap
-  | virtualMutLoan => exact hgap
+  | mutBorrowKeep hr hd _ hw =>
+      intro k F _ hk
+      rcases EnvWrite.iterate_outFrames_offset hr hw (k + 1) with heq | ⟨π', -, -, hr', hw'⟩
+      · rw [heq]
+        exact hk.mono_hidden hhid
+      refine Env.CallerKillSteps.mono_hidden (Env.KillStepsOutside.mutBorrowKeep hk hr' (hdead hd)
+        (fun hnv hout hF hfr => ?_) hw') hhid
+      obtain ⟨hwfs, hanons, Γv, hvals⟩ := hsrc
+      rcases Env.killStep_or_container (E := Env.outFrames^[k + 1] Ω) hD
+          (fun p hp => hwfs p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
+          (fun p hp => hvals p (Env.mem_bindings_of_mem_iterate_outFrames _ hp))
+          (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+            (Or.inr (Env.mem_hidden_of_mem_iterate_outFrames _ hη)))
+          (fun hp hb => hanons (Env.mem_bindings_of_mem_iterate_outFrames _ hp) hb) hr' hnv with
+        hk' | ⟨π_y, y, e, c, R, hy, hcont, hyc, hcR, hpos, hprojs⟩
+      · exact HasType.mono (BC.Ctx.Le.extend_thaw Ξ Ω.hidden)
+          (HasType.mono (BC.Ctx.Le.kill_dead hd) hk')
+      · /- TODO(selfref): Q5, MB-Keep on a tracked borrow outside the current frame (frames at depth
+           `k + 1`): the live form `hkeep` of `Env.KillStepsOutside.mutBorrowKeep` when the kept
+           borrow lies below a typed container `y` (an anchored value, a folded value visible up
+           to folded values, a PMB/CMB/ARL/ARB content) or a var payload, in the state the step
+           leaves. Elsewhere it is the kill-step at the dead current lifetime
+           (`Env.killStep_or_container`). This is the typed-container residual of
+           `Env.KillStepsOutside.keep_of_state`, i.e. case N of `outerHead_selfref`
+           (`Schedule.lean`), here in the thawed context of the run and for frozen initial
+           lifetimes too. -/
+        sorry
+  | mutBorrowKill hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
+      obtain ⟨Α, hv⟩ := hwf.readValue_ext hb
+      exact Env.KillCarry.two_writes hb hw₀ (fun _ => by
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.refl rfl) (.refl rfl))
+        (Value.NoMutBorrow.of_childless (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun))
+        ((hw₀.read_disjoint hdisj).mpr hl) hw₁
+        (Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))) hhid
+        (hbelow _ _ _ _ hl trivial hw₁)
+  | pinnedMutBorrowKill hb hl hdisj _ hsplit hw₀ _ _ hseq hw₁ =>
+      exact Env.KillCarry.two_writes hb hw₀ (fun _ => .refl (by simp only [Value.toBC]; rfl))
+        (Value.NoMutBorrow.of_childless (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun))
+        ((hw₀.read_disjoint hdisj).mpr hl) hw₁
+        (Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))) hhid
+        (hbelow _ _ _ _ hl trivial hw₁)
+  | cyclicMutBorrow hb hl hdisj hw₀ _ _ hseq hw₁ =>
+      obtain ⟨Α, hv⟩ := hwf.readValue_ext hb
+      exact Env.KillCarry.two_writes hb hw₀ (fun _ => by
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.1)) (.refl rfl) (.refl rfl))
+        (Value.NoMutBorrow.of_childless (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ => nofun))
+        ((hw₀.read_disjoint hdisj).mpr hl) hw₁ (Value.giveBack_cyclicMutLoan_le hseq.toBC_latest)
+        hhid (hbelow _ _ _ _ hl trivial hw₁)
+  | virtualMutLoan hl _ hsplit _ _ hseq hw =>
+      exact Env.KillCarry.one_write hl hw
+        (Value.giveBack_virtualMutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))) hhid
+        (hbelow _ _ _ _ hl trivial hw)
+  | mutBorrowCyclic hb hl hα₀ hsplit hwi hw =>
+      obtain ⟨Α, hv⟩ := hwf.readValue_ext hb
+      have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Ξ.thaw.extend Ω.hidden [])
+        (hb.child_read rfl hl) (Value.cyclicMutLoan_le_mutLoan (hsplit.imp (·.2) (·.2)))
+      refine Env.KillCarry.one_write hb hw (fun _ => ?_) hhid (hbelow _ _ _ _ hb trivial hw)
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.refl rfl) (hle _)
+  | pinnedMutBorrowCyclic hb _ _ _ _ hw =>
+      exact Env.KillCarry.one_write hb hw (fun _ => .refl (by simp only [Value.toBC]; rfl)) hhid
+        (hbelow _ _ _ _ hb trivial hw)
   | fakeMutLoan hr _ hw =>
       exact Env.KillCarry.of_write hr hw rfl fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.fakeMutLoan h hr' hw'
@@ -130,17 +191,34 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
   | cyclicMutLoan hr _ hw =>
       exact Env.KillCarry.of_write hr hw rfl fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.cyclicMutLoan h hr' hw'
-  | mutBorrowCyclic => exact hgap
-  | pinnedMutBorrowKill => exact hgap
-  | pinnedMutBorrowCyclic => exact hgap
-  | cyclicMutBorrow => exact hgap
   | resBorrowKeep hr hd _ hw =>
       exact Env.KillCarry.of_write hr hw rfl fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.resBorrowKeep h hr' (hdead hd) hw'
-  | resBorrowActivate => exact hgap
-  | resBorrowCyclic => exact hgap
-  | cyclicResBorrow => exact hgap
-  | cyclicResBorrowMutReturn => exact hgap
+  | resBorrowActivate hl hb _ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
+      subst hvb hv'b hβ' hvis' hvl hv'l hv''l
+      obtain ⟨heq₀, hno₀⟩ := Value.resActivate_loan
+      exact Env.KillCarry.two_writes hl hw₀ (fun _ => .refl heq₀) hno₀
+        ((hw₀.read_disjoint hdisj).mpr hb) hw₁
+        (fun _ => .refl (Value.resActivate_borrow hseq.toBC_latest)) hhid (hbelow _ _ _ _ hb trivial hw₁)
+  | resBorrowCyclic hl hrb _ hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
+      subst hvb hv'b hβ' hvis' hvl hv'l hv''l
+      have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Ξ.thaw.extend Ω.hidden []) hrb
+        (fun _ => .refl Value.resCyclic_borrow)
+      exact Env.KillCarry.one_write hl hw (Value.resCyclic_loan_le hle) hhid
+        (hbelow _ _ _ _ hl trivial hw)
+  | cyclicResBorrow hl hb hdisj _ _ hseq hw₀ hw₁ =>
+      exact Env.KillCarry.two_writes hl hw₀ (fun _ => .refl Value.cyclicResLoan_mutLoan)
+        Value.NoMutBorrow.mutLoan ((hw₀.read_disjoint hdisj).mpr hb) hw₁
+        (fun _ => .refl (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest)) hhid
+        (hbelow _ _ _ _ hb trivial hw₁)
+  | cyclicResBorrowMutReturn hl _ _ _ _ _ _ hseq hβ hv hw =>
+      subst hβ hv
+      refine Env.KillCarry.one_write hl hw (Value.mutReturn_le hseq.toBC_latest ?_) hhid
+        (hbelow _ _ _ _ hl trivial hw)
+      unfold BC.LftCtx.endLft
+      split
+      · exact .deadLe .empty
+      · exact .refl rfl
   | cyclicResBorrowKeep hr hd _ hw =>
       exact Env.KillCarry.of_write hr hw rfl fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.cyclicResBorrowKeep h hr' (hdead hd) hw'
@@ -158,28 +236,50 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset 
   | enlargeCyclicSets he => exact Env.KillCarry.of_cyclicSetsEq he.cyclicSetsEq
 
 /-- **The carry across a checked cleanup run**, whose context keeps the hidden lifetimes of its
-    source. -/
+    source, and whose end satisfies the reorganization invariant (each step reaches the source of
+    the next one, or the end: `Env.CleanupFacts` of the state it reaches). -/
 theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
-    {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env}
+    {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {X : List Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
     (hhw : Env.HiddenWfEnd Γs Alpha Ω) (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X)
-    (hsteps : ReorgEnd.Checked D Δ ((Γs.killSet Alpha).extend X []) Ω Ω') :
+    (hsteps : ReorgEnd.Checked D Δ ((Γs.killSet Alpha).extend X []) Ω Ω')
+    (hfin : Env.ReorgInvariant D Δ Γs Alpha Ω_r Ω') :
     Env.KillCarry D Δ L (Γs.killSet Alpha) Ω (Γs.killSet Alpha) Ω' := by
   have hctx₀ : (Γs.killSet Alpha).extend X [] = (Γs.killSet Alpha).extend Ω.hidden [] :=
     BC.LftCtx.extend_nil_congr _ fun a => (hX a).symm
   rw [hctx₀] at hsteps
-  induction hsteps with
-  | refl => exact Env.KillCarry.refl _ _
-  | @tail b c hprefix hlast ih =>
-      have hh' := (Env.HiddenWfEnd.reorgEnd_selfref
-        (ReorgEnd.Checked.toReorgEnd (.tail hprefix hlast)) hhw).1
-      obtain ⟨hwf, -, hstep, -⟩ := hlast
-      have hh := (Env.HiddenWfEnd.reorgEnd_selfref (ReorgEnd.Checked.toReorgEnd hprefix) hhw).1
-      have hctx : (Γs.killSet Alpha).extend b.hidden [] =
+  have facts : ∀ s : Env, (∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
+      (Γs.killSet Alpha).extend Ω.hidden [] = (Γ₀.killSet A₀).extend s.hidden [] ∧
+        Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s) →
+      Env.CleanupFacts D Δ ((Γs.killSet Alpha).extend Ω.hidden []) s := by
+    rintro s ⟨Γ₀, A₀, Ω_r, heq, hri⟩
+    rw [heq]
+    exact ⟨fun p hp => hri.wellFormed.bindingsWf p hp, hri.anonDroppable, _, hri.allValid⟩
+  have hfinF : Env.CleanupFacts D Δ ((Γs.killSet Alpha).extend Ω.hidden []) Ω' :=
+    facts Ω' ⟨Γs, Alpha, Ω_r, BC.LftCtx.extend_nil_congr _ fun a =>
+      ((Env.HiddenWfEnd.reorgEnd_selfref (ReorgEnd.Checked.toReorgEnd hsteps) hhw).1 a).symm,
+      hfin⟩
+  suffices key : ∀ s, ReorgEnd.Checked D Δ ((Γs.killSet Alpha).extend Ω.hidden []) s Ω' →
+      (∀ a, a ∈ s.hidden ↔ a ∈ Ω.hidden) →
+      Env.KillCarry D Δ L (Γs.killSet Alpha) s (Γs.killSet Alpha) Ω' from
+    key Ω hsteps fun _ => Iff.rfl
+  intro s hs
+  induction hs using Relation.ReflTransGen.head_induction_on with
+  | refl => exact fun _ => Env.KillCarry.refl _ _
+  | @head s t hlast hrest ih =>
+      intro hh
+      obtain ⟨hwf, -, hstep, hri⟩ := hlast
+      have hhs : ∀ a, a ∈ t.hidden ↔ a ∈ s.hidden :=
+        fun a => (DirectReorgEnd.hiddenEndStep hstep).perm.mem_iff
+      have hctx : (Γs.killSet Alpha).extend s.hidden [] =
           (Γs.killSet Alpha).extend Ω.hidden [] :=
         BC.LftCtx.extend_nil_congr _ hh
-      rw [← hctx] at hwf hstep
-      exact ih.trans (Env.KillCarry.reorgEndStep hwf hstep
-        fun a ha => (hh a).mpr ((hh' a).mp ha))
+      have htgt : Env.CleanupFacts D Δ ((Γs.killSet Alpha).extend Ω.hidden []) t := by
+        rcases Relation.ReflTransGen.cases_head hrest with rfl | ⟨c, ⟨-, -, -, hnext⟩, -⟩
+        · exact hfinF
+        · exact facts t hnext
+      rw [← hctx] at hwf hstep htgt
+      exact (Env.KillCarry.reorgEndStep hwf (facts s hri |>.congr_hidden fun a => (hh a)) htgt
+        hstep fun a ha => (hhs a).mp ha).trans (ih fun a => (hhs a).trans (hh a))
 
 /-- **The carry across the batch of hard shared borrows**: each step is
     ReorgEnd-SharedBorrow-Kill on a shared borrow of the source, whose current lifetime is below

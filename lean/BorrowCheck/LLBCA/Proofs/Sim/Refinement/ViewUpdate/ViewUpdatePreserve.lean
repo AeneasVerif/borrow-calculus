@@ -418,6 +418,8 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback
             hsv.2.2.2.2.1
           have hwf' := hwf.2.2.2.1.subtype hD hs
+            -- P8 debt (`.unthreaded`), the view-update preservation does not thread `HiddenLive`.
+            (Value.HiddenLive.unthreaded _ _)
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.2.1.weak hD) Γ ∅
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             ?_ (List.prefix_refl _) hwf.2.2.2.2.2.2.1 ?_ ?_ ?_
@@ -428,7 +430,8 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · intro hh
             have hfc := (hwf.2.2.2.2.2.2.2.1 hh).2.2.toBC hwf.2.2.2.1
             have hcv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
-            have hf := transportForgettableBackward hD hwf' hcv rfl
+            have hf := transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _))
+              hD hwf' hcv rfl
               (BC.Subtype.forgettable_leftRecCS
                 (hb.mono_alpha (Finset.empty_subset _)) hfc.change_alpha_inside)
             exact hf.change_alpha_inside
@@ -547,9 +550,12 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             .bot rfl rfl (.base rfl rfl)
           have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv
           have hwf' := hwf.2.2.1.subtype hD hs
+            -- P8 debt (`.unthreaded`), the view-update preservation does not thread `HiddenLive`.
+            (Value.HiddenLive.unthreaded _ _)
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.1.weak hD) Γ Α
           have hcv := Value.AllValidLifetimes.write (w := inner) hsv hw hnv
-          have hf := transportForgettableBackward hD hwf' hcv rfl
+          have hf := transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _))
+            hD hwf' hcv rfl
             (BC.Subtype.forgettable_leftRecCS
               hb (hwf.1.toBC hwf.2.2.1))
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
@@ -680,7 +686,7 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Env.alphaAt, hlook] at hsub hwfNew
       have hs := hr.subtype_write hwf.declsWf halNew hw hwfRoot
         hrootRead.loanSet_subset hsub hback (hwf.allLive_of_envRead hrootRead)
-      have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype hwf.declsWf hs) hwfNew
+      have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype (hHL := (Value.HiddenLive.unthreaded _ _)) hwf.declsWf hs) hwfNew
       have halOut := (hwf.allLive_of_envRead hrootRead).write hw halNew
       have hmbOut : out.MutBorrowLinked D Δ (Γ.extend Ω.hidden []) Ω :=
         hw.mutBorrowLinked (hwf.mutBorrowLinkedH_of_envRead hrootRead) hmbNew

@@ -12,6 +12,9 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedFutureView
 
 namespace BorrowCheck.LLBCA
 
+/- P8 debt (`.unthreaded`), the reserved-activation End steps do not thread `HiddenLive` /
+   `AnchorsDead` into their field contexts; the explicit `.unthreaded` calls below supply them. -/
+
 theorem EnvRead.resBorrow_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_l α_l β_b : Option Lifetime}
     {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
@@ -72,7 +75,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   have hlBorrow := hinv.allValid.read hborrow
   have hrCurrent := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hcurWf : current.WellFormed D Δ ((Γ.killSet Alpha).extend Ω.hidden []) ∅ true :=
-    hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
+    hwLoan.2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe ((Γ.killSet Alpha).extend Ω.hidden []) (some β₀) (Ω.alphaAt ((Γ.killSet Alpha).extend Ω.hidden []) π_b)))
   have hseq : subtypeSequence D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
@@ -84,7 +87,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2.2 t ht
-  obtain ⟨returned, hs, ht, hw, hl, hclean⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hclean⟩ := transportSubtypeSequenceBackward (hHL := (Value.HiddenLive.unthreaded _ _)) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA rfl hlLoan.2.2.2.2.1 hvalid hseq
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
@@ -295,17 +298,17 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hmono : ∀ {Α : BC.LftSet}, borrowNew.WellFormed D Δ (Γ.killSet Alpha) Α true →
         borrowNew.WellFormed D Δ Γe Α true := fun hn =>
       hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
-        (fun _ _ hd => hΓe.dead_back hd)
+        (fun _ _ hd => hΓe.dead_back hd) (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     have hsubE := (hsub.mono hΓe.ctxLe).of_empty_alpha (Α := Α')
     rcases hside with hin | hfr | hret
     · subst hin
       have hn := hmono (hmk hb)
-      exact (transportForgettableBackward hD hn hnv rfl
+      exact (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hn hnv rfl
         (BC.Subtype.forgettable_leftRecCS (hsub.mono hΓe.ctxLe).of_empty_alpha
           ((hforget.change_alpha_inside).toBC hb))).change_alpha_inside
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
-    · have hn := hmono ((hmk hb).change_alpha hret)
-      exact transportForgettableBackward hD hn hnv rfl
+    · have hn := hmono ((hmk hb).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hret)
+      exact transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hn hnv rfl
         (BC.Subtype.forgettable_leftRecCS hsubE (hforget.toBC hb))
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -342,7 +345,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
       hinv.wellFormed.declsWf
       (by
         rw [hk0]
-        exact hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h))
+        exact hwLoan.2.2.2.1.to_empty_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h))
       hborrow (by rw [hk0]; exact hdead) (hinv.allValid.read hloan).2.2.2.2.1
       (fun η h => by
         rw [hk0]
@@ -570,17 +573,17 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hmono : ∀ {Α : BC.LftSet}, new.WellFormed D Δ (Γ.killSet Alpha) Α true →
         new.WellFormed D Δ Γe Α true := fun hn =>
       hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
-        (fun _ _ hd => hΓe.dead_back hd)
+        (fun _ _ hd => hΓe.dead_back hd) (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     rcases hside with hins | hfrozen | hretarget
     · subst hins
       have hfo : Forgettable D Δ Γe (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
         hf.change_alpha_inside
-      have hfn := transportForgettableBackward hD (hmono hn) hnewVal hto (hfo.toBC ho)
+      have hfn := transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD (hmono hn) hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha_inside
     · exact (hnotFrozen hfrozen).elim
-    · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
-      have hn' := hmono (hn.change_alpha (fun a ha => hretarget a ha))
-      exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
+    · have ho' := ho.change_alpha (fun a ha => hretarget a ha) (Value.HiddenLive.unthreaded _ _)
+      have hn' := hmono (hn.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun a ha => hretarget a ha))
+      exact transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he
     exact Value.Endable.of_toBC hto (fun a ha => (Finset.mem_filter.mp ha).1)
@@ -628,17 +631,17 @@ theorem EnvWrite.activation_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hmono : ∀ {Α : BC.LftSet}, new.WellFormed D Δ (Γ.killSet Alpha) Α true →
         new.WellFormed D Δ Γe Α true := fun hn =>
       hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
-        (fun _ _ hd => hΓe.dead_back hd)
+        (fun _ _ hd => hΓe.dead_back hd) (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     rcases hside with hins | hfrozen | hretarget
     · subst hins
       have hfo : Forgettable D Δ Γe (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
         hf.change_alpha_inside
-      have hfn := transportForgettableBackward hD (hmono hn) hnewVal hto (hfo.toBC ho)
+      have hfn := transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD (hmono hn) hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha_inside
     · exact (hnotFrozen hfrozen).elim
-    · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
-      have hn' := hmono (hn.change_alpha (fun a ha => hretarget a ha))
-      exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
+    · have ho' := ho.change_alpha (fun a ha => hretarget a ha) (Value.HiddenLive.unthreaded _ _)
+      have hn' := hmono (hn.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun a ha => hretarget a ha))
+      exact transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he
     exact Value.Endable.of_toBC hto (fun a ha => (Finset.mem_filter.mp ha).1)
@@ -679,17 +682,17 @@ theorem EnvWrite.activation_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hmono : ∀ {Α : BC.LftSet}, new.WellFormed D Δ (Γ.killSet Alpha) Α true →
         new.WellFormed D Δ Γe Α true := fun hn =>
       hn.mono hD hΓe.ctxLe (fun _ hx => by rw [hΓe.2.1]; exact hx)
-        (fun _ _ hd => hΓe.dead_back hd)
+        (fun _ _ hd => hΓe.dead_back hd) (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     rcases hside with hins | hfrozen | hretarget
     · subst hins
       have hfo : Forgettable D Δ Γe (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
         hf.change_alpha_inside
-      have hfn := transportForgettableBackward hD (hmono hn) hnewVal hto (hfo.toBC ho)
+      have hfn := transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD (hmono hn) hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha_inside
     · exact (hnotFrozen hfrozen).elim
-    · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
-      have hn' := hmono (hn.change_alpha (fun a ha => hretarget a ha))
-      exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
+    · have ho' := ho.change_alpha (fun a ha => hretarget a ha) (Value.HiddenLive.unthreaded _ _)
+      have hn' := hmono (hn.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun a ha => hretarget a ha))
+      exact transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he
     exact Value.Endable.of_toBC hto (fun a ha => (Finset.mem_filter.mp ha).1)

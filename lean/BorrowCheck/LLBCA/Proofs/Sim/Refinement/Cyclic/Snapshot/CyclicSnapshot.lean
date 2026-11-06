@@ -195,6 +195,8 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     {p f : BC.Value} {c : Value},
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
   ctx : bases.ctx = Γ
+  /-- The hidden lifetimes of the value are live in `Γ`. -/
+  hiddenLive : v.HiddenLive Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
   eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
@@ -231,6 +233,7 @@ theorem Value.SnapshotBounds.subread
     rwa [Value.alphaAt_append hr] at hv
   ready hc := h.ready (hr.append hc)
   ctx := h.ctx
+  hiddenLive η hη := h.hiddenLive η (hr.hidden_subset η hη)
   erase := h.erase
   eraseLe := h.eraseLe
   decls := h.decls

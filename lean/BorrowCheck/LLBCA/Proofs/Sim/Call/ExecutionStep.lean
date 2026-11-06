@@ -716,6 +716,8 @@ theorem call_frozen_induction_step
                   hmove_out_rt hi_r hbottoms_raw hget_out himage_r
               have hd_r' : ∀ bv ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false bv.2 :=
                 fun bv hbv => (hd_r bv hbv).mono (BC.Ctx.Le.extend_nil Γ_b _)
+                  -- P8 debt (`.unthreaded`) (S2 (c)), lowering out of `Γ_b ∪ {hidden(Ω), ∅}`.
+                  (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
               have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
                 hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
                   (by

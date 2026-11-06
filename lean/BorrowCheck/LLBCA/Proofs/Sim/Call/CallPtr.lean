@@ -134,6 +134,7 @@ private theorem held_fnPtr_erase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hw₁ : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ ∅ true :=
     (hwf.to_allowDead hD).mono hD (BC.Ctx.Le.extend_nil Γ X)
       (by rw [BC.LftCtx.extend_nil_frozen]) (fun h => absurd h (by simp))
+      (fun η hη _ => by simp [Value.hidden] at hη)
   obtain ⟨-, -, -, -, -, -, -, -, -, hwτ, hwfs, -, -, -, -, -, -, hw₀, -⟩ := id hw₁
   have hτ : BC.Value.EndLifetimes D Γ τ_fn τ_fn := by
     have h := BC.Value.EndLifetimes.endDead hD Γ hwτ

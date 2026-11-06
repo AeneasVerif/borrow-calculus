@@ -622,9 +622,85 @@ theorem Env.SimInvariant.mutBorrow_killSet_of_endable {D : BC.DeclCtx} {Δ : TyV
         (hinv.core.anonDroppable (b := .anon) (v := c) (by
           simpa [Env.consAnonList] using List.mem_of_getElem? hget) rfl |>.mono (by
             simp [Env.consAnonList]
-            exact BC.Ctx.Le.refl _))
+            exact BC.Ctx.Le.refl _) (fun _ _ h => by simpa [Env.consAnonList] using h))
   have htarget : EnvRead Ω ⟨pos, Q ++ R⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := hρ.append hr
   have hevt := Value.EndableEvidence.read_of_wellFormed hwfK hgroup hle hfr hρ hcwf
+    (hwf.allLive.read hρ) hev hr
+  obtain ⟨Α', hmwf⟩ := hwf.toWellFormed.readValue htarget
+  have hfact := hevt.targetFact hD hle hmwf (hwf.allLive.read htarget) (ℓ := ℓ)
+    (.inl ⟨α₀, α, τ_p_0, τ_p, w, rfl⟩)
+  rcases hfact with ⟨a₀, a, p₀, p, c', heq, hty⟩ | ⟨vis, a₀, a, f, fs, heq, -⟩
+  · injection heq with _ _ ha _ hp hc
+    subst ha hp hc
+    exact hty hdead
+  · cases heq
+
+/-- **`mutBorrow_killSet_of_endable` with the hidden lifetimes live** (the Q5 instantiation of
+    `Schedule.lean`, covers in `Γ ∪ {hidden(Ω), ∅}`): the endable evidence is taken at
+    `Γ ∪ {hidden(Ω), ∅}`, where the named views stay endable (they mention no hidden lifetime)
+    and the anonymous bindings forgettable, so the content of the borrow is typed at its promise
+    in `kill(Γ ∪ {hidden(Ω), ∅}, γ⃗)`, without any condition on the hidden lifetimes it mentions. -/
+theorem Env.SimInvariant.mutBorrow_killSetH_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hh : HideCtx Γ γs) {pos : Nat} {Q : PathElems}
+    {c : Value} (hρ : EnvRead Ω ⟨pos, Q⟩ c)
+    (hsrc : (c.toBC.Endable D Δ.toBC Γ ∧ ∀ a ∈ c.toBC.lifetimes, a ∉ γs ∧ a ∉ Ω.hidden) ∨
+      (Q = [] ∧ Ω.bindings[pos]? = some (.anon, c)))
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {w : Value} (hr : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hdead : BC.LftDead ((Γ.extend Ω.hidden []).killSet γs.toFinset) α) :
+    HasType D Δ ((Γ.extend Ω.hidden []).killSet γs.toFinset) ∅ w τ_p := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hD := hwf.declsWf
+  have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
+    have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+    exact hhw.not_live
+  have hγX : ∀ a ∈ γs.toFinset, a ∉ Ω.hidden := fun a ha hx =>
+    hX a hx (hh.live ha)
+  have hgroup : BC.NoOutliveFrozen Γ γs.toFinset := fun a ha =>
+    hh.mem_kill_live.mpr ⟨Γ.frozenLive ha, fun hg => by
+      have hm : a ∈ γs.toFinset ∩ Γ.frozen :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hg, ha⟩
+      rw [hh.notFrozen] at hm
+      simp at hm⟩
+  have hkx : (Γ.extend Ω.hidden []).killSet γs.toFinset =
+      (Γ.killSet γs.toFinset).extend Ω.hidden [] :=
+    BC.LftCtx.killSet_extend_nil hX hγX
+  have hXk : ∀ x ∈ Ω.hidden, x ∉ (Γ.killSet γs.toFinset).live := fun x hx hl =>
+    hX x hx (hh.mem_kill_live.mp hl).1
+  have hgroupE : BC.NoOutliveFrozen (Γ.extend Ω.hidden []) γs.toFinset := fun a ha => by
+    rw [hkx]
+    rw [BC.LftCtx.extend_nil_frozen] at ha
+    exact BC.LftCtx.live_extend_nil (hgroup a ha)
+  have hwfK : Env.WellFormed D Δ ((Γ.extend Ω.hidden []).killSet γs.toFinset) Ω true := by
+    rw [hkx]
+    exact (Env.WellFormed.extend_hidden_iff hXk).mpr (hinv.wellFormed_killSet hgroup)
+  have hle : BC.Ctx.Le (Γ.extend Ω.hidden []) ((Γ.extend Ω.hidden []).killSet γs.toFinset) :=
+    BC.Ctx.Le.killSet_self _ _
+  have hfr : (Γ.extend Ω.hidden []).frozen ⊆
+      ((Γ.extend Ω.hidden []).killSet γs.toFinset).frozen := by
+    rw [hgroupE.killSet_frozen]
+  obtain ⟨Α, hcwf⟩ := hwf.toWellFormed.readValue hρ
+  have hev : c.EndableEvidence D Δ (Γ.extend Ω.hidden []) (Γ.extend Ω.hidden [])
+      γs.toFinset := by
+    rcases hsrc with ⟨hend, hcγ⟩ | ⟨rfl, hget⟩
+    · have hLE : BC.Ctx.LeExcept γs.toFinset (Γ.killSet γs.toFinset) Γ :=
+        ⟨fun c hc => .assum (Finset.mem_filter.mp hc).1, fun x hx hnl =>
+          .mem fun hl => hnl (hh.mem_kill_live.mpr ⟨hl, fun hg => hx (List.mem_toFinset.mpr hg)⟩)⟩
+      have hendK := BC.Value.Endable.of_leExcept (BC.Ctx.Le.killSet_self Γ γs.toFinset) hLE hend
+        (fun z hz hzi => (hcγ z hzi).1 (List.mem_toFinset.mp hz))
+      have hendKX := BC.Value.Endable.extend_nil_of_not_mem (X := Ω.hidden) hD hendK
+        (fun x hx hm => (hcγ x hm).2 hx) (hcwf.weak hD).toBCWF.toL (hcwf.weak hD).toBC_closed
+      rw [← hkx] at hendKX
+      exact .endable rfl (Value.Endable.of_toBC rfl (fun _ h => h) hcwf hgroupE hendKX)
+    · exact .forgettable rfl hle
+        (hinv.core.anonDroppable (b := .anon) (v := c) (by
+          simpa [Env.consAnonList] using List.mem_of_getElem? hget) rfl |>.mono (by
+            simp [Env.consAnonList]
+            exact BC.Ctx.Le.refl _) (fun _ _ h => by simpa [Env.consAnonList] using h))
+  have htarget : EnvRead Ω ⟨pos, Q ++ R⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := hρ.append hr
+  have hevt := Value.EndableEvidence.read_of_wellFormed hwfK hgroupE hle hfr hρ hcwf
     (hwf.allLive.read hρ) hev hr
   obtain ⟨Α', hmwf⟩ := hwf.toWellFormed.readValue htarget
   have hfact := hevt.targetFact hD hle hmwf (hwf.allLive.read htarget) (ℓ := ℓ)
@@ -661,5 +737,40 @@ theorem Env.SimInvariant.mutBorrow_killSet_of_visible {D : BC.DeclCtx} {Δ : TyV
         exact hrd
   exact hinv.mutBorrow_killSet_of_endable hh hρ
     (.inl ⟨Value.endable_visibleRead hvroot hrc hroot, hcγ⟩) hr hdead
+
+/-- `mutBorrow_killSet_of_visible` with the hidden lifetimes live
+    (`mutBorrow_killSetH_of_endable`): the BC view of a visible value of a named binding mentions
+    no hidden lifetime (`hidden_wf`). -/
+theorem Env.SimInvariant.mutBorrow_killSetH_of_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hh : HideCtx Γ γs)
+    (hall : BC.Endable D Δ.toBC Γ Ω.toBC) {pos : Nat} {Q : PathElems} {c : Value}
+    (hρ : EnvRead Ω ⟨pos, Q⟩ c) (hvis : Ω.VisiblePath ⟨pos, Q⟩)
+    (hcur : pos < Ω.curFrame.bindings.length) (hcγ : ∀ a ∈ c.toBC.lifetimes, a ∉ γs)
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {w : Value} (hr : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hdead : BC.LftDead ((Γ.extend Ω.hidden []).killSet γs.toFinset) α) :
+    HasType D Δ ((Γ.extend Ω.hidden []).killSet γs.toFinset) ∅ w τ_p := by
+  obtain ⟨x, root, hget, hvroot⟩ := hvis
+  change Ω.bindings[pos]? = _ at hget
+  have hmemCur : (BC.Binder.named x, root) ∈ Ω.curFrame.bindings :=
+    List.mem_of_getElem? (by rw [Env.curFrame_bindings_getElem? hcur]; exact hget)
+  have hroot : root.toBC.Endable D Δ.toBC Γ := hall (x, root.toBC) (bindingsToBC_mem_named hmemCur)
+  have hrc : Read root Q c := by
+    cases hρ with
+    | base hl hrd =>
+        change Ω.lookup pos = _ at hl
+        rw [show Ω.lookup pos = some root by simp [Env.lookup, hget]] at hl
+        cases hl
+        exact hrd
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hfree : ∀ a ∈ c.toBC.lifetimes, a ∉ Ω.hidden := fun a ha hx => by
+    have hin : a ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, Read.toBC_lifetimes_subset hrc hvroot ha⟩
+    rw [hhw.2.2.1 x root (List.mem_of_getElem? hget)] at hin
+    simp at hin
+  exact hinv.mutBorrow_killSetH_of_endable hh hρ
+    (.inl ⟨Value.endable_visibleRead hvroot hrc hroot, fun a ha => ⟨hcγ a ha, hfree a ha⟩⟩) hr
+    hdead
 
 end BorrowCheck.LLBCA

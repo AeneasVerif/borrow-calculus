@@ -42,6 +42,8 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
+      -- P8 debt (`.unthreaded`), `BC.Subtype.retargetValue` does not thread `HiddenLive`.
+      (Value.HiddenLive.unthreaded _ _)
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u

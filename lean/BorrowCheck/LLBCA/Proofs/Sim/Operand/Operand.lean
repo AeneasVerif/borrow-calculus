@@ -812,6 +812,8 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
     toBC_moveable hwf hwf.tyVarsWf.move hclosed (place_outsideCycleContent hclosed hpl)
       (place_envRead hpl) hwf_v hal hanc_v hto
       ((τ.isMoveable_substSymbols ρ).mpr hmv)
+      (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2
+        (Or.inr ((place_envRead hpl).hidden_subset η hη)))
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
   obtain ⟨Ω', hΩ', hwl_base⟩ := envWrite_consAnonList_inv hwl

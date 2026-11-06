@@ -106,9 +106,11 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         subtypedValSequence.exists_chain hseq
       have hsharedInner :=
         SharedSubtypeVT.chain_from_stored_view hD
+          -- P8 debt (`.unthreaded`), the End-phase callers do not thread `HiddenLive` yet.
+          (Value.HiddenLive.unthreaded _ _)
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
-            hshared.subtype_of_le hD hΓΓ' (BC.Ctx.Le.refl Γ)
+            hshared.subtype_of_le (hHL := (Value.HiddenLive.unthreaded _ _)) hD hΓΓ' (BC.Ctx.Le.refl Γ)
               hΓΓ' hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by

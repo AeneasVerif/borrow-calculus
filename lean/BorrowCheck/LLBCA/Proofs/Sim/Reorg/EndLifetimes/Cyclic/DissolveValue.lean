@@ -1083,17 +1083,18 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           hunique (Q := []) (.base rfl (by rw [hℓ]))
         obtain ⟨hbcInner, hallow⟩ :=
           bcForgettable_mutLoanLatest_inside_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc
-        have hrestoredWf := hdata.restoredWf.mono hD hΓf.1 (fun _ h => hΓf.2.2 ▸ h)
+        have hrestoredWf := hdata.restoredWf.mono (hrev := (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) hD hΓf.1 (fun _ h => hΓf.2.2 ▸ h)
           (fun _ α hd => hΓf.dead_back hd)
         have hrestored : Forgettable D Δ Γf Α inside v_f := by
           rcases hside with hins | habs | hle
           · subst hins
-            exact (transportForgettableBackward hD hrestoredWf hvf
+            exact (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _))
+              hD hrestoredWf hvf
               hdata.restoredToBC
               hbcInner.change_alpha_inside).change_alpha_inside
           · exact (habs (Q := []) (.base rfl (by rw [hℓ]))).elim
-          · exact transportForgettableBackward hD
-              (hrestoredWf.change_alpha hle) hvf hdata.restoredToBC hbcInner
+          · exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
+              (hrestoredWf.change_alpha hle (Value.HiddenLive.unthreaded _ _)) hvf hdata.restoredToBC hbcInner
         simp only [Value.dissolveAt, hℓ, ↓reduceIte]
         cases vis with
         | false => exact hrestored
@@ -1442,7 +1443,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           · obtain ⟨hτ_f, hτs, hle⟩ :=
               hunique (Q := []) (.base rfl (by rw [hℓ]))
             have hrestoredWf : v_f.WellFormed D Δ Γ Α mode :=
-              (hdata.mono_mode hmode).restoredWf.change_alpha hle
+              (hdata.mono_mode hmode).restoredWf.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hle
             have hto : v_f.toBC = latestFuture τ'_f τ's := by
               rw [hτ_f, hτs]
               exact hdata.restoredToBC
@@ -1581,7 +1582,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                   Forgettable D Δ Γ Α false
                     (Value.dissolveAt ℓ₀ v_f inner) :=
                 have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
-                transportForgettableBackward hD hinner.1 hdv rfl
+                transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hinner.1 hdv rfl
                   (hinner.2.forgettable_leftRecCS
                     (hwf.1.toBC hwf.2.2.1))
               exact ⟨⟨hforget,
@@ -1874,9 +1875,11 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
           fun β hβ => Or.inr ⟨β, Finset.mem_union_right _ hβ, BC.LftLe.refl rfl⟩
         have hsharedInner :=
           SharedSubtypeVT.chain_from_stored_view_retarget hD
+          -- P8 debt (`.unthreaded`), the End-phase callers do not thread `HiddenLive` yet.
+          (Value.HiddenLive.unthreaded _ _)
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
-              hviewi.subtype_of_le_retarget hD hΓΓ' (BC.Ctx.Le.refl Γ)
+              hviewi.subtype_of_le_retarget (hHL := (Value.HiddenLive.unthreaded _ _)) hD hΓΓ' (BC.Ctx.Le.refl Γ)
                 hΓΓ' hret hwfi (hsubs i hi))
             (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem

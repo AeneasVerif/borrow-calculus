@@ -49,6 +49,7 @@ theorem held_moveable_write_acyclic
       simp at hl
   have hmv := toBC_moveable hwf hwf.tyVarsWf.move hi.closedCycles hout hr hwv hal
     (hi.hiddenWf.2.2.2 _ v hmem) ht hm
+    (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (hr.hidden_subset η hη)))
   intro ℓ n hd
   exact Env.BorrowDepAcyclic.assign_restore_of_zeroLoans hi.borrowDepAcyclic
     (hmv.zeroLoans hwv hal (Env.ClosedCycles.head_consAnon hi.closedCycles)) hp hw hd

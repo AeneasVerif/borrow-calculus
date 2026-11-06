@@ -143,6 +143,9 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hdrop : Env.AnonDroppable D Δ (Γ.freeze.extend source.hidden []) Ω :=
     Env.AnonDroppable.mono (BC.Ctx.Le.extend_nil_mono hΓ hhidS.not_live hhidS.not_live)
       hinv.core.anonDroppable
+      (fun η hη => (BC.LftCtx.extend_nil_live _ _ η).2 (Or.inr (by
+        rw [hhidden source, hsource, List.flatMap_append]
+        exact List.mem_append_right _ (by rw [← hhidden Ω]; exact hη))))
   have hsel :
       Env.OuterFramesFrozen Γ.freeze (Env.consAnonList [] target) ∧
       (Env.consAnonList [] target).HiddenPinned ∧

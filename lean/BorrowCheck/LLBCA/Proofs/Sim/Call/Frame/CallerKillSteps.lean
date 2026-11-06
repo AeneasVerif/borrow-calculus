@@ -1267,33 +1267,6 @@ theorem Env.SimInvariant.callerKillSteps_thaw {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.CallerKillSteps D Δ Γ.thaw (F \ Γ.frozen) Ω.hidden (Env.outFrames^[k] Ω) :=
   ((Env.SimInvariant.callerKillSteps h F).iterate_outFrames k).thaw
 
-/-- Proof-only: the realized steps whose kill-step carry is not proved yet: a step of the cleanup
-    run of a Reorg-EndLifetimes, in the context `Ξ` of the run, changing the outer frames (a step
-    keeping them carries by `Env.KillCarry.of_outFrames_eq`; the lowerings carry by
-    `Env.KillCarry.reorgEndStep`), so MB-Keep or a moving step writing outside the current
-    frame. -/
-inductive Env.CarryGap (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop
-  | reorgEndStep : Env.WellFormed D Δ (Ξ.extend Ω.hidden []) Ω true →
-      DirectReorgEnd D Δ (Ξ.extend Ω.hidden []) Ω Ω' →
-      Ω'.outFrames ≠ Ω.outFrames → Env.CarryGap D Δ Ξ Ω Ω'
-
-/-- **The caller kill-steps across the remaining realized steps** (`Env.CarryGap`), at every
-    depth, in the context of the step. Reached only through `Env.KillCarry.reorgEndStep`. -/
-theorem Env.KillCarry.of_gap {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
-    {Ξ : BC.LftCtx} {Ω Ω' : Env} (hgap : Env.CarryGap D Δ Ξ Ω Ω') :
-    Env.KillCarry D Δ L Ξ Ω Ξ Ω' := by
-  /- TODO(selfref): Q5/Q6 (`bc3-r21w2-killcarry.md`). MB-Keep and the moving steps of the
-     cleanup run of Reorg-EndLifetimes writing outside the current frame (the lowerings are
-     `Env.KillCarry.reorgEndStep`). The kill-steps are now typed in the step's own context, so
-     the evidence is available in the right context (`bc3-assess-carry-reveal.md` §3.2); missing:
-     for MB-Keep on a tracked borrow, the live form `hkeep` from the state
-     (`Env.KillStepsOutside.keep_of_state`, whose typed-container residual is the open case N of
-     `outerHead_selfref`); for a give-back into an outer loan, the lowering of the tracked
-     contents above the loan (`Write.subtype_back_le` from the give-back's typing) and the
-     kill-steps of the borrows moved out of the current frame (the step's `frozen_kill_steps` for
-     the non-frozen ones, its well-formedness for the frozen ones). -/
-  sorry
-
 end BorrowCheck.LLBCA.Call
 
 end

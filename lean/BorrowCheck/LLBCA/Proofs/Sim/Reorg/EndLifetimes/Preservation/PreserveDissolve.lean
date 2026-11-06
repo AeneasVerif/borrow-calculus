@@ -224,6 +224,8 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
     have hle : BC.Ctx.Le Ξ Γe := hk0 ▸ hΓe.ctxLe
     have hrestoredWfE : restored.WellFormed D Δ Γe (Ω.alphaAt Ξ π_l) true :=
       hrestoredWf.mono hD hle (fun _ hx => by rw [hΓe.2.1, hk0]; exact hx) nofun
+        -- P8 debt (`.unthreaded`), the field context `Γe` is not related to `Ξ` on hidden lifetimes.
+        (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     simp only [ForgetSide, hk0] at hside
     have hloanWf := Env.wellFormed_read_at hbindings hloan hD
     obtain ⟨hbcInner, hallow⟩ :=
@@ -233,13 +235,13 @@ private theorem Env.preserve_dissolve_local_dead {Δ : TyVarCtx}
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ : Forgettable D Δ Γe (Ω.alphaAt Ξ π_l) true restored :=
-          transportForgettableBackward hD hrestoredWfE hrestoredVal
+          transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hrestoredWfE hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha_inside
       · exact hfrozen.elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hD
-          (hrestoredWfE.change_alpha (fun β hβ => (hretarget β hβ).imp hle.lftDead
+        exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
+          (hrestoredWfE.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) (fun β hβ => (hretarget β hβ).imp hle.lftDead
             fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)) hrestoredVal
           htoRestored hbcInner
     cases vis with
@@ -687,9 +689,9 @@ theorem Env.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         apply Forgettable.mutBorrow rfl
         · simpa only [HasType, hto] using hs
         · have houtVal' : out.AllValidLifetimes (Γv.extend Ω.hidden []) := houtVal
-          exact (transportForgettableBackward hD
+          exact (transportForgettableBackward (hHL := (Value.HiddenLive.unthreaded _ _)) (hanc := (Value.AnchorsDead.unthreaded _ _)) hD
             (Value.WellFormed.mono (allowDead := true) hD hΓe.ctxLe (fun _ hx => hΓe.2.1 ▸ hx)
-              (fun h => absurd h (by simp)) hwout) houtVal' hto
+              (fun h => absurd h (by simp)) hwout (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)) houtVal' hto
             hc.change_alpha_inside).change_alpha_inside
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv | mutLoan hv | cyclicMutLoan hv

@@ -61,7 +61,9 @@ private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
       obtain ⟨Α₀, hwf⟩ := hwf
       exact ⟨Α₀ ∪ Α₁, Value.WellFormed.subtype_of_le hD hΓΓ'
         (hwf.mono_alpha Finset.subset_union_left)
-        (hsub.mono_alpha Finset.subset_union_right)⟩
+        (hsub.mono_alpha Finset.subset_union_right)
+        -- P8 debt (`.unthreaded`), the `SubtypeSteps` chains do not thread `HiddenLive`.
+        (Value.HiddenLive.unthreaded _ _)⟩
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf)
 
@@ -92,6 +94,8 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ'
         (hwf.mono_alpha Finset.subset_union_left)
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
+        -- P8 debt (`.unthreaded`), the `SubtypeSteps` chains do not thread `HiddenLive`.
+        (Value.HiddenLive.unthreaded _ _)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       have hview₁ := ih₀₁ hwf hview
       have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwf

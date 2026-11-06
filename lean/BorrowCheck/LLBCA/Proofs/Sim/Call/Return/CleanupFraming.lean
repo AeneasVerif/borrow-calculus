@@ -89,6 +89,6 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Env.endHardShrBorrows_shr (fun _ hα => .mem hα) Ω)
     fun _ _ _ _ _ _ hr =>
       (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
-  exact hkb.trans (Env.KillCarry.reorgEndChecked hibatch.hiddenWf hhb hchecked)
+  exact hkb.trans (Env.KillCarry.reorgEndChecked hibatch.hiddenWf hhb hchecked hif)
 
 end BorrowCheck.LLBCA.Call

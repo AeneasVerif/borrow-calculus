@@ -214,6 +214,8 @@ theorem Env.WellFormed.snapshot_bounds_read
         rwa [ha] at h
       ready := fun hq => (hlive.read hq).2.1
       ctx := htable.ctx
+      hiddenLive := fun η hη =>
+        (BC.LftCtx.extend_nil_live Γ₀ Ω.hidden η).2 (Or.inr (hr.hidden_subset η hη))
       erase := htable.erase
       eraseLe := htable.eraseLe
       decls := htable.decls

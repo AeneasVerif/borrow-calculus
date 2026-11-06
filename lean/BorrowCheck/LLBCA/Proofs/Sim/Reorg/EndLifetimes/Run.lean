@@ -19,9 +19,33 @@ public import BorrowCheck.BC.Proofs.EndableEnd
 
 namespace BorrowCheck.LLBCA
 
+/-- TODO(selfref): case N (`reports/bc3-callerloan-reveal.md` §5, `reports/bc3-r22w1-caseN.md`).
+    `Env.OuterContentCovered` at the entry `Ω` of the lifetime-ending phase and at every state of
+    its checked run after the batch of hard shared borrows. It is not a consequence of the state:
+    in `Ξh` the hard lifetime of the node is dead, so the typing `Ξh ⊢ v_c : τ_c` of the content
+    of the pinned or cyclic mutable borrow also holds with `mut_loan β'' L''` (resp. the borrow
+    type) at the node's path, the callee having added `α₀ ≤ β''`. Missing: a framing certificate
+    (`Call/**`, carried through `FrameTransport` like the kill-step carry) recorded when the callee
+    reveals a caller lifetime `h` (Reorg-Unfold, Eval-Match): every non-MB node of a caller
+    pinned or cyclic mutable borrow content at a visible named path whose hard initial lifetime is
+    `h` lies strictly below a `⊥` of the stored type `τ_c` (`h` is live and unconstrained, the
+    node's view mentions `h` by its local well-formedness, `τ_c` is `h`-free by `hidden_wf`);
+    `τ_c` and the path stay fixed (named outer views are frozen), and the current typing
+    `has_type(v_c, τ_c)` inverted at that `⊥` (Subtype-Bot) gives the forgettable ancestor, at the
+    entry and along the run (a give-back into an outer loan targets a loan whose initial lifetime
+    dies, hence a revealed one, below the same `⊥`). -/
+theorem Env.SimInvariant.outerContentCovered {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) {s : Env}
+    (hs : s = Ω ∨ ∃ Ω'_r : BC.Env, ReorgEnd.Checked D Δ ((Γ.killSet Alpha).extend Ω.hidden [])
+        (Ω.endHardShrBorrows ((Γ.killSet Alpha).extend Ω.hidden [])) s ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r s) :
+    Env.OuterContentCovered D Δ ((Γ.killSet Alpha).extend s.hidden []) s := by
+  sorry
+
 /-- The outer-frame facts at the entry of the lifetime-ending phase: `frozen_kill_steps` lowered
-    to `kill(Γ, Α)` (`Env.FrozenKillSteps.killSet`), `outer_frozen`, and the absence of outer
-    cycle entries (`closed_cycles`). -/
+    to `kill(Γ, Α)` (`Env.FrozenKillSteps.killSet`), `outer_frozen`, the absence of outer
+    cycle entries (`closed_cycles`), and `Env.OuterContentCovered`. -/
 theorem Env.SimInvariant.phaseOuterFacts_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) : Env.PhaseOuterFacts D Δ Γ Alpha Ω := by
@@ -30,7 +54,8 @@ theorem Env.SimInvariant.phaseOuterFacts_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simpa [Env.consAnonList] using hinv.frozenKillSteps.1
   exact ⟨hfks.killSet hgroup hhw.not_live,
     by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen,
-    Env.ClosedCycles.outerCycleFree (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)⟩
+    Env.ClosedCycles.outerCycleFree (by simpa only [Env.consAnonList_nil] using hinv.closedCycles),
+    hinv.outerContentCovered hgroup (.inl rfl)⟩
 
 /-- The outer-frame facts along the runtime phase, after the batch of hard shared borrows:
     `frozen_kill_steps` by `ReorgEnd.frozenKillSteps`, `outer_frozen` and the absence of outer
@@ -45,11 +70,12 @@ theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hdeadΞ : ∀ α, ¬ BC.LftLive ((Γ.killSet Alpha).extend Ω.hidden []) α →
       BC.LftDead ((Γ.killSet Alpha).extend Ω.hidden []) (some α) :=
     fun _ hα => BC.LftDead.mem hα
+  obtain ⟨hof, hcf⟩ := Env.OuterFramesFrozen.reorgEnd_exit_cycleFree hgroup
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen)
+    (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)
+    ((Env.endHardShrBorrows_reorg hdeadΞ Ω).trans hs.toReorgEnd)
   exact ⟨ReorgEnd.frozenKillSteps hinv hgroup (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri,
-    Env.OuterFramesFrozen.reorgEnd_exit_cycleFree hgroup
-      (by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen)
-      (by simpa only [Env.consAnonList_nil] using hinv.closedCycles)
-      ((Env.endHardShrBorrows_reorg hdeadΞ Ω).trans hs.toReorgEnd)⟩
+    hof, hcf, hinv.outerContentCovered hgroup (.inr ⟨Ω'_r, hs, hri⟩)⟩
 
 /-- The lifetime-ending phase of reorganization, in five steps:
 

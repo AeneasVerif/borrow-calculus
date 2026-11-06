@@ -380,20 +380,22 @@ private theorem Env.preserve_giveBack_local_dead {Δ : TyVarCtx}
         hloanWf.2.2.2.1 hloanWf.2.2.2.2 (Forgettable.mutLoan_inv hf)
     have hrestoredWfE : restored.WellFormed D Δ Γe (Ω.alphaAt Ξ π_l) true :=
       hrestoredWf.mono hD hle (fun _ hx => by rw [hΓe.2.1, hk0]; exact hx) nofun
+        -- P8 debt (`.unthreaded`), the field context `Γe` is not related to `Ξ` on hidden lifetimes.
+        (fun η hη _ => Value.HiddenLive.unthreaded _ _ η hη)
     have hrestoredForget :
         Forgettable D Δ Γe Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
             Forgettable D Δ Γe (Ω.alphaAt Ξ π_l) true restored :=
-          transportForgettableBackward hD hrestoredWfE hrestoredVal
+          transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD hrestoredWfE hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha_inside
       · simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live (Ξ.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hD
-          (hrestoredWfE.change_alpha
+        exact transportForgettableBackward (hanc := (Value.AnchorsDead.unthreaded _ _)) (hHL := (Value.HiddenLive.unthreaded _ _)) hD
+          (hrestoredWfE.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
             (fun β hβ => (hretarget β hβ).imp hle.lftDead
               fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)) hrestoredVal
           htoRestored hbcInner
@@ -525,7 +527,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
       htoCore hsourceWf hdeadWf
   have hloanShared :=
     Value.SharedTransform.returnMutLoan (β := α'_l) (vis_l := vis) hD hloanWf
-      ((hb.content_wf hsourceWf).change_alpha
+      ((hb.content_wf hsourceWf).change_alpha (hHL := (Value.HiddenLive.unthreaded _ _))
         fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)) hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},

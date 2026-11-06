@@ -66,14 +66,15 @@ theorem Value.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
     v.WellFormed D Δ Γ Α' allowDead :=
-  h.change_alpha hΑ
+  h.change_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hΑ
 
 /-- The list counterpart of `Value.WellFormed.retarget`. -/
 theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : Values.WellFormed D Δ Γ Α vs allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
     Values.WellFormed D Δ Γ Α' vs allowDead :=
-  h.change_alpha hΑ
+  -- P8 debt (`.unthreaded`), `Values.WellFormed.retarget` does not thread `HiddenLive`.
+  h.change_alpha hΑ (fun η hη => Value.HiddenLive.unthreaded _ (.tuple vs) η hη)
 
 /-- LLBCα typing is monotone along the cover preorder. -/
 theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -94,7 +95,7 @@ theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α') :
     Forgettable D Δ Γ Α' inside v :=
-  h.retarget_alpha hΑ.forgettable
+  h.retarget_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hΑ.forgettable
 
 /-- The side condition of a hidden shared loan, as in `Value.WellFormed`. -/
 abbrev HiddenJustified (Γ : LftCtx) (Α : BC.LftSet) (allowDead : Bool)
@@ -184,7 +185,7 @@ theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   cases h with
   | shrLoan hv hguard hi =>
       cases hv
-      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha hguard)
+      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha (hHL := (Value.HiddenLive.unthreaded _ _)) hguard)
   | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | box hv | adt hv
