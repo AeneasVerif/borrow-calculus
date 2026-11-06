@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.CoherentReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstructorInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

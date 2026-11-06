@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillRelEnding
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -21,6 +21,7 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.SubtypeToShared
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.Tactics.LCv
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -29,6 +29,7 @@ public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.Moveable
 public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.Tactics.SubstFree
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

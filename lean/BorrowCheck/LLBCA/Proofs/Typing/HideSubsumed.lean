@@ -4,6 +4,7 @@ public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

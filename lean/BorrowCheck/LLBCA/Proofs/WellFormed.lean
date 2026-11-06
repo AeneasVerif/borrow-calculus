@@ -20,6 +20,7 @@ public import BorrowCheck.BC.Proofs.WeakenExcept
 public import BorrowCheck.BC.Proofs.LftMorph
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

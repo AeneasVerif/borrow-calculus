@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeWeak
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

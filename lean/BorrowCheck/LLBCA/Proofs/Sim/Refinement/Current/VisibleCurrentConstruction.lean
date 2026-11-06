@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.VisibleSpinePreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

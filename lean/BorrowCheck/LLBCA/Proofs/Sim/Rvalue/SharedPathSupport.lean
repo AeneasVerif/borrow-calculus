@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LocalCycles
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

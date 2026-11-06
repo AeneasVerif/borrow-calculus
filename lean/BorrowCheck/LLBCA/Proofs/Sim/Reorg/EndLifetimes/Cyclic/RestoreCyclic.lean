@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolvePath
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

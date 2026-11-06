@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

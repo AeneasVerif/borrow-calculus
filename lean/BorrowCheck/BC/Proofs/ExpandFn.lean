@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Env
+public import BorrowCheck.BC.EvalStatement
 
 /-!
 # Symbolic value expansion as a function

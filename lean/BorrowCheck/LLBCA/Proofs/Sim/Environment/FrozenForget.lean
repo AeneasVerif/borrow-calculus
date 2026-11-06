@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

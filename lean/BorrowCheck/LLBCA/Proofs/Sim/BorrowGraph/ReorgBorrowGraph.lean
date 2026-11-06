@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.EnlargeRead
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

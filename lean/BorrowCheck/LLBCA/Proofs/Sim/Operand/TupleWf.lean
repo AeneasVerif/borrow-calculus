@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PairingTransport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsTyping
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

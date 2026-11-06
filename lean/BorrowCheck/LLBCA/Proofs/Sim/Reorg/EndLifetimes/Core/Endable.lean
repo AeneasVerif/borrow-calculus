@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.BC.Proofs.EndableInv
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

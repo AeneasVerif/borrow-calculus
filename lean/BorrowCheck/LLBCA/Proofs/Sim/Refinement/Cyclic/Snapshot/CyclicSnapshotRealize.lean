@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.LLBCA.Proofs.Typing.HideSubsumed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -27,6 +27,7 @@ public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 public import BorrowCheck.BC.Proofs.AllValidLive
 public import BorrowCheck.BC.Proofs.AnnotationEquivalence
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

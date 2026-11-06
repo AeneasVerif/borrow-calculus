@@ -12,6 +12,7 @@ public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.HR.Desanitize
 public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.Tactics.SubstFree
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

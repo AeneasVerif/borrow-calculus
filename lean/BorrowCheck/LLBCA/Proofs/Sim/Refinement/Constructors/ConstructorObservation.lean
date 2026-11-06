@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ObservationImage
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 public import BorrowCheck.BC.Proofs.HR.LCv
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.BC

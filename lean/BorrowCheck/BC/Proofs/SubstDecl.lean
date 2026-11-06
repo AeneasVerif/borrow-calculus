@@ -3,7 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.BC.Reorganization
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.Tactics.LCv
 public import BorrowCheck.BC.Proofs.OpenMap
 

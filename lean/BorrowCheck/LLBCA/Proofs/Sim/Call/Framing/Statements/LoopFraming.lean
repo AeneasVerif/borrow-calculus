@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Loop
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

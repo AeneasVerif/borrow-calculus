@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.BC.Proofs.MoveTransport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

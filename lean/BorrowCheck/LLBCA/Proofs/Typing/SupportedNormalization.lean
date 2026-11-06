@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.Frozen
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.Shape
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

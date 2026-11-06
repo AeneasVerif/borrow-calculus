@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Refinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorView
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

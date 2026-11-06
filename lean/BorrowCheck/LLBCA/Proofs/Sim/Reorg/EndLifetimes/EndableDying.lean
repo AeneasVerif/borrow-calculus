@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

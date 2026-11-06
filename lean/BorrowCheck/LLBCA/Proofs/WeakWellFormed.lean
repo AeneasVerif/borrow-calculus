@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.WeakWellFormed
 public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.BC.Proofs.OpenMap

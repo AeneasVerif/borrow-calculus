@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
 public import BorrowCheck.LLBCA.Proofs.Symbols
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.LftMorph
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

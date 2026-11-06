@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Seque
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

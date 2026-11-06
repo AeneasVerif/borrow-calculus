@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

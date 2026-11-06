@@ -13,6 +13,7 @@ public import BorrowCheck.BC.Proofs.HR.LCv
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.SubstDeclOpen
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

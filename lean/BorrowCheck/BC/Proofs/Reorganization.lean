@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Proofs.OpenClose
 public import BorrowCheck.BC.Proofs.WFReopen
+public import BorrowCheck.BC.StrongReorganization
 
 @[expose] public section
 

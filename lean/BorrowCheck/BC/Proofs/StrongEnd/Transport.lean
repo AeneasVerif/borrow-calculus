@@ -27,6 +27,8 @@ public import BorrowCheck.BC.Proofs.EndRename
 public import BorrowCheck.BC.Proofs.EndReopen
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
+public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.BC.StrongReorganization
 
 @[expose] public section
 

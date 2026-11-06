@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.PL.Proofs.Simulation.Layout
 public import BorrowCheck.LLBC.Path
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 
 @[expose] public section
 

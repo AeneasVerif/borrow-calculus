@@ -30,6 +30,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

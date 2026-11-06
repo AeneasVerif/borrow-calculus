@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedViewBases
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

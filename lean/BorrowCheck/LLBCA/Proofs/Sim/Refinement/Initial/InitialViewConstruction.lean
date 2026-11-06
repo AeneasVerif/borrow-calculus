@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

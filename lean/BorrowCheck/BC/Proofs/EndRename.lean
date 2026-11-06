@@ -13,6 +13,7 @@ module
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.SigRename
 public import BorrowCheck.BC.Proofs.OpenMap
+public import BorrowCheck.BC.StrongReorganization
 
 @[expose] public section
 

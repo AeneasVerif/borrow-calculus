@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.BC.EvalStatement
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

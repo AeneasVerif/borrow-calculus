@@ -52,6 +52,7 @@ public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.Tactics.LCv
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

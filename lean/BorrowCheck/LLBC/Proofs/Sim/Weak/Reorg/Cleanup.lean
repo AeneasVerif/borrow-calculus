@@ -6,6 +6,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedCyclicActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedReturn
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.EnlargeCycle
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

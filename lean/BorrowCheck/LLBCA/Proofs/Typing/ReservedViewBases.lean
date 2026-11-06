@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedInitialProjection
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -22,6 +22,7 @@ public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

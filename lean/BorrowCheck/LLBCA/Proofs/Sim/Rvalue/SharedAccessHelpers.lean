@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

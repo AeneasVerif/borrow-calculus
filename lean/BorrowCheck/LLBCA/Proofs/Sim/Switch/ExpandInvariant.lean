@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -88,7 +88,7 @@
 import Lean
 import BorrowCheck.BC.Syntax.Grammar
 import BorrowCheck.BC.Declarations
-import BorrowCheck.BC.DeclWellFormed
+import BorrowCheck.BC.FunDeclWellFormed
 import BorrowCheck.BC.EvalStatement
 
 namespace BorrowCheck.BC.Syntax

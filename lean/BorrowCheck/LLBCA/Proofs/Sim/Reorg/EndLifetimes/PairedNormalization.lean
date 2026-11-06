@@ -5,6 +5,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ReservedActivation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivateShared
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

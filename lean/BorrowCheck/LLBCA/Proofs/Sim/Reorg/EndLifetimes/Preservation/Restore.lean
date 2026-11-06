@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Seque
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Retarget
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

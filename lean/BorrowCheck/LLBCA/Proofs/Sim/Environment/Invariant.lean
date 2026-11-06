@@ -23,8 +23,9 @@ public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.BC.Subtyping
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

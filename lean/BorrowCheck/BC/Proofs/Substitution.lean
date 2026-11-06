@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.Data.Finset.Image
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.HR.OpenPrelude
@@ -11,6 +11,7 @@ public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.SubstDeclOpen
 public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

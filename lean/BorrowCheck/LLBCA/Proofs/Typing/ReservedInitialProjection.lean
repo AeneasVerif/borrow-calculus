@@ -3,6 +3,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.BorrowCurrent
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

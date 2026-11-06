@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
+public import BorrowCheck.BC.Proofs.Basic
 
 /-! # Wrapping a value in place in a fresh hidden shared loan
 

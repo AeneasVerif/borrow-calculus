@@ -14,6 +14,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.Equivariance
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.BC.Proofs.SharedTransitivity
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicFutureObservations
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

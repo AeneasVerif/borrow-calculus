@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

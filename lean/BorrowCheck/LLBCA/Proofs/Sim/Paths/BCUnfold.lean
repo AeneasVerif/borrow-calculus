@@ -12,6 +12,7 @@ module
 
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Proofs.LftVar
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

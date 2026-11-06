@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Lifetime
 public import Mathlib.Logic.Relation
 public import Mathlib.Data.Finset.Card
+public import BorrowCheck.BC.Reorganization
 
 @[expose] public section
 

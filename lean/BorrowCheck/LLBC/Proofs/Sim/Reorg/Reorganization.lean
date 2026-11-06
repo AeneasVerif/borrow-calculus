@@ -7,6 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation

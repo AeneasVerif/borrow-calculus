@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SigRename
 public import BorrowCheck.BC.Proofs.EndCongr
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

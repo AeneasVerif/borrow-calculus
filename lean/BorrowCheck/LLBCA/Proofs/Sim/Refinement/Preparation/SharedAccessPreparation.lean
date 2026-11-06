@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorOb
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSupport
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

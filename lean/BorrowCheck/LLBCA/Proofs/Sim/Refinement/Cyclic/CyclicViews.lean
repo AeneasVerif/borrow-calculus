@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -12,6 +12,7 @@ module
 
 public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.BC.Proofs.Binders
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

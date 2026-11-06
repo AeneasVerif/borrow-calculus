@@ -42,6 +42,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransp
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorView
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicSharedObservation
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.VisibleViewSpine
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

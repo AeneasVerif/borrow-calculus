@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 public import BorrowCheck.LLBCA.Proofs.AnnotationsWf
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

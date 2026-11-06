@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

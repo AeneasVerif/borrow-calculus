@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.OrdinaryConst
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

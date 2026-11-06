@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.EvalStatement
+public import BorrowCheck.BC.FunDeclWellFormed
 
 @[expose] public section
 

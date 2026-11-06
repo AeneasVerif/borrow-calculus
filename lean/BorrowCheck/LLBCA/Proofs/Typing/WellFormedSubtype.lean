@@ -14,6 +14,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

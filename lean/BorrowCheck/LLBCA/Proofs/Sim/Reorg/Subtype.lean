@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

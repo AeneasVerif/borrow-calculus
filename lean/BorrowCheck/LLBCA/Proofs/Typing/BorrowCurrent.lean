@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.Proofs.AllValid
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.Tactics.SubstFree
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

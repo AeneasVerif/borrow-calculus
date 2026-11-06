@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
 public import BorrowCheck.BC.Proofs.SigRename
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

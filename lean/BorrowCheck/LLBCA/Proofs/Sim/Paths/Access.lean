@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

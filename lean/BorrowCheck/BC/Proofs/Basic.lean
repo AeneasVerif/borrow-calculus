@@ -62,6 +62,10 @@ abbrev Values.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Value) : Prop
 def Values.AllLiveLifetimes (Γ : LftCtx) (τs : List Value) : Prop :=
   ∀ τ ∈ τs, Value.AllLiveLifetimes Γ τ
 
+/-- Extend a path with further projections: `π ++ pe = ⟨π.pos, π.projs ++ pe⟩`. -/
+instance : HAppend Path PathElems Path where
+  hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
+
 /-! ### Path prefixes and disjointness
 
 We reuse Mathlib's list prefix definition `π <+: π'` (`List.IsPrefix`) to define

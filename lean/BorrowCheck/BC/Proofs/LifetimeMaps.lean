@@ -9,7 +9,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Endable
+public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.HR.OpenPrelude
 public import BorrowCheck.BC.Proofs.Reorganization
@@ -20,6 +20,8 @@ public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.Moveable
+public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Reorganization
 
 @[expose] public section
 

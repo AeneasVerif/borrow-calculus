@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformDissolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
 public import BorrowCheck.LLBCA.Proofs.Typing.LoanWrapper
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

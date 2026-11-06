@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ExpandSubtyping
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.BC.Proofs.SigWellFormed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

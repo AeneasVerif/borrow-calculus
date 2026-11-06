@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Path
 public import BorrowCheck.BC.Proofs.LftVar
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

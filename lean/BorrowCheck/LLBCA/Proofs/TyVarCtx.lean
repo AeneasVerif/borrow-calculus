@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
+public import BorrowCheck.LLBCA.Typing
 
 @[expose] public section
 

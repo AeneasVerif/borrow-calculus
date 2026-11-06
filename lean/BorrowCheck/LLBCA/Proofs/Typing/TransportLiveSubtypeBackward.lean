@@ -18,6 +18,7 @@ public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

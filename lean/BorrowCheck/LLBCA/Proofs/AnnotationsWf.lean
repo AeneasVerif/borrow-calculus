@@ -13,6 +13,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

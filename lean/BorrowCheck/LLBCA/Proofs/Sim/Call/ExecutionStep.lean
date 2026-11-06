@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -13,6 +13,7 @@ module
 
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

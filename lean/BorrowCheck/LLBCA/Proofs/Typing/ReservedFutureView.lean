@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.WeakWellFormed
 public import BorrowCheck.LLBCA.ToLLBC
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

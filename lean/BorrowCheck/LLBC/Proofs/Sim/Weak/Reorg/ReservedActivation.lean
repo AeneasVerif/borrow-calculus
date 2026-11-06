@@ -5,6 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.FutureSequence
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.RawRelocation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivate
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -17,6 +17,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

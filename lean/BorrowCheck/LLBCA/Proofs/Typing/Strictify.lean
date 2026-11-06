@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.StrictIslands
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.HR.DeclExtend
 public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.BC.Proofs.WeakenExcept
+public import BorrowCheck.BC.Proofs.Basic
 
 /-!
 # Instantiating a declaration under a function-pointer binder, with renaming

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

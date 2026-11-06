@@ -29,6 +29,7 @@ module
 public import Mathlib.Data.Finset.Image
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

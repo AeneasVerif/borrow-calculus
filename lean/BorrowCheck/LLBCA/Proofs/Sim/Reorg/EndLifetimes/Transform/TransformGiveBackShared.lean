@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBack
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SubtypeStepsPreservation
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

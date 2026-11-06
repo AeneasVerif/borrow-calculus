@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

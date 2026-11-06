@@ -13,6 +13,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyTypeContext
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

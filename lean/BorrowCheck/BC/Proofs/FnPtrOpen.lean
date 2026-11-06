@@ -31,6 +31,7 @@ public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.OpenClose
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

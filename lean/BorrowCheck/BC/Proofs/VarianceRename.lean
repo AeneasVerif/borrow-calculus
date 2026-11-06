@@ -7,7 +7,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.Equivariance
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 
 @[expose] public section
 

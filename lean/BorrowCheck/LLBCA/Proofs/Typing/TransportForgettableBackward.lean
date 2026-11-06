@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ForgetInversion
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

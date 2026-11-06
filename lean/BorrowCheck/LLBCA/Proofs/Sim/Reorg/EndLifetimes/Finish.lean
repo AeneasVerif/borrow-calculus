@@ -13,6 +13,7 @@ public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LCvClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

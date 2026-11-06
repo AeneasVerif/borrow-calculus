@@ -21,6 +21,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
+public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.EvalStatement
 
 @[expose] public section
 

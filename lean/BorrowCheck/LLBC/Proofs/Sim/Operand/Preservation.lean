@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 import all BorrowCheck.LLBC.Proofs.Sim.Translation.Layout
 import all BorrowCheck.LLBC.Proofs.Sim.Operand.Moveable
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

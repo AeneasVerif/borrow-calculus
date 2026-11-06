@@ -34,6 +34,7 @@ public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.Tactics.SubstFree
 public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

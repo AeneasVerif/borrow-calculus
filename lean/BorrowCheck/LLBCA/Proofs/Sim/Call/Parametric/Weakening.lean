@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Parametric.BCWeakening
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

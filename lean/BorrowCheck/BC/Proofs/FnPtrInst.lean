@@ -8,6 +8,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.LftMorph
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

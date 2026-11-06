@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Lifetime
 public import BorrowCheck.BC.Env
+public import BorrowCheck.LLBCA.Frozen
 
 @[expose] public section
 

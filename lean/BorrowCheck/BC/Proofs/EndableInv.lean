@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Endable
+public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.LftVar
 
 /-!

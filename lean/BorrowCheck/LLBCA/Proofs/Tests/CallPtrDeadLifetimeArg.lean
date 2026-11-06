@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.BC.Subtyping
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.BC.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.HR.Ctx
@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.Shapes
 public import BorrowCheck.BC.Proofs.SubtypingRec
 public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

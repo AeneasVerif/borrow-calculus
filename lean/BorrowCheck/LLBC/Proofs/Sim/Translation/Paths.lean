@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Translation.Erasure
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 

@@ -15,6 +15,7 @@ module
 public import BorrowCheck.BC.Proofs.SubtypingRename
 public import BorrowCheck.BC.Proofs.AllValid
 public import BorrowCheck.BC.Proofs.EraseLayout
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
