@@ -7,7 +7,7 @@ context $Delta$, and lifetime context $Gamma$.
 Lifetimes are _covariant_ in loans (a loan with a shorter lifetime is a subtype), and
 _contravariant_ in borrows (a borrow with a longer lifetime is a subtype).
 The judgement additionally carries the following:
-- the *mode* $m in {#mregular, #mshared, #mfnptr}$ distinguishes the different
+- the _mode_ $m in {#mregular, #mshared, #mfnptr}$ distinguishes the different
   kind of subtyping: regular subtyping, _shared_ subtyping (to compare types
   seen through shared borrows and
   admits the additional rules of @fig-subtyping-shared), and _function pointer_
@@ -16,7 +16,7 @@ The judgement additionally carries the following:
   through subtyping: shared loans seen through shared borrows don't matter.
   We use the $#mfnptr$ mode to compare the types inside function pointers: see
   the explanations about function pointer subtyping mode.
-- a *set of shared loan lifetimes* $Alpha$, which records
+- a _set of shared loan lifetimes_ $Alpha$, which records
   the lifetimes of directly encompassing shared loans.
   This set of lifetimes allows us to ignore shared loans that are directly inside
   other shared loans with longer lifetimes

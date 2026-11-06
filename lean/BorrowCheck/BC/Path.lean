@@ -178,7 +178,7 @@ inductive EnvWrite (Ω : Env) (π : Path) (τ_n : Value) (Ω' : Env) : Prop wher
 
 /-! ### Path prefixes and disjointness
 
-We reuse Mathlib's list prefix definition `π <+: π'` (`List.IsPrefix`) to define that
+We reuse Mathlib's list prefix definition `π <+: π'` (`List.IsPrefix`) to define
 the prefix relation between two `PathElems`. -/
 
 /-- Two value paths are disjoint iff neither is a prefix of the other. -/

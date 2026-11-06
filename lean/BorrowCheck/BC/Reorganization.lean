@@ -29,9 +29,7 @@ def LftCtx.substLifetimes
     frozenLive := by grind
     liveValid := by grind }
 
-/-- `σ(τ)`: map `σ` over every free lifetime stored in `τ`, including the free
-    endpoints of the constraints of its function pointers. Bound lifetimes are
-    left unchanged. -/
+/-- `σ(τ)`: map `σ` over every free lifetime stored in `τ`. -/
 @[typst "lsubst" [true, true] false]
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .lit l => .lit l
@@ -297,9 +295,8 @@ inductive Value.EndLifetimes (D : DeclCtx) :
       τ' = .box τ'₀ →
       EndLifetimes D Γ τ₀ τ'₀ →
       EndLifetimes D Γ τ τ'
-  /-- End-Bottom: a bottom's annotation is only a memory-layout witness, so
-      ending may replace it by any compatible type — in particular by the one
-      obtained by normalizing its dead lifetimes. -/
+  /-- End-Bottom: a bottom's annotation is only used as layout information, so
+      ending may replace it by any compatible type. -/
   | bot : ∀ {Γ : LftCtx} {τ τ' τ₀ τ'₀ : Value},
       τ = .bot τ₀ →
       τ' = .bot τ'₀ →
@@ -854,7 +851,6 @@ def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 @[typst "pnooutlivefrozen" [true, true] false]
 def NoOutliveFrozen (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
   ∀ α, α ∈ Γ.frozen → LftLive (Γ.killSet Alpha) α
-
 
 /-- Pointwise recursive endability of a BC environment. -/
 @[typst "pendable" [true, true, true, true] false]

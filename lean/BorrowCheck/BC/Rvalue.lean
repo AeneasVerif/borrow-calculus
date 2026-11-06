@@ -111,8 +111,8 @@ inductive Rvalue where
 
     The reference leaves `/` and `%` undefined for a zero divisor; Lean's total
     `Int.tdiv` and `Int.tmod` give `a / 0 = 0` and `a % 0 = a`. This is
-    harmless: Rv-BinOp-Arith requires `¬ arith_abort`, which excludes a zero
-    divisor, so these values are never used. -/
+    harmless: Rv-BinOp-Arith (in PL) requires `¬ arith_abort`, which excludes
+    a zero divisor, so these values are never used. -/
 def ArithOp.denote : ArithOp → Int → Int → Int
   | .add, a, b => a + b
   | .sub, a, b => a - b

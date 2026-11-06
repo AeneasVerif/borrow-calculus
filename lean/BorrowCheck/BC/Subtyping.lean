@@ -140,7 +140,7 @@ inductive SubtypeM :
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
-      LftGe Γ α β →            -- β ≤ α
+      LftGe Γ α β →            -- α ≥ β
       SubtypeM D Δ Γ ∅ m τ'_p τ_p →     -- τ'_p ≤ τ_p
       SubtypeM D Δ Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c → -- τ_c ≤ τ'_c
       SubtypeM D Δ Γ Α m v₀ v₁
@@ -671,7 +671,6 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside τ₁ →
       Forgettable D Δ Γ Α inside v
 
-
 end
 
 /-- Regular subtyping `𝒟, Δ, Γ, Α ⊢ τ ≤ τ'` ::= `𝒟, Δ, Γ, Α, regular ⊢ τ ≤ τ'`. -/
@@ -712,8 +711,6 @@ def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) 
 @[typst "jsequiv" [true, true, true, true, true], typstFold]
 def SharedEquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ τ' : Value) : Prop :=
   EquivTypeM D Δ Γ .shared τ τ'
-
-
 
 /-- `Γ ⊢ valid(C)`: the endpoints of the lifetime constraints `C` are valid
     (`doc/BC/04-lifetimes.typ`, *Definition (valid lifetimes constraints)*).

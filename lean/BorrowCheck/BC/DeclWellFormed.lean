@@ -202,6 +202,7 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- the forgettability and callability clauses only name bound type variables
   (∀ a ∈ T_d.forget, a ∈ T_d.boundTypeVars) ∧
   (∀ a ∈ T_d.call, a ∈ T_d.boundTypeVars) ∧
+  -- no symbolic identifiers are used in the type declaration
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.symbols = ∅)
 
 /-! ### Well-formed variance conditions -/
@@ -596,7 +597,7 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- the binders are pairwise distinct
   f_d.lifetimes.Nodup ∧
   f_d.typeVars.Nodup ∧
-  -- the variables are pairwise distinct, and none of them is the output variable
+  -- the variables are pairwise distinct, and none of them has the same name as the output variable
   ((f_d.inputs ++ f_d.locals).map Prod.fst).Nodup ∧
   (∀ p ∈ f_d.inputs ++ f_d.locals, p.1 ≠ outVar) ∧
   -- everything the *signature* refers to is bound

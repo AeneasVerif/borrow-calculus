@@ -12,7 +12,7 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
-/-- A lifetime variable, represented by a name. -/
+/-- A lifetime -/
 structure Lifetime where
   name : String
   deriving DecidableEq, Inhabited, Hashable
@@ -44,13 +44,13 @@ inductive LftVar where
 
 instance : Coe Lifetime LftVar := ⟨LftVar.free⟩
 
-/-- An optional free lifetime seen as an optional lifetime of a type: the
+/-- An optional free lifetime seen as an optional lifetime variable: the
     coercion `Option Lifetime → Option LftVar`. -/
 @[coe] def LftVar.ofOpt (α : Option Lifetime) : Option LftVar := α.map LftVar.free
 
 instance : Coe (Option Lifetime) (Option LftVar) := ⟨LftVar.ofOpt⟩
 
-/-- The optional free lifetime denoted by an optional lifetime of a type.
+/-- The optional free lifetime denoted by an optional lifetime variable.
 
     In the reference, outside the grammar and the syntax of function-pointer
     creation, the notation `α?` designates an optional *free* lifetime, bound
@@ -67,7 +67,7 @@ def LftVar.toFree? : Option LftVar → Option Lifetime
   | some (.free α) => some α
   | _ => none
 
-/-- Shift a lifetime of a type when going under a function-pointer binder: the
+/-- Shift a lifetime variable when going under a function-pointer binder: the
     bound lifetimes `⟨d, i⟩` with `d ≥ c` become `⟨d + 1, i⟩`. Used by the
     capture-avoiding substitutions (`Value.subst`, `Value.substDecl`), which only
     replace free lifetimes and type variables. -/
@@ -75,7 +75,7 @@ def LftVar.shift (c : Nat) : LftVar → LftVar
   | .free α => .free α
   | .bound ⟨d, i⟩ => if c ≤ d then .bound ⟨d + 1, i⟩ else .bound ⟨d, i⟩
 
-/-- Open a lifetime of a type: replace the lifetimes `⟨k, i⟩` bound by the binder
+/-- Open a lifetime variable: replace the lifetimes `⟨k, i⟩` bound by the binder
     `k` by the optional free lifetimes `βs[i]`. An out-of-range `⟨k, i⟩` is left
     unchanged (it does not occur in a locally closed type). -/
 def LftVar.openLft (k : Nat) (βs : List (Option Lifetime)) : LftVar → Option LftVar
@@ -87,7 +87,7 @@ def LftVar.openLft (k : Nat) (βs : List (Option Lifetime)) : LftVar → Option 
         | none => some (.bound ⟨d, i⟩)
       else some (.bound ⟨d, i⟩)
 
-/-- Close a lifetime of a type at the binder `k` (the dual of `LftVar.openLft`):
+/-- Close a lifetime variable at the binder `k` (the dual of `LftVar.openLft`):
     the free lifetime `βs[i]` becomes the bound lifetime `⟨k, i⟩`; the other
     lifetimes are left unchanged. -/
 def LftVar.closeLft (k : Nat) (βs : List Lifetime) : LftVar → LftVar
@@ -122,20 +122,20 @@ def LftVar.openFreeList (βs : List (Option Lifetime)) (αs : List LftVar) :
 def LftVar.lifetimesOf (αs : List LftVar) : Finset Lifetime :=
   (αs.filterMap (fun α => LftVar.toFree? (some α))).toFinset
 
-/-- Map the free part of an optional lifetime of a type (including `∅`),
+/-- Map the free part of an optional lifetime variable (including `∅`),
     leaving a bound lifetime unchanged. -/
 def LftVar.mapFree (g : Option Lifetime → Option Lifetime) : Option LftVar → Option LftVar
   | some (.bound b) => some (.bound b)
   | some (.free α) => LftVar.ofOpt (g (some α))
   | none => LftVar.ofOpt (g none)
 
-/-- Rename the free lifetime of a lifetime of a type, leaving a bound lifetime
+/-- Rename the free lifetime of a lifetime variable, leaving a bound lifetime
     unchanged. -/
 def LftVar.rename (f : Lifetime → Lifetime) : LftVar → LftVar
   | .free α => .free (f α)
   | .bound b => .bound b
 
-/-- The free lifetimes of an optional lifetime of a type. -/
+/-- The free lifetimes of an optional lifetime variable. -/
 def LftVar.freeLifetimes (α : Option LftVar) : Finset Lifetime :=
   (LftVar.toFree? α).toList.toFinset
 
@@ -406,7 +406,7 @@ inductive LftLe : LftCtx → Option Lifetime → Option Lifetime → Prop where
       LftDead Γ α →
       LftLe Γ α β
 
-/-- Derived Lft-Le-Dead, not a primitive deadness rule. -/
+/-- Derived Lft-Le-Dead, not a primitive rule. -/
 @[grind →]
 theorem LftDead.leDead {Γ : LftCtx} {α β : Option Lifetime}
     (hdead : LftDead Γ α) (hle : LftLe Γ β α) : LftDead Γ β := by

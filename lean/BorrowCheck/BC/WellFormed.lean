@@ -25,8 +25,8 @@ namespace BorrowCheck.BC
     The reference defines `well_formed` by equations; it is mechanized as an
     inductive judgement with one constructor per equation. Its lifetime
     metavariables are optional *free* lifetimes, which encodes the requirement
-    that the lifetimes of `τ` are not bound outside its function pointers
-    (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
+    that all bound lifetimes of `τ` are properly captured by binders (at the level
+    of function pointers) (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 @[rules "Well-formed types", "WellFormed", typst "pwellformed" [true, true, true] false]
 inductive Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
   | lit : ∀ {v : Value} {τ_lit : Literal.Ty},

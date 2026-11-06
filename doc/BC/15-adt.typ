@@ -145,7 +145,7 @@ over types.
 
 A type declaration
 $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$ is
-*consistent* when:
+_consistent_ when:
 
 - all the free lifetimes (ignoring layout annotations) and type variables referred to
   by the constructor fields are bound in
@@ -160,12 +160,12 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   number of type parameters (recall that we model them as vectors of booleans);
 - the type variables named by the forgettability and callability clauses are bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
-- no symbolic identifier occurs in the type declaration, including signature,
-  constructor fields or clauses, ignoring layout annotations.
+- no symbolic identifier occurs in the type declaration,
+  ignoring layout annotations.
 
 == Well-formed constructors
 
-A type declaration $T_d$ has *well-formed constructors* if every declared field
+A type declaration $T_d$ has _well-formed constructors_ if every declared field
 of every constructor is well formed at the binders of $T_d$:
 $
 forall #dcons($T_d$, $n$), thin forall i, quad
@@ -175,20 +175,20 @@ $
 
 == Well-formed variance conditions
 
-We first define variance *reversal*:
+We first define variance _reversal_:
 $
   #vreverse($#vcovar$) &::= #vcontra \
   #vreverse($#vcontra$) &::= #vcovar \
   #vreverse($#vinv$) &::= #vinv
 $
 
-variance *ordering* (a reflexive relation whose top element is invariance):
+variance _ordering_ (a reflexive relation whose top element is invariance):
 $
   #kw("variance") <= #kw("variance") quad quad
   #kw("variance") <= #vinv
 $
 
-and variance *composition* (note that this operation is symmetric):
+and variance _composition_ (note that this operation is symmetric):
 $
   #vcompose($#vcovar$, $#kw("variance")$) &::= #kw("variance") \
   #vcompose($#vcontra$, $#kw("variance")$) &::= #vreverse($#kw("variance")$) \
@@ -212,7 +212,7 @@ these variance constraints, but it proved to be incompatible with subtyping).
 
 The predicate $#pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$ checks
 that the type $tau$ uses the binders of the declaration $T_d$ consistently with
-their declared variance. The variance $p$ is the current *polarity*.
+their declared variance. The variance $p$ is the current _polarity_.
 
 #figure(
   grid(

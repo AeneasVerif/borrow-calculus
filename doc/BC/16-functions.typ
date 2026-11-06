@@ -90,7 +90,7 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
     & #pwellformed($cal(D)$, $#dtyvarctx($f_d$)$, $#dfield($f_d$, "output")$)
   $
 - no empty lifetime occurs in an input type or in the output type;
-- the output type is *moveable* (we need to move the value to the destination place):
+- the output type is _moveable_ (we need to move the value to the destination place):
   $
     #pmoveable($cal(D)$, $#dtyvarctx($f_d$)$, $#dfield($f_d$, "output")$)
   $
